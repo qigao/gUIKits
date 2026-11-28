@@ -8,7 +8,7 @@
 
 **Tech Stack:** C++20, CMake, FlexUI XML/CSS/TBS frontend, Flex Timeline/Physics/MIR runtime, TinyTest/CTest.
 
-**Spec:** `flexUI/docs/XML_CSS_TBS_ARCHITECTURE.md`
+**Spec:** `flexUI/docs/XML_CSS_TOAD_ARCHITECTURE.md`
 
 ## Global Constraints
 

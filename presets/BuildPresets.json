@@ -9,13 +9,13 @@
       "name": "build-default-windows",
       "displayName": "Build (Default, Windows)",
       "inherits": "ISWindows",
-      "configurePreset": "dev-win-msvc-ninja"
+      "configurePreset": "dev-win-llvm-mingw-ninja"
     },
     {
       "name": "build-release-windows",
       "displayName": "Build (Release, Windows)",
       "inherits": "ISWindows",
-      "configurePreset": "release-win-msvc-ninja"
+      "configurePreset": "release-win-llvm-mingw-ninja"
     },
     {
       "name": "build-default-linux",

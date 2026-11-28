@@ -13,10 +13,10 @@
             "inherits": [
                 "ISWindows",
                 "developer-mode",
-                "Msvc",
-                "flags-msvc"
+                "LLVMMinGW",
+                "flags-clang-windows"
             ],
-            "binaryDir": "${sourceDir}/build/Msvc"
+            "binaryDir": "${sourceDir}/build/llvm-mingw-debug"
         },
         {
             "name": "base-release-windows",
@@ -24,10 +24,10 @@
             "inherits": [
                 "ISWindows",
                 "release-mode",
-                "Msvc",
-                "flags-msvc"
+                "LLVMMinGW",
+                "flags-clang-windows"
             ],
-            "binaryDir": "${sourceDir}/build/Msvc-Release"
+            "binaryDir": "${sourceDir}/build/llvm-mingw-release"
         },
         {
             "name": "base-release-linux",
@@ -35,10 +35,10 @@
             "inherits": [
                 "ISLinux",
                 "release-mode",
-                "Gcc",
-                "flags-gcc"
+                "Clang",
+                "flags-clang"
             ],
-            "binaryDir": "${sourceDir}/build/linux-gcc-release"
+            "binaryDir": "${sourceDir}/build/linux-clang-release"
         },
         {
             "name": "base-developer-linux",
@@ -46,10 +46,10 @@
             "inherits": [
                 "ISLinux",
                 "developer-mode",
-                "Gcc",
-                "flags-gcc"
+                "Clang",
+                "flags-clang"
             ],
-            "binaryDir": "${sourceDir}/build/linux-gcc-debug"
+            "binaryDir": "${sourceDir}/build/linux-clang-debug"
         },
         {
             "name": "base-release-mac",

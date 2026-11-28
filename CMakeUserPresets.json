@@ -8,42 +8,32 @@
             "name": "win-paths",
             "hidden": true,
             "cacheVariables": {
-                "SALTS_ROOT": "$penv{SALTS_ROOT}",
+                "SALTS_BASE_ROOT": "$penv{SALTS_BASE_ROOT}",
+                "CMETA_ROOT": "$penv{CMETA_ROOT}",
                 "SALTS_UTILS_ROOT": "$penv{SALTS_UTILS_ROOT}",
-                "TURBOSCRIPT_ROOT": "c:/projects/cpp/external/pkgs/turbo_script",
-                "TURBOHTTP_ROOT": "c:/projects/cpp/external/pkgs/turbohttp",
-                "RulesForge_ROOT": "c:/projects/cpp/external/pkgs/rules_forge",
-                "CMAKE_MAKE_PROGRAM": "C:/Users/lockg/scoop/shims/ninja.exe",
-                "VCPKG_TARGET_TRIPLET": "x64-windows",
-                "VCPKG_MANIFEST_MODE": "ON"
+                "TOAD_ROOT": "$penv{TOAD_ROOT}",
+                "TURBOHTTP_ROOT": "$penv{TURBOHTTP_ROOT}",
+                "RulesForge_ROOT": "$penv{RulesForge_ROOT}",
+                "VCPKG_TARGET_TRIPLET": "x64-mingw-dynamic",
+                "VCPKG_MANIFEST_MODE": "ON",
+                "VCPKG_HOST_TRIPLET": "x64-mingw-dynamic"
             },
             "environment": {
-                "VCPKG_ROOT": "C:/tools/vcpkg"
-            },
-            "architecture": {
-                "value": "x64",
-                "strategy": "external"
-            },
-            "toolset": {
-                "value": "host=x64",
-                "strategy": "external"
+                "PATH": "$penv{SALTS_BASE_ROOT}/bin;$penv{SALTS_BASE_ROOT}/lib;$penv{CMETA_ROOT}/bin;$penv{CMETA_ROOT}/lib;$penv{SALTS_UTILS_ROOT}/bin;$penv{SALTS_UTILS_ROOT}/lib;$penv{TOAD_ROOT}/bin;$penv{TOAD_ROOT}/lib;${sourceDir}/vcpkg_installed/x64-mingw-dynamic/bin;$penv{PATH}"
             }
         },
         {
             "name": "linux-paths",
             "hidden": true,
             "cacheVariables": {
-                "SALTS_ROOT": "$penv{SALTS_ROOT}",
+                "SALTS_BASE_ROOT": "$penv{SALTS_BASE_ROOT}",
+                "CMETA_ROOT": "$penv{CMETA_ROOT}",
                 "SALTS_UTILS_ROOT": "$penv{SALTS_UTILS_ROOT}",
-                "TURBOSCRIPT_ROOT": "/opt/turboscript",
-                "TURBOHTTP_ROOT": "/opt/turbohttp",
-                "RulesForge_ROOT": "/opt/rules_forge",
+                "TOAD_ROOT": "$penv{TOAD_ROOT}",
+                "TURBOHTTP_ROOT": "$penv{TURBOHTTP_ROOT}",
+                "RulesForge_ROOT": "$penv{RulesForge_ROOT}",
                 "VCPKG_TARGET_TRIPLET": "x64-linux",
-                "VCPKG_MANIFEST_MODE": "ON",
-                "CMAKE_MAKE_PROGRAM": "/usr/bin/ninja"
-            },
-            "environment": {
-                "VCPKG_ROOT": "/opt/vcpkg"
+                "VCPKG_MANIFEST_MODE": "ON"
             }
         },
         {
@@ -52,8 +42,8 @@
             "cacheVariables": {
                 "ENABLE_SANITIZER_ADDRESS": "ON",
                 "VCPKG_INSTALLED_DIR": "${sourceDir}/vcpkg_installed",
-                "CMAKE_PREFIX_PATH": "${sourceDir}/vcpkg_installed/x64-windows/debug",
-                "PKG_CONFIG_EXECUTABLE": "${sourceDir}/vcpkg_installed/x64-windows/tools/pkgconf/pkgconf.exe"
+                "CMAKE_PREFIX_PATH": "${sourceDir}/vcpkg_installed/x64-mingw-dynamic",
+                "PKG_CONFIG_EXECUTABLE": "${sourceDir}/vcpkg_installed/x64-mingw-dynamic/tools/pkgconf/pkgconf.exe"
             },
             "inherits": [
                 "base-win-dev-user",
@@ -65,8 +55,8 @@
             "displayName": "Release Build (Windows, User)",
             "cacheVariables": {
                 "VCPKG_INSTALLED_DIR": "${sourceDir}/vcpkg_installed",
-                "CMAKE_PREFIX_PATH": "${sourceDir}/vcpkg_installed/x64-windows",
-                "PKG_CONFIG_EXECUTABLE": "${sourceDir}/vcpkg_installed/x64-windows/tools/pkgconf/pkgconf.exe"
+                "CMAKE_PREFIX_PATH": "${sourceDir}/vcpkg_installed/x64-mingw-dynamic",
+                "PKG_CONFIG_EXECUTABLE": "${sourceDir}/vcpkg_installed/x64-mingw-dynamic/tools/pkgconf/pkgconf.exe"
             },
             "inherits": [
                 "base-win-release-user",
@@ -75,24 +65,22 @@
         },
         {
             "name": "win-core-release-user",
-            "displayName": "Core Release (Windows, Salts)",
+            "displayName": "Core Release (Windows, LLVM-MinGW)",
             "inherits": "win-release-user",
-            "binaryDir": "${sourceDir}/build/Msvc-Core-Release",
+            "binaryDir": "${sourceDir}/build/llvm-mingw-core-release",
             "cacheVariables": {
                 "STUN_BUILD_APPLICATIONS": "OFF",
                 "FLEXUI_ENABLE_PLUGINS": "ON",
-                "CMAKE_INSTALL_PREFIX": "${sourceDir}/build/Msvc-Core-Release/install"
-            },
-            "environment": {
-                "PATH": "${sourceDir}/build/Msvc-Core-Release/bin;${sourceDir}/vcpkg_installed/x64-windows/bin;$penv{SALTS_ROOT}/bin;$penv{SALTS_UTILS_ROOT}/bin;$penv{PATH}"
+                "CMAKE_INSTALL_PREFIX": "${sourceDir}/build/llvm-mingw-core-release/install",
+                "BUILD_TESTING": "ON"
             }
         },
         {
-            "name": "win-dev-turboscript-user",
-            "displayName": "Developer Build with TurboScript (Windows, User)",
-            "binaryDir": "${sourceDir}/build/Msvc-TurboScript",
+            "name": "win-dev-toad-user",
+            "displayName": "Developer Build with Toad (Windows, User)",
+            "binaryDir": "${sourceDir}/build/llvm-mingw-toad-debug",
             "cacheVariables": {
-                "FLEXUI_ENABLE_TURBOSCRIPT": "ON"
+                "FLEXUI_ENABLE_TOAD": "ON"
             },
             "inherits": "win-dev-user"
         },
@@ -117,7 +105,7 @@
                 "CMAKE_PREFIX_PATH": "${sourceDir}/vcpkg_installed/x64-linux"
             },
             "inherits": [
-                "release-linux-ninja",
+                "base-linux-release-user",
                 "linux-paths"
             ]
         }
@@ -125,32 +113,41 @@
     "buildPresets": [
         {
             "name": "win-core-release-user",
-            "configurePreset": "win-core-release-user"
+            "configurePreset": "win-core-release-user",
+            "inherits": "ISWindows"
         },
         {
             "name": "install-win-core-release-user",
             "configurePreset": "win-core-release-user",
-            "targets": ["install"]
+            "targets": [
+                "install"
+            ],
+            "inherits": "ISWindows"
         },
         {
             "name": "win-dev-user",
-            "configurePreset": "win-dev-user"
+            "configurePreset": "win-dev-user",
+            "inherits": "ISWindows"
         },
         {
             "name": "win-release-user",
-            "configurePreset": "win-release-user"
+            "configurePreset": "win-release-user",
+            "inherits": "ISWindows"
         },
         {
-            "name": "win-dev-turboscript-user",
-            "configurePreset": "win-dev-turboscript-user"
+            "name": "win-dev-toad-user",
+            "configurePreset": "win-dev-toad-user",
+            "inherits": "ISWindows"
         },
         {
             "name": "linux-dev-user",
-            "configurePreset": "linux-dev-user"
+            "configurePreset": "linux-dev-user",
+            "inherits": "ISLinux"
         },
         {
             "name": "linux-release-user",
-            "configurePreset": "linux-release-user"
+            "configurePreset": "linux-release-user",
+            "inherits": "ISLinux"
         }
     ],
     "testPresets": [
@@ -163,6 +160,11 @@
             },
             "output": {
                 "outputOnFailure": true
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
             }
         },
         {
@@ -174,6 +176,11 @@
             },
             "output": {
                 "outputOnFailure": true
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
             }
         },
         {
@@ -185,17 +192,27 @@
             },
             "output": {
                 "outputOnFailure": true
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
             }
         },
         {
-            "name": "win-dev-turboscript-user",
-            "configurePreset": "win-dev-turboscript-user",
+            "name": "win-dev-toad-user",
+            "configurePreset": "win-dev-toad-user",
             "execution": {
                 "noTestsAction": "error",
                 "stopOnFailure": false
             },
             "output": {
                 "outputOnFailure": true
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
             }
         },
         {
@@ -207,6 +224,11 @@
             },
             "output": {
                 "outputOnFailure": true
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
             }
         },
         {
@@ -218,6 +240,11 @@
             },
             "output": {
                 "outputOnFailure": true
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
             }
         }
     ]

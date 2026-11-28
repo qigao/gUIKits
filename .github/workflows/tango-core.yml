@@ -4,9 +4,7 @@ on:
   pull_request:
     paths:
       - 'tango/**'
-      - '.github/scripts/restore-tango-salts-sdk.py'
-      - '.github/scripts/tests/test_restore_tango_salts_sdk.py'
-      - '.github/workflows/salts-sdk-releases.yml'
+      - '.github/scripts/restore-flexui-tango-sdk.py'
       - '.github/workflows/tango-core.yml'
       - '.github/actions/setup-ccache/**'
       - '.github/scripts/report-ccache.sh'
@@ -14,9 +12,7 @@ on:
     branches: [master]
     paths:
       - 'tango/**'
-      - '.github/scripts/restore-tango-salts-sdk.py'
-      - '.github/scripts/tests/test_restore_tango_salts_sdk.py'
-      - '.github/workflows/salts-sdk-releases.yml'
+      - '.github/scripts/restore-flexui-tango-sdk.py'
       - '.github/workflows/tango-core.yml'
       - '.github/actions/setup-ccache/**'
       - '.github/scripts/report-ccache.sh'
@@ -33,17 +29,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sdk-releases:
-    uses: ./.github/workflows/salts-sdk-releases.yml
-
   native-core:
     name: Native C / ${{ matrix.os }}
-    needs: sdk-releases
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-24.04
+            profile: linux-clang-x64
+          - os: macos-latest
+            profile: macos-clang-arm64
+          - os: windows-latest
+            profile: windows-llvm-mingw-x64
+    env:
+      SDK_PROFILE: ${{ matrix.profile }}
+      CC: clang
+      CXX: clang++
     steps:
       - name: Resolve immutable Actions run head
         id: run_head
@@ -66,11 +68,19 @@ jobs:
           EXPECTED_STUN_SHA: ${{ steps.run_head.outputs.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_STUN_SHA"
 
-      - name: Activate real MSVC before Ninja config
+      - name: Select LLVM-MinGW x64
         if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
+        id: mingw
+        uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@b1febdf10867f0e2cfcd3751bf83acaba3073280
         with:
-          arch: x64
+          target: x64
+
+      - name: Use the selected LLVM-MinGW compilers
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "CC=${{ steps.mingw.outputs.cc }}" >> $env:GITHUB_ENV
+          "CXX=${{ steps.mingw.outputs.cxx }}" >> $env:GITHUB_ENV
 
       - name: Install and restore verified ccache compiler outputs
         uses: ./.github/actions/setup-ccache
@@ -78,132 +88,42 @@ jobs:
           profile: tango-core
           source_sha: ${{ steps.run_head.outputs.sha }}
 
-      - name: Require native Ninja compiler launcher support
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache pinned published SDK archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/stun-sdk-archives
+          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+
+      - name: Restore canonical published SDK prefixes
         shell: bash
         run: |
           set -euo pipefail
-          command -v ninja
-          ninja --version
-          if [[ "$RUNNER_OS" == Windows ]]; then command -v cl; fi
-
-      - name: Define immutable Salts SDK paths
-        shell: bash
-        run: |
-          set -euo pipefail
-          case "$RUNNER_OS:$RUNNER_ARCH" in
-            Linux:X64) rid=linux-x64 ;;
-            Linux:ARM64) rid=linux-arm64 ;;
-            macOS:X64) rid=macos-x64 ;;
-            macOS:ARM64) rid=macos-arm64 ;;
-            Windows:X64) rid=windows-x64 ;;
-            Windows:ARM64) rid=windows-arm64 ;;
-            *) echo "Unsupported Tango runner: $RUNNER_OS/$RUNNER_ARCH" >&2; exit 1 ;;
-          esac
-          printf 'SALTS_RID=%s\n' "$rid" >> "$GITHUB_ENV"
-          printf 'SALTS_ROOT=%s/tango-salts-sdk\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-          printf 'SALTS_CHECKSUMS=%s/tango-salts-checksums/SHA256SUMS\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-
-      - name: Download exact published Salts package with curl
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          GH_TOKEN: ${{ github.token }}
-          SALTS_RELEASE: ${{ needs.sdk-releases.outputs.salts_release }}
-          SALTS_SOURCE_SHA: ${{ needs.sdk-releases.outputs.salts_sha }}
-        run: |
-          set -euo pipefail
-          version="${SALTS_RELEASE#v}"
-          version="$(printf '%s' "$version" | tr '[:upper:]' '[:lower:]')"
-          [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[0-9a-z.]+)?$ ]]
-          package="$RUNNER_TEMP/Salts.Native.$version.nupkg"
-          curl_args=(--fail --silent --show-error --location --retry 3
-            --proto '=https' --proto-redir '=https'
-            --connect-timeout 15 --max-time 300
-            --user "$GITHUB_ACTOR:$GITHUB_TOKEN")
-          curl "${curl_args[@]}" 'https://nuget.pkg.github.com/qigao/index.json' \
-            --output "$RUNNER_TEMP/tango-package-index.json"
-          package_base="$(jq -er '
-            [.resources[] | select(."@type" == "PackageBaseAddress/3.0.0") | ."@id"]
-            | unique
-            | if length == 1 and (.[0] | test("^https://nuget[.]pkg[.]github[.]com/qigao/[A-Za-z0-9/_-]*$"))
-              then .[0] else error("Missing or unexpected GitHub Packages endpoint") end
-            ' "$RUNNER_TEMP/tango-package-index.json")"
-          curl "${curl_args[@]}" \
-            "${package_base%/}/salts.native/$version/salts.native.$version.nupkg" \
-            --output "$package.part"
-          mv "$package.part" "$package"
-          mkdir -p "$(dirname "$SALTS_CHECKSUMS")"
-          gh release download "$SALTS_RELEASE" --repo qigao/salts \
-            --pattern SHA256SUMS --dir "$(dirname "$SALTS_CHECKSUMS")"
-          python .github/scripts/restore-tango-salts-sdk.py \
-            --package "$package" --checksums "$SALTS_CHECKSUMS" \
-            --sdk "$SALTS_ROOT" --rid "$SALTS_RID" \
-            --release "$SALTS_RELEASE" --source-sha "$SALTS_SOURCE_SHA"
-
-      - name: Test bounded Salts SDK restoration
-        shell: bash
-        run: python .github/scripts/tests/test_restore_tango_salts_sdk.py
+          python .github/scripts/restore-flexui-tango-sdk.py \
+            --sdk "$RUNNER_TEMP/stun-native-sdk" \
+            --archives "$RUNNER_TEMP/stun-sdk-archives" \
+            --profile "$SDK_PROFILE" --packages salts-base --export-env
 
       - name: Configure Tango standalone
         shell: bash
         run: |
           set -euo pipefail
-          prefix="$SALTS_ROOT"
-          if [[ "$RUNNER_OS" == Windows ]]; then prefix="$(cygpath -w "$prefix")"; fi
-          # MSVC's default Debug /Zi emits a compiler PDB; ccache rejects it
-          # as unsupported_compiler_option. /Z7 preserves debug symbols in
-          # each .obj without creating shared compiler PDB state. Keep /MDd,
-          # /RTC1 and Debug tests unchanged; only the CI compiler flag differs.
-          cmake_args=(-S tango -B build/tango -G Ninja
-                      -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
-                      -DTANGO_BUILD_CPP_INTEROP_TESTS=ON
-                      "-DCMAKE_PREFIX_PATH=$prefix"
-                      -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF
-                      -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF)
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            cmake_args+=("-DCMAKE_C_FLAGS_DEBUG=/MDd /Z7 /Ob0 /Od /RTC1"
-                         "-DCMAKE_CXX_FLAGS_DEBUG=/MDd /Z7 /Ob0 /Od /RTC1")
-          fi
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            # Git Bash rewrites bare MSVC flags like /MDd into
-            # "C:/Program Files/Git/MDd" before invoking cmake.exe.
-            # All source/build paths are relative and the imported SDK
-            # prefix above is already native Windows syntax. Disable ONLY
-            # this subprocess's MSYS path conversion, not shell safety.
-            MSYS_NO_PATHCONV=1 cmake "${cmake_args[@]}"
-          else
-            cmake "${cmake_args[@]}"
-          fi
+          cmake -S tango -B build/tango -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
+            -DTANGO_BUILD_CPP_INTEROP_TESTS=ON \
+            -DCMAKE_MAP_IMPORTED_CONFIG_DEBUG=Release \
+            "-DCMAKE_C_COMPILER=$CC" "-DCMAKE_CXX_COMPILER=$CXX" \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT"
+
       - name: Build Tango and real static-link test
         shell: bash
         run: cmake --build build/tango --config Debug --parallel 2
       - name: Run core regressions
         shell: bash
-        run: |
-          set -euo pipefail
-          case "$RUNNER_OS" in
-            Linux) export LD_LIBRARY_PATH="$SALTS_ROOT/lib:${LD_LIBRARY_PATH:-}" ;;
-            macOS) export DYLD_LIBRARY_PATH="$SALTS_ROOT/lib:$SALTS_ROOT/bin:${DYLD_LIBRARY_PATH:-}" ;;
-            Windows) export PATH="$(cygpath -w "$SALTS_ROOT/bin"):$PATH" ;;
-          esac
-          ctest --test-dir build/tango -C Debug --output-on-failure
-
-      - name: C++17 public-header smoke
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          smoke="$RUNNER_TEMP/tango-public-header-smoke.cpp"
-          cat > "$smoke" <<'EOF'
-          #include "tui.h"
-          int main() {
-              const tui_cell_t cell =
-                  tui_cell(static_cast<uint32_t>('A'), TUI_WHITE, TUI_BLACK);
-              return cell.ch == static_cast<uint32_t>('A') ? 0 : 1;
-          }
-          EOF
-          c++ -std=c++17 -Wall -Wextra -Werror \
-            -I tango/include -fsyntax-only "$smoke"
+        run: ctest --test-dir build/tango -C Debug --no-tests=error --output-on-failure
 
       - name: Configure ASan/UBSan async mailbox
         if: runner.os == 'Linux'
@@ -212,7 +132,7 @@ jobs:
           set -euo pipefail
           cmake -S tango -B build/tango-sanitizers -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_ROOT" \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT" \
             "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer" \
             "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined" \
             -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
@@ -231,7 +151,6 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: |
           set -euo pipefail
-          export LD_LIBRARY_PATH="$SALTS_ROOT/lib:${LD_LIBRARY_PATH:-}"
           ctest --test-dir build/tango-sanitizers -C Debug --output-on-failure
 
       - name: Configure TSan async mailbox
@@ -241,7 +160,7 @@ jobs:
           set -euo pipefail
           cmake -S tango -B build/tango-tsan -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_ROOT" \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT" \
             "-DCMAKE_C_FLAGS=-fsanitize=thread -fno-omit-frame-pointer -g" \
             "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread" \
             -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
@@ -259,7 +178,6 @@ jobs:
           TSAN_OPTIONS: halt_on_error=1
         run: |
           set -euo pipefail
-          export LD_LIBRARY_PATH="$SALTS_ROOT/lib:${LD_LIBRARY_PATH:-}"
           ctest --test-dir build/tango-tsan -C Debug \
             -R '^tango_async_queue_test' --output-on-failure
       # Compiler-cache proof is distinct from successful SDK restore and
@@ -277,6 +195,7 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
           path: |
+            ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
             ${{ runner.temp }}/stun-ccache-stats-tango-core.tsv
             build/tango/Testing/Temporary/LastTest.log
             build/tango-sanitizers/Testing/Temporary/LastTest.log

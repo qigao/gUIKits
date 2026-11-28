@@ -1,10 +1,10 @@
 #include <flexUI/application.h>
-#include <flexUI/application_turboscript.h>
+#include <flexUI/application_toad.h>
 
 #include <tinytest.hpp>
 
-spec("FlexUI TurboScript desktop application composition") {
-  it("builds XML CSS and TBS then applies a typed UI mutation") {
+spec("FlexUI Toad desktop application composition") {
+  it("builds XML CSS and Toad then applies a typed UI mutation") {
     constexpr std::string_view xml = R"(
       <ui name="TurboDesktop" xmlns:on="urn:flexui:event">
         <button id="save" text="Save" on:click="save_document"/>
@@ -16,12 +16,12 @@ spec("FlexUI TurboScript desktop application composition") {
         "map {type:\"set_text\",target:event.target,text:\"Saved\"})};};"
         "export(\"on_mount\");export(\"save_document\");";
 
-    flexUI::TurboScriptControllerOptions options;
-    options.execution_mode = flexUI::TurboScriptExecutionMode::Interpreter;
+    flexUI::ToadControllerOptions options;
+    options.execution_mode = flexUI::ToadExecutionMode::Interpreter;
     flexUI::DesktopApplicationBuilder builder(nullptr);
     builder.xml_entry(std::string(xml))
         .stylesheet("#save { width: 120px; }")
-        .script(std::string(script), flexUI::make_turboscript_desktop_module_factory(options));
+        .script(std::string(script), flexUI::make_toad_desktop_module_factory(options));
 
     auto built = builder.build();
     check(static_cast<bool>(built));

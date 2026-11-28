@@ -13,8 +13,10 @@ on:
       - '.github/scripts/tests/test_gui_native_suite.py'
       - '.github/scripts/gui_runtime/**'
       - '.github/scripts/restore-flexui-tango-sdk.py'
-      - '.github/scripts/tests/test_restore_flexui_tango_sdk.py'
-      - 'flexUI/examples/desktop_editor/**'
+      - 'flexUI/**'
+      - 'flex/**'
+      - 'shared/gcanvas/**'
+      - 'tango/**'
       - 'shared/markdown/**'
   workflow_dispatch:
 
@@ -35,8 +37,9 @@ jobs:
     timeout-minutes: 70
     env:
       GH_TOKEN: ${{ github.token }}
-      UTILS_SOURCE_SHA: 768e2b76f4ae40289a9360541e17fe60ebcbd0e9
-      SDK_RID: linux-x64
+      SDK_PROFILE: linux-clang-x64
+      CC: clang
+      CXX: clang++
       GITHUB_TOKEN: ${{ github.token }}
       LIBGL_ALWAYS_SOFTWARE: '1'
       GALLIUM_DRIVER: llvmpipe
@@ -73,7 +76,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build g++ gcc pkg-config unzip xz-utils \
+            cmake ninja-build pkg-config unzip xz-utils \
             libgl1-mesa-dev libegl1-mesa-dev libfreetype-dev libstb-dev \
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
             xvfb xauth python3-xlib python3-pil tesseract-ocr
@@ -86,121 +89,72 @@ jobs:
             /usr/bin/python3 -m unittest discover \
               -s .github/scripts/tests -p 'test_gui_native*.py'
 
-      - name: Select pinned published native SDK versions
-        id: releases
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Reproduce the same native dependency graph for each source HEAD.
-          echo "chttp=v2.1.0-rc.6" >> "$GITHUB_OUTPUT"
-          # Stable released TurboScript Host ABI v1; never guess a master build.
-          echo "turboscript=v3.0.10" >> "$GITHUB_OUTPUT"
-
-      - name: Download and SHA256-verify official native SDK archives via curl
-        shell: bash
-        env:
-          CHTTP_RELEASE: ${{ steps.releases.outputs.chttp }}
-          TURBOSCRIPT_RELEASE: ${{ steps.releases.outputs.turboscript }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/stun-gui/packages"
-          fetch_release_asset() {
-            local repo="$1" tag="$2" asset="$3" destination="$4" expected actual
-            expected="$(gh api "repos/$repo/releases/tags/$tag" \
-              | jq -er --arg name "$asset" \
-                  '[.assets[] | select(.name==$name) | .digest] |
-                    if length==1 then .[0] else error("missing unique SDK digest") end')"
-            [[ "$expected" =~ ^sha256:[0-9a-f]{64}$ ]]
-            curl --fail --silent --show-error --location --retry 3 \
-              --proto '=https' --proto-redir '=https' \
-              --connect-timeout 15 --max-time 300 \
-              "https://github.com/$repo/releases/download/$tag/$asset" \
-              --output "$destination.part"
-            actual="$(sha256sum "$destination.part" | awk '{print $1}')"
-            test "$actual" = "${expected#sha256:}"
-            mv "$destination.part" "$destination"
-          }
-          chttpv="${CHTTP_RELEASE#v}"
-          turboscriptv="${TURBOSCRIPT_RELEASE#v}"
-          fetch_release_asset qigao/chttp "$CHTTP_RELEASE" "CHttp.Native.$chttpv.nupkg" \
-            "$RUNNER_TEMP/stun-gui/packages/chttp.nupkg"
-          fetch_release_asset qigao/TurboScript "$TURBOSCRIPT_RELEASE" "TurboScript.Native.$turboscriptv.nupkg" \
-            "$RUNNER_TEMP/stun-gui/packages/turboscript.nupkg"
-          for package in chttp turboscript; do
-            unzip -q "$RUNNER_TEMP/stun-gui/packages/$package.nupkg" \
-              -d "$RUNNER_TEMP/stun-gui/$package"
-          done
-          echo "CHTTP_ROOT=$RUNNER_TEMP/stun-gui/chttp/sdk/linux-x64" >> "$GITHUB_ENV"
-          echo "TURBOSCRIPT_ROOT=$RUNNER_TEMP/stun-gui/turboscript/sdk/linux-x64" >> "$GITHUB_ENV"
-
-      - name: Restore cached installed source SDK
-        id: source_sdk_cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/stun-markdown-sdk
-          key: stun-source-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.UTILS_SOURCE_SHA }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
-
       - uses: actions/setup-python@v5
-        if: steps.source_sdk_cache.outputs.cache-hit != 'true'
         with:
           python-version: '3.12'
 
-      - name: Install canonical SDK from immutable producer source
+      - name: Cache pinned published SDK archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/stun-sdk-archives
+          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+
+      - name: Restore canonical published SDK prefixes
         shell: bash
         run: |
           set -euo pipefail
           python .github/scripts/restore-flexui-tango-sdk.py \
-            --build-source-sdk --sdk "$RUNNER_TEMP/stun-markdown-sdk" \
-            --source-sha "$UTILS_SOURCE_SHA" --rid "$SDK_RID" --export-env
+            --sdk "$RUNNER_TEMP/stun-native-sdk" \
+            --archives "$RUNNER_TEMP/stun-sdk-archives" \
+            --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils toad --export-env
 
-      - name: Retain completed source SDK before downstream qualification
-        if: steps.source_sdk_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+      - name: Checkout canonical curl-only vcpkg infrastructure
+        uses: actions/checkout@v4
         with:
-          path: ${{ runner.temp }}/stun-markdown-sdk
-          key: stun-source-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.UTILS_SOURCE_SHA }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+          repository: qigao/vcpkg-cache
+          ref: b1febdf10867f0e2cfcd3751bf83acaba3073280
+          path: .ci/vcpkg-infrastructure
+          persist-credentials: false
 
-      - name: Checkout pinned vcpkg baseline
+      - name: Checkout the reviewed native port baseline
         uses: actions/checkout@v4
         with:
           repository: microsoft/vcpkg
           ref: b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01
-          path: .ci/vcpkg
+          path: .ci/vcpkg-ports
           persist-credentials: false
 
-      - name: Restore cached native third-party ports
-        id: native_ports
-        uses: actions/cache/restore@v4
+      - name: Cache native dependency downloads and compiler outputs
+        uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/stun-gui-vcpkg-cache
-          key: stun-gui-vcpkg-v2-linux-x64-b1b19307-vulkan-headers
-          restore-keys: |
-            stun-gui-vcpkg-v1-linux-x64-b1b19307
+          path: |
+            build/vcpkg-downloads
+            build/vcpkg-binary-cache
+          key: stun-vcpkg-llvm-v3-${{ env.SDK_PROFILE }}-b1febdf1-b1b19307
 
-      - name: Build pinned real GLFW / OpenGL / CSS dependencies
+      - name: Bootstrap canonical vcpkg through curl
         shell: bash
         run: |
           set -euo pipefail
-          export VCPKG_DEFAULT_BINARY_CACHE="$RUNNER_TEMP/stun-gui-vcpkg-cache"
-          echo "VCPKG_DEFAULT_BINARY_CACHE=$VCPKG_DEFAULT_BINARY_CACHE" >> "$GITHUB_ENV"
-          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-          .ci/vcpkg/bootstrap-vcpkg.sh -disableMetrics
-          .ci/vcpkg/vcpkg install --classic --triplet x64-linux \
-            nlohmann-json pugixml freetype stb zlib glfw3 glad plutosvg vulkan-headers
+          python .ci/vcpkg-infrastructure/scripts/setup-vcpkg-curl-cache.py \
+            .ci/vcpkg-infrastructure
 
-      - name: Save completed dependency builds before GUI qualification
-        if: steps.native_ports.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/stun-gui-vcpkg-cache
-          key: ${{ steps.native_ports.outputs.cache-primary-key }}
+      - name: Build the required native dependency ports
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Classic mode ignores manifest baselines; select the reviewed ports explicitly.
+          "$VCPKG_ROOT/vcpkg" install --classic \
+            --overlay-ports="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports" \
+            --triplet "$VCPKG_TARGET_TRIPLET" \
+            --host-triplet "$VCPKG_TARGET_TRIPLET" nlohmann-json pugixml stb freetype glfw3 glad plutosvg vulkan-headers
 
       - name: Cache actual Lexbor / Box2D / Tree-sitter source builds
         id: xml_deps
         uses: actions/cache/restore@v4
         with:
           path: ${{ runner.temp }}/stun-gui-xml-deps
-          key: stun-gui-xml-v1-linux-x64-${{ hashFiles('flexUI/tests/xml-runtime-deps/CMakeLists.txt') }}
+          key: stun-gui-xml-clang-v2-linux-x64-${{ hashFiles('flexUI/tests/xml-runtime-deps/CMakeLists.txt') }}
 
       - name: Build canonical XML source dependencies when needed
         if: steps.xml_deps.outputs.cache-hit != 'true'
@@ -209,7 +163,7 @@ jobs:
           set -euo pipefail
           cmake -S flexUI/tests/xml-runtime-deps -B build/stun-gui-xml-deps -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib \
-            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/.ci/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
             -DVCPKG_TARGET_TRIPLET=x64-linux -DVCPKG_MANIFEST_MODE=OFF \
             -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/stun-gui-xml-deps"
           cmake --build build/stun-gui-xml-deps --parallel 2
@@ -245,35 +199,36 @@ jobs:
           set -euo pipefail
           cmake -S .github/scripts/gui_runtime -B build/stun-gui -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/.ci/vcpkg/scripts/buildsystems/vcpkg.cmake" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
             -DVCPKG_TARGET_TRIPLET=x64-linux -DVCPKG_MANIFEST_MODE=OFF \
-            "-DCMAKE_PREFIX_PATH=$SALTS_ROOT;$SALTS_UTILS_ROOT;$CHTTP_ROOT;$TURBOSCRIPT_ROOT;$RUNNER_TEMP/stun-gui-xml-deps" \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$TOAD_ROOT;$RUNNER_TEMP/stun-gui-xml-deps" \
             -DRE2C_EXECUTABLE="$STUN_GUI_RE2C" \
-            -DSTB_INCLUDE_DIRS="$GITHUB_WORKSPACE/.ci/vcpkg/installed/x64-linux/include"
+            -DSTB_INCLUDE_DIRS="$VCPKG_ROOT/installed/x64-linux/include"
 
       - name: Build the actual production GUI and native Markdown consumers
         shell: bash
         run: |
           set -euo pipefail
           cmake --build build/stun-gui --target \
-            flexui_desktop_editor stun_ui_core_test stun_markdown_adapter_test \
+            flexui_desktop_editor desktop_xml_toad_demo \
+            test_toad_controller test_toad_application test_desktop_editor_controller \
+            stun_ui_core_test stun_markdown_adapter_test \
             stun_markdown_tango_candidate_test test_markdown_widget --parallel 2
 
-      - name: Qualify one Markdown grammar and real C11 Tango Widget consumers
+      - name: Execute real Toad controllers, application composition and Markdown consumers
         shell: bash
         run: |
           set -euo pipefail
           python3 shared/markdown/tests/verify_single_markdown_parser.py
-          export LD_LIBRARY_PATH="$SALTS_ROOT/lib:$SALTS_UTILS_ROOT/lib:$CHTTP_ROOT/lib:$TURBOSCRIPT_ROOT/lib:${LD_LIBRARY_PATH:-}"
           ctest --test-dir build/stun-gui --no-tests=error \
             --output-on-failure --timeout 120 \
-            -R '^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|test_markdown_widget)$'
+            -R '^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|test_markdown_widget|test_toad_controller|test_toad_application|test_desktop_editor_controller)$'
+          build/stun-gui/bin/desktop_xml_toad_demo
 
       - name: Qualify real Stun Save and reject wrong visible states
         shell: bash
         run: |
           set -euo pipefail
-          export LD_LIBRARY_PATH="$SALTS_ROOT/lib:$SALTS_UTILS_ROOT/lib:$CHTTP_ROOT/lib:$TURBOSCRIPT_ROOT/lib:${LD_LIBRARY_PATH:-}"
           xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' \
             /usr/bin/python3 .github/scripts/gui_native_suite.py \
               --exe build/stun-gui/bin/flexui_desktop_editor \
@@ -288,7 +243,7 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
           path: |
-            ${{ runner.temp }}/stun-markdown-sdk/sdk-provenance.json
+            ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
             build/stun-gui/Testing/Temporary/LastTest.log
             build/stun-gui/gui-e2e/
             build/stun-gui/CMakeFiles/CMakeConfigureLog.yaml

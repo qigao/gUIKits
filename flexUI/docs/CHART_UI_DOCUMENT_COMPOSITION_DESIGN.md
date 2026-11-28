@@ -4,7 +4,7 @@
 
 This document's earlier `.flex` `ui ChartFrame` snippets describe the **retired proposal**, not the supported future authoring syntax. The canonical UI shell authoring source is now `charts/ui/assets/chart_frame.ui.xml`, which CMake embeds into `chart_ui` with no runtime current-working-directory lookup. The compiled XML definition and the same `UiDocumentInstantiator`, `WidgetRegistry`, `StyleEngine`, and Tailwind utility compiler are used for ChartFrame instantiation.
 
-Current P0 candidate: three mount modes (Root, DetachedFragment, Child), scoped/local IDs, local `slot` index, and preflight before Box publication. A chart Plot Widget is **not** yet part of the same transaction as the shell: FlexChart and Infographic still call their original Flex Group/Plot APIs and must be migrated separately before claiming end-to-end chart creation atomicity. DOT node/edge/cluster Elements must remain individually styleable/hit-testable. Scoped TurboScript event/binding lowering remains unsupported in fragments and explicitly rejects rather than simulating global IDs.
+Current P0 candidate: three mount modes (Root, DetachedFragment, Child), scoped/local IDs, local `slot` index, and preflight before Box publication. A chart Plot Widget is **not** yet part of the same transaction as the shell: FlexChart and Infographic still call their original Flex Group/Plot APIs and must be migrated separately before claiming end-to-end chart creation atomicity. DOT node/edge/cluster Elements must remain individually styleable/hit-testable. Scoped Toad event/binding lowering remains unsupported in fragments and explicitly rejects rather than simulating global IDs.
 
 No BytesVM, browser DOM, hidden fallback, or second layout/render tree is introduced.
 
@@ -66,7 +66,7 @@ Flex ui ChartFrame definition              |
 
 - 不让 UI DSL 描述 mark encoding、DOT routing 或 infographic layout。
 - 不把 legacy Flex Scene 与 Element tree 合并为同一所有权体系。
-- 首阶段不实现通用 Widget component registry、运行时 keyed reconciliation 或 TurboScript
+- 首阶段不实现通用 Widget component registry、运行时 keyed reconciliation 或 Toad
   controller；本设计为这些能力保留 slot/handle 边界。
 - 不从当前工作目录隐式加载模板，也不在模板错误时使用隐藏 fallback。
 
@@ -337,7 +337,7 @@ node/edge/cluster 数量限制，输入字节上限 `DOTGRAPH_MAX_INPUT_BYTES` �
 - light/dark/system 继续由 Box theme root 和 CSS variables 驱动，不把颜色值复制进模板分支。
 - tooltip 与 legend highlight 的现有 C++ mutation API 保留；它们只改变已提交 Element 的
   attribute、custom property 和 utility，不触发 definition 双向同步。
-- 后续 TurboScript 只能通过 slot/local handle 和事件快照访问树，不持有裸 Element 指针。
+- 后续 Toad 只能通过 slot/local handle 和事件快照访问树，不持有裸 Element 指针。
 
 ## 性能与资源边界
 

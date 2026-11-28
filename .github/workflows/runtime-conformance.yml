@@ -69,7 +69,7 @@ jobs:
             'tools/lemon/*' '.github/scripts/ci-affected.sh' \
             '.github/scripts/build-re2c-master.sh' \
             '.github/scripts/restore-flowchart-sdk.py' \
-            '.github/workflows/salts-sdk-releases.yml' '.github/workflows/runtime-conformance.yml'
+            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
       - name: Detect typed animation changes
         id: animation_scope
@@ -83,7 +83,7 @@ jobs:
             'flexUI/tests/test_typed_animation.cpp' 'flexUI/tests/test_typed_transition.cpp' \
             'flexUI/tests/typed_value_test_support.h' 'flex/tests/cmeta_types_peer.cpp' \
             'flexUI/tests/typed-animation-standalone/*' 'flexUI/CMakeLists.txt' \
-            '.github/workflows/salts-sdk-releases.yml' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
+            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect headless text measurement changes
         id: measurement_scope
@@ -106,7 +106,7 @@ jobs:
             'tools/lemon/*' 'cmake/Sanitizers.cmake' \
             '.github/scripts/restore-flowchart-sdk.py' '.github/scripts/ci-affected.sh' \
             '.github/actions/setup-ccache/*' '.github/scripts/report-ccache.sh' \
-            '.github/workflows/salts-sdk-releases.yml' '.github/workflows/runtime-conformance.yml'
+            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
       - name: Detect Unicode text policy changes
         id: unicode_scope
@@ -118,7 +118,7 @@ jobs:
             'flexUI/src/widgets/textarea_widget.cpp' 'flexUI/tests/test_text_util_unicode.cpp' \
             'flexUI/tests/test_widget_contracts.cpp' 'flexUI/tests/test_text_layout_unicode.cpp' \
             'flexUI/tests/unicode-standalone/*' 'flexUI/tests/CMakeLists.txt' \
-            '.github/workflows/salts-sdk-releases.yml' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
+            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect Mermaid parser changes
         id: expression_scope
@@ -144,7 +144,7 @@ jobs:
             'charts/mermaid/classdiagram/*' 'charts/mermaid/golden/class/*' \
             'charts/mermaid/c4/*' 'charts/mermaid/golden/c4/*' \
             'charts/mermaid/tests/expression-standalone/*' \
-            '.github/workflows/salts-sdk-releases.yml' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
+            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
   mermaid-oracle:
     name: Pinned Mermaid semantic evidence (independent of Stun golden)
@@ -191,8 +191,9 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
-      UTILS_SOURCE_SHA: 768e2b76f4ae40289a9360541e17fe60ebcbd0e9
-      SDK_RID: linux-x64
+      SDK_PROFILE: linux-clang-x64
+      CC: clang
+      CXX: clang++
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
@@ -213,32 +214,24 @@ jobs:
           profile: runtime-linux
           source_sha: ${{ needs.changes.outputs.source_sha }}
 
-      - name: Restore cached installed source SDK
-        id: source_sdk_cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/stun-markdown-sdk
-          key: stun-source-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.UTILS_SOURCE_SHA }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
-
       - uses: actions/setup-python@v5
-        if: steps.source_sdk_cache.outputs.cache-hit != 'true'
         with:
           python-version: '3.12'
 
-      - name: Install canonical SDK from immutable producer source
+      - name: Cache pinned published SDK archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/stun-sdk-archives
+          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+
+      - name: Restore canonical published SDK prefixes
         shell: bash
         run: |
           set -euo pipefail
           python .github/scripts/restore-flexui-tango-sdk.py \
-            --build-source-sdk --sdk "$RUNNER_TEMP/stun-markdown-sdk" \
-            --source-sha "$UTILS_SOURCE_SHA" --rid "$SDK_RID" --export-env
-
-      - name: Retain completed source SDK before downstream qualification
-        if: steps.source_sdk_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/stun-markdown-sdk
-          key: stun-source-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.UTILS_SOURCE_SHA }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+            --sdk "$RUNNER_TEMP/stun-native-sdk" \
+            --archives "$RUNNER_TEMP/stun-sdk-archives" \
+            --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils --export-env
 
       - name: Install parser prerequisites and build re2c master
         shell: bash
@@ -264,7 +257,7 @@ jobs:
           cmake -S charts/mermaid/flowchart/tests/standalone \
             -B build/flowchart-json-golden -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             -DSTUN_CI_JSON_GOLDEN=ON -DSTUN_CI_RENDERER_STYLE=ON -DSTUN_CI_SANITIZERS=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_ROOT" \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT" \
             -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
             -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
           # Reuse one generator invocation and build tree for all focused checks.
@@ -349,7 +342,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/stun-xml-runtime-deps
-          key: ${{ runner.os }}-${{ runner.arch }}-xml-runtime-v1-${{ hashFiles('flexUI/tests/xml-runtime-deps/CMakeLists.txt') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-xml-runtime-clang-v2-${{ hashFiles('flexUI/tests/xml-runtime-deps/CMakeLists.txt') }}
 
       - name: Build small upstream XML dependencies
         if: needs.changes.outputs.xml_runtime == 'true' && steps.xml_deps.outputs.cache-hit != 'true'
@@ -369,7 +362,7 @@ jobs:
           set -euo pipefail
           cmake -S flexUI/tests/xml-runtime-standalone -B build/xml-runtime -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps" \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps" \
             -DSTB_INCLUDE_DIRS=/usr/include/stb
           cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
           ctest --test-dir build/xml-runtime --no-tests=error --verbose --output-on-failure \
@@ -396,7 +389,7 @@ jobs:
           cmake -S flexUI/tests/xml-runtime-standalone \
             -B build/xml-runtime-lsan -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            "-DCMAKE_PREFIX_PATH=$SALTS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps" \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps" \
             -DSTB_INCLUDE_DIRS=/usr/include/stb \
             -DENABLE_SANITIZER_ADDRESS=OFF \
             -DENABLE_SANITIZER_UNDEFINED=OFF \
@@ -750,7 +743,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
           path: |
-            ${{ runner.temp }}/stun-markdown-sdk/sdk-provenance.json
+            ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
             ${{ runner.temp }}/stun-re2c-provenance.json
             build/flowchart-json-golden/Testing/Temporary/LastTest.log
             build/flowchart-json-golden/dependencies.txt

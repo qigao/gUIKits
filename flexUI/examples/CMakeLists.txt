@@ -50,14 +50,14 @@ if(FLEX_BUILD_BACKEND_TUI)
   set_target_properties(flexui_tui_streaming_demo PROPERTIES FOLDER flexUI/)
 endif()
 
-if(FLEXUI_ENABLE_TURBOSCRIPT)
-  add_executable(desktop_xml_tbs_demo desktop_xml_tbs_demo.cpp)
-  target_link_libraries(desktop_xml_tbs_demo
-                        PRIVATE FlexUI::ControllerTurboScript)
-  set_target_properties(desktop_xml_tbs_demo PROPERTIES FOLDER flexUI/)
+if(FLEXUI_ENABLE_TOAD)
+  add_executable(desktop_xml_toad_demo desktop_xml_toad_demo.cpp)
+  target_link_libraries(desktop_xml_toad_demo
+                        PRIVATE FlexUI::ControllerToad)
+  set_target_properties(desktop_xml_toad_demo PROPERTIES FOLDER flexUI/)
 endif()
 
-if(FLEXUI_ENABLE_TURBOSCRIPT AND FLEXUI_ENABLE_PLUGINS AND
+if(FLEXUI_ENABLE_TOAD AND FLEXUI_ENABLE_PLUGINS AND
    GCANVAS_BUILD_WINDOW AND FLEX_BUILD_RENDER_ENGINE_GCANVAS)
   add_subdirectory(desktop_editor)
 endif()

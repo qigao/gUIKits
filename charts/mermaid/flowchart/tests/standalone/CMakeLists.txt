@@ -84,8 +84,9 @@ set_tests_properties(stun_flowchart_ast_smoke PROPERTIES TIMEOUT 30)
 option(STUN_CI_JSON_GOLDEN "Build the actual Flowchart JSON golden contract" OFF)
 if(STUN_CI_JSON_GOLDEN)
   # Actual golden CTest enforces all 95 cases; no file/SDK probes.
-  find_package(Salts CONFIG REQUIRED PATHS "$ENV{SALTS_ROOT}" NO_DEFAULT_PATH)
-  find_package(SaltsUtils CONFIG REQUIRED PATHS "$ENV{SALTS_ROOT}" NO_DEFAULT_PATH)
+  find_package(SaltsBase CONFIG REQUIRED PATHS "$ENV{SALTS_BASE_ROOT}" NO_DEFAULT_PATH)
+find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}" NO_DEFAULT_PATH)
+  find_package(SaltsUtils CONFIG REQUIRED PATHS "$ENV{SALTS_UTILS_ROOT}" NO_DEFAULT_PATH)
 
   add_executable(stun_flowchart_json_golden
     "${GENERATED_PARSER}"

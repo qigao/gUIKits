@@ -7,7 +7,7 @@
 
 #include <flexUI/textedit.h>
 #include <flexUI/text_util.h>
-#include <salts_unicode.h>
+#include <unicode.h>
 #include <string>
 #include <cstring>
 #include <algorithm>
@@ -123,7 +123,7 @@ struct TextEditState {
 
 namespace {
 
-[[noreturn]] void throw_unicode_edit_error(salts_unicode_status status,
+[[noreturn]] void throw_unicode_edit_error(unicode_status status,
                                            const char* operation) {
   if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
     throw std::invalid_argument("FlexUI text contains invalid UTF-8");
@@ -137,8 +137,8 @@ size_t next_grapheme_boundary(const std::string& text, size_t position) {
   const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
-    const salts_unicode_status status =
-        salts_unicode_grapheme_next(input, &cursor, &cluster);
+    const unicode_status status =
+        unicode_grapheme_next(input, &cursor, &cluster);
     if (status != SALTS_UNICODE_OK) {
       throw_unicode_edit_error(status,
                                "Salts::Unicode failed grapheme navigation");
@@ -159,8 +159,8 @@ size_t previous_grapheme_boundary(const std::string& text, size_t position) {
 
   while (cursor < text.size()) {
     const size_t start = cursor;
-    const salts_unicode_status status =
-        salts_unicode_grapheme_next(input, &cursor, &cluster);
+    const unicode_status status =
+        unicode_grapheme_next(input, &cursor, &cluster);
     if (status != SALTS_UNICODE_OK) {
       throw_unicode_edit_error(status,
                                "Salts::Unicode failed grapheme navigation");
@@ -178,8 +178,8 @@ size_t next_word_boundary(const std::string& text, size_t position) {
   const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
-    const salts_unicode_status status =
-        salts_unicode_word_next(input, &cursor, &segment);
+    const unicode_status status =
+        unicode_word_next(input, &cursor, &segment);
     if (status != SALTS_UNICODE_OK) {
       throw_unicode_edit_error(status,
                                "Salts::Unicode failed word navigation");
@@ -200,8 +200,8 @@ size_t previous_word_boundary(const std::string& text, size_t position) {
 
   while (cursor < text.size()) {
     const size_t start = cursor;
-    const salts_unicode_status status =
-        salts_unicode_word_next(input, &cursor, &segment);
+    const unicode_status status =
+        unicode_word_next(input, &cursor, &segment);
     if (status != SALTS_UNICODE_OK) {
       throw_unicode_edit_error(status,
                                "Salts::Unicode failed word navigation");

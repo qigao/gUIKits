@@ -9,7 +9,7 @@
 #include <flex.h>
 #include <cmath>
 #include <parser/unified_parser.h>
-#include <tlog.h>
+#include <core/tlog.h>
 
 namespace flex::modules::infographic {
 

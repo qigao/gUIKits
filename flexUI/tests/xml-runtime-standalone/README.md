@@ -13,7 +13,7 @@ The only extra include roots compensate for existing repository-root-relative
 paths in the production CMake modules. No source substitutes, missing-symbol
 stubs, section garbage collection or sanitizer exclusions are used.
 
-Install the published Salts and SaltsUtils SDKs used by runtime-conformance CI,
+Install the published SaltsBase, CMeta and SaltsUtils SDKs used by runtime-conformance CI,
 plus re2c, nlohmann-json, FreeType, stb and pugixml. Build the three small upstream
 source dependencies into a separate prefix:
 
@@ -25,7 +25,7 @@ cmake --build build/xml-deps --parallel 2
 cmake --install build/xml-deps
 cmake -S flexUI/tests/xml-runtime-standalone -B build/xml-runtime \
   -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_PREFIX_PATH="$SALTS_ROOT;$PWD/build/xml-deps-install" \
+  "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$PWD/build/xml-deps-install" \
   -DSTB_INCLUDE_DIRS=/usr/include/stb
 cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
@@ -39,9 +39,10 @@ under the package spelling consumed by FlexUI. CI caches only these installed
 third-party dependencies; first-party production targets are rebuilt with
 sanitizers for each applicable head.
 
-This profile excludes window/GPU/Mesa, native plugin hosts and TurboScript JIT.
+This profile excludes window/GPU/Mesa and Toad JIT. The native PluginHost,
+real dynamically loaded plugin fixtures and completion lifecycle tests are included.
 Existing ScriptModuleFactory fixtures exercise the real controller/application
-boundary, but do not qualify a published TurboScript runtime or installed editor
+boundary, but do not qualify a published Toad runtime or installed editor
 (#31). Content-model checks cover registered tags, children and declared text;
 complete property/event/binding schemas and stable internal reconciliation identity
 remain separate #16 work. Natural text concatenates character data/CDATA,

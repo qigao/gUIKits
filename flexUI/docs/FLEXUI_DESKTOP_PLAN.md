@@ -3,9 +3,9 @@
 - 状态：待实施
 - 日期：2026-08-14
 - 设计依据：[FLEXUI_DESKTOP_DESIGN.md](FLEXUI_DESKTOP_DESIGN.md)
-- TurboScript 专项：[TURBOSCRIPT_CONTROLLER_PLAN.md](TURBOSCRIPT_CONTROLLER_PLAN.md)
-- 当前格式决策：[XML_CSS_TBS_ARCHITECTURE.md](XML_CSS_TBS_ARCHITECTURE.md)
-- 首要目标：Windows 桌面 + TurboScript + DLL application service + gCanvas/OpenGL
+- Toad 专项：[TOAD_CONTROLLER_PLAN.md](TOAD_CONTROLLER_PLAN.md)
+- 当前格式决策：[XML_CSS_TOAD_ARCHITECTURE.md](XML_CSS_TOAD_ARCHITECTURE.md)
+- 首要目标：Windows 桌面 + Toad + DLL application service + gCanvas/OpenGL
 
 ## 1. 使用规则
 
@@ -15,7 +15,7 @@
 - 不通过 silent fallback、异常吞噬、自动 backend 切换或自动脚本解释器切换通过测试。
 - 不向跨模块接口暴露 `Element*`、Renderer、gCanvas resource、exprtk/MIR internal handle 或
   C++ STL container。
-- 先实现 fake module/plugin，再接真实 TurboScript/DLL，确保宿主状态机可独立测试。
+- 先实现 fake module/plugin，再接真实 Toad/DLL，确保宿主状态机可独立测试。
 - checklist 中的建议路径可在结构审计后调整，但模块职责与依赖方向不能被穿透。
 
 ## 2. 阶段依赖
@@ -24,7 +24,7 @@
 flowchart LR
     P0[P0 Design baseline]
     P1[P1 Compiled UI program]
-    P2[P2 TurboScript host ABI]
+    P2[P2 Toad host ABI]
     P3[P3 Controller core]
     P4[P4 DLL PluginHost]
     P5[P5 DesktopHost/Application]
@@ -52,7 +52,7 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 ### 仓库事实
 
 - [x] 同步 CodeGraph 并审阅 UI Document、Box、EventDispatcher、binding runtime、TailwindCSS、
-  TurboScript controller 文档和 gCanvas host protocol。
+  Toad controller 文档和 gCanvas host protocol。
 - [x] 确认 `UiDocumentInstantiator` 已有 validate/build/commit 和失败不修改 Box 契约。
 - [x] 确认 P0 基线中的 `on.*` 仅生成 `data-flexui-on-*` metadata。
 - [x] 确认 binding 表达式已有 MIR compile-once 与 input version 跳过机制。
@@ -61,8 +61,8 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 ### 决策
 
 - [x] 2026-08-31 更新：确定 XML 为目标 UI 文档；`.flex` 仅在迁移期输出同一 compiled IR。
-- [x] 确定 TurboScript 为 controller runtime，不接入 QuickJS/JavaScript/npm。
-- [x] 确定 DLL 只扩展 application service/TurboScript host module。
+- [x] 确定 Toad 为 controller runtime，不接入 QuickJS/JavaScript/npm。
+- [x] 确定 DLL 只扩展 application service/Toad host module。
 - [x] 确定 DLL 采用版本化纯 C ABI、opaque handle 和 capability registry。
 - [x] 确定首版 DLL 仅启动加载/关闭卸载，不承诺热重载或不可信插件隔离。
 - [x] 确定 Windows + OpenGL 是第一个交付矩阵，Vulkan 不改变上层契约。
@@ -119,9 +119,9 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 完成条件：`.flex` 可生成不可变 compiled program；脚本尚未接管事件；现有 UiDocument API 和
 测试保持兼容。
 
-## P2：TurboScript 稳定宿主 ABI
+## P2：Toad 稳定宿主 ABI
 
-本阶段在 TurboScript 仓库实施。FlexUI 不通过 private/internal header 绕过该阶段。
+本阶段在 Toad 仓库实施。FlexUI 不通过 private/internal header 绕过该阶段。
 
 ### Compiled module
 
@@ -148,21 +148,21 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 
 ### Package 与验证
 
-- [ ] 导出可安装 `TurboScriptConfig.cmake` 和稳定 imported target。
+- [ ] 导出可安装 `ToadConfig.cmake` 和稳定 imported target。
 - [ ] 验证 MSVC Debug/Release runtime 和 shared/static 组合。
 - [ ] 添加独立 C host 和 C++ host consumer tests。
 - [ ] 覆盖 load/call/repeat/error/type/ownership/interrupt/stale module。
 - [ ] MIR interpreter/JIT 同输入结果一致。
 - [ ] 建立 compile、first call、steady call 和 interrupt latency benchmark。
 
-完成条件：独立 host 只包含 TurboScript public header 即可安全加载、重复调用 export、限制资源并
+完成条件：独立 host 只包含 Toad public header 即可安全加载、重复调用 export、限制资源并
 获得结构化错误。
 
 ## P3：Controller core 与 mutation transaction
 
 ### 模块与接口
 
-- [x] 新建 `FlexUI::Controller` target，不依赖 TurboScript headers。
+- [x] 新建 `FlexUI::Controller` target，不依赖 Toad headers。
 - [x] 定义不超过 10 个方法的 `IScriptModule` 小接口。
 - [x] 定义 `ScriptController` 显式状态机：Empty/Compiled/Mounted/Dispatching/Faulted/Unmounting。
 - [x] 定义 bounded `ScriptEventSnapshot`，不复制 `Event::target` 裸指针。
@@ -194,16 +194,16 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 - [x] command publication 只入队、不执行；mount/unmount command fail fast，不可回滚副作用不在
   controller callback 栈内执行。
 
-### TurboScript adapter
+### Toad adapter
 
-- [x] 新建 `FlexUI::ControllerTurboScript` target 和 opaque adapter。
-- [x] 使用 `find_package(TurboScript CONFIG REQUIRED)`，不 `add_subdirectory` 外部源码。
-- [x] TurboScript types 只存在于 adapter `.cpp`。
+- [x] 新建 `FlexUI::ControllerToad` target 和 opaque adapter。
+- [x] 使用 `find_package(Toad CONFIG REQUIRED)`，不 `add_subdirectory` 外部源码。
+- [x] Toad types 只存在于 adapter `.cpp`。
 - [x] 缓存 required/optional exports 和转换后的 handler table。
-- [x] 将 TurboScript errors 转换为统一 controller error，不重复记录日志。
+- [x] 将 Toad errors 转换为统一 controller error，不重复记录日志。
 - [x] adapter contract tests 覆盖 real module load/call/error/interrupt 与 effect batch 解码。
 
-完成条件：fake 与真实 TurboScript module 都通过同一 controller contract；callback 失败不产生部分
+完成条件：fake 与真实 Toad module 都通过同一 controller contract；callback 失败不产生部分
 UI 状态，默认 Box 路径仍未被隐式接管。
 
 ## P4：DLL PluginHost 与 service registry
@@ -250,7 +250,7 @@ UI 状态，默认 Box 路径仍未被隐式接管。
   `QueueFull`、owner-thread consumer、generation 淘汰、close quiescence/cancel 和统计均有测试。
 - [x] 实现 application-owned bounded request table：command publication 生成 host token，host 取得 owning
   request，worker 结果经 completion mailbox 回到 UI thread，并恢复原始 script request ID；转换为
-  TurboScript event 仍由 P6 完成。
+  Toad event 仍由 P6 完成。
 - [x] request table 的 queue 满、reservation 丢弃、reload 取消和窗口关闭已有明确错误语义与测试。
 - [x] request queue 持有 immutable registry + manifest 单一事实源；host 可对 owning request 做防御性解析并
   取得 lifetime-safe shared endpoint，未配置 registry 时按空 registry fail fast。
@@ -272,7 +272,7 @@ UI 状态，默认 Box 路径仍未被隐式接管。
 - [x] 建立独立纯 C echo DLL 和 install-tree consumer test；外部 CMake 工程只通过已安装
   `FlexUI::PluginSDK`/`Services`/`PluginHost` target 编译，并执行 load/start/echo/stop/unload。
 
-完成条件：可信 DLL 可注册一个类型化 service，TurboScript 经 host bridge 调用并收到 completion；
+完成条件：可信 DLL 可注册一个类型化 service，Toad 经 host bridge 调用并收到 completion；
 插件不能访问 Element、Renderer 或 gCanvas Context。
 
 ## P5：DesktopHost 与 DesktopApplication
@@ -376,7 +376,7 @@ UI 状态，默认 Box 路径仍未被隐式接管。
 - [x] controller effect 同时包含 UI mutation 和 reserved application command。
 - [x] required capability 在 application build 阶段验证。
 - [x] command completion 转换为不可变 controller event；optional `on_service_completion` 在 load 时
-  解析一次，TurboScript interpreter/JIT 接收同一有界 record。
+  解析一次，Toad interpreter/JIT 接收同一有界 record。
 - [x] completion 到达已关闭/reloaded controller 时由 mailbox close/generation 协议安全淘汰，
   application dispatch 返回 `Closed`/`Empty` 且不调用脚本。
 - [x] service error 不自动 fallback；failed status 作为 immutable completion data 交给 controller，
@@ -390,9 +390,9 @@ UI 状态，默认 Box 路径仍未被隐式接管。
 
 ### 示例应用
 
-- [x] 新增完整桌面 editor 示例：XML、CSS、`.tbs`、C++ host、document service DLL。
+- [x] 新增完整桌面 editor 示例：XML、CSS、`.toad`、C++ host、document service DLL。
 - [x] 示例支持 textarea 编辑、save command、saving 状态、重复点击 gate 和 completion 成功/失败提示。
-- [x] 真实 `editor.tbs` 的 JIT contract test 覆盖单 in-flight request identity、失败后恢复及
+- [x] 真实 `editor.toad` 的 JIT contract test 覆盖单 in-flight request identity、失败后恢复及
   mismatched/duplicate completion 拒绝；测试不维护脚本副本。
 - [ ] 增加 dirty binding，并在可编辑控件的值变化能生成非 consumed change snapshot 后提交真实文档内容。
 - [x] 示例不在生产代码嵌入测试数据或本机绝对路径。
@@ -401,21 +401,21 @@ UI 状态，默认 Box 路径仍未被隐式接管。
 ### 回归
 
 - [ ] 无 controller Box 行为与 command snapshot 不变。
-- [x] `FLEXUI_ENABLE_TURBOSCRIPT=OFF` configure/build/test 通过。
+- [x] `FLEXUI_ENABLE_TOAD=OFF` configure/build/test 通过。
 - [x] `FLEXUI_ENABLE_PLUGINS=OFF` configure/build/test 通过；Host、manifest tests 和测试 DLL 不生成，
   `PluginSDK`/ABI test 保留。
-- [ ] 两 feature 同时关闭时不部署 TurboScript/plugin runtime。
+- [ ] 两 feature 同时关闭时不部署 Toad/plugin runtime。
 - [ ] 现有 hand-built examples 与 UiDocument tests 通过。
-- [x] hidden OpenGL editor smoke 覆盖 XML click、TurboScript JIT、DLL submit/completion、UI mutation
+- [x] hidden OpenGL editor smoke 覆盖 XML click、Toad JIT、DLL submit/completion、UI mutation
   和 application-before-plugin shutdown。
 
-完成条件：`XML + CSS + .tbs + DLL` 构成完整桌面应用闭环，且每个 feature 可以独立关闭。
+完成条件：`XML + CSS + .toad + DLL` 构成完整桌面应用闭环，且每个 feature 可以独立关闭。
 
 ## P7：性能、安全与稳定性收口
 
 ### Benchmark
 
-- [ ] 建立 cold load 分项 benchmark：plugin/document/CSS/MIR/TurboScript/first frame。
+- [ ] 建立 cold load 分项 benchmark：plugin/document/CSS/MIR/Toad/first frame。
 - [ ] 建立 steady callback、mutation commit、binding update 和 frame benchmark。
 - [ ] 覆盖典型、峰值和资源上限：1k/10k nodes、binding burst、event burst、queue saturation。
 - [ ] 记录每帧 allocation；热事件路径避免动态分配和字符串查找。
@@ -453,7 +453,7 @@ UI 状态，默认 Box 路径仍未被隐式接管。
 - [ ] MSVC Debug/Release build 与 CTest 通过。
 - [ ] install/export targets 与独立 consumer 通过。
 - [ ] 应用包不包含源码树、本机绝对路径或未声明 DLL。
-- [ ] 检查 TurboScript、gCanvas、GLFW、插件 SDK 和其他依赖许可证。
+- [ ] 检查 Toad、gCanvas、GLFW、插件 SDK 和其他依赖许可证。
 - [ ] 记录 executable、runtime、每 plugin 和 GPU backend 二进制体积。
 - [ ] 定义 plugin SDK semantic version 与 ABI compatibility policy。
 - [ ] 对 DLL manifest/hash/signature 的生产策略形成明确配置。
@@ -498,6 +498,6 @@ ctest --preset win-dev-user -R "<smallest-related-test-regex>" --output-on-failu
 - [ ] callback、mutation、service 和 application reload 不产生半提交状态。
 - [ ] 无脚本、无插件路径保持兼容且无额外逐帧开销。
 - [ ] Windows OpenGL 交付矩阵的输入、IME、DPI、clipboard、resize、focus 和 shutdown 通过。
-- [ ] TurboScript 和 DLL ABI 均有 install-tree 外部 consumer 测试。
+- [ ] Toad 和 DLL ABI 均有 install-tree 外部 consumer 测试。
 - [ ] 性能、安全、资源上限、部署文件和许可证均有记录。
 

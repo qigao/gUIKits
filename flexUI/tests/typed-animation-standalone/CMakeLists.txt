@@ -3,7 +3,8 @@ project(StunTypedAnimationQualification LANGUAGES CXX)
 
 include(CTest)
 get_filename_component(STUN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
-find_package(Salts CONFIG REQUIRED PATHS "$ENV{SALTS_ROOT}" NO_DEFAULT_PATH)
+find_package(SaltsBase CONFIG REQUIRED PATHS "$ENV{SALTS_BASE_ROOT}" NO_DEFAULT_PATH)
+find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}" NO_DEFAULT_PATH)
 find_package(nlohmann_json CONFIG REQUIRED)
 
 # Compile the actual registration/render call sites without a window or GPU.
@@ -12,7 +13,7 @@ add_library(animation_call_sites OBJECT
   "${STUN_ROOT}/flexUI/src/box.cpp"
   "${STUN_ROOT}/flexUI/src/render_manager.cpp"
   "${STUN_ROOT}/flexUI/src/style_property_impact.cpp")
-target_link_libraries(animation_call_sites PRIVATE Salts::Core Salts::CMeta
+target_link_libraries(animation_call_sites PRIVATE Salts::Core CMeta::CMeta
   nlohmann_json::nlohmann_json)
 
 # Run the existing production manager suites against the real registry and SDK.
@@ -22,7 +23,7 @@ foreach(suite IN ITEMS typed_animation typed_transition)
     "${STUN_ROOT}/flex/tests/cmeta_types_peer.cpp"
     "${STUN_ROOT}/flexUI/src/transition.cpp"
     "${STUN_ROOT}/flexUI/src/style_property_registry.cpp")
-  target_link_libraries(test_${suite} PRIVATE Salts::TinyTest Salts::Core Salts::CMeta)
+  target_link_libraries(test_${suite} PRIVATE Salts::TinyTest Salts::Core CMeta::CMeta)
   add_test(NAME test_${suite} COMMAND test_${suite})
   set_tests_properties(test_${suite} PROPERTIES TIMEOUT 30)
 endforeach()
