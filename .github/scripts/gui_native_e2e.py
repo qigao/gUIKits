@@ -638,6 +638,14 @@ def estimate_blur_radius(pixels, start, end, grid):
     if start == end:
         return None
     width, height = BLUR_BOX[2]-BLUR_BOX[0], BLUR_BOX[3]-BLUR_BOX[1]
+    # Very small nonzero kernels may be quantized to the same visible
+    # result as identity. Never count a frame matching either endpoint.
+    for endpoint in (start, end):
+        profiles = blur_animation_profiles(endpoint)
+        reference = tuple(blur_profile_pixel(profiles,x,y)
+                          for y in range(height) for x in range(width))
+        if gaussian_error(pixels, reference)["mismatched_pixels"] == 0:
+            return None
     actual = tuple(pixels[y*width+x] for x,y in BLUR_ANIMATION_PROBES)
     ranked = []
     for radius, profiles, probes in grid:
