@@ -368,8 +368,8 @@ namespace gcanvas
         // Paint parameters remain the caller's responsibility, as for other draws.
         // GL/GLES: bounded nested scopes. A new physical extent is admitted only
         // at a closed frame boundary; old targets retire before replacement.
-        // Vulkan: with Shader/Material enabled, one non-nested group per frame
-        // on an explicitly premultiplied, fixed-extent external target.
+        // Vulkan: with Shader/Material enabled, bounded nested/sequential
+        // groups on an explicitly premultiplied, fixed-extent external target.
         // Unsupported targets, unbalanced scopes and exhausted limits fail
         // explicitly. No CPU readback or ordinary Image exposure.
         virtual void begin_layer(float opacity);

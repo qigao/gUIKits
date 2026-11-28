@@ -958,40 +958,52 @@ namespace gcanvas
             throw std::logic_error("Vulkan layers require a premultiplied external target");
         if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
             throw std::invalid_argument("Layer opacity must be finite and in [0,1]");
-        if (layer_open_ || layer_recorded_)
-            throw std::logic_error("Vulkan currently supports one non-nested layer per frame");
+        if (layer_depth_ >= layer_depth_limit ||
+            layer_depth_ >= _resource_limits.max_layer_depth)
+            throw std::length_error("Vulkan layer depth exceeded");
         const auto width = static_cast<std::size_t>(_width);
         const auto height = static_cast<std::size_t>(_height);
-        if (_resource_limits.max_layer_depth == 0 || _resource_limits.max_layers_per_frame == 0 ||
-            width > _resource_limits.max_layer_pixels / height ||
-            width > _resource_limits.max_layer_work_pixels / height)
-            throw std::length_error("Vulkan layer budget exceeded");
+        if (width == 0 || height == 0 || width > _resource_limits.max_layer_pixels / height)
+            throw std::length_error("Vulkan layer target pixel budget exceeded");
+        const auto pixels = width * height;
+        if (layer_depth_ + 1U > _resource_limits.max_layer_pixels / pixels)
+            throw std::length_error("Vulkan aggregate layer target pixel budget exceeded");
+        if (layer_count_ >= _resource_limits.max_layers_per_frame ||
+            layer_count_ >= uniform_rect_capacity ||
+            layer_count_ >= _resource_limits.max_layer_work_pixels / pixels)
+            throw std::length_error("Vulkan layer frame work/count budget exceeded");
 
-        // Split the existing clip sequence. The child begins with no parent
-        // mask, and the previous clip is explicitly reconstructed at resume.
+        // Reserve both command records before publishing either. A layer
+        // owns its clip and records a split independent of mask geometry.
         draw_sequence_chain.reserve(draw_sequence_chain.size() + 1U);
-        layer_parent_clip_ = draw_sequence_chain.back();
-        layer_begin_sequence_ = draw_sequence_chain.size();
-        layer_first_ = static_cast<std::uint32_t>(storage.size());
-        draw_sequence_chain.push_back({static_cast<int>(layer_first_),
+        layer_boundaries_.reserve(layer_boundaries_.size() + 1U);
+        const auto first = static_cast<std::uint32_t>(storage.size());
+        layer_scopes_[layer_depth_] = {draw_sequence_chain.back(), opacity};
+        layer_boundaries_.push_back({draw_sequence_chain.size(), first,
+                                     layer_depth_, true});
+        draw_sequence_chain.push_back({static_cast<int>(first),
                                        {{0, 0}, {static_cast<std::uint32_t>(_width),
                                                   static_cast<std::uint32_t>(_height)}}});
-        layer_opacity_ = opacity;
-        layer_open_ = layer_recorded_ = true;
+        ++layer_count_;
+        ++layer_depth_;
+        layer_peak_depth_ = (std::max)(layer_peak_depth_, layer_depth_);
     }
 
     void ContextImplVulkan::end_layer()
     {
         shader_runtime_->require_owner_thread();
-        if (!layer_open_)
+        if (layer_depth_ == 0)
             throw std::logic_error("No open Vulkan layer to end");
         draw_sequence_chain.reserve(draw_sequence_chain.size() + 1U);
-        enqueue_layer_composite(); // preflights before publishing the paired draw
-        layer_resume_sequence_ = draw_sequence_chain.size();
-        auto resumed = layer_parent_clip_;
-        resumed.start_index = static_cast<int>(layer_composite_index_);
+        layer_boundaries_.reserve(layer_boundaries_.size() + 1U);
+        const auto depth = layer_depth_ - 1U;
+        const auto scope = layer_scopes_[depth];
+        const auto instance = enqueue_layer_composite(scope.opacity, depth);
+        layer_boundaries_.push_back({draw_sequence_chain.size(), instance, depth, false});
+        auto resumed = scope.parent_clip;
+        resumed.start_index = static_cast<int>(instance);
         draw_sequence_chain.push_back(resumed);
-        layer_open_ = false;
+        --layer_depth_;
     }
 #endif
 
@@ -999,7 +1011,7 @@ namespace gcanvas
     {
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
         shader_runtime_->require_owner_thread();
-        if (layer_open_)
+        if (layer_depth_ != 0)
             throw std::logic_error("Cannot draw an unbalanced Vulkan layer");
 #endif
         ContextImplVulkan* impl = getImpl(this);
@@ -2167,6 +2179,17 @@ namespace gcanvas
             VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
             VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
             VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        // Both CLEAR and LOAD passes use the same dependency contract so
+        // attachment compatibility is retained. A reused private image may
+        // have been sampled in the previous parent segment.
+        if (target_alpha_ == TargetAlphaMode::PremultipliedSourceOver)
+        {
+            subpassDependency.srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                                              VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+            subpassDependency.dstStageMask |= VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+            subpassDependency.srcAccessMask = VK_ACCESS_SHADER_READ_BIT |
+                VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        }
         subpassDependency.dependencyFlags = 0;
 
         // --------------- Create Render Pass Create Info ---------------
@@ -3064,14 +3087,14 @@ namespace gcanvas
     {
         sync_external_target();
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
-        if (layer_recorded_)
+        if (!layer_boundaries_.empty())
             prepare_layer_resources();
 #endif
         if (!storage.empty())
             update_storage(frameResources[0]);
 
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
-        if (layer_recorded_)
+        if (!layer_boundaries_.empty())
             record_layer_frame(external_target_->command_buffer, frameBuffers[0],
                                frameResources[0].descriptor_set);
         else
@@ -3114,7 +3137,8 @@ namespace gcanvas
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
         material_image_draws_.clear();
         material_parameters_.clear();
-        layer_open_ = layer_recorded_ = false;
+        layer_boundaries_.clear();
+        layer_depth_ = layer_peak_depth_ = layer_count_ = 0;
 #endif
         storage.clear();
         path_draws.clear();
