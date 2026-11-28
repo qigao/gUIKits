@@ -455,6 +455,7 @@ void ContextImplVulkan::destroy_layer_resources() noexcept
         frame.layer_target_count = 0;
         destroy_layer_target(frame.layer_filter_scratch);
         frame.layer_filter_material_set = VK_NULL_HANDLE;
+        frame.layer_filter_offsets.clear();
     }
     for (auto* handle : {&layer_pipeline_, &layer_clipped_pipeline_,
                          &layer_child_pipeline_, &layer_child_clipped_pipeline_,
@@ -750,9 +751,10 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
             if (boundary.filter)
             {
                 auto& scratch = frame.layer_filter_scratch;
-                filter_pass(target, scratch, boundary.instance, frame.layer_filter_horizontal_offset);
+                const auto& offsets = frame.layer_filter_offsets[boundary.filter_index];
+                filter_pass(target, scratch, boundary.instance, offsets[0]);
                 sample_ready(scratch);
-                filter_pass(scratch, target, boundary.instance, frame.layer_filter_vertical_offset);
+                filter_pass(scratch, target, boundary.instance, offsets[1]);
                 sample_ready(target);
             }
 
@@ -832,34 +834,53 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
         frame.material_shader_capacity = shaders;
         frame.material_image_capacity = texture_capacity;
     }
-    // Immutable per-slot filter axis blocks live after ordinary Material
-    // snapshots in the same mapped UBO. No descriptor updates during recording.
+    // Each recorded layer owns its H/V blocks in the completed frame slot.
+    // The draw queue can be cleared as soon as commands are submitted; GPU
+    // offsets address only this slot's mapped bytes until its fence/host completion.
     VkDeviceSize required = material_parameters_.size();
-    std::array<std::uint8_t, 16> horizontal{}, vertical{};
+    using AxisBlocks = std::array<std::array<std::uint8_t, 48>, 2>;
+    std::vector<AxisBlocks> packed_filters;
+    frame.layer_filter_offsets.clear();
+    std::size_t filter_bytes = 0;
     if (layer_needs_filter_)
     {
         const auto& asset = *layer_filter_asset_;
         const auto& plan = asset.plan(shader::Target::Vulkan);
-        const auto pack = [&](const float (&step)[2], auto& bytes) {
-            const auto result = shader::pack_parameters(asset.model().schema, plan,
-                asset.parameter_schema(), step, sizeof(step), bytes.data(), bytes.size());
-            if (!result) throw std::invalid_argument(result.message);
-        };
-        const float h[] = {1.0f / static_cast<float>(_width), 0.0f};
-        const float v[] = {0.0f, 1.0f / static_cast<float>(_height)};
-        pack(h, horizontal);
-        pack(v, vertical);
+        filter_bytes = plan.block.size;
+        const bool variable = filter_bytes == 48U;
+        const auto native_bytes = (variable ? 11U : 2U) * sizeof(float);
         const auto align = [&](VkDeviceSize value) {
             return (value + material_alignment_ - 1U) / material_alignment_ * material_alignment_;
         };
-        const auto h_offset = align(required);
-        const auto v_offset = align(h_offset + horizontal.size());
-        required = v_offset + vertical.size();
-        if (required > (std::numeric_limits<std::uint32_t>::max)() ||
-            required > (std::numeric_limits<std::size_t>::max)())
-            throw std::length_error("Vulkan Gaussian filter uniform extent exceeded");
-        frame.layer_filter_horizontal_offset = static_cast<std::uint32_t>(h_offset);
-        frame.layer_filter_vertical_offset = static_cast<std::uint32_t>(v_offset);
+        packed_filters.resize(layer_filter_weights_.size());
+        frame.layer_filter_offsets.resize(layer_filter_weights_.size());
+        for (std::size_t i = 0; i < layer_filter_weights_.size(); ++i)
+        {
+            std::array<float, 11> horizontal{}, vertical{};
+            horizontal[0] = 1.0f / static_cast<float>(_width);
+            vertical[1] = 1.0f / static_cast<float>(_height);
+            if (variable)
+            {
+                const auto& weights = layer_filter_weights_[i];
+                std::copy(weights.begin(), weights.end(), horizontal.begin() + 2);
+                std::copy(weights.begin(), weights.end(), vertical.begin() + 2);
+            }
+            const auto pack = [&](const auto& native, auto& bytes) {
+                const auto result = shader::pack_parameters(asset.model().schema, plan,
+                    asset.parameter_schema(), native.data(), native_bytes, bytes.data(), bytes.size());
+                if (!result) throw std::invalid_argument(result.message);
+            };
+            pack(horizontal, packed_filters[i][0]);
+            pack(vertical, packed_filters[i][1]);
+            const auto h_offset = align(required);
+            const auto v_offset = align(h_offset + filter_bytes);
+            required = v_offset + filter_bytes;
+            if (required > (std::numeric_limits<std::uint32_t>::max)() ||
+                required > (std::numeric_limits<std::size_t>::max)())
+                throw std::length_error("Vulkan Gaussian filter uniform extent exceeded");
+            frame.layer_filter_offsets[i] = {static_cast<std::uint32_t>(h_offset),
+                                             static_cast<std::uint32_t>(v_offset)};
+        }
     }
     if (required > frame.material_capacity)
     {
@@ -886,8 +907,10 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
     if (layer_needs_filter_)
     {
         auto* mapped = static_cast<std::uint8_t*>(frame.material_mapped_data);
-        std::memcpy(mapped + frame.layer_filter_horizontal_offset, horizontal.data(), horizontal.size());
-        std::memcpy(mapped + frame.layer_filter_vertical_offset, vertical.data(), vertical.size());
+        for (std::size_t i = 0; i < packed_filters.size(); ++i)
+            for (std::size_t axis = 0; axis < 2; ++axis)
+                std::memcpy(mapped + frame.layer_filter_offsets[i][axis],
+                            packed_filters[i][axis].data(), filter_bytes);
     }
     const auto allocate = [&](VkDescriptorSetLayout layout)
     {
@@ -924,7 +947,7 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
     {
         frame.layer_filter_material_set = allocate(image_material_layout_);
         write_buffer(frame.layer_filter_material_set, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC,
-                     frame.material_buffer, 16);
+                     frame.material_buffer, filter_bytes);
     }
     for (auto& entry : frame.image_sets)
     {

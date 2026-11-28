@@ -130,8 +130,9 @@ namespace gcanvas
             std::size_t layer_target_count = 0;
             layer_target layer_filter_scratch{};
             VkDescriptorSet layer_filter_material_set = VK_NULL_HANDLE;
-            std::uint32_t layer_filter_horizontal_offset = 0;
-            std::uint32_t layer_filter_vertical_offset = 0;
+            // One pair of dynamic offsets per queued filter. GPU commands
+            // refer to this completed slot's immutable mapped UBO bytes.
+            std::vector<std::array<std::uint32_t, 2>> layer_filter_offsets;
 #endif
         };
 
@@ -180,6 +181,7 @@ namespace gcanvas
             draw_sequence parent_clip{};
             float opacity = 1.0f;
             bool filter = false;
+            std::size_t filter_index = 0;
         };
         struct layer_boundary
         {
@@ -188,6 +190,7 @@ namespace gcanvas
             std::size_t target;
             bool begin;
             bool filter;
+            std::size_t filter_index = 0;
         };
         std::array<layer_scope, layer_depth_limit> layer_scopes_{};
         std::vector<layer_boundary> layer_boundaries_;
@@ -196,7 +199,13 @@ namespace gcanvas
         bool layer_needs_filter_ = false;
         std::optional<ShaderAsset> layer_filter_asset_;
         VkPipeline layer_filter_pipeline_ = VK_NULL_HANDLE;
-        void begin_layer_impl(float opacity, bool filter);
+        // Native normalized weights, copied at enqueue; fixed Gaussian5
+        // uses a placeholder entry. Axis steps are packed at submission.
+        std::vector<std::array<float, 9>> layer_filter_weights_;
+        void begin_layer_impl(float opacity, bool filter, std::size_t work,
+                              std::size_t filter_index = 0);
+        void record_layer_filter(float opacity, const ShaderAsset& asset,
+                                 const std::array<float, 9>& weights, std::size_t work);
         bool has_retained_layer_scratch() const noexcept;
         void prepare_layer_filter_pipeline();
         VkRenderPass layer_clear_pass_ = VK_NULL_HANDLE;
@@ -397,10 +406,12 @@ namespace gcanvas
             return {depth < layer_depth_limit ? depth : layer_depth_limit, count,
                     _resource_limits.max_layer_pixels, _resource_limits.max_layer_work_pixels,
                     external_target_ ? 1U : frames_in_flight, retained_depth,
-                    has_retained_layer_scratch() ? 1U : 0U, true};
+                    has_retained_layer_scratch() ? 1U : 0U, true, true};
         }
         void begin_layer(float opacity) override;
         void begin_gaussian_layer(float opacity, const ShaderAsset& asset) override;
+        void begin_gaussian_layer(float opacity, const ShaderAsset& asset,
+                                  int radius, double sigma) override;
         void end_layer() override;
 #endif
         void set_clear_color(color value) override;

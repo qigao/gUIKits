@@ -76,3 +76,24 @@ GUI #143 artifact 15266236550, Gaussian17 build key
 All six artifact lengths/SHA256 and canonical provenance verified from the
 actual ZIP; target layouts are 48 bytes, offsets 0/8/16/32. No generated
 payload committed in this slice.
+
+## P4h.2b candidate: Vulkan explicit-asset execution
+
+Vulkan accepts the same exact Gaussian17 schema and physical domains as
+GL/GLES. Enqueue snapshots normalized weights per filtered group; the
+boundary indexes that snapshot. Before acquiring/recording the frame,
+pack physical H/V axis steps and weights using the canonical CMeta record,
+append two aligned 16- or 48-byte blocks per filter to the existing material
+UBO arena, and bind each boundary's dynamic offsets. The completed frame
+slot owns the bytes until its existing fence/host completion. Scratch,
+render-pass dependencies, parent composite and one immutable filter asset
+per Context are unchanged. Gaussian17 charges 37 work units; Gaussian5
+keeps three. No per-pass wait, extra shader registry or fallback.
+
+Existing compiler-enabled capture fixtures share the independent two-kernel
+full-frame oracle (including boundary, work rejection, identity and empty
+reuse). The managed Vulkan smoke also exercises five submissions without
+intermediate readback, followed by a variable impulse, on a separate Context
+and again after native resize. Exact-head CI with Vulkan validation is
+required. No local full build or GPU success claimed. Compiler-free embedded
+asset distribution, mixed filter identity support and FlexUI remain open.

@@ -10,9 +10,7 @@
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include <gcanvas/shader_assets.hpp>
 #if defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
-#include <nlohmann/json.hpp>
-#include <fstream>
-#include <iterator>
+#include "variable_gaussian_cases.hpp"
 #endif
 #endif
 
@@ -180,104 +178,24 @@ inline void verify_gaussian_layer_pixels(Context& canvas)
 }
 
 #if defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
-inline ShaderAsset load_variable_gaussian_asset()
-{
-    const std::string root = GCANVAS_GAUSSIAN17_GPU_ASSET_DIR;
-    const auto read = [&](const std::string& relative) {
-        std::ifstream file(root + "/" + relative, std::ios::binary);
-        if (!file) throw std::runtime_error("Missing actual compiled Gaussian17 asset: " + relative);
-        return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    };
-    const auto manifest = read("manifest.json");
-    const auto parsed = nlohmann::json::parse(manifest);
-    const auto payload = [&](const char* name) {
-        return read(parsed.at("artifacts").at(name).at("path").get<std::string>());
-    };
-    const auto spv = payload("fragment.spv"), gl = payload("fragment.glsl410"),
-               es = payload("fragment.essl300");
-    return ShaderAsset::from_memory(manifest, {spv, gl, es});
-}
-
 template<class Factory>
 void verify_variable_gaussian_pixels(Factory create)
 {
     const auto asset = load_variable_gaussian_asset();
     CaptureExtent extent;
     ResourceLimits limits;
-    // Two full bounded filters may be queued, even when the first uses
-    // radius two; the budget is independent of the actual number of weights.
     limits.max_layer_work_pixels = 74U * capture_extent * capture_extent;
     auto canvas = create(TargetAlphaMode::PremultipliedSourceOver, extent, limits);
-    if (!canvas->layer_limits().gaussian17)
-        throw std::runtime_error("GL variable Gaussian capability missing");
-    const auto reject = [&](const ShaderAsset& candidate, int radius, double sigma) {
-        bool denied = false;
-        try { canvas->begin_gaussian_layer(1.0f, candidate, radius, sigma); }
-        catch (const std::invalid_argument&) { denied = true; }
-        if (!denied) throw std::runtime_error("Invalid variable Gaussian accepted");
-    };
-    reject(shader::gaussian5_asset(), 2, 1.0);
-    reject(asset, -1, 1.0);
-    reject(asset, 9, 1.0);
-    reject(asset, 2, 0.0);
-    reject(asset, 2, 9.0);
-    struct Impulse { int x, y, radius; double sigma; };
-    const std::array<Impulse, 2> impulses{{{0, 5, 2, 1.0}, {24, 23, 8, 3.0}}};
-    canvas->set_clear_color(color(0, 0, 0, 0));
-    for (const auto& impulse : impulses)
-    {
-        canvas->begin_gaussian_layer(1.0f, asset, impulse.radius, impulse.sigma);
-        canvas->set_fill_color(color(255, 255, 255, 255));
-        canvas->fill_rect(impulse.x, impulse.y, 1, 1);
-        canvas->end_layer();
-    }
-    bool budget_rejected = false;
-    try { canvas->begin_gaussian_layer(1.0f, asset, 0, 1.0); }
-    catch (const std::length_error&) { budget_rejected = true; }
-    if (!budget_rejected) throw std::runtime_error("Variable Gaussian worst-case work not enforced");
-    canvas->draw_frame();
-    const auto pixels = canvas->read_pixels();
-    canvas->present_frame();
-    // Independent full-frame impulse oracle with RGBA8 rounding after each
-    // axis. The disjoint footprints also detect stale or shared parameters.
-    for (int y = 0; y < capture_extent; ++y)
-        for (int x = 0; x < capture_extent; ++x)
-        {
-            int expected = 0;
-            for (const auto& impulse : impulses)
-            {
-                const int dx = std::abs(x - impulse.x), dy = std::abs(y - impulse.y);
-                if (dx > impulse.radius || dy > impulse.radius) continue;
-                const auto weight = [&](int d) {
-                    const double q = static_cast<double>(d) / impulse.sigma;
-                    return std::exp(-0.5 * q * q);
-                };
-                double total = 0.0;
-                for (int k = -impulse.radius; k <= impulse.radius; ++k) total += weight(k);
-                const auto h = std::lround(255.0 * weight(dx) / total);
-                expected += static_cast<int>(std::lround(h * weight(dy) / total));
-            }
-            expect_capture_pixel(pixels, x, y, {expected, expected, expected, expected});
-        }
-
-    // A later frame may change radius without changing shader identity.
-    // An empty filtered sibling must not leak stale scratch color.
-    canvas->begin_gaussian_layer(1.0f, asset, 0, 1.0);
-    canvas->set_fill_color(color(255, 255, 255, 255));
-    canvas->fill_rect(12, 12, 1, 1);
-    canvas->end_layer();
-    canvas->begin_gaussian_layer(1.0f, asset, 8, 3.0);
-    canvas->end_layer();
-    canvas->draw_frame();
-    const auto identity = canvas->read_pixels();
-    canvas->present_frame();
-    for (int y = 0; y < capture_extent; ++y)
-        for (int x = 0; x < capture_extent; ++x)
-        {
-            const int value = x == 12 && y == 12 ? 255 : 0;
-            expect_capture_pixel(identity, x, y, {value, value, value, value});
-        }
+    verify_variable_gaussian_frames(*canvas, asset, [&] {
+        canvas->draw_frame();
+        auto pixels = canvas->read_pixels();
+        canvas->present_frame();
+        return pixels;
+    }, [](const auto& pixels, int x, int y, std::array<int, 4> expected) {
+        expect_capture_pixel(pixels, x, y, expected);
+    });
 }
+
 #endif
 
 template<class Factory>

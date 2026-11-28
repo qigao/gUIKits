@@ -602,6 +602,56 @@ namespace
         canvas.set_metrics(saved);
         std::cout << "Vulkan managed Gaussian impulse / frame-slot pixels PASS\n";
     }
+
+#if defined(GCANVAS_TEST_VULKAN) && defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
+    void verify_managed_variable_gaussian(gcanvas::Context& canvas,
+                                           const gcanvas::ShaderAsset& asset)
+    {
+        using namespace gcanvas;
+        const auto saved = canvas.metrics();
+        const int width = canvas.get_width(), height = canvas.get_height();
+        canvas.set_metrics(CanvasMetrics{width, height});
+        // Cycle both managed slots with changing weight snapshots, without
+        // intermediate readback. Then prove the final two-axis impulse.
+        for (int i = 0; i < 5; ++i)
+        {
+            canvas.set_clear_color(color(0,0,0,0));
+            canvas.begin_gaussian_layer(1.0f, asset, i % 3 == 0 ? 0 : 4 + i,
+                                        1.0 + i * 0.5);
+            canvas.set_fill_color(color(255, i * 30, 0, 255));
+            canvas.fill_rect(2,2,16,16);
+            canvas.end_layer();
+            canvas.draw_frame();
+            canvas.present_frame();
+        }
+        canvas.set_clear_color(color(0,0,0,0));
+        canvas.begin_gaussian_layer(1.0f, asset, 4, 2.0);
+        canvas.set_fill_color(color(255,255,255,255));
+        canvas.fill_rect(10,10,1,1);
+        canvas.end_layer();
+        canvas.draw_frame();
+        const auto pixels = canvas.read_pixels();
+        canvas.present_frame();
+        double total = 0.0;
+        const auto weight = [](int k) { return std::exp(-0.5 * k * k / 4.0); };
+        for (int k = -4; k <= 4; ++k) total += weight(k);
+        for (int y = 4; y <= 16; ++y)
+            for (int x = 4; x <= 16; ++x)
+            {
+                const auto actual = sample_logical_pixel(canvas, pixels, "vulkan",
+                    width, height, static_cast<float>(x), static_cast<float>(y));
+                const int dx = x - 10, dy = y - 10;
+                const int expected = std::abs(dx) <= 4 && std::abs(dy) <= 4
+                    ? static_cast<int>(std::lround(std::lround(255.0 * weight(dx) / total) *
+                                                    weight(dy) / total)) : 0;
+                for (const auto channel : actual)
+                    if (std::abs(static_cast<int>(channel) - expected) > 3)
+                        throw std::runtime_error("managed Vulkan variable Gaussian impulse mismatch");
+            }
+        canvas.set_metrics(saved);
+        std::cout << "Vulkan managed Gaussian17 impulse / frame-slot pixels PASS\n";
+    }
+#endif
 #endif
 } // namespace
 
@@ -959,6 +1009,21 @@ int main(int argc, char** argv)
 #if defined(GCANVAS_TEST_VULKAN)
             gcanvas::test::verify_vulkan_capture_pixels();
             std::cout << "Vulkan borrowed capture / legacy alpha pixels PASS\n";
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME) && defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
+            {
+                // A separate Context respects the pinned Gaussian5 identity
+                // of the original managed window.
+                const auto asset = gcanvas::test::load_variable_gaussian_asset();
+                auto variable_window = gcanvas::Window::create(config);
+                auto& variable = variable_window->create_context();
+                verify_managed_variable_gaussian(variable, asset);
+                variable_window->set_size(96, 48);
+                variable_window->poll_events();
+                if (variable.get_width() != 96 || variable.get_height() != 48)
+                    throw std::runtime_error("managed Gaussian17 resize did not publish physical extent");
+                verify_managed_variable_gaussian(variable, asset);
+            }
+#endif
 #endif
             constexpr std::size_t vulkan_draw_capacity = 65536U * 2U;
             bool rejected_overflow = false;
