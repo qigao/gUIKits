@@ -88,6 +88,22 @@ target_link_libraries(test_binding_runtime PRIVATE flexUI Salts::TinyTest)
 add_test(NAME test_binding_runtime COMMAND test_binding_runtime)
 set_tests_properties(test_binding_runtime PROPERTIES TIMEOUT 120)
 add_dependencies(stun_xml_runtime_qualification test_binding_runtime)
+# Use the actual independent compiler and the production Core bridge, not
+# duplicate test implementations or package-consumer qualification.
+add_executable(test_tailwind_native
+  "${STUN_ROOT}/flexUI/tests/test_tailwind_native.cpp")
+target_link_libraries(test_tailwind_native PRIVATE FlexUI::TailwindNative Salts::TinyTest)
+add_executable(test_tailwind_native_style
+  "${STUN_ROOT}/flexUI/tests/test_tailwind_native_style.cpp")
+target_link_libraries(test_tailwind_native_style PRIVATE flexUI Salts::TinyTest)
+add_executable(test_tailwindcss_module
+  "${STUN_ROOT}/flexUI/tests/test_tailwindcss_module.cpp")
+target_link_libraries(test_tailwindcss_module PRIVATE FlexUI::TailwindCSS Salts::TinyTest)
+foreach(test IN ITEMS test_tailwind_native test_tailwind_native_style test_tailwindcss_module)
+  add_test(NAME ${test} COMMAND ${test})
+  set_tests_properties(${test} PROPERTIES TIMEOUT 120)
+  add_dependencies(stun_xml_runtime_qualification ${test})
+endforeach()
 if(FLEXUI_ENABLE_TOAD)
   foreach(test IN ITEMS test_toad_controller test_toad_application
       test_desktop_editor_controller)
