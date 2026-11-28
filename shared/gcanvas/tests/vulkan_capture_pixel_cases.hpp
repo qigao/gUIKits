@@ -122,14 +122,15 @@ public:
         {
             VkImageMemoryBarrier barrier{};
             barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-            barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+            // Include the previous layout transition in the source scope.
+            barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
             barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
             barrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
             barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
             barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
             barrier.image = image;
             barrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-            vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+            vkCmdPipelineBarrier(command, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
                                  VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, nullptr,
                                  0, nullptr, 1, &barrier);
         }
@@ -213,11 +214,13 @@ inline void verify_vulkan_capture_pixels()
         canvas.draw_image(12, 2, 18, 18, image);
         canvas.remove_rect_mask();
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-        auto& shader = canvas.create_shader(shader::color_matrix_asset());
-        auto& material = canvas.create_material(shader);
+        auto& program = canvas.create_shader(shader::color_matrix_asset());
+        auto& material = canvas.create_material(program);
         generated::ColorMatrixParams parameters{};
         material.set_parameters(*generated::ColorMatrixParams_data(), &parameters,
                                 sizeof(parameters));
+        canvas.set_fill_color(color(255, 0, 0, 128));
+        canvas.fill_rect(2, 22, 12, 8);
         canvas.draw_image(2, 22, 12, 8, image, material);
 #endif
         auto pixels = fixture.render();
@@ -227,7 +230,7 @@ inline void verify_vulkan_capture_pixels()
         VulkanCaptureFixture::expect(pixels, 25, 18, {0, 0, 0, 0});
         VulkanCaptureFixture::expect(pixels, 1, 25, {0, 0, 0, 0});
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-        VulkanCaptureFixture::expect(pixels, 5, 25, {0, 0, 128, 128});
+        VulkanCaptureFixture::expect(pixels, 5, 25, {64, 0, 128, capture ? 192 : 255});
 #endif
         if (capture)
         {
