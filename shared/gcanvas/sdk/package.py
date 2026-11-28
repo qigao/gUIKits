@@ -24,14 +24,13 @@ def main():
     sha = subprocess.check_output(
         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
     ).strip()
-    cache = dict(
-        (key.split(":", 1)[0], value) for key, value in (
-            line.split("=", 1) for line in
-        (args.build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
-        if "=" in line and not line.startswith(("#", "//"))
-        )
+    # Consume the producer's generated build metadata, not incidental cache keys.
+    build_metadata = dict(
+        line.split("=", 1)
+        for line in (args.build / "gcanvas-sdk-build.txt").read_text(
+            encoding="utf-8").splitlines()
     )
-    version = cache["CMAKE_PROJECT_VERSION"]
+    version = build_metadata["version"]
     status = (args.installed / "vcpkg" / "status").read_text(encoding="utf-8")
     license_dir = args.stage / "share" / "licenses" / "gCanvas"
     license_dir.mkdir(parents=True, exist_ok=True)
@@ -48,7 +47,9 @@ def main():
         "components": ["Core", "OpenGL", "Window"],
         "shader_runtime": False,
         "build_configuration": "Release",
-        "cxx_compiler": cache["CMAKE_CXX_COMPILER"],
+        "cxx_compiler": build_metadata["cxx_compiler"],
+        "cxx_compiler_id": build_metadata["cxx_compiler_id"],
+        "cxx_compiler_version": build_metadata["cxx_compiler_version"],
     }
     (args.stage / "sdk-provenance.json").write_text(
         json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
