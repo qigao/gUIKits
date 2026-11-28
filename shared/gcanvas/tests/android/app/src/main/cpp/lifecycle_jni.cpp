@@ -5,6 +5,9 @@
 #include "gcanvas/backends/opengles.hpp"
 #include "gcanvas/platform/android_egl.hpp"
 #include "../../../../../material_pixel_cases.hpp"
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include "../../../../../variable_gaussian_cases.hpp"
+#endif
 
 #include <array>
 #include <cmath>
@@ -187,6 +190,47 @@ namespace
         __android_log_print(ANDROID_LOG_INFO, "GCANVAS_ANDROID_TEST",
                             "Gaussian5+17 mixed physical pixels / %s PASS", phase);
     }
+
+    void verify_effect_chain_surface(const char* phase, int radius, double sigma)
+    {
+        using namespace gcanvas;
+        const int width = context->get_width(), height = context->get_height();
+        if (width < 32 || height < 32)
+            throw std::runtime_error("Effect chain requires a 32x32 physical region");
+        const auto saved = context->metrics();
+        context->set_metrics(CanvasMetrics{width, height});
+        context->remove_rect_mask();
+        context->set_clear_color(color(0, 0, 0, 255));
+        const LayerEffectStage stages[] = {
+            {LayerFilterAbi::Gaussian5, &shader::gaussian5_asset()},
+            {LayerFilterAbi::Gaussian17, &shader::gaussian17_asset(), radius, sigma}};
+        context->begin_effect_layer(.75f, stages, 2U);
+        gcanvas::test::paint_effect_chain_source(*context);
+        context->end_layer();
+        context->draw_frame();
+        const auto pixels = context->read_pixels();
+        context->present_frame();
+        context->set_metrics(saved);
+        if (pixels.size() != static_cast<std::size_t>(width) * height * 4U)
+            throw std::runtime_error("Effect chain Android readback size mismatch");
+        // Fixed first-stage footprint fits the reference extent; the final
+        // stage has no further pass that reads its output beyond this region
+        // on the same axis. Opaque black Surface backing is not sampled.
+        const gcanvas::test::ReferenceGaussian reference[] = {{2,1.0}, {radius,sigma}};
+        const auto expected = gcanvas::test::effect_chain_reference(reference, 2U, .75);
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x)
+            {
+                const auto offset = static_cast<std::size_t>((height - 1 - y) * width + x) * 4U;
+                const auto& value = expected[static_cast<std::size_t>(y * 32 + x)];
+                for (std::size_t ch = 0; ch < 3U; ++ch)
+                    if (std::abs(static_cast<int>(pixels[offset + ch]) - value[ch]) > 3)
+                        throw std::runtime_error(std::string("Effect chain Android ") + phase +
+                            " pixel (" + std::to_string(x) + "," + std::to_string(y) + ")");
+            }
+        __android_log_print(ANDROID_LOG_INFO, "GCANVAS_ANDROID_TEST",
+                            "Gaussian5+17 ordered effect-chain pixels / %s PASS", phase);
+    }
 #endif
 
     void render_first_frame()
@@ -291,6 +335,7 @@ namespace
             material_cases->run();
             verify_gaussian_surface("initial Surface");
             verify_mixed_gaussian_surface("initial Surface", 4, 2.0);
+            verify_effect_chain_surface("initial Surface", 4, 2.0);
 #endif
             render_first_frame();
             stage = 1;
@@ -305,6 +350,7 @@ namespace
         material_cases->verify_after_resize();
         verify_gaussian_surface("replacement Surface");
         verify_mixed_gaussian_surface("replacement Surface", 8, 3.0);
+        verify_effect_chain_surface("replacement Surface", 8, 3.0);
 #endif
         render_second_frame();
         stage = 2;

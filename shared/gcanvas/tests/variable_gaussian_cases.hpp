@@ -6,6 +6,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace gcanvas::test
 {
@@ -131,6 +132,146 @@ void verify_variable_gaussian_frames(Context& canvas, const ShaderAsset& asset,
                                                 std::exp(-0.5 * dy * dy) / total)) : 0;
             expect(nested, x, y, {value, value, value, value});
         }
+}
+
+// Independent reference: no production kernel builder, pass planner,
+// CMeta packing, or shader implementation. Quantize each replacement write.
+using EffectPixel = std::array<int, 4>;
+struct ReferenceGaussian { int radius; double sigma; };
+
+inline void paint_effect_chain_source(Context& canvas)
+{
+    canvas.set_fill_color(color(255, 0, 0, 255));
+    canvas.fill_rect(0, 4, 12, 10);
+    canvas.set_fill_color(color(0, 0, 255, 255));
+    canvas.fill_rect(6, 7, 9, 10);
+    canvas.set_fill_color(color(255, 255, 255, 255));
+    canvas.fill_rect(25, 25, 1, 1);
+}
+
+inline std::vector<EffectPixel> effect_chain_reference(
+    const ReferenceGaussian* stages, std::size_t count, double opacity)
+{
+    constexpr int extent = 32;
+    const auto index = [](int x, int y) { return static_cast<std::size_t>(y * extent + x); };
+    std::vector<EffectPixel> source(extent * extent);
+    for (int y = 0; y < extent; ++y)
+        for (int x = 0; x < extent; ++x)
+        {
+            if (x < 12 && y >= 4 && y < 14)
+                source[index(x, y)] = {255, 0, 0, 255};
+            if (x >= 6 && x < 15 && y >= 7 && y < 17)
+                source[index(x, y)] = {0, 0, 255, 255};
+            if (x == 25 && y == 25)
+                source[index(x, y)] = {255, 255, 255, 255};
+        }
+    for (std::size_t i = 0; i < count; ++i)
+    {
+        const auto radius = stages[i].radius;
+        const auto sigma = stages[i].sigma;
+        const auto weight = [sigma](int k) {
+            const double q = static_cast<double>(k) / sigma;
+            return std::exp(-0.5 * q * q);
+        };
+        double total = 0.0;
+        for (int k = -radius; k <= radius; ++k) total += weight(k);
+        for (int axis = 0; axis < 2; ++axis)
+        {
+            std::vector<EffectPixel> output(extent * extent);
+            for (int y = 0; y < extent; ++y)
+                for (int x = 0; x < extent; ++x)
+                {
+                    std::array<double, 4> sums{};
+                    for (int k = -radius; k <= radius; ++k)
+                    {
+                        const int sx = x + (axis == 0 ? k : 0);
+                        const int sy = y + (axis == 1 ? k : 0);
+                        if (sx < 0 || sx >= extent || sy < 0 || sy >= extent) continue;
+                        const auto w = weight(k) / total;
+                        const auto& pixel = source[index(sx, sy)];
+                        for (std::size_t ch = 0; ch < sums.size(); ++ch)
+                            sums[ch] += w * pixel[ch];
+                    }
+                    for (std::size_t ch = 0; ch < sums.size(); ++ch)
+                        output[index(x, y)][ch] = static_cast<int>(std::lround(sums[ch]));
+                }
+            source.swap(output);
+        }
+    }
+    for (auto& pixel : source)
+        for (auto& channel : pixel)
+            channel = static_cast<int>(std::lround(opacity * channel));
+    return source;
+}
+
+template<class Render, class Expect>
+void verify_effect_chain_frames(Context& canvas, Render render, Expect expect)
+{
+    if (canvas.layer_limits().max_effect_stages != kMaxLayerEffectStages)
+        throw std::runtime_error("Ordered effect chain capability missing");
+    const auto& fixed = shader::gaussian5_asset();
+    const auto& variable = shader::gaussian17_asset();
+    const LayerEffectStage fixed_stage{LayerFilterAbi::Gaussian5, &fixed};
+    const LayerEffectStage narrow{LayerFilterAbi::Gaussian17, &variable, 2, .8};
+    const LayerEffectStage wide{LayerFilterAbi::Gaussian17, &variable, 5, 2.0};
+    const auto reject = [&](const LayerEffectStage* stages, std::size_t count) {
+        bool denied = false;
+        try { canvas.begin_effect_layer(1.0f, stages, count); }
+        catch (const std::invalid_argument&) { denied = true; }
+        if (!denied) throw std::runtime_error("Invalid effect chain admitted");
+    };
+    reject(nullptr, 1U);
+    reject(&fixed_stage, 0U);
+    const LayerEffectStage invalid[] = {fixed_stage, {LayerFilterAbi::Gaussian17, &variable, 9, 1}};
+    reject(invalid, 2U);
+    const LayerEffectStage wrong[] = {narrow, {LayerFilterAbi::Gaussian5, &variable}};
+    reject(wrong, 2U);
+    const LayerEffectStage missing[] = {fixed_stage, {LayerFilterAbi::Gaussian17, nullptr, 2, 1}};
+    reject(missing, 2U);
+    const LayerEffectStage wrong_fixed{LayerFilterAbi::Gaussian5, &fixed, 2, 1};
+    reject(&wrong_fixed, 1U);
+    const LayerEffectStage too_many[] = {fixed_stage, fixed_stage, fixed_stage, fixed_stage, fixed_stage};
+    bool capacity_denied = false;
+    try { canvas.begin_effect_layer(1.0f, too_many, 5U); }
+    catch (const std::length_error&) { capacity_denied = true; }
+    if (!capacity_denied) throw std::runtime_error("Effect stage capacity not enforced");
+    const LayerEffectStage over_budget[] = {wide, narrow, wide};
+    bool budget_denied = false;
+    try { canvas.begin_effect_layer(1.0f, over_budget, 3U); }
+    catch (const std::length_error&) { budget_denied = true; }
+    if (!budget_denied) throw std::runtime_error("Effect chain aggregate work not enforced");
+
+    const auto verify = [&](std::vector<LayerEffectStage> stages,
+                            const std::vector<ReferenceGaussian>& reference, bool exhaust) {
+        canvas.set_clear_color(color(0, 0, 0, 0));
+        canvas.begin_effect_layer(.75f, stages.data(), stages.size());
+        // Caller memory and parameter values are not retained by the command.
+        for (auto& stage : stages) stage = {};
+        paint_effect_chain_source(canvas);
+        canvas.end_layer();
+        if (exhaust)
+        {
+            bool denied = false;
+            try { canvas.begin_layer(1.0f); }
+            catch (const std::length_error&) { denied = true; }
+            if (!denied) throw std::runtime_error("Exact chain work budget not enforced");
+        }
+        const auto pixels = render();
+        const auto expected = effect_chain_reference(reference.data(), reference.size(), .75);
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x)
+                expect(pixels, x, y, expected[static_cast<std::size_t>(y * 32 + x)]);
+        const auto limits = canvas.layer_limits();
+        if (limits.retained_depth != 1U || limits.retained_scratch != 1U)
+            throw std::runtime_error("Effect chain did not reuse exactly one layer and scratch");
+    };
+    // Depth one, two retained targets and 73 full-target work units:
+    // two variable stages fit exactly only with one final composite.
+    verify({narrow, wide}, {{2, .8}, {5, 2.0}}, true);
+    verify({wide, narrow}, {{5, 2.0}, {2, .8}}, true);
+    verify({fixed_stage, wide}, {{2, 1.0}, {5, 2.0}}, false);
+    verify({wide, fixed_stage, fixed_stage, fixed_stage},
+           {{5, 2.0}, {2, 1.0}, {2, 1.0}, {2, 1.0}}, false);
 }
 
 } // namespace gcanvas::test

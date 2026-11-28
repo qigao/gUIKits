@@ -517,6 +517,14 @@ inline void verify_vulkan_capture_pixels()
             return fixture.render();
         }, VulkanCaptureFixture::expect);
         fixture.canvas.reset();
+        limits.max_layer_depth = 1U;
+        limits.max_layer_pixels = 2U * VulkanCaptureFixture::extent * VulkanCaptureFixture::extent;
+        limits.max_layer_work_pixels = 73U * VulkanCaptureFixture::extent * VulkanCaptureFixture::extent;
+        fixture.create(TargetAlphaMode::PremultipliedSourceOver, limits);
+        verify_effect_chain_frames(*fixture.canvas, [&] {
+            return fixture.render();
+        }, VulkanCaptureFixture::expect);
+        fixture.canvas.reset();
     }
 #endif
     fixture.target.format = VK_FORMAT_R8G8B8A8_SRGB;

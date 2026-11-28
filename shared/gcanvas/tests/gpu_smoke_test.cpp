@@ -616,10 +616,10 @@ namespace
         for (int i = 0; i < 5; ++i)
         {
             canvas.set_clear_color(color(0,0,0,0));
-            if (i % 2 == 0)
-                canvas.begin_gaussian_layer(1.0f, shader::gaussian5_asset());
-            else
-                canvas.begin_gaussian_layer(1.0f, asset, 4 + i, 1.0 + i * 0.5);
+            const LayerEffectStage stages[] = {
+                {LayerFilterAbi::Gaussian5, &shader::gaussian5_asset()},
+                {LayerFilterAbi::Gaussian17, &asset, 4 + i, 1.0 + i * 0.5}};
+            canvas.begin_effect_layer(1.0f, stages, 2U);
             canvas.set_fill_color(color(255, i * 30, 0, 255));
             canvas.fill_rect(2,2,16,16);
             canvas.end_layer();
@@ -627,7 +627,10 @@ namespace
             canvas.present_frame();
         }
         canvas.set_clear_color(color(0,0,0,0));
-        canvas.begin_gaussian_layer(1.0f, asset, 4, 2.0);
+        const LayerEffectStage stages[] = {
+            {LayerFilterAbi::Gaussian17, &asset, 0, 1.0},
+            {LayerFilterAbi::Gaussian17, &asset, 4, 2.0}};
+        canvas.begin_effect_layer(1.0f, stages, 2U);
         canvas.set_fill_color(color(255,255,255,255));
         canvas.fill_rect(10,10,1,1);
         canvas.end_layer();
@@ -651,7 +654,7 @@ namespace
                         throw std::runtime_error("managed Vulkan variable Gaussian impulse mismatch");
             }
         canvas.set_metrics(saved);
-        std::cout << "Vulkan managed Gaussian17 impulse / frame-slot pixels PASS\n";
+        std::cout << "Vulkan managed Gaussian17 effect-chain / frame-slot pixels PASS\n";
     }
 #endif
 #endif

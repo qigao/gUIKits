@@ -183,14 +183,22 @@ void verify_variable_gaussian_pixels(Factory create)
     ResourceLimits limits;
     limits.max_layer_work_pixels = 74U * capture_extent * capture_extent;
     auto canvas = create(TargetAlphaMode::PremultipliedSourceOver, extent, limits);
-    verify_variable_gaussian_frames(*canvas, asset, [&] {
+    const auto render = [&] {
         canvas->draw_frame();
         auto pixels = canvas->read_pixels();
         canvas->present_frame();
         return pixels;
-    }, [](const auto& pixels, int x, int y, std::array<int, 4> expected) {
+    };
+    const auto expect = [](const auto& pixels, int x, int y, std::array<int, 4> expected) {
         expect_capture_pixel(pixels, x, y, expected);
-    });
+    };
+    verify_variable_gaussian_frames(*canvas, asset, render, expect);
+    canvas.reset();
+    limits.max_layer_depth = 1U;
+    limits.max_layer_pixels = 2U * capture_extent * capture_extent;
+    limits.max_layer_work_pixels = 73U * capture_extent * capture_extent;
+    canvas = create(TargetAlphaMode::PremultipliedSourceOver, extent, limits);
+    verify_effect_chain_frames(*canvas, render, expect);
 }
 
 template<class Factory>
