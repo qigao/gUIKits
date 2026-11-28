@@ -276,13 +276,13 @@ jobs:
             /usr/bin/python3 .github/scripts/gui_native_e2e.py \
               --exe build/stun-gui/bin/flexui_desktop_editor \
               --source-sha "${{ steps.source.outputs.sha }}" \
-              --native-paint --timeout 30 --ocr-initial Save --ocr-after 'Saved by' \
+              --native-paint --timeout 40 --ocr-initial Save --ocr-after 'Saved by' \
               --out build/stun-gui/gui-e2e/native-paint
           xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp -noreset' \
             /usr/bin/python3 .github/scripts/gui_native_e2e.py \
               --exe build/stun-gui/bin/flexui_desktop_editor \
               --source-sha "${{ steps.source.outputs.sha }}" \
-              --native-paint --backend vulkan --timeout 30 --ocr-initial Save --ocr-after 'Saved by' \
+              --native-paint --backend vulkan --timeout 40 --ocr-initial Save --ocr-after 'Saved by' \
               --out build/stun-gui/gui-e2e/native-paint-vulkan
 
       - name: Preserve exact-head actual GUI screenshot evidence

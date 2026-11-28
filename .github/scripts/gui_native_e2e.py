@@ -46,6 +46,15 @@ GROUP_ROIS = {
     "backing": (138, 35, 142, 49),
 }
 GROUP_CENTER = (208, 42)
+# Independent third swatch contract: 24+96+16+144+16=296, y=24.
+# Red [12,36)x[10,26), nested half-opacity blue [28,52)x[10,26),
+# white physical impulse at (76,18), outer group opacity .75.
+GAUSSIAN_BOX = (296, 24, 392, 60)
+GAUSSIAN_CENTER = (328, 42)
+GAUSSIAN_PROBES = {"red": (20,18), "overlap": (32,18), "blue": (44,18),
+                   "left_halo": (11,18), "top_halo": (20,9),
+                   "impulse": (76,18), "impulse_diagonal": (77,19),
+                   "outside_support": (79,18), "backing": (4,4)}
 
 
 class VisualFailure(RuntimeError):
@@ -509,6 +518,142 @@ def qualify_native_preview(disp, target, process, expected_rect, deadline, out, 
     report["result"] = "PASS"
 
 
+def gaussian_expected(enabled, *, horizontal_only=False):
+    """Independent RGB oracle for the whole swatch, including quantization."""
+    x1, y1, x2, y2 = GAUSSIAN_BOX
+    width, height = x2 - x1, y2 - y1
+    def quantize(value):
+        return int(math.floor(value + .5))
+    source = []
+    for y in range(height):
+        for x in range(width):
+            red = 12 <= x < 36 and 10 <= y < 26
+            blue = 28 <= x < 52 and 10 <= y < 26
+            if (x, y) == (76, 18):
+                source.append((255, 255, 255))
+            elif blue:
+                source.append((127 if red else 0, 0, 128))
+            else:
+                source.append((255, 0, 0) if red else (0, 0, 0))
+    if enabled:
+        kernel = [math.exp(-.5 * i * i) for i in range(-2, 3)]
+        total = sum(kernel)
+        kernel = [v / total for v in kernel]
+        for axis in (0, 1):
+            if horizontal_only and axis == 1:
+                break
+            filtered = []
+            for y in range(height):
+                for x in range(width):
+                    accum = [0., 0., 0.]
+                    for k, weight in zip(range(-2, 3), kernel):
+                        sx, sy = (x + k, y) if axis == 0 else (x, y + k)
+                        if 0 <= sx < width and 0 <= sy < height:
+                            pixel = source[sy * width + sx]
+                            for c in range(3):
+                                accum[c] += weight * pixel[c]
+                    filtered.append(tuple(quantize(v) for v in accum))
+            source = filtered
+    # Black opaque backing is not a filter input. Multiply associated
+    # color by the single outer group opacity after both passes.
+    return tuple(tuple(quantize(.75 * c) for c in rgb) for rgb in source)
+
+
+def gaussian_pixels(frame):
+    x1, y1, x2, y2 = GAUSSIAN_BOX
+    if not (0 <= x1 < x2 <= frame.width and 0 <= y1 < y2 <= frame.height):
+        raise VisualFailure("Gaussian swatch outside real client frame",
+                            code="gaussian5_pixels")
+    pixels = frame.load()
+    return tuple(tuple(pixels[x,y][:3]) for y in range(y1,y2) for x in range(x1,x2))
+
+
+def gaussian_error(actual, expected, tolerance=4):
+    if len(actual) != len(expected) or not expected:
+        raise VisualFailure("Gaussian swatch pixel extent mismatch", code="gaussian5_pixels")
+    deltas = [max(abs(a-b) for a,b in zip(p,q)) for p,q in zip(actual,expected)]
+    return {"max_delta": max(deltas), "mismatched_pixels": sum(d > tolerance for d in deltas),
+            "total_pixels": len(deltas)}
+
+
+def qualify_native_gaussian(disp, target, process, expected_rect, deadline, out, report):
+    """Real XML subtree, fixed H/V effect, routed Toad switch, persistent pixels."""
+    from PIL import Image
+    expected = {False: gaussian_expected(False), True: gaussian_expected(True)}
+    latest = out / "desktop_gaussian_latest.png"
+    report.update(box=list(GAUSSIAN_BOX), probes={k:list(v) for k,v in GAUSSIAN_PROBES.items()},
+                  samples=[], mouse_events=[])
+    width = GAUSSIAN_BOX[2] - GAUSSIAN_BOX[0]
+
+    def point(where, click=False):
+        report["mouse_events"].append(mouse(
+            disp, target, *where, click=click, expected_rect=expected_rect))
+
+    def phase(name, enabled, hold=.15):
+        began = time.monotonic()
+        phase_deadline = min(deadline, began + 3.5)
+        stable_since = None
+        last_error = None
+        while time.monotonic() < phase_deadline:
+            if process.poll() is not None:
+                raise VisualFailure(f"editor exited during Gaussian preview: {process.returncode}")
+            frame = capture(disp, target, expected_rect=expected_rect, desktop_path=latest)
+            pixels = gaussian_pixels(frame)
+            last_error = gaussian_error(pixels, expected[enabled])
+            # Demand discrimination from the opposite state, not just a
+            # permissive match of both states within the tolerance.
+            opposite = gaussian_error(pixels, expected[not enabled])
+            now = time.monotonic()
+            if last_error["mismatched_pixels"] == 0 and opposite["mismatched_pixels"] > 0:
+                if stable_since is None:
+                    stable_since = now
+                elif now - stable_since >= hold:
+                    client_path = out / f"gaussian_{name}.png"
+                    desktop_path = out / f"desktop_gaussian_{name}.png"
+                    frame.save(client_path)
+                    latest.replace(desktop_path)
+                    x,y,w,h = expected_rect
+                    with Image.open(client_path) as client, Image.open(desktop_path) as desktop:
+                        if (client.mode != "RGB" or desktop.mode != "RGB" or
+                                desktop.crop((x,y,x+w,y+h)).tobytes() != client.tobytes() or
+                                gaussian_pixels(client) != pixels):
+                            raise VisualFailure("retained Gaussian pixels differ from desktop capture",
+                                                code="gaussian5_pixels")
+                    report["samples"].append(dict(
+                        frame=name, enabled=enabled, elapsed_seconds=round(now-began,4),
+                        pixels=last_error, opposite_mismatches=opposite["mismatched_pixels"],
+                        rgb={key:list(pixels[py*width+px])
+                             for key,(px,py) in GAUSSIAN_PROBES.items()},
+                        region_sha256=hashlib.sha256(bytes(c for rgb in pixels for c in rgb)).hexdigest(),
+                        client=client_path.name, desktop=desktop_path.name))
+                    return
+            else:
+                stable_since = None
+            time.sleep(.035)
+        raise VisualFailure(f"{name}: Gaussian5 enabled={enabled}, last pixel errors {last_error}",
+                            code="gaussian5_pixels")
+
+    point(PREVIEW_AWAY)
+    phase("initial_off", False)
+    point(GAUSSIAN_CENTER)
+    phase("hover_on", True)
+    point(PREVIEW_AWAY)
+    phase("hover_leave_off", False)
+    point(GAUSSIAN_CENTER)
+    phase("hover_again_on", True)
+    point(GAUSSIAN_CENTER, click=True)
+    phase("toad_off_while_hovered", False)
+    point(PREVIEW_AWAY)
+    phase("toad_off_persist", False, hold=.5)
+    point(GAUSSIAN_CENTER)
+    phase("toad_off_overrides_hover", False)
+    point(GAUSSIAN_CENTER, click=True)
+    phase("toad_on", True)
+    point(PREVIEW_AWAY)
+    phase("toad_on_persist", True, hold=.8)
+    report["result"] = "PASS"
+
+
 def qualify_native_group(disp, target, process, expected_rect, deadline, out, report):
     """Real nested subtree opacity, including hover transitions and Toad writes."""
     from PIL import Image
@@ -741,6 +886,11 @@ def run(args):
                                      deadline, out, metadata["native_group_opacity"])
                 print("NATIVE_GROUP_OPACITY PASS", args.source_sha, backend,
                       "nested overlap, group interpolation, routed Toad click and persistence")
+                metadata["native_gaussian5"] = {"result": "FAIL"}
+                qualify_native_gaussian(disp, target, process, expected_rect,
+                                        deadline, out, metadata["native_gaussian5"])
+                print("NATIVE_GAUSSIAN5 PASS", args.source_sha, backend,
+                      "whole swatch H/V oracle, real hover and routed Toad persistence")
             center = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
             metadata["hover_mouse"] = mouse(
                 disp, target, *center, expected_rect=expected_rect)

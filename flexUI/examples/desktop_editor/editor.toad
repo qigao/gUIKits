@@ -88,3 +88,21 @@ func group_clicked(event) {
   )};
 };
 export("group_clicked");
+
+// First click explicitly disables the hover-selected filter. The next click
+// enables it persistently. Only the routed group receives this mutation.
+gaussian_enabled = true;
+func gaussian_clicked(event) {
+  gaussian_enabled = !gaussian_enabled;
+  if (gaussian_enabled) {
+    return map {mutations: list(
+      map {type: "set_style_number", target: event.current_target,
+           property: "group-gaussian5", value: 1}
+    )};
+  };
+  return map {mutations: list(
+    map {type: "set_style_number", target: event.current_target,
+         property: "group-gaussian5", value: 0}
+  )};
+};
+export("gaussian_clicked");
