@@ -36,6 +36,7 @@ enum class StylePropertyId : std::uint16_t {
     ImageTintColor,
     GroupOpacity,
     GroupGaussian5,
+    GroupBlur,
 };
 
 } // namespace flexUI::detail

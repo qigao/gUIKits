@@ -103,16 +103,25 @@ public:
 
   void end_frame() override { ++end_frame_calls; }
   void validate_layer_plan(float, float, float, std::size_t depth,
-                           std::size_t count, std::size_t filters) const override {
-    if (!layer_capable || (filters && !gaussian_capable))
+                           std::size_t count, std::size_t filters,
+                           std::size_t variable_filters, float max_logical_blur) const override {
+    if (!layer_capable || (filters && !gaussian_capable) ||
+        (variable_filters && !variable_gaussian_capable))
       throw std::logic_error("no layer support");
-    if (depth > 2 || count > 3 || count + 2 * filters > 5)
+    if (variable_filters && (max_logical_blur <= 0.0f || max_logical_blur > 8.0f))
+      throw std::invalid_argument("blur radius");
+    if (depth > 2 || count > 3 ||
+        count + 2 * filters + 36 * variable_filters > (variable_gaussian_capable ? 40U : 5U))
       throw std::length_error("layer budget");
   }
   void begin_layer(float opacity) override { layer_events.push_back(opacity); }
   void begin_gaussian_layer(float opacity) override {
     layer_events.push_back(opacity);
     ++gaussian_begins;
+  }
+  void begin_gaussian_layer(float opacity, float radius) override {
+    layer_events.push_back(opacity);
+    variable_blurs.push_back(radius);
   }
   void end_layer() override { layer_events.push_back(-1.0f); }
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
@@ -218,6 +227,7 @@ public:
     caps.image_tint = tint_capable;
     caps.isolated_layers = layer_capable;
     caps.gaussian_layers = gaussian_capable;
+    caps.variable_gaussian_layers = variable_gaussian_capable;
     return caps;
   }
 
@@ -282,6 +292,8 @@ public:
   bool tint_capable = false;
   bool layer_capable = false;
   bool gaussian_capable = false;
+  bool variable_gaussian_capable = false;
+  std::vector<float> variable_blurs;
   std::size_t gaussian_begins = 0;
   std::vector<float> layer_events;
   std::vector<flex::Color> image_tints;
@@ -454,6 +466,38 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.begin_frame_calls, before);
   }
 
+  it("preflights and snapshots variable group blur") {
+    RecordingRenderer backend;
+    backend.layer_capable = backend.gaussian_capable = backend.variable_gaussian_capable = true;
+    Renderer renderer(&backend);
+    const auto caps = renderer.capabilities();
+    const auto make = [&](float radius, std::size_t count) {
+      RenderCommandList list(caps);
+      list.begin_frame({100,80,1});
+      for (std::size_t i = 0; i < count; ++i) {
+        list.begin_layer(0.5f, false, radius);
+        list.end_layer();
+      }
+      list.end_frame();
+      return list;
+    };
+    auto filtered = make(2.5f, 1);
+    check_true(filtered.signature() != make(4.0f, 1).signature());
+    filtered.replay(renderer);
+    check_equal(backend.variable_blurs.size(), std::size_t{1});
+    check_equal(backend.variable_blurs.back(), 2.5f);
+    const auto before = backend.begin_frame_calls;
+    auto over = make(1.0f, 2);
+    check_throws_as(over.replay(renderer), std::length_error);
+    check_equal(backend.begin_frame_calls, before);
+    backend.variable_gaussian_capable = false;
+    check_throws_as(filtered.replay(renderer), std::logic_error);
+    check_equal(backend.begin_frame_calls, before);
+    RenderCommandList invalid(caps);
+    check_throws_as(invalid.begin_layer(1.0f, true, 2.0f), std::invalid_argument);
+    check_throws_as(invalid.begin_layer(1.0f, false, 9.0f), std::invalid_argument);
+  }
+
   it("mounts conditional Gaussian5 and shares the opacity scope with Binding") {
     RecordingRenderer backend;
     backend.layer_capable = true;
@@ -531,6 +575,86 @@ spec("RenderCommandList replays backend-neutral commands") {
     group->set_hover(false);
     box.update();
     verify(false);
+  }
+
+  it("mounts variable group blur and shares the opacity scope with Binding") {
+    RecordingRenderer backend;
+    backend.layer_capable = true;
+    backend.variable_gaussian_capable = true;
+    Box box(&backend);
+    box.set_viewport(100,80);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="VariableGroup">
+        <div id="root">
+          <div id="group" native-paint="group-blur-0 hover:group-blur-[2.5] group-opacity-50">
+            <div id="child"/>
+          </div>
+        </div>
+      </ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto registry = WidgetRegistry::builtins();
+    RecordingRenderer denied;
+    denied.layer_capable = true;
+    Box rejected(&denied);
+    const auto refused = UiDocumentInstantiator::instantiate(rejected, *program.program, registry);
+    check_false(bool(refused));
+    check(refused.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+    check_null(rejected.root());
+    check_equal(rejected.owned_element_count(), std::size_t{0});
+
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    box.load_css("#root { width:100px; height:80px; } "
+                 "#group { width:60px; height:40px; background-color:#ffffff; } "
+                 "#child { width:20px; height:20px; background-color:#ff0000; }");
+    auto* group = box.get_by_id("group");
+    auto* child = box.get_by_id("child");
+    check_not_null(group);
+    check_not_null(child);
+    Renderer facade(&backend);
+    RenderManager manager(&facade);
+    const auto snapshot = [&] {
+      return manager.build_frame_commands({box.root(), {100,80,1}, {0,0,0,1}},
+                                          backend.capabilities());
+    };
+    const auto verify = [&](float radius) {
+      const auto frame = snapshot();
+      std::size_t count = 0;
+      for (const auto& command : frame.commands()) {
+        if (const auto* layer = std::get_if<BeginLayerCommand>(&command)) {
+          ++count;
+          check_equal(layer->logical_blur_radius, radius);
+          check_false(layer->gaussian5);
+          check_within(layer->opacity, 0.5f, 0.0001f);
+        }
+      }
+      check_equal(count, std::size_t{1});
+      return frame.signature();
+    };
+    box.update();
+    check_within(group->computed_style->group_blur, 0.0f, 0.0001f);
+    const auto idle = verify(0.0f);
+    group->set_hover(true);
+    box.update();
+    check_within(group->computed_style->group_blur, 2.5f, 0.0001f);
+    check_within(child->computed_style->group_blur, 0.0f, 0.0001f);
+    check_true(verify(2.5f) != idle);
+    auto& runtime = box.bindings();
+    runtime.inputs().set_number("enable", 0.0);
+    const auto binding = runtime.targets().bind_style_number(*group, "group-blur", "enable");
+    box.update();
+    check_within(group->computed_style->group_blur, 0.0f, 0.0001f);
+    verify(0.0f);
+    runtime.inputs().set_number("enable", 2.5);
+    box.update();
+    verify(2.5f);
+    check_true(runtime.targets().unbind(binding.id));
+    group->set_hover(false);
+    box.update();
+    verify(0.0f);
   }
 
   it("captures a mounted native subtree with typed group opacity and binding") {

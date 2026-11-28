@@ -19,7 +19,8 @@ bool supported_paint_property(StylePropertyId property) noexcept {
            property == StylePropertyId::ImageTintStrength ||
            property == StylePropertyId::ImageTintColor ||
            property == StylePropertyId::GroupOpacity ||
-           property == StylePropertyId::GroupGaussian5;
+           property == StylePropertyId::GroupGaussian5 ||
+           property == StylePropertyId::GroupBlur;
 }
 
 bool normalized_channel(float value) noexcept {
@@ -68,7 +69,8 @@ NativeWriteResult write_native_declaration(
         if (!style_property_accepts_type(*property, supplied_type)) {
             return {NativeError::PropertyTypeMismatch, 0};
         }
-        if (!valid_value(value) || !style_property_accepts_value(*property, supplied_type, &value)) {
+        if ((declaration.property != StylePropertyId::GroupBlur && !valid_value(value)) ||
+            !style_property_accepts_value(*property, supplied_type, &value)) {
             return {NativeError::InvalidValue, 0};
         }
         if (!style_property_write(*property, candidate, supplied_type, &value)) {

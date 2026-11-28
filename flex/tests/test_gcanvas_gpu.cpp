@@ -371,6 +371,42 @@ void validate_gaussian_layers(gcanvas::Context& context, flex::Renderer& rendere
     }
   }
 }
+
+void validate_variable_gaussian_layers(gcanvas::Context& context, flex::Renderer& renderer,
+                                       gcanvas::Backend backend) {
+  check_true(renderer.capabilities().variable_gaussian_layers);
+  const auto saved = context.metrics();
+  context.set_metrics({kCanvasWidth / 2, kCanvasHeight / 2, 1.0f, 1.0f,
+                       0.0f, 0.0f, 2.0f});
+  renderer.validate_layer_plan(kCanvasWidth/2, kCanvasHeight/2, 1, 1, 1, 0, 1, 2.0f);
+  check_throws_as(renderer.validate_layer_plan(kCanvasWidth/2, kCanvasHeight/2, 1,
+                                               1, 1, 0, 1, 4.25f),
+                  std::invalid_argument);
+  renderer.begin_frame(kCanvasWidth/2, kCanvasHeight/2, 1);
+  renderer.clear({0,0,0,1});
+  renderer.begin_gaussian_layer(1.0f, 2.0f);
+  renderer.draw_rect(4,4,0.5f,0.5f,0,flex::Paint::solid(flex::Color{1,1,1,1}),
+                     flex::Paint::none(),0);
+  renderer.end_layer();
+  renderer.end_frame();
+  const auto pixels = context.read_pixels();
+  context.present_frame();
+  double sum = 0.0;
+  const auto weight = [](int k) { return std::exp(-0.5*k*k/4.0); };
+  for (int k = -4; k <= 4; ++k) sum += weight(k);
+  for (int y = 2; y <= 14; ++y)
+    for (int x = 2; x <= 14; ++x) {
+      const int dx = x-8, dy = y-8;
+      const int expected = std::abs(dx)<=4 && std::abs(dy)<=4
+        ? static_cast<int>(std::lround(std::lround(255.0*weight(dx)/sum)*weight(dy)/sum))
+        : 0;
+      const auto p = sample_pixel(pixels, backend, x, y);
+      check_true(std::abs(static_cast<int>(p.r)-expected)<=3 &&
+                 std::abs(static_cast<int>(p.g)-expected)<=3 &&
+                 std::abs(static_cast<int>(p.b)-expected)<=3 && p.a>=250);
+    }
+  context.set_metrics(saved);
+}
 #endif
 
 void validate_backend(gcanvas::Backend backend) {
@@ -405,6 +441,7 @@ void validate_backend(gcanvas::Backend backend) {
   validate_image_tint(context, *renderer, backend);
   validate_isolated_layers(context, *renderer, backend);
   validate_gaussian_layers(context, *renderer, backend);
+  validate_variable_gaussian_layers(context, *renderer, backend);
 #endif
 
   auto definition = flex::Definition::load(standard_scene_source());
