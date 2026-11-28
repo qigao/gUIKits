@@ -1280,8 +1280,6 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     void ContextImplGl::set_clear_color(color color)
     {
         _clear_color = color;
-        glClearColor(_clear_color.rf(), _clear_color.gf(), _clear_color.bf(), _clear_color.af());
-
     }
 
     void ContextImplGl::set_rect_mask(float x, float y, float width, float height)
@@ -1380,6 +1378,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             rerecord = true;
         }
 
+        // Retained canvas state is applied only after its native context is current.
+        glClearColor(_clear_color.rf(), _clear_color.gf(), _clear_color.bf(), _clear_color.af());
         glStencilMask(0xff);
         glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
