@@ -69,6 +69,100 @@ inline void expect_capture_pixel(const std::vector<std::uint8_t>& pixels, int x,
                                      std::to_string(expected[channel]));
 }
 
+// Actual same-context layer draws: the two half-alpha children are captured
+// first, then the group is multiplied by 0.5 exactly once. No CPU copy is
+// involved except the final test oracle readback.
+inline void verify_group_pixels(Context& canvas, bool capture)
+{
+    canvas.remove_rect_mask();
+    canvas.set_clear_color(color(0, 0, 0, 0));
+    canvas.set_fill_color(color(0, 255, 0, 128));
+    canvas.fill_rect(0, 0, 8, 20);
+
+    canvas.set_rect_mask(0, 0, 27, 22);
+    canvas.begin_layer(0.5f);
+    canvas.set_rect_mask(0, 0, 30, 18);
+    canvas.set_fill_color(color(255, 0, 0, 128));
+    canvas.fill_rect(2, 2, 18, 18);
+    const unsigned char blue[] = {0, 0, 255, 128};
+    auto& image = canvas.create_image(1, 1, 4, blue, sizeof(blue));
+    canvas.draw_image(12, 2, 18, 18, image);
+    canvas.end_layer();
+
+    // Parent clip still applies to following content.
+    canvas.set_fill_color(color(255, 255, 0, 255));
+    canvas.fill_rect(14, 10, 4, 4);
+    canvas.fill_rect(28, 4, 3, 3);
+    canvas.remove_rect_mask();
+
+    // Reuse the same texture after its prior composite, with a new clear.
+    canvas.begin_layer(0.25f);
+    canvas.set_fill_color(color(255, 255, 255, 255));
+    canvas.fill_rect(2, 24, 6, 6);
+    canvas.end_layer();
+    canvas.begin_layer(1.0f);
+    canvas.end_layer();
+
+    canvas.draw_frame();
+    auto pixels = canvas.read_pixels();
+    canvas.present_frame();
+    expect_capture_pixel(pixels, 5, 8, {64, 96, 0, capture ? 160 : 192});
+    expect_capture_pixel(pixels, 10, 8, {64, 0, 0, 64});
+    expect_capture_pixel(pixels, 15, 8, {32, 0, 64, 96});
+    expect_capture_pixel(pixels, 25, 8, {0, 0, 64, 64});
+    expect_capture_pixel(pixels, 28, 5, {0, 0, 0, 0});
+    expect_capture_pixel(pixels, 15, 19, {0, 0, 0, 0});
+    expect_capture_pixel(pixels, 15, 11, {255, 255, 0, 255});
+    expect_capture_pixel(pixels, 5, 26, {64, 64, 64, 64});
+
+    // Parent stencil clip and the layer's own stencil clip have separate
+    // attachments. Restore the parent clip both for composition and siblings.
+    canvas.set_clear_color(color(0, 0, 0, 0));
+    canvas.set_convex_mask({vec2(2, 2), vec2(30, 2), vec2(2, 30)});
+    canvas.begin_layer(0.5f);
+    canvas.set_convex_mask({vec2(2, 2), vec2(30, 2), vec2(30, 30)});
+    canvas.set_fill_color(color(255, 0, 255, 255));
+    canvas.fill_rect(0, 0, 32, 32);
+    canvas.end_layer();
+    canvas.set_fill_color(color(0, 255, 0, 255));
+    canvas.fill_rect(24, 24, 5, 5);
+    canvas.remove_rect_mask();
+    canvas.draw_frame();
+    pixels = canvas.read_pixels();
+    canvas.present_frame();
+    expect_capture_pixel(pixels, 15, 5, {128, 0, 128, 128});
+    expect_capture_pixel(pixels, 5, 20, {0, 0, 0, 0});
+    expect_capture_pixel(pixels, 26, 26, {0, 0, 0, 0});
+
+    bool bad_opacity = false;
+    try { canvas.begin_layer(-0.1f); }
+    catch (const std::invalid_argument&) { bad_opacity = true; }
+    if (!bad_opacity)
+        throw std::runtime_error("invalid layer opacity accepted");
+    bool unmatched_end = false;
+    try { canvas.end_layer(); }
+    catch (const std::logic_error&) { unmatched_end = true; }
+    if (!unmatched_end)
+        throw std::runtime_error("unmatched layer end accepted");
+
+    canvas.set_clear_color(color(0, 0, 0, 0));
+    canvas.begin_layer(0.0f);
+    bool nested = false, unbalanced = false;
+    try { canvas.begin_layer(1.0f); }
+    catch (const std::logic_error&) { nested = true; }
+    try { canvas.draw_frame(); }
+    catch (const std::logic_error&) { unbalanced = true; }
+    if (!nested || !unbalanced)
+        throw std::runtime_error("invalid layer scope accepted");
+    canvas.set_fill_color(color(255, 255, 255, 255));
+    canvas.fill_rect(0, 0, 32, 32);
+    canvas.end_layer();
+    canvas.draw_frame();
+    pixels = canvas.read_pixels();
+    canvas.present_frame();
+    expect_capture_pixel(pixels, 15, 15, {0, 0, 0, 0});
+}
+
 // The actual backend draws a straight-alpha solid followed by an ordinary
 // image (Material path when enabled). Expectations are independent RGBA8 values.
 template<class Factory>
@@ -94,6 +188,7 @@ void verify_capture_pixels(Factory create)
         expect_capture_pixel(pixels, 15, 8, {64, 0, 128, capture ? 192 : 255});
         expect_capture_pixel(pixels, 25, 8, {0, 0, 128, 128});
         expect_capture_pixel(pixels, 1, 25, {0, 0, 0, 0});
+        verify_group_pixels(*canvas, capture);
         if (capture)
         {
             // A previous scissor must not restrict the next transparent clear.

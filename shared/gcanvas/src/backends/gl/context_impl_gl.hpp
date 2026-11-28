@@ -70,6 +70,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             CONVEX_MASK,
             SCISSOR_CLEAR,
             TEXTURE_INCREMENT,
+            LAYER_BEGIN,
+            LAYER_END,
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
             MATERIAL_IMAGE,
 #endif
@@ -80,6 +82,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             int scissor_index;
             draw_call_type type;
             int path_index = -1;
+            float layer_opacity = 1.0f;
         };
         struct path_draw
         {
@@ -150,6 +153,22 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         const TargetAlphaMode _target_alpha;
         GLint capture_framebuffer_ = 0;
         void validate_capture_target() const;
+
+        // Private, same-Context GPU target. Commands never expose its texture
+        // as a straight-alpha Image. Sequential scopes reuse it in GL order.
+        GLuint layer_framebuffer_ = 0;
+        GLuint layer_texture_ = 0;
+        GLuint layer_stencil_ = 0;
+        GLuint layer_program_ = 0;
+        GLint layer_source_location_ = -1;
+        GLint layer_opacity_location_ = -1;
+        int layer_width_ = 0, layer_height_ = 0;
+        int queued_layer_width_ = 0, queued_layer_height_ = 0;
+        std::size_t layer_count_ = 0;
+        bool layer_open_ = false;
+        void prepare_layer_target();
+        void release_layer_target() noexcept;
+
         const detail::GlRuntime* _runtime = nullptr;
         const char* _vertex_shader_source = nullptr;
         const char* _fragment_shader_source = nullptr;
@@ -262,6 +281,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         void set_rect_mask(float x, float y, float width, float height) override;
         void set_convex_mask(const std::vector<vec2>& vertices) override;
         void remove_rect_mask() override;
+        void begin_layer(float opacity) override;
+        void end_layer() override;
         void draw_frame() override;
         void present_frame() override;
         std::vector<std::uint8_t> read_pixels() override;

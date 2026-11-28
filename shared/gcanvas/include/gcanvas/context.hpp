@@ -73,6 +73,11 @@ namespace gcanvas
         std::size_t max_materials = 256;
         std::size_t max_material_draws = 16384;
 #endif
+        // One retained full-extent RGBA8 + D24S8 scratch (nominal 8 bytes/pixel).
+        // Zero disables the corresponding layer budget.
+        std::size_t max_layer_pixels = 4096U * 4096U;
+        std::size_t max_layer_work_pixels = 64U * 1024U * 1024U;
+        std::size_t max_layers_per_frame = 64U;
     };
 
     class GCANVAS_API Context
@@ -354,6 +359,16 @@ namespace gcanvas
          */
         virtual void set_convex_mask(const std::vector<vec2>& vertices);
         virtual void remove_rect_mask() = 0;
+
+        // Record an isolated, full-target group at this point in paint order.
+        // The source starts transparent with an independent clip; the parent
+        // clip is applied at composition and restored for subsequent draws.
+        // Paint parameters remain the caller's responsibility, as for other draws.
+        // GL/GLES: one non-nested group at a time, fixed physical target extent
+        // after first use. Unsupported backends, unbalanced scopes and exhausted
+        // limits fail explicitly. No CPU readback or ordinary Image exposure.
+        virtual void begin_layer(float opacity);
+        virtual void end_layer();
 
         virtual void draw_frame() = 0;
         virtual void present_frame() = 0;
