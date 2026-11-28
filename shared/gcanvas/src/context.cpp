@@ -292,6 +292,11 @@ namespace gcanvas
     {
         throw std::logic_error("gCanvas backend does not support variable Gaussian layers");
     }
+
+    void Context::begin_effect_layer(float, const LayerEffectStage*, std::size_t)
+    {
+        throw std::logic_error("gCanvas backend does not support ordered layer effects");
+    }
 #endif
 
     void Context::end_layer()

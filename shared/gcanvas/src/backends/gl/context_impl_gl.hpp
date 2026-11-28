@@ -192,16 +192,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         std::array<layer_filter_program, 2> layer_filter_programs_{};
         struct layer_filter_parameters
         {
-            std::array<std::array<std::uint8_t, 48>, 2> blocks{};
-            std::size_t size = 0;
+            std::array<std::array<std::uint8_t, 48>, detail::kMaxLayerFragmentPasses> blocks{};
             detail::LayerEffectPlan effect;
         };
         // Indexed by recorded LAYER_BEGIN, retained through replay. Distinct
         // sibling/nested groups must never observe the last recorded weights.
         std::vector<layer_filter_parameters> layer_filter_parameters_;
-        void record_layer_filter(float opacity, const ShaderAsset& asset,
-                                 const float* horizontal, const float* vertical,
-                                 std::size_t native_bytes, detail::LayerFilterAbi abi);
         void prepare_layer_filter(std::size_t program_index);
         void execute_layer_filter(layer_target& source, const layer_filter_parameters& parameters);
 #endif
@@ -334,6 +330,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
             limits.gaussian5 = true;
             limits.gaussian17 = true;
+            limits.max_effect_stages = kMaxLayerEffectStages;
 #endif
             return limits;
         }
@@ -342,6 +339,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         void begin_gaussian_layer(float opacity, const ShaderAsset& asset) override;
         void begin_gaussian_layer(float opacity, const ShaderAsset& asset,
                                   int radius, double sigma) override;
+        void begin_effect_layer(float opacity, const LayerEffectStage* stages,
+                                std::size_t count) override;
 #endif
         void end_layer() override;
         void draw_frame() override;

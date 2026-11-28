@@ -12,6 +12,7 @@
 #include "gcanvas/gcanvas.hpp"
 #include "gcanvas/font.hpp"
 #include "gcanvas/image.hpp"
+#include "gcanvas/layer_effect.hpp"
 #include "gcanvas/paint.hpp"
 #include "gcanvas/path.hpp"
 #include "gcanvas/transform.hpp"
@@ -97,6 +98,7 @@ namespace gcanvas
         std::size_t retained_scratch = 0;
         bool gaussian5 = false;
         bool gaussian17 = false; // explicit variable-weight associated filter
+        std::size_t max_effect_stages = 0; // ordered separable stages per layer
     };
 
     class GCANVAS_API Context
@@ -404,6 +406,10 @@ namespace gcanvas
         // snapshotted per group. Unsupported backends reject, without fallback.
         virtual void begin_gaussian_layer(float opacity, const ShaderAsset& asset,
                                           int radius, double sigma);
+        // Capture once, execute 1..max_effect_stages in order, composite once.
+        // No stage-level opacity, backdrop read, fallback or arbitrary ABI.
+        virtual void begin_effect_layer(float opacity, const LayerEffectStage* stages,
+                                        std::size_t count);
 #endif
         virtual void end_layer();
 

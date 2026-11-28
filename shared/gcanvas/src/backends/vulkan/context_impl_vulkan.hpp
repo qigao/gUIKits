@@ -132,9 +132,8 @@ namespace gcanvas
             layer_target layer_filter_scratch{};
             // One descriptor per admitted ABI, with its exact block range.
             std::array<VkDescriptorSet, 2> layer_filter_material_sets{};
-            // One pair of dynamic offsets per queued filter. GPU commands
-            // refer to this completed slot's immutable mapped UBO bytes.
-            std::vector<std::array<std::uint32_t, 2>> layer_filter_offsets;
+            // One dynamic offset per pass, backed by this completed slot's UBO.
+            std::vector<std::array<std::uint32_t, detail::kMaxLayerFragmentPasses>> layer_filter_offsets;
 #endif
         };
 
@@ -208,7 +207,7 @@ namespace gcanvas
         std::array<layer_filter_program, 2> layer_filter_programs_{};
         struct layer_filter_snapshot
         {
-            std::array<float, 9> weights{};
+            std::array<std::array<float, 9>, kMaxLayerEffectStages> weights{};
             detail::LayerEffectPlan effect;
         };
         // Native normalized weights copied at enqueue; fixed Gaussian5
@@ -216,8 +215,6 @@ namespace gcanvas
         std::vector<layer_filter_snapshot> layer_filter_weights_;
         void begin_layer_impl(float opacity, bool filter, std::size_t work,
                               std::size_t filter_index = 0);
-        void record_layer_filter(float opacity, const ShaderAsset& asset,
-                                 const std::array<float, 9>& weights, detail::LayerFilterAbi abi);
         bool has_retained_layer_scratch() const noexcept;
         void prepare_layer_filter_pipeline(std::size_t program_index);
         VkRenderPass layer_clear_pass_ = VK_NULL_HANDLE;
@@ -418,12 +415,14 @@ namespace gcanvas
             return {depth < layer_depth_limit ? depth : layer_depth_limit, count,
                     _resource_limits.max_layer_pixels, _resource_limits.max_layer_work_pixels,
                     external_target_ ? 1U : frames_in_flight, retained_depth,
-                    has_retained_layer_scratch() ? 1U : 0U, true, true};
+                    has_retained_layer_scratch() ? 1U : 0U, true, true, kMaxLayerEffectStages};
         }
         void begin_layer(float opacity) override;
         void begin_gaussian_layer(float opacity, const ShaderAsset& asset) override;
         void begin_gaussian_layer(float opacity, const ShaderAsset& asset,
                                   int radius, double sigma) override;
+        void begin_effect_layer(float opacity, const LayerEffectStage* stages,
+                                std::size_t count) override;
         void end_layer() override;
 #endif
         void set_clear_color(color value) override;

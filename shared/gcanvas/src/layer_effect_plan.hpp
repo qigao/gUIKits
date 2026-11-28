@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gcanvas/layer_effect.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +12,7 @@ namespace gcanvas::detail
 // The private ordered fragment-pass IR for one captured associated-color
 // layer. Capture and final parent composition remain the enclosing Layer
 // commands. This is not a second ShaderAsset registry or public graph ABI.
-enum class LayerFilterAbi : std::uint8_t { Gaussian5, Gaussian17 };
+using ::gcanvas::LayerFilterAbi;
 enum class LayerAttachment : std::uint8_t { Layer, Scratch };
 enum class LayerAxis : std::uint8_t { Horizontal, Vertical };
 
@@ -42,7 +44,7 @@ constexpr std::size_t layer_filter_block_bytes(LayerFilterAbi abi) noexcept
     return abi == LayerFilterAbi::Gaussian5 ? 16U : 48U;
 }
 
-inline constexpr std::size_t kMaxLayerFragmentPasses = 8U;
+inline constexpr std::size_t kMaxLayerFragmentPasses = 2U * kMaxLayerEffectStages;
 
 struct LayerFragmentPass
 {
@@ -101,9 +103,8 @@ constexpr bool validate_layer_effect_plan(const LayerEffectPlan& plan,
     return true;
 }
 
-// The planner currently lowers only ordered separable stages; it can describe
-// up to four pairs for the subsequent multi-stage scheduler. A failed append
-// does not modify the existing plan. Native APIs still record one pair.
+// The planner lowers only ordered separable stages. A failed append does
+// not modify the existing bounded plan.
 constexpr bool append_layer_filter(LayerEffectPlan& plan, LayerFilterAbi abi) noexcept
 {
     LayerEffectCost ignored{};

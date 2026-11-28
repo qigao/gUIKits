@@ -970,32 +970,28 @@ namespace gcanvas
 
     void ContextImplVulkan::begin_gaussian_layer(float opacity, const ShaderAsset& asset)
     {
-        shader_runtime_->require_owner_thread();
-        record_layer_filter(opacity, asset, {}, detail::LayerFilterAbi::Gaussian5);
+        const LayerEffectStage stage{LayerFilterAbi::Gaussian5, &asset};
+        begin_effect_layer(opacity, &stage, 1U);
     }
 
     void ContextImplVulkan::begin_gaussian_layer(float opacity, const ShaderAsset& asset,
-                                                  int radius, double sigma)
+                                              int radius, double sigma)
     {
-        shader_runtime_->require_owner_thread();
-        detail::Gaussian17Weights weights{};
-        if (!detail::make_gaussian17_weights(radius, sigma, weights))
-            throw std::invalid_argument("Variable Gaussian radius or sigma outside admitted physical domain");
-        // Two fixed 17-sample passes including writes plus final composite.
-        record_layer_filter(opacity, asset, weights, detail::LayerFilterAbi::Gaussian17);
+        const LayerEffectStage stage{LayerFilterAbi::Gaussian17, &asset, radius, sigma};
+        begin_effect_layer(opacity, &stage, 1U);
     }
 
-    void ContextImplVulkan::record_layer_filter(float opacity, const ShaderAsset& asset,
-                                                const std::array<float, 9>& weights,
-                                                detail::LayerFilterAbi abi)
+    void ContextImplVulkan::begin_effect_layer(float opacity, const LayerEffectStage* stages,
+                                               std::size_t count)
     {
-        const auto admitted = detail::admit_single_layer_effect(asset, shader::Target::Vulkan, abi);
-        const auto program_index = detail::layer_program_slot(abi);
-        auto& program = layer_filter_programs_[program_index];
-        if (program.asset && program.asset->identity() != asset.identity())
-            throw std::invalid_argument("Gaussian layer asset identity is fixed per ABI");
+        shader_runtime_->require_owner_thread();
+        std::array<const ShaderAsset*, 2> pinned{};
+        for (std::size_t i = 0; i < pinned.size(); ++i)
+            if (layer_filter_programs_[i].asset)
+                pinned[i] = &*layer_filter_programs_[i].asset;
+        const auto admitted = detail::admit_layer_effect(stages, count, shader::Target::Vulkan, pinned);
         const auto index = layer_filter_weights_.size();
-        layer_filter_weights_.push_back({weights, admitted.plan});
+        layer_filter_weights_.push_back({admitted.weights, admitted.plan});
         try
         {
             begin_layer_impl(opacity, true, admitted.cost.work_units, index);
@@ -1005,8 +1001,9 @@ namespace gcanvas
             layer_filter_weights_.pop_back();
             throw;
         }
-        if (!program.asset)
-            program.asset.emplace(asset);
+        for (std::size_t i = 0; i < pinned.size(); ++i)
+            if (!pinned[i] && admitted.assets[i])
+                layer_filter_programs_[i].asset.emplace(*admitted.assets[i]);
     }
 
     void ContextImplVulkan::begin_layer_impl(float opacity, bool filter,

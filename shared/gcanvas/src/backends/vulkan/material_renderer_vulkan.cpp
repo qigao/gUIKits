@@ -3,6 +3,7 @@
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
 
 #include "../../shader_builtins.hpp"
+#include "../../layer_filter_contract.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -869,8 +870,8 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
     // The draw queue can be cleared as soon as commands are submitted; GPU
     // offsets address only this slot's mapped bytes until its fence/host completion.
     VkDeviceSize required = material_parameters_.size();
-    using AxisBlocks = std::array<std::array<std::uint8_t, 48>, 2>;
-    std::vector<AxisBlocks> packed_filters;
+    using PassBlocks = std::array<detail::LayerPassBlock, detail::kMaxLayerFragmentPasses>;
+    std::vector<PassBlocks> packed_filters;
     frame.layer_filter_offsets.clear();
     if (layer_needs_filter_)
     {
@@ -882,38 +883,21 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
         for (std::size_t i = 0; i < layer_filter_weights_.size(); ++i)
         {
             const auto& snapshot = layer_filter_weights_[i];
-            // The public enqueue path admits exactly one separable stage.
-            // Generalized stage-owned packing is the next scheduler increment.
-            const auto abi = snapshot.effect.passes[0].abi;
-            const auto& asset = *layer_filter_programs_[detail::layer_program_slot(abi)].asset;
-            const auto& plan = asset.plan(shader::Target::Vulkan);
-            const auto filter_bytes = plan.block.size;
-            const bool variable = abi == detail::LayerFilterAbi::Gaussian17;
-            const auto native_bytes = (variable ? 11U : 2U) * sizeof(float);
-            std::array<float, 11> horizontal{}, vertical{};
-            horizontal[0] = 1.0f / static_cast<float>(_width);
-            vertical[1] = 1.0f / static_cast<float>(_height);
-            if (variable)
+            for (std::size_t j = 0; j < snapshot.effect.pass_count; ++j)
             {
-                const auto& weights = snapshot.weights;
-                std::copy(weights.begin(), weights.end(), horizontal.begin() + 2);
-                std::copy(weights.begin(), weights.end(), vertical.begin() + 2);
+                const auto& pass = snapshot.effect.passes[j];
+                const auto& asset = *layer_filter_programs_[detail::layer_program_slot(pass.abi)].asset;
+                const auto bytes = detail::layer_filter_block_bytes(pass.abi);
+                const auto slot = pass.parameter_slot;
+                packed_filters[i][slot] = detail::pack_layer_effect_pass(
+                    pass, snapshot.weights[j / 2U], asset, shader::Target::Vulkan, _width, _height);
+                const auto offset = align(required);
+                required = offset + bytes;
+                if (required > (std::numeric_limits<std::uint32_t>::max)() ||
+                    required > (std::numeric_limits<std::size_t>::max)())
+                    throw std::length_error("Vulkan layer effect uniform extent exceeded");
+                frame.layer_filter_offsets[i][slot] = static_cast<std::uint32_t>(offset);
             }
-            const auto pack = [&](const auto& native, auto& bytes) {
-                const auto result = shader::pack_parameters(asset.model().schema, plan,
-                    asset.parameter_schema(), native.data(), native_bytes, bytes.data(), bytes.size());
-                if (!result) throw std::invalid_argument(result.message);
-            };
-            pack(horizontal, packed_filters[i][0]);
-            pack(vertical, packed_filters[i][1]);
-            const auto h_offset = align(required);
-            const auto v_offset = align(h_offset + filter_bytes);
-            required = v_offset + filter_bytes;
-            if (required > (std::numeric_limits<std::uint32_t>::max)() ||
-                required > (std::numeric_limits<std::size_t>::max)())
-                throw std::length_error("Vulkan Gaussian filter uniform extent exceeded");
-            frame.layer_filter_offsets[i] = {static_cast<std::uint32_t>(h_offset),
-                                             static_cast<std::uint32_t>(v_offset)};
         }
     }
     if (required > frame.material_capacity)
@@ -943,11 +927,14 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
         auto* mapped = static_cast<std::uint8_t*>(frame.material_mapped_data);
         for (std::size_t i = 0; i < packed_filters.size(); ++i)
         {
-            const auto program_index = detail::layer_program_slot(layer_filter_weights_[i].effect.passes[0].abi);
-            const auto bytes = layer_filter_programs_[program_index].asset->plan(shader::Target::Vulkan).block.size;
-            for (std::size_t axis = 0; axis < 2; ++axis)
-                std::memcpy(mapped + frame.layer_filter_offsets[i][axis],
-                            packed_filters[i][axis].data(), bytes);
+            const auto& effect = layer_filter_weights_[i].effect;
+            for (std::size_t j = 0; j < effect.pass_count; ++j)
+            {
+                const auto& pass = effect.passes[j];
+                const auto slot = pass.parameter_slot;
+                std::memcpy(mapped + frame.layer_filter_offsets[i][slot],
+                            packed_filters[i][slot].data(), detail::layer_filter_block_bytes(pass.abi));
+            }
         }
     }
     const auto allocate = [&](VkDescriptorSetLayout layout)

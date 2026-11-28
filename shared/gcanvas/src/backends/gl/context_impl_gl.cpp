@@ -1359,60 +1359,39 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     void ContextImplGl::begin_gaussian_layer(float opacity, const ShaderAsset& asset)
     {
-        shader_resources->require_owner_thread();
-        if (_width <= 0 || _height <= 0)
-            throw std::logic_error("Layer requires an idle nonempty target");
-        const float horizontal[] = {1.0f / static_cast<float>(_width), 0.0f};
-        const float vertical[] = {0.0f, 1.0f / static_cast<float>(_height)};
-        record_layer_filter(opacity, asset, horizontal, vertical, sizeof(horizontal),
-                            detail::LayerFilterAbi::Gaussian5);
+        const LayerEffectStage stage{LayerFilterAbi::Gaussian5, &asset};
+        begin_effect_layer(opacity, &stage, 1U);
     }
 
     void ContextImplGl::begin_gaussian_layer(float opacity, const ShaderAsset& asset,
                                               int radius, double sigma)
     {
-        shader_resources->require_owner_thread();
-        detail::Gaussian17Weights weights{};
-        if (!detail::make_gaussian17_weights(radius, sigma, weights))
-            throw std::invalid_argument("Variable Gaussian radius or sigma outside admitted physical domain");
-        if (_width <= 0 || _height <= 0)
-            throw std::logic_error("Layer requires an idle nonempty target");
-        // ShaderAsset's canonical native descriptor uses contiguous binary32
-        // components in semantic field order, not the padded GPU block.
-        std::array<float, 11> horizontal{}, vertical{};
-        horizontal[0] = 1.0f / static_cast<float>(_width);
-        vertical[1] = 1.0f / static_cast<float>(_height);
-        std::copy(weights.begin(), weights.end(), horizontal.begin() + 2);
-        std::copy(weights.begin(), weights.end(), vertical.begin() + 2);
-        // 17 worst-case samples and one replacement write per axis, plus
-        // final composite. Zero weights do not reduce the work reservation.
-        record_layer_filter(opacity, asset, horizontal.data(), vertical.data(),
-                            horizontal.size() * sizeof(float), detail::LayerFilterAbi::Gaussian17);
+        const LayerEffectStage stage{LayerFilterAbi::Gaussian17, &asset, radius, sigma};
+        begin_effect_layer(opacity, &stage, 1U);
     }
 
-    void ContextImplGl::record_layer_filter(float opacity, const ShaderAsset& asset,
-                                            const float* horizontal, const float* vertical,
-                                            std::size_t native_bytes, detail::LayerFilterAbi abi)
+    void ContextImplGl::begin_effect_layer(float opacity, const LayerEffectStage* stages,
+                                           std::size_t count)
     {
+        shader_resources->require_owner_thread();
+        if (_width <= 0 || _height <= 0)
+            throw std::logic_error("Layer requires an idle nonempty target");
         const auto target = _backend == Backend::OpenGLES
             ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
-        const auto admitted = detail::admit_single_layer_effect(asset, target, abi);
-        const auto& plan = asset.plan(target);
-        const auto program_index = detail::layer_program_slot(abi);
-        auto& program = layer_filter_programs_[program_index];
-        if (program.asset && program.asset->identity() != asset.identity())
-            throw std::invalid_argument("Gaussian layer asset identity is fixed per ABI");
+        std::array<const ShaderAsset*, 2> pinned{};
+        for (std::size_t i = 0; i < pinned.size(); ++i)
+            if (layer_filter_programs_[i].asset)
+                pinned[i] = &*layer_filter_programs_[i].asset;
+        const auto admitted = detail::admit_layer_effect(stages, count, target, pinned);
         layer_filter_parameters candidate{};
-        candidate.size = plan.block.size;
         candidate.effect = admitted.plan;
-        const auto pack = [&](const float* native, auto& output) {
-            const auto result = shader::pack_parameters(asset.model().schema, plan,
-                asset.parameter_schema(), native, native_bytes, output.data(), output.size());
-            if (!result)
-                throw std::invalid_argument(result.message);
-        };
-        pack(horizontal, candidate.blocks[0]);
-        pack(vertical, candidate.blocks[1]);
+        for (std::size_t i = 0; i < candidate.effect.pass_count; ++i)
+        {
+            const auto& pass = candidate.effect.passes[i];
+            const auto& asset = *admitted.assets[detail::layer_program_slot(pass.abi)];
+            candidate.blocks[pass.parameter_slot] = detail::pack_layer_effect_pass(
+                pass, admitted.weights[i / 2U], asset, target, _width, _height);
+        }
         const auto index = layer_filter_parameters_.size();
         layer_filter_parameters_.push_back(candidate);
         try
@@ -1424,8 +1403,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             layer_filter_parameters_.pop_back();
             throw;
         }
-        if (!program.asset)
-            program.asset.emplace(asset);
+        for (std::size_t i = 0; i < pinned.size(); ++i)
+            if (!pinned[i] && admitted.assets[i])
+                layer_filter_programs_[i].asset.emplace(*admitted.assets[i]);
     }
 #endif
 
@@ -2743,11 +2723,11 @@ void main() {
         glBindVertexArray(vertex_array_object);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, image_material_buffer);
         const auto pass = [&](const layer_target& input, const layer_target& output,
-                              const std::array<std::uint8_t, 48>& bytes) {
+                              const std::array<std::uint8_t, 48>& bytes, std::size_t size) {
             glBindFramebuffer(GL_FRAMEBUFFER, output.framebuffer);
             glBindTexture(GL_TEXTURE_2D, input.texture);
             glBindBuffer(GL_UNIFORM_BUFFER, image_material_buffer);
-            glBufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(parameters.size), bytes.data());
+            glBufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(size), bytes.data());
             glDrawArrays(GL_TRIANGLES, 0, 3);
         };
         const auto attachment = [&](detail::LayerAttachment which) -> layer_target& {
@@ -2762,7 +2742,7 @@ void main() {
             glUseProgram(filter.program);
             glUniform1i(filter.source_location, 0);
             pass(attachment(operation.input), attachment(operation.output),
-                 parameters.blocks[operation.parameter_slot]);
+                 parameters.blocks[operation.parameter_slot], detail::layer_filter_block_bytes(operation.abi));
         }
         // Same-context ordered rendering and texture reads; no CPU wait.
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture));
