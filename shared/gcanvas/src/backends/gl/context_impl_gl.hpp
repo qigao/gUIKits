@@ -154,19 +154,26 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         GLint capture_framebuffer_ = 0;
         void validate_capture_target() const;
 
-        // Private, same-Context GPU target. Commands never expose its texture
-        // as a straight-alpha Image. Sequential scopes reuse it in GL order.
-        GLuint layer_framebuffer_ = 0;
-        GLuint layer_texture_ = 0;
-        GLuint layer_stencil_ = 0;
+        // Private targets, one per live nesting depth. Siblings reuse a target
+        // in GL command order; the aggregate pool is bounded before recording.
+        static constexpr std::size_t layer_depth_limit = 16U;
+        struct layer_target
+        {
+            GLuint framebuffer = 0, texture = 0, stencil = 0;
+        };
+        std::array<layer_target, layer_depth_limit> layer_targets_{};
+        std::size_t layer_target_count_ = 0;
         GLuint layer_program_ = 0;
         GLint layer_source_location_ = -1;
         GLint layer_opacity_location_ = -1;
         int layer_width_ = 0, layer_height_ = 0;
         int queued_layer_width_ = 0, queued_layer_height_ = 0;
         std::size_t layer_count_ = 0;
-        bool layer_open_ = false;
+        std::size_t layer_depth_ = 0;
+        std::size_t layer_peak_depth_ = 0;
         void prepare_layer_target();
+        static void destroy_layer_target(layer_target& target) noexcept;
+        void release_layer_targets() noexcept;
         void release_layer_target() noexcept;
 
         const detail::GlRuntime* _runtime = nullptr;

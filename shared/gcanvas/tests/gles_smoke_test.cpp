@@ -197,8 +197,15 @@ int main()
         std::cout << "GLES material pixel, ownership, cache and resource limits PASS\n";
 #endif
         canvas.reset();
-        gcanvas::test::verify_capture_pixels([&](gcanvas::TargetAlphaMode mode) {
+        gcanvas::test::verify_capture_pixels([&](gcanvas::TargetAlphaMode mode,
+                                                 gcanvas::test::CaptureExtent& extent,
+                                                 const gcanvas::ResourceLimits& limits) {
             auto info = create_info;
+            info.metrics.width = extent.width;
+            info.metrics.height = extent.height;
+            info.resource_limits = limits;
+            info.host = {&extent, nullptr, nullptr, nullptr,
+                         gcanvas::test::capture_framebuffer_size};
             info.presentation = gcanvas::opengles::PresentationMode::External;
             info.target_alpha = mode;
             return gcanvas::opengles::create_context(info);
