@@ -494,6 +494,13 @@ void Element::set_state(Symbol state, bool active) {
     return;
   }
 
+  if (native_paint_ && state == Symbol("hover")) {
+    // The admitted native effect is paint-only and non-inherited. Reuse
+    // Box's existing style computation without invalidating layout.
+    mark_dirty(flex::DirtyFlags::Content);
+    if (owner_box_) owner_box_->notify_dirty_style();
+    mark_paint_dirty();
+  }
   if (widget && widget->state_affects_paint(state)) {
     mark_paint_dirty();
   }

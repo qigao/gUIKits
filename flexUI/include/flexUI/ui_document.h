@@ -16,6 +16,7 @@ namespace flexUI {
 class Box;
 class Element;
 class WidgetRegistry;
+namespace tailwind { class NativeProgram; }
 
 using UiDocumentValue = std::variant<float, std::string, bool>;
 
@@ -66,6 +67,9 @@ struct UiNodeDefinition {
   /// Internal lookup key used by registered native widget factories.
   /// Never becomes an Element ID, class, attribute or slot.
   std::string native_widget_key;
+  // Compiler-owned immutable native paint program; rebuilt from the authored
+  // property by compile_ui_definition (never trusted from caller input).
+  std::shared_ptr<const tailwind::NativeProgram> native_paint;
 };
 
 struct UiDocumentDefinition {
@@ -92,6 +96,8 @@ struct UiDocumentLimits {
   /// Applies when producing a CompiledUiProgram; legacy parse results do not
   /// own resources.
   std::size_t max_resources = 4096;
+  // Aggregate retained native paint programs in the compiled document.
+  std::size_t max_native_paint_bytes = 8U * 1024U * 1024U;
 };
 
 enum class UiDocumentErrorCode {
@@ -136,6 +142,8 @@ enum class UiDocumentErrorCode {
   InvalidComponentScope,
   MissingComponentHost,
   UnsupportedComponentResources,
+  InvalidNativePaint,
+  UnsupportedNativePaintTarget,
 };
 
 struct UiDocumentError {

@@ -8,6 +8,7 @@
 #include <flexUI/detail/css_length.h>
 #include <flexUI/detail/css_semantic_value.h>
 #include <flexUI/detail/css_typed_value.h>
+#include <flexUI/detail/tailwind_style_apply.h>
 #include <flex/core/cmeta_types.h>
 #include <lexbor/css/css.h>
 #include <lexbor/css/rule.h>
@@ -3453,6 +3454,22 @@ public:
           apply_property(prop, declaration.value, elem->computed_style);
         }
       }
+    }
+
+    // The explicitly admitted native image paint program is immutable and
+    // evaluated from this style baseline, never from the last hover result.
+    // Runtime typed controller/binding overrides retain the last precedence.
+    if (const auto* native = elem->native_paint_program()) {
+      tailwind::NativeState state;
+      state.hover = elem->is_hover();
+      state.hover_capable = elem->owner_box_ &&
+                            elem->owner_box_->media_environment().hover_available;
+      auto applied = tailwind::apply_native_style(*native, *elem->computed_style, state);
+      if (!applied) {
+        throw std::runtime_error("admitted native-paint evaluation failed: " +
+                                 applied.diagnostic.message);
+      }
+      *elem->computed_style = std::move(*applied.style);
     }
 
     // Binding/controller overrides are already typed and descriptor-validated.
