@@ -147,6 +147,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         detail::GlHost _host;
         detail::GlPresentationMode _presentation;
         Backend _backend = Backend::OpenGL;
+        const TargetAlphaMode _target_alpha;
+        GLint capture_framebuffer_ = 0;
+        void validate_capture_target() const;
         const detail::GlRuntime* _runtime = nullptr;
         const char* _vertex_shader_source = nullptr;
         const char* _fragment_shader_source = nullptr;

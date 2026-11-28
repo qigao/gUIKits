@@ -2,6 +2,13 @@
 #include "native_window_callbacks.hpp"
 #include "window_impl.hpp"
 #include "material_pixel_cases.hpp"
+#if defined(GCANVAS_TEST_OPENGL)
+#include <glad/glad.h>
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#include "gcanvas/backends/opengl.hpp"
+#include "capture_pixel_cases.hpp"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -820,6 +827,27 @@ int main(int argc, char** argv)
                 return 11;
             }
         }
+#if defined(GCANVAS_TEST_OPENGL)
+        if (backend == "opengl")
+        {
+            auto* native = static_cast<gcanvas::WindowImpl*>(window.get());
+            glfwMakeContextCurrent(native->_glfw_window);
+            gcanvas::test::verify_capture_pixels([](gcanvas::TargetAlphaMode mode) {
+                gcanvas::opengl::CreateInfo info{};
+                info.metrics.width = info.metrics.height = gcanvas::test::capture_extent;
+                info.presentation = gcanvas::opengl::PresentationMode::External;
+                info.target_alpha = mode;
+                info.host.get_proc_address = [](void*, const char* name) {
+                    return glfwGetProcAddress(name);
+                };
+                info.host.framebuffer_size = [](void*, int* w, int* h) {
+                    *w = *h = gcanvas::test::capture_extent;
+                };
+                return gcanvas::opengl::create_context(info);
+            });
+            std::cout << "OpenGL borrowed FBO capture / legacy alpha pixels PASS\n";
+        }
+#endif
         return 0;
     }
     catch (const std::exception& error)

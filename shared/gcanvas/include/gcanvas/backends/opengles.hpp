@@ -30,6 +30,13 @@ namespace gcanvas
             ResourceLimits resource_limits;
             Host host;
             PresentationMode presentation = PresentationMode::HostManaged;
+            // PremultipliedSourceOver is restricted to External presentation
+            // with a host-owned, fixed-size, single-sample linear RGBA8 FBO
+            // and stencil attachment. Bind the same FBO for read and draw
+            // before creation and every frame/readback; keep attachments alive
+            // and immutable. The host owns allocation, GL state restoration,
+            // synchronization and destruction. No implicit layer composition.
+            TargetAlphaMode target_alpha = TargetAlphaMode::CanvasAdditive;
         };
 
         /**

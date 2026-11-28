@@ -1363,12 +1363,15 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             reset_transient_path_resources();
             return;
         }
-        if (impl->storage.empty())
+        const bool capture = _target_alpha == TargetAlphaMode::PremultipliedSourceOver;
+        if (impl->storage.empty() && !capture)
             return;
         if (impl->storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::length_error("OpenGL draw storage index limit reached");
         if (_host.make_current != nullptr)
             _host.make_current(_host.user_data);
+        if (capture)
+            validate_capture_target();
         impl->rendering = true;
 
         bool rerecord = false;
@@ -1379,7 +1382,23 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         }
 
         // Retained canvas state is applied only after its native context is current.
-        glClearColor(_clear_color.rf(), _clear_color.gf(), _clear_color.bf(), _clear_color.af());
+        // Fragment shaders produce straight RGBA. On a transparent capture
+        // target RGB becomes associated through blending; alpha uses source-over.
+        // Reapply the mode even on an ordinary canvas after a borrowed capture.
+        glEnable(GL_BLEND);
+        glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                            capture ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
+        if (capture)
+        {
+            glViewport(0, 0, _width, _height);
+            glDisable(GL_SCISSOR_TEST);
+            glDisable(GL_STENCIL_TEST);
+            glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        }
+        const float clear_factor = capture ? _clear_color.af() : 1.0f;
+        glClearColor(_clear_color.rf() * clear_factor, _clear_color.gf() * clear_factor,
+                     _clear_color.bf() * clear_factor, _clear_color.af());
         glStencilMask(0xff);
         glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
@@ -1713,6 +1732,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         std::vector<std::uint8_t> pixels(pixel_count * 4U);
         if (_host.make_current != nullptr)
             _host.make_current(_host.user_data);
+        if (_target_alpha == TargetAlphaMode::PremultipliedSourceOver)
+            validate_capture_target();
         glFinish();
         glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
         return pixels;
@@ -1723,6 +1744,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         ContextImplGl* impl = getImpl(this);
         if (width < 0 || height < 0)
             throw std::invalid_argument("OpenGL framebuffer dimensions must be non-negative");
+        if (_target_alpha == TargetAlphaMode::PremultipliedSourceOver)
+        {
+            if (width != _width || height != _height)
+                throw std::logic_error("Borrowed capture target extent is fixed");
+            return;
+        }
         impl->dirty = true;
         if (width == 0 || height == 0)
         {
@@ -2311,6 +2338,46 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     
 
+    void ContextImplGl::validate_capture_target() const
+    {
+        GLint draw = 0, read = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read);
+        int width = 0, height = 0;
+        _host.framebuffer_size(_host.user_data, &width, &height);
+        if (capture_framebuffer_ == 0 || draw != capture_framebuffer_ ||
+            read != capture_framebuffer_ || width <= 0 || height <= 0 ||
+            width != _width || height != _height)
+            throw std::logic_error("Borrowed capture framebuffer or extent changed");
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+            throw std::runtime_error("Borrowed capture framebuffer is incomplete");
+        GLint samples = 0, draw_buffer = 0, read_buffer = 0;
+        glGetIntegerv(GL_SAMPLES, &samples);
+        glGetIntegerv(GL_DRAW_BUFFER0, &draw_buffer);
+        glGetIntegerv(GL_READ_BUFFER, &read_buffer);
+        if (samples != 0 || draw_buffer != GL_COLOR_ATTACHMENT0 ||
+            read_buffer != GL_COLOR_ATTACHMENT0)
+            throw std::invalid_argument("Borrowed capture requires a single-sample color attachment zero");
+        const auto attribute = [](GLenum name) {
+            GLint value = 0;
+            glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                                  name, &value);
+            return value;
+        };
+        if (attribute(GL_FRAMEBUFFER_ATTACHMENT_COLOR_ENCODING) != GL_LINEAR ||
+            attribute(GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE) != GL_UNSIGNED_NORMALIZED ||
+            attribute(GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE) != 8 ||
+            attribute(GL_FRAMEBUFFER_ATTACHMENT_GREEN_SIZE) != 8 ||
+            attribute(GL_FRAMEBUFFER_ATTACHMENT_BLUE_SIZE) != 8 ||
+            attribute(GL_FRAMEBUFFER_ATTACHMENT_ALPHA_SIZE) != 8)
+            throw std::invalid_argument("Borrowed capture requires linear normalized RGBA8");
+        GLint stencil_bits = 0;
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT,
+                                              GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE, &stencil_bits);
+        if (stencil_bits < 3)
+            throw std::invalid_argument("Borrowed capture requires a stencil attachment");
+    }
+
     void ContextImplGl::configure_surface()
     {
         int width, height;
@@ -2320,15 +2387,25 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         //glViewport(0, 0, _width, _height);
         glEnable(GL_BLEND);
         glDisable(GL_DEPTH_TEST);
+        GLint framebuffer = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
+        if (_target_alpha == TargetAlphaMode::PremultipliedSourceOver)
+        {
+            capture_framebuffer_ = framebuffer;
+            validate_capture_target();
+        }
         GLint stencil_bits = 0;
-        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER, GL_STENCIL,
+        glGetFramebufferAttachmentParameteriv(GL_FRAMEBUFFER,
+                                              framebuffer == 0 ? GL_STENCIL : GL_STENCIL_ATTACHMENT,
                                               GL_FRAMEBUFFER_ATTACHMENT_STENCIL_SIZE,
                                               &stencil_bits);
         if (stencil_bits < 3)
             throw std::runtime_error(
                 "OpenGL gCanvas path effects require at least three stencil bits");
         glClearStencil(0);
-        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE);
+        glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                            _target_alpha == TargetAlphaMode::PremultipliedSourceOver
+                                ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
     }
 
     void ContextImplGl::create_uniform_buffer()
@@ -2380,9 +2457,14 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     ContextImplGl::ContextImplGl(const detail::GlCreateInfo& create_info)
         : Context(create_info.metrics, create_info.resource_limits), _host(create_info.host),
           _presentation(create_info.presentation), _backend(create_info.backend),
+          _target_alpha(create_info.target_alpha),
           _runtime(create_info.runtime), _vertex_shader_source(create_info.vertex_shader_source),
           _fragment_shader_source(create_info.fragment_shader_source)
     {
+        if (_target_alpha != TargetAlphaMode::CanvasAdditive &&
+            (_target_alpha != TargetAlphaMode::PremultipliedSourceOver ||
+             _presentation != detail::GlPresentationMode::External))
+            throw std::invalid_argument("Premultiplied capture requires external presentation");
         if (_runtime == nullptr || _runtime->retain == nullptr || _runtime->release == nullptr ||
             _runtime->max_uniform_block_size == nullptr)
             throw std::invalid_argument("GL runtime profile is incomplete");
