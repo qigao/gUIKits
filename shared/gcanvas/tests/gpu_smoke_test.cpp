@@ -810,6 +810,11 @@ int main(int argc, char** argv)
 
         if (backend == "vulkan")
         {
+            bool layer_rejected = false;
+            try { canvas.begin_layer(0.5f); }
+            catch (const std::logic_error&) { layer_rejected = true; }
+            if (!layer_rejected)
+                throw std::runtime_error("unqualified Vulkan layer accepted");
             constexpr std::size_t vulkan_draw_capacity = 65536U * 2U;
             bool rejected_overflow = false;
             try

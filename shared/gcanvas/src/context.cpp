@@ -277,6 +277,16 @@ namespace gcanvas
         }
     }
 
+    void Context::begin_layer(float)
+    {
+        throw std::logic_error("gCanvas backend does not support isolated layers");
+    }
+
+    void Context::end_layer()
+    {
+        throw std::logic_error("gCanvas backend does not support isolated layers");
+    }
+
     void Context::set_convex_mask(const std::vector<vec2>& vertices)
     {
         validate_convex_mask(vertices);
