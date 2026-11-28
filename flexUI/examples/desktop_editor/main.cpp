@@ -86,7 +86,8 @@ bool load_sources(const std::filesystem::path &root, bool native_paint,
          read_bounded_file(root / "editor.toad", sources.script, error);
 }
 
-flexUI::GCanvasWindowHostConfig window_config(bool smoke, bool native_paint) {
+flexUI::GCanvasWindowHostConfig window_config(bool smoke, bool native_paint,
+                                                  gcanvas::Backend backend) {
   flexUI::GCanvasWindowHostConfig config;
   config.window.title = "FlexUI Desktop Editor";
   config.window.width = kWindowWidth;
@@ -95,7 +96,7 @@ flexUI::GCanvasWindowHostConfig window_config(bool smoke, bool native_paint) {
   config.window.decorated = !smoke;
   config.window.resizeable = !smoke;
   config.window.vsync = !smoke;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = backend;
   // The explicitly selected native preview has time-based transitions.
   // Keep the ordinary editor event-driven; the preview uses the real host's
   // continuous clock and native input, not a test-only render loop.
@@ -209,12 +210,17 @@ int run_smoke(flexUI::GCanvasPluginWindowHost &host) {
 int main(int argc, char **argv) {
   bool smoke = false;
   bool native_paint = false;
+  auto backend = gcanvas::Backend::OpenGL;
   if (argc == 2 && std::string_view(argv[1]) == "--smoke") {
     smoke = true;
   } else if (argc == 2 && std::string_view(argv[1]) == "--native-paint") {
     native_paint = true;
+  } else if (argc == 2 && std::string_view(argv[1]) == "--native-paint-vulkan") {
+    native_paint = true;
+    backend = gcanvas::Backend::Vulkan;
   } else if (argc != 1) {
-    return fail("arguments", "usage: flexui_desktop_editor [--smoke|--native-paint]");
+    return fail("arguments",
+                "usage: flexui_desktop_editor [--smoke|--native-paint|--native-paint-vulkan]");
   }
 
   std::error_code path_error;
@@ -246,7 +252,7 @@ int main(int argc, char **argv) {
   }
 
   auto built = flexUI::GCanvasPluginWindowHost::create(
-      window_config(smoke, native_paint), application_builder(std::move(sources)), std::move(plugins),
+      window_config(smoke, native_paint, backend), application_builder(std::move(sources)), std::move(plugins),
       capability_manifest(), kShutdownTimeout);
   if (!built) {
     return fail("runtime composition", built.error.message);

@@ -36,6 +36,16 @@ PREVIEW_AWAY = (420, 72)
 PREVIEW_WHITE = (255, 255, 255)
 PREVIEW_GREEN = (0, 255, 0)
 PREVIEW_RED = (255, 0, 0)
+# Independent client contract: x=24+96+16=136, y=24. The 144x36
+# black swatch has red [144,224), nested blue [192,272), y=[30,54).
+# Interior ROIs distinguish source-over isolation from per-child opacity.
+GROUP_ROIS = {
+    "red": (156, 35, 180, 49),
+    "overlap": (200, 35, 216, 49),
+    "blue": (240, 35, 260, 49),
+    "backing": (138, 35, 142, 49),
+}
+GROUP_CENTER = (208, 42)
 
 
 class VisualFailure(RuntimeError):
@@ -352,6 +362,50 @@ def preview_rgb(frame):
     return rgb
 
 
+def group_rgb(frame):
+    """Four independently measured interior areas of the actual window."""
+    result = {}
+    pixels = frame.load()
+    for name, (x1, y1, x2, y2) in GROUP_ROIS.items():
+        if not (0 <= x1 < x2 <= frame.width and 0 <= y1 < y2 <= frame.height):
+            raise VisualFailure("group ROI outside real frame", code="group_opacity_pixels")
+        values = [pixels[x, y][:3] for y in range(y1, y2) for x in range(x1, x2)]
+        rgb = tuple(round(sum(pixel[c] for pixel in values) / len(values))
+                    for c in range(3))
+        if any(max(abs(pixel[c] - rgb[c]) for c in range(3)) > 4 for pixel in values):
+            raise VisualFailure(f"group ROI {name} is not spatially uniform",
+                                code="group_opacity_pixels")
+        result[name] = rgb
+    return result
+
+
+def group_expected(opacity):
+    # Red opaque, then a nested opaque blue group at .5. On black backing
+    # the outer group contributes o*red, o*(.5 red + .5 blue), o*.5 blue.
+    return {"red": (round(255 * opacity), 0, 0),
+            "overlap": (round(127.5 * opacity), 0, round(127.5 * opacity)),
+            "blue": (0, 0, round(127.5 * opacity)),
+            "backing": (0, 0, 0)}
+
+
+def group_matches(samples, opacity, tolerance=4):
+    expected = group_expected(opacity)
+    return samples.keys() == expected.keys() and all(
+        preview_matches(samples[name], rgb, tolerance) for name, rgb in expected.items())
+
+
+def group_fraction(samples, start, end):
+    # Every ROI must describe the same sampled group opacity. This rules out
+    # independently faded children and a changed background or nested clip.
+    if start == end:
+        return None
+    opacity = samples["red"][0] / 255.0
+    fraction = (opacity - start) / (end - start)
+    if not 0.12 <= fraction <= 0.88:
+        return None
+    return fraction if group_matches(samples, opacity, 5) else None
+
+
 def preview_matches(rgb, expected, tolerance=4):
     return all(abs(a - b) <= tolerance for a, b in zip(rgb, expected))
 
@@ -455,6 +509,92 @@ def qualify_native_preview(disp, target, process, expected_rect, deadline, out, 
     report["result"] = "PASS"
 
 
+def qualify_native_group(disp, target, process, expected_rect, deadline, out, report):
+    """Real nested subtree opacity, including hover transitions and Toad writes."""
+    from PIL import Image
+    report.update(rois={key: list(roi) for key, roi in GROUP_ROIS.items()},
+                  samples=[], mouse_events=[])
+    latest = out / "desktop_group_latest.png"
+
+    def retain(frame, name, samples, elapsed, fraction=None):
+        client_path = out / f"group_{name}.png"
+        desktop_path = out / f"desktop_group_{name}.png"
+        frame.save(client_path)
+        latest.replace(desktop_path)
+        x, y, w, h = expected_rect
+        with Image.open(client_path) as client, Image.open(desktop_path) as desktop:
+            if (client.mode != "RGB" or desktop.mode != "RGB" or
+                    desktop.crop((x, y, x + w, y + h)).tobytes() != client.tobytes() or
+                    group_rgb(client) != samples):
+                raise VisualFailure("retained group pixels differ from desktop capture",
+                                    code="group_opacity_pixels")
+        sample = dict(frame=name, rgb={key: list(rgb) for key, rgb in samples.items()},
+                      elapsed_seconds=round(elapsed, 4),
+                      client=client_path.name, desktop=desktop_path.name)
+        if fraction is not None:
+            sample["fraction"] = round(fraction, 5)
+        report["samples"].append(sample)
+
+    def point(where, click=False):
+        report["mouse_events"].append(mouse(
+            disp, target, *where, click=click, expected_rect=expected_rect))
+
+    def phase(name, endpoint, start=None, hold=.12):
+        began = time.monotonic()
+        phase_deadline = min(deadline, began + 3.5)
+        previous_fraction, count = None, 0
+        stable_since = None
+        samples = None
+        while time.monotonic() < phase_deadline:
+            if process.poll() is not None:
+                raise VisualFailure(f"editor exited during group preview: {process.returncode}")
+            frame = capture(disp, target, expected_rect=expected_rect, desktop_path=latest)
+            now = time.monotonic()
+            samples = group_rgb(frame)
+            if start is not None:
+                fraction = group_fraction(samples, start, endpoint)
+                if fraction is not None and (previous_fraction is None or
+                                             fraction >= previous_fraction + .10):
+                    count += 1
+                    previous_fraction = fraction
+                    retain(frame, f"{name}_{count}", samples, now - began, fraction)
+                    time.sleep(.025)
+                    continue
+            if group_matches(samples, endpoint):
+                if stable_since is None:
+                    stable_since = now
+                elif now - stable_since >= hold:
+                    if start is not None and count < 2:
+                        raise VisualFailure(f"{name}: fewer than two distinct group transition frames",
+                                            code="group_opacity_animation")
+                    retain(frame, f"{name}_final", samples, now - began)
+                    return
+            else:
+                stable_since = None
+            time.sleep(.025)
+        raise VisualFailure(f"{name}: expected {group_expected(endpoint)}, last {samples}",
+                            code="group_opacity_pixels")
+
+    point(PREVIEW_AWAY)
+    phase("initial", .5)
+    point(GROUP_CENTER)
+    phase("hover_enter", .75, .5)
+    point(PREVIEW_AWAY)
+    phase("hover_exit", .5, .75)
+    point(GROUP_CENTER)
+    phase("hover_again", .75, .5)
+    point(GROUP_CENTER, click=True)
+    phase("toad_click", .25, .75)
+    point(PREVIEW_AWAY)
+    phase("toad_persist", .25, hold=.95)
+    # The second click must toggle the same routed group after hover has left.
+    point(GROUP_CENTER, click=True)
+    phase("toad_toggle", .75, .25)
+    point(PREVIEW_AWAY)
+    phase("toad_toggle_persist", .75, hold=.95)
+    report["result"] = "PASS"
+
+
 def run(args):
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -484,9 +624,13 @@ def run(args):
             raise VisualFailure("native GUI executable missing or not executable")
         metadata["binary_sha256"] = sha256_file(exe)
         native_paint = getattr(args, "native_paint", False)
+        backend = getattr(args, "backend", "opengl")
+        if backend != "opengl" and not native_paint:
+            raise VisualFailure("Vulkan selection requires native paint mode")
         command = [str(exe)]
+        metadata["requested_backend"] = backend
         if native_paint:
-            command.append("--native-paint")
+            command.append("--native-paint-vulkan" if backend == "vulkan" else "--native-paint")
             names = ("editor_native_paint.xml", "editor.css", "editor.toad", "preview.ppm")
             assets = exe.parent / "desktop_editor_assets"
             metadata["native_paint_assets_sha256"] = {
@@ -592,6 +736,11 @@ def run(args):
                                        deadline, out, metadata["native_paint"])
                 print("NATIVE_PAINT PASS", args.source_sha,
                       "real hover, interpolation, Toad click and persistence")
+                metadata["native_group_opacity"] = {"result": "FAIL"}
+                qualify_native_group(disp, target, process, expected_rect,
+                                     deadline, out, metadata["native_group_opacity"])
+                print("NATIVE_GROUP_OPACITY PASS", args.source_sha, backend,
+                      "nested overlap, group interpolation, routed Toad click and persistence")
             center = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
             metadata["hover_mouse"] = mouse(
                 disp, target, *center, expected_rect=expected_rect)
@@ -722,7 +871,9 @@ def main(argv=None):
     parser.add_argument("--ocr-initial", default="")
     parser.add_argument("--ocr-after", default="")
     parser.add_argument("--native-paint", action="store_true",
-                        help="qualify the visible editor's native image preview")
+                        help="qualify native image and isolated group previews")
+    parser.add_argument("--backend", choices=("opengl", "vulkan"), default="opengl",
+                        help="native-paint backend; no fallback")
     args = parser.parse_args(argv)
     try:
         run(args)

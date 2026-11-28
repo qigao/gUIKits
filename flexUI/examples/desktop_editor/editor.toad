@@ -69,3 +69,22 @@ func preview_clicked(event) {
   )};
 };
 export("preview_clicked");
+
+
+// The controller writes the event's routed group, never an individual child.
+// The typed override persists after hover leaves the subtree.
+group_dim = false;
+func group_clicked(event) {
+  group_dim = !group_dim;
+  if (group_dim) {
+    return map {mutations: list(
+      map {type: "set_style_number", target: event.current_target,
+           property: "group-opacity", value: 0.25}
+    )};
+  };
+  return map {mutations: list(
+    map {type: "set_style_number", target: event.current_target,
+         property: "group-opacity", value: 0.75}
+  )};
+};
+export("group_clicked");
