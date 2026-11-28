@@ -268,9 +268,25 @@ UiDocumentError validate_definition_node(const UiNodeDefinition &node,
   return {};
 }
 
-// The first mounted native effect profile is deliberately narrower than
-// the standalone compiler: only image tint, unconditional or hover. Compile
-// once before publication and charge immutable rule memory across the tree.
+// Mounted native effect profile: image tint and isolated subtree opacity,
+// unconditional or hover. Compile once before publication and charge
+// immutable rule memory across the tree.
+bool native_paint_has_image_tint(const tailwind::NativeProgram& program) {
+  using Id = detail::StylePropertyId;
+  return std::any_of(program.rules().begin(), program.rules().end(),
+                     [](const auto& rule) {
+    return rule.declaration.property == Id::ImageTintStrength ||
+           rule.declaration.property == Id::ImageTintColor;
+  });
+}
+
+bool native_paint_has_group(const tailwind::NativeProgram& program) {
+  return std::any_of(program.rules().begin(), program.rules().end(),
+                     [](const auto& rule) {
+    return rule.declaration.property == detail::StylePropertyId::GroupOpacity;
+  });
+}
+
 UiDocumentError lower_native_paint(UiNodeDefinition &node,
                                    const UiDocumentLimits &limits,
                                    std::size_t &retained) {
@@ -283,9 +299,6 @@ UiDocumentError lower_native_paint(UiNodeDefinition &node,
       return make_error(UiDocumentErrorCode::InvalidNativePaint,
                         std::move(message), location.line, location.column);
     };
-    if (node.tag != "image") {
-      return invalid("native-paint is admitted only on image widgets");
-    }
     const auto *source = std::get_if<std::string>(&found->second);
     if (!source) return invalid("native-paint requires a class string");
     auto compiled = tailwind::compile_native_class_list(*source);
@@ -295,15 +308,18 @@ UiDocumentError lower_native_paint(UiNodeDefinition &node,
                      std::to_string(compiled.diagnostic.source.offset) + ")");
     }
     if (compiled.program->rules().empty()) {
-      return invalid("native-paint requires at least one image tint declaration");
+      return invalid("native-paint requires at least one supported effect declaration");
     }
     for (const auto &rule : compiled.program->rules()) {
       using Id = detail::StylePropertyId;
-      if ((rule.declaration.property != Id::ImageTintStrength &&
-           rule.declaration.property != Id::ImageTintColor) ||
+      const auto property = rule.declaration.property;
+      const bool tint = property == Id::ImageTintStrength || property == Id::ImageTintColor;
+      if ((!tint && property != Id::GroupOpacity) ||
           (rule.condition.required & ~tailwind::NativeHover) != 0u) {
-        return invalid("mounted native-paint admits only image tint and hover");
+        return invalid("mounted native-paint admits image tint, group opacity and hover");
       }
+      if (tint && node.tag != "image")
+        return invalid("image tint is admitted only on image widgets");
     }
     const auto bytes = compiled.program->retained_bytes();
     if (retained > limits.max_native_paint_bytes ||
@@ -706,9 +722,15 @@ UiDocumentError validate_target(Box &box, const UiDocumentDefinition &definition
       // Admission is independent of the currently sampled amount. A hover
       // rule or identity baseline may later become a nonidentity draw.
       const auto caps = box.renderer_capabilities();
-      if (!caps.raster_images || !caps.image_tint || caps.retained_mode) {
+      if (native_paint_has_image_tint(*node->native_paint) &&
+          (!caps.raster_images || !caps.image_tint || caps.retained_mode)) {
         return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
                           "renderer does not admit immediate raster image tint");
+      }
+      if (native_paint_has_group(*node->native_paint) &&
+          (!caps.isolated_layers || caps.retained_mode)) {
+        return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                          "renderer does not admit isolated subtree opacity");
       }
     }
     for (const auto &[name, value] : node->properties) {
@@ -886,7 +908,7 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
     widget = std::move(created.widget);
   }
 
-  if (definition.native_paint) {
+  if (definition.native_paint && native_paint_has_image_tint(*definition.native_paint)) {
     auto* image = dynamic_cast<ImageWidget*>(widget.get());
     if (!image || !image->has_raster_source()) {
       build_error = make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,

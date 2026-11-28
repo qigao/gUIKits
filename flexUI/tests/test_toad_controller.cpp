@@ -193,6 +193,42 @@ void run_tint_mutations(flexUI::ToadExecutionMode mode) {
   check_within(image->computed_style->image_tint_color.r, 0.25f, 0.0001f);
 }
 
+void run_group_mutations(flexUI::ToadExecutionMode mode) {
+  flexUI::Box box(nullptr);
+  auto* group_element = box.create("div", "save");
+  box.set_root(group_element);
+  box.update();
+  auto created = create_module(R"toad(
+    func save_document(event) {
+      return map {mutations:list(
+        map {type:"set_style_number",target:event.target,property:"group-opacity",value:event.x}
+      )};
+    };
+    export("save_document");
+  )toad", mode);
+  check(static_cast<bool>(created));
+  if (!created) return;
+  flexUI::BoxMutationHost host(box);
+  flexUI::UiMutationEngine engine(host);
+  flexUI::ScriptController controller(engine);
+  auto event = click_event();
+  event.target = box.handle_for(*group_element);
+  event.x = 0.625;
+  check(controller.load(std::move(created.module), controller_program()));
+  check(controller.mount());
+  check(controller.dispatch(event));
+  box.update();
+  check_within(group_element->computed_style->group_opacity, 0.625f, 0.0001f);
+  check_within(group_element->computed_style->opacity, 1.0f, 0.0001f);
+  event.x = 1.5;
+  const auto rejected = controller.dispatch(event);
+  check_false(static_cast<bool>(rejected));
+  check(rejected.error.code == flexUI::ControllerErrorCode::MutationFailed);
+  check(rejected.error.mutation_error.code == flexUI::MutationErrorCode::InvalidValue);
+  box.update();
+  check_within(group_element->computed_style->group_opacity, 0.625f, 0.0001f);
+}
+
 bool interrupt_immediately(void *user_data) {
   auto *checks = static_cast<std::uint32_t *>(user_data);
   ++*checks;
@@ -202,6 +238,14 @@ bool interrupt_immediately(void *user_data) {
 } // namespace
 
 spec("FlexUI Toad controller adapter") {
+  it("admits group opacity mutations with the interpreter") {
+    run_group_mutations(flexUI::ToadExecutionMode::Interpreter);
+  }
+
+  it("admits group opacity mutations with the JIT") {
+    run_group_mutations(flexUI::ToadExecutionMode::Jit);
+  }
+
   it("admits typed image tint transactions with the interpreter") {
     run_tint_mutations(flexUI::ToadExecutionMode::Interpreter);
   }

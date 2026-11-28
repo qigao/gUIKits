@@ -21,6 +21,7 @@ static_assert(static_cast<std::uint16_t>(StylePropertyId::Opacity) == 1);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::Visibility) == 24);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::ImageTintStrength) == 25);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::ImageTintColor) == 26);
+static_assert(static_cast<std::uint16_t>(StylePropertyId::GroupOpacity) == 27);
 
 namespace {
 
@@ -52,6 +53,31 @@ void check_paint_equal(const ComputedStyle& actual,
 } // namespace
 
 suite("Native Tailwind canonical style bridge") {
+    it("keeps isolated opacity non-inherited and distinct from ordinary paint opacity") {
+        const auto program = compile_native_class_list("group-opacity-50 hover:group-opacity-75");
+        check_true(bool(program));
+        if (!program) return;
+        const auto base = base_style();
+        const auto idle = apply_native_style(*program.program, base);
+        check_true(bool(idle));
+        if (!idle) return;
+        check_within(idle.style->group_opacity, 0.5f, 0.00001f);
+        check_paint_equal(*idle.style, base);
+        check_equal(idle.impact, std::uint32_t(STYLE_IMPACT_PAINT | STYLE_IMPACT_COMPOSITE));
+        NativeState hover;
+        hover.hover = true;
+        hover.hover_capable = true;
+        const auto over = apply_native_style(*program.program, base, hover);
+        check_true(bool(over));
+        if (!over) return;
+        check_within(over.style->group_opacity, 0.75f, 0.00001f);
+        check_within(base.group_opacity, 1.0f, 0.00001f);
+        ComputedStyle candidate = *over.style;
+        const auto invalid = write_native_declaration({StylePropertyId::GroupOpacity, -0.1f}, candidate);
+        check_false(bool(invalid));
+        check_within(candidate.group_opacity, 0.75f, 0.00001f);
+    }
+
     it("evaluates native tint and preserves immutable ImageWidget snapshots") {
         NativeTheme theme;
         theme.colors.push_back({"accent", Color{0.2f, 0.4f, 0.6f, 0.8f}});

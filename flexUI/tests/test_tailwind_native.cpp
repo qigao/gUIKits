@@ -91,6 +91,24 @@ std::vector<std::string> tokens(const tw::NativeProgram& program) {
 }  // namespace
 
 spec("Native Tailwind paint values are compiled without a token catalog") {
+  it("lowers group opacity separately from ordinary opacity") {
+    const auto program = tw::compile_native_class_list(
+        "opacity-80 group-opacity-50 hover:group-opacity-[62.5%]");
+    check_true(bool(program));
+    if (!program) return;
+    check(has_float(winner(*program.program, Property::Opacity), Property::Opacity, 0.8f));
+    check(has_float(winner(*program.program, Property::GroupOpacity),
+                    Property::GroupOpacity, 0.5f));
+    tw::NativeState hover;
+    hover.hover = true;
+    hover.hover_capable = true;
+    check(has_float(winner(*program.program, Property::GroupOpacity, hover),
+                    Property::GroupOpacity, 0.625f));
+    for (auto invalid : {"group-opacity-101", "group-opacity-[-0.01]",
+                         "group-opacity-[1.0000000000000002]", "group-opacity-[20px]"})
+      check(rejected(tw::compile_native_class_list(invalid)));
+  }
+
   it("lowers Stun image tint extensions through the existing numeric and color grammar") {
     const auto program = tw::compile_native_class_list(
         "image-tint-strength-50 hover:image-tint-strength-[0.75] image-tint-color-brand/50",

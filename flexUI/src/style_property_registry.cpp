@@ -104,7 +104,7 @@ const cmeta_type_desc kVisibilityType = {
 constexpr std::uint32_t kFontImpact =
     STYLE_IMPACT_TEXT_LAYOUT | STYLE_IMPACT_LAYOUT | STYLE_IMPACT_PAINT;
 
-const std::array<StylePropertyDesc, 26> kProperties = {{
+const std::array<StylePropertyDesc, 27> kProperties = {{
     {StylePropertyId::Opacity, "opacity", &cmeta_type_float, kAnim,
      kOpacityImpact, nullptr,
      read_member<float, &ComputedStyle::opacity>,
@@ -202,6 +202,11 @@ const std::array<StylePropertyDesc, 26> kProperties = {{
      read_member<Color, &ComputedStyle::image_tint_color>,
      write_member<Color, &ComputedStyle::image_tint_color>,
      StylePropertyDomain::UnitInterval},
+    {StylePropertyId::GroupOpacity, "group-opacity", &cmeta_type_float,
+     kAnim, kOpacityImpact, "isolated-layer",
+     read_member<float, &ComputedStyle::group_opacity>,
+     write_member<float, &ComputedStyle::group_opacity>,
+     StylePropertyDomain::UnitInterval},
 }};
 
 struct PropertyName {
@@ -209,7 +214,7 @@ struct PropertyName {
     StylePropertyId id;
 };
 
-constexpr std::array<PropertyName, 30> kNames = {{
+constexpr std::array<PropertyName, 31> kNames = {{
     {"background-color", StylePropertyId::BackgroundColor},
     {"border-color", StylePropertyId::BorderColor},
     {"box-shadow-blur", StylePropertyId::BoxShadowBlur},
@@ -220,6 +225,7 @@ constexpr std::array<PropertyName, 30> kNames = {{
     {"color", StylePropertyId::TextColor},
     {"font-size", StylePropertyId::FontSize},
     {"fontSize", StylePropertyId::FontSize},
+    {"group-opacity", StylePropertyId::GroupOpacity},
     {"image-tint-strength", StylePropertyId::ImageTintStrength},
     {"image-tint-color", StylePropertyId::ImageTintColor},
     {"opacity", StylePropertyId::Opacity},
