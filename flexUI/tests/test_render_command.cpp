@@ -3,6 +3,10 @@
 
 #include <flexUI/render_command.h>
 #include <flexUI/renderer.h>
+#include <flexUI/element.h>
+#include <flexUI/widgets/image_widget.h>
+#include <stdexcept>
+#include <limits>
 
 #include <algorithm>
 #include <cmath>
@@ -171,6 +175,12 @@ public:
                   float height) override {
     images.push_back({src, x + tx_, y + ty_, width, height});
   }
+  void draw_image_tinted(const std::string& src, float x, float y,
+                         float width, float height,
+                         const flex::Color& multiplier) override {
+    images.push_back({src, x + tx_, y + ty_, width, height});
+    image_tints.push_back(multiplier);
+  }
   void draw_svg(const std::string& src, float x, float y, float width,
                 float height) override {
     svgs.push_back({src, x + tx_, y + ty_, width, height});
@@ -188,6 +198,7 @@ public:
   flex::RendererCapabilities capabilities() const override {
     flex::RendererCapabilities caps;
     caps.retained_mode = retained_capable;
+    caps.image_tint = tint_capable;
     return caps;
   }
 
@@ -249,6 +260,8 @@ public:
   }
 
   bool retained_capable = false;
+  bool tint_capable = false;
+  std::vector<flex::Color> image_tints;
   int begin_frame_calls = 0;
   int clear_calls = 0;
   int end_frame_calls = 0;
@@ -306,6 +319,62 @@ void require_color(const flex::Color& color, float r, float g, float b,
 } // namespace
 
 spec("RenderCommandList replays backend-neutral commands") {
+  it("snapshots native ImageWidget tint and rejects unsupported replay") {
+    RecordingRenderer backend;
+    backend.tint_capable = true;
+    Renderer renderer(&backend);
+    Element element;
+    element.set_layout_bounds(0.0f, 0.0f, 32.0f, 16.0f);
+    ImageWidget image("fixture.png");
+    auto& style = *element.computed_style;
+    style.image_tint_strength = 0.5f;
+    style.image_tint_color = {1.0f, 0.0f, 0.0f, 0.5f};
+    RenderCommandList first(renderer.capabilities());
+    first.begin_frame({100.0f, 100.0f, 1.0f});
+    image.emit_render_commands(element, first);
+    first.end_frame();
+    style.image_tint_color = {0.0f, 1.0f, 0.0f, 1.0f};
+    RenderCommandList second(renderer.capabilities());
+    second.begin_frame({100.0f, 100.0f, 1.0f});
+    image.emit_render_commands(element, second);
+    second.end_frame();
+    check(first.signature() != second.signature());
+    first.replay(renderer);
+    second.replay(renderer);
+    check_equal(backend.image_tints.size(), std::size_t(2));
+    require_color(backend.image_tints[0], 1.0f, 0.5f, 0.5f, 0.75f);
+    require_color(backend.image_tints[1], 0.5f, 1.0f, 0.5f, 1.0f);
+
+    RecordingRenderer unsupported;
+    Renderer rejected(&unsupported);
+    check_throws_as(first.replay(rejected), std::logic_error);
+    check_equal(unsupported.begin_frame_calls, 0);
+    RenderCommandList denied(rejected.capabilities());
+    check_throws_as(image.emit_render_commands(element, denied), std::logic_error);
+    check_true(denied.commands().empty());
+
+    RenderCommandCache cache;
+    check_throws_as(first.replay_retained(renderer, cache), std::logic_error);
+    check_true(cache.empty());
+    check_throws_as(second.draw_image_tinted("fixture.png", 0, 0, 1, 1,
+        (Color{0, 0, std::numeric_limits<float>::quiet_NaN(), 1})), std::invalid_argument);
+
+    RenderCommandList incompatible(renderer.capabilities());
+    incompatible.begin_frame({100.0f, 100.0f, 1.0f});
+    incompatible.set_blur(flex::BlurFilter(2.0f));
+    image.emit_render_commands(element, incompatible);
+    incompatible.end_frame();
+    const int before = backend.begin_frame_calls;
+    check_throws_as(incompatible.replay(renderer), std::logic_error);
+    check_equal(backend.begin_frame_calls, before);
+
+    ImageWidget svg("fixture.svg");
+    RenderCommandList svg_commands(renderer.capabilities());
+    check_throws_as(svg.emit_render_commands(element, svg_commands), std::logic_error);
+    check_true(svg_commands.commands().empty());
+  }
+
+
   it("forwards frame state and primitive commands to the renderer") {
     RecordingRenderer backend;
     Renderer renderer(&backend);

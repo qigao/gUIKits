@@ -8,6 +8,7 @@
 #pragma once
 
 #include "flex/core/types.h"
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -27,7 +28,14 @@ struct RendererCapabilities {
     bool scaling = true;
     bool shadow = false;
     bool blur = false;
+    bool image_tint = false; // immediate single-pass raster multiplier
 };
+
+inline bool valid_image_tint(const Color& multiplier) noexcept {
+    const auto unit = [](float v) { return v >= 0.0f && v <= 1.0f; };
+    return unit(multiplier.r) && unit(multiplier.g) &&
+           unit(multiplier.b) && unit(multiplier.a);
+}
 
 struct TextMetrics {
     float width = 0.0f;
@@ -119,6 +127,12 @@ public:
 
     // Image rendering
     virtual void draw_image(const std::string& src, float x, float y, float width, float height) = 0;
+
+    // Explicit effect; unsupported renderers must not silently draw the source.
+    virtual void draw_image_tinted(const std::string&, float, float, float, float,
+                                   const Color&) {
+        throw std::logic_error("renderer does not support raster image tint");
+    }
 
     // SVG rendering
     virtual void draw_svg(const std::string& src, float x, float y, float width, float height) = 0;

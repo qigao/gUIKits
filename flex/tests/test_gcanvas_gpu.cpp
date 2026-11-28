@@ -2,6 +2,11 @@
 #include "flex/render/engines/gcanvas.h"
 
 #include <gcanvas/window.hpp>
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include <gcanvas/shader.hpp>
+#include <fstream>
+#include <filesystem>
+#endif
 #include <tinytest.hpp>
 
 #include <algorithm>
@@ -220,6 +225,58 @@ std::vector<std::uint8_t> render_scene(gcanvas::Context& context, flex::Renderer
   return pixels;
 }
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+void validate_image_tint(gcanvas::Context& context, flex::Renderer& renderer,
+                         gcanvas::Backend backend) {
+  const std::string source = "flex-gcanvas-image-tint-white.ppm";
+  {
+    std::ofstream out(source, std::ios::binary | std::ios::trunc);
+    out << "P6\n2 2\n255\n";
+    const unsigned char white[12] = {
+        255,255,255,255,255,255,255,255,255,255,255,255};
+    out.write(reinterpret_cast<const char*>(white), sizeof(white));
+    if (!out) throw std::runtime_error("cannot write image tint test fixture");
+  }
+  check_true(renderer.capabilities().image_tint);
+  const auto initial = context.shader_runtime_stats();
+  auto draw = [&] {
+    renderer.begin_frame(static_cast<float>(kCanvasWidth),
+                         static_cast<float>(kCanvasHeight), 1.0f);
+    renderer.clear({0,0,0,1});
+    renderer.draw_image_tinted(source, 10, 10, 20, 20, {1,0,0,1});
+    renderer.save();
+    renderer.set_global_alpha(0.5f);
+    renderer.clip_rect(40, 10, 10, 20);
+    renderer.draw_image_tinted(source, 40, 10, 20, 20, {0,1,0,0.5f});
+    renderer.restore();
+    renderer.draw_image(source, 70, 10, 20, 20);
+    renderer.end_frame();
+    auto pixels = context.read_pixels();
+    context.present_frame();
+    return pixels;
+  };
+  auto pixels = draw();
+  const auto red = sample_pixel(pixels, backend, 20, 20);
+  const auto green = sample_pixel(pixels, backend, 45, 20);
+  const auto white = sample_pixel(pixels, backend, 80, 20);
+  check_true(red.r >= 247 && red.g <= 8 && red.b <= 8);
+  check_true(green.g >= 58 && green.g <= 70 && green.r <= 8 && green.b <= 8);
+  check_true(is_background(sample_pixel(pixels, backend, 55, 20)));
+  check_true(white.r >= 247 && white.g >= 247 && white.b >= 247);
+  const auto first = context.shader_runtime_stats();
+  check_equal(first.materials, initial.materials + 1U);
+  check_equal(first.shaders, initial.shaders + 1U);
+  pixels = draw();
+  const auto second = context.shader_runtime_stats();
+  check_equal(second.materials, first.materials);
+  check_equal(second.shaders, first.shaders);
+  check_equal(second.programs_created, first.programs_created);
+  check_equal(second.pipelines_created, first.pipelines_created);
+  check_true(sample_pixel(pixels, backend, 20, 20).r >= 247);
+  std::filesystem::remove(source);
+}
+#endif
+
 void validate_backend(gcanvas::Backend backend) {
   gcanvas::WindowConfig config{"Flex gCanvas GPU validation", kCanvasWidth,
                              kCanvasHeight};
@@ -248,6 +305,9 @@ void validate_backend(gcanvas::Backend backend) {
                                         static_cast<float>(kCanvasHeight), 1.0f),
                   std::invalid_argument);
   context.set_metrics(window_metrics);
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  validate_image_tint(context, *renderer, backend);
+#endif
 
   auto definition = flex::Definition::load(standard_scene_source());
   check_true(definition != nullptr);

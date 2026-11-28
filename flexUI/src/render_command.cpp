@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
 
 namespace flexUI {
 
@@ -571,6 +572,62 @@ void RenderCommandList::draw_image(std::string src, float x, float y,
   add(DrawImageCommand{std::move(src), x, y, width, height});
 }
 
+void RenderCommandList::draw_image_tinted(std::string src, float x, float y,
+                                           float width, float height,
+                                           const Color& multiplier) {
+  if (!capabilities_.raster_images || !capabilities_.image_tint ||
+      capabilities_.retained_mode) {
+    throw std::logic_error("raster image tint is not admitted by this renderer");
+  }
+  if (!flex::valid_image_tint(multiplier)) {
+    throw std::invalid_argument("image tint multiplier must be finite normalized RGBA");
+  }
+  if (src.empty() || width <= 0.0f || height <= 0.0f) return;
+  add(DrawImageCommand{std::move(src), x, y, width, height, multiplier});
+}
+
+void RenderCommandList::validate_image_tints(
+    const flex::RendererCapabilities& capabilities) const {
+  if (std::none_of(commands_.begin(), commands_.end(), [](const auto& command) {
+        const auto* image = std::get_if<DrawImageCommand>(&command);
+        return image && image->tint.has_value();
+      })) return;
+  if (!capabilities.raster_images || !capabilities.image_tint ||
+      capabilities.retained_mode) {
+    throw std::logic_error("raster image tint is not admitted by this renderer");
+  }
+  struct EffectState { bool shadow = false; bool blur = false; };
+  EffectState state;
+  std::vector<EffectState> stack;
+  for (const auto& command : commands_) {
+    std::visit(Overloaded{
+      [&](const BeginFrameCommand&) { state = {}; stack.clear(); },
+      [&](const SaveCommand&) { stack.push_back(state); },
+      [&](const RestoreCommand&) {
+        if (stack.empty()) throw std::logic_error("unbalanced effect command restore");
+        state = stack.back();
+        stack.pop_back();
+      },
+      [&](const SetShadowCommand& cmd) {
+        state.shadow = !cmd.shadow.is_none() && cmd.shadow.color.a > 0.0f;
+      },
+      [&](const ClearShadowCommand&) { state.shadow = false; },
+      [&](const SetBlurCommand& cmd) { state.blur = !cmd.blur.is_none(); },
+      [&](const ClearBlurCommand&) { state.blur = false; },
+      [&](const DrawImageCommand& cmd) {
+        if (!cmd.tint) return;
+        if (!flex::valid_image_tint(*cmd.tint)) {
+          throw std::invalid_argument("invalid raster image tint snapshot");
+        }
+        if (state.shadow || state.blur) {
+          throw std::logic_error("image tint with sampled shadow or blur requires an effect graph");
+        }
+      },
+      [&](const auto&) {}
+    }, command);
+  }
+}
+
 void RenderCommandList::draw_svg(std::string src, float x, float y, float width,
                                  float height) {
   if (src.empty() || width <= 0.0f || height <= 0.0f) {
@@ -588,6 +645,7 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
+  validate_image_tints(renderer.capabilities());
   for (const auto& command : commands_) {
     std::visit(
         Overloaded{
@@ -646,7 +704,12 @@ void RenderCommandList::replay(Renderer& renderer) const {
                                  cmd.bold, cmd.color);
             },
             [&](const DrawImageCommand& cmd) {
-              renderer.draw_image(cmd.src, cmd.x, cmd.y, cmd.width, cmd.height);
+              if (cmd.tint) {
+                renderer.draw_image_tinted(cmd.src, cmd.x, cmd.y, cmd.width,
+                                           cmd.height, *cmd.tint);
+              } else {
+                renderer.draw_image(cmd.src, cmd.x, cmd.y, cmd.width, cmd.height);
+              }
             },
             [&](const DrawSvgCommand& cmd) {
               renderer.draw_svg(cmd.src, cmd.x, cmd.y, cmd.width, cmd.height);
@@ -672,6 +735,9 @@ void RenderCommandCache::clear(Renderer& renderer) {
 
 void RenderCommandList::replay_retained(Renderer& renderer,
                                         RenderCommandCache& cache) const {
+  auto caps = renderer.capabilities();
+  caps.retained_mode = true;
+  validate_image_tints(caps);
   renderer.set_retained_mode(true);
   if (!renderer.supports_retained_mode()) {
     renderer.set_retained_mode(false);
@@ -1121,6 +1187,8 @@ uint64_t RenderCommandList::signature() const {
               hash_float(hash, cmd.y);
               hash_float(hash, cmd.width);
               hash_float(hash, cmd.height);
+              hash_bool(hash, cmd.tint.has_value());
+              if (cmd.tint) hash_color(hash, *cmd.tint);
             },
             [&](const DrawSvgCommand& cmd) {
               hash_string(hash, cmd.src);

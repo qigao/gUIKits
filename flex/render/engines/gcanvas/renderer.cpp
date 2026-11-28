@@ -3,6 +3,9 @@
 #include <gcanvas/context.hpp>
 #include <gcanvas/backends/opengl.hpp>
 #include <gcanvas/svg.hpp>
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include <gcanvas/shader_assets.hpp>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -718,6 +721,41 @@ public:
     }
   }
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  void draw_image_tinted(const std::string& src, float x, float y, float width,
+                         float height, const Color& multiplier) override {
+    require_frame();
+    if (src.empty() || !valid_image_tint(multiplier)) {
+      throw std::invalid_argument("gCanvas invalid raster image tint input");
+    }
+    require_non_negative_size(width, height, "tinted image");
+    if (has_shadow() || has_blur()) {
+      unsupported("image tint with sampled shadow or blur");
+    }
+    if (width == 0.0f || height == 0.0f) return;
+    if (!image_tint_material_) {
+      auto& shader = context_.create_shader(::gcanvas::shader::color_matrix_asset());
+      image_tint_material_ = &context_.create_material(shader);
+    }
+    auto found = images_.find(src);
+    if (found == images_.end()) {
+      auto& image = context_.create_image(src);
+      found = images_.emplace(src, &image).first;
+    }
+    ::gcanvas::generated::ColorMatrixParams parameters{};
+    parameters.matrix[0] = multiplier.r;
+    parameters.matrix[5] = multiplier.g;
+    parameters.matrix[10] = multiplier.b;
+    // Custom material draws do not consume the fill color.
+    parameters.matrix[15] = multiplier.a * state_.alpha;
+    image_tint_material_->set_parameters(
+        *::gcanvas::generated::ColorMatrixParams_data(),
+        &parameters, sizeof(parameters));
+    context_.draw_image(x, y, width, height, *found->second,
+                        *image_tint_material_, to_transform(state_.transform));
+  }
+#endif
+
   void draw_svg(const std::string& src, float x, float y, float width, float height) override {
     require_frame();
     if (src.empty()) {
@@ -759,6 +797,9 @@ public:
     caps.scaling = true;
     caps.shadow = true;
     caps.blur = true;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    caps.image_tint = true;
+#endif
     return caps;
   }
 
@@ -1241,6 +1282,9 @@ private:
   ::gcanvas::Context& context_;
   State state_;
   std::vector<State> state_stack_;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  ::gcanvas::Material* image_tint_material_ = nullptr; // owned by Context
+#endif
   std::unordered_map<std::string, ::gcanvas::Image*> images_;
   std::unordered_map<std::string, ::gcanvas::Image*> svg_images_;
   std::unordered_map<std::string, ::gcanvas::Font*> fonts_;

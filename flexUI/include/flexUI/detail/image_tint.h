@@ -9,8 +9,8 @@ namespace flexUI::detail {
 // scope and supplies the same transition/animation managers as ordinary style.
 // Output is unchanged if any base or sampled value is outside its domain.
 inline bool resolve_image_tint(const ComputedStyle& style,
-                               const TransitionManager& transitions,
-                               const AnimationManager& animations,
+                               const TransitionManager* transitions,
+                               const AnimationManager* animations,
                                std::uintptr_t element_id,
                                float time_ms,
                                Color& multiplier) {
@@ -29,10 +29,14 @@ inline bool resolve_image_tint(const ComputedStyle& style,
         !style_property_accepts_value(color_property, color_property.type, &color)) {
         return false;
     }
-    strength = transitions.get_float(element_id, strength_property, strength, time_ms);
-    color = transitions.get_color(element_id, color_property, color, time_ms);
-    strength = animations.get_float(element_id, strength_property, strength, time_ms);
-    color = animations.get_color(element_id, color_property, color, time_ms);
+    if (transitions) {
+        strength = transitions->get_float(element_id, strength_property, strength, time_ms);
+        color = transitions->get_color(element_id, color_property, color, time_ms);
+    }
+    if (animations) {
+        strength = animations->get_float(element_id, strength_property, strength, time_ms);
+        color = animations->get_color(element_id, color_property, color, time_ms);
+    }
     if (!style_property_accepts_value(strength_property, strength_property.type,
                                       &strength) ||
         !style_property_accepts_value(color_property, color_property.type, &color)) {
@@ -46,6 +50,15 @@ inline bool resolve_image_tint(const ComputedStyle& style,
     };
     multiplier = {mix(color.r), mix(color.g), mix(color.b), mix(color.a)};
     return true;
+}
+
+inline bool resolve_image_tint(const ComputedStyle& style,
+                               const TransitionManager& transitions,
+                               const AnimationManager& animations,
+                               std::uintptr_t element_id, float time_ms,
+                               Color& multiplier) {
+    return resolve_image_tint(style, &transitions, &animations, element_id,
+                              time_ms, multiplier);
 }
 
 } // namespace flexUI::detail

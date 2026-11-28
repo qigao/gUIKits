@@ -10,6 +10,7 @@
 #include "render_frame.h"
 #include <flex/runtime/renderer.h>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -145,6 +146,7 @@ struct DrawImageCommand {
   float y = 0.0f;
   float width = 0.0f;
   float height = 0.0f;
+  std::optional<Color> tint{};
 };
 
 struct DrawSvgCommand {
@@ -211,6 +213,9 @@ public:
                  float size, bool bold, const Color& color);
   void draw_image(std::string src, float x, float y, float width,
                   float height);
+  void draw_image_tinted(std::string src, float x, float y, float width,
+                         float height, const Color& multiplier);
+  void validate_image_tints(const flex::RendererCapabilities& capabilities) const;
   void draw_svg(std::string src, float x, float y, float width, float height);
   void draw_svg_data(std::string data, float x, float y, float width,
                      float height);
