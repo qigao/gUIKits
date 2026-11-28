@@ -123,6 +123,7 @@ namespace gcanvas
             const Shader* shader;
             ImageImplVulkan* image;
             bool layer_composite = false;
+            std::size_t layer_target_index = 0;
         };
 
         struct image_pipeline_resources
@@ -151,25 +152,42 @@ namespace gcanvas
         std::uint64_t image_pipelines_created_ = 0;
         std::uint64_t image_cache_hits_ = 0;
 
-        // P4d.2: the existing external frame slot owns one isolated full-size
-        // target. Its host completes the previous submission before reuse.
-        bool layer_open_ = false, layer_recorded_ = false;
-        std::size_t layer_begin_sequence_ = 0, layer_resume_sequence_ = 0;
-        std::uint32_t layer_first_ = 0, layer_composite_index_ = 0;
-        float layer_opacity_ = 1.0f;
-        draw_sequence layer_parent_clip_{};
-        VkImage layer_image_ = VK_NULL_HANDLE, layer_stencil_ = VK_NULL_HANDLE;
-        VmaAllocation layer_image_allocation_ = nullptr, layer_stencil_allocation_ = nullptr;
-        VkImageView layer_view_ = VK_NULL_HANDLE, layer_stencil_view_ = VK_NULL_HANDLE;
-        VkFramebuffer layer_framebuffer_ = VK_NULL_HANDLE;
+        // Existing external single frame slot: one private target per live
+        // nesting depth. The host completes its previous submission before reuse.
+        static constexpr std::size_t layer_depth_limit = 16U;
+        struct layer_scope
+        {
+            draw_sequence parent_clip{};
+            float opacity = 1.0f;
+        };
+        struct layer_boundary
+        {
+            std::size_t sequence;
+            std::uint32_t instance;
+            std::size_t target;
+            bool begin;
+        };
+        struct layer_target
+        {
+            VkImage image = VK_NULL_HANDLE, stencil = VK_NULL_HANDLE;
+            VmaAllocation image_allocation = nullptr, stencil_allocation = nullptr;
+            VkImageView view = VK_NULL_HANDLE, stencil_view = VK_NULL_HANDLE;
+            VkFramebuffer framebuffer = VK_NULL_HANDLE;
+            VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
+            VkDescriptorSet texture_set = VK_NULL_HANDLE;
+        };
+        std::array<layer_scope, layer_depth_limit> layer_scopes_{};
+        std::vector<layer_boundary> layer_boundaries_;
+        std::array<layer_target, layer_depth_limit> layer_targets_{};
+        std::size_t layer_depth_ = 0, layer_peak_depth_ = 0, layer_count_ = 0;
+        std::size_t layer_target_count_ = 0;
         VkRenderPass layer_resume_pass_ = VK_NULL_HANDLE;
         VkSampler layer_sampler_ = VK_NULL_HANDLE;
-        VkDescriptorPool layer_descriptor_pool_ = VK_NULL_HANDLE;
-        VkDescriptorSet layer_texture_set_ = VK_NULL_HANDLE;
         VkPipeline layer_pipeline_ = VK_NULL_HANDLE, layer_clipped_pipeline_ = VK_NULL_HANDLE;
         void prepare_layer_resources();
+        static void destroy_layer_target(layer_target& target) noexcept;
         void destroy_layer_resources() noexcept;
-        void enqueue_layer_composite();
+        std::uint32_t enqueue_layer_composite(float opacity, std::size_t target);
         void record_layer_frame(VkCommandBuffer command_buffer, VkFramebuffer framebuffer,
                                 VkDescriptorSet descriptor_set);
 #endif

@@ -95,12 +95,13 @@ public:
         target.final_access_mask = VK_ACCESS_TRANSFER_READ_BIT;
     }
 
-    void create(TargetAlphaMode mode)
+    void create(TargetAlphaMode mode, ResourceLimits limits = {})
     {
         vulkan::ExternalCreateInfo info{};
         info.metrics.width = info.metrics.height = extent;
-        info.resource_limits.max_images = 8;
-        info.resource_limits.max_fonts = 2;
+        limits.max_images = 8;
+        limits.max_fonts = 2;
+        info.resource_limits = limits;
         info.target = &target;
         info.target_alpha = mode;
         canvas = vulkan::create_external_context(info);
@@ -204,14 +205,12 @@ inline void verify_vulkan_layer_pixels(VulkanCaptureFixture& fixture)
     canvas.fill_rect(0, 0, 8, 20);
     canvas.set_convex_mask({vec2(0,0), vec2(27,0), vec2(27,22), vec2(0,22)});
     canvas.begin_layer(0.5f);
-    bool nested_rejected = false, unbalanced_rejected = false;
-    try { canvas.begin_layer(1.0f); }
-    catch (const std::logic_error&) { nested_rejected = true; }
+    bool unbalanced_rejected = false;
     // Verify unbalanced rejection before command recording, on the valid host
     // command buffer contract (no Vulkan calls are reached on this path).
     try { canvas.draw_frame(); }
     catch (const std::logic_error&) { unbalanced_rejected = true; }
-    if (!nested_rejected || !unbalanced_rejected)
+    if (!unbalanced_rejected)
         throw std::runtime_error("Vulkan invalid layer scope accepted");
     canvas.set_rect_mask(0, 0, 30, 18);
     canvas.set_fill_color(color(255, 0, 0, 128));
@@ -220,12 +219,7 @@ inline void verify_vulkan_layer_pixels(VulkanCaptureFixture& fixture)
     auto& image = canvas.create_image(1, 1, 4, blue, sizeof(blue));
     canvas.draw_image(12, 2, 18, 18, image);
     canvas.end_layer();
-    bool repeated_rejected = false;
-    try { canvas.begin_layer(1.0f); }
-    catch (const std::logic_error&) { repeated_rejected = true; }
-    if (!repeated_rejected)
-        throw std::runtime_error("Vulkan second layer accepted in single-group profile");
-    canvas.set_fill_color(color(255, 255, 0, 255));
+     canvas.set_fill_color(color(255, 255, 0, 255));
     canvas.fill_rect(14, 10, 4, 4);
     canvas.fill_rect(28, 4, 3, 3);
     canvas.remove_rect_mask();
@@ -261,6 +255,78 @@ inline void verify_vulkan_layer_pixels(VulkanCaptureFixture& fixture)
     canvas.end_layer();
     pixels = fixture.render();
     VulkanCaptureFixture::expect(pixels, 15, 15, {0, 0, 0, 0});
+
+    // Two nested scopes plus a second sibling at each depth, in one submit.
+    // Outer red .5; inner opaque blue at group .5; outer group .5:
+    // overlap => premultiplied (32,0,64,96), never alpha-squared.
+    canvas.set_rect_mask(0, 0, 28, 28);
+    canvas.begin_layer(0.5f);
+    canvas.set_fill_color(color(255, 0, 0, 128));
+    canvas.fill_rect(2, 2, 18, 18);
+    canvas.set_convex_mask({vec2(0,0), vec2(24,0), vec2(24,20), vec2(0,20)});
+    canvas.begin_layer(0.5f);
+    canvas.set_rect_mask(0, 0, 30, 14);
+    canvas.set_fill_color(color(0, 0, 255, 255));
+    canvas.fill_rect(12, 2, 18, 18);
+    canvas.end_layer();
+    canvas.begin_layer(1.0f);
+    canvas.set_fill_color(color(0, 255, 0, 255));
+    canvas.fill_rect(22, 15, 6, 4);
+    canvas.end_layer();
+    canvas.remove_rect_mask();
+    canvas.set_fill_color(color(255, 255, 255, 255));
+    canvas.fill_rect(29, 2, 2, 4);
+    canvas.end_layer();
+    canvas.remove_rect_mask();
+
+    canvas.begin_layer(0.25f);
+    canvas.set_fill_color(color(255, 255, 255, 255));
+    canvas.fill_rect(2, 24, 6, 6);
+    canvas.end_layer();
+    canvas.begin_layer(1.0f);
+    canvas.end_layer(); // empty sibling must not replay stale color
+    pixels = fixture.render();
+    VulkanCaptureFixture::expect(pixels, 5, 8, {64, 0, 0, 64});
+    VulkanCaptureFixture::expect(pixels, 15, 8, {32, 0, 64, 96});
+    VulkanCaptureFixture::expect(pixels, 22, 8, {0, 0, 64, 64});
+    VulkanCaptureFixture::expect(pixels, 25, 8, {0, 0, 0, 0});
+    VulkanCaptureFixture::expect(pixels, 15, 16, {64, 0, 0, 64});
+    VulkanCaptureFixture::expect(pixels, 23, 16, {0, 128, 0, 128});
+    VulkanCaptureFixture::expect(pixels, 26, 16, {0, 0, 0, 0});
+    VulkanCaptureFixture::expect(pixels, 30, 3, {0, 0, 0, 0});
+    VulkanCaptureFixture::expect(pixels, 5, 26, {64, 64, 64, 64});
+}
+
+inline void verify_vulkan_layer_budgets(VulkanCaptureFixture& fixture)
+{
+    // New contexts test each independent admission limit; no private GPU
+    // allocation or command publication is allowed for the rejected scope.
+    for (int kind = 0; kind < 4; ++kind)
+    {
+        ResourceLimits limits;
+        limits.max_layer_depth = kind == 0 ? 1U : 4U;
+        limits.max_layer_pixels = (kind == 1 ? 1U : 4U) *
+            VulkanCaptureFixture::extent * VulkanCaptureFixture::extent;
+        limits.max_layer_work_pixels = (kind == 2 ? 1U : 4U) *
+            VulkanCaptureFixture::extent * VulkanCaptureFixture::extent;
+        limits.max_layers_per_frame = kind == 3 ? 1U : 4U;
+        fixture.create(TargetAlphaMode::PremultipliedSourceOver, limits);
+        auto& canvas = *fixture.canvas;
+        canvas.set_clear_color(color(0, 0, 0, 0));
+        canvas.begin_layer(1.0f);
+        bool rejected = false;
+        try { canvas.begin_layer(1.0f); }
+        catch (const std::length_error&) { rejected = true; }
+        if (!rejected)
+            throw std::runtime_error("Vulkan independent layer limit not enforced");
+        canvas.set_fill_color(color(255, 0, 0, 255));
+        canvas.fill_rect(2, 2, 8, 8);
+        canvas.end_layer();
+        auto pixels = fixture.render();
+        VulkanCaptureFixture::expect(pixels, 5, 5, {255, 0, 0, 255});
+        VulkanCaptureFixture::expect(pixels, 20, 20, {0, 0, 0, 0});
+        fixture.canvas.reset();
+    }
 }
 #endif
 
@@ -321,6 +387,9 @@ inline void verify_vulkan_capture_pixels()
         fixture.canvas.reset();
     }
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    verify_vulkan_layer_budgets(fixture);
+#endif
     fixture.target.format = VK_FORMAT_R8G8B8A8_SRGB;
     bool rejected_format = false;
     try { fixture.create(TargetAlphaMode::PremultipliedSourceOver); }
