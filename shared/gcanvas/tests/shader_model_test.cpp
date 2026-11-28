@@ -315,6 +315,9 @@ void check_schema_parser()
     reject(replace_once(valid, "\"float\"", "\"int\""));
     reject(replace_once(valid, "\"float\"", "\"float[2]\""));
     reject(replace_once(valid, "\"float\"", "\"float4\""));
+    reject(replace_once(valid, "[1]", "1"));
+    reject(replace_once(valid, "[1]", "[]"));
+    reject(replace_once(valid, "[1]", "[1,2]"));
     reject(replace_once(valid, "[1]", "[true]"));
     reject(replace_once(valid, "[1]", "[1e100]"));
     reject(replace_once(valid, "\"gain\"", "\"class\""));
@@ -564,6 +567,12 @@ void check_variable_gaussian()
     CHECK(asset.target_count == 3 && asset.schema.field_count == 4);
     const auto* descriptor = gcanvas::generated::Gaussian17Params_data();
     CHECK(asset.schema.id == descriptor->stable_id);
+    const gcanvas::generated::Gaussian17Params defaults{};
+    CHECK(asset.schema.fields[1].defaults[0] == 1.0f);
+    CHECK(defaults.center_weight == 1.0f);
+    CHECK(defaults.texel_step[0] == 0.0f && defaults.texel_step[1] == 0.0f);
+    for (std::size_t i = 0; i < 4; ++i)
+        CHECK(defaults.weights_1_4[i] == 0.0f && defaults.weights_5_8[i] == 0.0f);
     const std::array<std::uint32_t, 4> offsets{0, 8, 16, 32};
     const std::array<model::ValueType, 4> types{model::ValueType::Float2,
         model::ValueType::Float, model::ValueType::Float4, model::ValueType::Float4};

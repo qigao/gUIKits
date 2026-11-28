@@ -22,7 +22,7 @@
         "name": "center_weight",
         "id": "gcanvas.layer.gaussian17.center_weight",
         "type": "float",
-        "default": 1
+        "default": [1]
       },
       {
         "name": "weights_1_4",
