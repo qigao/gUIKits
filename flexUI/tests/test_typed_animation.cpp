@@ -1,4 +1,6 @@
 #include <flexUI/detail/style_property_registry.h>
+#include <flexUI/detail/image_tint.h>
+#include <limits>
 #include <flexUI/transition.h>
 
 #include <flex/core/cmeta_types.h>
@@ -25,6 +27,82 @@ std::vector<AnimationValuePoint> opacity_points() {
 } // namespace
 
 suite("FlexUI typed AnimationManager core") {
+    it("admits native image tint through one registry and samples both fields") {
+        const auto* strength = style_property_find("image-tint-strength");
+        const auto* color = style_property_find("image-tint-color");
+        check_not_null(strength);
+        check_not_null(color);
+        check(strength == style_property_descriptor(StylePropertyId::ImageTintStrength));
+        check(color == style_property_descriptor(StylePropertyId::ImageTintColor));
+        check_true(cmeta_type_equal(strength->type, &cmeta_type_float));
+        check_true(cmeta_type_equal(color->type, &flex::cmeta_type_color));
+        check(strength->domain == StylePropertyDomain::UnitInterval);
+        check(color->domain == StylePropertyDomain::UnitInterval);
+        check_true((strength->flags & STYLE_PROPERTY_ANIMATABLE) != 0u);
+        check_false((color->flags & STYLE_PROPERTY_INHERITED) != 0u);
+        check_equal(strength->impact, static_cast<std::uint32_t>(STYLE_IMPACT_PAINT));
+        check_equal(color->impact, static_cast<std::uint32_t>(STYLE_IMPACT_PAINT));
+
+        ComputedStyle style;
+        TransitionManager transitions;
+        AnimationManager animations;
+        Color multiplier{};
+        check_true(resolve_image_tint(style, transitions, animations, 1, 0.0f, multiplier));
+        check_within(multiplier.r, 1.0f, 0.0001f);
+        check_within(multiplier.a, 1.0f, 0.0001f);
+
+        const float amount = 0.25f;
+        const Color tint{0.2f, 0.4f, 0.6f, 0.8f};
+        check_true(style_property_write(*strength, style, strength->type, &amount));
+        check_true(style_property_write(*color, style, flex_test_peer_color_type(), &tint));
+        check_true(resolve_image_tint(style, transitions, animations, 1, 0.0f, multiplier));
+        check_within(multiplier.r, 0.8f, 0.0001f);
+        check_within(multiplier.a, 0.95f, 0.0001f);
+
+        check_true(animations.start_float(1, *strength, opacity_points(), linear_animation(), 0.0f));
+        const std::vector<TypedAnimationPoint> colors = {
+            {0.0f, {color->type, flex::AnimValue{Color{1, 0, 0, 1}}}},
+            {1.0f, {color->type, flex::AnimValue{Color{0, 0, 1, 0}}}},
+        };
+        check_true(animations.start_typed(1, *color, colors, linear_animation(), 0.0f));
+        check_true(resolve_image_tint(style, transitions, animations, 1, 50.0f, multiplier));
+        check_within(multiplier.r, 0.75f, 0.0001f);
+        check_within(multiplier.g, 0.5f, 0.0001f);
+        check_within(multiplier.b, 0.75f, 0.0001f);
+        check_within(multiplier.a, 0.75f, 0.0001f);
+        check_equal(animations.active_impact(1, 50.0f),
+                    static_cast<std::uint32_t>(STYLE_IMPACT_PAINT));
+
+        // Invalid values must not replace an admitted track or style field.
+        for (const float invalid : {-0.1f, 1.1f, std::numeric_limits<float>::infinity(),
+                                    std::numeric_limits<float>::quiet_NaN()}) {
+            check_false(style_property_write(*strength, style, strength->type, &invalid));
+            check_false(animations.start_float(
+                1, *strength, {{0.0f, 0.0f}, {1.0f, invalid}}, linear_animation(), 25.0f));
+        }
+        check_false(style_property_write(*color, style, strength->type, &amount));
+        const Color bad{0.1f, 0.2f, 1.5f, 1.0f};
+        check_false(style_property_write(*color, style, color->type, &bad));
+        auto invalid_colors = colors;
+        invalid_colors.back().value.value = flex::AnimValue{bad};
+        check_false(animations.start_typed(1, *color, invalid_colors, linear_animation(), 25.0f));
+        check_within(style.image_tint_strength, amount, 0.0001f);
+        check_within(style.image_tint_color.b, tint.b, 0.0001f);
+        check_true(resolve_image_tint(style, transitions, animations, 1, 50.0f, multiplier));
+        check_within(multiplier.r, 0.75f, 0.0001f);
+        check_within(multiplier.b, 0.75f, 0.0001f);
+        // Clearing an element removes both tracks; the authored base remains.
+        animations.clear_element(1);
+        check_true(resolve_image_tint(style, transitions, animations, 1, 50.0f, multiplier));
+        check_within(multiplier.r, 0.8f, 0.0001f);
+
+        style.image_tint_strength = 2.0f; // even direct native corruption is not lowered
+        const Color previous = multiplier;
+        check_false(resolve_image_tint(style, transitions, animations, 1, 50.0f, multiplier));
+        check_within(multiplier.r, previous.r, 0.0001f);
+    }
+
+
     it("interpolates peer Color keyframes through a canonical property query") {
         const auto* background = style_property_find("background-color");
         check_not_null(background);
