@@ -34,6 +34,25 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         private:
             GLint previous_ = 0;
         };
+        // Memory-backed images carry tightly packed rows, including odd R8 widths.
+        class PixelUnpackScope
+        {
+        public:
+            PixelUnpackScope()
+            {
+                glGetIntegerv(GL_UNPACK_ALIGNMENT, &previous_);
+                glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+            }
+            ~PixelUnpackScope()
+            {
+                glPixelStorei(GL_UNPACK_ALIGNMENT, previous_);
+            }
+            PixelUnpackScope(const PixelUnpackScope&) = delete;
+            PixelUnpackScope& operator=(const PixelUnpackScope&) = delete;
+
+        private:
+            GLint previous_ = 4;
+        };
     }
 
     ImageImplGl::ImageImplGl(std::string file_path, ImageConfig imageConfig)
@@ -108,8 +127,17 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         glGenTextures(1, &_image);
         const TextureBindingScope binding(_image);
 
+        const PixelUnpackScope unpack;
         glTexImage2D(GL_TEXTURE_2D, 0, _internal_format, _width, _height, 0, _type,
                      GL_UNSIGNED_BYTE, _data);
+
+        if (_imageConfig.channel_mapping == ImageChannelMapping::CoverageR8)
+        {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_ONE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_G, GL_ONE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_B, GL_ONE);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_A, GL_RED);
+        }
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
@@ -154,6 +182,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     void ImageImplGl::upload_update()
     {
         const TextureBindingScope binding(_image);
+        const PixelUnpackScope unpack;
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, _width, _height, _type, GL_UNSIGNED_BYTE, _data);
     }
 

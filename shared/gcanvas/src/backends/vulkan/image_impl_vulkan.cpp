@@ -157,6 +157,11 @@ namespace gcanvas
         imageViewCreateInfo.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
         imageViewCreateInfo.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
         imageViewCreateInfo.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+        if (_imageConfig.channel_mapping == ImageChannelMapping::CoverageR8)
+        {
+            imageViewCreateInfo.components = {VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_ONE,
+                                              VK_COMPONENT_SWIZZLE_ONE, VK_COMPONENT_SWIZZLE_R};
+        }
         imageViewCreateInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
         imageViewCreateInfo.subresourceRange.baseMipLevel = 0;
         imageViewCreateInfo.subresourceRange.levelCount = _mipLevels;

@@ -132,6 +132,26 @@ creation requires an exact byte length and rejects null, truncated, oversized, o
 invalid-dimension input before GPU registration. There is no global image index and no explicit
 `destroy()` operation.
 
+### R8 coverage images
+
+Memory-backed one-channel images may explicitly select
+`ImageChannelMapping::CoverageR8` in `ImageConfig`. CPU bytes and GPU storage
+remain tightly packed R8 (one byte per texel); sampling maps the channel to
+straight white RGB and alpha = R. Ordinary `Native` images retain their
+existing component interpretation. A non-R8 image cannot select coverage
+mapping, and an unknown mapping is rejected. The file-image constructor
+decodes RGBA and consequently cannot select R8 coverage.
+
+The existing `draw_image(..., src_x, src_y, src_width, src_height, true)`
+path can tint a cropped coverage atlas by the current fill color. Both tint
+opacity and sampled coverage contribute to source alpha. The usual ordered
+draw, clip, target alpha, and resource ownership rules still apply. This is
+not a shaping service, a new paint engine, or support for premultiplied
+intrinsic-color glyphs. For terminal atlas use select nearest filtering and
+no mipmaps. GL/GLES uploads and updates respect tightly packed row strides,
+including non-multiple-of-four R8 widths, and restore the prior unpack alignment.
+Vulkan uses an equivalent sampled image-view component mapping.
+
 The default limits are 256 images and 32 fonts per context. Creation at the limit throws and leaves
 ownership with the context unchanged. Backend descriptor/sampler limits may reduce the effective
 image capacity and are checked before GPU registration.
