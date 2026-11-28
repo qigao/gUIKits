@@ -255,17 +255,34 @@ void run_gaussian_mutations(flexUI::ToadExecutionMode mode) {
   check(controller.dispatch(event));
   box.update();
   check_equal(group->computed_style->group_gaussian5, 1.0f);
+
+  // Exercise both valid states before a rejected mutation faults the controller.
+  event.x = 0.0;
+  check(controller.dispatch(event));
+  box.update();
+  check_equal(group->computed_style->group_gaussian5, 0.0f);
+  event.x = 1.0;
+  check(controller.dispatch(event));
+  box.update();
+  check_equal(group->computed_style->group_gaussian5, 1.0f);
+
   event.x = 0.5;
   const auto denied = controller.dispatch(event);
   check_false(static_cast<bool>(denied));
   check(denied.error.code == flexUI::ControllerErrorCode::MutationFailed);
   check(denied.error.mutation_error.code == flexUI::MutationErrorCode::InvalidValue);
+  check(controller.state() == flexUI::ControllerState::Faulted);
   box.update();
   check_equal(group->computed_style->group_gaussian5, 1.0f);
+
+  // Even a valid write must fail after a mutation fault until explicit reload.
   event.x = 0.0;
-  check(controller.dispatch(event));
+  const auto faulted = controller.dispatch(event);
+  check_false(static_cast<bool>(faulted));
+  check(faulted.error.code == flexUI::ControllerErrorCode::ControllerFaulted);
+  check(controller.state() == flexUI::ControllerState::Faulted);
   box.update();
-  check_equal(group->computed_style->group_gaussian5, 0.0f);
+  check_equal(group->computed_style->group_gaussian5, 1.0f);
 }
 
 bool interrupt_immediately(void *user_data) {
