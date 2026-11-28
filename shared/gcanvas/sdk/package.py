@@ -25,11 +25,13 @@ def main():
         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
     ).strip()
     cache = dict(
-        line.split("=", 1) for line in
+        (key.split(":", 1)[0], value) for key, value in (
+            line.split("=", 1) for line in
         (args.build / "CMakeCache.txt").read_text(encoding="utf-8").splitlines()
         if "=" in line and not line.startswith(("#", "//"))
+        )
     )
-    version = cache["CMAKE_PROJECT_VERSION:STATIC"]
+    version = cache["CMAKE_PROJECT_VERSION"]
     status = (args.installed / "vcpkg" / "status").read_text(encoding="utf-8")
     license_dir = args.stage / "share" / "licenses" / "gCanvas"
     license_dir.mkdir(parents=True, exist_ok=True)
@@ -46,7 +48,7 @@ def main():
         "components": ["Core", "OpenGL", "Window"],
         "shader_runtime": False,
         "build_configuration": "Release",
-        "cxx_compiler": cache["CMAKE_CXX_COMPILER:FILEPATH"],
+        "cxx_compiler": cache["CMAKE_CXX_COMPILER"],
     }
     (args.stage / "sdk-provenance.json").write_text(
         json.dumps(provenance, indent=2) + "\n", encoding="utf-8")
