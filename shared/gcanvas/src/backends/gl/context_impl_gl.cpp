@@ -2641,8 +2641,10 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
             : "#version 410 core\n";
         // Native full-target coverage, existing offline fragment ABI UV.
-        const auto vertex = prefix + R"(
-out vec2 gcanvasUV;
+        // GL410 matches explicitly located stage IO by location. ESSL300
+        // uses the compiler-emitted named varying instead.
+        const auto vertex = prefix + (_backend == Backend::OpenGLES
+            ? std::string{} : std::string{"layout(location = 0) "}) + R"(out vec2 gcanvasUV;
 void main() {
     vec2 corner = vec2(gl_VertexID == 1 ? 2.0 : 0.0,
                        gl_VertexID == 2 ? 2.0 : 0.0);
@@ -2660,7 +2662,9 @@ void main() {
             glGetProgramiv(program, GL_ACTIVE_UNIFORM_BLOCKS, &count);
             sampler = glGetUniformLocation(program, plan.texture.combined_name.c_str());
             if (size != 16 || count != 1 || sampler < 0)
-                throw std::runtime_error("Gaussian filter native binding layout mismatch");
+                throw std::runtime_error("Gaussian filter native binding layout mismatch: block bytes=" +
+                    std::to_string(size) + ", blocks=" + std::to_string(count) +
+                    ", sampler location=" + std::to_string(sampler));
         }
         catch (...)
         {
