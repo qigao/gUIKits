@@ -161,7 +161,9 @@ if(GCANVAS_BUILD_SHADER_TESTS)
   target_include_directories(gcanvas_shader_model_test PRIVATE
     "${GCANVAS_COLOR_MATRIX_ASSET_DIR}")
   target_compile_definitions(gcanvas_shader_model_test PRIVATE
-    GCANVAS_SHADER_TEST_ASSET_DIR="${GCANVAS_COLOR_MATRIX_ASSET_DIR}")
+    GCANVAS_SHADER_TEST_ASSET_DIR="${GCANVAS_COLOR_MATRIX_ASSET_DIR}"
+    GCANVAS_LAYER_FILTER_TEST_ASSET_DIR="${GCANVAS_LAYER_FILTER_ASSET_DIR}"
+    GCANVAS_LAYER_FILTER_TEST_PARAMETERS_HEADER="${GCANVAS_LAYER_FILTER_ASSET_DIR}/parameters.hpp")
   add_dependencies(gcanvas_shader_model_test gcanvas_shader_assets)
   add_test(NAME gcanvas_shader_model COMMAND gcanvas_shader_model_test)
   set_tests_properties(gcanvas_shader_model PROPERTIES

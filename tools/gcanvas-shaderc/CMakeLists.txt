@@ -101,6 +101,32 @@ add_custom_target(gcanvas_image_shader_assets DEPENDS
   "${_gcanvas_vertex_dir}/manifest.json")
 add_dependencies(gcanvas_shader_assets gcanvas_image_shader_assets)
 
+# One additional offline artifact; no target-device compiler or runtime fallback.
+get_filename_component(_gcanvas_filter_source
+  "${_gcanvas_material_source}/../filters" ABSOLUTE)
+set(GCANVAS_LAYER_FILTER_ASSET_DIR "${CMAKE_BINARY_DIR}/gcanvas-shaders/gaussian5")
+set(GCANVAS_LAYER_FILTER_ASSET_DIR "${GCANVAS_LAYER_FILTER_ASSET_DIR}" PARENT_SCOPE)
+add_custom_command(
+  OUTPUT "${GCANVAS_LAYER_FILTER_ASSET_DIR}/manifest.json"
+         "${GCANVAS_LAYER_FILTER_ASSET_DIR}/parameters.hpp"
+  COMMAND gcanvas-shaderc
+    --asset "${_gcanvas_filter_source}/gaussian5.shader.json"
+    --slangc "${GCANVAS_SLANGC_EXECUTABLE}"
+    --toolchain-lock "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+    --output "${GCANVAS_LAYER_FILTER_ASSET_DIR}"
+    --depfile "${GCANVAS_LAYER_FILTER_ASSET_DIR}/asset.d"
+  DEPENDS gcanvas-shaderc
+    "${_gcanvas_filter_source}/gaussian5.shader.json"
+    "${_gcanvas_filter_source}/gaussian5.slang"
+    "${GCANVAS_SLANGC_EXECUTABLE}" "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+  DEPFILE "${GCANVAS_LAYER_FILTER_ASSET_DIR}/asset.d"
+  COMMENT "Compile the associated-alpha Gaussian layer filter"
+  VERBATIM)
+add_custom_target(gcanvas_layer_filter_assets DEPENDS
+  "${GCANVAS_LAYER_FILTER_ASSET_DIR}/manifest.json"
+  "${GCANVAS_LAYER_FILTER_ASSET_DIR}/parameters.hpp")
+add_dependencies(gcanvas_shader_assets gcanvas_layer_filter_assets)
+
 if(GCANVAS_BUILD_SHADER_TESTS)
   find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
   enable_testing()
@@ -112,6 +138,7 @@ if(GCANVAS_BUILD_SHADER_TESTS)
       --toolchain-lock "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
       --asset "${_gcanvas_material_source}/color_matrix.shader.json"
       --renderer-image-vertex "${_gcanvas_vertex_source}"
+      --layer-filter "${_gcanvas_filter_source}/gaussian5.shader.json"
       --builtin-assets "${CMAKE_BINARY_DIR}/gcanvas-shaders"
       --gcanvas-root "${_gcanvas_material_source}/../.."
       --work "${CMAKE_BINARY_DIR}/gcanvas-shader-compiler-test")

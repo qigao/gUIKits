@@ -1,5 +1,6 @@
 #include <gcanvas/shader_model.hpp>
 #include "parameters.hpp"
+#include GCANVAS_LAYER_FILTER_TEST_PARAMETERS_HEADER
 
 #include <algorithm>
 #include <array>
@@ -464,6 +465,51 @@ void check_generated_asset()
     }
 }
 
+void check_generated_layer_filter()
+{
+    std::ifstream file(std::string(GCANVAS_LAYER_FILTER_TEST_ASSET_DIR) + "/manifest.json",
+                       std::ios::binary);
+    CHECK(file.good());
+    const std::string json((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    model::AssetModel asset;
+    const auto parsed = model::parse_manifest_json(json, asset);
+    if (!parsed) throw std::runtime_error(parsed.message);
+    CHECK(asset.target_count == 3 && asset.schema.field_count == 1);
+    const auto* descriptor = gcanvas::generated::Gaussian5Params_data();
+    CHECK(asset.schema.id == descriptor->stable_id);
+    for (std::size_t i = 0; i < asset.target_count; ++i)
+    {
+        const auto& plan = asset.targets[i];
+        CHECK(plan.profile == model::kPortableLayerFilterProfile);
+        CHECK(plan.block.size == 16 && plan.block.fields[0].offset == 0);
+        CHECK(asset.schema.fields[0].type == model::ValueType::Float2);
+        std::uint64_t associated = 0, ordinary = 0;
+        CHECK(model::binding_fingerprint(asset.schema, plan, associated));
+        auto changed = plan;
+        changed.profile = model::kPortableFragmentProfile;
+        CHECK(model::binding_fingerprint(asset.schema, changed, ordinary));
+        CHECK(associated != ordinary);
+        for (const bool horizontal : {true, false})
+        {
+            gcanvas::generated::Gaussian5Params params{};
+            params.texel_step[0] = horizontal ? 1.0f / 64.0f : 0.0f;
+            params.texel_step[1] = horizontal ? 0.0f : 1.0f / 32.0f;
+            std::array<unsigned char, kBufferSize> output;
+            output.fill(kUntouched);
+            CHECK(model::pack_parameters(asset.schema, plan, *descriptor, &params, sizeof(params),
+                                         output.data(), output.size()));
+            CHECK(packed_float(output.data(), 0) == params.texel_step[0]);
+            CHECK(packed_float(output.data(), 4) == params.texel_step[1]);
+            for (std::size_t b = 8; b < 16; ++b) CHECK(output[b] == 0);
+            CHECK(output[16] == kUntouched);
+        }
+    }
+    const auto relabeled = replace_once(json, "\"profile\": \"portable-layer-filter-v1\"",
+                                        "\"profile\": \"portable-fragment-v1\"");
+    CHECK(!model::parse_manifest_json(relabeled, asset));
+    CHECK(asset.targets[0].profile == model::kPortableLayerFilterProfile);
+}
+
 } // namespace
 
 int main()
@@ -475,6 +521,7 @@ int main()
         check_atomic_failures();
         check_fingerprints();
         check_generated_asset();
+        check_generated_layer_filter();
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         check_shader_runtime();
 #endif

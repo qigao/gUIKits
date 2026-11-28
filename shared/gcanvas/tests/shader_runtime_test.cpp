@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -372,6 +374,47 @@ void check_resource_publication_and_limits()
     CHECK_RUNTIME(rejects<std::invalid_argument>([&] { CpuContext owner(model::Target::Vulkan, overflow); }));
 }
 
+void check_associated_filter_is_not_an_image_shader()
+{
+    const std::string root = GCANVAS_LAYER_FILTER_TEST_ASSET_DIR;
+    const auto read = [&](const std::string& path) {
+        std::ifstream stream(root + "/" + path, std::ios::binary);
+        CHECK_RUNTIME(stream.good());
+        return std::string((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+    };
+    const auto manifest = Json::parse(read("manifest.json"));
+    const auto payload = [&](const char* key) {
+        return read(manifest.at("artifacts").at(key).at("path").get<std::string>());
+    };
+    const auto spirv = payload("fragment.spv"), gl = payload("fragment.glsl410"),
+               es = payload("fragment.essl300");
+    const ShaderPayloads payloads{spirv, gl, es};
+    const auto asset = ShaderAsset::from_memory(manifest.dump(), payloads);
+    for (const auto target : {model::Target::Vulkan, model::Target::OpenGL410,
+                              model::Target::OpenGLES300})
+    {
+        CHECK_RUNTIME(asset.plan(target).profile == model::kPortableLayerFilterProfile);
+        CpuContext context(target);
+        bool realized = false;
+        CHECK_RUNTIME(rejects<std::invalid_argument>([&] {
+            context.resources.create_shader(asset, [&](const Shader&) { realized = true; });
+        }));
+        CHECK_RUNTIME(!realized);
+        CHECK_RUNTIME(context.shader_runtime_stats().shaders == 0);
+    }
+    for (const auto& entry : {std::pair<const char*, const char*>{"input_alpha", "straight"},
+                             {"output_alpha", "straight"},
+                             {"destination_write", "source-over"},
+                             {"sampling", "clamp-edge"}})
+    {
+        auto wrong = manifest;
+        wrong["contract"][entry.first] = entry.second;
+        CHECK_RUNTIME(rejects<std::invalid_argument>([&] {
+            ShaderAsset::from_memory(wrong.dump(), payloads);
+        }));
+    }
+}
+
 } // namespace
 
 void check_shader_runtime()
@@ -379,4 +422,5 @@ void check_shader_runtime()
     check_asset_input_lifetime_and_validation();
     check_material_snapshots();
     check_resource_publication_and_limits();
+    check_associated_filter_is_not_an_image_shader();
 }
