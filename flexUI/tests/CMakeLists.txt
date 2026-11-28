@@ -179,6 +179,18 @@ target_include_directories(test_utility_jit PRIVATE ../include)
 set_target_properties(test_utility_jit PROPERTIES FOLDER "flexUI/tests")
 add_test(NAME test_utility_jit COMMAND test_utility_jit)
 
+add_executable(test_tailwind_native test_tailwind_native.cpp)
+target_link_libraries(test_tailwind_native PRIVATE FlexUI::TailwindNative)
+flexui_configure_tinytest(test_tailwind_native)
+set_target_properties(test_tailwind_native PROPERTIES FOLDER "flexUI/tests")
+add_test(NAME test_tailwind_native COMMAND test_tailwind_native)
+
+add_executable(test_tailwind_native_style test_tailwind_native_style.cpp)
+target_link_libraries(test_tailwind_native_style PRIVATE flexUI)
+flexui_configure_tinytest(test_tailwind_native_style)
+set_target_properties(test_tailwind_native_style PROPERTIES FOLDER "flexUI/tests")
+add_test(NAME test_tailwind_native_style COMMAND test_tailwind_native_style)
+
 add_executable(test_tailwindcss_module test_tailwindcss_module.cpp)
 target_link_libraries(test_tailwindcss_module PRIVATE FlexUI::TailwindCSS)
 flexui_configure_tinytest(test_tailwindcss_module)

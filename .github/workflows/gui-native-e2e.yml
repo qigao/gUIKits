@@ -238,6 +238,7 @@ jobs:
             flexui_desktop_editor desktop_xml_toad_demo \
             test_toad_controller test_toad_application test_desktop_editor_controller \
             gcanvas_shader_model_test gcanvas_shader_assets gcanvas_gpu_test test_gcanvas_gpu test_render_command test_box_mutation_host test_binding_runtime \
+            test_tailwind_native test_tailwind_native_style test_tailwindcss_module \
             stun_ui_core_test stun_markdown_adapter_test \
             stun_markdown_tango_candidate_test test_markdown_widget --parallel 2
 
@@ -248,7 +249,7 @@ jobs:
           python3 shared/markdown/tests/verify_single_markdown_parser.py
           ctest --test-dir build/stun-gui --no-tests=error \
             --output-on-failure --timeout 120 \
-            -R '^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|test_markdown_widget|test_toad_controller|test_toad_application|test_desktop_editor_controller|gcanvas_shader_model|gcanvas_shader_compiler_test|test_render_command|test_box_mutation_host|test_binding_runtime)$'
+            -R '^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|test_markdown_widget|test_toad_controller|test_toad_application|test_desktop_editor_controller|gcanvas_shader_model|gcanvas_shader_compiler_test|test_render_command|test_box_mutation_host|test_binding_runtime|test_tailwind_native|test_tailwind_native_style|test_tailwindcss_module)$'
           build/stun-gui/bin/desktop_xml_toad_demo
 
       - name: Execute OpenGL and Vulkan image materials on real renderer targets
