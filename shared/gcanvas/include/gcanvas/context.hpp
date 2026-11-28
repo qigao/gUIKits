@@ -387,7 +387,7 @@ namespace gcanvas
         virtual LayerLimits layer_limits() const noexcept { return {}; }
         virtual void begin_layer(float opacity);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-        // GL/GLES first slice: a trusted offline gaussian5 filter asset
+        // GL/GLES/Vulkan: a trusted offline gaussian5 filter asset
         // (portable-layer-filter-v1) is copied into Context ownership. The
         // two physical-pixel axis passes precede associated group composition.
         // One immutable asset identity per Context; unsupported targets reject.

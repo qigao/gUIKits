@@ -20,6 +20,7 @@
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
 #include "../../shader_runtime.hpp"
 #include <map>
+#include <optional>
 #include <tuple>
 #include <utility>
 #endif
@@ -127,6 +128,10 @@ namespace gcanvas
             std::map<ImageImplVulkan*, VkDescriptorSet> image_sets;
             std::array<layer_target, layer_depth_limit> layer_targets{};
             std::size_t layer_target_count = 0;
+            layer_target layer_filter_scratch{};
+            VkDescriptorSet layer_filter_material_set = VK_NULL_HANDLE;
+            std::uint32_t layer_filter_horizontal_offset = 0;
+            std::uint32_t layer_filter_vertical_offset = 0;
 #endif
         };
 
@@ -174,6 +179,7 @@ namespace gcanvas
         {
             draw_sequence parent_clip{};
             float opacity = 1.0f;
+            bool filter = false;
         };
         struct layer_boundary
         {
@@ -181,10 +187,18 @@ namespace gcanvas
             std::uint32_t instance;
             std::size_t target;
             bool begin;
+            bool filter;
         };
         std::array<layer_scope, layer_depth_limit> layer_scopes_{};
         std::vector<layer_boundary> layer_boundaries_;
         std::size_t layer_depth_ = 0, layer_peak_depth_ = 0, layer_count_ = 0;
+        std::size_t layer_work_units_ = 0;
+        bool layer_needs_filter_ = false;
+        std::optional<ShaderAsset> layer_filter_asset_;
+        VkPipeline layer_filter_pipeline_ = VK_NULL_HANDLE;
+        void begin_layer_impl(float opacity, bool filter);
+        bool has_retained_layer_scratch() const noexcept;
+        void prepare_layer_filter_pipeline();
         VkRenderPass layer_clear_pass_ = VK_NULL_HANDLE;
         VkRenderPass layer_resume_pass_ = VK_NULL_HANDLE;
         VkSampler layer_sampler_ = VK_NULL_HANDLE;
@@ -376,11 +390,20 @@ namespace gcanvas
             auto count = _resource_limits.max_layers_per_frame;
             if (count > uniform_rect_capacity) count = uniform_rect_capacity;
             if (count > _resource_limits.max_material_draws) count = _resource_limits.max_material_draws;
+            const auto slots = external_target_ ? 1U : frames_in_flight;
+            auto pixels = _resource_limits.max_layer_pixels;
+            if (has_retained_layer_scratch())
+            {
+                // Conservatively reserve one scratch for every frame slot.
+                const auto area = static_cast<std::size_t>(_width) * _height;
+                if (area > pixels / slots) return {};
+                pixels -= area * slots;
+            }
             return {depth < layer_depth_limit ? depth : layer_depth_limit, count,
-                    _resource_limits.max_layer_pixels, _resource_limits.max_layer_work_pixels,
-                    external_target_ ? 1U : frames_in_flight};
+                    pixels, _resource_limits.max_layer_work_pixels, slots};
         }
         void begin_layer(float opacity) override;
+        void begin_gaussian_layer(float opacity, const ShaderAsset& asset) override;
         void end_layer() override;
 #endif
         void set_clear_color(color value) override;

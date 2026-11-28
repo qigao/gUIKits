@@ -951,7 +951,39 @@ namespace gcanvas
     }
 
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+    bool ContextImplVulkan::has_retained_layer_scratch() const noexcept
+    {
+        for (const auto& frame : frameResources)
+            if (frame.layer_filter_scratch.framebuffer != VK_NULL_HANDLE)
+                return true;
+        return false;
+    }
+
     void ContextImplVulkan::begin_layer(float opacity)
+    {
+        begin_layer_impl(opacity, false);
+    }
+
+    void ContextImplVulkan::begin_gaussian_layer(float opacity, const ShaderAsset& asset)
+    {
+        shader_runtime_->require_owner_thread();
+        const auto& schema = asset.model().schema;
+        const auto& plan = asset.plan(shader::Target::Vulkan);
+        if (plan.profile != shader::kPortableLayerFilterProfile ||
+            schema.id != "gcanvas.layer.gaussian5.parameters.v1" ||
+            schema.field_count != 1 ||
+            schema.fields[0].id != "gcanvas.layer.gaussian5.texel_step" ||
+            schema.fields[0].type != shader::ValueType::Float2 ||
+            plan.block.size != 16 || plan.block.fields[0].offset != 0)
+            throw std::invalid_argument("Gaussian layer requires the associated gaussian5 asset ABI");
+        if (layer_filter_asset_ && layer_filter_asset_->identity() != asset.identity())
+            throw std::invalid_argument("Gaussian layer asset identity is fixed per Context");
+        begin_layer_impl(opacity, true);
+        if (!layer_filter_asset_)
+            layer_filter_asset_.emplace(asset);
+    }
+
+    void ContextImplVulkan::begin_layer_impl(float opacity, bool filter)
     {
         shader_runtime_->require_owner_thread();
         if (external_target_ && target_alpha_ != TargetAlphaMode::PremultipliedSourceOver)
@@ -974,11 +1006,17 @@ namespace gcanvas
         // Reserve the aggregate bound across both managed in-flight slots.
         // External targets retain a single slot. Avoid multiplication overflow.
         const auto slot_count = external_target_ ? 1U : frames_in_flight;
-        if (layer_depth_ + 1U > _resource_limits.max_layer_pixels / pixels / slot_count)
-            throw std::length_error("Vulkan aggregate layer target pixel budget exceeded");
+        std::size_t peak = (std::max)(layer_peak_depth_, layer_depth_ + 1U);
+        for (const auto& frame : frameResources)
+            peak = (std::max)(peak, frame.layer_target_count);
+        const bool scratch = filter || layer_needs_filter_ || has_retained_layer_scratch();
+        if (peak + (scratch ? 1U : 0U) > _resource_limits.max_layer_pixels / pixels / slot_count)
+            throw std::length_error("Vulkan aggregate layer/filter target pixel budget exceeded");
+        const auto work_limit = _resource_limits.max_layer_work_pixels / pixels;
+        const auto added_work = filter ? 3U : 1U;
         if (layer_count_ >= _resource_limits.max_layers_per_frame ||
             layer_count_ >= uniform_rect_capacity ||
-            layer_count_ >= _resource_limits.max_layer_work_pixels / pixels)
+            added_work > work_limit || layer_work_units_ > work_limit - added_work)
             throw std::length_error("Vulkan layer frame work/count budget exceeded");
 
         // Reserve both command records before publishing either. A layer
@@ -986,13 +1024,15 @@ namespace gcanvas
         draw_sequence_chain.reserve(draw_sequence_chain.size() + 1U);
         layer_boundaries_.reserve(layer_boundaries_.size() + 1U);
         const auto first = static_cast<std::uint32_t>(storage.size());
-        layer_scopes_[layer_depth_] = {draw_sequence_chain.back(), opacity};
+        layer_scopes_[layer_depth_] = {draw_sequence_chain.back(), opacity, filter};
         layer_boundaries_.push_back({draw_sequence_chain.size(), first,
-                                     layer_depth_, true});
+                                     layer_depth_, true, filter});
         draw_sequence_chain.push_back({static_cast<int>(first),
                                        {{0, 0}, {static_cast<std::uint32_t>(_width),
                                                   static_cast<std::uint32_t>(_height)}}});
         ++layer_count_;
+        layer_work_units_ += added_work;
+        layer_needs_filter_ = layer_needs_filter_ || filter;
         ++layer_depth_;
         layer_peak_depth_ = (std::max)(layer_peak_depth_, layer_depth_);
     }
@@ -1007,7 +1047,7 @@ namespace gcanvas
         const auto depth = layer_depth_ - 1U;
         const auto scope = layer_scopes_[depth];
         const auto instance = enqueue_layer_composite(scope.opacity, depth);
-        layer_boundaries_.push_back({draw_sequence_chain.size(), instance, depth, false});
+        layer_boundaries_.push_back({draw_sequence_chain.size(), instance, depth, false, scope.filter});
         auto resumed = scope.parent_clip;
         resumed.start_index = static_cast<int>(instance);
         draw_sequence_chain.push_back(resumed);
@@ -3188,7 +3228,8 @@ namespace gcanvas
         material_image_draws_.clear();
         material_parameters_.clear();
         layer_boundaries_.clear();
-        layer_depth_ = layer_peak_depth_ = layer_count_ = 0;
+        layer_depth_ = layer_peak_depth_ = layer_count_ = layer_work_units_ = 0;
+        layer_needs_filter_ = false;
 #endif
         storage.clear();
         path_draws.clear();
