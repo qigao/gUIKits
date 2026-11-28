@@ -1823,6 +1823,7 @@ void RenderManager::render_frame(const RenderFrame& frame) {
   frame_signature.append(frame_start);
   frame_signature.append(frame_commands);
   frame_signature.append(frame_end);
+  frame_signature.validate_image_tints(caps);
 
   const bool force_repaint = renderer_->requires_surface_recreation();
   if (force_repaint && !retained_cache_.empty()) {

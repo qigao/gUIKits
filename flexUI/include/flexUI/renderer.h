@@ -125,6 +125,11 @@ private:
     flex_renderer_->draw_image(src, x, y, w, h);
   }
 
+  void draw_image_tinted(const std::string& src, float x, float y, float w,
+                         float h, const flex::Color& multiplier) {
+    flex_renderer_->draw_image_tinted(src, x, y, w, h, multiplier);
+  }
+
   void draw_svg(const std::string& src, float x, float y, float w, float h) {
     flex_renderer_->draw_svg(src, x, y, w, h);
   }
