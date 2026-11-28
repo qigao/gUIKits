@@ -16,6 +16,8 @@ on:
       - 'flexUI/**'
       - 'flex/**'
       - 'shared/gcanvas/**'
+      - 'tools/gcanvas-shaderc/**'
+      - 'vcpkg.json'
       - 'tango/**'
       - 'shared/markdown/**'
   workflow_dispatch:
@@ -108,6 +110,21 @@ jobs:
             --archives "$RUNNER_TEMP/stun-sdk-archives" \
             --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils toad --export-env
 
+      - name: Cache the pinned native Slang archive
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/stun-shader-archives
+          key: stun-slang-${{ env.SDK_PROFILE }}-${{ hashFiles('tools/gcanvas-shaderc/restore_slang.py') }}
+
+      - name: Restore and hash the native Slang compiler bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/gcanvas-shaderc/restore_slang.py \
+            --sdk "$RUNNER_TEMP/stun-shader-sdk" \
+            --archives "$RUNNER_TEMP/stun-shader-archives" \
+            --profile "$SDK_PROFILE" --export-env
+
       - name: Checkout canonical curl-only vcpkg infrastructure
         uses: actions/checkout@v4
         with:
@@ -130,7 +147,9 @@ jobs:
           path: |
             build/vcpkg-downloads
             build/vcpkg-binary-cache
-          key: stun-vcpkg-llvm-v3-${{ env.SDK_PROFILE }}-b1febdf1-b1b19307
+          key: stun-vcpkg-llvm-v4-shader-${{ env.SDK_PROFILE }}-b1febdf1-b1b19307
+          restore-keys: |
+            stun-vcpkg-llvm-v3-${{ env.SDK_PROFILE }}-b1febdf1-b1b19307
 
       - name: Bootstrap canonical vcpkg through curl
         shell: bash
@@ -147,7 +166,8 @@ jobs:
           "$VCPKG_ROOT/vcpkg" install --classic \
             --overlay-ports="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports" \
             --triplet "$VCPKG_TARGET_TRIPLET" \
-            --host-triplet "$VCPKG_TARGET_TRIPLET" nlohmann-json pugixml stb freetype glfw3 glad plutosvg vulkan-headers
+            --host-triplet "$VCPKG_TARGET_TRIPLET" nlohmann-json pugixml stb freetype glfw3 glad plutosvg vulkan-headers \
+            picosha2 spirv-cross spirv-tools
 
       - name: Cache actual Lexbor / Box2D / Tree-sitter source builds
         id: xml_deps
@@ -203,6 +223,9 @@ jobs:
             -DVCPKG_TARGET_TRIPLET=x64-linux -DVCPKG_MANIFEST_MODE=OFF \
             "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$TOAD_ROOT;$RUNNER_TEMP/stun-gui-xml-deps" \
             -DRE2C_EXECUTABLE="$STUN_GUI_RE2C" \
+            -DGCANVAS_BUILD_SHADER_TESTS=ON \
+            "-DGCANVAS_SLANGC_EXECUTABLE=$GCANVAS_SLANGC_EXECUTABLE" \
+            "-DGCANVAS_SHADER_TOOLCHAIN_LOCK=$GCANVAS_SHADER_TOOLCHAIN_LOCK" \
             -DSTB_INCLUDE_DIRS="$VCPKG_ROOT/installed/x64-linux/include"
 
       - name: Build the actual production GUI and native Markdown consumers
@@ -212,6 +235,7 @@ jobs:
           cmake --build build/stun-gui --target \
             flexui_desktop_editor desktop_xml_toad_demo \
             test_toad_controller test_toad_application test_desktop_editor_controller \
+            gcanvas_shader_model_test gcanvas_shader_assets \
             stun_ui_core_test stun_markdown_adapter_test \
             stun_markdown_tango_candidate_test test_markdown_widget --parallel 2
 
@@ -222,7 +246,7 @@ jobs:
           python3 shared/markdown/tests/verify_single_markdown_parser.py
           ctest --test-dir build/stun-gui --no-tests=error \
             --output-on-failure --timeout 120 \
-            -R '^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|test_markdown_widget|test_toad_controller|test_toad_application|test_desktop_editor_controller)$'
+            -R '^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|test_markdown_widget|test_toad_controller|test_toad_application|test_desktop_editor_controller|gcanvas_shader_model|gcanvas_shader_compiler_test)$'
           build/stun-gui/bin/desktop_xml_toad_demo
 
       - name: Qualify real Stun Save and reject wrong visible states
@@ -244,6 +268,9 @@ jobs:
           if-no-files-found: warn
           path: |
             ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
+            ${{ runner.temp }}/stun-shader-sdk/toolchain-lock.json
+            build/stun-gui/gcanvas-shaders/
+            build/stun-gui/gcanvas-shader-compiler-test/
             build/stun-gui/Testing/Temporary/LastTest.log
             build/stun-gui/gui-e2e/
             build/stun-gui/CMakeFiles/CMakeConfigureLog.yaml

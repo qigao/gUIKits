@@ -168,5 +168,15 @@
       "platform": "!osx"
     }
   ],
+  "features": {
+    "gcanvas-shader-compiler": {
+      "description": "Native-only offline gCanvas shader asset compiler dependencies",
+      "dependencies": [
+        "picosha2",
+        "spirv-cross",
+        "spirv-tools"
+      ]
+    }
+  },
   "builtin-baseline": "b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01"
 }

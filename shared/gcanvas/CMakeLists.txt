@@ -51,6 +51,23 @@ option(GCANVAS_BUILD_EXAMPLES "Build gCanvas example applications"
 unset(_GCANVAS_BUILD_EXAMPLES_DEFAULT)
 option(GCANVAS_ENABLE_VULKAN_VALIDATION
   "Require the Khronos Vulkan validation layer and debug messenger" OFF)
+option(GCANVAS_BUILD_SHADER_MODEL
+  "Build the optional CMeta shader asset model" OFF)
+option(GCANVAS_BUILD_SHADER_COMPILER
+  "Build the native offline gcanvas-shaderc asset compiler" OFF)
+option(GCANVAS_BUILD_SHADER_TESTS
+  "Test the production shader model and offline asset compiler" OFF)
+
+if(GCANVAS_BUILD_SHADER_COMPILER AND NOT GCANVAS_BUILD_SHADER_MODEL)
+  message(FATAL_ERROR "GCANVAS_BUILD_SHADER_COMPILER requires GCANVAS_BUILD_SHADER_MODEL")
+endif()
+if(GCANVAS_BUILD_SHADER_TESTS AND NOT GCANVAS_BUILD_SHADER_COMPILER)
+  message(FATAL_ERROR "GCANVAS_BUILD_SHADER_TESTS requires GCANVAS_BUILD_SHADER_COMPILER")
+endif()
+if(GCANVAS_BUILD_SHADER_COMPILER AND CMAKE_CROSSCOMPILING)
+  message(FATAL_ERROR
+    "Build gcanvas-shaderc in a native host build and provide its generated assets to the cross build")
+endif()
 
 if(GCANVAS_BUILD_WINDOW AND NOT (GCANVAS_BUILD_OPENGL OR GCANVAS_BUILD_VULKAN))
   message(FATAL_ERROR "GCANVAS_BUILD_WINDOW requires at least one renderer backend")
@@ -85,6 +102,44 @@ set_target_properties(gcanvas_core PROPERTIES
   EXPORT_NAME Core
   OUTPUT_NAME gcanvas_core
   POSITION_INDEPENDENT_CODE ON)
+
+if(GCANVAS_BUILD_SHADER_MODEL)
+  find_package(CMeta CONFIG REQUIRED)
+  find_package(nlohmann_json CONFIG REQUIRED)
+  add_library(gcanvas_shader_model STATIC src/shader_model.cpp)
+  add_library(gCanvas::ShaderModel ALIAS gcanvas_shader_model)
+  target_compile_features(gcanvas_shader_model PUBLIC cxx_std_17)
+  target_include_directories(gcanvas_shader_model PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+    $<INSTALL_INTERFACE:include>)
+  target_link_libraries(gcanvas_shader_model
+    PUBLIC CMeta::CMeta
+    PRIVATE $<BUILD_INTERFACE:nlohmann_json::nlohmann_json>)
+  set_target_properties(gcanvas_shader_model PROPERTIES
+    EXPORT_NAME ShaderModel
+    OUTPUT_NAME gcanvas_shader_model
+    POSITION_INDEPENDENT_CODE ON)
+endif()
+
+if(GCANVAS_BUILD_SHADER_COMPILER)
+  add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../../tools/gcanvas-shaderc"
+    "${CMAKE_CURRENT_BINARY_DIR}/shaderc")
+endif()
+
+if(GCANVAS_BUILD_SHADER_TESTS)
+  enable_testing()
+  add_executable(gcanvas_shader_model_test
+    tests/shader_model_test.cpp tests/shader_model_other_tu.cpp)
+  target_link_libraries(gcanvas_shader_model_test PRIVATE gCanvas::ShaderModel)
+  target_include_directories(gcanvas_shader_model_test PRIVATE
+    "${GCANVAS_COLOR_MATRIX_ASSET_DIR}")
+  target_compile_definitions(gcanvas_shader_model_test PRIVATE
+    GCANVAS_SHADER_TEST_ASSET_DIR="${GCANVAS_COLOR_MATRIX_ASSET_DIR}")
+  add_dependencies(gcanvas_shader_model_test gcanvas_shader_assets)
+  add_test(NAME gcanvas_shader_model COMMAND gcanvas_shader_model_test)
+  set_tests_properties(gcanvas_shader_model PROPERTIES
+    TIMEOUT 30 LABELS "shader;native")
+endif()
 
 if(GCANVAS_BUILD_SVG)
   find_package(plutosvg CONFIG REQUIRED)
@@ -415,11 +470,28 @@ install(TARGETS ${_gcanvas_install_targets}
   ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
-install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+  PATTERN "shader_model.hpp" EXCLUDE)
 install(EXPORT gCanvasTargets
   FILE gCanvasTargets.cmake
   NAMESPACE gCanvas::
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gCanvas)
+
+# Semantic reflection is an explicit package component; Core-only consumers
+# must not discover CMeta merely because this installation also built it.
+if(GCANVAS_BUILD_SHADER_MODEL)
+  install(FILES include/gcanvas/shader_model.hpp
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/gcanvas)
+  install(TARGETS gcanvas_shader_model
+    EXPORT gCanvasShaderModelTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(EXPORT gCanvasShaderModelTargets
+    FILE gCanvasShaderModelTargets.cmake
+    NAMESPACE gCanvas::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gCanvas)
+endif()
 
 set(GCANVAS_CONFIG_FIND_GLFW "")
 if(GCANVAS_BUILD_WINDOW)

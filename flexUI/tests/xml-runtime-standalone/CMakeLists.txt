@@ -32,6 +32,12 @@ foreach(option IN ITEMS GCANVAS_BUILD_OPENGL GCANVAS_BUILD_GLES
   set(${option} OFF CACHE BOOL "Not part of headless XML qualification" FORCE)
 endforeach()
 set(FLEX_BUILD_BACKEND_TUI ON CACHE BOOL "Headless real Tango renderer integration" FORCE)
+# The existing native CI profiles opt into the production offline compiler;
+# sanitizer/runtime-only profiles keep their compiler-free dependency graph.
+if(GCANVAS_BUILD_SHADER_TESTS)
+  set(GCANVAS_BUILD_SHADER_MODEL ON)
+  set(GCANVAS_BUILD_SHADER_COMPILER ON)
+endif()
 # These production modules still use repository-root include paths.
 include_directories("${STUN_ROOT}/vendor/tinyfsm" "${STUN_ROOT}/vendor/mir"
   "${STUN_ROOT}/vendor/miniblas" "${STUN_ROOT}/tools/tree-sitter/plugins")
@@ -54,6 +60,10 @@ add_subdirectory("${STUN_ROOT}/shared/layout" graphlayout)
 
 set(BUILD_TESTING ON)
 add_custom_target(stun_xml_runtime_qualification)
+if(GCANVAS_BUILD_SHADER_TESTS)
+  add_dependencies(stun_xml_runtime_qualification
+    gcanvas_shader_model_test gcanvas_shader_assets)
+endif()
 # Qualify the real C11 forwarding ABI and Tango projection with the same
 # installed SDK as MarkdownWidget, without enabling unrelated module suites.
 add_subdirectory("${STUN_ROOT}/shared/markdown/tests" markdown-consumer-tests)
