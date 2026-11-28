@@ -18,7 +18,12 @@
 #include "gcanvas/backends/vulkan.hpp"
 #endif
 
+// The Window target follows the explicitly selected renderer components.
+// GLFW's Vulkan declarations are needed only by its Vulkan surface adapter.
+#define GLFW_INCLUDE_NONE
+#ifdef GCANVAS_HAS_VULKAN
 #define GLFW_INCLUDE_VULKAN
+#endif
 #include <GLFW/glfw3.h>
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
