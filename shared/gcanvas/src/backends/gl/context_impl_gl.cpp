@@ -14,6 +14,7 @@
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include "../../shader_builtins.hpp"
 #include "../../gaussian_kernel.hpp"
+#include "../../layer_filter_contract.hpp"
 #endif
 
 
@@ -1359,51 +1360,18 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     void ContextImplGl::begin_gaussian_layer(float opacity, const ShaderAsset& asset)
     {
         shader_resources->require_owner_thread();
-        const auto target = _backend == Backend::OpenGLES
-            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
-        const auto& schema = asset.model().schema;
-        const auto& plan = asset.plan(target);
-        // This executor consumes the fixed gaussian5 axis-step ABI, not
-        // arbitrary straight-alpha materials or an unbounded filter graph.
-        if (plan.profile != shader::kPortableLayerFilterProfile ||
-            schema.id != "gcanvas.layer.gaussian5.parameters.v1" ||
-            schema.field_count != 1 ||
-            schema.fields[0].id != "gcanvas.layer.gaussian5.texel_step" ||
-            schema.fields[0].type != shader::ValueType::Float2 ||
-            plan.block.size != 16 || plan.block.fields[0].offset != 0)
-            throw std::invalid_argument("Gaussian layer requires the associated gaussian5 asset ABI");
         if (_width <= 0 || _height <= 0)
             throw std::logic_error("Layer requires an idle nonempty target");
         const float horizontal[] = {1.0f / static_cast<float>(_width), 0.0f};
         const float vertical[] = {0.0f, 1.0f / static_cast<float>(_height)};
-        record_layer_filter(opacity, asset, horizontal, vertical, sizeof(horizontal), 3U);
+        record_layer_filter(opacity, asset, horizontal, vertical, sizeof(horizontal),
+                            detail::LayerFilterAbi::Gaussian5);
     }
 
     void ContextImplGl::begin_gaussian_layer(float opacity, const ShaderAsset& asset,
                                               int radius, double sigma)
     {
         shader_resources->require_owner_thread();
-        const auto target = _backend == Backend::OpenGLES
-            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
-        const auto& schema = asset.model().schema;
-        const auto& plan = asset.plan(target);
-        const std::array<const char*, 4> ids{
-            "gcanvas.layer.gaussian17.texel_step", "gcanvas.layer.gaussian17.center_weight",
-            "gcanvas.layer.gaussian17.weights_1_4", "gcanvas.layer.gaussian17.weights_5_8"};
-        const std::array<shader::ValueType, 4> types{shader::ValueType::Float2,
-            shader::ValueType::Float, shader::ValueType::Float4, shader::ValueType::Float4};
-        const std::array<std::uint32_t, 4> offsets{0, 8, 16, 32};
-        if (plan.profile != shader::kPortableLayerFilterProfile ||
-            schema.id != "gcanvas.layer.gaussian17.parameters.v1" ||
-            schema.field_count != ids.size() || plan.block.size != 48 ||
-            plan.block.field_count != ids.size())
-            throw std::invalid_argument("Variable Gaussian layer requires the associated gaussian17 asset ABI");
-        // ShaderAsset already verifies canonical schema order and physical
-        // layout. Check each stable field identity/type, not just block size.
-        for (std::size_t i = 0; i < ids.size(); ++i)
-            if (schema.fields[i].id != ids[i] || schema.fields[i].type != types[i] ||
-                plan.block.fields[i].id != ids[i] || plan.block.fields[i].offset != offsets[i])
-                throw std::invalid_argument("Variable Gaussian parameter ABI mismatch");
         detail::Gaussian17Weights weights{};
         if (!detail::make_gaussian17_weights(radius, sigma, weights))
             throw std::invalid_argument("Variable Gaussian radius or sigma outside admitted physical domain");
@@ -1419,37 +1387,37 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         // 17 worst-case samples and one replacement write per axis, plus
         // final composite. Zero weights do not reduce the work reservation.
         record_layer_filter(opacity, asset, horizontal.data(), vertical.data(),
-                            horizontal.size() * sizeof(float), 37U);
+                            horizontal.size() * sizeof(float), detail::LayerFilterAbi::Gaussian17);
     }
 
     void ContextImplGl::record_layer_filter(float opacity, const ShaderAsset& asset,
                                             const float* horizontal, const float* vertical,
-                                            std::size_t native_bytes, std::size_t work)
+                                            std::size_t native_bytes, detail::LayerFilterAbi abi)
     {
         const auto target = _backend == Backend::OpenGLES
             ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
+        const auto admitted = detail::admit_single_layer_effect(asset, target, abi);
         const auto& plan = asset.plan(target);
-        // The public overload has already validated the exact semantic ABI.
-        const std::size_t program_index = plan.block.size == 48U ? 1U : 0U;
+        const auto program_index = detail::layer_program_slot(abi);
         auto& program = layer_filter_programs_[program_index];
         if (program.asset && program.asset->identity() != asset.identity())
             throw std::invalid_argument("Gaussian layer asset identity is fixed per ABI");
         layer_filter_parameters candidate{};
         candidate.size = plan.block.size;
-        candidate.program_index = program_index;
+        candidate.effect = admitted.plan;
         const auto pack = [&](const float* native, auto& output) {
             const auto result = shader::pack_parameters(asset.model().schema, plan,
                 asset.parameter_schema(), native, native_bytes, output.data(), output.size());
             if (!result)
                 throw std::invalid_argument(result.message);
         };
-        pack(horizontal, candidate.horizontal);
-        pack(vertical, candidate.vertical);
+        pack(horizontal, candidate.blocks[0]);
+        pack(vertical, candidate.blocks[1]);
         const auto index = layer_filter_parameters_.size();
         layer_filter_parameters_.push_back(candidate);
         try
         {
-            begin_layer_impl(opacity, true, work, index);
+            begin_layer_impl(opacity, true, admitted.cost.work_units, index);
         }
         catch (...)
         {
@@ -1572,7 +1540,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             // preparation retains the recorded commands and does not publish.
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
             for (const auto& filter : layer_filter_parameters_)
-                prepare_layer_filter(filter.program_index);
+                for (std::size_t i = 0; i < filter.effect.pass_count; ++i)
+                    prepare_layer_filter(detail::layer_program_slot(filter.effect.passes[i].abi));
 #endif
             prepare_layer_target();
         }
@@ -2771,9 +2740,6 @@ void main() {
         glDisable(GL_BLEND);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glViewport(0, 0, _width, _height);
-        const auto& filter = layer_filter_programs_[parameters.program_index];
-        glUseProgram(filter.program);
-        glUniform1i(filter.source_location, 0);
         glBindVertexArray(vertex_array_object);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, image_material_buffer);
         const auto pass = [&](const layer_target& input, const layer_target& output,
@@ -2784,8 +2750,20 @@ void main() {
             glBufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(parameters.size), bytes.data());
             glDrawArrays(GL_TRIANGLES, 0, 3);
         };
-        pass(source, layer_filter_scratch_, parameters.horizontal);
-        pass(layer_filter_scratch_, source, parameters.vertical);
+        const auto attachment = [&](detail::LayerAttachment which) -> layer_target& {
+            return which == detail::LayerAttachment::Layer ? source : layer_filter_scratch_;
+        };
+        // Execute the admitted ordered pass IR; the layer's immutable blocks
+        // and ABI slots were prepared before touching the parent target.
+        for (std::size_t i = 0; i < parameters.effect.pass_count; ++i)
+        {
+            const auto& operation = parameters.effect.passes[i];
+            const auto& filter = layer_filter_programs_[detail::layer_program_slot(operation.abi)];
+            glUseProgram(filter.program);
+            glUniform1i(filter.source_location, 0);
+            pass(attachment(operation.input), attachment(operation.output),
+                 parameters.blocks[operation.parameter_slot]);
+        }
         // Same-context ordered rendering and texture reads; no CPU wait.
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture));
         glBindSampler(0, static_cast<GLuint>(sampler));

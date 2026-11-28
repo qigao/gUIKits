@@ -12,6 +12,7 @@
 #include "../../utf8.hpp"
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
 #include "../../gaussian_kernel.hpp"
+#include "../../layer_filter_contract.hpp"
 #endif
 #include "font_impl_vulkan.hpp"
 #include "vulkan_shared_info.hpp"
@@ -970,60 +971,34 @@ namespace gcanvas
     void ContextImplVulkan::begin_gaussian_layer(float opacity, const ShaderAsset& asset)
     {
         shader_runtime_->require_owner_thread();
-        const auto& schema = asset.model().schema;
-        const auto& plan = asset.plan(shader::Target::Vulkan);
-        if (plan.profile != shader::kPortableLayerFilterProfile ||
-            schema.id != "gcanvas.layer.gaussian5.parameters.v1" ||
-            schema.field_count != 1 ||
-            schema.fields[0].id != "gcanvas.layer.gaussian5.texel_step" ||
-            schema.fields[0].type != shader::ValueType::Float2 ||
-            plan.block.size != 16 || plan.block.fields[0].offset != 0)
-            throw std::invalid_argument("Gaussian layer requires the associated gaussian5 asset ABI");
-        record_layer_filter(opacity, asset, {}, 3U);
+        record_layer_filter(opacity, asset, {}, detail::LayerFilterAbi::Gaussian5);
     }
 
     void ContextImplVulkan::begin_gaussian_layer(float opacity, const ShaderAsset& asset,
                                                   int radius, double sigma)
     {
         shader_runtime_->require_owner_thread();
-        const auto& schema = asset.model().schema;
-        const auto& plan = asset.plan(shader::Target::Vulkan);
-        const std::array<const char*, 4> ids{
-            "gcanvas.layer.gaussian17.texel_step", "gcanvas.layer.gaussian17.center_weight",
-            "gcanvas.layer.gaussian17.weights_1_4", "gcanvas.layer.gaussian17.weights_5_8"};
-        const std::array<shader::ValueType, 4> types{shader::ValueType::Float2,
-            shader::ValueType::Float, shader::ValueType::Float4, shader::ValueType::Float4};
-        const std::array<std::uint32_t, 4> offsets{0, 8, 16, 32};
-        if (plan.profile != shader::kPortableLayerFilterProfile ||
-            schema.id != "gcanvas.layer.gaussian17.parameters.v1" ||
-            schema.field_count != ids.size() || plan.block.size != 48 ||
-            plan.block.field_count != ids.size())
-            throw std::invalid_argument("Variable Gaussian layer requires the associated gaussian17 asset ABI");
-        for (std::size_t i = 0; i < ids.size(); ++i)
-            if (schema.fields[i].id != ids[i] || schema.fields[i].type != types[i] ||
-                plan.block.fields[i].id != ids[i] || plan.block.fields[i].offset != offsets[i])
-                throw std::invalid_argument("Variable Gaussian parameter ABI mismatch");
         detail::Gaussian17Weights weights{};
         if (!detail::make_gaussian17_weights(radius, sigma, weights))
             throw std::invalid_argument("Variable Gaussian radius or sigma outside admitted physical domain");
         // Two fixed 17-sample passes including writes plus final composite.
-        record_layer_filter(opacity, asset, weights, 37U);
+        record_layer_filter(opacity, asset, weights, detail::LayerFilterAbi::Gaussian17);
     }
 
     void ContextImplVulkan::record_layer_filter(float opacity, const ShaderAsset& asset,
                                                 const std::array<float, 9>& weights,
-                                                std::size_t work)
+                                                detail::LayerFilterAbi abi)
     {
-        const std::size_t program_index =
-            asset.plan(shader::Target::Vulkan).block.size == 48U ? 1U : 0U;
+        const auto admitted = detail::admit_single_layer_effect(asset, shader::Target::Vulkan, abi);
+        const auto program_index = detail::layer_program_slot(abi);
         auto& program = layer_filter_programs_[program_index];
         if (program.asset && program.asset->identity() != asset.identity())
             throw std::invalid_argument("Gaussian layer asset identity is fixed per ABI");
         const auto index = layer_filter_weights_.size();
-        layer_filter_weights_.push_back({weights, program_index});
+        layer_filter_weights_.push_back({weights, admitted.plan});
         try
         {
-            begin_layer_impl(opacity, true, work, index);
+            begin_layer_impl(opacity, true, admitted.cost.work_units, index);
         }
         catch (...)
         {

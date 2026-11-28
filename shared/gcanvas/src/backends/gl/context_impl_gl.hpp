@@ -16,6 +16,7 @@
 #include "image_impl_gl.hpp"
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include "../../shader_runtime.hpp"
+#include "../../layer_effect_plan.hpp"
 #endif
 
 //#define UNIFORM_BUFFER_ARRAY_MAX_COUNT 65536*2
@@ -191,16 +192,16 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         std::array<layer_filter_program, 2> layer_filter_programs_{};
         struct layer_filter_parameters
         {
-            std::array<std::uint8_t, 48> horizontal{}, vertical{};
+            std::array<std::array<std::uint8_t, 48>, 2> blocks{};
             std::size_t size = 0;
-            std::size_t program_index = 0;
+            detail::LayerEffectPlan effect;
         };
         // Indexed by recorded LAYER_BEGIN, retained through replay. Distinct
         // sibling/nested groups must never observe the last recorded weights.
         std::vector<layer_filter_parameters> layer_filter_parameters_;
         void record_layer_filter(float opacity, const ShaderAsset& asset,
                                  const float* horizontal, const float* vertical,
-                                 std::size_t native_bytes, std::size_t work);
+                                 std::size_t native_bytes, detail::LayerFilterAbi abi);
         void prepare_layer_filter(std::size_t program_index);
         void execute_layer_filter(layer_target& source, const layer_filter_parameters& parameters);
 #endif

@@ -19,6 +19,7 @@
 
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
 #include "../../shader_runtime.hpp"
+#include "../../layer_effect_plan.hpp"
 #include <map>
 #include <optional>
 #include <tuple>
@@ -208,7 +209,7 @@ namespace gcanvas
         struct layer_filter_snapshot
         {
             std::array<float, 9> weights{};
-            std::size_t program_index = 0;
+            detail::LayerEffectPlan effect;
         };
         // Native normalized weights copied at enqueue; fixed Gaussian5
         // uses a placeholder entry. Axis steps are packed at submission.
@@ -216,7 +217,7 @@ namespace gcanvas
         void begin_layer_impl(float opacity, bool filter, std::size_t work,
                               std::size_t filter_index = 0);
         void record_layer_filter(float opacity, const ShaderAsset& asset,
-                                 const std::array<float, 9>& weights, std::size_t work);
+                                 const std::array<float, 9>& weights, detail::LayerFilterAbi abi);
         bool has_retained_layer_scratch() const noexcept;
         void prepare_layer_filter_pipeline(std::size_t program_index);
         VkRenderPass layer_clear_pass_ = VK_NULL_HANDLE;

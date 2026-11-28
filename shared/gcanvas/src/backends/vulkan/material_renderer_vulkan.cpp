@@ -508,7 +508,11 @@ void ContextImplVulkan::prepare_layer_resources(frame_resources& frame)
 {
     const bool filters_ready = std::all_of(layer_filter_weights_.begin(), layer_filter_weights_.end(),
         [&](const auto& filter) {
-            return layer_filter_programs_[filter.program_index].pipeline != VK_NULL_HANDLE;
+            for (std::size_t i = 0; i < filter.effect.pass_count; ++i)
+                if (layer_filter_programs_[detail::layer_program_slot(
+                        filter.effect.passes[i].abi)].pipeline == VK_NULL_HANDLE)
+                    return false;
+            return true;
         });
     if (frame.layer_target_count >= layer_peak_depth_ && filters_ready &&
         (!layer_needs_filter_ || frame.layer_filter_scratch.framebuffer != VK_NULL_HANDLE))
@@ -580,7 +584,8 @@ void ContextImplVulkan::prepare_layer_resources(frame_resources& frame)
         }
 
         for (const auto& filter : layer_filter_weights_)
-            prepare_layer_filter_pipeline(filter.program_index);
+            for (std::size_t i = 0; i < filter.effect.pass_count; ++i)
+                prepare_layer_filter_pipeline(detail::layer_program_slot(filter.effect.passes[i].abi));
 
         // The host or the managed frame fence has completed this slot.
         // Allocate each private target through the same attachment/descriptor path.
@@ -762,11 +767,21 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
             {
                 auto& scratch = frame.layer_filter_scratch;
                 const auto& offsets = frame.layer_filter_offsets[boundary.filter_index];
-                const auto program_index = layer_filter_weights_[boundary.filter_index].program_index;
-                filter_pass(target, scratch, boundary.instance, offsets[0], program_index);
-                sample_ready(scratch);
-                filter_pass(scratch, target, boundary.instance, offsets[1], program_index);
-                sample_ready(target);
+                const auto& effect = layer_filter_weights_[boundary.filter_index].effect;
+                const auto attachment = [&](detail::LayerAttachment which) -> layer_target& {
+                    return which == detail::LayerAttachment::Layer ? target : scratch;
+                };
+                // The input was made sample-ready on scope close or by the
+                // preceding IR pass. Each output gets the same ordered GPU
+                // dependency before any subsequent sampling, including composite.
+                for (std::size_t i = 0; i < effect.pass_count; ++i)
+                {
+                    const auto& operation = effect.passes[i];
+                    auto& output = attachment(operation.output);
+                    filter_pass(attachment(operation.input), output, boundary.instance,
+                                offsets[operation.parameter_slot], detail::layer_program_slot(operation.abi));
+                    sample_ready(output);
+                }
             }
 
             // Parent color survives STORE/LOAD. Stencil is cleared and the
@@ -823,7 +838,8 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
     }
     std::array<bool, 2> used_filter_programs{};
     for (const auto& snapshot : layer_filter_weights_)
-        used_filter_programs[snapshot.program_index] = true;
+        for (std::size_t i = 0; i < snapshot.effect.pass_count; ++i)
+            used_filter_programs[detail::layer_program_slot(snapshot.effect.passes[i].abi)] = true;
     const auto shaders = static_cast<std::uint32_t>(frame.material_sets.size()) +
         static_cast<std::uint32_t>(std::count(used_filter_programs.begin(),
                                              used_filter_programs.end(), true));
@@ -866,10 +882,13 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
         for (std::size_t i = 0; i < layer_filter_weights_.size(); ++i)
         {
             const auto& snapshot = layer_filter_weights_[i];
-            const auto& asset = *layer_filter_programs_[snapshot.program_index].asset;
+            // The public enqueue path admits exactly one separable stage.
+            // Generalized stage-owned packing is the next scheduler increment.
+            const auto abi = snapshot.effect.passes[0].abi;
+            const auto& asset = *layer_filter_programs_[detail::layer_program_slot(abi)].asset;
             const auto& plan = asset.plan(shader::Target::Vulkan);
             const auto filter_bytes = plan.block.size;
-            const bool variable = snapshot.program_index == 1U;
+            const bool variable = abi == detail::LayerFilterAbi::Gaussian17;
             const auto native_bytes = (variable ? 11U : 2U) * sizeof(float);
             std::array<float, 11> horizontal{}, vertical{};
             horizontal[0] = 1.0f / static_cast<float>(_width);
@@ -924,7 +943,7 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
         auto* mapped = static_cast<std::uint8_t*>(frame.material_mapped_data);
         for (std::size_t i = 0; i < packed_filters.size(); ++i)
         {
-            const auto program_index = layer_filter_weights_[i].program_index;
+            const auto program_index = detail::layer_program_slot(layer_filter_weights_[i].effect.passes[0].abi);
             const auto bytes = layer_filter_programs_[program_index].asset->plan(shader::Target::Vulkan).block.size;
             for (std::size_t axis = 0; axis < 2; ++axis)
                 std::memcpy(mapped + frame.layer_filter_offsets[i][axis],
