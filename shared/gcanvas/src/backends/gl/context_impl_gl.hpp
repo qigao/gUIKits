@@ -9,6 +9,7 @@
 #include <vector>
 #include <array>
 #include <atomic>
+#include <optional>
 
 #include "gcanvas/vec2.hpp"
 #include "gcanvas/color.hpp"
@@ -83,6 +84,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             draw_call_type type;
             int path_index = -1;
             float layer_opacity = 1.0f;
+            bool layer_filter = false;
         };
         struct path_draw
         {
@@ -171,6 +173,18 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         std::size_t layer_count_ = 0;
         std::size_t layer_depth_ = 0;
         std::size_t layer_peak_depth_ = 0;
+        std::size_t layer_work_units_ = 0;
+        bool layer_needs_filter_ = false;
+        layer_target layer_filter_scratch_{};
+        void begin_layer_impl(float opacity, bool filter);
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        std::optional<ShaderAsset> layer_filter_asset_;
+        GLuint layer_filter_program_ = 0;
+        GLint layer_filter_source_location_ = -1;
+        std::array<std::uint8_t, 16> layer_filter_horizontal_{}, layer_filter_vertical_{};
+        void prepare_layer_filter();
+        void execute_layer_filter(layer_target& source);
+#endif
         void prepare_layer_target();
         static void destroy_layer_target(layer_target& target) noexcept;
         void release_layer_targets() noexcept;
@@ -291,11 +305,18 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         LayerLimits layer_limits() const noexcept override
         {
             const auto depth = _resource_limits.max_layer_depth;
+            auto pixels = _resource_limits.max_layer_pixels;
+            if (layer_filter_scratch_.framebuffer && layer_width_ == _width &&
+                layer_height_ == _height)
+                pixels -= static_cast<std::size_t>(layer_width_) * layer_height_;
             return {depth < layer_depth_limit ? depth : layer_depth_limit,
-                    _resource_limits.max_layers_per_frame, _resource_limits.max_layer_pixels,
+                    _resource_limits.max_layers_per_frame, pixels,
                     _resource_limits.max_layer_work_pixels, 1U};
         }
         void begin_layer(float opacity) override;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        void begin_gaussian_layer(float opacity, const ShaderAsset& asset) override;
+#endif
         void end_layer() override;
         void draw_frame() override;
         void present_frame() override;

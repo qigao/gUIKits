@@ -282,6 +282,13 @@ namespace gcanvas
         throw std::logic_error("gCanvas backend does not support isolated layers");
     }
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    void Context::begin_gaussian_layer(float, const ShaderAsset&)
+    {
+        throw std::logic_error("gCanvas backend does not support Gaussian layers");
+    }
+#endif
+
     void Context::end_layer()
     {
         throw std::logic_error("gCanvas backend does not support isolated layers");

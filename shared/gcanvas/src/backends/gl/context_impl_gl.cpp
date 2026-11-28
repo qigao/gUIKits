@@ -1351,6 +1351,36 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ContextImplGl::begin_layer(float opacity)
     {
+        begin_layer_impl(opacity, false);
+    }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    void ContextImplGl::begin_gaussian_layer(float opacity, const ShaderAsset& asset)
+    {
+        shader_resources->require_owner_thread();
+        const auto target = _backend == Backend::OpenGLES
+            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
+        const auto& schema = asset.model().schema;
+        const auto& plan = asset.plan(target);
+        // This executor consumes the fixed gaussian5 axis-step ABI, not
+        // arbitrary straight-alpha materials or an unbounded filter graph.
+        if (plan.profile != shader::kPortableLayerFilterProfile ||
+            schema.id != "gcanvas.layer.gaussian5.parameters.v1" ||
+            schema.field_count != 1 ||
+            schema.fields[0].id != "gcanvas.layer.gaussian5.texel_step" ||
+            schema.fields[0].type != shader::ValueType::Float2 ||
+            plan.block.size != 16 || plan.block.fields[0].offset != 0)
+            throw std::invalid_argument("Gaussian layer requires the associated gaussian5 asset ABI");
+        if (layer_filter_asset_ && layer_filter_asset_->identity() != asset.identity())
+            throw std::invalid_argument("Gaussian layer asset identity is fixed per Context");
+        begin_layer_impl(opacity, true);
+        if (!layer_filter_asset_)
+            layer_filter_asset_.emplace(asset);
+    }
+#endif
+
+    void ContextImplGl::begin_layer_impl(float opacity, bool filter)
+    {
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         shader_resources->require_owner_thread();
 #endif
@@ -1370,15 +1400,27 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         if (width > _resource_limits.max_layer_pixels / height)
             throw std::length_error("Layer target pixel budget exceeded");
         const auto pixels = width * height;
-        if (layer_depth_ + 1U > _resource_limits.max_layer_pixels / pixels)
-            throw std::length_error("Aggregate layer target pixel budget exceeded");
+        const bool same_extent = layer_width_ == _width && layer_height_ == _height;
+        const auto retained_depth = same_extent ? layer_target_count_ : 0U;
+        const auto peak = (std::max)((std::max)(retained_depth, layer_peak_depth_),
+                                     layer_depth_ + 1U);
+        const bool needs_scratch = filter || layer_needs_filter_ ||
+            (same_extent && layer_filter_scratch_.framebuffer != 0);
+        // Account for the actually retained depth pool plus one full scratch.
+        // Count each extra full-target filter write as one work unit.
+        if (peak + (needs_scratch ? 1U : 0U) > _resource_limits.max_layer_pixels / pixels)
+            throw std::length_error("Aggregate layer/filter target pixel budget exceeded");
+        const auto work_limit = _resource_limits.max_layer_work_pixels / pixels;
+        const auto added_work = filter ? 3U : 1U;
         if (layer_count_ >= _resource_limits.max_layers_per_frame ||
-            layer_count_ >= _resource_limits.max_layer_work_pixels / pixels ||
+            added_work > work_limit || layer_work_units_ > work_limit - added_work ||
             storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::length_error("Layer frame work budget exceeded");
 
         draw_call_indices.push_back({static_cast<int>(storage.size()), -1,
-                                     LAYER_BEGIN, -1, opacity});
+                                     LAYER_BEGIN, -1, opacity, filter});
+        layer_work_units_ += added_work;
+        layer_needs_filter_ = layer_needs_filter_ || filter;
         queued_layer_width_ = _width;
         queued_layer_height_ = _height;
         ++layer_count_;
@@ -1446,6 +1488,10 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &parent_read_framebuffer);
             // Prepare before clearing/mutating any parent pixels. Failed
             // preparation retains the recorded commands and does not publish.
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+            if (layer_needs_filter_)
+                prepare_layer_filter();
+#endif
             prepare_layer_target();
         }
         impl->rendering = true;
@@ -1501,6 +1547,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             GLboolean parent_scissor = GL_FALSE;
             GLint parent_scissor_box[4]{};
             float opacity = 1.0f;
+            bool filter = false;
         };
         std::array<layer_scope, layer_depth_limit> layer_scopes{};
         std::size_t draw_layer_depth = 0;
@@ -1535,6 +1582,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 scope.parent_scissor = glIsEnabled(GL_SCISSOR_TEST);
                 glGetIntegerv(GL_SCISSOR_BOX, scope.parent_scissor_box);
                 scope.opacity = impl->draw_call_indices[i].layer_opacity;
+                scope.filter = impl->draw_call_indices[i].layer_filter;
                 glBindFramebuffer(GL_FRAMEBUFFER, layer_targets_[draw_layer_depth].framebuffer);
                 ++draw_layer_depth;
                 glViewport(0, 0, _width, _height);
@@ -1556,6 +1604,10 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 // Restore the immediate parent, not always the root framebuffer.
                 --draw_layer_depth;
                 const auto& scope = layer_scopes[draw_layer_depth];
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+                if (scope.filter)
+                    execute_layer_filter(layer_targets_[draw_layer_depth]);
+#endif
                 const bool parent_is_layer = draw_layer_depth != 0;
                 if (parent_is_layer)
                     glBindFramebuffer(GL_FRAMEBUFFER,
@@ -2521,7 +2573,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         scissor_primitives.clear();
         current_color_call_cnt = 0;
         current_type = ContextImplGl::UNSET;
-        layer_count_ = 0;
+        layer_count_ = layer_work_units_ = 0;
+        layer_needs_filter_ = false;
         layer_depth_ = layer_peak_depth_ = 0;
         queued_layer_width_ = queued_layer_height_ = 0;
     }
@@ -2542,6 +2595,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     {
         for (std::size_t i = 0; i < layer_target_count_; ++i)
             destroy_layer_target(layer_targets_[i]);
+        destroy_layer_target(layer_filter_scratch_);
         layer_target_count_ = 0;
         layer_width_ = layer_height_ = 0;
     }
@@ -2555,13 +2609,116 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             glDeleteProgram(layer_program_);
         layer_program_ = 0;
         layer_source_location_ = layer_opacity_location_ = -1;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        if (layer_filter_program_ != 0)
+            glDeleteProgram(layer_filter_program_);
+        layer_filter_program_ = 0;
+        layer_filter_source_location_ = -1;
+        layer_filter_asset_.reset();
+#endif
     }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    void ContextImplGl::prepare_layer_filter()
+    {
+        const auto target = _backend == Backend::OpenGLES
+            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
+        const auto& asset = *layer_filter_asset_;
+        const auto& plan = asset.plan(target);
+        const float horizontal[] = {1.0f / static_cast<float>(_width), 0.0f};
+        const float vertical[] = {0.0f, 1.0f / static_cast<float>(_height)};
+        const auto pack = [&](const float (&step)[2], auto& output) {
+            const auto result = shader::pack_parameters(asset.model().schema, plan,
+                asset.parameter_schema(), step, sizeof(step), output.data(), output.size());
+            if (!result)
+                throw std::invalid_argument(result.message);
+        };
+        pack(horizontal, layer_filter_horizontal_);
+        pack(vertical, layer_filter_vertical_);
+        if (layer_filter_program_ != 0)
+            return;
+        const std::string prefix = _backend == Backend::OpenGLES
+            ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+            : "#version 410 core\n";
+        // Native full-target coverage, existing offline fragment ABI UV.
+        const auto vertex = prefix + R"(
+out vec2 gcanvasUV;
+void main() {
+    vec2 corner = vec2(gl_VertexID == 1 ? 2.0 : 0.0,
+                       gl_VertexID == 2 ? 2.0 : 0.0);
+    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+    gcanvasUV = corner;
+}
+)";
+        const auto program = link_shader_program(vertex, asset.payload(target));
+        GLint sampler = -1;
+        try
+        {
+            const GLuint block = bind_uniform_block(program, plan.block.name.c_str(), plan.block.binding);
+            GLint size = 0, count = 0;
+            glGetActiveUniformBlockiv(program, block, GL_UNIFORM_BLOCK_DATA_SIZE, &size);
+            glGetProgramiv(program, GL_ACTIVE_UNIFORM_BLOCKS, &count);
+            sampler = glGetUniformLocation(program, plan.texture.combined_name.c_str());
+            if (size != 16 || count != 1 || sampler < 0)
+                throw std::runtime_error("Gaussian filter native binding layout mismatch");
+        }
+        catch (...)
+        {
+            glDeleteProgram(program);
+            throw;
+        }
+        layer_filter_program_ = program;
+        layer_filter_source_location_ = sampler;
+    }
+
+    void ContextImplGl::execute_layer_filter(layer_target& source)
+    {
+        // A child group is complete. The two replacement passes have
+        // disjoint input/output attachments; no parent clip or blend applies.
+        GLint active = 0, texture = 0, sampler = 0, uniform = 0, block = 0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+        glGetIntegerv(GL_SAMPLER_BINDING, &sampler);
+        glGetIntegerv(GL_UNIFORM_BUFFER_BINDING, &uniform);
+        glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 0, &block);
+        glBindSampler(0, 0); // private textures own nearest / clamp sampling
+        glDisable(GL_SCISSOR_TEST);
+        glDisable(GL_STENCIL_TEST);
+        glDisable(GL_BLEND);
+        glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+        glViewport(0, 0, _width, _height);
+        glUseProgram(layer_filter_program_);
+        glUniform1i(layer_filter_source_location_, 0);
+        glBindVertexArray(vertex_array_object);
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, image_material_buffer);
+        const auto pass = [&](const layer_target& input, const layer_target& output,
+                              const std::array<std::uint8_t, 16>& parameters) {
+            glBindFramebuffer(GL_FRAMEBUFFER, output.framebuffer);
+            glBindTexture(GL_TEXTURE_2D, input.texture);
+            glBindBuffer(GL_UNIFORM_BUFFER, image_material_buffer);
+            glBufferSubData(GL_UNIFORM_BUFFER, 0, parameters.size(), parameters.data());
+            glDrawArrays(GL_TRIANGLES, 0, 3);
+        };
+        pass(source, layer_filter_scratch_, layer_filter_horizontal_);
+        pass(layer_filter_scratch_, source, layer_filter_vertical_);
+        // Same-context ordered rendering and texture reads; no CPU wait.
+        glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture));
+        glBindSampler(0, static_cast<GLuint>(sampler));
+        glActiveTexture(static_cast<GLenum>(active));
+        glBindBufferBase(GL_UNIFORM_BUFFER, 0, static_cast<GLuint>(block));
+        glBindBuffer(GL_UNIFORM_BUFFER, static_cast<GLuint>(uniform));
+        glEnable(GL_BLEND);
+        // LAYER_END restores parent target, scissor/stencil, program and blend.
+    }
+#endif
 
     void ContextImplGl::prepare_layer_target()
     {
         const bool extent_changed = layer_target_count_ != 0 &&
             (layer_width_ != _width || layer_height_ != _height);
-        if (!extent_changed && layer_target_count_ >= layer_peak_depth_)
+        if (!extent_changed && layer_target_count_ >= layer_peak_depth_ &&
+            (!layer_needs_filter_ || layer_filter_scratch_.framebuffer != 0))
             return;
         GLint max_texture = 0, max_renderbuffer = 0;
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture);
@@ -2601,13 +2758,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
         };
         std::array<layer_target, layer_depth_limit> candidates{};
+        layer_target candidate_scratch{};
         GLuint candidate_program = 0;
         GLint candidate_source = -1, candidate_opacity = -1;
         try
         {
-            for (std::size_t i = layer_target_count_; i < layer_peak_depth_; ++i)
-            {
-                auto& target = candidates[i];
+            const auto allocate = [&](layer_target& target) {
                 glGenFramebuffers(1, &target.framebuffer);
                 glGenTextures(1, &target.texture);
                 glGenRenderbuffers(1, &target.stencil);
@@ -2630,7 +2786,11 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                                           GL_RENDERBUFFER, target.stencil);
                 if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
                     throw std::runtime_error("Layer target framebuffer incomplete");
-            }
+            };
+            for (std::size_t i = layer_target_count_; i < layer_peak_depth_; ++i)
+                allocate(candidates[i]);
+            if (layer_needs_filter_ && layer_filter_scratch_.framebuffer == 0)
+                allocate(candidate_scratch);
 
             if (layer_program_ == 0)
             {
@@ -2664,6 +2824,7 @@ void main() {
             restore_bindings();
             for (auto& target : candidates)
                 destroy_layer_target(target);
+            destroy_layer_target(candidate_scratch);
             if (candidate_program != 0)
                 glDeleteProgram(candidate_program);
             throw;
@@ -2671,7 +2832,9 @@ void main() {
         restore_bindings();
         for (std::size_t i = layer_target_count_; i < layer_peak_depth_; ++i)
             layer_targets_[i] = candidates[i];
-        layer_target_count_ = layer_peak_depth_;
+        layer_target_count_ = (std::max)(layer_target_count_, layer_peak_depth_);
+        if (candidate_scratch.framebuffer != 0)
+            layer_filter_scratch_ = candidate_scratch;
         layer_width_ = _width;
         layer_height_ = _height;
         if (candidate_program != 0)
