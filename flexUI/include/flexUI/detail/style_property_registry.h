@@ -38,6 +38,7 @@ enum class StylePropertyDomain : std::uint8_t {
     Unrestricted,
     UnitInterval,
     BinarySwitch, // numeric source must be exactly 0 or 1 before narrowing
+    GroupBlurRadius, // finite logical pixels in [0,8]
 };
 
 using StylePropertyReadFn = bool (*)(const ComputedStyle&, void*);

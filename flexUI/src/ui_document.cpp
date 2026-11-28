@@ -284,7 +284,15 @@ bool native_paint_has_group(const tailwind::NativeProgram& program) {
   return std::any_of(program.rules().begin(), program.rules().end(),
                      [](const auto& rule) {
     return rule.declaration.property == detail::StylePropertyId::GroupOpacity ||
-           rule.declaration.property == detail::StylePropertyId::GroupGaussian5;
+           rule.declaration.property == detail::StylePropertyId::GroupGaussian5 ||
+           rule.declaration.property == detail::StylePropertyId::GroupBlur;
+  });
+}
+
+bool native_paint_has_blur(const tailwind::NativeProgram& program) {
+  return std::any_of(program.rules().begin(), program.rules().end(),
+                     [](const auto& rule) {
+    return rule.declaration.property == detail::StylePropertyId::GroupBlur;
   });
 }
 
@@ -318,13 +326,16 @@ UiDocumentError lower_native_paint(UiNodeDefinition &node,
     if (compiled.program->rules().empty()) {
       return invalid("native-paint requires at least one supported effect declaration");
     }
+    if (native_paint_has_gaussian5(*compiled.program) && native_paint_has_blur(*compiled.program))
+      return invalid("one element cannot declare both Gaussian5 and variable group blur");
     for (const auto &rule : compiled.program->rules()) {
       using Id = detail::StylePropertyId;
       const auto property = rule.declaration.property;
       const bool tint = property == Id::ImageTintStrength || property == Id::ImageTintColor;
-      if ((!tint && property != Id::GroupOpacity && property != Id::GroupGaussian5) ||
+      if ((!tint && property != Id::GroupOpacity && property != Id::GroupGaussian5 &&
+           property != Id::GroupBlur) ||
           (rule.condition.required & ~tailwind::NativeHover) != 0u) {
-        return invalid("mounted native-paint admits image tint, group opacity, Gaussian5 and hover");
+        return invalid("mounted native-paint admits image tint, group opacity, Gaussian5, group blur and hover");
       }
       if (tint && node.tag != "image")
         return invalid("image tint is admitted only on image widgets");
@@ -743,6 +754,10 @@ UiDocumentError validate_target(Box &box, const UiDocumentDefinition &definition
       if (native_paint_has_gaussian5(*node->native_paint) && !caps.gaussian_layers) {
         return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
                           "renderer does not admit isolated Gaussian5");
+      }
+      if (native_paint_has_blur(*node->native_paint) && !caps.variable_gaussian_layers) {
+        return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                          "renderer does not admit variable group blur");
       }
     }
     for (const auto &[name, value] : node->properties) {

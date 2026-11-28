@@ -108,6 +108,21 @@ spec("Native Tailwind paint values are compiled without a token catalog") {
       check(rejected(tw::compile_native_class_list(invalid)));
   }
 
+  it("compiles bounded logical group blur without a CSS fallback") {
+    const auto program = tw::compile_native_class_list("group-blur-0 hover:group-blur-[2.5]");
+    check_true(bool(program));
+    if (!program) return;
+    check(has_float(winner(*program.program, Property::GroupBlur), Property::GroupBlur, 0.0f));
+    tw::NativeState hover;
+    hover.hover = true;
+    hover.hover_capable = true;
+    check(has_float(winner(*program.program, Property::GroupBlur, hover), Property::GroupBlur, 2.5f));
+    for (auto invalid : {"group-blur-9", "group-blur-2px", "group-blur-2.5",
+                         "group-blur-[-0.01]", "group-blur-[8.000000000000002]",
+                         "group-blur-[2px]", "group-blur-[1e-90]", "group-blur-[nan]"})
+      check(rejected(tw::compile_native_class_list(invalid)));
+  }
+
   it("lowers group opacity separately from ordinary opacity") {
     const auto program = tw::compile_native_class_list(
         "opacity-80 group-opacity-50 hover:group-opacity-[62.5%]");

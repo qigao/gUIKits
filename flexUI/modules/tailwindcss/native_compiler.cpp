@@ -325,6 +325,21 @@ NativeError compile_rule(const Token& token, const ThemeColors& colors,
   } else if (utility == "group-gaussian5-on" || utility == "group-gaussian5-off") {
     error = NativeError::None;
     rule.declaration = {Property::GroupGaussian5, utility == "group-gaussian5-on" ? 1.0f : 0.0f};
+  } else if (starts(utility, "group-blur-")) {
+    auto text = utility.substr(std::string_view("group-blur-").size());
+    if (text.size() >= 3 && text.front() == '[' && text.back() == ']') {
+      text.remove_prefix(1);
+      text.remove_suffix(1);
+    } else if (text.size() != 1 || !digit(text.front())) {
+      return NativeError::UnsupportedValue;
+    }
+    double parsed = 0.0;
+    if (!decimal(text, parsed) || parsed < 0.0 || parsed > 8.0)
+      return NativeError::InvalidValue;
+    const float value = static_cast<float>(parsed);
+    if (parsed != 0.0 && value == 0.0f) return NativeError::InvalidValue;
+    error = NativeError::None;
+    rule.declaration = {Property::GroupBlur, value};
   } else if (starts(utility, "group-opacity-")) {
     float value = 0.0f;
     error = opacity(utility.substr(std::string_view("group-opacity-").size()), value);

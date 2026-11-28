@@ -32,6 +32,7 @@ struct RendererCapabilities {
     bool image_tint = false; // immediate single-pass raster multiplier
     bool isolated_layers = false; // explicit immediate group composition
     bool gaussian_layers = false; // fixed physical-pixel Gaussian5 on a subtree
+    bool variable_gaussian_layers = false; // bounded logical-radius Gaussian17
 };
 
 inline bool valid_image_tint(const Color& multiplier) noexcept {
@@ -83,7 +84,8 @@ public:
     // Preflight is read-only and checks the admitted full-frame recording
     // profile/budgets; actual resource preparation can still fail.
     virtual void validate_layer_plan(float, float, float, std::size_t, std::size_t,
-                                     std::size_t = 0) const {
+                                     std::size_t = 0, std::size_t = 0,
+                                     float = 0.0f) const {
         throw std::logic_error("renderer does not support isolated layers");
     }
     virtual void begin_layer(float) {
@@ -91,6 +93,10 @@ public:
     }
     virtual void begin_gaussian_layer(float) {
         throw std::logic_error("renderer does not support Gaussian5 layers");
+    }
+    // Logical radius, admitted against the selected surface before replay.
+    virtual void begin_gaussian_layer(float, float) {
+        throw std::logic_error("renderer does not support variable Gaussian layers");
     }
     virtual void end_layer() {
         throw std::logic_error("renderer does not support isolated layers");

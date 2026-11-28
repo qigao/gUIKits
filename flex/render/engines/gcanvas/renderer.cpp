@@ -344,18 +344,47 @@ public:
     state_.alpha = clamp01(base * alpha);
   }
 
+  struct PhysicalGaussian {
+    int radius;
+    double sigma;
+  };
+
+  // Post-transform surface pixels, not Element-local transform scale.
+  PhysicalGaussian physical_gaussian(float logical_radius, float pixel_ratio) const {
+    if (!std::isfinite(logical_radius) || logical_radius <= 0.0f || logical_radius > 8.0f)
+      throw std::invalid_argument("group blur logical radius outside (0,8]");
+    double scale = pixel_ratio;
+    if (!owned_context_) {
+      const auto& m = context_.metrics();
+      if (m.scale_x != m.scale_y)
+        throw std::invalid_argument("isotropic group blur requires uniform surface scale");
+      scale = static_cast<double>(m.scale_x) * static_cast<double>(m.dpi_scale);
+    }
+    const double physical = static_cast<double>(logical_radius) * scale;
+    if (!std::isfinite(physical) || physical <= 0.0 || physical > 8.0)
+      throw std::invalid_argument("group blur physical radius outside (0,8]");
+    return {static_cast<int>(std::ceil(physical)), (std::max)(0.25, physical * 0.5)};
+  }
+
   void validate_layer_plan(float width, float height, float pixel_ratio,
                            std::size_t depth, std::size_t count,
-                           std::size_t filters) const override {
+                           std::size_t filters, std::size_t variable_filters,
+                           float max_logical_blur) const override {
     const auto limits = context_.layer_limits();
     if (filters != 0 && !capabilities().gaussian_layers)
       unsupported("Gaussian5 layers");
+    if (variable_filters != 0 && !capabilities().variable_gaussian_layers)
+      unsupported("variable Gaussian layers");
     if (!capabilities().isolated_layers)
       unsupported("isolated layers");
     if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(pixel_ratio) ||
         width <= 0.0f || height <= 0.0f || pixel_ratio <= 0.0f ||
-        depth == 0 || count < depth || filters > count)
+        depth == 0 || count < depth || filters > count ||
+        variable_filters > count - filters ||
+        (variable_filters == 0 && max_logical_blur != 0.0f))
       throw std::invalid_argument("invalid isolated layer frame plan");
+    if (variable_filters != 0)
+      static_cast<void>(physical_gaussian(max_logical_blur, pixel_ratio));
     if (depth > limits.max_depth || count > limits.max_count)
       throw std::length_error("isolated layer depth/count budget exceeded");
     int w = context_.get_width(), h = context_.get_height();
@@ -380,12 +409,14 @@ public:
     // A proposed owned GL extent change retires the old pool.
     const bool same_extent = w == context_.get_width() && h == context_.get_height();
     const auto retained_depth = same_extent ? limits.retained_depth : 0U;
-    const auto scratch = (filters != 0 || (same_extent && limits.retained_scratch != 0))
+    const auto scratch = (filters != 0 || variable_filters != 0 ||
+                          (same_extent && limits.retained_scratch != 0))
         ? 1U : 0U;
     const auto targets = (std::max)(depth, retained_depth) + scratch;
     const auto work = limits.max_work_pixels / pixels;
     if (targets > limits.max_pixels / pixels / limits.frame_slots ||
-        count > work || filters > (work - count) / 2U)
+        count > work || filters > (work - count) / 2U ||
+        variable_filters > (work - count - 2U * filters) / 36U)
       throw std::length_error("isolated layer aggregate/work pixel budget exceeded");
   }
 
@@ -399,7 +430,16 @@ public:
     begin_layer_scope(opacity, true);
   }
 
-  void begin_layer_scope(float opacity, bool gaussian) {
+  void begin_gaussian_layer(float opacity, float logical_radius) override {
+    if (!capabilities().variable_gaussian_layers)
+      unsupported("variable Gaussian layers");
+    require_frame();
+    const auto physical = physical_gaussian(logical_radius, context_.metrics().dpi_scale);
+    begin_layer_scope(opacity, false, physical);
+  }
+
+  void begin_layer_scope(float opacity, bool gaussian,
+                         PhysicalGaussian variable = {0, 0.0}) {
     require_frame();
     if (!capabilities().isolated_layers)
       unsupported("isolated layers");
@@ -409,11 +449,14 @@ public:
     state_stack_.reserve(state_stack_.size() + 1U);
     layer_floors_.reserve(layer_floors_.size() + 1U);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-    if (gaussian)
+    if (variable.radius != 0)
+      context_.begin_gaussian_layer(opacity, ::gcanvas::shader::gaussian17_asset(),
+                                    variable.radius, variable.sigma);
+    else if (gaussian)
       context_.begin_gaussian_layer(opacity, ::gcanvas::shader::gaussian5_asset());
     else
 #else
-    if (gaussian) unsupported("Gaussian5 layers");
+    if (gaussian || variable.radius != 0) unsupported("Gaussian layers");
 #endif
       context_.begin_layer(opacity);
     state_stack_.push_back(std::move(saved));
@@ -899,6 +942,7 @@ public:
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     caps.image_tint = true;
     caps.gaussian_layers = caps.isolated_layers && limits.gaussian5;
+    caps.variable_gaussian_layers = caps.isolated_layers && limits.gaussian17;
 #endif
     return caps;
   }
