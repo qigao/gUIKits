@@ -122,6 +122,7 @@ namespace gcanvas
             std::uint32_t parameter_offset;
             const Shader* shader;
             ImageImplVulkan* image;
+            bool layer_composite = false;
         };
 
         struct image_pipeline_resources
@@ -149,6 +150,28 @@ namespace gcanvas
         std::uint64_t image_programs_created_ = 0;
         std::uint64_t image_pipelines_created_ = 0;
         std::uint64_t image_cache_hits_ = 0;
+
+        // P4d.2: the existing external frame slot owns one isolated full-size
+        // target. Its host completes the previous submission before reuse.
+        bool layer_open_ = false, layer_recorded_ = false;
+        std::size_t layer_begin_sequence_ = 0, layer_resume_sequence_ = 0;
+        std::uint32_t layer_first_ = 0, layer_composite_index_ = 0;
+        float layer_opacity_ = 1.0f;
+        draw_sequence layer_parent_clip_{};
+        VkImage layer_image_ = VK_NULL_HANDLE, layer_stencil_ = VK_NULL_HANDLE;
+        VmaAllocation layer_image_allocation_ = nullptr, layer_stencil_allocation_ = nullptr;
+        VkImageView layer_view_ = VK_NULL_HANDLE, layer_stencil_view_ = VK_NULL_HANDLE;
+        VkFramebuffer layer_framebuffer_ = VK_NULL_HANDLE;
+        VkRenderPass layer_resume_pass_ = VK_NULL_HANDLE;
+        VkSampler layer_sampler_ = VK_NULL_HANDLE;
+        VkDescriptorPool layer_descriptor_pool_ = VK_NULL_HANDLE;
+        VkDescriptorSet layer_texture_set_ = VK_NULL_HANDLE;
+        VkPipeline layer_pipeline_ = VK_NULL_HANDLE, layer_clipped_pipeline_ = VK_NULL_HANDLE;
+        void prepare_layer_resources();
+        void destroy_layer_resources() noexcept;
+        void enqueue_layer_composite();
+        void record_layer_frame(VkCommandBuffer command_buffer, VkFramebuffer framebuffer,
+                                VkDescriptorSet descriptor_set);
 #endif
 
         std::unique_ptr<ImageImplVulkan> dummy;
@@ -306,6 +329,10 @@ namespace gcanvas
         void draw_rounded_rect_shadow(float x, float y, float width, float height, float radius_nw,
                                       float radius_ne, float radius_se, float radius_sw,
                                       float shadow_size) override;
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        void begin_layer(float opacity) override;
+        void end_layer() override;
+#endif
         void set_clear_color(color value) override;
         void set_rect_mask(float x, float y, float width, float height) override;
         void set_convex_mask(const std::vector<vec2>& vertices) override;
@@ -330,6 +357,7 @@ namespace gcanvas
         void create_stencil_resources();
         void destroy_stencil_resources() noexcept;
         void create_render_pass();
+        VkRenderPass create_target_render_pass(bool resume);
         void create_descriptor_set_layout();
         void create_pipeline();
         void destroy_pipeline_resources() noexcept;
@@ -343,7 +371,9 @@ namespace gcanvas
         void record_command_buffer(std::uint32_t image_index, VkDescriptorSet descriptor_set);
         void record_draw_commands(VkCommandBuffer command_buffer, VkFramebuffer framebuffer,
                                   VkDescriptorSet descriptor_set);
-        void record_draw_sequences(VkCommandBuffer command_buffer, VkDescriptorSet descriptor_set);
+        void record_draw_sequences(VkCommandBuffer command_buffer, VkDescriptorSet descriptor_set,
+                                   std::size_t first_sequence, std::size_t end_sequence,
+                                   std::uint32_t terminal_instance);
         void record_external_frame();
         void sync_external_target();
         void append_uniform(uniform_rect value);
