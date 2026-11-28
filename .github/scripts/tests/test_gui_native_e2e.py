@@ -91,6 +91,35 @@ class GuiPixelTests(unittest.TestCase):
         with self.assertRaises(gui.VisualFailure):
             gui.gaussian_pixels(Frame(width=x2-1),gui.BLUR_BOX)
 
+    def test_animated_blur_reference_matches_discrete_convolution(self):
+        width = gui.BLUR_BOX[2] - gui.BLUR_BOX[0]
+        height = gui.BLUR_BOX[3] - gui.BLUR_BOX[1]
+        for radius in (0, .875, 1.375, 2, 3.1875, 4, 5.5, 6.625, 8):
+            profiles = gui.blur_animation_profiles(radius)
+            analytic = tuple(gui.blur_profile_pixel(profiles,x,y)
+                             for y in range(height) for x in range(width))
+            reference = gui.blur_expected(radius)
+            self.assertEqual(gui.gaussian_error(analytic,reference,tolerance=1)["mismatched_pixels"],0)
+
+    def test_animated_blur_estimator_requires_a_whole_intermediate_kernel(self):
+        grid = gui.blur_animation_grid()
+        for radius,start,end in ((1.375,0,4),(3.1875,4,0),(5.5,4,8),(6.625,8,2)):
+            pixels = gui.blur_expected(radius)
+            estimated = gui.estimate_blur_radius(pixels,start,end,grid)
+            self.assertIsNotNone(estimated)
+            inferred,error = estimated
+            self.assertLessEqual(abs(inferred-radius),.125)
+            self.assertEqual(error["mismatched_pixels"],0)
+            horizontal = gui.blur_expected(radius,horizontal_only=True)
+            self.assertIsNone(gui.estimate_blur_radius(horizontal,start,end,grid))
+            # Mutate a non-probe pixel in a clear corner. Sparse probes alone
+            # still agree, but the full image oracle must reject.
+            corrupt = list(pixels)
+            corrupt[0] = (255,255,255)
+            self.assertIsNone(gui.estimate_blur_radius(corrupt,start,end,grid))
+        self.assertIsNone(gui.estimate_blur_radius(gui.blur_expected(0),0,4,grid))
+        self.assertIsNone(gui.estimate_blur_radius(gui.blur_expected(8),4,8,grid))
+
     def test_gaussian_requires_complete_window_region(self):
         expected = gui.gaussian_expected(True)
         x1,y1,x2,y2 = gui.GAUSSIAN_BOX

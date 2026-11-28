@@ -336,7 +336,8 @@ TransitionValue ActiveTransition::current_value(float time_ms) const {
     // A bounded property interpolates within its authored endpoints even
     // when a timing curve overshoots. Legacy unrestricted properties retain
     // their existing easing semantics.
-    if (property->domain == detail::StylePropertyDomain::UnitInterval) {
+    if (property->domain == detail::StylePropertyDomain::UnitInterval ||
+        property->domain == detail::StylePropertyDomain::GroupBlurRadius) {
         if (!std::isfinite(eased_t)) return {};
         eased_t = std::clamp(eased_t, 0.0f, 1.0f);
     }

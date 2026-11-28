@@ -103,6 +103,32 @@ suite("FlexUI typed AnimationManager core") {
     }
 
 
+    it("samples typed group blur keyframes and rejects invalid replacements") {
+        const auto* blur = style_property_find("group-blur");
+        check_not_null(blur);
+        if (!blur) return;
+        AnimationManager manager;
+        auto def = linear_animation(100.0f);
+        def.iteration_count = 2.0f;
+        def.direction = AnimationDirection::Alternate;
+        def.fill_mode = AnimationFillMode::Both;
+        const std::vector<AnimationValuePoint> points{
+            {0.0f, 0.0f}, {0.5f, 4.0f}, {1.0f, 8.0f}};
+        check_true(manager.start_float(1, *blur, points, def, 0.0f));
+        check_within(manager.get_float(1, *blur, -1.0f, 25.0f), 2.0f, 0.0001f);
+        check_within(manager.get_float(1, *blur, -1.0f, 75.0f), 6.0f, 0.0001f);
+        check_within(manager.get_float(1, *blur, -1.0f, 125.0f), 6.0f, 0.0001f);
+        check_within(manager.get_float(1, *blur, -1.0f, 175.0f), 2.0f, 0.0001f);
+        check_equal(manager.active_impact(1, 75.0f), blur->impact);
+        for (const float invalid : {-1.0f, 9.0f, std::numeric_limits<float>::quiet_NaN()})
+            check_false(manager.start_float(1, *blur, {{0.0f, 0.0f}, {1.0f, invalid}}, def, 25.0f));
+        check_within(manager.get_float(1, *blur, -1.0f, 75.0f), 6.0f, 0.0001f);
+        manager.set_play_state(1, AnimationPlayState::Paused, 75.0f);
+        check_within(manager.get_float(1, *blur, -1.0f, 90.0f), 6.0f, 0.0001f);
+        manager.set_play_state(1, AnimationPlayState::Running, 90.0f);
+        check_within(manager.get_float(1, *blur, -1.0f, 100.0f), 6.8f, 0.0001f);
+    }
+
     it("interpolates peer Color keyframes through a canonical property query") {
         const auto* background = style_property_find("background-color");
         check_not_null(background);
