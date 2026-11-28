@@ -3,6 +3,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <limits>
 #include <string>
 #include <vector>
@@ -15,6 +16,12 @@
 #include "vertex.hpp"
 #include "vulkan_shared_info.hpp"
 #include "vulkan_utils.hpp"
+
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+#include "../../shader_runtime.hpp"
+#include <map>
+#include <utility>
+#endif
 
 namespace gcanvas
 {
@@ -41,6 +48,17 @@ namespace gcanvas
             float shadow_blur_x;    //
             effect_values effects;  // is_msdf, shadow_blur_y, reserved
         };                          // 128
+
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        static_assert(sizeof(uniform_rect) == 128U);
+        static_assert(offsetof(uniform_rect, color) == 0U);
+        static_assert(offsetof(uniform_rect, vertices) == 16U);
+        static_assert(offsetof(uniform_rect, border_radius) == 48U);
+        static_assert(offsetof(uniform_rect, sampler_index) == 64U);
+        static_assert(offsetof(uniform_rect, uvs) == 80U);
+        static_assert(offsetof(uniform_rect, line_width) == 96U);
+        static_assert(offsetof(uniform_rect, shadow_blur_x) == 112U);
+#endif
 
         static constexpr std::size_t uniform_rect_capacity = 65536U * 2U;
         static constexpr VkDeviceSize uniform_rect_buffer_size =
@@ -83,7 +101,55 @@ namespace gcanvas
             VkSemaphore image_available = VK_NULL_HANDLE;
             VkSemaphore rendering_complete = VK_NULL_HANDLE;
             VkFence render_fence = VK_NULL_HANDLE;
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+            VkBuffer material_buffer = VK_NULL_HANDLE;
+            VmaAllocation material_allocation = nullptr;
+            void* material_mapped_data = nullptr;
+            VkDeviceSize material_capacity = 0;
+            VkDescriptorPool material_pool = VK_NULL_HANDLE;
+            std::uint32_t material_shader_capacity = 0;
+            std::uint32_t material_image_capacity = 0;
+            VkDescriptorSet image_renderer_set = VK_NULL_HANDLE;
+            std::map<const Shader*, VkDescriptorSet> material_sets;
+            std::map<ImageImplVulkan*, VkDescriptorSet> image_sets;
+#endif
         };
+
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        struct material_image_draw
+        {
+            std::uint32_t instance_index;
+            std::uint32_t parameter_offset;
+            const Shader* shader;
+            ImageImplVulkan* image;
+        };
+
+        struct image_pipeline_resources
+        {
+            VkShaderModule fragment = VK_NULL_HANDLE;
+            VkPipeline regular = VK_NULL_HANDLE;
+            VkPipeline clipped = VK_NULL_HANDLE;
+            std::string payload;
+            shader::Schema schema;
+            shader::BindingPlan plan;
+        };
+
+        std::unique_ptr<shader::RuntimeResources> shader_runtime_;
+        Shader* default_image_shader_ = nullptr;
+        Material* default_image_material_ = nullptr;
+        std::map<std::pair<std::string, std::uint64_t>, image_pipeline_resources> image_pipelines_;
+        std::vector<material_image_draw> material_image_draws_;
+        std::vector<std::uint8_t> material_parameters_;
+        VkDeviceSize material_alignment_ = 1;
+        VkDescriptorSetLayout image_renderer_layout_ = VK_NULL_HANDLE;
+        VkDescriptorSetLayout image_material_layout_ = VK_NULL_HANDLE;
+        VkDescriptorSetLayout image_texture_layout_ = VK_NULL_HANDLE;
+        VkPipelineLayout image_pipeline_layout_ = VK_NULL_HANDLE;
+        VkShaderModule image_vertex_module_ = VK_NULL_HANDLE;
+        std::uint64_t image_programs_created_ = 0;
+        std::uint64_t image_pipelines_created_ = 0;
+        std::uint64_t image_cache_hits_ = 0;
+#endif
 
         std::unique_ptr<ImageImplVulkan> dummy;
         std::vector<ImageImplVulkan*> images;
@@ -195,6 +261,32 @@ namespace gcanvas
         void draw_image(float x, float y, float width, float height, Image& image, float src_x,
                         float src_y, float src_width, float src_height,
                         bool tint = false) override;
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        Shader& create_shader(const ShaderAsset& asset) override;
+        Material& create_material(Shader& shader) override;
+        ShaderRuntimeStats shader_runtime_stats() const override;
+        void draw_image(float x, float y, float width, float height, Image& image,
+                        Material& material, const Transform& transform = {}) override;
+        void draw_image(float x, float y, float width, float height, Image& image,
+                        Material& material, float src_x, float src_y,
+                        float src_width, float src_height,
+                        const Transform& transform = {}) override;
+
+        void initialize_material_runtime();
+        void destroy_material_runtime() noexcept;
+        void destroy_image_pipelines() noexcept;
+        image_pipeline_resources& image_pipeline(const Shader& shader);
+        void enqueue_material_image(float x, float y, float width, float height,
+                                    Image& image, const MaterialSnapshot& snapshot,
+                                    float src_x, float src_y, float src_width,
+                                    float src_height, const Transform& transform);
+        void enqueue_default_image(float x, float y, float width, float height,
+                                   Image& image, bool tint, float src_x, float src_y,
+                                   float src_width, float src_height, const Transform& transform);
+        void update_material_storage(frame_resources& frame);
+        void record_plain_range(VkCommandBuffer command_buffer, VkDescriptorSet legacy_set,
+                                std::uint32_t first, std::uint32_t end, bool clipped);
+#endif
         void draw_rounded_image(float x, float y, float width, float height, Image& image,
                                 float border_radius, bool tint = false) override;
         void draw_rounded_image(float x, float y, float width, float height, Image& image,
@@ -261,6 +353,7 @@ namespace gcanvas
         void update_storage(frame_resources& frame);
         void update_swapchain(uint32_t width, uint32_t height);
         void update_image_descriptor(ImageImplVulkan& image);
+        int legacy_sampler_index(ImageImplVulkan& image);
         void cleanup() noexcept;
 
         bool shared_retained_ = false;

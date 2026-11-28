@@ -189,6 +189,12 @@ jobs:
             --triplet "$VCPKG_TRIPLET" \
             --host-triplet "$VCPKG_TRIPLET" nlohmann-json pugixml stb freetype \
             picosha2 spirv-cross spirv-tools
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            # Match the Debug imports and the pinned MinGW DLL install locations.
+            stun_vcpkg_debug="$(cygpath -u "$VCPKG_ROOT")/installed/$VCPKG_TRIPLET/debug"
+            cygpath -w "$stun_vcpkg_debug/bin" >> "$GITHUB_PATH"
+            cygpath -w "$stun_vcpkg_debug/lib" >> "$GITHUB_PATH"
+          fi
 
       - name: Restore pinned native XML dependency builds
         id: xml_deps
@@ -267,7 +273,7 @@ jobs:
           cmake -S flexUI/tests/xml-runtime-standalone \
             -B build/flexui-tango-cross -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_MAP_IMPORTED_CONFIG_DEBUG=Release \
+            "-DCMAKE_MAP_IMPORTED_CONFIG_DEBUG=Debug;Release" \
             "${compiler_args[@]}" \
             "-DCMAKE_TOOLCHAIN_FILE=$toolchain" \
             "-DVCPKG_TARGET_TRIPLET=$VCPKG_TRIPLET" \
@@ -276,6 +282,7 @@ jobs:
             "-DTOAD_ROOT=$toad_root" \
             "-DRE2C_EXECUTABLE=$re2c" \
             -DGCANVAS_BUILD_SHADER_TESTS=ON \
+            -DGCANVAS_BUILD_SHADER_RUNTIME=ON \
             "-DGCANVAS_SLANGC_EXECUTABLE=$GCANVAS_SLANGC_EXECUTABLE" \
             "-DGCANVAS_SHADER_TOOLCHAIN_LOCK=$GCANVAS_SHADER_TOOLCHAIN_LOCK" \
             "-DSTB_INCLUDE_DIRS=$stb_root" \

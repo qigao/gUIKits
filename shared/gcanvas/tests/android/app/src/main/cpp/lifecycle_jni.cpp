@@ -3,6 +3,7 @@
 
 #include "gcanvas/backends/opengles.hpp"
 #include "gcanvas/platform/android_egl.hpp"
+#include "../../../../../material_pixel_cases.hpp"
 
 #include <cstdint>
 #include <memory>
@@ -14,6 +15,9 @@ namespace
 {
     std::unique_ptr<gcanvas::android::AndroidEglHost> host;
     std::unique_ptr<gcanvas::Context> context;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    std::unique_ptr<gcanvas::test::MaterialPixelCases> material_cases;
+#endif
     gcanvas::Image* persistent_image = nullptr;
     int stage = 0;
     std::string failure;
@@ -124,6 +128,9 @@ namespace
 
     void destroy_state() noexcept
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        material_cases.reset();
+#endif
         persistent_image = nullptr;
         context.reset();
         host.reset();
@@ -163,6 +170,10 @@ namespace
             persistent_image = &context->create_image(
                 1, 1, 4, green_pixel, sizeof(green_pixel));
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+            material_cases = std::make_unique<gcanvas::test::MaterialPixelCases>(*context);
+            material_cases->run();
+#endif
             render_first_frame();
             stage = 1;
             return stage;
@@ -172,6 +183,9 @@ namespace
             throw std::logic_error("unexpected Android lifecycle stage before resume");
 
         host->resume(*context, window);
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        material_cases->verify_after_resize();
+#endif
         render_second_frame();
         stage = 2;
         return stage;

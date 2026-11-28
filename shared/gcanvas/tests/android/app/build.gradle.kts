@@ -9,7 +9,7 @@ android {
 
     defaultConfig {
         applicationId = "com.qigao.gcanvas.lifecycle"
-        minSdk = 24
+        minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"

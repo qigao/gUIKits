@@ -5,11 +5,15 @@
 #include <cstring>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 
 #include "font_impl_gl.hpp"
 #include "../../path_tessellator.hpp"
 #include "../../resources.hpp"
 #include "../../utf8.hpp"
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include "../../shader_builtins.hpp"
+#endif
 
 
 namespace gcanvas
@@ -23,6 +27,141 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         constexpr GLuint shifted_path_stencil_bit = 0x04U;
         constexpr float analytic_ellipse_fill_effect = 5.0f;
         constexpr float analytic_ellipse_stroke_effect = 6.0f;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        constexpr GLuint renderer_uniform_binding = shader::kRendererImageBlockBinding;
+#else
+        constexpr GLuint renderer_uniform_binding = 0U;
+#endif
+
+        GLuint compile_shader_stage(GLenum stage, std::string_view source,
+                                    const char* stage_name)
+        {
+            if (source.empty() ||
+                source.size() > static_cast<std::size_t>(std::numeric_limits<GLint>::max()))
+                throw std::invalid_argument("OpenGL shader source length is invalid");
+            const GLuint shader = glCreateShader(stage);
+            if (shader == 0)
+                throw std::runtime_error("OpenGL shader allocation failed");
+            const char* data = source.data();
+            const GLint length = static_cast<GLint>(source.size());
+            glShaderSource(shader, 1, &data, &length);
+            glCompileShader(shader);
+            GLint success = GL_FALSE;
+            glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
+            if (success == GL_FALSE)
+            {
+                char log[512]{};
+                glGetShaderInfoLog(shader, sizeof(log), nullptr, log);
+                glDeleteShader(shader);
+                throw std::runtime_error(std::string("OpenGL ") + stage_name +
+                                         " shader compilation failed: " + log);
+            }
+            return shader;
+        }
+
+        GLuint link_shader_program(std::string_view vertex_source,
+                                   std::string_view fragment_source)
+        {
+            const GLuint vertex =
+                compile_shader_stage(GL_VERTEX_SHADER, vertex_source, "vertex");
+            GLuint fragment = 0;
+            GLuint program = 0;
+            try
+            {
+                fragment =
+                    compile_shader_stage(GL_FRAGMENT_SHADER, fragment_source, "fragment");
+                program = glCreateProgram();
+                if (program == 0)
+                    throw std::runtime_error("OpenGL program allocation failed");
+                glAttachShader(program, vertex);
+                glAttachShader(program, fragment);
+                glLinkProgram(program);
+                GLint success = GL_FALSE;
+                glGetProgramiv(program, GL_LINK_STATUS, &success);
+                if (success == GL_FALSE)
+                {
+                    char log[512]{};
+                    glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+                    throw std::runtime_error(std::string("OpenGL shader link failed: ") + log);
+                }
+                glDetachShader(program, vertex);
+                glDetachShader(program, fragment);
+            }
+            catch (...)
+            {
+                if (program != 0)
+                    glDeleteProgram(program);
+                if (fragment != 0)
+                    glDeleteShader(fragment);
+                glDeleteShader(vertex);
+                throw;
+            }
+            glDeleteShader(fragment);
+            glDeleteShader(vertex);
+            return program;
+        }
+
+        GLuint bind_uniform_block(GLuint program, const char* name, GLuint binding)
+        {
+            const GLuint index = glGetUniformBlockIndex(program, name);
+            if (index == GL_INVALID_INDEX)
+                throw std::runtime_error(std::string("OpenGL uniform block is unavailable: ") +
+                                         name);
+            glUniformBlockBinding(program, index, binding);
+            return index;
+        }
+
+        void validate_shader_program(GLuint program)
+        {
+            glValidateProgram(program);
+            GLint success = GL_FALSE;
+            glGetProgramiv(program, GL_VALIDATE_STATUS, &success);
+            if (success == GL_FALSE)
+            {
+                char log[512]{};
+                glGetProgramInfoLog(program, sizeof(log), nullptr, log);
+                throw std::runtime_error(std::string("OpenGL shader validation failed: ") + log);
+            }
+        }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        bool same_image_program(const Shader& left, const Shader& right)
+        {
+            if (left.asset().identity() != right.asset().identity() ||
+                left.payload() != right.payload() ||
+                left.layout_fingerprint() != right.layout_fingerprint())
+                return false;
+            const auto& a = left.plan();
+            const auto& b = right.plan();
+            if (a.target != b.target || a.entry != b.entry || a.block.name != b.block.name ||
+                a.block.size != b.block.size || a.block.binding != b.block.binding ||
+                a.block.field_count != b.block.field_count ||
+                a.texture.combined_name != b.texture.combined_name ||
+                a.texture.texture_unit != b.texture.texture_unit)
+                return false;
+            for (std::size_t index = 0; index < a.block.field_count; ++index)
+            {
+                const auto& x = a.block.fields[index];
+                const auto& y = b.block.fields[index];
+                if (x.id != y.id || x.offset != y.offset || x.matrix_stride != y.matrix_stride ||
+                    x.matrix_major != y.matrix_major ||
+                    x.matrix_transposed != y.matrix_transposed)
+                    return false;
+            }
+            const auto& schema_a = left.asset().model().schema;
+            const auto& schema_b = right.asset().model().schema;
+            if (schema_a.id != schema_b.id || schema_a.field_count != schema_b.field_count)
+                return false;
+            for (std::size_t index = 0; index < schema_a.field_count; ++index)
+            {
+                const auto& x = schema_a.fields[index];
+                const auto& y = schema_b.fields[index];
+                if (x.id != y.id || x.name != y.name || x.type != y.type)
+                    return false;
+            }
+            return true;
+        }
+#endif
 
         template <typename Vector>
         void reserve_geometric(Vector& values, std::size_t required_capacity,
@@ -505,6 +644,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         float scale = (float)_font_size / LOADED_HEIGHT;
         const std::map<char32_t, character>& characters = _font->get_characters();
         auto* img = static_cast<ImageImplGl*>(&_font->get_image());
+        ensure_legacy_sampler(*img);
         character fallback_character{};
         const auto fallback = characters.find(0);
         if (fallback != characters.end())
@@ -594,12 +734,23 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     void ContextImplGl::draw_image(float x, float y, float width, float height, Image& image,
                                        bool tint)
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        queue_default_image(x, y, width, height, image, 0.0f, 0.0f,
+                            static_cast<float>(image.get_width()),
+                            static_cast<float>(image.get_height()), {}, tint);
+#else
         draw_rounded_image(x, y, width, height, image, 0, 0, 0, 0, tint);
+#endif
     }
 
     void ContextImplGl::draw_image(float x, float y, float width, float height, Image& image,
                                        const Transform& transform, bool tint)
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        queue_default_image(x, y, width, height, image, 0.0f, 0.0f,
+                            static_cast<float>(image.get_width()),
+                            static_cast<float>(image.get_height()), transform, tint);
+#else
         ContextImplGl* impl = getImpl(this);
         validate_resource(image);
         const ImageQuad quad = make_image_quad(x, y, width, height, transform);
@@ -620,7 +771,222 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             {0, 0, 0},
         });
         impl->queue_color_call();
+#endif
     }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    void ContextImplGl::initialize_image_materials()
+    {
+        static_assert(sizeof(uniform_rect) == shader::kRendererImageBlockBytes,
+                      "renderer image record must match the generated vertex shader");
+        const std::size_t draw_limit = _resource_limits.max_material_draws;
+        if (draw_limit == 0 ||
+            draw_limit > static_cast<std::size_t>(std::numeric_limits<int>::max()) ||
+            draw_limit > std::numeric_limits<std::size_t>::max() / kMaxMaterialParameterBytes)
+            throw std::invalid_argument("OpenGL material draw limit is invalid");
+        const shader::Target target = _backend == Backend::OpenGLES
+            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
+        shader_resources = std::make_unique<shader::RuntimeResources>(
+            *this, target, _resource_limits);
+        image_programs.reserve(_resource_limits.max_shaders);
+        shader_program_bindings.reserve(_resource_limits.max_shaders);
+
+        glGenBuffers(1, &image_renderer_buffer);
+        glGenBuffers(1, &image_material_buffer);
+        if (image_renderer_buffer == 0 || image_material_buffer == 0)
+            throw std::runtime_error("OpenGL material uniform buffer allocation failed");
+        glBindBuffer(GL_UNIFORM_BUFFER, image_renderer_buffer);
+        glBufferData(GL_UNIFORM_BUFFER, sizeof(uniform_rect), nullptr, GL_DYNAMIC_DRAW);
+        glBindBuffer(GL_UNIFORM_BUFFER, image_material_buffer);
+        glBufferData(GL_UNIFORM_BUFFER, kMaxMaterialParameterBytes, nullptr, GL_DYNAMIC_DRAW);
+        glBindBuffer(GL_UNIFORM_BUFFER, 0);
+
+        Shader& default_shader = create_shader(shader::default_image_asset());
+        default_image_material = &create_material(default_shader);
+    }
+
+    Shader& ContextImplGl::create_shader(const ShaderAsset& asset)
+    {
+        shader_resources->require_owner_thread();
+        if (_host.make_current != nullptr)
+            _host.make_current(_host.user_data);
+        return shader_resources->create_shader(asset, [this](const Shader& candidate) {
+            realize_image_shader(candidate);
+        });
+    }
+
+    Material& ContextImplGl::create_material(Shader& shader)
+    {
+        return shader_resources->create_material(shader);
+    }
+
+    ShaderRuntimeStats ContextImplGl::shader_runtime_stats() const
+    {
+        ShaderRuntimeStats result = shader_resources->stats();
+        result.programs_created = material_programs_created;
+        result.cache_hits = material_cache_hits;
+        return result;
+    }
+
+    void ContextImplGl::realize_image_shader(const Shader& resource)
+    {
+        for (std::size_t index = 0; index < image_programs.size(); ++index)
+        {
+            if (same_image_program(*image_programs[index].shader, resource))
+            {
+                shader_program_bindings.push_back({&resource, index});
+                ++material_cache_hits;
+                return;
+            }
+        }
+
+        const shader::BindingPlan& plan = resource.plan();
+        if (plan.block.size > kMaxMaterialParameterBytes ||
+            plan.block.size > static_cast<std::uint32_t>(_runtime->max_uniform_block_size()))
+            throw std::length_error("OpenGL material uniform block exceeds device capacity");
+        const GLuint program = link_shader_program(
+            shader::renderer_image_vertex_glsl(plan.target), resource.payload());
+        GLint previous_program = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &previous_program);
+        try
+        {
+            const GLuint renderer_block = bind_uniform_block(
+                program, shader::kRendererImageBlockName, shader::kRendererImageBlockBinding);
+            const GLuint material_block =
+                bind_uniform_block(program, plan.block.name.c_str(), plan.block.binding);
+            GLint renderer_size = 0;
+            GLint material_size = 0;
+            GLint block_count = 0;
+            glGetActiveUniformBlockiv(program, renderer_block, GL_UNIFORM_BLOCK_DATA_SIZE,
+                                      &renderer_size);
+            glGetActiveUniformBlockiv(program, material_block, GL_UNIFORM_BLOCK_DATA_SIZE,
+                                      &material_size);
+            glGetProgramiv(program, GL_ACTIVE_UNIFORM_BLOCKS, &block_count);
+            if (renderer_block == material_block || block_count != 2 ||
+                renderer_size != static_cast<GLint>(shader::kRendererImageBlockBytes) ||
+                material_size != static_cast<GLint>(plan.block.size))
+                throw std::runtime_error("OpenGL linked material uniform layout is incompatible");
+            const GLint sampler =
+                glGetUniformLocation(program, plan.texture.combined_name.c_str());
+            if (sampler < 0)
+                throw std::runtime_error("OpenGL material source sampler is unavailable");
+            glUseProgram(program);
+            glUniform1i(sampler, static_cast<GLint>(plan.texture.texture_unit));
+            validate_shader_program(program);
+            glUseProgram(static_cast<GLuint>(previous_program));
+        }
+        catch (...)
+        {
+            glUseProgram(static_cast<GLuint>(previous_program));
+            glDeleteProgram(program);
+            throw;
+        }
+        const std::size_t index = image_programs.size();
+        image_programs.push_back({&resource, program});
+        shader_program_bindings.push_back({&resource, index});
+        ++material_programs_created;
+    }
+
+    void ContextImplGl::queue_default_image(
+        float x, float y, float width, float height, Image& image,
+        float src_x, float src_y, float src_width, float src_height,
+        const Transform& transform, bool tint)
+    {
+        shader::set_default_image_tint(*default_image_material,
+                                      tint ? _fill_color : color(255, 255, 255, 255));
+        draw_image(x, y, width, height, image, *default_image_material,
+                   src_x, src_y, src_width, src_height, transform);
+    }
+
+    void ContextImplGl::draw_image(float x, float y, float width, float height,
+                                   Image& image, Material& material,
+                                   const Transform& transform)
+    {
+        draw_image(x, y, width, height, image, material, 0.0f, 0.0f,
+                   static_cast<float>(image.get_width()),
+                   static_cast<float>(image.get_height()), transform);
+    }
+
+    void ContextImplGl::draw_image(float x, float y, float width, float height,
+                                   Image& image, Material& material,
+                                   float src_x, float src_y, float src_width, float src_height,
+                                   const Transform& transform)
+    {
+        const MaterialSnapshot snapshot = shader_resources->snapshot(material);
+        validate_resource(image);
+        const ImageQuad quad = make_image_quad(x, y, width, height, transform);
+        if (!std::isfinite(src_x) || !std::isfinite(src_y) ||
+            !std::isfinite(src_width) || !std::isfinite(src_height) ||
+            !std::isfinite(src_x + src_width) || !std::isfinite(src_y + src_height))
+            throw std::invalid_argument("OpenGL material source rectangle must be finite");
+        if (width == 0.0f || height == 0.0f)
+            return;
+        if (image_material_draws.size() >= _resource_limits.max_material_draws)
+            throw std::length_error("OpenGL material draw limit reached");
+        const auto binding = std::find_if(shader_program_bindings.begin(),
+            shader_program_bindings.end(), [&](const shader_program_binding& value) {
+                return value.shader == snapshot.shader;
+            });
+        if (binding == shader_program_bindings.end())
+            throw std::logic_error("OpenGL material shader has no realized program");
+
+        const std::size_t index_capacity =
+            static_cast<std::size_t>(std::numeric_limits<int>::max());
+        if (storage.size() >= index_capacity || draw_call_indices.size() >= index_capacity)
+            throw std::length_error("OpenGL material command index limit reached");
+        reserve_geometric(storage, storage.size() + 1U, index_capacity);
+        reserve_geometric(draw_call_indices, draw_call_indices.size() + 1U, index_capacity);
+        reserve_geometric(image_material_draws, image_material_draws.size() + 1U,
+                          _resource_limits.max_material_draws);
+        reserve_geometric(image_parameter_bytes,
+                          image_parameter_bytes.size() + snapshot.parameter_size,
+                          _resource_limits.max_material_draws * kMaxMaterialParameterBytes);
+
+        uniform_rect record{};
+        record.vertices[0] = quad.top_left;
+        record.vertices[1] = quad.top_right;
+        record.vertices[2] = quad.bottom_left;
+        record.vertices[3] = quad.bottom_right;
+        record.resolution = quad.resolution;
+        record.uvs[0] = vec2(src_x / image.get_width(), src_y / image.get_height());
+        record.uvs[1] = vec2((src_x + src_width) / image.get_width(),
+                             (src_y + src_height) / image.get_height());
+        const int instance = static_cast<int>(storage.size());
+        const int draw = static_cast<int>(image_material_draws.size());
+        const std::size_t offset = image_parameter_bytes.size();
+        image_parameter_bytes.insert(image_parameter_bytes.end(), snapshot.parameters.begin(),
+                                      snapshot.parameters.begin() + snapshot.parameter_size);
+        storage.push_back(record);
+        image_material_draws.push_back({static_cast<ImageImplGl*>(&image),
+            binding->program_index, offset, snapshot.parameter_size});
+        draw_call_indices.push_back({instance, -1, MATERIAL_IMAGE, draw});
+        current_type = MATERIAL_IMAGE;
+        current_color_call_cnt = 0;
+        ++material_cache_hits;
+    }
+
+    void ContextImplGl::draw_image_material(const draw_call_chain& command)
+    {
+        const image_material_draw& draw =
+            image_material_draws[static_cast<std::size_t>(command.path_index)];
+        const image_program& program = image_programs[draw.program_index];
+        const shader::BindingPlan& plan = program.shader->plan();
+        glUseProgram(program.program);
+        glBindBuffer(GL_UNIFORM_BUFFER, image_renderer_buffer);
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, sizeof(uniform_rect),
+                        &storage[static_cast<std::size_t>(command.instance_index)]);
+        glBindBufferBase(GL_UNIFORM_BUFFER, shader::kRendererImageBlockBinding,
+                         image_renderer_buffer);
+        glBindBuffer(GL_UNIFORM_BUFFER, image_material_buffer);
+        glBufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(draw.parameter_size),
+                        image_parameter_bytes.data() + draw.parameter_offset);
+        glBindBufferBase(GL_UNIFORM_BUFFER, plan.block.binding, image_material_buffer);
+        draw.image->bind(plan.texture.texture_unit);
+        glBindVertexArray(vertex_array_object);
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(rect_indices.size()),
+                        GL_UNSIGNED_INT, nullptr);
+    }
+#endif
 
     void ContextImplGl::draw_image_alpha_mask(float x, float y, float width, float height,
                                                    Image& image, float erosion_radius,
@@ -634,6 +1000,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         auto* img = static_cast<ImageImplGl*>(&image);
         const vec2 uv_minimum(0.0f);
         const vec2 uv_maximum(1.0f);
+        ensure_legacy_sampler(*img);
         vec2 morphology_x{};
         vec2 morphology_y{};
         if (erosion_radius > 0.0f)
@@ -675,6 +1042,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         auto* img = static_cast<ImageImplGl*>(&image);
         const vec2 uv_minimum(0.0f);
         const vec2 uv_maximum(1.0f);
+        ensure_legacy_sampler(*img);
         const vec2 inset_delta = inset_uv_delta(
             quad.top_left, quad.top_right, quad.bottom_left, _width, _height,
             sample_offset_x * impl->_metrics.scale_x * impl->_metrics.dpi_scale,
@@ -712,8 +1080,13 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     void ContextImplGl::draw_image(float x, float y, float width, float height, Image& image, float src_x,
                              float src_y, float src_width, float src_height, bool tint)
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        queue_default_image(x, y, width, height, image, src_x, src_y, src_width, src_height,
+                            {}, tint);
+#else
         draw_rounded_image(x, y, width, height, image, 0, 0, 0, 0, src_x, src_y, src_width,
                            src_height, tint);
+#endif
     }
 
     void ContextImplGl::draw_rounded_image(float x, float y, float width, float height, Image& image,
@@ -735,9 +1108,18 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                                      float radius_sw, float src_x, float src_y, float src_width,
                                      float src_height, bool tint)
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        if (radius_nw == 0.0f && radius_ne == 0.0f && radius_se == 0.0f && radius_sw == 0.0f)
+        {
+            queue_default_image(x, y, width, height, image, src_x, src_y, src_width,
+                                src_height, {}, tint);
+            return;
+        }
+#endif
         ContextImplGl* impl = getImpl(this);
         validate_resource(image);
         auto* img = static_cast<ImageImplGl*>(&image);
+        ensure_legacy_sampler(*img);
 
         x += impl->_metrics.offset_x;
         y += impl->_metrics.offset_y;
@@ -898,8 +1280,6 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     void ContextImplGl::set_clear_color(color color)
     {
         _clear_color = color;
-        glClearColor(_clear_color.rf(), _clear_color.gf(), _clear_color.bf(), _clear_color.af());
-
     }
 
     void ContextImplGl::set_rect_mask(float x, float y, float width, float height)
@@ -971,6 +1351,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ContextImplGl::draw_frame()
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        shader_resources->require_owner_thread();
+#endif
         ContextImplGl* impl = getImpl(this);
         if (impl->rendering)
             return;
@@ -984,6 +1367,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             return;
         if (impl->storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::length_error("OpenGL draw storage index limit reached");
+        if (_host.make_current != nullptr)
+            _host.make_current(_host.user_data);
         impl->rendering = true;
 
         bool rerecord = false;
@@ -993,10 +1378,13 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             rerecord = true;
         }
 
+        // Retained canvas state is applied only after its native context is current.
+        glClearColor(_clear_color.rf(), _clear_color.gf(), _clear_color.bf(), _clear_color.af());
         glStencilMask(0xff);
         glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
 
         glUseProgram(impl->shaderProgram);
+        glBindBufferBase(GL_UNIFORM_BUFFER, renderer_uniform_binding, impl->storageBuffer);
         // impl->update_storage_buffer();
         //
         if (rerecord || impl->dirty)
@@ -1014,8 +1402,28 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         bool convex_mask_active = false;
         int uploaded_path_first = -1;
         int uploaded_path_last_call = -1;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        bool material_state_active = false;
+#endif
         for (int i = 0; i < impl->draw_call_indices.size(); ++i)
         {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+            if (impl->draw_call_indices[i].type == ContextImplGl::MATERIAL_IMAGE)
+            {
+                impl->draw_image_material(impl->draw_call_indices[i]);
+                material_state_active = true;
+                continue;
+            }
+            if (material_state_active)
+            {
+                glUseProgram(impl->shaderProgram);
+                glBindBufferBase(GL_UNIFORM_BUFFER, renderer_uniform_binding,
+                                 impl->storageBuffer);
+                if (!impl->images.empty())
+                    impl->images.front()->bind(0);
+                material_state_active = false;
+            }
+#endif
             if (impl->draw_call_indices[i].type == ContextImplGl::draw_call_type::COLOR)
             {
                 // std::cout << i + 1 << " CALL TYPE: COLOR\n";
@@ -1271,6 +1679,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ContextImplGl::present_frame()
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        shader_resources->require_owner_thread();
+#endif
         ContextImplGl* impl = getImpl(this);
         if (!impl->rendering || impl->headless)
             return;
@@ -1391,57 +1802,60 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         return own_font(std::move(owned));
     }
 
+    int ContextImplGl::ensure_legacy_sampler(ImageImplGl& image)
+    {
+        if (image._sampler_index >= 0)
+            return image._sampler_index;
+        if (images.size() >= static_cast<std::size_t>(texture_array_size))
+            throw std::length_error("OpenGL legacy texture sampler limit reached");
+        if (_host.make_current != nullptr)
+            _host.make_current(_host.user_data);
+        if (!image._uploaded)
+            image.upload();
+        const int index = static_cast<int>(images.size());
+        const std::string name = "textures[" + std::to_string(index) + "]";
+        images.push_back(&image);
+        image._sampler_index = index;
+        GLint previous_program = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &previous_program);
+        glUseProgram(shaderProgram);
+        glUniform1i(glGetUniformLocation(shaderProgram, name.c_str()), index);
+        glUseProgram(static_cast<GLuint>(previous_program));
+        return index;
+    }
+
     void ContextImplGl::register_image(Image* image)
     {
-        ContextImplGl* impl = getImpl(this);
-        ImageImplGl* img = (ImageImplGl*)image;
-        if (!img->_uploaded)
-        {
-            if (impl->images.size() >= static_cast<std::size_t>(impl->texture_array_size))
-            {
-                throw std::length_error("OpenGL texture sampler limit reached");
-            }
-            else
-            {
-                img->upload();
-                img->_sampler_index = (int)impl->images.size();
-                impl->images.push_back(img);
-                glUseProgram(impl->shaderProgram);
-                const std::string location =
-                    "textures[" + std::to_string(img->_sampler_index) + "]";
-                glUniform1i(glGetUniformLocation(impl->shaderProgram, location.c_str()),
-                            img->_sampler_index);
-            }
-        }
+        auto& impl = static_cast<ImageImplGl&>(*image);
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        if (_host.make_current != nullptr)
+            _host.make_current(_host.user_data);
+        if (!impl._uploaded)
+            impl.upload();
+#else
+        ensure_legacy_sampler(impl);
+#endif
     }
 
     void ContextImplGl::register_font(Font* font)
     {
-        ContextImplGl* impl = getImpl(this);
-        FontImplGl* fiv = (FontImplGl*)font;
+        auto* fiv = static_cast<FontImplGl*>(font);
         if (!fiv->_uploaded)
         {
             auto* img = static_cast<ImageImplGl*>(&font->get_image());
-            if (impl->images.size() >= static_cast<std::size_t>(impl->texture_array_size))
-            {
+            if (images.size() >= static_cast<std::size_t>(texture_array_size))
                 throw std::length_error("OpenGL font sampler limit reached");
-            }
-            else
-            {
-                fiv->upload();
-                img->_sampler_index = (int)impl->images.size();
-                impl->images.push_back(img);
-                glUseProgram(impl->shaderProgram);
-                const std::string location =
-                    "textures[" + std::to_string(img->_sampler_index) + "]";
-                glUniform1i(glGetUniformLocation(impl->shaderProgram, location.c_str()),
-                            img->_sampler_index);
-            }
+            if (_host.make_current != nullptr)
+                _host.make_current(_host.user_data);
+            fiv->upload();
+            ensure_legacy_sampler(*img);
         }
     }
 
     void ContextImplGl::update_image(Image* image)
     {
+        if (_host.make_current != nullptr)
+            _host.make_current(_host.user_data);
         ImageImplGl* img = (ImageImplGl*)image;   
         img->upload_update();
     }
@@ -1496,19 +1910,20 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
         int sampler_index = -1;
         if (geometry.paint_image != nullptr)
-            sampler_index = static_cast<ImageImplGl&>(*geometry.paint_image)._sampler_index;
+            sampler_index = ensure_legacy_sampler(
+                static_cast<ImageImplGl&>(*geometry.paint_image));
         else if (geometry.raster_paint.type() != Paint::Type::None)
         {
             Image& texture = acquire_cached_path_paint_texture(
                 geometry.raster_paint,
                 vec2(geometry.raster_minimum.x, geometry.raster_minimum.y),
                 vec2(geometry.raster_maximum.x, geometry.raster_maximum.y));
-            sampler_index = static_cast<ImageImplGl&>(texture)._sampler_index;
+            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
         }
         else if (!geometry.paint_pixels.empty())
         {
             Image& texture = acquire_path_paint_texture(geometry.paint_pixels);
-            sampler_index = static_cast<ImageImplGl&>(texture)._sampler_index;
+            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
         }
         const int first = static_cast<int>(impl->storage.size());
         for (const detail::MeshQuad& quad : geometry.mask_quads)
@@ -1563,19 +1978,20 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
         int sampler_index = -1;
         if (geometry.paint_image != nullptr)
-            sampler_index = static_cast<ImageImplGl&>(*geometry.paint_image)._sampler_index;
+            sampler_index = ensure_legacy_sampler(
+                static_cast<ImageImplGl&>(*geometry.paint_image));
         else if (geometry.raster_paint.type() != Paint::Type::None)
         {
             Image& texture = acquire_cached_path_paint_texture(
                 geometry.raster_paint,
                 vec2(geometry.raster_minimum.x, geometry.raster_minimum.y),
                 vec2(geometry.raster_maximum.x, geometry.raster_maximum.y));
-            sampler_index = static_cast<ImageImplGl&>(texture)._sampler_index;
+            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
         }
         else if (!geometry.paint_pixels.empty())
         {
             Image& texture = acquire_path_paint_texture(geometry.paint_pixels);
-            sampler_index = static_cast<ImageImplGl&>(texture)._sampler_index;
+            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
         }
 
         const bool solid = sampler_index < 0;
@@ -1876,6 +2292,10 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ContextImplGl::clear_draw_queue() noexcept
     {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        image_material_draws.clear();
+        image_parameter_bytes.clear();
+#endif
         storage.clear();
         draw_call_indices.clear();
         path_draws.clear();
@@ -1918,7 +2338,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         glBufferData(GL_UNIFORM_BUFFER,
                      MAX_UNIFORM_RECT_PER_BLOCK_COUNT * sizeof(uniform_rect), storage.data(),
                      GL_DYNAMIC_COPY);
-        glBindBufferBase(GL_UNIFORM_BUFFER, 0, storageBuffer);
+        glBindBufferBase(GL_UNIFORM_BUFFER, renderer_uniform_binding, storageBuffer);
         glBindBuffer(GL_UNIFORM_BUFFER, 0);
     }
 
@@ -2005,6 +2425,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             create_shader_programm();
             initialize_resources();
             prepare();
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+            initialize_image_materials();
+#endif
         }
         catch (...)
         {
@@ -2026,6 +2449,19 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         }
         if (_host.make_current != nullptr)
             _host.make_current(_host.user_data);
+        clear_draw_queue();
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        for (const image_program& entry : image_programs)
+            glDeleteProgram(entry.program);
+        image_programs.clear();
+        shader_program_bindings.clear();
+        if (image_renderer_buffer != 0)
+            glDeleteBuffers(1, &image_renderer_buffer);
+        if (image_material_buffer != 0)
+            glDeleteBuffers(1, &image_material_buffer);
+        default_image_material = nullptr;
+        shader_resources.reset();
+#endif
         release_owned_resources();
         dummy.reset();
         if (vertex_array_object != 0)
@@ -2070,89 +2506,22 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ContextImplGl::create_shader_programm()
     {
-        int vertexShader = glCreateShader(GL_VERTEX_SHADER);
-        glShaderSource(vertexShader, 1, &_vertex_shader_source, NULL);
-        glCompileShader(vertexShader);
-        // check for shader compile errors
-        int success;
-        char infoLog[512]{};
-        glGetShaderiv(vertexShader, GL_COMPILE_STATUS, &success);
-        if (!success)
+        const GLuint program = link_shader_program(_vertex_shader_source,
+                                                   _fragment_shader_source);
+        try
         {
-            glGetShaderInfoLog(vertexShader, 512, NULL, infoLog);
-            glDeleteShader(vertexShader);
-            throw std::runtime_error(std::string("OpenGL vertex shader compilation failed: ") +
-                                     infoLog);
+            bind_uniform_block(program, "UBO", renderer_uniform_binding);
+            validate_shader_program(program);
+            instance_offset_location = glGetUniformLocation(program, "instance_offset");
+            if (instance_offset_location < 0)
+                throw std::runtime_error("OpenGL instance offset uniform is unavailable");
         }
-        // fragment shader
-        int fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-        glShaderSource(fragmentShader, 1, &_fragment_shader_source, NULL);
-        glCompileShader(fragmentShader);
-        // check for shader compile errors
-        glGetShaderiv(fragmentShader, GL_COMPILE_STATUS, &success);
-        if (!success)
+        catch (...)
         {
-            glGetShaderInfoLog(fragmentShader, 512, NULL, infoLog);
-            glDeleteShader(vertexShader);
-            glDeleteShader(fragmentShader);
-            throw std::runtime_error(std::string("OpenGL fragment shader compilation failed: ") +
-                                     infoLog);
+            glDeleteProgram(program);
+            throw;
         }
-        // link shaders
-        shaderProgram = glCreateProgram();
-        glAttachShader(shaderProgram, vertexShader);
-        glAttachShader(shaderProgram, fragmentShader);
-        glLinkProgram(shaderProgram);
-
-        // check for linking errors
-        glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
-        if (!success)
-        {
-            glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
-            glDeleteShader(vertexShader);
-            glDeleteShader(fragmentShader);
-            glDeleteProgram(shaderProgram);
-            shaderProgram = 0;
-            throw std::runtime_error(std::string("OpenGL shader link failed: ") + infoLog);
-        }
-
-        const GLuint uniform_block_index = glGetUniformBlockIndex(shaderProgram, "UBO");
-        if (uniform_block_index == GL_INVALID_INDEX)
-        {
-            glDeleteShader(vertexShader);
-            glDeleteShader(fragmentShader);
-            glDeleteProgram(shaderProgram);
-            shaderProgram = 0;
-            throw std::runtime_error("OpenGL UBO uniform block is unavailable");
-        }
-        glUniformBlockBinding(shaderProgram, uniform_block_index, 0);
-
-        glValidateProgram(shaderProgram);
-
-        // check for validation errors
-        glGetProgramiv(shaderProgram, GL_VALIDATE_STATUS, &success);
-        if (!success)
-        {
-            glGetProgramInfoLog(shaderProgram, 512, NULL, infoLog);
-            glDeleteShader(vertexShader);
-            glDeleteShader(fragmentShader);
-            glDeleteProgram(shaderProgram);
-            shaderProgram = 0;
-            throw std::runtime_error(std::string("OpenGL shader validation failed: ") + infoLog);
-        }
-
-        instance_offset_location = glGetUniformLocation(shaderProgram, "instance_offset");
-        if (instance_offset_location < 0)
-        {
-            glDeleteShader(vertexShader);
-            glDeleteShader(fragmentShader);
-            glDeleteProgram(shaderProgram);
-            shaderProgram = 0;
-            throw std::runtime_error("OpenGL instance offset uniform is unavailable");
-        }
-        
-        glDeleteShader(vertexShader);
-        glDeleteShader(fragmentShader);
+        shaderProgram = program;
     }
 
     void ContextImplGl::update_uniform_buffer()

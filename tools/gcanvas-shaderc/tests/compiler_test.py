@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 
@@ -30,14 +31,16 @@ def save(path, value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for option in ("compiler", "slangc", "toolchain-lock", "asset", "work"):
+    for option in ("compiler", "slangc", "toolchain-lock", "asset", "renderer-image-vertex",
+                   "builtin-assets", "gcanvas-root", "work"):
         parser.add_argument("--" + option, required=True, type=pathlib.Path)
     args = parser.parse_args()
     args.work.mkdir(parents=True, exist_ok=True)
     runs = []
 
-    def invoke(asset, output, error=None, lock=None, by_name=False, depfile=None):
-        command = [args.compiler.name if by_name else str(args.compiler), "--asset", str(asset), "--slangc", str(args.slangc),
+    def invoke(asset, output, error=None, lock=None, by_name=False, depfile=None, renderer=False):
+        command = [args.compiler.name if by_name else str(args.compiler),
+                   "--renderer-image-vertex" if renderer else "--asset", str(asset), "--slangc", str(args.slangc),
                    "--toolchain-lock", str(lock or args.toolchain_lock),
                    "--output", str(output), "--depfile", str(depfile or output / "asset.d")]
         environment = dict(os.environ)
@@ -214,12 +217,52 @@ float4 fragmentMain(float2 uv : TEXCOORD0) : SV_Target0
     for target in scalar_result["targets"]:
         require(target["block"]["size"] == 16 and target["block"]["fields"][0]["offset"] == 0,
                 "scalar-only material must retain the std140 block's 16-byte tail allocation")
+
+    renderer_root = args.work / "renderer root with spaces"
+    renderer_root.mkdir(exist_ok=True)
+    renderer_source = renderer_root / "image_vertex.slang"
+    original_vertex = args.renderer_image_vertex.read_text(encoding="utf-8")
+    renderer_source.write_text(original_vertex, encoding="utf-8")
+    renderer_output = args.work / "renderer output"
+    renderer = invoke(renderer_source, renderer_output, renderer=True)
+    require(renderer["profile"] == "renderer-image-vertex-v1" and
+            renderer["interface"]["record_bytes"] == 128 and
+            renderer["interface"]["instance_index"] == "raw", "renderer ABI drift")
+    second_renderer = invoke(args.renderer_image_vertex, args.work / "second renderer", renderer=True)
+    require(renderer == second_renderer, "renderer vertex differs across absolute paths")
+    for target, version in (("vertex.glsl410", "#version 410"), ("vertex.essl300", "#version 300 es")):
+        code = (renderer_output / renderer["artifacts"][target]["path"]).read_text(encoding="utf-8")
+        require(code.startswith(version) and "#extension" not in code and
+                "gcanvasRenderer" in code and "gcanvasUV" in code and "gl_VertexID" in code,
+                "renderer vertex final target interface drift")
+    renderer_manifest_before = (renderer_output / "manifest.json").read_bytes()
+    renderer_source.write_text(original_vertex.replace("SV_VulkanInstanceID", "SV_InstanceID"), encoding="utf-8")
+    invoke(renderer_source, renderer_output, "requires raw", renderer=True)
+    renderer_source.write_text(original_vertex.replace("float4 effects;", "float3 effects;"), encoding="utf-8")
+    invoke(renderer_source, renderer_output, "eight float4 slots", renderer=True)
+    require((renderer_output / "manifest.json").read_bytes() == renderer_manifest_before,
+            "rejected renderer ABI changed the published generation")
+    subprocess.run([os.sys.executable, str(pathlib.Path(__file__).resolve().parents[1] / "embed_builtin_assets.py"),
+                    "--asset-root", str(args.builtin_assets), "--gcanvas-root", str(args.gcanvas_root), "--check"],
+                   check=True, timeout=30)
+    corrupt_root = args.work / "corrupt embedded generation"
+    corrupt_include = corrupt_root / "src/shaders/generated/image_assets.inc"
+    corrupt_include.parent.mkdir(parents=True, exist_ok=True)
+    embedded = (args.gcanvas_root / "src/shaders/generated/image_assets.inc").read_text(encoding="utf-8")
+    corrupt_include.write_text(re.sub(r'"build_key":"[0-9a-f]{64}"',
+                                     '"build_key":"' + "0" * 64 + '"', embedded, count=1), encoding="utf-8")
+    rejected = subprocess.run([os.sys.executable,
+        str(pathlib.Path(__file__).resolve().parents[1] / "embed_builtin_assets.py"),
+        "--asset-root", str(args.builtin_assets), "--gcanvas-root", str(corrupt_root), "--check"],
+        capture_output=True, text=True, timeout=30)
+    require(rejected.returncode != 0 and "canonical provenance" in rejected.stderr,
+            "embedded verification accepted a corrupt preserved host generation")
     require(not list(output.glob(".stage-*")), "failed compilation leaked temporary staging resources")
     save(args.work / "results.json", {"result": "PASS", "invocations": runs,
                                      "initial_build_key": first["build_key"],
                                      "final_packing_build_key": packing_result["build_key"]})
     print(f"PASS: {len(runs)} real compiler invocations, deterministic assets, import/options invalidation, "
-          "final target reflection, admitted field packing and failed-publication preservation", flush=True)
+          "final target reflection, renderer ABI, embedded payloads, admitted field packing and failed-publication preservation", flush=True)
 
 
 if __name__ == "__main__":

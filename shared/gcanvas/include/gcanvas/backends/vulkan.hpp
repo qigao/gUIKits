@@ -33,10 +33,12 @@ namespace gcanvas
          *
          * The device identity, queue and extent are fixed for the context lifetime. The host may
          * replace image and command_buffer between synchronized frames. command_buffer must be
-         * recording when Context::draw_frame() is called. The host must complete prior submissions
-         * that reference the context before changing this object or destroying the context. Context
-         * creation and image/font uploads may submit short-lived work to queue and wait for it; the
-         * host must externally synchronize all access to that queue.
+         * recording when Context::draw_frame() is called. This context reuses one frame resource
+         * slot: the host must complete prior submissions that reference it before every subsequent
+         * draw_frame(), before changing this object, and before destroying the context. Context
+         * creation, image/font uploads, and first use of an image on a legacy rounded/path draw may
+         * submit work or wait on queue; the host must externally synchronize all access to it.
+         * With the image Shader/Material runtime enabled, api_version must explicitly be >= 1.1.
          */
         struct ExternalTarget
         {

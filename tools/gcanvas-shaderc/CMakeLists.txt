@@ -65,6 +65,42 @@ add_custom_target(gcanvas_shader_assets
   DEPENDS "${_gcanvas_color_matrix_manifest}"
     "${GCANVAS_COLOR_MATRIX_ASSET_DIR}/parameters.hpp")
 
+set(_gcanvas_default_image_dir "${CMAKE_BINARY_DIR}/gcanvas-shaders/default_image")
+add_custom_command(
+  OUTPUT "${_gcanvas_default_image_dir}/manifest.json" "${_gcanvas_default_image_dir}/parameters.hpp"
+  COMMAND gcanvas-shaderc
+    --asset "${_gcanvas_material_source}/default_image.shader.json"
+    --slangc "${GCANVAS_SLANGC_EXECUTABLE}"
+    --toolchain-lock "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+    --output "${_gcanvas_default_image_dir}"
+    --depfile "${_gcanvas_default_image_dir}/asset.d"
+  DEPENDS gcanvas-shaderc
+    "${_gcanvas_material_source}/default_image.shader.json"
+    "${_gcanvas_material_source}/default_image.slang"
+    "${GCANVAS_SLANGC_EXECUTABLE}" "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+  DEPFILE "${_gcanvas_default_image_dir}/asset.d"
+  COMMENT "Compile the default image material asset"
+  VERBATIM)
+set(_gcanvas_vertex_source "${_gcanvas_material_source}/../renderer/image_vertex.slang")
+set(_gcanvas_vertex_dir "${CMAKE_BINARY_DIR}/gcanvas-shaders/renderer_image")
+add_custom_command(
+  OUTPUT "${_gcanvas_vertex_dir}/manifest.json"
+  COMMAND gcanvas-shaderc
+    --renderer-image-vertex "${_gcanvas_vertex_source}"
+    --slangc "${GCANVAS_SLANGC_EXECUTABLE}"
+    --toolchain-lock "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+    --output "${_gcanvas_vertex_dir}"
+    --depfile "${_gcanvas_vertex_dir}/asset.d"
+  DEPENDS gcanvas-shaderc "${_gcanvas_vertex_source}"
+    "${GCANVAS_SLANGC_EXECUTABLE}" "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+  DEPFILE "${_gcanvas_vertex_dir}/asset.d"
+  COMMENT "Compile and validate the renderer-owned image vertex ABI"
+  VERBATIM)
+add_custom_target(gcanvas_image_shader_assets DEPENDS
+  "${_gcanvas_default_image_dir}/manifest.json" "${_gcanvas_default_image_dir}/parameters.hpp"
+  "${_gcanvas_vertex_dir}/manifest.json")
+add_dependencies(gcanvas_shader_assets gcanvas_image_shader_assets)
+
 if(GCANVAS_BUILD_SHADER_TESTS)
   find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
   enable_testing()
@@ -75,6 +111,9 @@ if(GCANVAS_BUILD_SHADER_TESTS)
       --slangc "${GCANVAS_SLANGC_EXECUTABLE}"
       --toolchain-lock "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
       --asset "${_gcanvas_material_source}/color_matrix.shader.json"
+      --renderer-image-vertex "${_gcanvas_vertex_source}"
+      --builtin-assets "${CMAKE_BINARY_DIR}/gcanvas-shaders"
+      --gcanvas-root "${_gcanvas_material_source}/../.."
       --work "${CMAKE_BINARY_DIR}/gcanvas-shader-compiler-test")
   set_tests_properties(gcanvas_shader_compiler_test PROPERTIES
     TIMEOUT 180 LABELS "shader;native;compiler")

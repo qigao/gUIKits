@@ -5,11 +5,13 @@ and [the offline asset compiler #81](https://github.com/qigao/stun/issues/81).
 It compiles a material asset from Slang to validated Vulkan SPIR-V and portable desktop/mobile
 GLSL, generates native CMeta parameter declarations, and records the final target binding plans.
 
-The renderer integration remains [#82–#87](https://github.com/qigao/stun/issues/82) and the real
-application integration remains [#414](https://github.com/qigao/stun/issues/414). Compiling the
-three outputs is evidence about the offline pipeline. Real GL/GLES/Vulkan pixel execution,
-public Shader/Material ownership, existing image shader migration, Toad parameter updates,
-and Android packaging need their own subsequent implementation and execution evidence.
+The opt-in [image material runtime](../../shared/gcanvas/SHADER_RUNTIME.md) now consumes
+these assets through public Context-owned Shader/Material resources. It routes ordinary
+rectangular images and custom effects through the same backend path, with tests in the
+existing GL/GLES/Vulkan and Android consumers. Broader renderer work remains in
+[#82–#87](https://github.com/qigao/stun/issues/82), and Toad/FlexUI application integration
+remains in [#414](https://github.com/qigao/stun/issues/414). Compiler results and actual GPU
+execution are separate evidence; neither substitutes for the other.
 
 ## Build and use
 
@@ -196,7 +198,7 @@ the output directory.
 
 ## Dependency boundary and design choice
 
-All three feature flags default to OFF. The model is a separate `gCanvas::ShaderModel` target
+The model/compiler/test feature flags and the image runtime flag default to OFF. The model is a separate `gCanvas::ShaderModel` target
 and optional installed CMake component:
 
 ```cmake
@@ -204,8 +206,9 @@ find_package(gCanvas CONFIG REQUIRED COMPONENTS ShaderModel)
 target_link_libraries(my_material_code PRIVATE gCanvas::ShaderModel)
 ```
 
-Core-only consumers do not discover CMeta. Normal gCanvas/FlexUI/Android runtime targets do
-not link Slang, SPIRV-Tools, SPIRV-Cross, or PicoSHA2. Cross-compiling the host executable as
+With the image runtime disabled, Core-only consumers do not discover CMeta. Runtime targets
+never link Slang, SPIRV-Tools or SPIRV-Cross. The optional ShaderRuntime privately uses
+PicoSHA2 and JSON to verify loaded assets. Cross-compiling the host executable as
 a target-platform binary is rejected; compile assets in the native host build first.
 
 The selected design invokes the pinned official `slangc` as an owned child process and links
@@ -217,7 +220,8 @@ the shared validated SPIR-V contract, so it is not an alternate path here.
 
 PicoSHA2 is the small MIT-licensed header-only SHA256 implementation from the pinned vcpkg
 baseline. The current SDK and repository do not expose a reusable cryptographic file digest;
-this dependency keeps hashing out of handwritten infrastructure and out of runtime targets.
+this dependency keeps hashing out of handwritten infrastructure. Runtime asset verification
+reuses the same package without depending on the offline compiler's file/process code.
 The parser uses the existing nlohmann-json package privately.
 
 The SHA256 implementation is compiled in a separate private translation unit with optimization
@@ -235,7 +239,14 @@ generated CMeta header and actual three-target manifest, including cross-transla
 semantic identity, non-symmetric matrix packing, padding, and rejection without partial writes.
 These tests run in the existing Linux GUI and macOS/Windows LLVM-MinGW native workflows.
 
-The rollback boundary is the optional model/compiler target and its generated build directory.
-Current rendering uses the existing builtin shader path until the public Shader/Material
-migration is implemented and qualified. This increment does not change a deployed application's
-pixel path merely by building its offline assets.
+The fixed renderer image vertex uses `--renderer-image-vertex FILE` in place of `--asset FILE`.
+This private profile compiles explicit SSBO/UBO variants, validates the eight-slot 128-byte
+record and raw Vulkan vertex/instance indexes, and emits extension-free GLSL 410/ESSL 300.
+It does not broaden the admitted custom fragment profile. `gcanvas_shader_assets` builds
+the color matrix, default image and fixed vertex assets. The existing compiler test also
+compares those real outputs against the committed runtime embedding; see the runtime guide
+for the regeneration command and backend resource mapping.
+
+Building offline assets alone does not change an application's pixel path. Enabling
+`GCANVAS_BUILD_SHADER_RUNTIME` explicitly selects the new ordinary/custom image path;
+turning it off and rebuilding all linked modules restores the original path.

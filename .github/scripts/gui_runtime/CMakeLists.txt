@@ -7,7 +7,8 @@ get_filename_component(STUN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 
 # Build the ACTUAL production C++ GUI, not a fake widget or software-only
 # alternative renderer. Use the same installed Salts and Toad SDKs
-# required by production, with a single real OpenGL/GLFW presentation path.
+# required by production. The editor uses OpenGL; image-material qualification
+# also runs the existing real-window Vulkan backend and pixel tests.
 find_package(SaltsBase CONFIG REQUIRED PATHS "$ENV{SALTS_BASE_ROOT}" NO_DEFAULT_PATH)
 find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}" NO_DEFAULT_PATH)
 find_package(SaltsUtils CONFIG REQUIRED PATHS "$ENV{SALTS_UTILS_ROOT}" NO_DEFAULT_PATH)
@@ -37,6 +38,12 @@ set(GCANVAS_BUILD_EXAMPLES OFF)
 if(GCANVAS_BUILD_SHADER_TESTS)
   set(GCANVAS_BUILD_SHADER_MODEL ON)
   set(GCANVAS_BUILD_SHADER_COMPILER ON)
+endif()
+if(GCANVAS_BUILD_SHADER_RUNTIME)
+  set(GCANVAS_BUILD_SHADER_MODEL ON)
+  set(GCANVAS_BUILD_VULKAN ON)
+  set(GCANVAS_BUILD_GPU_TESTS ON)
+  set(GCANVAS_BUILD_TESTS ON)
 endif()
 set(FLEX_BUILD_RENDER_ENGINE_GCANVAS ON)
 set(FLEX_BUILD_BACKEND_TUI OFF)
