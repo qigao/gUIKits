@@ -89,12 +89,15 @@ jobs:
           host-triplet: ${{ matrix.triplet }}
 
       - name: Restore native dependency build cache
-        uses: actions/cache@v4
+        id: dependencies
+        uses: actions/cache/restore@v4
         with:
           path: |
             build/vcpkg-binary-cache
             build/vcpkg-downloads
-          key: gcanvas-sdk-gl-${{ matrix.profile }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('shared/gcanvas/sdk/vcpkg.json') }}
+          key: gcanvas-sdk-gl-${{ matrix.profile }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('shared/gcanvas/sdk/vcpkg.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            gcanvas-sdk-gl-${{ matrix.profile }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('shared/gcanvas/sdk/vcpkg.json') }}
 
       - name: Configure actual gCanvas producer
         run: |
@@ -161,6 +164,15 @@ jobs:
           name: gcanvas-sdk-${{ matrix.profile }}-${{ github.event.pull_request.head.sha || github.sha }}
           path: build/gcanvas-sdk-dist/
           if-no-files-found: error
+
+      - name: Save dependency build cache
+        if: always() && steps.dependencies.outcome == 'success' && steps.dependencies.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/vcpkg-binary-cache
+            build/vcpkg-downloads
+          key: ${{ steps.dependencies.outputs.cache-primary-key }}
 
       - name: Retain native build and regression evidence
         if: always()
