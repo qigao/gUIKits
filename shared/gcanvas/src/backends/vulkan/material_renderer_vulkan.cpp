@@ -80,7 +80,8 @@ VkShaderModule shader_module(VkDevice device, const std::uint32_t* words, std::s
 
 VkPipeline create_image_pipeline(VkDevice device, VkRenderPass render_pass,
                                  VkPipelineLayout layout, VkShaderModule vertex,
-                                 VkShaderModule fragment, bool clipped)
+                                 VkShaderModule fragment, bool clipped,
+                                 TargetAlphaMode target_alpha)
 {
     std::array<VkPipelineShaderStageCreateInfo, 2> stages{};
     for (auto& stage : stages)
@@ -114,9 +115,12 @@ VkPipeline create_image_pipeline(VkDevice device, VkRenderPass render_pass,
     attachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
     attachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     attachment.colorBlendOp = VK_BLEND_OP_ADD;
-    // Preserve the existing Vulkan canvas's straight-color and additive-alpha
-    // attachment behavior for both ordinary and material image draws.
-    attachment.srcAlphaBlendFactor = attachment.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    // The fixed Context target mode participates in every pipeline creation.
+    // Shader/Material results still use straight RGBA; the capture attachment
+    // stores associated RGB with source-over alpha, not accumulated alpha.
+    attachment.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+    attachment.dstAlphaBlendFactor = target_alpha == TargetAlphaMode::PremultipliedSourceOver
+        ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
     attachment.alphaBlendOp = VK_BLEND_OP_ADD;
     attachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
                                 VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
@@ -214,6 +218,8 @@ void ContextImplVulkan::initialize_material_runtime()
 
 ContextImplVulkan::image_pipeline_resources& ContextImplVulkan::image_pipeline(const Shader& shader)
 {
+    // The cache is owned by this Context and cannot cross its immutable
+    // target alpha mode. Render-pass changes still invalidate its pipelines.
     const auto key = std::make_pair(std::string(shader.asset().identity()), shader.layout_fingerprint());
     const auto found = image_pipelines_.find(key);
     if (found != image_pipelines_.end())
@@ -252,9 +258,11 @@ ContextImplVulkan::image_pipeline_resources& ContextImplVulkan::image_pipeline(c
     {
         candidate.fragment = shader_module(device, words.data(), words.size());
         candidate.regular = create_image_pipeline(device, renderPass, image_pipeline_layout_,
-                                                   image_vertex_module_, candidate.fragment, false);
+                                                   image_vertex_module_, candidate.fragment,
+                                                   false, target_alpha_);
         candidate.clipped = create_image_pipeline(device, renderPass, image_pipeline_layout_,
-                                                   image_vertex_module_, candidate.fragment, true);
+                                                   image_vertex_module_, candidate.fragment,
+                                                   true, target_alpha_);
         const auto inserted = image_pipelines_.emplace(key, std::move(candidate));
         ++image_programs_created_;
         image_pipelines_created_ += 2;

@@ -182,6 +182,8 @@ namespace gcanvas
         uint32_t imageIndex = invalid_image_index;
 
         VkClearValue clearValue = {};
+        const TargetAlphaMode target_alpha_ = TargetAlphaMode::CanvasAdditive;
+        void validate_capture_target() const;
         VkFormat selectedImageFormat;
         VkExtent2D swapchainExtent{};
 

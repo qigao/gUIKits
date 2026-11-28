@@ -457,6 +457,8 @@ if(GCANVAS_BUILD_TESTS)
         set_tests_properties(gcanvas_gpu_opengl PROPERTIES LABELS "gpu;opengl")
       endif()
       if(GCANVAS_BUILD_VULKAN)
+        target_compile_definitions(gcanvas_gpu_test PRIVATE GCANVAS_TEST_VULKAN=1)
+        target_link_libraries(gcanvas_gpu_test PRIVATE Vulkan::Vulkan GPUOpen::VulkanMemoryAllocator)
         add_test(NAME gcanvas_gpu_vulkan
           COMMAND gcanvas_gpu_test vulkan)
         set_tests_properties(gcanvas_gpu_vulkan PROPERTIES LABELS "gpu;vulkan")

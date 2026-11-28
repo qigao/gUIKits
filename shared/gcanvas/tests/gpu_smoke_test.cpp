@@ -9,6 +9,9 @@
 #include "gcanvas/backends/opengl.hpp"
 #include "capture_pixel_cases.hpp"
 #endif
+#if defined(GCANVAS_TEST_VULKAN)
+#include "vulkan_capture_pixel_cases.hpp"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -815,6 +818,10 @@ int main(int argc, char** argv)
             catch (const std::logic_error&) { layer_rejected = true; }
             if (!layer_rejected)
                 throw std::runtime_error("unqualified Vulkan layer accepted");
+#if defined(GCANVAS_TEST_VULKAN)
+            gcanvas::test::verify_vulkan_capture_pixels();
+            std::cout << "Vulkan borrowed capture / legacy alpha pixels PASS\n";
+#endif
             constexpr std::size_t vulkan_draw_capacity = 65536U * 2U;
             bool rejected_overflow = false;
             try
