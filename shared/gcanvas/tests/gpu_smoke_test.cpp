@@ -616,8 +616,10 @@ namespace
         for (int i = 0; i < 5; ++i)
         {
             canvas.set_clear_color(color(0,0,0,0));
-            canvas.begin_gaussian_layer(1.0f, asset, i % 3 == 0 ? 0 : 4 + i,
-                                        1.0 + i * 0.5);
+            if (i % 2 == 0)
+                canvas.begin_gaussian_layer(1.0f, shader::gaussian5_asset());
+            else
+                canvas.begin_gaussian_layer(1.0f, asset, 4 + i, 1.0 + i * 0.5);
             canvas.set_fill_color(color(255, i * 30, 0, 255));
             canvas.fill_rect(2,2,16,16);
             canvas.end_layer();
@@ -1011,8 +1013,8 @@ int main(int argc, char** argv)
             std::cout << "Vulkan borrowed capture / legacy alpha pixels PASS\n";
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME) && defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
             {
-                // A separate Context respects the pinned Gaussian5 identity
-                // of the original managed window.
+                // Keep a separate small window for the managed slot/resize
+                // sequence; both filter identities now coexist in its Context.
                 const auto asset = gcanvas::test::load_variable_gaussian_asset();
                 auto variable_window = gcanvas::Window::create(config);
                 auto& variable = variable_window->create_context();

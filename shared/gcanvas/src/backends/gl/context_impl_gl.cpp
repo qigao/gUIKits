@@ -1426,13 +1426,17 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                                             const float* horizontal, const float* vertical,
                                             std::size_t native_bytes, std::size_t work)
     {
-        if (layer_filter_asset_ && layer_filter_asset_->identity() != asset.identity())
-            throw std::invalid_argument("Gaussian layer asset identity is fixed per Context");
         const auto target = _backend == Backend::OpenGLES
             ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
         const auto& plan = asset.plan(target);
+        // The public overload has already validated the exact semantic ABI.
+        const std::size_t program_index = plan.block.size == 48U ? 1U : 0U;
+        auto& program = layer_filter_programs_[program_index];
+        if (program.asset && program.asset->identity() != asset.identity())
+            throw std::invalid_argument("Gaussian layer asset identity is fixed per ABI");
         layer_filter_parameters candidate{};
         candidate.size = plan.block.size;
+        candidate.program_index = program_index;
         const auto pack = [&](const float* native, auto& output) {
             const auto result = shader::pack_parameters(asset.model().schema, plan,
                 asset.parameter_schema(), native, native_bytes, output.data(), output.size());
@@ -1452,8 +1456,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             layer_filter_parameters_.pop_back();
             throw;
         }
-        if (!layer_filter_asset_)
-            layer_filter_asset_.emplace(asset);
+        if (!program.asset)
+            program.asset.emplace(asset);
     }
 #endif
 
@@ -1567,8 +1571,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             // Prepare before clearing/mutating any parent pixels. Failed
             // preparation retains the recorded commands and does not publish.
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-            if (layer_needs_filter_)
-                prepare_layer_filter();
+            for (const auto& filter : layer_filter_parameters_)
+                prepare_layer_filter(filter.program_index);
 #endif
             prepare_layer_target();
         }
@@ -2692,23 +2696,25 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         layer_program_ = 0;
         layer_source_location_ = layer_opacity_location_ = -1;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-        if (layer_filter_program_ != 0)
-            glDeleteProgram(layer_filter_program_);
-        layer_filter_program_ = 0;
-        layer_filter_source_location_ = -1;
-        layer_filter_asset_.reset();
+        for (auto& filter : layer_filter_programs_)
+        {
+            if (filter.program != 0)
+                glDeleteProgram(filter.program);
+            filter = {};
+        }
 #endif
     }
 
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-    void ContextImplGl::prepare_layer_filter()
+    void ContextImplGl::prepare_layer_filter(std::size_t program_index)
     {
+        auto& filter = layer_filter_programs_[program_index];
+        if (filter.program != 0)
+            return;
         const auto target = _backend == Backend::OpenGLES
             ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
-        const auto& asset = *layer_filter_asset_;
+        const auto& asset = *filter.asset;
         const auto& plan = asset.plan(target);
-        if (layer_filter_program_ != 0)
-            return;
         const std::string prefix = _backend == Backend::OpenGLES
             ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
             : "#version 410 core\n";
@@ -2743,8 +2749,8 @@ void main() {
             glDeleteProgram(program);
             throw;
         }
-        layer_filter_program_ = program;
-        layer_filter_source_location_ = sampler;
+        filter.program = program;
+        filter.source_location = sampler;
     }
 
     void ContextImplGl::execute_layer_filter(layer_target& source,
@@ -2765,8 +2771,9 @@ void main() {
         glDisable(GL_BLEND);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glViewport(0, 0, _width, _height);
-        glUseProgram(layer_filter_program_);
-        glUniform1i(layer_filter_source_location_, 0);
+        const auto& filter = layer_filter_programs_[parameters.program_index];
+        glUseProgram(filter.program);
+        glUniform1i(filter.source_location, 0);
         glBindVertexArray(vertex_array_object);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, image_material_buffer);
         const auto pass = [&](const layer_target& input, const layer_target& output,

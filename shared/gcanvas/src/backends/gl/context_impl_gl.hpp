@@ -180,13 +180,20 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         void begin_layer_impl(float opacity, bool filter, std::size_t added_work,
                               std::size_t filter_index = 0);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-        std::optional<ShaderAsset> layer_filter_asset_;
-        GLuint layer_filter_program_ = 0;
-        GLint layer_filter_source_location_ = -1;
+        // Exactly two admitted ABI slots: Gaussian5 and Gaussian17. Never
+        // replace a pinned identity or grow a program cache with parameter changes.
+        struct layer_filter_program
+        {
+            std::optional<ShaderAsset> asset;
+            GLuint program = 0;
+            GLint source_location = -1;
+        };
+        std::array<layer_filter_program, 2> layer_filter_programs_{};
         struct layer_filter_parameters
         {
             std::array<std::uint8_t, 48> horizontal{}, vertical{};
             std::size_t size = 0;
+            std::size_t program_index = 0;
         };
         // Indexed by recorded LAYER_BEGIN, retained through replay. Distinct
         // sibling/nested groups must never observe the last recorded weights.
@@ -194,7 +201,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         void record_layer_filter(float opacity, const ShaderAsset& asset,
                                  const float* horizontal, const float* vertical,
                                  std::size_t native_bytes, std::size_t work);
-        void prepare_layer_filter();
+        void prepare_layer_filter(std::size_t program_index);
         void execute_layer_filter(layer_target& source, const layer_filter_parameters& parameters);
 #endif
         void prepare_layer_target();

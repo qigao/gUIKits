@@ -396,10 +396,11 @@ namespace gcanvas
         // GL/GLES/Vulkan: a trusted offline gaussian5 filter asset
         // (portable-layer-filter-v1) is copied into Context ownership. The
         // two physical-pixel axis passes precede associated group composition.
-        // One immutable asset identity per Context; unsupported targets reject.
+        // One immutable asset identity per admitted Gaussian ABI per Context;
+        // fixed and variable filters can coexist. Unsupported targets reject.
         virtual void begin_gaussian_layer(float opacity, const ShaderAsset& asset);
         // Bounded variable Gaussian17. Physical radius 0..8, sigma [0.25,8].
-        // GL/GLES accepts the trusted offline asset explicitly; parameters are
+        // GL/GLES/Vulkan accept the trusted offline asset explicitly; parameters are
         // snapshotted per group. Unsupported backends reject, without fallback.
         virtual void begin_gaussian_layer(float opacity, const ShaderAsset& asset,
                                           int radius, double sigma);

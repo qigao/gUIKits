@@ -1014,10 +1014,13 @@ namespace gcanvas
                                                 const std::array<float, 9>& weights,
                                                 std::size_t work)
     {
-        if (layer_filter_asset_ && layer_filter_asset_->identity() != asset.identity())
-            throw std::invalid_argument("Gaussian layer asset identity is fixed per Context");
+        const std::size_t program_index =
+            asset.plan(shader::Target::Vulkan).block.size == 48U ? 1U : 0U;
+        auto& program = layer_filter_programs_[program_index];
+        if (program.asset && program.asset->identity() != asset.identity())
+            throw std::invalid_argument("Gaussian layer asset identity is fixed per ABI");
         const auto index = layer_filter_weights_.size();
-        layer_filter_weights_.push_back(weights);
+        layer_filter_weights_.push_back({weights, program_index});
         try
         {
             begin_layer_impl(opacity, true, work, index);
@@ -1027,8 +1030,8 @@ namespace gcanvas
             layer_filter_weights_.pop_back();
             throw;
         }
-        if (!layer_filter_asset_)
-            layer_filter_asset_.emplace(asset);
+        if (!program.asset)
+            program.asset.emplace(asset);
     }
 
     void ContextImplVulkan::begin_layer_impl(float opacity, bool filter,

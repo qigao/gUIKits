@@ -97,3 +97,23 @@ intermediate readback, followed by a variable impulse, on a separate Context
 and again after native resize. Exact-head CI with Vulkan validation is
 required. No local full build or GPU success claimed. Compiler-free embedded
 asset distribution, mixed filter identity support and FlexUI remain open.
+
+## P4h.2c.1 candidate: bounded mixed filter identities
+
+GL/GLES and Vulkan now keep exactly two private program slots for the two
+validated semantic ABIs, each pinned to its first successfully admitted
+immutable asset identity. No identity replacement, eviction, arbitrary
+third profile, runtime compiler, new public registry, or parameter-keyed
+pipeline variant is introduced. Recorded parameters select the program
+slot; Vulkan prepares all referenced pipelines and exact 16/48-byte UBO
+descriptor ranges before submission, accounting for both descriptor sets.
+Existing scratch and parent ordering are shared; Vulkan render-pass resource
+retirement destroys both pipelines and preserves asset identity across
+resize. Work charges remain 3/37 per group, without discounts.
+
+The existing compiler-enabled GL/Vulkan independent pixel oracle adds
+mixed siblings and nested variable-identity/fixed convolution, including
+late first use of a second pipeline in an already allocated context.
+Managed Vulkan cycles both ABI slots across frames and repeats after
+resize. No local GPU test claimed. Embedded distribution and actual
+compiler-free variable-pixel validation remain a separate increment.

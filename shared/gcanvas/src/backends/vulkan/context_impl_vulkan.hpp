@@ -129,7 +129,8 @@ namespace gcanvas
             std::array<layer_target, layer_depth_limit> layer_targets{};
             std::size_t layer_target_count = 0;
             layer_target layer_filter_scratch{};
-            VkDescriptorSet layer_filter_material_set = VK_NULL_HANDLE;
+            // One descriptor per admitted ABI, with its exact block range.
+            std::array<VkDescriptorSet, 2> layer_filter_material_sets{};
             // One pair of dynamic offsets per queued filter. GPU commands
             // refer to this completed slot's immutable mapped UBO bytes.
             std::vector<std::array<std::uint32_t, 2>> layer_filter_offsets;
@@ -197,17 +198,27 @@ namespace gcanvas
         std::size_t layer_depth_ = 0, layer_peak_depth_ = 0, layer_count_ = 0;
         std::size_t layer_work_units_ = 0;
         bool layer_needs_filter_ = false;
-        std::optional<ShaderAsset> layer_filter_asset_;
-        VkPipeline layer_filter_pipeline_ = VK_NULL_HANDLE;
-        // Native normalized weights, copied at enqueue; fixed Gaussian5
+        struct layer_filter_program
+        {
+            std::optional<ShaderAsset> asset;
+            VkPipeline pipeline = VK_NULL_HANDLE;
+        };
+        // Exactly two pinned semantic ABI slots, independent of frame slots.
+        std::array<layer_filter_program, 2> layer_filter_programs_{};
+        struct layer_filter_snapshot
+        {
+            std::array<float, 9> weights{};
+            std::size_t program_index = 0;
+        };
+        // Native normalized weights copied at enqueue; fixed Gaussian5
         // uses a placeholder entry. Axis steps are packed at submission.
-        std::vector<std::array<float, 9>> layer_filter_weights_;
+        std::vector<layer_filter_snapshot> layer_filter_weights_;
         void begin_layer_impl(float opacity, bool filter, std::size_t work,
                               std::size_t filter_index = 0);
         void record_layer_filter(float opacity, const ShaderAsset& asset,
                                  const std::array<float, 9>& weights, std::size_t work);
         bool has_retained_layer_scratch() const noexcept;
-        void prepare_layer_filter_pipeline();
+        void prepare_layer_filter_pipeline(std::size_t program_index);
         VkRenderPass layer_clear_pass_ = VK_NULL_HANDLE;
         VkRenderPass layer_resume_pass_ = VK_NULL_HANDLE;
         VkSampler layer_sampler_ = VK_NULL_HANDLE;
