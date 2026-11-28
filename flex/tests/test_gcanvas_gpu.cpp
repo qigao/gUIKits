@@ -10,6 +10,7 @@
 #include <tinytest.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -291,6 +292,56 @@ void validate_image_tint(gcanvas::Context& context, flex::Renderer& renderer,
 }
 #endif
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+void validate_isolated_layers(gcanvas::Context& context, flex::Renderer& renderer,
+                              gcanvas::Backend backend) {
+  using flex::Color;
+  using flex::Paint;
+  check_true(renderer.capabilities().isolated_layers);
+  renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 2, 3);
+  check_throws_as(renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 17, 17),
+                  std::length_error);
+  renderer.begin_frame(kCanvasWidth, kCanvasHeight, 1);
+  renderer.clear({0, 0, 0, 1});
+  const auto rect = [&](float x, float y, float w, float h, Color color) {
+    renderer.draw_rect(x, y, w, h, 0, Paint::solid(color), Paint::none(), 0);
+  };
+  renderer.save();
+  renderer.clip_rect(0, 0, 40, 40);
+  renderer.begin_layer(0.5f);
+  rect(2, 2, 24, 24, {1, 0, 0, 0.5f});
+  renderer.begin_layer(0.5f);
+  check_throws_as(renderer.restore(), std::logic_error);
+  renderer.clip_rect(0, 0, 50, 20);
+  rect(14, 2, 36, 24, {0, 0, 1, 1});
+  renderer.translate(70, 0); // child transform cannot leak into its parent
+  renderer.end_layer();
+  rect(28, 22, 10, 10, {0, 1, 0, 1});
+  renderer.end_layer();
+  rect(34, 4, 14, 8, {1, 1, 0, 1}); // parent clip remains active
+  renderer.restore();
+  renderer.begin_layer(0.25f);
+  rect(2, 50, 10, 10, {1, 1, 1, 1});
+  renderer.end_layer();
+  renderer.end_frame();
+  const auto pixels = context.read_pixels();
+  context.present_frame();
+  const auto expect = [&](int x, int y, int r, int g, int b) {
+    const auto p = sample_pixel(pixels, backend, x, y);
+    check_true(std::abs(static_cast<int>(p.r) - r) <= 3 &&
+               std::abs(static_cast<int>(p.g) - g) <= 3 &&
+               std::abs(static_cast<int>(p.b) - b) <= 3 && p.a >= 250);
+  };
+  expect(8, 8, 64, 0, 0);
+  expect(20, 8, 32, 0, 64);
+  expect(30, 8, 0, 0, 64);
+  expect(30, 27, 0, 128, 0);
+  expect(37, 8, 255, 255, 0);
+  expect(45, 8, 0, 0, 0);
+  expect(8, 55, 64, 64, 64);
+}
+#endif
+
 void validate_backend(gcanvas::Backend backend) {
   gcanvas::WindowConfig config{"Flex gCanvas GPU validation", kCanvasWidth,
                              kCanvasHeight};
@@ -321,6 +372,7 @@ void validate_backend(gcanvas::Backend backend) {
   context.set_metrics(window_metrics);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
   validate_image_tint(context, *renderer, backend);
+  validate_isolated_layers(context, *renderer, backend);
 #endif
 
   auto definition = flex::Definition::load(standard_scene_source());

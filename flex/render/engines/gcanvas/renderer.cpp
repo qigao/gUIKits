@@ -234,12 +234,15 @@ public:
     height_ = height;
     state_ = State{};
     state_stack_.clear();
+    layer_floors_.clear();
     context_.remove_rect_mask();
     frame_active_ = true;
   }
 
   void end_frame() override {
     require_frame();
+    if (!layer_floors_.empty())
+      throw std::logic_error("cannot submit an unbalanced gCanvas layer scope");
     context_.remove_rect_mask();
     context_.draw_frame();
     if (owned_context_) {
@@ -262,8 +265,9 @@ public:
 
   void restore() override {
     require_frame();
-    if (state_stack_.empty()) {
-      throw std::logic_error("gCanvas renderer state stack underflow");
+    if (state_stack_.empty() ||
+        (!layer_floors_.empty() && state_stack_.size() == layer_floors_.back())) {
+      throw std::logic_error("gCanvas renderer state stack underflow across layer boundary");
     }
     state_ = state_stack_.back();
     state_stack_.pop_back();
@@ -338,6 +342,69 @@ public:
     }
     const float base = state_stack_.empty() ? 1.0f : state_stack_.back().alpha;
     state_.alpha = clamp01(base * alpha);
+  }
+
+  void validate_layer_plan(float width, float height, float pixel_ratio,
+                           std::size_t depth, std::size_t count) const override {
+    const auto limits = context_.layer_limits();
+    if (!capabilities().isolated_layers)
+      unsupported("isolated layers");
+    if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(pixel_ratio) ||
+        width <= 0.0f || height <= 0.0f || pixel_ratio <= 0.0f ||
+        depth == 0 || count < depth)
+      throw std::invalid_argument("invalid isolated layer frame plan");
+    if (depth > limits.max_depth || count > limits.max_count)
+      throw std::length_error("isolated layer depth/count budget exceeded");
+    int w = context_.get_width(), h = context_.get_height();
+    if (owned_context_) {
+      const double pw = static_cast<double>(width * pixel_ratio);
+      const double ph = static_cast<double>(height * pixel_ratio);
+      constexpr double maximum = (std::numeric_limits<int>::max)();
+      if (width > maximum || height > maximum || pw > maximum || ph > maximum)
+        throw std::length_error("isolated layer framebuffer dimensions exceed int range");
+      w = (std::max)(1, static_cast<int>(std::lround(pw)));
+      h = (std::max)(1, static_cast<int>(std::lround(ph)));
+    } else if (!nearly_equal(width, static_cast<float>(context_.metrics().width)) ||
+               !nearly_equal(height, static_cast<float>(context_.metrics().height))) {
+      throw std::invalid_argument("isolated layer plan must match borrowed logical metrics");
+    }
+    if (w <= 0 || h <= 0)
+      throw std::logic_error("isolated layer requires a nonempty physical target");
+    const auto sw = static_cast<std::size_t>(w), sh = static_cast<std::size_t>(h);
+    if (sw > limits.max_pixels / sh)
+      throw std::length_error("isolated layer target pixel budget exceeded");
+    const auto pixels = sw * sh;
+    if (depth > limits.max_pixels / pixels / limits.frame_slots ||
+        count > limits.max_work_pixels / pixels)
+      throw std::length_error("isolated layer aggregate/work pixel budget exceeded");
+  }
+
+  void begin_layer(float opacity) override {
+    require_frame();
+    if (!capabilities().isolated_layers)
+      unsupported("isolated layers");
+    // Allocate/copy state before recording native begin. The sentinel makes
+    // the parent state inaccessible to ordinary child restores.
+    State saved = state_;
+    state_stack_.reserve(state_stack_.size() + 1U);
+    layer_floors_.reserve(layer_floors_.size() + 1U);
+    context_.begin_layer(opacity);
+    state_stack_.push_back(std::move(saved));
+    layer_floors_.push_back(state_stack_.size());
+    state_.clip.clear();
+    state_.clip_active = false;
+  }
+
+  void end_layer() override {
+    require_frame();
+    if (layer_floors_.empty() || state_stack_.size() != layer_floors_.back())
+      throw std::logic_error("unbalanced gCanvas layer state");
+    context_.end_layer();
+    state_ = std::move(state_stack_.back());
+    state_stack_.pop_back();
+    layer_floors_.pop_back();
+    // Native composition already restores the parent clip. Do not enqueue
+    // a duplicate clip or multiply the group opacity into individual paints.
   }
 
   void set_shadow(const Shadow& shadow) override {
@@ -779,6 +846,8 @@ public:
 
   void clear(const Color& color) override {
     require_frame();
+    if (!layer_floors_.empty())
+      throw std::logic_error("root clear is not valid inside an isolated layer");
     context_.set_clear_color(to_color(color, 1.0f));
   }
 
@@ -797,6 +866,9 @@ public:
     caps.scaling = true;
     caps.shadow = true;
     caps.blur = true;
+    const auto limits = context_.layer_limits();
+    caps.isolated_layers = limits.max_depth != 0 && limits.max_count != 0 &&
+                           limits.max_pixels != 0 && limits.max_work_pixels != 0;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     caps.image_tint = true;
 #endif
@@ -1282,6 +1354,7 @@ private:
   ::gcanvas::Context& context_;
   State state_;
   std::vector<State> state_stack_;
+  std::vector<std::size_t> layer_floors_;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
   ::gcanvas::Material* image_tint_material_ = nullptr; // owned by Context
 #endif

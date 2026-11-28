@@ -288,6 +288,13 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         void set_rect_mask(float x, float y, float width, float height) override;
         void set_convex_mask(const std::vector<vec2>& vertices) override;
         void remove_rect_mask() override;
+        LayerLimits layer_limits() const noexcept override
+        {
+            const auto depth = _resource_limits.max_layer_depth;
+            return {depth < layer_depth_limit ? depth : layer_depth_limit,
+                    _resource_limits.max_layers_per_frame, _resource_limits.max_layer_pixels,
+                    _resource_limits.max_layer_work_pixels, 1U};
+        }
         void begin_layer(float opacity) override;
         void end_layer() override;
         void draw_frame() override;

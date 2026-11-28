@@ -366,6 +366,20 @@ namespace gcanvas
                                       float radius_ne, float radius_se, float radius_sw,
                                       float shadow_size) override;
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        LayerLimits layer_limits() const noexcept override
+        {
+            if ((external_target_ && target_alpha_ != TargetAlphaMode::PremultipliedSourceOver) ||
+                (selectedImageFormat != VK_FORMAT_R8G8B8A8_UNORM &&
+                 selectedImageFormat != VK_FORMAT_B8G8R8A8_UNORM))
+                return {};
+            const auto depth = _resource_limits.max_layer_depth;
+            auto count = _resource_limits.max_layers_per_frame;
+            if (count > uniform_rect_capacity) count = uniform_rect_capacity;
+            if (count > _resource_limits.max_material_draws) count = _resource_limits.max_material_draws;
+            return {depth < layer_depth_limit ? depth : layer_depth_limit, count,
+                    _resource_limits.max_layer_pixels, _resource_limits.max_layer_work_pixels,
+                    external_target_ ? 1U : frames_in_flight};
+        }
         void begin_layer(float opacity) override;
         void end_layer() override;
 #endif

@@ -59,6 +59,9 @@ struct SetGlobalAlphaCommand {
   float alpha = 1.0f;
 };
 
+struct BeginLayerCommand { float opacity = 1.0f; };
+struct EndLayerCommand {};
+
 struct SetShadowCommand {
   flex::Shadow shadow;
 };
@@ -172,7 +175,8 @@ using RenderCommand =
                  SetBlurCommand, ClearBlurCommand, ClipRectCommand,
                  ResetClipCommand, FillPathCommand, StrokePathCommand,
                  DrawRectCommand, DrawLineCommand, DrawCircleCommand, DrawEllipseCommand, DrawTextCommand,
-                 DrawImageCommand, DrawSvgCommand, DrawSvgDataCommand>;
+                 DrawImageCommand, DrawSvgCommand, DrawSvgDataCommand,
+                 BeginLayerCommand, EndLayerCommand>;
 
 class RenderCommandList {
 public:
@@ -191,6 +195,13 @@ public:
   void rotate(float degrees);
   void scale(float x, float y);
   void set_global_alpha(float alpha);
+  void begin_layer(float opacity);
+  void end_layer();
+  // Isolated-layer lists must replay as one complete immediate frame.
+  // Validation includes appended/cached command fragments and runs before
+  // any backend frame or retained-cache mutation.
+  bool has_layers() const;
+  void validate_layers(Renderer& renderer) const;
   void set_shadow(const flex::Shadow& shadow);
   void clear_shadow();
   void set_blur(const flex::BlurFilter& blur);

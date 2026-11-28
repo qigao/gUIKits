@@ -82,6 +82,17 @@ namespace gcanvas
         std::size_t max_layer_depth = 4U;
     };
 
+    // Recording budget for isolated full-target layers, not a guarantee of
+    // GPU allocation or submission. Zero depth denotes an unsupported profile.
+    struct LayerLimits
+    {
+        std::size_t max_depth = 0;
+        std::size_t max_count = 0;
+        std::size_t max_pixels = 0;       // all retained frame slots
+        std::size_t max_work_pixels = 0;  // one frame
+        std::size_t frame_slots = 1;
+    };
+
     class GCANVAS_API Context
     {
     public:
@@ -373,6 +384,7 @@ namespace gcanvas
         // Managed window resources are retained per completed frame slot.
         // Unsupported targets, unbalanced scopes and exhausted limits fail
         // explicitly. No CPU readback or ordinary Image exposure.
+        virtual LayerLimits layer_limits() const noexcept { return {}; }
         virtual void begin_layer(float opacity);
         virtual void end_layer();
 
