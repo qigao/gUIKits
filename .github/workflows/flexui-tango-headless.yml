@@ -121,7 +121,7 @@ jobs:
           python .github/scripts/restore-flexui-tango-sdk.py \
             --sdk "$RUNNER_TEMP/stun-native-sdk" \
             --archives "$RUNNER_TEMP/stun-sdk-archives" \
-            --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils --export-env
+            --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils toad --export-env
 
       - name: Checkout canonical curl-only vcpkg infrastructure
         uses: actions/checkout@v4
@@ -221,7 +221,7 @@ jobs:
           fi
           printf 'RE2C_TOOL=%s\n' "$tool" >> "$GITHUB_ENV"
 
-      - name: Configure real FlexUI + Tango + C11 RichDoc
+      - name: Configure real FlexUI + Toad + Tango + C11 RichDoc
         shell: bash
         run: |
           set -euo pipefail
@@ -236,7 +236,8 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then
             vcpkg_root="$(cygpath -u "$VCPKG_ROOT")"
           fi
-          prefix="$(native_path "$SALTS_BASE_ROOT");$(native_path "$CMETA_ROOT");$(native_path "$SALTS_UTILS_ROOT")"
+          toad_root="$(native_path "$TOAD_ROOT")"
+          prefix="$(native_path "$SALTS_BASE_ROOT");$(native_path "$CMETA_ROOT");$(native_path "$SALTS_UTILS_ROOT");$toad_root"
           toolchain="$(native_path "$vcpkg_root/scripts/buildsystems/vcpkg.cmake")"
           stb_root="$(native_path "$vcpkg_root/installed/$VCPKG_TRIPLET/include")"
           deps_root="$(native_path "$RUNNER_TEMP/flexui-tango-xml-deps")"
@@ -250,6 +251,8 @@ jobs:
             "-DCMAKE_TOOLCHAIN_FILE=$toolchain" \
             "-DVCPKG_TARGET_TRIPLET=$VCPKG_TRIPLET" \
             "-DCMAKE_PREFIX_PATH=$prefix;$deps_root" \
+            -DFLEXUI_ENABLE_TOAD=ON \
+            "-DTOAD_ROOT=$toad_root" \
             "-DRE2C_EXECUTABLE=$re2c" \
             "-DSTB_INCLUDE_DIRS=$stb_root" \
             -DENABLE_SANITIZER_ADDRESS=OFF \
@@ -258,11 +261,12 @@ jobs:
             -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
             -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
 
-      - name: Build real Markdown and Tango integration binaries
+      - name: Build real Toad, Markdown and Tango integration binaries
         shell: bash
         run: |
           set -euo pipefail
           targets=(stun_ui_core_test stun_markdown_adapter_test stun_markdown_tango_candidate_test test_plugin_abi test_plugin_host test_plugin_manifest test_plugin_create_unwind stun_gcanvas_window_host_source_compile test_ui_document test_desktop_application test_script_controller test_application_service_requests test_service_registry test_application_completion test_application_service_dispatcher chart_ui_test dotgraph_parser_test test_dotgraph_ui_xml test_markdown_widget test_flexui_tango_stream flexui_tui_streaming_demo)
+          targets+=(test_toad_controller test_toad_application test_desktop_editor_controller)
           if [[ "$RUNNER_OS" == Windows ]]; then
             targets+=(test_tui_win32_console test_tui_win32_conpty)
           fi
@@ -277,13 +281,13 @@ jobs:
           python3 -m unittest discover -s flexUI/tests \
             -p 'test_tui_streaming_pty_trace.py' -v
 
-      - name: Run native Markdown, Streaming, demo and POSIX PTY conformance
+      - name: Run native Toad, Markdown, Streaming, demo and POSIX PTY conformance
         shell: bash
         run: |
           set -euo pipefail
           ctest --test-dir build/flexui-tango-cross -C Debug \
             --no-tests=error --output-on-failure --timeout 120 \
-            -R "^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|ChartUiTest|DotGraph(Xml|Parser)Test|test_(ui_document|desktop_application|script_controller|application_service_requests|service_registry|application_completion|application_service_dispatcher|plugin_abi|plugin_host|plugin_manifest|plugin_create_unwind|markdown_widget|flexui_tango_stream)|tui_streaming_demo_(smoke|posix_pty|win32_console|win32_conpty(_plain)?))"
+            -R "^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|ChartUiTest|DotGraph(Xml|Parser)Test|test_(ui_document|desktop_application|script_controller|toad_controller|toad_application|desktop_editor_controller|application_service_requests|service_registry|application_completion|application_service_dispatcher|plugin_abi|plugin_host|plugin_manifest|plugin_create_unwind|markdown_widget|flexui_tango_stream)|tui_streaming_demo_(smoke|posix_pty|win32_console|win32_conpty(_plain)?))"
 
       - name: Repeat real POSIX PTY Home End and resize sessions
         if: runner.os == 'macOS'

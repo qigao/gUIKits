@@ -85,7 +85,7 @@ jobs:
         env:
           STUN_GUI_X11_TESTS: '1'
         run: |
-          xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' \
+          xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp -noreset' \
             /usr/bin/python3 -m unittest discover \
               -s .github/scripts/tests -p 'test_gui_native*.py'
 
@@ -229,7 +229,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp' \
+          xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp -noreset' \
             /usr/bin/python3 .github/scripts/gui_native_suite.py \
               --exe build/stun-gui/bin/flexui_desktop_editor \
               --source-sha "${{ steps.source.outputs.sha }}" \
