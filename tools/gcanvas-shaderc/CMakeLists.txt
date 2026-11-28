@@ -127,6 +127,31 @@ add_custom_target(gcanvas_layer_filter_assets DEPENDS
   "${GCANVAS_LAYER_FILTER_ASSET_DIR}/parameters.hpp")
 add_dependencies(gcanvas_shader_assets gcanvas_layer_filter_assets)
 
+# P4h.1: separate offline variable-weight asset. The existing embedded
+# Gaussian5 identity and target runtime are unchanged.
+set(GCANVAS_GAUSSIAN17_ASSET_DIR "${CMAKE_BINARY_DIR}/gcanvas-shaders/gaussian17")
+set(GCANVAS_GAUSSIAN17_ASSET_DIR "${GCANVAS_GAUSSIAN17_ASSET_DIR}" PARENT_SCOPE)
+add_custom_command(
+  OUTPUT "${GCANVAS_GAUSSIAN17_ASSET_DIR}/manifest.json"
+         "${GCANVAS_GAUSSIAN17_ASSET_DIR}/parameters.hpp"
+  COMMAND gcanvas-shaderc
+    --asset "${_gcanvas_filter_source}/gaussian17.shader.json"
+    --slangc "${GCANVAS_SLANGC_EXECUTABLE}"
+    --toolchain-lock "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+    --output "${GCANVAS_GAUSSIAN17_ASSET_DIR}"
+    --depfile "${GCANVAS_GAUSSIAN17_ASSET_DIR}/asset.d"
+  DEPENDS gcanvas-shaderc
+    "${_gcanvas_filter_source}/gaussian17.shader.json"
+    "${_gcanvas_filter_source}/gaussian17.slang"
+    "${GCANVAS_SLANGC_EXECUTABLE}" "${GCANVAS_SHADER_TOOLCHAIN_LOCK}"
+  DEPFILE "${GCANVAS_GAUSSIAN17_ASSET_DIR}/asset.d"
+  COMMENT "Compile the bounded variable-weight Gaussian layer filter"
+  VERBATIM)
+add_custom_target(gcanvas_gaussian17_assets DEPENDS
+  "${GCANVAS_GAUSSIAN17_ASSET_DIR}/manifest.json"
+  "${GCANVAS_GAUSSIAN17_ASSET_DIR}/parameters.hpp")
+add_dependencies(gcanvas_shader_assets gcanvas_gaussian17_assets)
+
 if(GCANVAS_BUILD_SHADER_TESTS)
   find_package(Python3 3.10 REQUIRED COMPONENTS Interpreter)
   enable_testing()

@@ -288,6 +288,24 @@ float4 fragmentMain(float2 uv : TEXCOORD0) : SV_Target0
     require(load(relocated_output / "manifest.json") == layer,
             "rejected associated-filter contract changed its published generation")
 
+    # P4h.1: verify the new offline variable-weight asset without changing
+    # the existing embedded Gaussian5 or adding a runtime compiler.
+    variable_output = args.builtin_assets / "gaussian17"
+    variable = load(variable_output / "manifest.json")
+    require(variable["profile"] == layer["profile"] and variable["contract"] == layer["contract"],
+            "variable Gaussian changed associated filter contract")
+    require(variable["build_key"] != layer["build_key"], "variable Gaussian reused Gaussian5 identity")
+    require([target["target"] for target in variable["targets"]] ==
+            ["vulkan", "glsl410", "essl300"], "variable Gaussian target list drift")
+    for target in variable["targets"]:
+        require(target["block"]["size"] == 48 and
+                [field["offset"] for field in target["block"]["fields"]] == [0, 8, 16, 32],
+                "variable Gaussian parameter layout drift")
+    for name, artifact in variable["artifacts"].items():
+        payload = variable_output / artifact["path"]
+        require(payload.stat().st_size == artifact["bytes"] and
+                digest(payload) == artifact["sha256"], "variable Gaussian artifact drift: " + name)
+
     subprocess.run([os.sys.executable, str(pathlib.Path(__file__).resolve().parents[1] / "embed_builtin_assets.py"),
                     "--asset-root", str(args.builtin_assets), "--gcanvas-root", str(args.gcanvas_root), "--check"],
                    check=True, timeout=30)

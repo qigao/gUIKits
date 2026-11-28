@@ -1,6 +1,8 @@
 #include <gcanvas/shader_model.hpp>
 #include "parameters.hpp"
 #include GCANVAS_LAYER_FILTER_TEST_PARAMETERS_HEADER
+#include GCANVAS_GAUSSIAN17_TEST_PARAMETERS_HEADER
+#include "../src/gaussian_kernel.hpp"
 
 #include <algorithm>
 #include <array>
@@ -510,6 +512,97 @@ void check_generated_layer_filter()
     CHECK(asset.targets[0].profile == model::kPortableLayerFilterProfile);
 }
 
+void check_variable_gaussian()
+{
+    using namespace gcanvas::detail;
+    Gaussian17Weights weights{};
+    CHECK(make_gaussian17_weights(0, 1.0, weights));
+    CHECK(weights[0] == 1.0f);
+    for (std::size_t i = 1; i < weights.size(); ++i) CHECK(weights[i] == 0.0f);
+    CHECK(make_gaussian17_weights(2, 1.0, weights));
+    CHECK(std::abs(weights[0] - 0.4026199469f) < 1e-7f);
+    CHECK(std::abs(weights[1] - 0.2442013420f) < 1e-7f);
+    CHECK(std::abs(weights[2] - 0.0544886845f) < 1e-7f);
+    for (std::size_t i = 3; i < weights.size(); ++i) CHECK(weights[i] == 0.0f);
+    const auto narrow = weights;
+    CHECK(make_gaussian17_weights(2, 2.0, weights));
+    CHECK(weights[0] < narrow[0] && weights[2] > narrow[2]);
+
+    for (const double sigma : {0.25, 1.0, 2.0, 8.0})
+    {
+        for (int radius = 0; radius <= kGaussian17MaxRadius; ++radius)
+        {
+            CHECK(make_gaussian17_weights(radius, sigma, weights));
+            double sum = weights[0];
+            for (std::size_t i = 1; i < weights.size(); ++i)
+            {
+                CHECK(weights[i] >= 0.0f && weights[i] <= weights[i-1]);
+                if (i > static_cast<std::size_t>(radius)) CHECK(weights[i] == 0.0f);
+                sum += 2.0 * weights[i];
+            }
+            CHECK(std::abs(sum - 1.0) < 1e-6);
+        }
+    }
+    CHECK(make_gaussian17_weights(8, 2.5, weights));
+    const auto prior = weights;
+    CHECK(!make_gaussian17_weights(-1, 1.0, weights));
+    CHECK(!make_gaussian17_weights(9, 1.0, weights));
+    CHECK(!make_gaussian17_weights(2, 0.0, weights));
+    CHECK(!make_gaussian17_weights(2, 0.249, weights));
+    CHECK(!make_gaussian17_weights(2, 8.001, weights));
+    CHECK(!make_gaussian17_weights(2, std::numeric_limits<double>::infinity(), weights));
+    CHECK(!make_gaussian17_weights(2, std::numeric_limits<double>::quiet_NaN(), weights));
+    CHECK(weights == prior);
+
+    std::ifstream file(std::string(GCANVAS_GAUSSIAN17_TEST_ASSET_DIR) + "/manifest.json",
+                       std::ios::binary);
+    CHECK(file.good());
+    const std::string json((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    model::AssetModel asset;
+    const auto parsed = model::parse_manifest_json(json, asset);
+    if (!parsed) throw std::runtime_error(parsed.message);
+    CHECK(asset.target_count == 3 && asset.schema.field_count == 4);
+    const auto* descriptor = gcanvas::generated::Gaussian17Params_data();
+    CHECK(asset.schema.id == descriptor->stable_id);
+    const std::array<std::uint32_t, 4> offsets{0, 8, 16, 32};
+    const std::array<model::ValueType, 4> types{model::ValueType::Float2,
+        model::ValueType::Float, model::ValueType::Float4, model::ValueType::Float4};
+    for (std::size_t i = 0; i < asset.target_count; ++i)
+    {
+        const auto& plan = asset.targets[i];
+        CHECK(plan.profile == model::kPortableLayerFilterProfile);
+        CHECK(plan.block.size == 48 && plan.block.field_count == 4);
+        for (std::size_t f = 0; f < offsets.size(); ++f)
+        {
+            CHECK(plan.block.fields[f].offset == offsets[f]);
+            CHECK(asset.schema.fields[f].type == types[f]);
+        }
+        for (const bool horizontal : {true, false})
+        {
+            gcanvas::generated::Gaussian17Params params{};
+            params.texel_step[0] = horizontal ? 1.0f / 64.0f : 0.0f;
+            params.texel_step[1] = horizontal ? 0.0f : 1.0f / 32.0f;
+            params.center_weight = weights[0];
+            for (std::size_t w = 0; w < 4; ++w)
+            {
+                params.weights_1_4[w] = weights[w + 1];
+                params.weights_5_8[w] = weights[w + 5];
+            }
+            std::array<unsigned char, kBufferSize> output;
+            output.fill(kUntouched);
+            CHECK(model::pack_parameters(asset.schema, plan, *descriptor, &params, sizeof(params),
+                                         output.data(), output.size()));
+            CHECK(packed_float(output.data(), 0) == params.texel_step[0]);
+            CHECK(packed_float(output.data(), 4) == params.texel_step[1]);
+            CHECK(packed_float(output.data(), 8) == weights[0]);
+            for (std::size_t b = 12; b < 16; ++b) CHECK(output[b] == 0);
+            for (std::size_t w = 0; w < 8; ++w)
+                CHECK(packed_float(output.data(), 16 + 4*w) == weights[w+1]);
+            CHECK(output[48] == kUntouched);
+        }
+    }
+}
+
 } // namespace
 
 int main()
@@ -522,6 +615,7 @@ int main()
         check_fingerprints();
         check_generated_asset();
         check_generated_layer_filter();
+        check_variable_gaussian();
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         check_shader_runtime();
 #endif
