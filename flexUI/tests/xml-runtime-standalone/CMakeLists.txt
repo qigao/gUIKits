@@ -73,13 +73,21 @@ foreach(test IN ITEMS test_ui_content_models test_ui_xml_admission test_ui_xml
     test_ui_document test_widget_registry test_desktop_application
     test_script_controller test_application_service_requests
     test_service_registry test_application_completion
-    test_application_service_dispatcher)
+    test_application_service_dispatcher test_box_mutation_host)
   add_executable(${test} "${STUN_ROOT}/flexUI/tests/${test}.cpp")
   target_link_libraries(${test} PRIVATE FlexUI::Controller Salts::TinyTest)
   add_test(NAME ${test} COMMAND ${test})
   set_tests_properties(${test} PROPERTIES TIMEOUT 120)
   add_dependencies(stun_xml_runtime_qualification ${test})
 endforeach()
+# Execute the existing production binding suite in the same focused graph.
+# BUILD_TESTING was disabled when the full FlexUI module was added above.
+add_executable(test_binding_runtime
+  "${STUN_ROOT}/flexUI/tests/test_binding_runtime.cpp")
+target_link_libraries(test_binding_runtime PRIVATE flexUI Salts::TinyTest)
+add_test(NAME test_binding_runtime COMMAND test_binding_runtime)
+set_tests_properties(test_binding_runtime PROPERTIES TIMEOUT 120)
+add_dependencies(stun_xml_runtime_qualification test_binding_runtime)
 if(FLEXUI_ENABLE_TOAD)
   foreach(test IN ITEMS test_toad_controller test_toad_application
       test_desktop_editor_controller)
