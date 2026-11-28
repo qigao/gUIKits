@@ -12,6 +12,30 @@ namespace gcanvas
 {
 namespace GCANVAS_GL_PROFILE_NAMESPACE
 {
+    namespace
+    {
+        class TextureBindingScope
+        {
+        public:
+            explicit TextureBindingScope(GLuint texture)
+            {
+                glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous_);
+                glBindTexture(GL_TEXTURE_2D, texture);
+            }
+
+            ~TextureBindingScope()
+            {
+                glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous_));
+            }
+
+            TextureBindingScope(const TextureBindingScope&) = delete;
+            TextureBindingScope& operator=(const TextureBindingScope&) = delete;
+
+        private:
+            GLint previous_ = 0;
+        };
+    }
+
     ImageImplGl::ImageImplGl(std::string file_path, ImageConfig imageConfig)
     {
         _imageConfig = imageConfig;
@@ -82,7 +106,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             return;
 
         glGenTextures(1, &_image);
-        glBindTexture(GL_TEXTURE_2D, _image);
+        const TextureBindingScope binding(_image);
 
         glTexImage2D(GL_TEXTURE_2D, 0, _internal_format, _width, _height, 0, _type,
                      GL_UNSIGNED_BYTE, _data);
@@ -129,7 +153,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ImageImplGl::upload_update()
     {
-        glBindTexture(GL_TEXTURE_2D, _image);
+        const TextureBindingScope binding(_image);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, _width, _height, _type, GL_UNSIGNED_BYTE, _data);
     }
 

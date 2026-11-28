@@ -19,6 +19,12 @@
 
 namespace gcanvas
 {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    class ShaderAsset;
+    class Shader;
+    class Material;
+    struct ShaderRuntimeStats;
+#endif
     enum class Backend
     {
         OpenGL,
@@ -53,6 +59,12 @@ namespace gcanvas
         std::size_t max_blur_samples = 25;
         // Per blur call, including path mask and paint instances across every sample.
         std::size_t max_blur_commands = 65536;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        // Runtime resources include the renderer's default image material.
+        std::size_t max_shaders = 64;
+        std::size_t max_materials = 256;
+        std::size_t max_material_draws = 16384;
+#endif
     };
 
     class GCANVAS_API Context
@@ -221,6 +233,20 @@ namespace gcanvas
         virtual void draw_image(float x, float y, float width, float height, Image& image,
                                 float src_x, float src_y, float src_width, float src_height,
                                 bool tint = false) = 0;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        // Material owns parameters only; image is the authoritative source.
+        // Queued draws snapshot parameters and retain Context-owned resources.
+        virtual void draw_image(float x, float y, float width, float height,
+                                Image& image, Material& material,
+                                const Transform& transform = {}) = 0;
+        virtual void draw_image(float x, float y, float width, float height,
+                                Image& image, Material& material,
+                                float src_x, float src_y, float src_width, float src_height,
+                                const Transform& transform = {}) = 0;
+        virtual Shader& create_shader(const ShaderAsset& asset) = 0;
+        virtual Material& create_material(Shader& shader) = 0;
+        virtual ShaderRuntimeStats shader_runtime_stats() const = 0;
+#endif
         virtual void draw_rounded_image(float x, float y, float width, float height, Image& image,
                                         float border_radius, bool tint = false) = 0;
         virtual void draw_rounded_image(float x, float y, float width, float height, Image& image,

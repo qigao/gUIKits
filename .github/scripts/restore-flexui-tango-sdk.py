@@ -20,6 +20,8 @@ PROFILES = {
     "linux-clang-x64": "linux-x64",
     "macos-clang-arm64": "macos-arm64",
     "windows-llvm-mingw-x64": "windows-x64",
+    "android-x64": "android-x64",
+    "android-arm64": "android-arm64",
 }
 
 PACKAGES = {
@@ -30,7 +32,9 @@ PACKAGES = {
         "sha256": {
             "linux-clang-x64": "0414ecf3e6dfcefc61073c09b6ad5a41423eb1654572d8d6cfb9792d2212a585",
             "macos-clang-arm64": "9c189b94732cfec35231d1ba262efdbb7414013b181a531fa1bae2caf2959dbe",
-            "windows-llvm-mingw-x64": "2e787586e418ed1943d680b56a90cd725e545e77bdd3203fcc5f81a6799c7a28"
+            "windows-llvm-mingw-x64": "2e787586e418ed1943d680b56a90cd725e545e77bdd3203fcc5f81a6799c7a28",
+            "android-x64": "5ed83fe01f1add4b585d17a0b9b089a656131086bdaf8121483ee73d1df1e68f",
+            "android-arm64": "e754e5999543a3fd3080574777925414137add6499bd5c92155b4346aa87fe47"
         }
     },
     "cmeta": {
@@ -40,7 +44,9 @@ PACKAGES = {
         "sha256": {
             "linux-clang-x64": "87c8cafc020b38f674f56055a22684a1446af9f943cfaefab7f865f78088f92a",
             "macos-clang-arm64": "9368f32607b4fe085db0229693c004dd6debcf22108f9038be914c8a8e6d28ae",
-            "windows-llvm-mingw-x64": "9a6432e909e0f8e305bf1e7870a2448794285ff216d7a78a0ef69d8b7434d274"
+            "windows-llvm-mingw-x64": "9a6432e909e0f8e305bf1e7870a2448794285ff216d7a78a0ef69d8b7434d274",
+            "android-x64": "e1d1e6b6d908f69e3e7d9bb141c04c0b5746e582256f7b17f92b5871e805c908",
+            "android-arm64": "3ea18285ab7f6959fd12692bfa22a030100807fdda6a2ab3bede46fbee49e15b"
         }
     },
     "salts-utils": {
@@ -115,6 +121,9 @@ def main():
                         default=["salts-base", "cmeta", "salts-utils"])
     parser.add_argument("--export-env", action="store_true")
     args = parser.parse_args()
+    for name in args.packages:
+        if args.profile not in PACKAGES[name]["sha256"]:
+            parser.error(f"{name} has no pinned published SDK for {args.profile}")
     args.sdk = args.sdk.resolve()
     args.archives = args.archives.resolve()
     if args.sdk.exists():

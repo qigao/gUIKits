@@ -123,6 +123,7 @@ bool inside(const fs::path& path, const fs::path& root)
 struct Options
 {
     fs::path asset, slangc, lock, output, depfile, executable;
+    bool renderer_vertex = false;
 };
 
 fs::path compiler_executable(const char* argument)
@@ -159,16 +160,20 @@ fs::path compiler_executable(const char* argument)
 Options parse_options(int argc, char** argv)
 {
     require(argc == 11,
-            "usage: gcanvas-shaderc --asset FILE --slangc FILE --toolchain-lock FILE --output DIR --depfile FILE");
+            "usage: gcanvas-shaderc (--asset FILE | --renderer-image-vertex FILE) --slangc FILE --toolchain-lock FILE --output DIR --depfile FILE");
     std::map<std::string, fs::path> values;
     for (int i = 1; i < argc; i += 2)
         require(values.emplace(argv[i], fs::u8path(argv[i + 1])).second, "duplicate command-line option");
-    for (const auto* key : {"--asset", "--slangc", "--toolchain-lock", "--output", "--depfile"})
+    for (const auto* key : {"--slangc", "--toolchain-lock", "--output", "--depfile"})
         require(values.count(key) == 1, std::string("missing option: ") + key);
-    Options result{fs::canonical(values.at("--asset")), fs::canonical(values.at("--slangc")),
+    const bool renderer = values.count("--renderer-image-vertex") != 0;
+    require(values.count("--asset") + values.count("--renderer-image-vertex") == 1,
+            "exactly one asset or renderer image vertex input is required");
+    Options result{fs::canonical(values.at(renderer ? "--renderer-image-vertex" : "--asset")),
+                   fs::canonical(values.at("--slangc")),
                    fs::canonical(values.at("--toolchain-lock")),
                    fs::weakly_canonical(fs::absolute(values.at("--output"))),
-                   fs::weakly_canonical(fs::absolute(values.at("--depfile"))), compiler_executable(argv[0])};
+                   fs::weakly_canonical(fs::absolute(values.at("--depfile"))), compiler_executable(argv[0]), renderer};
     require(result.output != result.asset.parent_path() &&
                 !inside(result.asset, result.output), "output must not contain the editable asset source");
     require(result.depfile.parent_path() == result.output && result.depfile.extension() == ".d",
@@ -307,12 +312,9 @@ std::vector<std::string> compiler_options(const Asset& asset)
             "-restrictive-capability-check", "-warnings-as-errors", "all"};
 }
 
-void compile_slang(const Options& options, const Asset& asset, const fs::path& stage)
+void invoke_slang(const Options& options, const fs::path& stage,
+                  const std::vector<std::string>& arguments)
 {
-    auto arguments = compiler_options(asset);
-    const std::vector<std::string> paths = {"-I", stage.u8string(), "-I", options.asset.parent_path().u8string(),
-        "-o", "fragment.spv", "-reflection-json", "slang-reflection.json", "-depfile", "slang.d", asset.source.u8string()};
-    arguments.insert(arguments.end(), paths.begin(), paths.end());
     std::vector<const char*> argv;
     for (const auto& argument : arguments) argv.push_back(argument.c_str());
     argv.push_back(nullptr);
@@ -336,6 +338,15 @@ void compile_slang(const Options& options, const Asset& asset, const fs::path& s
             "Slang compilation failed (" + std::string(process_state_name(result.state)) + ", exit " +
                 std::to_string(result.exit_code) + "):\n" + diagnostics);
     require(diagnostics.empty(), "Slang emitted diagnostics for a supposedly clean asset:\n" + diagnostics);
+}
+
+void compile_slang(const Options& options, const Asset& asset, const fs::path& stage)
+{
+    auto arguments = compiler_options(asset);
+    const std::vector<std::string> paths = {"-I", stage.u8string(), "-I", options.asset.parent_path().u8string(),
+        "-o", "fragment.spv", "-reflection-json", "slang-reflection.json", "-depfile", "slang.d", asset.source.u8string()};
+    arguments.insert(arguments.end(), paths.begin(), paths.end());
+    invoke_slang(options, stage, arguments);
 }
 
 std::vector<fs::path> dependencies(std::string_view depfile, const fs::path& cwd)
@@ -513,6 +524,59 @@ void publish_file(const fs::path& staging, const fs::path& destination)
                 std::to_string(status) + ", publication state " + std::to_string(state));
 }
 
+void publish_asset(const Options& options, const fs::path& stage,
+                   const std::map<std::string, std::string>& artifacts, Json manifest,
+                   const std::vector<fs::path>& inputs, bool parameters)
+{
+    const auto build_key = manifest.at("build_key").get<std::string>();
+    const auto generation_relative = fs::path("generations") / build_key;
+    const auto generation = options.output / generation_relative;
+    Json payloads = Json::object();
+    for (const auto& artifact : artifacts)
+    {
+        payloads[artifact.first] = {{"path", (generation_relative / artifact.first).generic_u8string()},
+                                   {"sha256", sha256(artifact.second)}, {"bytes", artifact.second.size()}};
+        write_file(stage / artifact.first, artifact.second);
+    }
+    manifest["artifacts"] = std::move(payloads);
+    const auto manifest_text = manifest.dump(2) + "\n";
+    if (parameters)
+    {
+        model::AssetModel parsed;
+        check(model::parse_manifest_json(manifest_text, parsed), "generated manifest");
+    }
+    fs::create_directories(generation.parent_path());
+    if (fs::exists(generation))
+    {
+        for (const auto& artifact : artifacts)
+            require(read_file(generation / artifact.first) == artifact.second,
+                    "existing build key has different artifact bytes: " + artifact.first);
+    }
+    else fs::rename(stage, generation);
+    fs::create_directory(stage);
+    if (parameters)
+    {
+        const std::string forward = "#pragma once\n#include \"" +
+            (generation_relative / "parameters.hpp").generic_u8string() + "\"\n";
+        write_file(stage / "parameters.hpp.pending", forward);
+    }
+    write_file(stage / "manifest.pending", manifest_text);
+    std::set<fs::path> build_dependencies{options.asset, options.slangc, options.lock, options.executable};
+    for (const auto& path : inputs) if (path != stage / kGeneratedModule) build_dependencies.insert(path);
+    const auto& toolchain = manifest.at("provenance").at("toolchain");
+    for (const auto& file : toolchain.at("slang").at("files"))
+        build_dependencies.insert(options.slangc.parent_path().parent_path() / fs::u8path(file.at("path").get<std::string>()));
+    std::string depfile = make_escape(options.output / kManifest) + ':';
+    for (const auto& path : build_dependencies) depfile += " " + make_escape(path);
+    depfile += '\n';
+    // Only the final manifest makes a complete immutable generation visible.
+    write_file(options.depfile, depfile);
+    if (parameters) publish_file(stage / "parameters.hpp.pending", options.output / "parameters.hpp");
+    publish_file(stage / "manifest.pending", options.output / kManifest);
+    std::cout << "gcanvas-shaderc: " << manifest.at("name").get<std::string>() << " " << build_key
+              << " (SPIR-V 1.3, GLSL 410, ESSL 300)\n";
+}
+
 void build(const Options& options)
 {
     const auto asset = load_asset(options);
@@ -542,15 +606,6 @@ void build(const Options& options)
     std::map<std::string, std::string> artifacts = {{"fragment.spv", spirv},
         {"fragment.glsl410", compiled.glsl410.source}, {"fragment.essl300", compiled.essl300.source},
         {"slang-reflection.json", reflection.dump(2) + "\n"}, {"parameters.hpp", native_header}, {kGeneratedModule, module}};
-    const auto generation_relative = fs::path("generations") / build_key;
-    const auto generation = options.output / generation_relative;
-    Json payloads = Json::object();
-    for (const auto& artifact : artifacts)
-    {
-        payloads[artifact.first] = {{"path", (generation_relative / artifact.first).generic_u8string()},
-                                   {"sha256", sha256(artifact.second)}, {"bytes", artifact.second.size()}};
-        write_file(stage / artifact.first, artifact.second);
-    }
     std::uint64_t semantic = 0;
     check(model::schema_fingerprint(asset.schema, semantic), "semantic fingerprint");
     Json manifest = {{"asset_abi", model::kAssetAbi}, {"profile", model::kPortableFragmentProfile},
@@ -558,44 +613,83 @@ void build(const Options& options)
         {"semantic_fingerprint", fingerprint(semantic)}, {"build_key", build_key}, {"provenance", provenance},
         {"requirements", {{"vulkan", "1.1"}, {"spirv", "1.3"}, {"opengl", "4.1"}, {"opengles", "3.0"}}},
         {"interface", {{"uv_location", 0}, {"color_location", 0}, {"gl_uv", "gcanvasUV"}, {"gl_color", "gcanvasColor"}}},
-        {"artifacts", payloads}, {"targets", {plan_json(asset.schema, compiled.vulkan.plan),
+        {"targets", {plan_json(asset.schema, compiled.vulkan.plan),
             plan_json(asset.schema, compiled.glsl410.plan), plan_json(asset.schema, compiled.essl300.plan)}}};
-    const auto manifest_text = manifest.dump(2) + "\n";
-    model::AssetModel parsed;
-    check(model::parse_manifest_json(manifest_text, parsed), "generated manifest");
     fs::remove(stage / "slang.d");
-    fs::create_directories(generation.parent_path());
-    if (fs::exists(generation))
+    publish_asset(options, stage, artifacts, std::move(manifest), inputs, true);
+}
+
+std::vector<std::string> renderer_options(bool storage)
+{
+    return {"-entry", "vertexMain", "-stage", "vertex", "-target", "spirv", "-profile", "sm_5_0",
+            "-capability", "spirv_1_3", "-emit-spirv-directly", "-matrix-layout-row-major",
+            "-O2", "-g0", "-line-directive-mode", "none", "-restrictive-capability-check",
+            "-warnings-as-errors", "all", storage ? "-DGCANVAS_RENDERER_VULKAN=1" : "-DGCANVAS_RENDERER_VULKAN=0"};
+}
+
+void build_renderer_vertex(const Options& options)
+{
+    require(options.asset.extension() == ".slang", "renderer vertex source must be a .slang file");
+    const auto toolchain = validate_toolchain(options);
+    fs::create_directories(options.output);
+    StagingDirectory temporary(options.output);
+    const auto stage = fs::canonical(temporary.path);
+    std::map<std::string, std::string> artifacts;
+    std::set<fs::path> inputs;
+    for (const bool storage : {true, false})
     {
-        for (const auto& artifact : artifacts)
-            require(read_file(generation / artifact.first) == artifact.second,
-                    "existing build key has different artifact bytes: " + artifact.first);
+        const std::string base = storage ? "vertex.vulkan" : "vertex.uniform";
+        auto arguments = renderer_options(storage);
+        const std::vector<std::string> paths = {"-I", options.asset.parent_path().u8string(),
+            "-o", base + ".spv", "-reflection-json", base + ".reflection.json",
+            "-depfile", base + ".d", options.asset.u8string()};
+        arguments.insert(arguments.end(), paths.begin(), paths.end());
+        invoke_slang(options, stage, arguments);
+        const auto dependencies_found = dependencies(read_file(stage / (base + ".d")), stage);
+        inputs.insert(dependencies_found.begin(), dependencies_found.end());
+        artifacts[base + ".spv"] = read_file(stage / (base + ".spv"));
+        const auto reflection = parse_json(read_file(stage / (base + ".reflection.json")), "renderer reflection");
+        const auto& entries = reflection.at("entryPoints");
+        require(reflection.at("version") == "1.1" && entries.size() == 1U &&
+                    entries.front().at("name") == "vertexMain" && entries.front().at("stage") == "vertex",
+                "renderer Slang reflection has an invalid entry point");
+        artifacts[base + ".reflection.json"] = reflection.dump(2) + "\n";
+        fs::remove(stage / (base + ".d"));
     }
-    else fs::rename(stage, generation);
-    fs::create_directory(stage);
-    const std::string forward = "#pragma once\n#include \"" + (generation_relative / "parameters.hpp").generic_u8string() + "\"\n";
-    write_file(stage / "parameters.hpp.pending", forward);
-    write_file(stage / "manifest.pending", manifest_text);
-    std::set<fs::path> build_dependencies{options.asset, options.slangc, options.lock, options.executable};
-    for (const auto& path : inputs) if (path != stage / kGeneratedModule) build_dependencies.insert(path);
-    for (const auto& file : toolchain.at("slang").at("files"))
-        build_dependencies.insert(options.slangc.parent_path().parent_path() / fs::u8path(file.at("path").get<std::string>()));
-    std::string depfile = make_escape(options.output / kManifest) + ':';
-    for (const auto& path : build_dependencies) depfile += " " + make_escape(path);
-    depfile += '\n';
-    fs::create_directories(options.depfile.parent_path());
-    // A failed build does not publish a new manifest. Immutable old generations
-    // remain valid even if publication of the build-only forwarding header fails.
-    write_file(options.depfile, depfile);
-    publish_file(stage / "parameters.hpp.pending", options.output / "parameters.hpp");
-    publish_file(stage / "manifest.pending", options.output / kManifest);
-    std::cout << "gcanvas-shaderc: " << asset.input.at("name").get<std::string>() << " " << build_key
-              << " (SPIR-V 1.3, GLSL 410, ESSL 300)\n";
+    require(inputs.count(options.asset) == 1U, "renderer depfile omitted the source");
+    Json sources = Json::array();
+    for (const auto& input : inputs)
+    {
+        require(inside(input, options.asset.parent_path()) && !inside(input, options.output) &&
+                    input.extension() == ".slang", "renderer imports must stay inside the source directory");
+        sources.push_back({{"path", "source/" + input.lexically_relative(options.asset.parent_path()).generic_u8string()},
+                           {"sha256", sha256(read_file(input))}});
+    }
+    const auto compiled = gcanvas::shaderc::compile_renderer_vertex(
+        spirv_words(artifacts.at("vertex.vulkan.spv")), spirv_words(artifacts.at("vertex.uniform.spv")));
+    artifacts["vertex.glsl410"] = compiled.glsl410;
+    artifacts["vertex.essl300"] = compiled.essl300;
+    const Json provenance = {{"schema", 1}, {"toolchain", toolchain}, {"sources", sources},
+        {"slang_options", {{"vulkan", renderer_options(true)}, {"uniform", renderer_options(false)}}},
+        {"validation", "SPV_ENV_VULKAN_1_1"}, {"spirv_cross_options", {{"glsl_version", 410},
+            {"essl_version", 300}, {"enable_420pack_extension", false}}}};
+    Json manifest = {{"asset_abi", 1}, {"profile", "renderer-image-vertex-v1"},
+        {"name", "gcanvas.image.vertex"}, {"build_key", sha256(provenance.dump())}, {"provenance", provenance},
+        {"interface", {{"uv_location", 0}, {"gl_uv", "gcanvasUV"}, {"record_bytes", 128},
+            {"vulkan_set", 0}, {"vulkan_binding", 0}, {"gl_block", "gcanvasRenderer"}, {"gl_binding", 1},
+            {"vertex_index", "raw"}, {"instance_index", "raw"}}}};
+    publish_asset(options, stage, artifacts, std::move(manifest), {inputs.begin(), inputs.end()}, false);
 }
 } // namespace
 
 int main(int argc, char** argv)
 {
-    try { build(parse_options(argc, argv)); return 0; }
+    try
+    {
+        const auto options = parse_options(argc, argv);
+        if (options.renderer_vertex) build_renderer_vertex(options);
+        else build(options);
+        return 0;
+    }
     catch (const std::exception& error) { std::cerr << "gcanvas-shaderc: " << error.what() << '\n'; return 1; }
 }

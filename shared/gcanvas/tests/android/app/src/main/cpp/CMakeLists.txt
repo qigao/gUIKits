@@ -19,12 +19,22 @@ set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_HVF ON CACHE BOOL "" FORCE)
 set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
 
-FetchContent_Declare(
-  freetype
-  GIT_REPOSITORY https://github.com/freetype/freetype.git
-  GIT_TAG VER-2-14-3
-  GIT_SHALLOW TRUE)
+if(NOT EXISTS "$ENV{GCANVAS_FREETYPE_SOURCE_DIR}/CMakeLists.txt")
+  message(FATAL_ERROR "Restore the pinned FreeType source through the Android runtime workflow's curl step")
+endif()
+FetchContent_Declare(freetype SOURCE_DIR "$ENV{GCANVAS_FREETYPE_SOURCE_DIR}")
 FetchContent_MakeAvailable(freetype)
+
+# Published Android SDKs are architecture-specific. The JSON/SHA packages are
+# header-only canonical vcpkg exports; no native host library enters this APK.
+find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}"
+  NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+find_package(nlohmann_json CONFIG REQUIRED PATHS "$ENV{GCANVAS_SHADER_HEADER_ROOT}"
+  NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
+set(PICOSHA2_INCLUDE_DIR "$ENV{GCANVAS_SHADER_HEADER_ROOT}/include" CACHE PATH "" FORCE)
+if(NOT EXISTS "${PICOSHA2_INCLUDE_DIR}/picosha2.h")
+  message(FATAL_ERROR "Restore the pinned shader runtime header packages before configuring the APK")
+endif()
 
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 set(STB_INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/stb" CACHE PATH "" FORCE)
@@ -38,6 +48,9 @@ set(GCANVAS_BUILD_WINDOW OFF CACHE BOOL "" FORCE)
 set(GCANVAS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GCANVAS_BUILD_GPU_TESTS OFF CACHE BOOL "" FORCE)
 set(GCANVAS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(GCANVAS_BUILD_SHADER_MODEL ON CACHE BOOL "" FORCE)
+set(GCANVAS_BUILD_SHADER_RUNTIME ON CACHE BOOL "" FORCE)
+set(GCANVAS_BUILD_SHADER_COMPILER OFF CACHE BOOL "" FORCE)
 
 get_filename_component(
   GCANVAS_SOURCE_DIR

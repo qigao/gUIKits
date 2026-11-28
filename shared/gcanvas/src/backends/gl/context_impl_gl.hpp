@@ -13,6 +13,9 @@
 #include "gcanvas/vec2.hpp"
 #include "gcanvas/color.hpp"
 #include "image_impl_gl.hpp"
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include "../../shader_runtime.hpp"
+#endif
 
 //#define UNIFORM_BUFFER_ARRAY_MAX_COUNT 65536*2
 //#define UNIFORM_RECT_BUFFER_ARRAY_MAX_SIZE UNIFORM_BUFFER_ARRAY_MAX_COUNT * sizeof(uniform_rect)
@@ -66,7 +69,10 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             SCISSOR,
             CONVEX_MASK,
             SCISSOR_CLEAR,
-            TEXTURE_INCREMENT
+            TEXTURE_INCREMENT,
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+            MATERIAL_IMAGE,
+#endif
         };
         struct draw_call_chain
         {
@@ -160,6 +166,37 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
         GLuint storageBuffer{};
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        struct image_program
+        {
+            const Shader* shader;
+            GLuint program;
+        };
+        struct shader_program_binding
+        {
+            const Shader* shader;
+            std::size_t program_index;
+        };
+        struct image_material_draw
+        {
+            ImageImplGl* image;
+            std::size_t program_index;
+            std::size_t parameter_offset;
+            std::size_t parameter_size;
+        };
+
+        std::unique_ptr<shader::RuntimeResources> shader_resources;
+        std::vector<image_program> image_programs;
+        std::vector<shader_program_binding> shader_program_bindings;
+        std::vector<image_material_draw> image_material_draws;
+        std::vector<std::uint8_t> image_parameter_bytes;
+        Material* default_image_material = nullptr;
+        GLuint image_renderer_buffer = 0;
+        GLuint image_material_buffer = 0;
+        std::uint64_t material_programs_created = 0;
+        std::uint64_t material_cache_hits = 0;
+#endif
+
         explicit ContextImplGl(const detail::GlCreateInfo& create_info);
         ~ContextImplGl() override;
 
@@ -191,6 +228,16 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         void draw_image(float x, float y, float width, float height, Image& image, float src_x,
                         float src_y, float src_width, float src_height,
                         bool tint = false) override;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        Shader& create_shader(const ShaderAsset& asset) override;
+        Material& create_material(Shader& shader) override;
+        ShaderRuntimeStats shader_runtime_stats() const override;
+        void draw_image(float x, float y, float width, float height, Image& image,
+                        Material& material, const Transform& transform = {}) override;
+        void draw_image(float x, float y, float width, float height, Image& image,
+                        Material& material, float src_x, float src_y, float src_width,
+                        float src_height, const Transform& transform = {}) override;
+#endif
         void draw_rounded_image(float x, float y, float width, float height, Image& image,
                                 float border_radius, bool tint = false) override;
         void draw_rounded_image(float x, float y, float width, float height, Image& image,
@@ -240,6 +287,15 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         void queue_color_call();
         void clear_draw_queue() noexcept;
     protected:
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        void initialize_image_materials();
+        void realize_image_shader(const Shader& shader);
+        void queue_default_image(float x, float y, float width, float height, Image& image,
+                                 float src_x, float src_y, float src_width, float src_height,
+                                 const Transform& transform, bool tint);
+        void draw_image_material(const draw_call_chain& command);
+#endif
+        int ensure_legacy_sampler(ImageImplGl& image);
         void register_image(Image* image) override;
         void register_font(Font* font) override;
         void update_image(Image* image) override;

@@ -15,11 +15,14 @@ The current `0.8` boundary contains:
 - `gCanvas::gCanvas`: a convenience aggregate of the enabled targets.
 - `gCanvas::ShaderModel`: optional CMeta parameter schemas and target packing plans,
   built with `GCANVAS_BUILD_SHADER_MODEL=ON`.
+- `gCanvas::ShaderRuntime`: optional Context-owned image Shader/Material resources,
+  built with `GCANVAS_BUILD_SHADER_RUNTIME=ON` together with ShaderModel.
 
 The optional [Slang asset compiler](../../tools/gcanvas-shaderc/README.md) generates a
-versioned color-matrix material for Vulkan, OpenGL 4.1, and OpenGL ES 3. Its separate host
-tool and model tests establish the offline asset contract. Integrating these assets into
-the public renderer/material path is tracked in #82–#87 and #414.
+versioned image materials for Vulkan, OpenGL 4.1, and OpenGL ES 3. The opt-in
+[image material runtime](SHADER_RUNTIME.md) uses these assets for both ordinary rectangular
+images and custom image effects, with Context ownership and parameter snapshots. Broader
+builtin migration, Toad/FlexUI integration and effect composition remain in #82–#87 and #414.
 
 The UI, audio, video, ThorVG, and experimental Metal branches from upstream were removed from the
 vendored fork. NanoGUI remains an integration helper; it is not a gCanvas backend.

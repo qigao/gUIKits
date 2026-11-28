@@ -16,6 +16,9 @@
 
 const cmeta_data_desc* shader_schema_from_other_tu();
 const cmeta_data_desc* shader_matrix_from_other_tu();
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+void check_shader_runtime();
+#endif
 
 namespace
 {
@@ -472,6 +475,9 @@ int main()
         check_atomic_failures();
         check_fingerprints();
         check_generated_asset();
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        check_shader_runtime();
+#endif
         std::cout << "ShaderModel packing and generated asset contracts passed\n";
         return 0;
     }

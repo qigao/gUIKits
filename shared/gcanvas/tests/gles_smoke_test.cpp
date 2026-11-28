@@ -1,4 +1,5 @@
 #include "gcanvas/backends/opengles.hpp"
+#include "material_pixel_cases.hpp"
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -148,6 +149,11 @@ int main()
         gcanvas::opengles::CreateInfo create_info{};
         create_info.metrics.width = width;
         create_info.metrics.height = height;
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        create_info.resource_limits.max_shaders = 5;
+        create_info.resource_limits.max_materials = 6;
+        create_info.resource_limits.max_material_draws = 32;
+#endif
         create_info.host = {
             &host,
             make_current,
@@ -177,6 +183,17 @@ int main()
             throw std::runtime_error("OpenGLES pixel readback mismatch");
 
         canvas->present_frame();
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        gcanvas::test::MaterialPixelCases material_cases(*canvas);
+        material_cases.run();
+        {
+            auto foreign = gcanvas::opengles::create_context(create_info);
+            material_cases.verify_foreign_context(*foreign);
+        }
+        material_cases.verify_after_resize();
+        material_cases.verify_limits(create_info.resource_limits);
+        std::cout << "GLES material pixel, ownership, cache and resource limits PASS\n";
+#endif
         canvas.reset();
     }
     catch (const std::exception& error)

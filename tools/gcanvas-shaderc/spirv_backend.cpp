@@ -94,7 +94,7 @@ void validate_spirv(const std::vector<std::uint32_t>& words)
 {
     require(words.size() >= 5U && words.size() <= kMaxSpirvWords,
             "SPIR-V module is empty, truncated, or exceeds the 4 MiB profile limit");
-    require(words[1] == kSpirv13, "portable-fragment-v1 requires SPIR-V version 1.3");
+    require(words[1] == kSpirv13, "shader asset profiles require SPIR-V version 1.3");
 
     spvtools::SpirvTools validator(SPV_ENV_VULKAN_1_1);
     std::string diagnostics;
@@ -434,6 +434,93 @@ CompiledTarget compile_target(const std::vector<std::uint32_t>& words,
     }
 }
 
+Resource inspect_renderer_vertex(CompilerGLSL& compiler, bool storage)
+{
+    const auto entries = compiler.get_entry_points_and_stages();
+    require(entries.size() == 1U && entries.front().name == kEntry &&
+                entries.front().execution_model == spv::ExecutionModelVertex,
+            "renderer-image-vertex-v1 requires one vertex entry named main");
+    compiler.set_entry_point(kEntry, spv::ExecutionModelVertex);
+    require(compiler.get_specialization_constants().empty() &&
+                compiler.get_declared_extensions().empty(),
+            "renderer vertex extensions/specializations are unsupported");
+    for (const auto capability : compiler.get_declared_capabilities())
+        require(capability == spv::CapabilityShader,
+                "renderer vertex requires raw SV_VulkanVertexID/SV_VulkanInstanceID without extra capabilities");
+    compiler.get_execution_mode_bitset().for_each_bit([](std::uint32_t) {
+        throw std::runtime_error("renderer vertex execution modes are unsupported");
+    });
+    const auto resources = compiler.get_shader_resources();
+    require(resources.uniform_buffers.size() == (storage ? 0U : 1U) &&
+                resources.storage_buffers.size() == (storage ? 1U : 0U) &&
+                resources.stage_inputs.empty() && resources.stage_outputs.size() == 1U &&
+                resources.separate_images.empty() && resources.separate_samplers.empty() &&
+                resources.subpass_inputs.empty() && resources.storage_images.empty() &&
+                resources.sampled_images.empty() && resources.atomic_counters.empty() &&
+                resources.acceleration_structures.empty() && resources.gl_plain_uniforms.empty() &&
+                resources.push_constant_buffers.empty() && resources.shader_record_buffers.empty(),
+            "renderer vertex has an unsupported resource interface");
+    require_interface(compiler, resources.stage_outputs.front(), 2U, "renderer UV output");
+    require(resources.builtin_inputs.size() == (storage ? 2U : 1U) &&
+                resources.builtin_outputs.size() == 1U &&
+                resources.builtin_outputs.front().builtin == spv::BuiltInPosition,
+            "renderer vertex has unexpected builtins");
+    bool vertex = false, instance = false;
+    for (const auto& input : resources.builtin_inputs)
+    {
+        if (input.builtin == spv::BuiltInVertexIndex) vertex = true;
+        else if (input.builtin == spv::BuiltInInstanceIndex && storage) instance = true;
+        else throw std::runtime_error("renderer vertex must use raw vertex/instance indexes");
+    }
+    require(vertex && instance == storage, "renderer vertex raw index interface is incomplete");
+    const auto block = storage ? resources.storage_buffers.front() : resources.uniform_buffers.front();
+    require_binding(compiler, block, storage ? "rendererRecords" : "rendererRecord", 0U, 0U);
+    const auto& block_type = compiler.get_type(block.base_type_id);
+    const SPIRType* record = &block_type;
+    if (storage)
+    {
+        require(block_type.member_types.size() == 1U &&
+                    compiler.type_struct_member_offset(block_type, 0U) == 0U &&
+                    compiler.type_struct_member_array_stride(block_type, 0U) == 128U,
+                "renderer storage must be one tightly packed 128-byte record array");
+        record = &compiler.get_type(block_type.member_types.front());
+        require(record->array.size() == 1U && record->array.front() == 0U,
+                "renderer storage must use a runtime record array");
+    }
+    constexpr std::array<const char*, 8> names = {
+        "color", "vertices0", "vertices1", "radii", "draw", "uvs", "stroke", "effects"};
+    require(record->basetype == SPIRType::Struct && record->member_types.size() == names.size() &&
+                compiler.get_declared_struct_size(*record) == 128U,
+            "renderer record must contain exactly eight float4 slots");
+    for (std::uint32_t i = 0; i < names.size(); ++i)
+        require(compiler.get_member_name(record->self, i) == names[i] &&
+                    float_shape(compiler.get_type(record->member_types[i]), 4U) &&
+                    compiler.type_struct_member_offset(*record, i) == i * 16U,
+                "renderer record field layout differs from uniform_rect");
+    return block;
+}
+
+std::string emit_renderer_glsl(const std::vector<std::uint32_t>& words, bool es)
+{
+    CompilerGLSL compiler(words);
+    const auto block = inspect_renderer_vertex(compiler, false);
+    auto options = compiler.get_common_options();
+    options.version = es ? 300U : 410U;
+    options.es = es;
+    options.enable_420pack_extension = false;
+    options.emit_line_directives = false;
+    compiler.set_common_options(options);
+    compiler.set_name(block.base_type_id, "gcanvasRenderer");
+    compiler.set_name(compiler.get_shader_resources().stage_outputs.front().id, kInputName);
+    compiler.unset_decoration(block.id, spv::DecorationDescriptorSet);
+    compiler.unset_decoration(block.id, spv::DecorationBinding);
+    const auto result = compiler.compile();
+    require(compiler.get_required_extensions().empty() &&
+                compiler.get_remapped_declared_block_name(block.id) == "gcanvasRenderer",
+            "renderer GLSL changed its block name or requires an unsupported extension");
+    return result;
+}
+
 } // namespace
 
 CompiledModule compile_spirv(const std::vector<std::uint32_t>& words,
@@ -449,6 +536,16 @@ CompiledModule compile_spirv(const std::vector<std::uint32_t>& words,
     result.glsl410 = compile_target(words, schema, image_id, sampler_id, shader::Target::OpenGL410);
     result.essl300 = compile_target(words, schema, image_id, sampler_id, shader::Target::OpenGLES300);
     return result;
+}
+
+RendererVertex compile_renderer_vertex(const std::vector<std::uint32_t>& vulkan,
+                                       const std::vector<std::uint32_t>& uniform)
+{
+    validate_spirv(vulkan);
+    validate_spirv(uniform);
+    CompilerGLSL compiler(vulkan);
+    inspect_renderer_vertex(compiler, true);
+    return {emit_renderer_glsl(uniform, false), emit_renderer_glsl(uniform, true)};
 }
 
 } // namespace gcanvas::shaderc

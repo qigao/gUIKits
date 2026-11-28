@@ -1,6 +1,7 @@
 #include "gcanvas/window.hpp"
 #include "native_window_callbacks.hpp"
 #include "window_impl.hpp"
+#include "material_pixel_cases.hpp"
 
 #include <algorithm>
 #include <array>
@@ -593,6 +594,10 @@ int main(int argc, char** argv)
             std::cerr << backend << " did not recover from idle frame calls\n";
             return 10;
         }
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        gcanvas::test::MaterialPixelCases material_cases(canvas);
+        material_cases.run();
+#endif
 
         bool rejected_negative_framebuffer = false;
         try
@@ -695,6 +700,9 @@ int main(int argc, char** argv)
             std::cerr << backend << " resized pixel readback mismatch\n";
             return 4;
         }
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        material_cases.verify_after_resize();
+#endif
 
         if (!verify_path_features(canvas, backend, actual_width, actual_height))
         {
@@ -782,6 +790,16 @@ int main(int argc, char** argv)
             std::cerr << backend << " updated image pixel mismatch\n";
             return 9;
         }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+        {
+            auto foreign_window = gcanvas::Window::create(config);
+            material_cases.verify_foreign_context(foreign_window->create_context());
+        }
+        material_cases.verify_after_resize();
+        material_cases.verify_limits(gcanvas::ResourceLimits{});
+        std::cout << backend << " material pixel, ownership, cache and resource limits PASS\n";
+#endif
 
         if (backend == "vulkan")
         {

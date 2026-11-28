@@ -553,7 +553,7 @@ namespace gcanvas
                 {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},    // vertices
                 {morphology_x.get_x(), morphology_x.get_y(),
                  morphology_y.get_x(), morphology_y.get_y()}, // morphology basis
-                (float)img->_sampler_index,                   // sampler_index
+                (float)impl->legacy_sampler_index(*img),                   // sampler_index
                 alpha_mask ? 3.0f : (ch.has_color ? 2.0f : 1.0f), // source or alpha mask
                 vec2(width, height),                          // resolution
                 {uv_minimum, uv_maximum},                     // uvs
@@ -576,6 +576,11 @@ namespace gcanvas
     void ContextImplVulkan::draw_image(float x, float y, float width, float height, Image& image,
                                        const Transform& transform, bool tint)
     {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        enqueue_default_image(x, y, width, height, image, tint, 0.0f, 0.0f,
+                               static_cast<float>(image.get_width()),
+                               static_cast<float>(image.get_height()), transform);
+#else
         ContextImplVulkan* impl = getImpl(this);
         validate_resource(image);
         const ImageQuad quad = make_image_quad(x, y, width, height, transform);
@@ -587,7 +592,7 @@ namespace gcanvas
             _fill_color,
             {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},
             {0, 0, 0, 0},
-            static_cast<float>(img->_sampler_index),
+            static_cast<float>(impl->legacy_sampler_index(*img)),
             static_cast<float>(tint),
             quad.resolution,
             {vec2(0), vec2(1)},
@@ -595,6 +600,7 @@ namespace gcanvas
             0,
             {0, 0, 0},
         });
+#endif
     }
 
     void ContextImplVulkan::draw_image_alpha_mask(float x, float y, float width, float height,
@@ -627,7 +633,7 @@ namespace gcanvas
             {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},
             {morphology_x.get_x(), morphology_x.get_y(),
              morphology_y.get_x(), morphology_y.get_y()},
-            static_cast<float>(img->_sampler_index),
+            static_cast<float>(impl->legacy_sampler_index(*img)),
             3.0f,
             quad.resolution,
             {uv_minimum, uv_maximum},
@@ -672,7 +678,7 @@ namespace gcanvas
             {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},
             {morphology_x.get_x(), morphology_x.get_y(),
              morphology_y.get_x(), morphology_y.get_y()},
-            static_cast<float>(img->_sampler_index),
+            static_cast<float>(impl->legacy_sampler_index(*img)),
             3.0f,
             quad.resolution,
             {uv_minimum, uv_maximum},
@@ -709,6 +715,14 @@ namespace gcanvas
                                      float radius_sw, float src_x, float src_y, float src_width,
                                      float src_height, bool tint)
     {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (radius_nw == 0.0f && radius_ne == 0.0f && radius_se == 0.0f && radius_sw == 0.0f)
+        {
+            enqueue_default_image(x, y, width, height, image, tint, src_x, src_y,
+                                   src_width, src_height, Transform{});
+            return;
+        }
+#endif
         ContextImplVulkan* impl = getImpl(this);
         validate_resource(image);
         auto* img = static_cast<ImageImplVulkan*>(&image);
@@ -741,7 +755,7 @@ namespace gcanvas
              vec2(xf, yf + heightf) * 2.0f - vec2(1),                               //
              vec2(xf + widthf, yf + heightf) * 2.0f - vec2(1)},                     // vertices
             {nef, sef, nwf, swf},                                                   // border_radius
-            (float)img->_sampler_index,                                             // sampler_index
+            (float)impl->legacy_sampler_index(*img),                                             // sampler_index
             (float)tint,                                                            // use_tint
             vec2(width, height),                                                    // resolution
             {vec2(originx, originy), vec2(cropx, cropy)},                           // uvs
@@ -1238,6 +1252,12 @@ namespace gcanvas
     {
         ContextImplVulkan* impl = getImpl(this);
         ImageImplVulkan* img = (ImageImplVulkan*)image;
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        // Image materials bind the image directly. Reserve a legacy array slot
+        // only if a rounded/text/path operation actually needs that array.
+        if (!img->_uploaded)
+            img->upload(impl->commandPool, impl->queue);
+#else
         if (!img->_uploaded)
         {
             if (impl->images.size() >= static_cast<std::size_t>(impl->texture_array_size))
@@ -1252,6 +1272,25 @@ namespace gcanvas
                 impl->update_image_descriptor(*img);
             }
         }
+#endif
+    }
+
+    int ContextImplVulkan::legacy_sampler_index(ImageImplVulkan& image)
+    {
+        if (image._sampler_index >= 0)
+            return image._sampler_index;
+        if (!image._uploaded)
+            throw std::logic_error("Vulkan legacy texture must be uploaded");
+        if (images.size() >= static_cast<std::size_t>(texture_array_size))
+            throw std::length_error("Vulkan legacy texture sampler limit reached");
+        images.reserve(images.size() + 1U);
+        // The existing array has no update-after-bind flags. Its descriptor
+        // sets must be idle before adding even a previously unused array slot.
+        vku::err_check(vkQueueWaitIdle(queue));
+        image._sampler_index = static_cast<int>(images.size());
+        images.push_back(&image);
+        update_image_descriptor(image);
+        return image._sampler_index;
     }
 
     void ContextImplVulkan::register_font(Font* font)
@@ -1320,6 +1359,9 @@ namespace gcanvas
         impl->create_storage_buffer();
         impl->create_descriptor_pool();
         impl->create_descriptor_set();
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        impl->initialize_material_runtime();
+#endif
     }
 
     void ContextImplVulkan::draw_tessellated_path(const Path& path, const Paint& paint,
@@ -1350,19 +1392,19 @@ namespace gcanvas
 
         int sampler_index = -1;
         if (geometry.paint_image != nullptr)
-            sampler_index = static_cast<ImageImplVulkan&>(*geometry.paint_image)._sampler_index;
+            sampler_index = impl->legacy_sampler_index(static_cast<ImageImplVulkan&>(*geometry.paint_image));
         else if (geometry.raster_paint.type() != Paint::Type::None)
         {
             Image& texture = acquire_cached_path_paint_texture(
                 geometry.raster_paint,
                 vec2(geometry.raster_minimum.x, geometry.raster_minimum.y),
                 vec2(geometry.raster_maximum.x, geometry.raster_maximum.y));
-            sampler_index = static_cast<ImageImplVulkan&>(texture)._sampler_index;
+            sampler_index = impl->legacy_sampler_index(static_cast<ImageImplVulkan&>(texture));
         }
         else if (!geometry.paint_pixels.empty())
         {
             Image& texture = acquire_path_paint_texture(geometry.paint_pixels);
-            sampler_index = static_cast<ImageImplVulkan&>(texture)._sampler_index;
+            sampler_index = impl->legacy_sampler_index(static_cast<ImageImplVulkan&>(texture));
         }
         const auto first = static_cast<std::uint32_t>(impl->storage.size());
         for (const detail::MeshQuad& quad : geometry.mask_quads)
@@ -1419,19 +1461,19 @@ namespace gcanvas
 
         int sampler_index = -1;
         if (geometry.paint_image != nullptr)
-            sampler_index = static_cast<ImageImplVulkan&>(*geometry.paint_image)._sampler_index;
+            sampler_index = impl->legacy_sampler_index(static_cast<ImageImplVulkan&>(*geometry.paint_image));
         else if (geometry.raster_paint.type() != Paint::Type::None)
         {
             Image& texture = acquire_cached_path_paint_texture(
                 geometry.raster_paint,
                 vec2(geometry.raster_minimum.x, geometry.raster_minimum.y),
                 vec2(geometry.raster_maximum.x, geometry.raster_maximum.y));
-            sampler_index = static_cast<ImageImplVulkan&>(texture)._sampler_index;
+            sampler_index = impl->legacy_sampler_index(static_cast<ImageImplVulkan&>(texture));
         }
         else if (!geometry.paint_pixels.empty())
         {
             Image& texture = acquire_path_paint_texture(geometry.paint_pixels);
-            sampler_index = static_cast<ImageImplVulkan&>(texture)._sampler_index;
+            sampler_index = impl->legacy_sampler_index(static_cast<ImageImplVulkan&>(texture));
         }
 
         const bool solid = sampler_index < 0;
@@ -1675,6 +1717,13 @@ namespace gcanvas
         VkPhysicalDeviceProperties properties{};
         vkGetPhysicalDeviceProperties(VulkanSharedInfo::getInstance()->bestPhysicalDevice,
                                       &properties);
+
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (properties.apiVersion < VK_API_VERSION_1_1 ||
+            (external_target_ != nullptr && external_target_->api_version < VK_API_VERSION_1_1))
+            throw std::runtime_error(
+                "gCanvas shader runtime requires Vulkan 1.1 device and host API contracts");
+#endif
 
         if (uniform_rect_buffer_size > properties.limits.maxStorageBufferRange)
         {
@@ -2463,6 +2512,9 @@ namespace gcanvas
 
     void ContextImplVulkan::destroy_pipeline_resources() noexcept
     {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        destroy_image_pipelines();
+#endif
         const VkDevice device = VulkanSharedInfo::getInstance()->device;
         for (VkPipeline* pipeline_handle :
              {&pipeline, &clippedPipeline, &convexMaskPipeline, &evenOddMaskPipeline,
@@ -2635,11 +2687,16 @@ namespace gcanvas
                     continue;
                 if (path.instance_index > cursor)
                 {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+                    record_plain_range(command_buffer, descriptor_set, cursor, path.instance_index,
+                                         sequence.convex_mask_active);
+#else
                     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                       sequence.convex_mask_active ? clippedPipeline : pipeline);
                     vkCmdDrawIndexed(command_buffer,
                                      static_cast<std::uint32_t>(rect_indices.size()),
                                      path.instance_index - cursor, 0, 0, cursor);
+#endif
                 }
 
                 if (path.blur_sample_count > 0U)
@@ -2833,11 +2890,16 @@ namespace gcanvas
             }
             if (cursor < sequence_end)
             {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+                record_plain_range(command_buffer, descriptor_set, cursor, sequence_end,
+                                     sequence.convex_mask_active);
+#else
                 vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                   sequence.convex_mask_active ? clippedPipeline : pipeline);
                 vkCmdDrawIndexed(command_buffer,
                                  static_cast<std::uint32_t>(rect_indices.size()),
                                  sequence_end - cursor, 0, 0, cursor);
+#endif
             }
         }
     }
@@ -2937,6 +2999,10 @@ namespace gcanvas
 
     void ContextImplVulkan::clear_draw_queue()
     {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        material_image_draws_.clear();
+        material_parameters_.clear();
+#endif
         storage.clear();
         path_draws.clear();
         path_sample_offsets.clear();
@@ -3230,6 +3296,9 @@ namespace gcanvas
         if (external_target_ == nullptr)
             vkDeviceWaitIdle(device);
 
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        destroy_material_runtime();
+#endif
         release_owned_resources();
         dummy.reset();
 
@@ -3439,6 +3508,9 @@ namespace gcanvas
         if (frame.storage_mapped_data == nullptr)
             throw std::logic_error("Vulkan storage buffer is not mapped");
         std::memcpy(frame.storage_mapped_data, storage.data(), bufferSize);
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        update_material_storage(frame);
+#endif
     }
 
 } // namespace gcanvas

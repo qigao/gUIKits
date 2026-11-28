@@ -33,4 +33,15 @@ CompiledModule compile_spirv(const std::vector<std::uint32_t>& words,
                              std::string_view image_id,
                              std::string_view sampler_id);
 
+struct RendererVertex
+{
+    std::string glsl410;
+    std::string essl300;
+};
+
+// Renderer-only profile. The Vulkan variant indexes 128-byte records through
+// raw InstanceIndex; GL variants read the same record through one uniform block.
+RendererVertex compile_renderer_vertex(const std::vector<std::uint32_t>& vulkan,
+                                       const std::vector<std::uint32_t>& uniform);
+
 } // namespace gcanvas::shaderc
