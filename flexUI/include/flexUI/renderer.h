@@ -81,6 +81,12 @@ private:
   void scale(float sx, float sy) { flex_renderer_->scale(sx, sy); }
   
   void set_global_alpha(float alpha) { flex_renderer_->set_global_alpha(alpha); }
+  void validate_layer_plan(float width, float height, float pixel_ratio,
+                           std::size_t depth, std::size_t count) const {
+    flex_renderer_->validate_layer_plan(width, height, pixel_ratio, depth, count);
+  }
+  void begin_layer(float opacity) { flex_renderer_->begin_layer(opacity); }
+  void end_layer() { flex_renderer_->end_layer(); }
   void set_shadow(const flex::Shadow& shadow) { flex_renderer_->set_shadow(shadow); }
   void clear_shadow() { flex_renderer_->clear_shadow(); }
   void set_blur(const flex::BlurFilter& blur) { flex_renderer_->set_blur(blur); }

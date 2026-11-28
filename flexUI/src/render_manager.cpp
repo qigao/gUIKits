@@ -1823,14 +1823,28 @@ void RenderManager::render_frame(const RenderFrame& frame) {
   frame_signature.append(frame_start);
   frame_signature.append(frame_commands);
   frame_signature.append(frame_end);
+  frame_signature.validate_layers(*renderer_);
   frame_signature.validate_image_tints(caps);
+  const bool isolated = frame_signature.has_layers();
 
   const bool force_repaint = renderer_->requires_surface_recreation();
   if (force_repaint && !retained_cache_.empty()) {
     retained_cache_.clear(*renderer_);
   }
 
-  if (caps.retained_mode) {
+  if (isolated) {
+    // A layer frame is validated/replayed atomically as one command stream;
+    // never split it into independently admitted paint fragments.
+    if (!retained_cache_.empty()) retained_cache_.clear(*renderer_);
+    const auto replay_start = profile_enabled
+        ? std::chrono::high_resolution_clock::now()
+        : std::chrono::high_resolution_clock::time_point{};
+    frame_signature.replay(*renderer_);
+    if (profile_enabled) {
+      profile.replay_ms += elapsed_ms(replay_start);
+      profile.command_count += static_cast<int>(frame_signature.commands().size());
+    }
+  } else if (caps.retained_mode) {
     auto replay_start = profile_enabled
                             ? std::chrono::high_resolution_clock::now()
                             : std::chrono::high_resolution_clock::time_point{};

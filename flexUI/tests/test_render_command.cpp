@@ -101,6 +101,13 @@ public:
   }
 
   void end_frame() override { ++end_frame_calls; }
+  void validate_layer_plan(float, float, float, std::size_t depth,
+                           std::size_t count) const override {
+    if (!layer_capable) throw std::logic_error("no layer support");
+    if (depth > 2 || count > 3) throw std::length_error("layer budget");
+  }
+  void begin_layer(float opacity) override { layer_events.push_back(opacity); }
+  void end_layer() override { layer_events.push_back(-1.0f); }
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
   void set_retained_insertion_anchor(flex::PaintHandle before) override {
     insertion_anchors.push_back(before);
@@ -202,6 +209,7 @@ public:
     flex::RendererCapabilities caps;
     caps.retained_mode = retained_capable;
     caps.image_tint = tint_capable;
+    caps.isolated_layers = layer_capable;
     return caps;
   }
 
@@ -264,6 +272,8 @@ public:
 
   bool retained_capable = false;
   bool tint_capable = false;
+  bool layer_capable = false;
+  std::vector<float> layer_events;
   std::vector<flex::Color> image_tints;
   int begin_frame_calls = 0;
   int clear_calls = 0;
@@ -322,6 +332,84 @@ void require_color(const flex::Color& color, float r, float g, float b,
 } // namespace
 
 spec("RenderCommandList replays backend-neutral commands") {
+  it("preflights isolated layers and preserves explicit nested command order") {
+    RecordingRenderer backend;
+    backend.layer_capable = true;
+    backend.tint_capable = true;
+    Renderer renderer(&backend);
+    const auto caps = renderer.capabilities();
+
+    const auto make_frame = [&](float opacity) {
+      RenderCommandList frame(caps);
+      frame.begin_frame({100, 80, 1});
+      frame.clear({0, 0, 0, 1});
+      frame.save();
+      frame.begin_layer(opacity);
+      frame.begin_layer(0.25f);
+      frame.draw_rect(2, 2, 10, 10, 0, Paint::solid(Color{1, 0, 0, 1}),
+                      Paint::none(), 0);
+      frame.end_layer();
+      frame.end_layer();
+      frame.restore();
+      frame.end_frame();
+      return frame;
+    };
+    auto frame = make_frame(0.5f);
+    check_true(frame.has_layers());
+    check_true(frame.signature() != make_frame(0.75f).signature());
+    frame.replay(renderer);
+    check_equal(backend.layer_events.size(), std::size_t(4));
+    check_equal(backend.layer_events[0], 0.5f);
+    check_equal(backend.layer_events[1], 0.25f);
+    check_equal(backend.layer_events[2], -1.0f);
+    check_equal(backend.layer_events[3], -1.0f);
+
+    RecordingRenderer denied;
+    Renderer unsupported(&denied);
+    check_throws_as(frame.replay(unsupported), std::logic_error);
+    check_equal(denied.begin_frame_calls, 0);
+    RenderCommandCache cache;
+    check_throws_as(frame.replay_retained(renderer, cache), std::logic_error);
+    check_true(cache.empty());
+    const int before = backend.begin_frame_calls;
+
+    RenderCommandList fragment(caps);
+    fragment.begin_layer(0.5f);
+    fragment.end_layer();
+    check_throws_as(fragment.replay(renderer), std::logic_error);
+
+    RenderCommandList bad(caps);
+    bad.begin_frame({100, 80, 1});
+    bad.begin_layer(0.5f);
+    bad.restore();
+    bad.end_layer();
+    bad.end_frame();
+    check_throws_as(bad.replay(renderer), std::logic_error);
+
+    RenderCommandList deep(caps);
+    deep.begin_frame({100, 80, 1});
+    for (int i = 0; i < 3; ++i) deep.begin_layer(0.5f);
+    for (int i = 0; i < 3; ++i) deep.end_layer();
+    deep.end_frame();
+    check_throws_as(deep.replay(renderer), std::length_error);
+
+    RenderCommandList invalid(caps);
+    invalid.begin_frame({100, 80, 1});
+    invalid.append(std::vector<RenderCommand>{
+        BeginLayerCommand{std::numeric_limits<float>::quiet_NaN()}, EndLayerCommand{}});
+    invalid.end_frame();
+    check_throws_as(invalid.replay(renderer), std::invalid_argument);
+
+    RenderCommandList clear_inside(caps);
+    clear_inside.begin_frame({100, 80, 1});
+    clear_inside.begin_layer(1);
+    clear_inside.clear({0, 0, 0, 1});
+    clear_inside.end_layer();
+    clear_inside.end_frame();
+    check_throws_as(clear_inside.replay(renderer), std::logic_error);
+    check_equal(backend.begin_frame_calls, before);
+  }
+
   it("mounts a compiled XML native effect and reevaluates real Box hover") {
     RecordingRenderer backend;
     backend.tint_capable = true;

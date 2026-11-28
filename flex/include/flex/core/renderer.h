@@ -8,6 +8,7 @@
 #pragma once
 
 #include "flex/core/types.h"
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -29,6 +30,7 @@ struct RendererCapabilities {
     bool shadow = false;
     bool blur = false;
     bool image_tint = false; // immediate single-pass raster multiplier
+    bool isolated_layers = false; // explicit immediate group composition
 };
 
 inline bool valid_image_tint(const Color& multiplier) noexcept {
@@ -75,6 +77,19 @@ public:
 
     // Global opacity
     virtual void set_global_alpha(float alpha) = 0;
+
+    // Explicit group opacity is distinct from per-draw global alpha.
+    // Preflight is read-only and checks the admitted full-frame recording
+    // profile/budgets; actual resource preparation can still fail.
+    virtual void validate_layer_plan(float, float, float, std::size_t, std::size_t) const {
+        throw std::logic_error("renderer does not support isolated layers");
+    }
+    virtual void begin_layer(float) {
+        throw std::logic_error("renderer does not support isolated layers");
+    }
+    virtual void end_layer() {
+        throw std::logic_error("renderer does not support isolated layers");
+    }
 
     // Effects
     virtual void set_shadow(const Shadow& shadow) = 0;

@@ -464,6 +464,70 @@ void RenderCommandList::set_global_alpha(float alpha) {
   add(SetGlobalAlphaCommand{alpha});
 }
 
+void RenderCommandList::begin_layer(float opacity) {
+  if (!capabilities_.isolated_layers || capabilities_.retained_mode)
+    throw std::logic_error("isolated layer is not admitted by this renderer");
+  if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
+    throw std::invalid_argument("isolated layer opacity must be finite and normalized");
+  add(BeginLayerCommand{opacity});
+}
+
+void RenderCommandList::end_layer() {
+  if (!capabilities_.isolated_layers || capabilities_.retained_mode)
+    throw std::logic_error("isolated layer is not admitted by this renderer");
+  add(EndLayerCommand{});
+}
+
+bool RenderCommandList::has_layers() const {
+  return std::any_of(commands_.begin(), commands_.end(), [](const auto& command) {
+    return std::holds_alternative<BeginLayerCommand>(command) ||
+           std::holds_alternative<EndLayerCommand>(command);
+  });
+}
+
+void RenderCommandList::validate_layers(Renderer& renderer) const {
+  if (!has_layers()) return;
+  const auto caps = renderer.capabilities();
+  if (!caps.isolated_layers || caps.retained_mode)
+    throw std::logic_error("isolated layer is not admitted by the replay renderer");
+  if (!std::holds_alternative<BeginFrameCommand>(commands_.front()) ||
+      !std::holds_alternative<EndFrameCommand>(commands_.back()))
+    throw std::logic_error("isolated layers require a complete immediate frame");
+
+  std::size_t saves = 0, count = 0, peak_depth = 0;
+  std::vector<std::size_t> floors;
+  for (std::size_t i = 1; i + 1 < commands_.size(); ++i) {
+    const auto& command = commands_[i];
+    if (std::holds_alternative<BeginFrameCommand>(command) ||
+        std::holds_alternative<EndFrameCommand>(command))
+      throw std::logic_error("multiple frame boundaries in isolated layer plan");
+    if (const auto* layer = std::get_if<BeginLayerCommand>(&command)) {
+      if (!std::isfinite(layer->opacity) || layer->opacity < 0.0f || layer->opacity > 1.0f)
+        throw std::invalid_argument("invalid isolated layer opacity snapshot");
+      floors.push_back(saves);
+      ++count;
+      peak_depth = (std::max)(peak_depth, floors.size());
+    } else if (std::holds_alternative<EndLayerCommand>(command)) {
+      if (floors.empty() || saves != floors.back())
+        throw std::logic_error("unbalanced isolated layer or child save scope");
+      floors.pop_back();
+    } else if (std::holds_alternative<SaveCommand>(command)) {
+      ++saves;
+    } else if (std::holds_alternative<RestoreCommand>(command)) {
+      if (saves == 0 || (!floors.empty() && saves == floors.back()))
+        throw std::logic_error("restore crosses isolated layer boundary");
+      --saves;
+    } else if (std::holds_alternative<ClearCommand>(command) && !floors.empty()) {
+      throw std::logic_error("root clear inside isolated layer");
+    }
+  }
+  if (!floors.empty() || saves != 0)
+    throw std::logic_error("unbalanced isolated layer frame");
+  const auto& viewport = std::get<BeginFrameCommand>(commands_.front()).viewport;
+  renderer.validate_layer_plan(viewport.width, viewport.height, viewport.pixel_ratio,
+                               peak_depth, count);
+}
+
 void RenderCommandList::set_shadow(const flex::Shadow& shadow) {
   add(SetShadowCommand{shadow});
 }
@@ -602,6 +666,12 @@ void RenderCommandList::validate_image_tints(
   for (const auto& command : commands_) {
     std::visit(Overloaded{
       [&](const BeginFrameCommand&) { state = {}; stack.clear(); },
+      [&](const BeginLayerCommand&) { stack.push_back(state); },
+      [&](const EndLayerCommand&) {
+        if (stack.empty()) throw std::logic_error("unbalanced effect layer end");
+        state = stack.back();
+        stack.pop_back();
+      },
       [&](const SaveCommand&) { stack.push_back(state); },
       [&](const RestoreCommand&) {
         if (stack.empty()) throw std::logic_error("unbalanced effect command restore");
@@ -645,6 +715,7 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
+  validate_layers(renderer);
   validate_image_tints(renderer.capabilities());
   for (const auto& command : commands_) {
     std::visit(
@@ -654,6 +725,8 @@ void RenderCommandList::replay(Renderer& renderer) const {
                                    cmd.viewport.pixel_ratio);
             },
             [&](const EndFrameCommand&) { renderer.end_frame(); },
+            [&](const BeginLayerCommand& cmd) { renderer.begin_layer(cmd.opacity); },
+            [&](const EndLayerCommand&) { renderer.end_layer(); },
             [&](const ClearCommand& cmd) { renderer.clear(cmd.color); },
             [&](const SaveCommand&) { renderer.save(); },
             [&](const RestoreCommand&) { renderer.restore(); },
@@ -735,6 +808,8 @@ void RenderCommandCache::clear(Renderer& renderer) {
 
 void RenderCommandList::replay_retained(Renderer& renderer,
                                         RenderCommandCache& cache) const {
+  if (has_layers())
+    throw std::logic_error("retained replay does not support isolated layers");
   auto caps = renderer.capabilities();
   caps.retained_mode = true;
   validate_image_tints(caps);
@@ -833,6 +908,12 @@ void RenderCommandList::replay_retained(Renderer& renderer,
               state.stack.clear();
             },
             [&](const EndFrameCommand&) { renderer.end_frame(); },
+            [&](const BeginLayerCommand&) {
+              throw std::logic_error("isolated layer in retained replay");
+            },
+            [&](const EndLayerCommand&) {
+              throw std::logic_error("isolated layer in retained replay");
+            },
             [&](const ClearCommand& cmd) { renderer.clear(cmd.color); },
             [&](const SaveCommand&) {
               renderer.save();
@@ -1099,6 +1180,8 @@ uint64_t RenderCommandList::signature() const {
               hash_float(hash, cmd.viewport.pixel_ratio);
             },
             [&](const EndFrameCommand&) {},
+            [&](const BeginLayerCommand& layer) { hash_float(hash, layer.opacity); },
+            [&](const EndLayerCommand&) {},
             [&](const ClearCommand& cmd) { hash_color(hash, cmd.color); },
             [&](const SaveCommand&) {},
             [&](const RestoreCommand&) {},
