@@ -62,3 +62,25 @@
   color: #94a3b8;
   font-size: 13px;
 }
+
+/* Opt-in native paint preview. Keep the normal toolbar and Save layout. */
+#preview-toolbar {
+  display: flex;
+  flex-direction: row;
+  width: 680.0px;
+  height: 36px;
+  gap: 16px;
+}
+
+#preview {
+  width: 96px;
+  height: 36px;
+  transition: image-tint-strength 800ms linear, image-tint-color 800ms linear;
+}
+
+#preview-caption {
+  width: 568px;
+  height: 36px;
+  color: #f8fafc;
+  font-size: 18px;
+}

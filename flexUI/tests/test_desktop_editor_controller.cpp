@@ -118,6 +118,47 @@ void check_text_mutation(const flexUI::ScriptCallResult &result, const std::stri
 } // namespace
 
 spec("FlexUI desktop editor Toad controller") {
+  it("uses the real preview event to toggle typed image tint parameters") {
+    auto controller = load_controller();
+    check_not_null(controller.module.get());
+    if (!controller.module) return;
+    const auto resolved = controller.module->resolve_export(
+        "preview_clicked", flexUI::ScriptCallbackKind::Event);
+    check_true(bool(resolved));
+    check_true(resolved.handle.has_value());
+    if (!resolved || !resolved.handle) return;
+    flexUI::ScriptEventSnapshot event;
+    event.event = flexUI::UiEventKind::Click;
+    event.target = {"preview", 19};
+    event.current_target = event.target;
+    flexUI::ScriptCallContext context;
+    context.callback = flexUI::ScriptCallbackKind::Event;
+    context.event = &event;
+    for (bool red : {true, false}) {
+      const auto result = controller.module->call(*resolved.handle, context);
+      check_true(bool(result));
+      check_true(result.commands.empty());
+      check_equal(result.mutations.size(), std::size_t{2});
+      if (!result || result.mutations.size() != 2) return;
+      const auto& strength = std::get<flexUI::SetStyleNumberMutation>(
+          result.mutations.mutations()[0]);
+      const auto& color = std::get<flexUI::SetStyleColorMutation>(
+          result.mutations.mutations()[1]);
+      check_equal(strength.target.id, std::string("preview"));
+      check_equal(strength.target.generation, std::uint64_t{19});
+      check_equal(strength.property, std::string("image-tint-strength"));
+      check_equal(strength.value, 1.0);
+      check_equal(color.target.id, std::string("preview"));
+      check_equal(color.target.generation, std::uint64_t{19});
+      check_equal(color.property, std::string("image-tint-color"));
+      check_equal(color.r, red ? 1.0 : 0.0);
+      check_equal(color.g, red ? 0.0 : 1.0);
+      check_equal(color.b, 0.0);
+      check_equal(color.a, 1.0);
+    }
+  }
+
+
   it("emits one save request and gates a concurrent click") {
     auto controller = load_controller();
     check_not_null(controller.module.get());

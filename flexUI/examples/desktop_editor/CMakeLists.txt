@@ -24,7 +24,7 @@ add_dependencies(flexui_desktop_editor flexui_document_service)
 set_target_properties(
   flexui_desktop_editor PROPERTIES FOLDER "flexUI/examples/desktop_editor")
 
-set(_flexui_desktop_editor_assets editor.xml editor.css editor.toad)
+set(_flexui_desktop_editor_assets editor.xml editor_native_paint.xml editor.css editor.toad preview.ppm)
 set(_flexui_desktop_editor_asset_paths)
 foreach(_flexui_desktop_editor_asset IN LISTS _flexui_desktop_editor_assets)
   list(APPEND _flexui_desktop_editor_asset_paths

@@ -78,13 +78,15 @@ bool read_bounded_file(const std::filesystem::path &path, std::string &output, s
   return true;
 }
 
-bool load_sources(const std::filesystem::path &root, SourceBundle &sources, std::string &error) {
-  return read_bounded_file(root / "editor.xml", sources.xml, error) &&
+bool load_sources(const std::filesystem::path &root, bool native_paint,
+                  SourceBundle &sources, std::string &error) {
+  return read_bounded_file(root / (native_paint ? "editor_native_paint.xml" : "editor.xml"),
+                           sources.xml, error) &&
          read_bounded_file(root / "editor.css", sources.css, error) &&
          read_bounded_file(root / "editor.toad", sources.script, error);
 }
 
-flexUI::GCanvasWindowHostConfig window_config(bool smoke) {
+flexUI::GCanvasWindowHostConfig window_config(bool smoke, bool native_paint) {
   flexUI::GCanvasWindowHostConfig config;
   config.window.title = "FlexUI Desktop Editor";
   config.window.width = kWindowWidth;
@@ -94,7 +96,12 @@ flexUI::GCanvasWindowHostConfig window_config(bool smoke) {
   config.window.resizeable = !smoke;
   config.window.vsync = !smoke;
   config.window.backend = gcanvas::Backend::OpenGL;
-  config.frame_mode = flexUI::GCanvasWindowHostFrameMode::EventDriven;
+  // The explicitly selected native preview has time-based transitions.
+  // Keep the ordinary editor event-driven; the preview uses the real host's
+  // continuous clock and native input, not a test-only render loop.
+  config.frame_mode = native_paint
+      ? flexUI::GCanvasWindowHostFrameMode::Continuous
+      : flexUI::GCanvasWindowHostFrameMode::EventDriven;
   return config;
 }
 
@@ -201,10 +208,13 @@ int run_smoke(flexUI::GCanvasPluginWindowHost &host) {
 
 int main(int argc, char **argv) {
   bool smoke = false;
+  bool native_paint = false;
   if (argc == 2 && std::string_view(argv[1]) == "--smoke") {
     smoke = true;
+  } else if (argc == 2 && std::string_view(argv[1]) == "--native-paint") {
+    native_paint = true;
   } else if (argc != 1) {
-    return fail("arguments", "usage: flexui_desktop_editor [--smoke]");
+    return fail("arguments", "usage: flexui_desktop_editor [--smoke|--native-paint]");
   }
 
   std::error_code path_error;
@@ -213,11 +223,20 @@ int main(int argc, char **argv) {
     return fail("runtime location", "could not resolve the executable directory");
   }
   const auto runtime_root = executable.parent_path();
+  if (native_paint) {
+    // This application owns the process and uses deployed relative raster
+    // asset names. Resolve them from the executable, even when launched
+    // from a different working directory.
+    std::filesystem::current_path(runtime_root, path_error);
+    if (path_error) {
+      return fail("asset location", path_error.message());
+    }
+  }
 
   SourceBundle sources;
   std::string source_error;
-  if (!load_sources(runtime_root / FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME, sources,
-                    source_error)) {
+  if (!load_sources(runtime_root / FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME,
+                    native_paint, sources, source_error)) {
     return fail("source loading", source_error);
   }
 
@@ -227,7 +246,7 @@ int main(int argc, char **argv) {
   }
 
   auto built = flexUI::GCanvasPluginWindowHost::create(
-      window_config(smoke), application_builder(std::move(sources)), std::move(plugins),
+      window_config(smoke, native_paint), application_builder(std::move(sources)), std::move(plugins),
       capability_manifest(), kShutdownTimeout);
   if (!built) {
     return fail("runtime composition", built.error.message);

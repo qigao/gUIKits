@@ -49,3 +49,23 @@ func on_service_completion(value) {
 
 export("save_document");
 export("on_service_completion");
+
+preview_red = false;
+func preview_clicked(event) {
+  preview_red = !preview_red;
+  if (preview_red) {
+    return map {mutations: list(
+      map {type: "set_style_number", target: event.target,
+           property: "image-tint-strength", value: 1},
+      map {type: "set_style_color", target: event.target,
+           property: "image-tint-color", r: 1, g: 0, b: 0, a: 1}
+    )};
+  };
+  return map {mutations: list(
+    map {type: "set_style_number", target: event.target,
+         property: "image-tint-strength", value: 1},
+    map {type: "set_style_color", target: event.target,
+         property: "image-tint-color", r: 0, g: 1, b: 0, a: 1}
+  )};
+};
+export("preview_clicked");

@@ -378,6 +378,51 @@ spec("RenderCommandList replays backend-neutral commands") {
     require_color(backend.image_tints.back(), 0.75f, 1.0f, 0.75f, 1.0f);
   }
 
+  it("submits the exact final tint when a time step crosses transition completion") {
+    RecordingRenderer backend;
+    backend.tint_capable = true;
+    Box box(&backend);
+    box.set_viewport(100, 80);
+    const auto compiled = compile_ui_xml(R"xml(
+      <ui name="Transition"><image id="preview" src="fixture.png"
+          native-paint="image-tint-strength-25 hover:image-tint-strength-100 image-tint-color-[#00ff00]"/></ui>
+    )xml");
+    check_true(bool(compiled));
+    if (!compiled) return;
+    const auto registry = WidgetRegistry::builtins();
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    box.load_css("#preview { width: 32px; height: 16px; transition: image-tint-strength 100ms linear; }");
+    auto* image = box.get_by_id("preview");
+    box.update();
+    check_false(backend.image_tints.empty());
+    require_color(backend.image_tints.back(), 0.75f, 1.0f, 0.75f);
+    image->set_hover(true);
+    box.update();
+    box.update_time(50.0f);
+    box.update();
+    require_color(backend.image_tints.back(), 0.375f, 1.0f, 0.375f);
+    const auto before = backend.image_tints.size();
+    // No event, style change or another active track requests this frame.
+    box.update_time(75.0f);
+    box.update();
+    check_greater(backend.image_tints.size(), before);
+    require_color(backend.image_tints.back(), 0.0f, 1.0f, 0.0f);
+    check_false(box.transitions().has_any_active());
+
+    image->set_hover(false);
+    box.update();
+    box.update_time(50.0f);
+    box.update();
+    require_color(backend.image_tints.back(), 0.375f, 1.0f, 0.375f);
+    const auto reverse_before = backend.image_tints.size();
+    box.update_time(75.0f);
+    box.update();
+    check_greater(backend.image_tints.size(), reverse_before);
+    require_color(backend.image_tints.back(), 0.75f, 1.0f, 0.75f);
+  }
+
   it("rejects native XML effect sources and capabilities before publication") {
     const auto registry = WidgetRegistry::builtins();
     for (const auto* src : {"fixture.SVG", ""}) {
