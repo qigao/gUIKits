@@ -135,19 +135,19 @@
 /* A second independent black-backed swatch. Its filter applies to the
    completed nested subtree, not its own backing or adjacent controls.
    The single physical pixel is deliberately far from the overlap. */
-#gaussian-swatch {
+#gaussian-swatch, #blur-swatch {
   width: 96px;
   height: 36px;
   background-color: #000000;
 }
 
-#gaussian-group {
+#gaussian-group, #blur-group {
   position: relative;
   width: 96px;
   height: 36px;
 }
 
-#gaussian-red {
+#gaussian-red, #blur-red {
   position: absolute;
   left: 12px;
   top: 10px;
@@ -157,7 +157,7 @@
   pointer-events: none;
 }
 
-#gaussian-blue {
+#gaussian-blue, #blur-blue {
   position: absolute;
   left: 28px;
   top: 10px;
@@ -167,7 +167,7 @@
   pointer-events: none;
 }
 
-#gaussian-impulse {
+#gaussian-impulse, #blur-impulse {
   position: absolute;
   left: 76px;
   top: 18px;
@@ -178,7 +178,7 @@
 }
 
 #preview-caption {
-  width: 296px;
+  width: 184px;
   height: 36px;
   color: #f8fafc;
   font-size: 18px;
