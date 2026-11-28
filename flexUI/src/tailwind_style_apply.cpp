@@ -18,7 +18,8 @@ bool supported_paint_property(StylePropertyId property) noexcept {
            property == StylePropertyId::BorderColor ||
            property == StylePropertyId::ImageTintStrength ||
            property == StylePropertyId::ImageTintColor ||
-           property == StylePropertyId::GroupOpacity;
+           property == StylePropertyId::GroupOpacity ||
+           property == StylePropertyId::GroupGaussian5;
 }
 
 bool normalized_channel(float value) noexcept {

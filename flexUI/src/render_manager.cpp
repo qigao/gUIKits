@@ -1965,6 +1965,7 @@ void RenderManager::render_element(Element* elem,
                              : style->transform_origin_y;
   float opacity = style->opacity;
   float group_opacity = style->group_opacity;
+  const float gaussian = style->group_gaussian5;
   Color border_color = style->border_color;
   bool border_color_effect_active = false;
   float outline_width = style->outline_width;
@@ -2193,8 +2194,10 @@ void RenderManager::render_element(Element* elem,
   // Separate overlay traversal is intentionally outside the isolation domain.
   if (!std::isfinite(group_opacity) || group_opacity < 0.0f || group_opacity > 1.0f)
     throw std::invalid_argument("invalid native subtree group opacity");
-  const bool isolate = group_opacity != 1.0f;
-  if (isolate) frame_commands.begin_layer(group_opacity);
+  if (gaussian != 0.0f && gaussian != 1.0f)
+    throw std::invalid_argument("invalid native Gaussian5 switch");
+  const bool isolate = group_opacity != 1.0f || gaussian == 1.0f;
+  if (isolate) frame_commands.begin_layer(group_opacity, gaussian == 1.0f);
   frame_commands.save();
 
   // Transform

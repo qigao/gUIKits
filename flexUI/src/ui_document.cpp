@@ -283,7 +283,15 @@ bool native_paint_has_image_tint(const tailwind::NativeProgram& program) {
 bool native_paint_has_group(const tailwind::NativeProgram& program) {
   return std::any_of(program.rules().begin(), program.rules().end(),
                      [](const auto& rule) {
-    return rule.declaration.property == detail::StylePropertyId::GroupOpacity;
+    return rule.declaration.property == detail::StylePropertyId::GroupOpacity ||
+           rule.declaration.property == detail::StylePropertyId::GroupGaussian5;
+  });
+}
+
+bool native_paint_has_gaussian5(const tailwind::NativeProgram& program) {
+  return std::any_of(program.rules().begin(), program.rules().end(),
+                     [](const auto& rule) {
+    return rule.declaration.property == detail::StylePropertyId::GroupGaussian5;
   });
 }
 
@@ -314,9 +322,9 @@ UiDocumentError lower_native_paint(UiNodeDefinition &node,
       using Id = detail::StylePropertyId;
       const auto property = rule.declaration.property;
       const bool tint = property == Id::ImageTintStrength || property == Id::ImageTintColor;
-      if ((!tint && property != Id::GroupOpacity) ||
+      if ((!tint && property != Id::GroupOpacity && property != Id::GroupGaussian5) ||
           (rule.condition.required & ~tailwind::NativeHover) != 0u) {
-        return invalid("mounted native-paint admits image tint, group opacity and hover");
+        return invalid("mounted native-paint admits image tint, group opacity, Gaussian5 and hover");
       }
       if (tint && node.tag != "image")
         return invalid("image tint is admitted only on image widgets");
@@ -730,7 +738,11 @@ UiDocumentError validate_target(Box &box, const UiDocumentDefinition &definition
       if (native_paint_has_group(*node->native_paint) &&
           (!caps.isolated_layers || caps.retained_mode)) {
         return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
-                          "renderer does not admit isolated subtree opacity");
+                          "renderer does not admit isolated subtree effects");
+      }
+      if (native_paint_has_gaussian5(*node->native_paint) && !caps.gaussian_layers) {
+        return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                          "renderer does not admit isolated Gaussian5");
       }
     }
     for (const auto &[name, value] : node->properties) {

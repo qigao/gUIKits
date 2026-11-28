@@ -191,6 +191,9 @@ struct ComputedStyle {
   // Explicit, non-inherited native subtree composition. Identity means no
   // isolated group; ordinary opacity remains the existing per-draw value.
   float group_opacity = 1.0f;
+  // Discrete native effect selection. 0 = none, 1 = fixed Gaussian5.
+  // This is not an arbitrary radius or interpolated strength.
+  float group_gaussian5 = 0.0f;
   Visibility visibility = Visibility::Visible;
 
   // Native image-tint parameters; no CSS literal or backend effect admission yet.

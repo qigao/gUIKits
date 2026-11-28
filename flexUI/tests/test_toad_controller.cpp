@@ -229,6 +229,45 @@ void run_group_mutations(flexUI::ToadExecutionMode mode) {
   check_within(group_element->computed_style->group_opacity, 0.625f, 0.0001f);
 }
 
+void run_gaussian_mutations(flexUI::ToadExecutionMode mode) {
+  flexUI::Box box(nullptr);
+  auto* group = box.create("div", "save");
+  box.set_root(group);
+  box.update();
+  auto created = create_module(R"toad(
+    func save_document(event) {
+      return map {mutations:list(
+        map {type:"set_style_number",target:event.target,property:"group-gaussian5",value:event.x}
+      )};
+    };
+    export("save_document");
+  )toad", mode);
+  check(static_cast<bool>(created));
+  if (!created) return;
+  flexUI::BoxMutationHost host(box);
+  flexUI::UiMutationEngine engine(host);
+  flexUI::ScriptController controller(engine);
+  auto event = click_event();
+  event.target = box.handle_for(*group);
+  event.x = 1.0;
+  check(controller.load(std::move(created.module), controller_program()));
+  check(controller.mount());
+  check(controller.dispatch(event));
+  box.update();
+  check_equal(group->computed_style->group_gaussian5, 1.0f);
+  event.x = 0.5;
+  const auto denied = controller.dispatch(event);
+  check_false(static_cast<bool>(denied));
+  check(denied.error.code == flexUI::ControllerErrorCode::MutationFailed);
+  check(denied.error.mutation_error.code == flexUI::MutationErrorCode::InvalidValue);
+  box.update();
+  check_equal(group->computed_style->group_gaussian5, 1.0f);
+  event.x = 0.0;
+  check(controller.dispatch(event));
+  box.update();
+  check_equal(group->computed_style->group_gaussian5, 0.0f);
+}
+
 bool interrupt_immediately(void *user_data) {
   auto *checks = static_cast<std::uint32_t *>(user_data);
   ++*checks;
@@ -238,6 +277,13 @@ bool interrupt_immediately(void *user_data) {
 } // namespace
 
 spec("FlexUI Toad controller adapter") {
+  it("admits discrete Gaussian5 mutations with the interpreter") {
+    run_gaussian_mutations(flexUI::ToadExecutionMode::Interpreter);
+  }
+  it("admits discrete Gaussian5 mutations with the JIT") {
+    run_gaussian_mutations(flexUI::ToadExecutionMode::Jit);
+  }
+
   it("admits group opacity mutations with the interpreter") {
     run_group_mutations(flexUI::ToadExecutionMode::Interpreter);
   }

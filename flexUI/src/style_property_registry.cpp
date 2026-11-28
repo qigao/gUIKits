@@ -104,7 +104,7 @@ const cmeta_type_desc kVisibilityType = {
 constexpr std::uint32_t kFontImpact =
     STYLE_IMPACT_TEXT_LAYOUT | STYLE_IMPACT_LAYOUT | STYLE_IMPACT_PAINT;
 
-const std::array<StylePropertyDesc, 27> kProperties = {{
+const std::array<StylePropertyDesc, 28> kProperties = {{
     {StylePropertyId::Opacity, "opacity", &cmeta_type_float, kAnim,
      kOpacityImpact, nullptr,
      read_member<float, &ComputedStyle::opacity>,
@@ -207,6 +207,11 @@ const std::array<StylePropertyDesc, 27> kProperties = {{
      read_member<float, &ComputedStyle::group_opacity>,
      write_member<float, &ComputedStyle::group_opacity>,
      StylePropertyDomain::UnitInterval},
+    {StylePropertyId::GroupGaussian5, "group-gaussian5", &cmeta_type_float,
+     STYLE_PROPERTY_DISCRETE, kOpacityImpact, "isolated-layer",
+     read_member<float, &ComputedStyle::group_gaussian5>,
+     write_member<float, &ComputedStyle::group_gaussian5>,
+     StylePropertyDomain::BinarySwitch},
 }};
 
 struct PropertyName {
@@ -214,7 +219,7 @@ struct PropertyName {
     StylePropertyId id;
 };
 
-constexpr std::array<PropertyName, 31> kNames = {{
+constexpr std::array<PropertyName, 32> kNames = {{
     {"background-color", StylePropertyId::BackgroundColor},
     {"border-color", StylePropertyId::BorderColor},
     {"box-shadow-blur", StylePropertyId::BoxShadowBlur},
@@ -226,6 +231,7 @@ constexpr std::array<PropertyName, 31> kNames = {{
     {"font-size", StylePropertyId::FontSize},
     {"fontSize", StylePropertyId::FontSize},
     {"group-opacity", StylePropertyId::GroupOpacity},
+    {"group-gaussian5", StylePropertyId::GroupGaussian5},
     {"image-tint-strength", StylePropertyId::ImageTintStrength},
     {"image-tint-color", StylePropertyId::ImageTintColor},
     {"opacity", StylePropertyId::Opacity},
@@ -294,6 +300,12 @@ bool style_property_accepts_value(const StylePropertyDesc& property,
     switch (property.domain) {
     case StylePropertyDomain::Unrestricted:
         return true;
+    case StylePropertyDomain::BinarySwitch:
+        if (style_value_type_matches(property.type, &cmeta_type_float)) {
+            const auto v = *static_cast<const float*>(value);
+            return v == 0.0f || v == 1.0f;
+        }
+        return false;
     case StylePropertyDomain::UnitInterval: {
         const auto unit = [](float v) { return v >= 0.0f && v <= 1.0f; };
         if (style_value_type_matches(property.type, &cmeta_type_float)) {
@@ -324,7 +336,9 @@ bool style_property_number_from_double(const StylePropertyDesc& property,
                                        double source, float& out) noexcept {
     if (!source_float_representable(source) ||
         (property.domain == StylePropertyDomain::UnitInterval &&
-         !source_in_unit_interval(source))) {
+         !source_in_unit_interval(source)) ||
+        (property.domain == StylePropertyDomain::BinarySwitch &&
+         source != 0.0 && source != 1.0)) {
         return false;
     }
     const float candidate = static_cast<float>(source);
