@@ -8,7 +8,7 @@ Python code: .github/scripts/gui_native_e2e.py.
 ## Actual application target
 
 Build the existing flexui_desktop_editor target from the normal Stun
-CMake tree with real gCanvas OpenGL window, TurboScript and PluginHost.
+CMake tree with real gCanvas OpenGL window, Toad and PluginHost.
 The launcher starts that **built native executable with no flags**
 and waits for a visible X11 window titled "FlexUI Desktop Editor". It then
 moves that production window so its client origin is at screen `(127, 83)`
@@ -17,7 +17,7 @@ The existing --smoke mode has an invisible window and is **not**
 valid screenshot/visual E2E evidence.
 
 The C++ example defines a 928x608 client window. Its deployed CSS gives
-Save a blue background (#2563eb, hover #3b82f6). TurboScript changes
+Save a blue background (#2563eb, hover #3b82f6). Toad changes
 text from Save to Saving... and ultimately the document-service result.
 The initial Save label is centered. The long service result stays on one
 line with an ellipsis, so completion text cannot cover the document.
@@ -170,9 +170,9 @@ on the same display and runner:
 | Scenario | Isolated asset change | Required visible failure |
 | --- | --- | --- |
 | Initial label | Change the Save button label to `Broken` in copied XML | A rendered blue button with OCR `Broken`; the driver rejects the initial state before clicking |
-| Pending completion | Change the successful completion's displayed text to `Saving...` in copied TurboScript | Initial `Save`, a real click and changed pixels, then OCR `Saving`; the driver rejects the missing `Saved` completion |
+| Pending completion | Change the successful completion's displayed text to `Saving...` in copied Toad | Initial `Save`, a real click and changed pixels, then OCR `Saving`; the driver rejects the missing `Saved` completion |
 | Misplaced control | Change the copied title width from 680px to 600px | Actual `Save` text and the same button size, but a detected position 80px too far left; the driver rejects the layout before clicking |
-| Negated completion | Change the successful completion's displayed text to `NOT SAVED` in copied TurboScript | Initial `Save`, a real click and changed pixels, then readable `NOT SAVED`; the driver rejects completion even though the label contains the word `Saved` (case-insensitive) |
+| Negated completion | Change the successful completion's displayed text to `NOT SAVED` in copied Toad | Initial `Save`, a real click and changed pixels, then readable `NOT SAVED`; the driver rejects completion even though the label contains the word `Saved` (case-insensitive) |
 
 The negated fixture uses uppercase letters to make the short label clearer
 to offline OCR at the fixed native font size. Its whole phrase must still be
@@ -233,7 +233,7 @@ tests are not replaced.
 
 The workflow is intentionally one Linux GPU-software window runner,
 not a Windows/macOS matrix and not a new HTTP provider. Initial rollout
-is strict: if the installed TurboScript/gCanvas dependencies or real
+is strict: if the installed Toad/gCanvas dependencies or real
 GUI are unavailable, the job must fail and remain Draft rather than
 substitute hidden --smoke, fake Tk pixels or static XML assertions.
 Screenshot artifacts are retained for 3 days; negative cases must

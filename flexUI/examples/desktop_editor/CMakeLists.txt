@@ -13,7 +13,7 @@ add_executable(flexui_desktop_editor main.cpp)
 target_compile_features(flexui_desktop_editor PRIVATE cxx_std_17)
 target_link_libraries(
   flexui_desktop_editor
-  PRIVATE FlexUI::GCanvasPluginWindowHost FlexUI::ControllerTurboScript
+  PRIVATE FlexUI::GCanvasPluginWindowHost FlexUI::ControllerToad
           Salts::Core)
 target_compile_definitions(
   flexui_desktop_editor
@@ -24,7 +24,7 @@ add_dependencies(flexui_desktop_editor flexui_document_service)
 set_target_properties(
   flexui_desktop_editor PROPERTIES FOLDER "flexUI/examples/desktop_editor")
 
-set(_flexui_desktop_editor_assets editor.xml editor.css editor.tbs)
+set(_flexui_desktop_editor_assets editor.xml editor.css editor.toad)
 set(_flexui_desktop_editor_asset_paths)
 foreach(_flexui_desktop_editor_asset IN LISTS _flexui_desktop_editor_assets)
   list(APPEND _flexui_desktop_editor_asset_paths

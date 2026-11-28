@@ -5,9 +5,9 @@
     ],
     "configurePresets": [
         {
-            "name": "dev-win-msvc-ninja",
+            "name": "dev-win-llvm-mingw-ninja",
             "hidden": true,
-            "displayName": "Developer (Windows, MSVC, Ninja Multi-Config)",
+            "displayName": "Developer (Windows, LLVM-MinGW, Ninja)",
             "inherits": [
                 "base-developer-windows",
                 "pkg-vcpkg"
@@ -15,9 +15,9 @@
             "generator": "Ninja"
         },
         {
-            "name": "release-win-msvc-ninja",
+            "name": "release-win-llvm-mingw-ninja",
             "hidden": true,
-            "displayName": "Release (Windows, MSVC, Ninja Multi-Config)",
+            "displayName": "Release (Windows, LLVM-MinGW, Ninja)",
             "inherits": [
                 "base-release-windows",
                 "pkg-vcpkg"

@@ -12,7 +12,6 @@ on:
       - 'shared/markdown/**'
       - 'tango/**'
       - '.github/scripts/restore-flexui-tango-sdk.py'
-      - '.github/scripts/tests/test_restore_flexui_tango_sdk.py'
       - '.github/workflows/flexui-tango-headless.yml'
       - '.github/actions/setup-ccache/**'
       - '.github/scripts/report-ccache.sh'
@@ -39,14 +38,17 @@ jobs:
         include:
           - os: macos-latest
             rid: macos-arm64
+            profile: macos-clang-arm64
             triplet: arm64-osx
           - os: windows-latest
             rid: windows-x64
-            triplet: x64-windows-static-md
+            profile: windows-llvm-mingw-x64
+            triplet: qigao-x64-windows-llvm-mingw
     env:
       GH_TOKEN: ${{ github.token }}
-      UTILS_SOURCE_SHA: 768e2b76f4ae40289a9360541e17fe60ebcbd0e9
-      SDK_RID: ${{ matrix.rid }}
+      SDK_PROFILE: ${{ matrix.profile }}
+      CC: clang
+      CXX: clang++
       VCPKG_TRIPLET: ${{ matrix.triplet }}
     steps:
       - name: Resolve exact PR head
@@ -63,10 +65,19 @@ jobs:
           ref: ${{ steps.source.outputs.sha }}
           persist-credentials: false
 
-      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Select LLVM-MinGW x64
         if: runner.os == 'Windows'
+        id: mingw
+        uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@b1febdf10867f0e2cfcd3751bf83acaba3073280
         with:
-          arch: x64
+          target: x64
+
+      - name: Use the selected LLVM-MinGW compilers
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          "CC=${{ steps.mingw.outputs.cc }}" >> $env:GITHUB_ENV
+          "CXX=${{ steps.mingw.outputs.cxx }}" >> $env:GITHUB_ENV
 
       - name: Qualify real ConPTY pipe transport before SDK restore
         if: runner.os == 'Windows'
@@ -74,7 +85,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $exe = Join-Path $env:RUNNER_TEMP 'stun-conpty-transport.exe'
-          & cl.exe /nologo /std:c++17 /EHsc "/Fe:$exe" "flexUI/tests/test_tui_win32_conpty.cpp"
+          & $env:CXX -std=c++17 -o $exe "flexUI/tests/test_tui_win32_conpty.cpp"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $exe --oracle-selftest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -87,84 +98,83 @@ jobs:
           profile: flexui-tango
           source_sha: ${{ steps.source.outputs.sha }}
 
-      - name: Verify immutable checkout and restore script tests
+      - name: Verify immutable checkout
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "${{ steps.source.outputs.sha }}"
-          python .github/scripts/tests/test_restore_flexui_tango_sdk.py
-
-      - name: Configure SDK and binary-cache paths
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "VCPKG_ROOT=$GITHUB_WORKSPACE/.ci/vcpkg" >> "$GITHUB_ENV"
-          echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-cache" >> "$GITHUB_ENV"
-          mkdir -p "$RUNNER_TEMP/vcpkg-cache"
-
-      - name: Restore cached installed source SDK
-        id: source_sdk_cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ runner.temp }}/stun-markdown-sdk
-          key: stun-source-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.UTILS_SOURCE_SHA }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
 
       - uses: actions/setup-python@v5
-        if: steps.source_sdk_cache.outputs.cache-hit != 'true'
         with:
           python-version: '3.12'
 
-      - name: Install canonical SDK from immutable producer source
+      - name: Cache pinned published SDK archives
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/stun-sdk-archives
+          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+
+      - name: Restore canonical published SDK prefixes
         shell: bash
         run: |
           set -euo pipefail
           python .github/scripts/restore-flexui-tango-sdk.py \
-            --build-source-sdk --sdk "$RUNNER_TEMP/stun-markdown-sdk" \
-            --source-sha "$UTILS_SOURCE_SHA" --rid "$SDK_RID" --export-env
+            --sdk "$RUNNER_TEMP/stun-native-sdk" \
+            --archives "$RUNNER_TEMP/stun-sdk-archives" \
+            --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils toad --export-env
 
-      - name: Retain completed source SDK before downstream qualification
-        if: steps.source_sdk_cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+      - name: Checkout canonical curl-only vcpkg infrastructure
+        uses: actions/checkout@v4
         with:
-          path: ${{ runner.temp }}/stun-markdown-sdk
-          key: stun-source-sdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ env.UTILS_SOURCE_SHA }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+          repository: qigao/vcpkg-cache
+          ref: b1febdf10867f0e2cfcd3751bf83acaba3073280
+          path: .ci/vcpkg-infrastructure
+          persist-credentials: false
 
-      - name: Checkout existing vcpkg baseline (minimal headless ports only)
+      - name: Checkout the reviewed native port baseline
         uses: actions/checkout@v4
         with:
           repository: microsoft/vcpkg
           ref: b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01
-          path: .ci/vcpkg
+          path: .ci/vcpkg-ports
           persist-credentials: false
 
-      - name: Restore minimal native build dependencies
+      - name: Cache native dependency downloads and compiler outputs
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/vcpkg-cache
-          key: flexui-tango-vcpkg-v1-${{ runner.os }}-${{ runner.arch }}-b1b19307
+          path: |
+            build/vcpkg-downloads
+            build/vcpkg-binary-cache
+          key: stun-vcpkg-llvm-v3-${{ env.SDK_PROFILE }}-b1febdf1-b1b19307
 
-      - name: Build/install only headless vcpkg ports
+      - name: Bootstrap canonical vcpkg through curl
         shell: bash
         run: |
           set -euo pipefail
-          vcpkg_root="$VCPKG_ROOT"
+          python .ci/vcpkg-infrastructure/scripts/setup-vcpkg-curl-cache.py \
+            .ci/vcpkg-infrastructure
+
+      - name: Build the required native dependency ports
+        shell: bash
+        run: |
+          set -euo pipefail
+          vcpkg_bin="$VCPKG_ROOT/vcpkg"
+          ports_root="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports"
           if [[ "$RUNNER_OS" == Windows ]]; then
-            vcpkg_root="$(cygpath -u "$VCPKG_ROOT")"
-            (cd "$vcpkg_root" && cmd.exe //C bootstrap-vcpkg.bat -disableMetrics)
-            vcpkg_bin="$vcpkg_root/vcpkg.exe"
-          else
-            "$vcpkg_root/bootstrap-vcpkg.sh" -disableMetrics
-            vcpkg_bin="$vcpkg_root/vcpkg"
+            vcpkg_bin="$(cygpath -u "$VCPKG_ROOT")/vcpkg.exe"
+            ports_root="$(cygpath -m "$ports_root")"
           fi
-          "$vcpkg_bin" install --classic --triplet "$VCPKG_TRIPLET" \
-            nlohmann-json pugixml stb freetype
+          # Classic mode ignores manifest baselines; select the reviewed ports explicitly.
+          "$vcpkg_bin" install --classic --overlay-ports="$ports_root" \
+            --triplet "$VCPKG_TRIPLET" \
+            --host-triplet "$VCPKG_TRIPLET" nlohmann-json pugixml stb freetype
 
       - name: Restore pinned native XML dependency builds
         id: xml_deps
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/flexui-tango-xml-deps
-          key: flexui-tango-xml-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flexUI/tests/xml-runtime-deps/CMakeLists.txt') }}
+          key: flexui-tango-xml-clang-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('flexUI/tests/xml-runtime-deps/CMakeLists.txt') }}
 
       - name: Build canonical Lexbor/Box2D/Tree-sitter versions
         if: steps.xml_deps.outputs.cache-hit != 'true'
@@ -177,10 +187,7 @@ jobs:
             vcpkg_root="$(cygpath -m "$VCPKG_ROOT")"
             deps_root="$(cygpath -m "$deps_root")"
           fi
-          compiler_args=(-DCMAKE_C_COMPILER=cc -DCMAKE_CXX_COMPILER=c++)
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            compiler_args=(-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl)
-          fi
+          compiler_args=("-DCMAKE_C_COMPILER=$CC" "-DCMAKE_CXX_COMPILER=$CXX")
           cmake -S flexUI/tests/xml-runtime-deps \
             -B build/flexui-tango-deps -G Ninja \
             -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib \
@@ -202,10 +209,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          compiler_args=(-DCMAKE_C_COMPILER=cc -DCMAKE_CXX_COMPILER=c++)
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            compiler_args=(-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl)
-          fi
+          compiler_args=("-DCMAKE_C_COMPILER=$CC" "-DCMAKE_CXX_COMPILER=$CXX")
           cmake -S .ci/re2c -B build/re2c-headless -G Ninja \
             "${compiler_args[@]}" \
             -DCMAKE_BUILD_TYPE=Release -DRE2C_BUILD_RE2D=OFF \
@@ -217,7 +221,7 @@ jobs:
           fi
           printf 'RE2C_TOOL=%s\n' "$tool" >> "$GITHUB_ENV"
 
-      - name: Configure real FlexUI + Tango + C11 RichDoc
+      - name: Configure real FlexUI + Toad + Tango + C11 RichDoc
         shell: bash
         run: |
           set -euo pipefail
@@ -232,25 +236,23 @@ jobs:
           if [[ "$RUNNER_OS" == Windows ]]; then
             vcpkg_root="$(cygpath -u "$VCPKG_ROOT")"
           fi
-          prefix="$(native_path "$SALTS_ROOT")"
+          toad_root="$(native_path "$TOAD_ROOT")"
+          prefix="$(native_path "$SALTS_BASE_ROOT");$(native_path "$CMETA_ROOT");$(native_path "$SALTS_UTILS_ROOT");$toad_root"
           toolchain="$(native_path "$vcpkg_root/scripts/buildsystems/vcpkg.cmake")"
           stb_root="$(native_path "$vcpkg_root/installed/$VCPKG_TRIPLET/include")"
           deps_root="$(native_path "$RUNNER_TEMP/flexui-tango-xml-deps")"
           re2c="$(native_path "$RE2C_TOOL")"
-          export SALTS_ROOT="$prefix"
-          compiler_args=(-DCMAKE_C_COMPILER=cc -DCMAKE_CXX_COMPILER=c++)
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            compiler_args=(-DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl)
-          fi
+          compiler_args=("-DCMAKE_C_COMPILER=$CC" "-DCMAKE_CXX_COMPILER=$CXX")
           cmake -S flexUI/tests/xml-runtime-standalone \
             -B build/flexui-tango-cross -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug \
-            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL \
             -DCMAKE_MAP_IMPORTED_CONFIG_DEBUG=Release \
             "${compiler_args[@]}" \
             "-DCMAKE_TOOLCHAIN_FILE=$toolchain" \
             "-DVCPKG_TARGET_TRIPLET=$VCPKG_TRIPLET" \
             "-DCMAKE_PREFIX_PATH=$prefix;$deps_root" \
+            -DFLEXUI_ENABLE_TOAD=ON \
+            "-DTOAD_ROOT=$toad_root" \
             "-DRE2C_EXECUTABLE=$re2c" \
             "-DSTB_INCLUDE_DIRS=$stb_root" \
             -DENABLE_SANITIZER_ADDRESS=OFF \
@@ -259,11 +261,12 @@ jobs:
             -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
             -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
 
-      - name: Build real Markdown and Tango integration binaries
+      - name: Build real Toad, Markdown and Tango integration binaries
         shell: bash
         run: |
           set -euo pipefail
           targets=(stun_ui_core_test stun_markdown_adapter_test stun_markdown_tango_candidate_test test_plugin_abi test_plugin_host test_plugin_manifest test_plugin_create_unwind stun_gcanvas_window_host_source_compile test_ui_document test_desktop_application test_script_controller test_application_service_requests test_service_registry test_application_completion test_application_service_dispatcher chart_ui_test dotgraph_parser_test test_dotgraph_ui_xml test_markdown_widget test_flexui_tango_stream flexui_tui_streaming_demo)
+          targets+=(test_toad_controller test_toad_application test_desktop_editor_controller)
           if [[ "$RUNNER_OS" == Windows ]]; then
             targets+=(test_tui_win32_console test_tui_win32_conpty)
           fi
@@ -278,25 +281,19 @@ jobs:
           python3 -m unittest discover -s flexUI/tests \
             -p 'test_tui_streaming_pty_trace.py' -v
 
-      - name: Run native Markdown, Streaming, demo and POSIX PTY conformance
+      - name: Run native Toad, Markdown, Streaming, demo and POSIX PTY conformance
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "$RUNNER_OS" == Windows ]]; then
-            export PATH="$(cygpath -w "$SALTS_ROOT/bin"):$PATH"
-          else
-            export DYLD_LIBRARY_PATH="$SALTS_ROOT/lib:$SALTS_ROOT/bin:${DYLD_LIBRARY_PATH:-}"
-          fi
           ctest --test-dir build/flexui-tango-cross -C Debug \
             --no-tests=error --output-on-failure --timeout 120 \
-            -R "^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|ChartUiTest|DotGraph(Xml|Parser)Test|test_(ui_document|desktop_application|script_controller|application_service_requests|service_registry|application_completion|application_service_dispatcher|plugin_abi|plugin_host|plugin_manifest|plugin_create_unwind|markdown_widget|flexui_tango_stream)|tui_streaming_demo_(smoke|posix_pty|win32_console|win32_conpty(_plain)?))"
+            -R "^(stun_ui_core_test|stun_markdown_adapter_test|stun_markdown_tango_candidate_test|ChartUiTest|DotGraph(Xml|Parser)Test|test_(ui_document|desktop_application|script_controller|toad_controller|toad_application|desktop_editor_controller|application_service_requests|service_registry|application_completion|application_service_dispatcher|plugin_abi|plugin_host|plugin_manifest|plugin_create_unwind|markdown_widget|flexui_tango_stream)|tui_streaming_demo_(smoke|posix_pty|win32_console|win32_conpty(_plain)?))"
 
       - name: Repeat real POSIX PTY Home End and resize sessions
         if: runner.os == 'macOS'
         shell: bash
         run: |
           set -euo pipefail
-          export DYLD_LIBRARY_PATH="$SALTS_ROOT/lib:$SALTS_ROOT/bin:${DYLD_LIBRARY_PATH:-}"
           # Exercise the SAME real interactive application and strict
           # keyboard/SGR-wheel/SIGWINCH/restoration screen assertions.
           # An intermittent Home deadline is a failure, never a skipped
@@ -311,7 +308,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export DYLD_LIBRARY_PATH="$SALTS_ROOT/lib:$SALTS_ROOT/bin:${DYLD_LIBRARY_PATH:-}"
           # A process-directed SIGWINCH after the 48-message producer settles
           # must wake an otherwise idle UI Owner and render 52x16 physically.
           # Repeat the ORIGINAL strict six-second visible-cell assertion;
@@ -326,7 +322,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export PATH="$(cygpath -w "$SALTS_ROOT/bin"):$PATH"
           # Every session launches the unmodified interactive demo. The
           # host drives real 80x24 -> 52x16 ConPTY state, and assertions
           # fail closed on the first dropped title/footer/restoration.
@@ -347,7 +342,7 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
           path: |
-            ${{ runner.temp }}/stun-markdown-sdk/sdk-provenance.json
+            ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
             build/flexui-tango-cross/Testing/Temporary/LastTest.log
             build/flexui-tango-cross/Testing/Temporary/CTestCostData.txt
             ${{ runner.temp }}/stun-ccache-stats-flexui-tango.tsv

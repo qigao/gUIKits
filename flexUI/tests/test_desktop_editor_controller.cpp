@@ -1,7 +1,7 @@
-#include <flexUI/controller_turboscript.h>
+#include <flexUI/controller_toad.h>
 
 #include <tinytest.hpp>
-#include <cmeta_fs.h>
+#include <file/fs.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +10,7 @@
 #include <variant>
 
 #ifndef FLEXUI_EDITOR_CONTROLLER_PATH
-  #error FLEXUI_EDITOR_CONTROLLER_PATH must name the desktop editor TurboScript source
+  #error FLEXUI_EDITOR_CONTROLLER_PATH must name the desktop editor Toad source
 #endif
 
 namespace {
@@ -25,8 +25,8 @@ struct LoadedController {
 };
 
 std::string load_controller_source() {
-  cmeta_fs_stat_t metadata{};
-  check_equal(cmeta_fs_stat(FLEXUI_EDITOR_CONTROLLER_PATH, &metadata), 0);
+  fs_stat_t metadata{};
+  check_equal(fs_stat(FLEXUI_EDITOR_CONTROLLER_PATH, &metadata), 0);
   check_true(metadata.is_file);
   check_greater(metadata.size, std::uint64_t{0});
   check_less(metadata.size, kMaximumControllerBytes);
@@ -34,14 +34,14 @@ std::string load_controller_source() {
     return {};
   }
 
-  cmeta_fs_buf_t bytes{};
-  check_equal(cmeta_fs_read_file(FLEXUI_EDITOR_CONTROLLER_PATH, &bytes), 0);
+  fs_buf_t bytes{};
+  check_equal(fs_read_file(FLEXUI_EDITOR_CONTROLLER_PATH, &bytes), 0);
   if (bytes.base == nullptr || bytes.len == 0 || bytes.len >= kMaximumControllerBytes) {
-    cmeta_fs_buf_free(&bytes);
+    fs_buf_free(&bytes);
     return {};
   }
   std::string source(bytes.base, bytes.len);
-  cmeta_fs_buf_free(&bytes);
+  fs_buf_free(&bytes);
   return source;
 }
 
@@ -51,9 +51,9 @@ LoadedController load_controller() {
     return {};
   }
 
-  flexUI::TurboScriptControllerOptions options;
-  options.execution_mode = flexUI::TurboScriptExecutionMode::Jit;
-  auto created = flexUI::create_turboscript_controller_module(
+  flexUI::ToadControllerOptions options;
+  options.execution_mode = flexUI::ToadExecutionMode::Jit;
+  auto created = flexUI::create_toad_controller_module(
       source, "flexui-desktop-editor-contract", options);
   check(static_cast<bool>(created), "%s", created.error.message.c_str());
   if (!created) {
@@ -117,7 +117,7 @@ void check_text_mutation(const flexUI::ScriptCallResult &result, const std::stri
 
 } // namespace
 
-spec("FlexUI desktop editor TurboScript controller") {
+spec("FlexUI desktop editor Toad controller") {
   it("emits one save request and gates a concurrent click") {
     auto controller = load_controller();
     check_not_null(controller.module.get());

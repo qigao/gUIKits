@@ -63,7 +63,7 @@ option(NANOGUI_BUILD_SHARED              "Build NanoGUI as a shared library?" ${
 option(NANOGUI_BUILD_GLAD                "Build GLAD OpenGL loader library? (needed on Windows)" ${NANOGUI_BUILD_GLAD_DEFAULT})
 option(NANOGUI_INSTALL                   "Install NanoGUI on `make install`?" OFF)
 option(BUILD_TESTS                       "Build unit tests?" ON)
-option(FLEXUI_ENABLE_TURBOSCRIPT         "Build the optional FlexUI TurboScript controller adapter?" OFF)
+option(FLEXUI_ENABLE_TOAD         "Build the optional FlexUI Toad controller adapter?" OFF)
 option(FLEXUI_ENABLE_PLUGINS             "Build the optional FlexUI trusted DLL PluginHost?" OFF)
 option(STUN_BUILD_APPLICATIONS           "Build bundled editor applications and their support libraries?" ON)
 

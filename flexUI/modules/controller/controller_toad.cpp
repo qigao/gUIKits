@@ -1,10 +1,10 @@
-#include "flexUI/controller_turboscript.h"
+#include "flexUI/controller_toad.h"
 
-#include <turbo_script.h>
+#include <toad/script.h>
 
-// The actual production compiler rejects incompatible TurboScript headers.
-static_assert(TURBO_SCRIPT_HOST_ABI_VERSION == 1u,
-              "FlexUI requires TurboScript host ABI v1");
+// The actual production compiler rejects incompatible Toad headers.
+static_assert(TOAD_SCRIPT_HOST_ABI_VERSION == 1u,
+              "FlexUI requires Toad host ABI v1");
 
 #include <array>
 #include <cmath>
@@ -19,40 +19,40 @@ static_assert(TURBO_SCRIPT_HOST_ABI_VERSION == 1u,
 namespace flexUI {
 namespace {
 
-turbo_script_string_view_t string_view(std::string_view value) noexcept {
+toad_script_string_view_t string_view(std::string_view value) noexcept {
   return {value.data(), value.size()};
 }
 
-turbo_script_value_view_t integer_value(std::int64_t value) noexcept {
-  turbo_script_value_view_t result{};
-  result.kind = TURBO_SCRIPT_VALUE_INT64;
+toad_script_value_view_t integer_value(std::int64_t value) noexcept {
+  toad_script_value_view_t result{};
+  result.kind = TOAD_SCRIPT_VALUE_INT64;
   result.as.integer = value;
   return result;
 }
 
-turbo_script_value_view_t number_value(double value) noexcept {
-  turbo_script_value_view_t result{};
-  result.kind = TURBO_SCRIPT_VALUE_NUMBER;
+toad_script_value_view_t number_value(double value) noexcept {
+  toad_script_value_view_t result{};
+  result.kind = TOAD_SCRIPT_VALUE_NUMBER;
   result.as.number = value;
   return result;
 }
 
-turbo_script_value_view_t bool_value(bool value) noexcept {
-  turbo_script_value_view_t result{};
-  result.kind = TURBO_SCRIPT_VALUE_BOOL;
+toad_script_value_view_t bool_value(bool value) noexcept {
+  toad_script_value_view_t result{};
+  result.kind = TOAD_SCRIPT_VALUE_BOOL;
   result.as.boolean = value ? 1 : 0;
   return result;
 }
 
-turbo_script_value_view_t text_value(std::string_view value) noexcept {
-  turbo_script_value_view_t result{};
-  result.kind = TURBO_SCRIPT_VALUE_STRING;
+toad_script_value_view_t text_value(std::string_view value) noexcept {
+  toad_script_value_view_t result{};
+  result.kind = TOAD_SCRIPT_VALUE_STRING;
   result.as.string = string_view(value);
   return result;
 }
 
-turbo_script_record_entry_view_t record_entry(std::string_view key,
-                                              turbo_script_value_view_t value) noexcept {
+toad_script_record_entry_view_t record_entry(std::string_view key,
+                                              toad_script_value_view_t value) noexcept {
   return {string_view(key), value};
 }
 
@@ -106,38 +106,38 @@ const char *completion_status_name(ApplicationCompletionStatus status) noexcept 
   return nullptr;
 }
 
-ScriptModuleErrorCode map_status(turbo_script_status_t status) noexcept {
+ScriptModuleErrorCode map_status(toad_script_status_t status) noexcept {
   switch (status) {
-  case TURBO_SCRIPT_STATUS_OK:
+  case TOAD_SCRIPT_STATUS_OK:
     return ScriptModuleErrorCode::None;
-  case TURBO_SCRIPT_STATUS_PARSE_ERROR:
-  case TURBO_SCRIPT_STATUS_VALIDATION_ERROR:
+  case TOAD_SCRIPT_STATUS_PARSE_ERROR:
+  case TOAD_SCRIPT_STATUS_VALIDATION_ERROR:
     return ScriptModuleErrorCode::CompileFailure;
-  case TURBO_SCRIPT_STATUS_NOT_FOUND:
-  case TURBO_SCRIPT_STATUS_INVALID_EXPORT_HANDLE:
+  case TOAD_SCRIPT_STATUS_NOT_FOUND:
+  case TOAD_SCRIPT_STATUS_INVALID_EXPORT_HANDLE:
     return ScriptModuleErrorCode::InvalidExport;
-  case TURBO_SCRIPT_STATUS_LIMIT_EXCEEDED:
-  case TURBO_SCRIPT_STATUS_OUT_OF_MEMORY:
+  case TOAD_SCRIPT_STATUS_LIMIT_EXCEEDED:
+  case TOAD_SCRIPT_STATUS_OUT_OF_MEMORY:
     return ScriptModuleErrorCode::ResourceLimitExceeded;
-  case TURBO_SCRIPT_STATUS_INTERRUPTED:
+  case TOAD_SCRIPT_STATUS_INTERRUPTED:
     return ScriptModuleErrorCode::Interrupted;
   default:
     return ScriptModuleErrorCode::RuntimeFailure;
   }
 }
 
-std::string copy_error_message(turbo_script_result_t *result, turbo_script_status_t status,
+std::string copy_error_message(toad_script_result_t *result, toad_script_status_t status,
                                std::string_view operation) {
-  turbo_script_error_info_t info{};
+  toad_script_error_info_t info{};
   info.struct_size = sizeof(info);
-  if (result != nullptr && turbo_script_result_get_error(result, &info) == TURBO_SCRIPT_STATUS_OK &&
+  if (result != nullptr && toad_script_result_get_error(result, &info) == TOAD_SCRIPT_STATUS_OK &&
       info.message.data != nullptr) {
     return std::string(info.message.data, info.message.size);
   }
-  return std::string(operation) + " failed with TurboScript status " + std::to_string(status);
+  return std::string(operation) + " failed with Toad status " + std::to_string(status);
 }
 
-ScriptModuleError make_error(turbo_script_result_t *result, turbo_script_status_t status,
+ScriptModuleError make_error(toad_script_result_t *result, toad_script_status_t status,
                              std::string_view operation) {
   return {map_status(status), copy_error_message(result, status, operation)};
 }
@@ -146,13 +146,13 @@ ScriptModuleError invalid_effect(std::string message) {
   return {ScriptModuleErrorCode::RuntimeFailure, std::move(message)};
 }
 
-ScriptModuleError validate_fields(const turbo_script_value_view_t &record,
+ScriptModuleError validate_fields(const toad_script_value_view_t &record,
                                   std::initializer_list<std::string_view> allowed,
                                   std::string_view subject) {
   for (std::size_t index = 0; index < record.as.record.count; ++index) {
     const auto &key = record.as.record.entries[index].key;
     if (key.data == nullptr && key.size != 0) {
-      return invalid_effect("TurboScript " + std::string(subject) + " has an invalid field name");
+      return invalid_effect("Toad " + std::string(subject) + " has an invalid field name");
     }
     const std::string_view name =
         key.size == 0 ? std::string_view{} : std::string_view(key.data, key.size);
@@ -164,16 +164,16 @@ ScriptModuleError validate_fields(const turbo_script_value_view_t &record,
       }
     }
     if (!known) {
-      return invalid_effect("unknown TurboScript " + std::string(subject) + " field '" +
+      return invalid_effect("unknown Toad " + std::string(subject) + " field '" +
                             std::string(name) + "'");
     }
   }
   return {};
 }
 
-const turbo_script_value_view_t *find_field(const turbo_script_value_view_t &record,
+const toad_script_value_view_t *find_field(const toad_script_value_view_t &record,
                                             std::string_view name) noexcept {
-  if (record.kind != TURBO_SCRIPT_VALUE_RECORD) {
+  if (record.kind != TOAD_SCRIPT_VALUE_RECORD) {
     return nullptr;
   }
   for (std::size_t index = 0; index < record.as.record.count; ++index) {
@@ -186,12 +186,12 @@ const turbo_script_value_view_t *find_field(const turbo_script_value_view_t &rec
   return nullptr;
 }
 
-bool required_string(const turbo_script_value_view_t &record, std::string_view field,
+bool required_string(const toad_script_value_view_t &record, std::string_view field,
                      std::string &output, ScriptModuleError &error) {
   const auto *value = find_field(record, field);
-  if (value == nullptr || value->kind != TURBO_SCRIPT_VALUE_STRING) {
+  if (value == nullptr || value->kind != TOAD_SCRIPT_VALUE_STRING) {
     error =
-        invalid_effect("TurboScript effect field '" + std::string(field) + "' must be a string");
+        invalid_effect("Toad effect field '" + std::string(field) + "' must be a string");
     return false;
   }
   if (value->as.string.size == 0) {
@@ -199,7 +199,7 @@ bool required_string(const turbo_script_value_view_t &record, std::string_view f
     return true;
   }
   if (value->as.string.data == nullptr) {
-    error = invalid_effect("TurboScript effect field '" + std::string(field) +
+    error = invalid_effect("Toad effect field '" + std::string(field) +
                            "' contains an invalid string view");
     return false;
   }
@@ -207,41 +207,41 @@ bool required_string(const turbo_script_value_view_t &record, std::string_view f
   return true;
 }
 
-bool required_bool(const turbo_script_value_view_t &record, std::string_view field, bool &output,
+bool required_bool(const toad_script_value_view_t &record, std::string_view field, bool &output,
                    ScriptModuleError &error) {
   const auto *value = find_field(record, field);
-  if (value == nullptr || value->kind != TURBO_SCRIPT_VALUE_BOOL) {
+  if (value == nullptr || value->kind != TOAD_SCRIPT_VALUE_BOOL) {
     error =
-        invalid_effect("TurboScript effect field '" + std::string(field) + "' must be a boolean");
+        invalid_effect("Toad effect field '" + std::string(field) + "' must be a boolean");
     return false;
   }
   output = value->as.boolean != 0;
   return true;
 }
 
-bool required_number(const turbo_script_value_view_t &record, std::string_view field,
+bool required_number(const toad_script_value_view_t &record, std::string_view field,
                      double &output, ScriptModuleError &error) {
   const auto *value = find_field(record, field);
   if (value == nullptr ||
-      (value->kind != TURBO_SCRIPT_VALUE_NUMBER && value->kind != TURBO_SCRIPT_VALUE_INT64)) {
+      (value->kind != TOAD_SCRIPT_VALUE_NUMBER && value->kind != TOAD_SCRIPT_VALUE_INT64)) {
     error =
-        invalid_effect("TurboScript effect field '" + std::string(field) + "' must be a number");
+        invalid_effect("Toad effect field '" + std::string(field) + "' must be a number");
     return false;
   }
-  output = value->kind == TURBO_SCRIPT_VALUE_NUMBER ? value->as.number
+  output = value->kind == TOAD_SCRIPT_VALUE_NUMBER ? value->as.number
                                                     : static_cast<double>(value->as.integer);
   if (!std::isfinite(output)) {
-    error = invalid_effect("TurboScript effect field '" + std::string(field) + "' must be finite");
+    error = invalid_effect("Toad effect field '" + std::string(field) + "' must be finite");
     return false;
   }
   return true;
 }
 
-bool required_positive_integer(const turbo_script_value_view_t &record, std::string_view field,
+bool required_positive_integer(const toad_script_value_view_t &record, std::string_view field,
                                std::uint64_t &output, ScriptModuleError &error) {
   const auto *value = find_field(record, field);
-  if (value == nullptr || value->kind != TURBO_SCRIPT_VALUE_INT64 || value->as.integer <= 0) {
-    error = invalid_effect("TurboScript effect field '" + std::string(field) +
+  if (value == nullptr || value->kind != TOAD_SCRIPT_VALUE_INT64 || value->as.integer <= 0) {
+    error = invalid_effect("Toad effect field '" + std::string(field) +
                            "' must be a positive int64");
     return false;
   }
@@ -249,11 +249,11 @@ bool required_positive_integer(const turbo_script_value_view_t &record, std::str
   return true;
 }
 
-bool required_target(const turbo_script_value_view_t &record, UiHandle &target,
+bool required_target(const toad_script_value_view_t &record, UiHandle &target,
                      ScriptModuleError &error) {
   const auto *value = find_field(record, "target");
-  if (value == nullptr || value->kind != TURBO_SCRIPT_VALUE_RECORD) {
-    error = invalid_effect("TurboScript mutation field 'target' must be a record");
+  if (value == nullptr || value->kind != TOAD_SCRIPT_VALUE_RECORD) {
+    error = invalid_effect("Toad mutation field 'target' must be a record");
     return false;
   }
   if (!required_string(*value, "id", target.id, error) ||
@@ -261,16 +261,16 @@ bool required_target(const turbo_script_value_view_t &record, UiHandle &target,
     return false;
   }
   if (!target) {
-    error = invalid_effect("TurboScript mutation target must be valid");
+    error = invalid_effect("Toad mutation target must be valid");
     return false;
   }
   return true;
 }
 
-ScriptModuleError append_mutation(const turbo_script_value_view_t &encoded,
+ScriptModuleError append_mutation(const toad_script_value_view_t &encoded,
                                   UiMutationBatch &batch) {
-  if (encoded.kind != TURBO_SCRIPT_VALUE_RECORD) {
-    return invalid_effect("TurboScript mutation entry must be a record");
+  if (encoded.kind != TOAD_SCRIPT_VALUE_RECORD) {
+    return invalid_effect("Toad mutation entry must be a record");
   }
   std::string type;
   ScriptModuleError error;
@@ -391,7 +391,7 @@ ScriptModuleError append_mutation(const turbo_script_value_view_t &encoded,
     }
     mutation = std::move(value);
   } else {
-    return invalid_effect("unknown TurboScript mutation type '" + type + "'");
+    return invalid_effect("unknown Toad mutation type '" + type + "'");
   }
 
   const auto appended = batch.append(std::move(mutation));
@@ -401,10 +401,10 @@ ScriptModuleError append_mutation(const turbo_script_value_view_t &encoded,
   return {};
 }
 
-ScriptModuleError append_command(const turbo_script_value_view_t &encoded,
+ScriptModuleError append_command(const toad_script_value_view_t &encoded,
                                  ApplicationCommandBatch &batch) {
-  if (encoded.kind != TURBO_SCRIPT_VALUE_RECORD) {
-    return invalid_effect("TurboScript command entry must be a record");
+  if (encoded.kind != TOAD_SCRIPT_VALUE_RECORD) {
+    return invalid_effect("Toad command entry must be a record");
   }
   if (auto error =
           validate_fields(encoded, {"request_id", "capability", "operation", "payload"}, "command");
@@ -426,19 +426,19 @@ ScriptModuleError append_command(const turbo_script_value_view_t &encoded,
   return {};
 }
 
-ScriptModuleError decode_effects(const turbo_script_value_view_t &value, ScriptCallResult &output) {
-  if (value.kind == TURBO_SCRIPT_VALUE_NULL) {
+ScriptModuleError decode_effects(const toad_script_value_view_t &value, ScriptCallResult &output) {
+  if (value.kind == TOAD_SCRIPT_VALUE_NULL) {
     return {};
   }
-  if (value.kind != TURBO_SCRIPT_VALUE_RECORD) {
-    return invalid_effect("TurboScript callback result must be null or an effect record");
+  if (value.kind != TOAD_SCRIPT_VALUE_RECORD) {
+    return invalid_effect("Toad callback result must be null or an effect record");
   }
   if (auto error = validate_fields(value, {"mutations", "commands"}, "effect"); error) {
     return error;
   }
   if (const auto *mutations = find_field(value, "mutations"); mutations != nullptr) {
-    if (mutations->kind != TURBO_SCRIPT_VALUE_ARRAY) {
-      return invalid_effect("TurboScript effect field 'mutations' must be an array");
+    if (mutations->kind != TOAD_SCRIPT_VALUE_ARRAY) {
+      return invalid_effect("Toad effect field 'mutations' must be an array");
     }
     for (std::size_t index = 0; index < mutations->as.array.count; ++index) {
       if (auto error = append_mutation(mutations->as.array.items[index], output.mutations); error) {
@@ -448,8 +448,8 @@ ScriptModuleError decode_effects(const turbo_script_value_view_t &value, ScriptC
     }
   }
   if (const auto *commands = find_field(value, "commands"); commands != nullptr) {
-    if (commands->kind != TURBO_SCRIPT_VALUE_ARRAY) {
-      return invalid_effect("TurboScript effect field 'commands' must be an array");
+    if (commands->kind != TOAD_SCRIPT_VALUE_ARRAY) {
+      return invalid_effect("Toad effect field 'commands' must be an array");
     }
     for (std::size_t index = 0; index < commands->as.array.count; ++index) {
       if (auto error = append_command(commands->as.array.items[index], output.commands); error) {
@@ -464,7 +464,7 @@ ScriptModuleError decode_effects(const turbo_script_value_view_t &value, ScriptC
 bool deny_native_plugin(const char *, void *) { return false; }
 
 int interrupt_adapter(void *user_data) noexcept {
-  auto *options = static_cast<TurboScriptControllerOptions *>(user_data);
+  auto *options = static_cast<ToadControllerOptions *>(user_data);
   if (options == nullptr || options->interrupt == nullptr) {
     return 0;
   }
@@ -480,14 +480,14 @@ struct ExportMetadata {
   std::uint32_t max_arity = 0;
 };
 
-class TurboScriptModule final : public IScriptModule {
+class ToadModule final : public IScriptModule {
 public:
-  TurboScriptModule(turbo_script_ctx_t *context, turbo_script_result_t *result,
-                    turbo_script_module_t *module, turbo_script_instance_t *instance,
-                    TurboScriptControllerOptions options)
+  ToadModule(toad_script_ctx_t *context, toad_script_result_t *result,
+                    toad_script_module_t *module, toad_script_instance_t *instance,
+                    ToadControllerOptions options)
       : context_(context), result_(result), module_(module), instance_(instance), options_(options),
         owner_thread_(std::this_thread::get_id()) {
-    turbo_script_call_options_init(&call_options_);
+    toad_script_call_options_init(&call_options_);
     override_if_nonzero(call_options_.max_recursion, options_.call_limits.max_recursion);
     override_if_nonzero(call_options_.max_steps, options_.call_limits.max_steps);
     override_if_nonzero(call_options_.max_loop_iterations,
@@ -500,7 +500,7 @@ public:
     }
   }
 
-  ~TurboScriptModule() override {
+  ~ToadModule() override {
     if (std::this_thread::get_id() != owner_thread_) {
       std::terminate();
     }
@@ -508,39 +508,39 @@ public:
   }
 
   ScriptResolveResult resolve_export(std::string_view name, ScriptCallbackKind callback) override {
+    if (std::this_thread::get_id() != owner_thread_) {
+      return {{},
+              {ScriptModuleErrorCode::RuntimeFailure,
+               "Toad module accessed from a non-owner thread"}};
+    }
     if (const auto found = export_cache_.find(std::string(name)); found != export_cache_.end()) {
       if (!arity_matches(found->second, callback)) {
         return {{},
                 {ScriptModuleErrorCode::InvalidExport,
-                 "TurboScript export arity does not match its FlexUI callback"}};
+                 "Toad export arity does not match its FlexUI callback"}};
       }
       return {found->second, {}};
     }
-    if (std::this_thread::get_id() != owner_thread_) {
-      return {{},
-              {ScriptModuleErrorCode::RuntimeFailure,
-               "TurboScript module accessed from a non-owner thread"}};
-    }
-    turbo_script_result_reset(result_);
-    turbo_script_export_handle_t native_handle = 0;
+    toad_script_result_reset(result_);
+    toad_script_export_handle_t native_handle = 0;
     const auto status =
-        turbo_script_instance_resolve_export(instance_, string_view(name), result_, &native_handle);
-    if (status == TURBO_SCRIPT_STATUS_NOT_FOUND) {
+        toad_script_instance_resolve_export(instance_, string_view(name), result_, &native_handle);
+    if (status == TOAD_SCRIPT_STATUS_NOT_FOUND) {
       return {};
     }
-    if (status != TURBO_SCRIPT_STATUS_OK) {
+    if (status != TOAD_SCRIPT_STATUS_OK) {
       return {{}, make_error(result_, status, "resolve export")};
     }
     if (native_handle == 0) {
       return {{},
-              {ScriptModuleErrorCode::InvalidExport, "TurboScript returned a zero export handle"}};
+              {ScriptModuleErrorCode::InvalidExport, "Toad returned a zero export handle"}};
     }
 
-    turbo_script_export_info_t info{};
+    toad_script_export_info_t info{};
     info.struct_size = sizeof(info);
     const auto info_status =
-        turbo_script_instance_get_export_info(instance_, native_handle, result_, &info);
-    if (info_status != TURBO_SCRIPT_STATUS_OK) {
+        toad_script_instance_get_export_info(instance_, native_handle, result_, &info);
+    if (info_status != TOAD_SCRIPT_STATUS_OK) {
       return {{}, make_error(result_, info_status, "read export metadata")};
     }
 
@@ -550,7 +550,7 @@ public:
     if (!arity_matches(handle, callback)) {
       return {{},
               {ScriptModuleErrorCode::InvalidExport,
-               "TurboScript export arity does not match its FlexUI callback"}};
+               "Toad export arity does not match its FlexUI callback"}};
     }
     return {handle, {}};
   }
@@ -558,18 +558,18 @@ public:
   ScriptCallResult call(ScriptExportHandle handle, const ScriptCallContext &context) override {
     if (std::this_thread::get_id() != owner_thread_) {
       return {{ScriptModuleErrorCode::RuntimeFailure,
-               "TurboScript module accessed from a non-owner thread"}};
+               "Toad module accessed from a non-owner thread"}};
     }
     const auto metadata = export_metadata_.find(handle.value);
     if (!handle || metadata == export_metadata_.end()) {
-      return {{ScriptModuleErrorCode::InvalidExport, "unknown TurboScript export handle"}};
+      return {{ScriptModuleErrorCode::InvalidExport, "unknown Toad export handle"}};
     }
 
-    std::array<turbo_script_value_view_t, 1> arguments{};
-    std::array<turbo_script_record_entry_view_t, 2> target_entries{};
-    std::array<turbo_script_record_entry_view_t, 2> current_target_entries{};
-    std::array<turbo_script_record_entry_view_t, 17> event_entries{};
-    std::array<turbo_script_record_entry_view_t, 5> completion_entries{};
+    std::array<toad_script_value_view_t, 1> arguments{};
+    std::array<toad_script_record_entry_view_t, 2> target_entries{};
+    std::array<toad_script_record_entry_view_t, 2> current_target_entries{};
+    std::array<toad_script_record_entry_view_t, 17> event_entries{};
+    std::array<toad_script_record_entry_view_t, 5> completion_entries{};
     std::size_t argument_count = 0;
     ScriptModuleError argument_error;
     if (!make_arguments(context, arguments, argument_count, target_entries, current_target_entries,
@@ -579,18 +579,18 @@ public:
     if (argument_count < metadata->second.min_arity ||
         argument_count > metadata->second.max_arity) {
       return {{ScriptModuleErrorCode::InvalidExport,
-               "TurboScript export arity does not match its FlexUI callback"}};
+               "Toad export arity does not match its FlexUI callback"}};
     }
 
-    turbo_script_result_reset(result_);
-    const auto status = turbo_script_instance_call(instance_, handle.value, arguments.data(),
+    toad_script_result_reset(result_);
+    const auto status = toad_script_instance_call(instance_, handle.value, arguments.data(),
                                                    argument_count, &call_options_, result_);
-    if (status != TURBO_SCRIPT_STATUS_OK) {
+    if (status != TOAD_SCRIPT_STATUS_OK) {
       return {make_error(result_, status, "call export")};
     }
-    turbo_script_value_view_t returned{};
-    const auto value_status = turbo_script_result_get_value(result_, &returned);
-    if (value_status != TURBO_SCRIPT_STATUS_OK) {
+    toad_script_value_view_t returned{};
+    const auto value_status = toad_script_result_get_value(result_, &returned);
+    if (value_status != TOAD_SCRIPT_STATUS_OK) {
       return {make_error(result_, value_status, "read callback result")};
     }
     ScriptCallResult output;
@@ -612,11 +612,11 @@ private:
   }
 
   static bool make_arguments(
-      const ScriptCallContext &context, std::array<turbo_script_value_view_t, 1> &arguments,
-      std::size_t &argument_count, std::array<turbo_script_record_entry_view_t, 2> &target_entries,
-      std::array<turbo_script_record_entry_view_t, 2> &current_target_entries,
-      std::array<turbo_script_record_entry_view_t, 17> &event_entries,
-      std::array<turbo_script_record_entry_view_t, 5> &completion_entries,
+      const ScriptCallContext &context, std::array<toad_script_value_view_t, 1> &arguments,
+      std::size_t &argument_count, std::array<toad_script_record_entry_view_t, 2> &target_entries,
+      std::array<toad_script_record_entry_view_t, 2> &current_target_entries,
+      std::array<toad_script_record_entry_view_t, 17> &event_entries,
+      std::array<toad_script_record_entry_view_t, 5> &completion_entries,
       ScriptModuleError &error) {
     switch (context.callback) {
     case ScriptCallbackKind::Mount:
@@ -636,7 +636,7 @@ private:
       if (context.service_completion->script_request_id >
           static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)())) {
         error = {ScriptModuleErrorCode::ResourceLimitExceeded,
-                 "FlexUI service request ID exceeds TurboScript int64 range"};
+                 "FlexUI service request ID exceeds Toad int64 range"};
         return false;
       }
       const char *status = completion_status_name(context.service_completion->status);
@@ -652,7 +652,7 @@ private:
           record_entry("payload", text_value(context.service_completion->payload)),
           record_entry("error_code", text_value(context.service_completion->error_code)),
           record_entry("error_message", text_value(context.service_completion->error_message))};
-      arguments[0].kind = TURBO_SCRIPT_VALUE_RECORD;
+      arguments[0].kind = TOAD_SCRIPT_VALUE_RECORD;
       arguments[0].as.record = {completion_entries.data(), completion_entries.size()};
       argument_count = 1;
       return true;
@@ -678,22 +678,22 @@ private:
         current_target.generation >
             static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
       error = {ScriptModuleErrorCode::ResourceLimitExceeded,
-               "FlexUI event target generation exceeds TurboScript int64 range"};
+               "FlexUI event target generation exceeds Toad int64 range"};
       return false;
     }
 
     target_entries = {record_entry("id", text_value(context.event->target.id)),
                       record_entry("generation", integer_value(static_cast<std::int64_t>(
                                                      context.event->target.generation)))};
-    turbo_script_value_view_t target{};
-    target.kind = TURBO_SCRIPT_VALUE_RECORD;
+    toad_script_value_view_t target{};
+    target.kind = TOAD_SCRIPT_VALUE_RECORD;
     target.as.record = {target_entries.data(), target_entries.size()};
 
     current_target_entries = {record_entry("id", text_value(current_target.id)),
                               record_entry("generation", integer_value(static_cast<std::int64_t>(
                                                              current_target.generation)))};
-    turbo_script_value_view_t current_target_value{};
-    current_target_value.kind = TURBO_SCRIPT_VALUE_RECORD;
+    toad_script_value_view_t current_target_value{};
+    current_target_value.kind = TOAD_SCRIPT_VALUE_RECORD;
     current_target_value.as.record = {current_target_entries.data(), current_target_entries.size()};
 
     event_entries = {
@@ -714,7 +714,7 @@ private:
         record_entry("propagate", bool_value(context.event->propagate)),
         record_entry("target_valid", bool_value(static_cast<bool>(context.event->target))),
         record_entry("current_target_valid", bool_value(static_cast<bool>(current_target)))};
-    arguments[0].kind = TURBO_SCRIPT_VALUE_RECORD;
+    arguments[0].kind = TOAD_SCRIPT_VALUE_RECORD;
     arguments[0].as.record = {event_entries.data(), event_entries.size()};
     argument_count = 1;
     return true;
@@ -722,88 +722,88 @@ private:
 
   void close_or_terminate() noexcept {
     if (instance_ != nullptr) {
-      turbo_script_result_reset(result_);
-      if (turbo_script_instance_destroy(instance_, result_) != TURBO_SCRIPT_STATUS_OK) {
+      toad_script_result_reset(result_);
+      if (toad_script_instance_destroy(instance_, result_) != TOAD_SCRIPT_STATUS_OK) {
         std::terminate();
       }
       instance_ = nullptr;
     }
     if (module_ != nullptr) {
-      turbo_script_result_reset(result_);
-      if (turbo_script_module_destroy(module_, result_) != TURBO_SCRIPT_STATUS_OK) {
+      toad_script_result_reset(result_);
+      if (toad_script_module_destroy(module_, result_) != TOAD_SCRIPT_STATUS_OK) {
         std::terminate();
       }
       module_ = nullptr;
     }
     if (result_ != nullptr) {
-      turbo_script_result_destroy(result_);
+      toad_script_result_destroy(result_);
       result_ = nullptr;
     }
     if (context_ != nullptr) {
-      turbo_script_free(context_);
+      toad_script_free(context_);
       context_ = nullptr;
     }
   }
 
-  turbo_script_ctx_t *context_ = nullptr;
-  turbo_script_result_t *result_ = nullptr;
-  turbo_script_module_t *module_ = nullptr;
-  turbo_script_instance_t *instance_ = nullptr;
-  TurboScriptControllerOptions options_;
-  turbo_script_call_options_t call_options_{};
+  toad_script_ctx_t *context_ = nullptr;
+  toad_script_result_t *result_ = nullptr;
+  toad_script_module_t *module_ = nullptr;
+  toad_script_instance_t *instance_ = nullptr;
+  ToadControllerOptions options_;
+  toad_script_call_options_t call_options_{};
   std::thread::id owner_thread_;
   std::unordered_map<std::string, ScriptExportHandle> export_cache_;
   std::unordered_map<std::uint64_t, ExportMetadata> export_metadata_;
 };
 
-void destroy_partial_or_terminate(turbo_script_ctx_t *context, turbo_script_result_t *result,
-                                  turbo_script_module_t *module,
-                                  turbo_script_instance_t *instance) noexcept {
+void destroy_partial_or_terminate(toad_script_ctx_t *context, toad_script_result_t *result,
+                                  toad_script_module_t *module,
+                                  toad_script_instance_t *instance) noexcept {
   if (instance != nullptr) {
-    turbo_script_result_reset(result);
-    if (turbo_script_instance_destroy(instance, result) != TURBO_SCRIPT_STATUS_OK) {
+    toad_script_result_reset(result);
+    if (toad_script_instance_destroy(instance, result) != TOAD_SCRIPT_STATUS_OK) {
       std::terminate();
     }
   }
   if (module != nullptr) {
-    turbo_script_result_reset(result);
-    if (turbo_script_module_destroy(module, result) != TURBO_SCRIPT_STATUS_OK) {
+    toad_script_result_reset(result);
+    if (toad_script_module_destroy(module, result) != TOAD_SCRIPT_STATUS_OK) {
       std::terminate();
     }
   }
   if (result != nullptr) {
-    turbo_script_result_destroy(result);
+    toad_script_result_destroy(result);
   }
   if (context != nullptr) {
-    turbo_script_free(context);
+    toad_script_free(context);
   }
 }
 
 } // namespace
 
-TurboScriptModuleCreateResult
-create_turboscript_controller_module(std::string_view source, std::string_view module_name,
-                                     TurboScriptControllerOptions options) {
-  turbo_script_ctx_t *context = nullptr;
-  turbo_script_result_t *result = nullptr;
-  turbo_script_module_t *module = nullptr;
-  turbo_script_instance_t *instance = nullptr;
+ToadModuleCreateResult
+create_toad_controller_module(std::string_view source, std::string_view module_name,
+                                     ToadControllerOptions options) {
+  toad_script_ctx_t *context = nullptr;
+  toad_script_result_t *result = nullptr;
+  toad_script_module_t *module = nullptr;
+  toad_script_instance_t *instance = nullptr;
   try {
-    context = turbo_script_init_with_plugin_authorizer(TURBO_SCRIPT_INIT_DEFAULT,
+    context = toad_script_init_with_plugin_authorizer(TOAD_SCRIPT_INIT_DEFAULT,
                                                        deny_native_plugin, nullptr);
     if (context == nullptr) {
       return {
           {},
-          {ScriptModuleErrorCode::ResourceLimitExceeded, "unable to create TurboScript context"}};
+          {ScriptModuleErrorCode::ResourceLimitExceeded, "unable to create Toad context"}};
     }
-    auto status = turbo_script_result_create(context, &result);
-    if (status != TURBO_SCRIPT_STATUS_OK) {
+    auto status = toad_script_result_create(context, &result);
+    if (status != TOAD_SCRIPT_STATUS_OK) {
       destroy_partial_or_terminate(context, result, module, instance);
-      return {{}, {map_status(status), "unable to create TurboScript result storage"}};
+      return {{}, {map_status(status), "unable to create Toad result storage"}};
     }
 
-    turbo_script_module_options_t module_options{};
-    turbo_script_module_options_init(&module_options);
+    toad_script_module_options_t module_options{};
+    toad_script_module_options_init(&module_options);
     module_options.module_name = string_view(module_name);
     override_if_nonzero(module_options.max_source_bytes, options.compile_limits.max_source_bytes);
     override_if_nonzero(module_options.max_ast_nodes, options.compile_limits.max_ast_nodes);
@@ -811,18 +811,18 @@ create_turboscript_controller_module(std::string_view source, std::string_view m
     override_if_nonzero(module_options.max_exports, options.compile_limits.max_exports);
     override_if_nonzero(module_options.max_string_bytes, options.compile_limits.max_string_bytes);
     status =
-        turbo_script_module_compile(context, string_view(source), &module_options, result, &module);
-    if (status != TURBO_SCRIPT_STATUS_OK) {
+        toad_script_module_compile(context, string_view(source), &module_options, result, &module);
+    if (status != TOAD_SCRIPT_STATUS_OK) {
       auto error = make_error(result, status, "compile module");
       destroy_partial_or_terminate(context, result, module, instance);
       return {{}, std::move(error)};
     }
 
-    turbo_script_instance_options_t instance_options{};
-    turbo_script_instance_options_init(&instance_options);
-    instance_options.mode = options.execution_mode == TurboScriptExecutionMode::Jit
-                                ? TURBO_SCRIPT_EXEC_JIT
-                                : TURBO_SCRIPT_EXEC_INTERPRETER;
+    toad_script_instance_options_t instance_options{};
+    toad_script_instance_options_init(&instance_options);
+    instance_options.mode = options.execution_mode == ToadExecutionMode::Jit
+                                ? TOAD_SCRIPT_EXEC_JIT
+                                : TOAD_SCRIPT_EXEC_INTERPRETER;
     override_if_nonzero(instance_options.max_retained_bytes,
                         options.instance_limits.max_retained_bytes);
     override_if_nonzero(instance_options.max_stack_bytes, options.instance_limits.max_stack_bytes);
@@ -832,24 +832,24 @@ create_turboscript_controller_module(std::string_view source, std::string_view m
     override_if_nonzero(instance_options.max_value_nodes, options.instance_limits.max_value_nodes);
     override_if_nonzero(instance_options.max_result_bytes,
                         options.instance_limits.max_result_bytes);
-    status = turbo_script_instance_create(module, &instance_options, result, &instance);
-    if (status != TURBO_SCRIPT_STATUS_OK) {
+    status = toad_script_instance_create(module, &instance_options, result, &instance);
+    if (status != TOAD_SCRIPT_STATUS_OK) {
       auto error = make_error(result, status, "create module instance");
       destroy_partial_or_terminate(context, result, module, instance);
       return {{}, std::move(error)};
     }
 
-    return {std::make_unique<TurboScriptModule>(context, result, module, instance, options), {}};
+    return {std::make_unique<ToadModule>(context, result, module, instance, options), {}};
   } catch (const std::exception &exception) {
     destroy_partial_or_terminate(context, result, module, instance);
     return {{},
             {ScriptModuleErrorCode::ResourceLimitExceeded,
-             std::string("TurboScript adapter allocation failed: ") + exception.what()}};
+             std::string("Toad adapter allocation failed: ") + exception.what()}};
   } catch (...) {
     destroy_partial_or_terminate(context, result, module, instance);
     return {{},
             {ScriptModuleErrorCode::RuntimeFailure,
-             "TurboScript adapter failed with an unknown exception"}};
+             "Toad adapter failed with an unknown exception"}};
   }
 }
 

@@ -1,0 +1,219 @@
+#include <flexUI/application.h>
+#include <flexUI/application_toad.h>
+
+#include <tinytest.hpp>
+
+#include <string>
+#include <string_view>
+
+namespace {
+
+void click_button(flexUI::DesktopApplication &application) {
+  auto down = flexUI::Event::mouse_down(10.0F, 10.0F);
+  auto up = flexUI::Event::mouse_up(10.0F, 10.0F);
+  check(application.dispatch_event(down));
+  check(application.dispatch_event(up));
+  application.box().update();
+}
+
+void run_application_lifecycle(flexUI::ToadExecutionMode mode) {
+  constexpr std::string_view xml = R"xml(
+    <ui name="ToadDesktop" xmlns:on="urn:flexui:event" xmlns:bind="urn:flexui:binding">
+      <button id="save" text="Save" on:click="save_document"
+              bind:class_saved="${save_count &gt; 0}"/>
+    </ui>
+  )xml";
+  constexpr std::string_view replacement_xml = R"xml(
+    <ui name="ToadReloaded" xmlns:on="urn:flexui:event" xmlns:bind="urn:flexui:binding">
+      <button id="replacement" text="Save again" on:click="save_document"
+              bind:class_saved="${save_count &gt; 0}"/>
+    </ui>
+  )xml";
+  constexpr std::string_view script_body = R"toad(
+    saves=0;
+    func on_mount(){
+      return map {mutations:list(
+        map {type:"set_binding_number",name:"save_count",value:0})};
+    };
+    func save_document(event){
+      saves=saves+1;
+      return map {mutations:list(
+        map {type:"set_text",target:event.target,text:saved_text},
+        map {type:"set_style_number",target:event.target,property:"opacity",value:0.35},
+        map {type:"set_binding_number",name:"save_count",value:saves})};
+    };
+    func on_unmount(){
+      if(saves<1){throw "unmount before save";};
+      return null;
+    };
+    export("on_mount");export("save_document");export("on_unmount");
+  )toad";
+  const std::string script = "saved_text=\"Saved\";" + std::string(script_body);
+  const std::string replacement_script =
+      "saved_text=\"Saved after reload\";" + std::string(script_body);
+  const std::string replacement_css =
+      "#replacement { width: 180px; height: 40px; opacity: 0.8; }";
+
+  flexUI::ToadControllerOptions options;
+  options.execution_mode = mode;
+  flexUI::DesktopApplicationBuilder builder(nullptr);
+  builder.xml_entry(std::string(xml))
+      .stylesheet("#save { width: 120px; height: 40px; opacity: 0.9; }")
+      .binding_input_number("save_count", -1.0)
+      .script(script, flexUI::make_toad_desktop_module_factory(options));
+
+  auto built = builder.build();
+  check(static_cast<bool>(built));
+  if (!built) {
+    return;
+  }
+
+  auto &application = *built.application;
+  auto *save = application.box().get_by_id("save");
+  check_not_null(save);
+  check_not_null(application.controller());
+  if (save == nullptr || application.controller() == nullptr) {
+    return;
+  }
+  application.box().set_viewport(320.0F, 200.0F);
+  application.box().update();
+  check(application.state() == flexUI::DesktopApplicationState::Ready);
+  check(application.controller()->state() == flexUI::ControllerState::Mounted);
+  check_equal(application.box().bindings().inputs().number("save_count"), 0.0);
+  check_false(save->has_class("saved"));
+  check_within(save->style_.width, 120.0F, 0.001F);
+  check_within(save->computed_style->opacity, 0.9F, 0.001F);
+
+  click_button(application);
+  check_equal(save->text(), "Saved");
+  check_within(save->computed_style->opacity, 0.35F, 0.001F);
+  check_equal(application.box().bindings().inputs().number("save_count"), 1.0);
+  check(save->has_class("saved"));
+
+  auto *active_box = &application.box();
+  auto *active_controller = application.controller();
+  const auto active_generation = application.generation();
+  const auto rejected = application.reload({
+      std::string(replacement_xml), replacement_css,
+      "func on_mount(){throw \"candidate mount rejected\";};"
+      "func save_document(event){return null;};"
+      "export(\"on_mount\");export(\"save_document\");",
+      "rejected-toad-reload"});
+  check_false(static_cast<bool>(rejected));
+  check(rejected.error.code == flexUI::DesktopApplicationErrorCode::ControllerMountFailed);
+  check(rejected.error.controller_error.stage == flexUI::ControllerStage::Mount);
+  check(rejected.error.controller_error.module_error.code ==
+        flexUI::ScriptModuleErrorCode::RuntimeFailure);
+  check_equal(&application.box(), active_box);
+  check_equal(application.controller(), active_controller);
+  check_equal(application.generation(), active_generation);
+  check_equal(application.box().get_by_id("save"), save);
+  check_null(application.box().get_by_id("replacement"));
+  check_equal(application.sources().script, script);
+  check_equal(application.program().name(), "ToadDesktop");
+  check(application.controller()->state() == flexUI::ControllerState::Mounted);
+  check_equal(save->text(), "Saved");
+  check_within(save->computed_style->opacity, 0.35F, 0.001F);
+  check_equal(application.box().bindings().inputs().number("save_count"), 1.0);
+
+  // A second native click proves that rejected reload retained the live
+  // script's state and event route, not just the last visible UI values.
+  click_button(application);
+  check_equal(application.box().bindings().inputs().number("save_count"), 2.0);
+
+  const auto reloaded = application.reload({std::string(replacement_xml), replacement_css,
+                                            replacement_script, "replacement-toad-module"});
+  check(static_cast<bool>(reloaded));
+  if (!reloaded) {
+    return;
+  }
+  check_not_equal(&application.box(), active_box);
+  check_not_equal(application.controller(), active_controller);
+  check_equal(application.generation(), active_generation + 1);
+  check_equal(application.sources().script, replacement_script);
+  check_equal(application.sources().script_module_name, "replacement-toad-module");
+  check_equal(application.program().name(), "ToadReloaded");
+  check_null(application.box().get_by_id("save"));
+  auto *replacement = application.box().get_by_id("replacement");
+  check_not_null(replacement);
+  if (replacement == nullptr) {
+    return;
+  }
+  application.box().set_viewport(320.0F, 200.0F);
+  application.box().update();
+  check(application.controller()->state() == flexUI::ControllerState::Mounted);
+  check_equal(replacement->text(), "Save again");
+  check_within(replacement->style_.width, 180.0F, 0.001F);
+  check_within(replacement->computed_style->opacity, 0.8F, 0.001F);
+  check_equal(application.box().bindings().inputs().number("save_count"), 0.0);
+  check_false(replacement->has_class("saved"));
+
+  click_button(application);
+  check_equal(replacement->text(), "Saved after reload");
+  check_within(replacement->computed_style->opacity, 0.35F, 0.001F);
+  check_equal(application.box().bindings().inputs().number("save_count"), 1.0);
+  check(replacement->has_class("saved"));
+
+  check(application.request_close());
+  check(application.state() == flexUI::DesktopApplicationState::CloseRequested);
+  auto closed_event = flexUI::Event::mouse_down(10.0F, 10.0F);
+  const auto closed_dispatch = application.dispatch_event(closed_event);
+  check_false(static_cast<bool>(closed_dispatch));
+  check(closed_dispatch.error.code == flexUI::DesktopApplicationErrorCode::InvalidState);
+  check(application.shutdown());
+  check(application.state() == flexUI::DesktopApplicationState::Shutdown);
+  check(application.controller()->state() == flexUI::ControllerState::Empty);
+  check_equal(application.box().get_by_id("replacement"), replacement);
+  check_equal(replacement->text(), "Saved after reload");
+  check_equal(application.box().bindings().inputs().number("save_count"), 1.0);
+  check(application.shutdown());
+}
+
+void run_unmount_failure(flexUI::ToadExecutionMode mode) {
+  flexUI::ToadControllerOptions options;
+  options.execution_mode = mode;
+  flexUI::DesktopApplicationBuilder builder(nullptr);
+  builder.xml_entry("<ui name=\"ToadUnmount\"><div id=\"root\"/></ui>")
+      .script("func on_unmount(){throw \"Toad unmount rejected\";};"
+              "export(\"on_unmount\");",
+              flexUI::make_toad_desktop_module_factory(options));
+  auto built = builder.build();
+  check(static_cast<bool>(built));
+  if (!built) {
+    return;
+  }
+
+  auto &application = *built.application;
+  check(application.request_close());
+  const auto shutdown = application.shutdown();
+  check_false(static_cast<bool>(shutdown));
+  check(shutdown.error.code == flexUI::DesktopApplicationErrorCode::ControllerUnmountFailed);
+  check(shutdown.error.controller_error.stage == flexUI::ControllerStage::Unmount);
+  check_equal(shutdown.error.controller_error.handler, "on_unmount");
+  check(shutdown.error.controller_error.module_error.code ==
+        flexUI::ScriptModuleErrorCode::RuntimeFailure);
+  check(application.state() == flexUI::DesktopApplicationState::Shutdown);
+  check(application.controller()->state() == flexUI::ControllerState::Empty);
+  check_not_null(application.box().get_by_id("root"));
+  check(application.shutdown());
+}
+
+} // namespace
+
+spec("FlexUI Toad desktop application composition") {
+  it("applies typed effects and preserves application lifecycle with the interpreter") {
+    run_application_lifecycle(flexUI::ToadExecutionMode::Interpreter);
+  }
+
+  it("applies typed effects and preserves application lifecycle with the JIT") {
+    run_application_lifecycle(flexUI::ToadExecutionMode::Jit);
+  }
+
+  it("reports a real interpreter unmount failure after completing shutdown") {
+    run_unmount_failure(flexUI::ToadExecutionMode::Interpreter);
+  }
+
+  it("reports a real JIT unmount failure after completing shutdown") {
+    run_unmount_failure(flexUI::ToadExecutionMode::Jit);
+  }
+}

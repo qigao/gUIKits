@@ -224,19 +224,19 @@ flexui_configure_tinytest(test_script_controller)
 set_target_properties(test_script_controller PROPERTIES FOLDER "flexUI/tests")
 add_test(NAME test_script_controller COMMAND test_script_controller)
 
-if(FLEXUI_ENABLE_TURBOSCRIPT)
-  add_executable(test_turboscript_controller test_turboscript_controller.cpp)
+if(FLEXUI_ENABLE_TOAD)
+  add_executable(test_toad_controller test_toad_controller.cpp)
   target_link_libraries(
-    test_turboscript_controller PRIVATE FlexUI::ControllerTurboScript)
-  flexui_configure_tinytest(test_turboscript_controller)
+    test_toad_controller PRIVATE FlexUI::ControllerToad)
+  flexui_configure_tinytest(test_toad_controller)
   set_target_properties(
-    test_turboscript_controller PROPERTIES FOLDER "flexUI/tests")
-  add_test(NAME test_turboscript_controller COMMAND test_turboscript_controller)
+    test_toad_controller PROPERTIES FOLDER "flexUI/tests")
+  add_test(NAME test_toad_controller COMMAND test_toad_controller)
   if(WIN32)
     get_filename_component(
       _flexui_compiler_runtime_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
     set_property(
-      TEST test_turboscript_controller PROPERTY ENVIRONMENT_MODIFICATION
+      TEST test_toad_controller PROPERTY ENVIRONMENT_MODIFICATION
       "PATH=path_list_prepend:${_flexui_compiler_runtime_dir}")
   endif()
 endif()
@@ -353,29 +353,29 @@ if(FLEX_BUILD_GCANVAS_GPU_TESTS AND TARGET FlexUI::GCanvasWindowHost)
                COMMAND flexui_desktop_editor --smoke)
       set_tests_properties(
         test_flexui_desktop_editor_smoke
-        PROPERTIES LABELS "flexui;integration;gpu;turboscript;plugin")
+        PROPERTIES LABELS "flexui;integration;gpu;toad;plugin")
     endif()
   endif()
 endif()
 
-if(FLEXUI_ENABLE_TURBOSCRIPT)
-  add_executable(test_turboscript_application test_turboscript_application.cpp)
+if(FLEXUI_ENABLE_TOAD)
+  add_executable(test_toad_application test_toad_application.cpp)
   target_link_libraries(
-    test_turboscript_application PRIVATE FlexUI::ControllerTurboScript)
-  flexui_configure_tinytest(test_turboscript_application)
+    test_toad_application PRIVATE FlexUI::ControllerToad)
+  flexui_configure_tinytest(test_toad_application)
   set_target_properties(
-    test_turboscript_application PROPERTIES FOLDER "flexUI/tests")
-  add_test(NAME test_turboscript_application COMMAND test_turboscript_application)
+    test_toad_application PROPERTIES FOLDER "flexUI/tests")
+  add_test(NAME test_toad_application COMMAND test_toad_application)
 
   add_executable(test_desktop_editor_controller
                  test_desktop_editor_controller.cpp)
   target_link_libraries(
     test_desktop_editor_controller
-    PRIVATE FlexUI::ControllerTurboScript Salts::Core)
+    PRIVATE FlexUI::ControllerToad Salts::Core)
   target_compile_definitions(
     test_desktop_editor_controller
     PRIVATE
-      FLEXUI_EDITOR_CONTROLLER_PATH="${CMAKE_SOURCE_DIR}/flexUI/examples/desktop_editor/editor.tbs")
+      FLEXUI_EDITOR_CONTROLLER_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../examples/desktop_editor/editor.toad")
   flexui_configure_tinytest(test_desktop_editor_controller)
   set_target_properties(
     test_desktop_editor_controller PROPERTIES FOLDER "flexUI/tests")
@@ -383,7 +383,7 @@ if(FLEXUI_ENABLE_TURBOSCRIPT)
            COMMAND test_desktop_editor_controller)
   if(WIN32)
     set_property(
-      TEST test_turboscript_application test_desktop_editor_controller
+      TEST test_toad_application test_desktop_editor_controller
       PROPERTY ENVIRONMENT_MODIFICATION
       "PATH=path_list_prepend:${_flexui_compiler_runtime_dir}")
   endif()
@@ -414,7 +414,7 @@ if(WIN32)
     TEST ${_flexui_runtime_tests}
     PROPERTY ENVIRONMENT_MODIFICATION
              "PATH=path_list_prepend:${_flexui_test_compiler_runtime_dir}"
-             "PATH=path_list_prepend:${SALTS_ROOT}/${CMAKE_INSTALL_BINDIR}"
+             "PATH=path_list_prepend:$<TARGET_FILE_DIR:Salts::Core>"
 )
 
   if(TEST test_flexui_desktop_editor_smoke)
@@ -422,7 +422,7 @@ if(WIN32)
       TEST test_flexui_desktop_editor_smoke
       PROPERTY ENVIRONMENT_MODIFICATION
                "PATH=path_list_prepend:${_flexui_test_compiler_runtime_dir}"
-               "PATH=path_list_prepend:${SALTS_ROOT}/${CMAKE_INSTALL_BINDIR}"
+               "PATH=path_list_prepend:$<TARGET_FILE_DIR:Salts::Core>"
 )
   endif()
 endif()

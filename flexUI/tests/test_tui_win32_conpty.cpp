@@ -4,6 +4,17 @@
  * second Tango UI owner, or private Tango API. ResizePseudoConsole is the
  * Windows host-owned operation; SetConsoleWindowInfo is not a substitute.
  */
+// ConPTY requires Windows 10 1809. Declare its API floor before Windows
+// headers for both the standalone CMake target and the direct CI build.
+#ifndef _WIN32_WINNT
+#define _WIN32_WINNT 0x0A00
+#endif
+#ifndef WINVER
+#define WINVER _WIN32_WINNT
+#endif
+#ifndef NTDDI_VERSION
+#define NTDDI_VERSION 0x0A000006
+#endif
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>

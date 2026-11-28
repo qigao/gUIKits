@@ -2,8 +2,9 @@ cmake_minimum_required(VERSION 3.20...3.31)
 project(StunXmlRuntimeQualification LANGUAGES C CXX)
 include(CTest)
 get_filename_component(STUN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
-find_package(Salts CONFIG REQUIRED PATHS "$ENV{SALTS_ROOT}" NO_DEFAULT_PATH)
-find_package(SaltsUtils CONFIG REQUIRED PATHS "$ENV{SALTS_ROOT}" NO_DEFAULT_PATH)
+find_package(SaltsBase CONFIG REQUIRED PATHS "$ENV{SALTS_BASE_ROOT}" NO_DEFAULT_PATH)
+find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}" NO_DEFAULT_PATH)
+find_package(SaltsUtils CONFIG REQUIRED PATHS "$ENV{SALTS_UTILS_ROOT}" NO_DEFAULT_PATH)
 find_package(Threads REQUIRED)
 find_program(RE2C_EXECUTABLE re2c REQUIRED)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
@@ -15,12 +16,13 @@ set(ENABLE_SANITIZER_UNDEFINED ON CACHE BOOL "Qualify production runtime")
 include("${STUN_ROOT}/cmake/Sanitizers.cmake")
 
 # The same production targets and complete source lists used by the application.
-# Only their optional test/example/window/GPU/JIT consumers are disabled.
+# Optional test/example/window/GPU consumers stay disabled; native Toad
+# acceptance is opt-in so the sanitizer profile keeps its existing scope.
 set(BUILD_TESTING OFF)
 set(BUILD_SHARED_LIBS OFF)
 set(NANOGUI_BUILD_EXAMPLES OFF)
 set(FLEXUI_ENABLE_PLUGINS ON)
-set(FLEXUI_ENABLE_TURBOSCRIPT OFF)
+option(FLEXUI_ENABLE_TOAD "Qualify the published Toad controller runtime" OFF)
 foreach(option IN ITEMS GCANVAS_BUILD_OPENGL GCANVAS_BUILD_GLES
     GCANVAS_BUILD_ANDROID_EGL GCANVAS_BUILD_VULKAN GCANVAS_BUILD_SVG
     GCANVAS_BUILD_WINDOW GCANVAS_BUILD_TESTS GCANVAS_BUILD_EXAMPLES
@@ -68,6 +70,25 @@ foreach(test IN ITEMS test_ui_content_models test_ui_xml_admission test_ui_xml
   set_tests_properties(${test} PROPERTIES TIMEOUT 120)
   add_dependencies(stun_xml_runtime_qualification ${test})
 endforeach()
+if(FLEXUI_ENABLE_TOAD)
+  foreach(test IN ITEMS test_toad_controller test_toad_application
+      test_desktop_editor_controller)
+    add_executable(${test} "${STUN_ROOT}/flexUI/tests/${test}.cpp")
+    target_link_libraries(${test} PRIVATE FlexUI::ControllerToad Salts::TinyTest)
+    add_test(NAME ${test} COMMAND ${test})
+    set_tests_properties(${test} PROPERTIES TIMEOUT 120)
+    add_dependencies(stun_xml_runtime_qualification ${test})
+  endforeach()
+  target_link_libraries(test_desktop_editor_controller PRIVATE Salts::Core)
+  target_compile_definitions(test_desktop_editor_controller PRIVATE
+    FLEXUI_EDITOR_CONTROLLER_PATH="${STUN_ROOT}/flexUI/examples/desktop_editor/editor.toad")
+  if(WIN32)
+    get_filename_component(_flexui_compiler_runtime_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    set_property(TEST test_toad_controller test_toad_application
+      test_desktop_editor_controller PROPERTY ENVIRONMENT_MODIFICATION
+      "PATH=path_list_prepend:${_flexui_compiler_runtime_dir}")
+  endif()
+endif()
 # This exact production Controller/service boundary now includes the registry,
 # bounded MPSC mailbox, and owner-thread dispatcher; all run with ASan/UBSan
 # and a separate LSan build, plus Windows/macOS headless native CTest.

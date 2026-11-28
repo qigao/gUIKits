@@ -3,7 +3,7 @@
  */
 
 #include "tui_terminal_internal.h"
-#include <salts_unicode.h>
+#include <unicode.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -193,8 +193,8 @@ static bool terminal_cell_valid(const tui_buffer_t* buffer, int x, int y,
         const vstr input = vstr_from_buf(cell->grapheme,
                                          cell->grapheme_len);
         size_t cursor = 0u;
-        salts_unicode_scalar first;
-        if (salts_unicode_utf8_next(input, &cursor, &first) !=
+        unicode_scalar first;
+        if (unicode_utf8_next(input, &cursor, &first) !=
                 SALTS_UNICODE_OK ||
             first.value != cell->ch) return false;
     } else {

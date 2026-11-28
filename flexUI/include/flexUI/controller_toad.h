@@ -9,14 +9,14 @@
 
 namespace flexUI {
 
-enum class TurboScriptExecutionMode {
+enum class ToadExecutionMode {
   Interpreter,
   Jit,
 };
 
-using TurboScriptInterruptCallback = bool (*)(void *user_data);
+using ToadInterruptCallback = bool (*)(void *user_data);
 
-struct TurboScriptCompileLimits {
+struct ToadCompileLimits {
   std::size_t max_source_bytes = 0;
   std::size_t max_ast_nodes = 0;
   std::size_t max_imports = 0;
@@ -24,7 +24,7 @@ struct TurboScriptCompileLimits {
   std::size_t max_string_bytes = 0;
 };
 
-struct TurboScriptInstanceLimits {
+struct ToadInstanceLimits {
   std::size_t max_retained_bytes = 0;
   std::size_t max_stack_bytes = 0;
   std::uint32_t max_recursion = 0;
@@ -34,7 +34,7 @@ struct TurboScriptInstanceLimits {
   std::size_t max_result_bytes = 0;
 };
 
-struct TurboScriptCallLimits {
+struct ToadCallLimits {
   std::uint32_t max_recursion = 0;
   std::uint32_t max_steps = 0;
   std::uint32_t max_loop_iterations = 0;
@@ -42,28 +42,28 @@ struct TurboScriptCallLimits {
   std::size_t max_result_bytes = 0;
 };
 
-/// Fixed resource policy for one TurboScript controller module.
+/// Fixed resource policy for one Toad controller module.
 ///
-/// Zero-valued limits preserve TurboScript's bounded defaults. The interrupt
+/// Zero-valued limits preserve Toad's bounded defaults. The interrupt
 /// callback is borrowed for the created module's lifetime and runs
 /// synchronously on the module owner thread.
-struct TurboScriptControllerOptions {
-  TurboScriptExecutionMode execution_mode = TurboScriptExecutionMode::Jit;
-  TurboScriptCompileLimits compile_limits;
-  TurboScriptInstanceLimits instance_limits;
-  TurboScriptCallLimits call_limits;
-  TurboScriptInterruptCallback interrupt = nullptr;
+struct ToadControllerOptions {
+  ToadExecutionMode execution_mode = ToadExecutionMode::Jit;
+  ToadCompileLimits compile_limits;
+  ToadInstanceLimits instance_limits;
+  ToadCallLimits call_limits;
+  ToadInterruptCallback interrupt = nullptr;
   void *interrupt_user_data = nullptr;
 };
 
-struct TurboScriptModuleCreateResult {
+struct ToadModuleCreateResult {
   std::unique_ptr<IScriptModule> module;
   ScriptModuleError error;
 
   explicit operator bool() const noexcept { return module != nullptr && !static_cast<bool>(error); }
 };
 
-/// Compiles one source-backed TurboScript module and creates its isolated
+/// Compiles one source-backed Toad module and creates its isolated
 /// stateful instance. The returned module is owner-thread-affine and must be
 /// destroyed on the creating thread.
 ///
@@ -74,11 +74,11 @@ struct TurboScriptModuleCreateResult {
 /// malformed entries, and bounded-batch overflow fail the whole callback, so
 /// no partial effect is returned to ScriptController.
 ///
-/// Native TurboScript plugins are denied at this boundary. Source and module
+/// Native Toad plugins are denied at this boundary. Source and module
 /// name are copied before this call returns.
-TurboScriptModuleCreateResult
-create_turboscript_controller_module(std::string_view source,
+ToadModuleCreateResult
+create_toad_controller_module(std::string_view source,
                                      std::string_view module_name = "flexui-controller",
-                                     TurboScriptControllerOptions options = {});
+                                     ToadControllerOptions options = {});
 
 } // namespace flexUI

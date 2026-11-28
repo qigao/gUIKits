@@ -11,7 +11,7 @@
             "hidden": true,
             "displayName": "Developer Build (Windows, Base)",
             "inherits": [
-                "dev-win-msvc-ninja",
+                "dev-win-llvm-mingw-ninja",
                 "pkg-vcpkg"
             ]
         },
@@ -20,7 +20,7 @@
             "hidden": true,
             "displayName": "Release Build (Windows, Base)",
             "inherits": [
-                "release-win-msvc-ninja",
+                "release-win-llvm-mingw-ninja",
                 "pkg-vcpkg"
             ]
         },

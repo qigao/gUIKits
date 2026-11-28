@@ -1,6 +1,6 @@
 #include <flexUI/box.h>
 #include <flexUI/box_mutation_host.h>
-#include <flexUI/controller_turboscript.h>
+#include <flexUI/controller_toad.h>
 
 #include <tinytest.hpp>
 
@@ -21,15 +21,15 @@ std::shared_ptr<const flexUI::CompiledUiProgram> controller_program() {
   return compiled.program;
 }
 
-flexUI::TurboScriptModuleCreateResult
-create_module(std::string_view source, flexUI::TurboScriptExecutionMode mode,
-              flexUI::TurboScriptInterruptCallback interrupt = nullptr,
+flexUI::ToadModuleCreateResult
+create_module(std::string_view source, flexUI::ToadExecutionMode mode,
+              flexUI::ToadInterruptCallback interrupt = nullptr,
               void *interrupt_user_data = nullptr) {
-  flexUI::TurboScriptControllerOptions options;
+  flexUI::ToadControllerOptions options;
   options.execution_mode = mode;
   options.interrupt = interrupt;
   options.interrupt_user_data = interrupt_user_data;
-  return flexUI::create_turboscript_controller_module(source, "flexui-controller-test", options);
+  return flexUI::create_toad_controller_module(source, "flexui-controller-test", options);
 }
 
 flexUI::ScriptEventSnapshot click_event() {
@@ -42,7 +42,7 @@ flexUI::ScriptEventSnapshot click_event() {
   return event;
 }
 
-void run_lifecycle(flexUI::TurboScriptExecutionMode mode) {
+void run_lifecycle(flexUI::ToadExecutionMode mode) {
   static constexpr std::string_view source =
       "state=0;"
       "func on_mount(){state=1;return null;};"
@@ -73,7 +73,7 @@ void run_lifecycle(flexUI::TurboScriptExecutionMode mode) {
   check(controller.state() == flexUI::ControllerState::Empty);
 }
 
-void run_service_completion_values(flexUI::TurboScriptExecutionMode mode) {
+void run_service_completion_values(flexUI::ToadExecutionMode mode) {
   static constexpr std::string_view source =
       "func save_document(event){return null;};"
       "func on_service_completion(value){"
@@ -140,21 +140,21 @@ bool interrupt_immediately(void *user_data) {
 
 } // namespace
 
-spec("FlexUI TurboScript controller adapter") {
+spec("FlexUI Toad controller adapter") {
   it("runs the controller lifecycle with the interpreter") {
-    run_lifecycle(flexUI::TurboScriptExecutionMode::Interpreter);
+    run_lifecycle(flexUI::ToadExecutionMode::Interpreter);
   }
 
   it("runs the controller lifecycle with the JIT") {
-    run_lifecycle(flexUI::TurboScriptExecutionMode::Jit);
+    run_lifecycle(flexUI::ToadExecutionMode::Jit);
   }
 
   it("passes service completion records with the interpreter") {
-    run_service_completion_values(flexUI::TurboScriptExecutionMode::Interpreter);
+    run_service_completion_values(flexUI::ToadExecutionMode::Interpreter);
   }
 
   it("passes service completion records with the JIT") {
-    run_service_completion_values(flexUI::TurboScriptExecutionMode::Jit);
+    run_service_completion_values(flexUI::ToadExecutionMode::Jit);
   }
 
   it("rejects a service completion export with the wrong arity") {
@@ -162,7 +162,7 @@ spec("FlexUI TurboScript controller adapter") {
         "func save_document(event){return null;};"
         "func on_service_completion(){return null;};"
         "export(\"save_document\");export(\"on_service_completion\");",
-        flexUI::TurboScriptExecutionMode::Interpreter);
+        flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -175,11 +175,11 @@ spec("FlexUI TurboScript controller adapter") {
     check(loaded.error.module_error.code == flexUI::ScriptModuleErrorCode::InvalidExport);
   }
 
-  it("rejects a service request ID outside the TurboScript int64 range") {
+  it("rejects a service request ID outside the Toad int64 range") {
     auto created = create_module(
         "func on_service_completion(value){return null;};"
         "export(\"on_service_completion\");",
-        flexUI::TurboScriptExecutionMode::Interpreter);
+        flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -205,7 +205,7 @@ spec("FlexUI TurboScript controller adapter") {
 
   it("reports source compilation errors without exposing a partial module") {
     const auto created =
-        create_module("func broken( {", flexUI::TurboScriptExecutionMode::Interpreter);
+        create_module("func broken( {", flexUI::ToadExecutionMode::Interpreter);
     check_false(static_cast<bool>(created));
     check_null(created.module.get());
     check(created.error.code == flexUI::ScriptModuleErrorCode::CompileFailure);
@@ -216,7 +216,7 @@ spec("FlexUI TurboScript controller adapter") {
     auto created = create_module("func on_mount(value){return value;};"
                                  "func save_document(event){return event;};"
                                  "export(\"on_mount\");export(\"save_document\");",
-                                 flexUI::TurboScriptExecutionMode::Interpreter);
+                                 flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -230,10 +230,10 @@ spec("FlexUI TurboScript controller adapter") {
   }
 
   it("maps a per-call loop quota breach into a resource failure") {
-    flexUI::TurboScriptControllerOptions options;
-    options.execution_mode = flexUI::TurboScriptExecutionMode::Interpreter;
+    flexUI::ToadControllerOptions options;
+    options.execution_mode = flexUI::ToadExecutionMode::Interpreter;
     options.call_limits.max_loop_iterations = 2;
-    auto created = flexUI::create_turboscript_controller_module(
+    auto created = flexUI::create_toad_controller_module(
         "func on_frame(delta){i=0;while(i<3){i=i+1;};};"
         "func save_document(event){return event;};"
         "export(\"on_frame\");export(\"save_document\");",
@@ -257,7 +257,7 @@ spec("FlexUI TurboScript controller adapter") {
         create_module("func on_frame(delta){i=0;while(1){i=i+1;};};"
                       "func save_document(event){return event;};"
                       "export(\"on_frame\");export(\"save_document\");",
-                      flexUI::TurboScriptExecutionMode::Jit, interrupt_immediately, &checks);
+                      flexUI::ToadExecutionMode::Jit, interrupt_immediately, &checks);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -277,7 +277,7 @@ spec("FlexUI TurboScript controller adapter") {
     auto created = create_module("func on_frame(delta){throw \"frame failed\";};"
                                  "func save_document(event){return event;};"
                                  "export(\"on_frame\");export(\"save_document\");",
-                                 flexUI::TurboScriptExecutionMode::Interpreter);
+                                 flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -292,21 +292,32 @@ spec("FlexUI TurboScript controller adapter") {
     check(controller.state() == flexUI::ControllerState::Faulted);
   }
 
-  it("rejects export resolution from a non-owner thread") {
+  it("rejects cold and cached export resolution from a non-owner thread") {
     auto created = create_module("func save_document(event){return event;};"
                                  "export(\"save_document\");",
-                                 flexUI::TurboScriptExecutionMode::Interpreter);
+                                 flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
     }
-    flexUI::ScriptResolveResult resolved;
-    std::thread worker([&] {
-      resolved = created.module->resolve_export("save_document", flexUI::ScriptCallbackKind::Event);
-    });
-    worker.join();
-    check_false(static_cast<bool>(resolved));
-    check(resolved.error.code == flexUI::ScriptModuleErrorCode::RuntimeFailure);
+    const auto resolve_from_worker = [&] {
+      flexUI::ScriptResolveResult resolved;
+      std::thread worker([&] {
+        resolved =
+            created.module->resolve_export("save_document", flexUI::ScriptCallbackKind::Event);
+      });
+      worker.join();
+      check_false(static_cast<bool>(resolved));
+      check_false(resolved.handle.has_value());
+      check(resolved.error.code == flexUI::ScriptModuleErrorCode::RuntimeFailure);
+    };
+
+    resolve_from_worker();
+    const auto cached =
+        created.module->resolve_export("save_document", flexUI::ScriptCallbackKind::Event);
+    check(static_cast<bool>(cached));
+    check(cached.handle.has_value());
+    resolve_from_worker();
   }
 
   it("decodes one transactional effect envelope") {
@@ -324,7 +335,7 @@ spec("FlexUI TurboScript controller adapter") {
         "map {type:\"set_binding_string\",name:\"title\",value:\"Saved\"}),"
         "commands:list(map {request_id:41,capability:\"storage\","
         "operation:\"write\",payload:\"{}\"})};};export(\"emit\");",
-        flexUI::TurboScriptExecutionMode::Jit);
+        flexUI::ToadExecutionMode::Jit);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -374,7 +385,7 @@ spec("FlexUI TurboScript controller adapter") {
     auto created = create_module("func emit(event){return map {mutations:list("
                                  "map {type:\"set_text\",target:event.target,text:\"valid\"},"
                                  "map {type:\"unknown\"})};};export(\"emit\");",
-                                 flexUI::TurboScriptExecutionMode::Interpreter);
+                                 flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -403,7 +414,7 @@ spec("FlexUI TurboScript controller adapter") {
     }
     source += ")};};export(\"emit\");";
 
-    auto created = create_module(source, flexUI::TurboScriptExecutionMode::Interpreter);
+    auto created = create_module(source, flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -424,7 +435,7 @@ spec("FlexUI TurboScript controller adapter") {
 
   it("rejects callback records outside the effect schema") {
     auto created = create_module("func emit(event){return event;};export(\"emit\");",
-                                 flexUI::TurboScriptExecutionMode::Interpreter);
+                                 flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -443,7 +454,7 @@ spec("FlexUI TurboScript controller adapter") {
     check(called.commands.empty());
   }
 
-  it("commits a real TurboScript mutation through the controller and Box") {
+  it("commits a real Toad mutation through the controller and Box") {
     flexUI::Box box(nullptr);
     auto *save = box.create("button", "save");
     box.set_root(save);
@@ -453,11 +464,11 @@ spec("FlexUI TurboScript controller adapter") {
 
     auto created = create_module("func save_document(event){return map {mutations:list("
                                  "map {type:\"set_text\",target:event.target,"
-                                 "text:\"committed by TurboScript\"},"
+                                 "text:\"committed by Toad\"},"
                                  "map {type:\"set_style_number\",target:event.target,"
                                  "property:\"opacity\",value:0.35})};};"
                                  "export(\"save_document\");",
-                                 flexUI::TurboScriptExecutionMode::Interpreter);
+                                 flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;
@@ -472,7 +483,7 @@ spec("FlexUI TurboScript controller adapter") {
     check(controller.load(std::move(created.module), controller_program()));
     check(controller.mount());
     check(controller.dispatch(event));
-    check_equal(save->text(), std::string("committed by TurboScript"));
+    check_equal(save->text(), std::string("committed by Toad"));
     box.update();
     check(std::fabs(save->computed_style->opacity - 0.35f) < 0.001f);
     check(controller.state() == flexUI::ControllerState::Mounted);
@@ -481,7 +492,7 @@ spec("FlexUI TurboScript controller adapter") {
 
   it("keeps a missing event export as a controller load error") {
     auto created = create_module("func on_mount(){return 1;};export(\"on_mount\");",
-                                 flexUI::TurboScriptExecutionMode::Interpreter);
+                                 flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
       return;

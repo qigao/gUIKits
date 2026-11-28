@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 
 # Permit the C core gate without configuring the full Stun GUI.  The installed
-# Salts SDK remains mandatory so standalone and integrated builds have one
+# SaltsBase SDK remains mandatory so standalone and integrated builds have one
 # Unicode implementation and identical input semantics.
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     project(StunTango LANGUAGES C)
     include(CTest)
-    find_package(Salts CONFIG REQUIRED)
+    find_package(SaltsBase CONFIG REQUIRED PATHS "$ENV{SALTS_BASE_ROOT}" NO_DEFAULT_PATH)
 endif()
 set(TARGET_NAME tango)
 
@@ -38,7 +38,7 @@ if(WIN32)
     )
 endif()
 # Required provider targets fail during CMake generation/link when absent.
-target_link_libraries(${TARGET_NAME} PUBLIC Salts::Unicode Salts::Platform)
+target_link_libraries(${TARGET_NAME} PUBLIC Salts::Unicode Salts::Core)
 
 # tui_advanced.c uses sqrtf; static consumers need the math dependency.
 if(UNIX)

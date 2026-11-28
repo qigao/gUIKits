@@ -6,9 +6,10 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 get_filename_component(STUN_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
 
 # Build the ACTUAL production C++ GUI, not a fake widget or software-only
-# alternative renderer. Use the same installed Salts and TurboScript SDKs
+# alternative renderer. Use the same installed Salts and Toad SDKs
 # required by production, with a single real OpenGL/GLFW presentation path.
-find_package(Salts CONFIG REQUIRED PATHS "$ENV{SALTS_ROOT}" NO_DEFAULT_PATH)
+find_package(SaltsBase CONFIG REQUIRED PATHS "$ENV{SALTS_BASE_ROOT}" NO_DEFAULT_PATH)
+find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}" NO_DEFAULT_PATH)
 find_package(SaltsUtils CONFIG REQUIRED PATHS "$ENV{SALTS_UTILS_ROOT}" NO_DEFAULT_PATH)
 find_package(Threads REQUIRED)
 find_program(RE2C_EXECUTABLE re2c REQUIRED)
@@ -22,8 +23,8 @@ set(NANOGUI_BUILD_GLFW ON)
 set(NANOGUI_USE_SDL3 OFF)
 set(NANOGUI_BUILD_SHARED OFF)
 set(FLEXUI_ENABLE_PLUGINS ON)
-set(FLEXUI_ENABLE_TURBOSCRIPT ON)
-set(TURBOSCRIPT_ROOT "$ENV{TURBOSCRIPT_ROOT}")
+set(FLEXUI_ENABLE_TOAD ON)
+set(TOAD_ROOT "$ENV{TOAD_ROOT}")
 set(GCANVAS_BUILD_OPENGL ON)
 set(GCANVAS_BUILD_GLES OFF)
 set(GCANVAS_BUILD_ANDROID_EGL OFF)
@@ -59,10 +60,3 @@ add_subdirectory("${STUN_ROOT}/shared/markdown" markdown)
 add_subdirectory("${STUN_ROOT}/flex" flex)
 add_subdirectory("${STUN_ROOT}/flexUI" flexUI)
 target_link_libraries(flexUI PRIVATE Stun::UICore)
-
-# The official TurboScript.Native SDK depends on the ONE canonical
-# SaltsUtils DataBind DSO. Linux linkers reject its unresolved data_bind_*
-# and cserde_* symbols unless that published provider is on the consumer
-# link line. Never fake, vendor or ignore missing SDK symbols.
-# Link the actual published DataBind target. CMake/link fails if unavailable.
-target_link_libraries(flexui_desktop_editor PRIVATE Salts::DataBind)

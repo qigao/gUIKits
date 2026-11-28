@@ -1,5 +1,5 @@
 #include <flexUI/application.h>
-#include <flexUI/application_turboscript.h>
+#include <flexUI/application_toad.h>
 
 #include <cstdlib>
 #include <iostream>
@@ -22,13 +22,13 @@ int main() {
                               "map {type:\"set_text\",target:event.target,text:\"Saved\"})};};"
                               "export(\"on_mount\");export(\"save_document\");";
 
-  flexUI::TurboScriptControllerOptions script_options;
-  script_options.execution_mode = flexUI::TurboScriptExecutionMode::Interpreter;
+  flexUI::ToadControllerOptions script_options;
+  script_options.execution_mode = flexUI::ToadExecutionMode::Interpreter;
 
   flexUI::DesktopApplicationBuilder builder(nullptr);
   builder.xml_entry(ui)
       .stylesheet(stylesheet)
-      .script(controller, flexUI::make_turboscript_desktop_module_factory(script_options),
+      .script(controller, flexUI::make_toad_desktop_module_factory(script_options),
               "desktop-example");
 
   auto built = builder.build();
@@ -57,6 +57,6 @@ int main() {
     return EXIT_FAILURE;
   }
 
-  std::cout << "button text after TurboScript dispatch: " << save->text() << '\n';
+  std::cout << "button text after Toad dispatch: " << save->text() << '\n';
   return save->text() == "Saved" ? EXIT_SUCCESS : EXIT_FAILURE;
 }

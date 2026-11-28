@@ -13,7 +13,7 @@ The only extra include roots compensate for existing repository-root-relative
 paths in the production CMake modules. No source substitutes, missing-symbol
 stubs, section garbage collection or sanitizer exclusions are used.
 
-Install the published Salts and SaltsUtils SDKs used by runtime-conformance CI,
+Install the published SaltsBase, CMeta and SaltsUtils SDKs used by runtime-conformance CI,
 plus re2c, nlohmann-json, FreeType, stb and pugixml. Build the three small upstream
 source dependencies into a separate prefix:
 
@@ -25,7 +25,7 @@ cmake --build build/xml-deps --parallel 2
 cmake --install build/xml-deps
 cmake -S flexUI/tests/xml-runtime-standalone -B build/xml-runtime \
   -DCMAKE_BUILD_TYPE=Debug \
-  -DCMAKE_PREFIX_PATH="$SALTS_ROOT;$PWD/build/xml-deps-install" \
+  "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$PWD/build/xml-deps-install" \
   -DSTB_INCLUDE_DIRS=/usr/include/stb
 cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
@@ -39,10 +39,50 @@ under the package spelling consumed by FlexUI. CI caches only these installed
 third-party dependencies; first-party production targets are rebuilt with
 sanitizers for each applicable head.
 
-This profile excludes window/GPU/Mesa, native plugin hosts and TurboScript JIT.
-Existing ScriptModuleFactory fixtures exercise the real controller/application
-boundary, but do not qualify a published TurboScript runtime or installed editor
-(#31). Content-model checks cover registered tags, children and declared text;
+## Native Toad acceptance
+
+`FLEXUI_ENABLE_TOAD` defaults to `OFF`, preserving the sanitizer profile above.
+Enable it with the published Toad SDK and its matching SaltsBase, CMeta and
+SaltsUtils SDKs to build the real `FlexUI::ControllerToad` adapter and register
+three existing suites in the same `stun_xml_runtime_qualification` aggregate:
+
+- `test_toad_controller`: interpreter/JIT lifecycle, typed values, limits and
+  owner-thread checks, including cached export resolution.
+- `test_toad_application`: XML/CSS/Toad application composition and UI mutation.
+- `test_desktop_editor_controller`: the actual
+  `flexUI/examples/desktop_editor/editor.toad` source and service-completion behavior.
+
+After installing the dependencies described above, a native build can run these
+suites without sanitizer instrumentation:
+
+```sh
+cmake -S flexUI/tests/xml-runtime-standalone -B build/xml-runtime-toad \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+  -DENABLE_SANITIZER_ADDRESS=OFF -DENABLE_SANITIZER_UNDEFINED=OFF \
+  -DFLEXUI_ENABLE_TOAD=ON -DTOAD_ROOT="$TOAD_ROOT" \
+  "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$TOAD_ROOT;$PWD/build/xml-deps-install" \
+  -DSTB_INCLUDE_DIRS=/usr/include/stb
+cmake --build build/xml-runtime-toad --target \
+  test_toad_controller test_toad_application test_desktop_editor_controller --parallel 2
+ctest --test-dir build/xml-runtime-toad --no-tests=error --output-on-failure \
+  -R '^(test_toad_controller|test_toad_application|test_desktop_editor_controller)$'
+```
+
+Use the SDK package for the native host. Windows uses LLVM-MinGW and the SDK
+runtime directories on `PATH`; POSIX hosts need their SDK shared libraries on
+the loader path. The existing
+[native headless workflow](../../../.github/workflows/flexui-tango-headless.yml)
+supplies the Windows/macOS dependency and runtime paths and enables this option.
+All three tests retain a 120-second CTest timeout.
+
+This profile excludes window/GPU/Mesa and does not qualify an installed editor
+(#31). The native PluginHost, real dynamically loaded plugin fixtures and
+completion lifecycle tests are included. With Toad disabled, existing
+ScriptModuleFactory fixtures cover the controller/application boundary without
+qualifying a published Toad runtime.
+
+Content-model checks cover registered tags, children and declared text;
 complete property/event/binding schemas and stable internal reconciliation identity
 remain separate #16 work. Natural text concatenates character data/CDATA,
 trims only outer XML formatting whitespace, and preserves internal whitespace.

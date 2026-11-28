@@ -1,4 +1,4 @@
-# FlexUI XML、CSS 与 TurboScript 架构决策
+# FlexUI XML、CSS 与 Toad 架构决策
 
 状态：架构决策已采用，实施与验收按下列工作项推进
 日期：2026-08-31
@@ -338,7 +338,7 @@ P4.1 已通过 PR #282 合入 master。本轮为复用的 XML 组件增加编译
   共享与动态 input 自动命名。这些需要额外的生命周期与所有权契约，
   不能仅凭作用域 ID 或一个通过的渲染测试放行。
 
-这个方案继续使用原生 XML + StyleEngine/TailwindCSS JIT + TurboScript Host ABI；
+这个方案继续使用原生 XML + StyleEngine/TailwindCSS JIT + Toad Host ABI；
 没有 BytesVM、浏览器 DOM、WebView 或第二份 UI 树。
 
 ## 2026-10-22 实施范围与目标契约
@@ -350,7 +350,7 @@ P4.1 已通过 PR #282 合入 master。本轮为复用的 XML 组件增加编译
 | Text/Unicode | #76/#77/#78 已合并：XML 完整字节视图严格准入、Unicode 17 emoji 属性与呈现策略分离、字素级近似宽度/间距；事实与边界来自 `Salts::Unicode` | 真实 shaping/glyph advances、测量接入、编辑几何、完整应用字符串边界；见 [#15](https://github.com/qigao/stun/issues/15) |
 | XML | #12/#13/#14 提供注册内容模型预检、匿名节点、自然文本与严格 UTF-8 准入 | 完整 property/event/binding schema、稳定内部身份、精确解码文本 source map 和有序混合内容；见 [#16](https://github.com/qigao/stun/issues/16) |
 | CSS/Tailwind | 当前 catalog/JIT 生成 CSS 并进入同一个 StyleEngine cascade | 固定的 Tailwind v4 compatibility profile 与完整声明范围；见 [#17](https://github.com/qigao/stun/issues/17) |
-| Application | detached candidate 与 owner-thread publication/reload；真实无窗口 XML/registry/application 测试验证预检及失败回滚 | 真实 TurboScript JIT、完整 desktop/editor、安装分发及跨平台验收；见 [#31](https://github.com/qigao/stun/issues/31) |
+| Application | detached candidate 与 owner-thread publication/reload；真实无窗口 XML/registry/application 测试验证预检及失败回滚 | 真实 Toad JIT、完整 desktop/editor、安装分发及跨平台验收；见 [#31](https://github.com/qigao/stun/issues/31) |
 
 ### Text / Unicode 目标契约
 
@@ -410,7 +410,7 @@ FlexUI 需要形成类似 Qt `.ui` + QtScript 的桌面应用开发模型，但�
 
 - XML 是 UI 结构与静态属性的唯一源格式。
 - CSS 是视觉、状态样式、transition 与 keyframes 的同一个 cascade；Tailwind utility 编译到该 pipeline。
-- TurboScript（TBS）是交互、应用状态和命令编排的唯一可执行脚本语言；TBS 不创建或遍历一个
+- Toad（TBS）是交互、应用状态和命令编排的唯一可执行脚本语言；TBS 不创建或遍历一个
   通用 DOM，也不逐帧驱动动画。
 - Flex 的原生 Timeline、Track、Curve、显式三次贝塞尔、Physics/Box2D 和数值 MIR 保留为运行时
   能力；它们不属于要删除的 Flex DSL。
@@ -421,7 +421,7 @@ FlexUI 需要形成类似 Qt `.ui` + QtScript 的桌面应用开发模型，但�
 flowchart TD
     XML[main.ui.xml] --> XP[XML adapter]
     CSS[theme.css] --> CP[CSS / utility compiler]
-    TBS[controller.tbs] --> TS[TurboScript module]
+    TBS[controller.toad] --> TS[Toad module]
 
     XP --> UIIR[CompiledUiProgram]
     CP --> StyleIR[CompiledStyleProgram]
@@ -444,7 +444,7 @@ flowchart TD
 | `CompiledUiProgram` | UI definition、事件和 binding 表 | 不可变、可共享 | 语义、资源上限、重复 ID |
 | CSS compiler | stylesheet source | load/reload 时可替换 | selector、property、animation 引用 |
 | Box/widget tree | 已实例化 UI 状态 | 仅 UI owner thread 修改 | mutation commit |
-| TurboScript controller | controller locals | 仅 controller owner thread 修改 | ABI、limits、handler export |
+| Toad controller | controller locals | 仅 controller owner thread 修改 | ABI、limits、handler export |
 | Timeline/Physics | 动画与物理状态 | runtime owner thread 修改 | 非法参数、缺失 target、资源上限 |
 
 TBS 的一次事件返回一个不可变 effect envelope。宿主先完整校验 `mutations` 与 `commands`，再提交；
@@ -458,7 +458,7 @@ sequenceDiagram
     participant App as Application
     participant XML as XML adapter
     participant CSS as CSS compiler
-    participant TBS as TurboScript adapter
+    participant TBS as Toad adapter
     participant Runtime as FlexUI runtime
 
     App->>XML: parse + schema validate
@@ -510,9 +510,9 @@ XML 解析采用仓库 vcpkg manifest 已声明的 pugixml，并通过其 CMake 
 短期保留现有数值 MIR 作为 CSS animation、binding 与原生 runtime 的编译后执行后端。这不是保留
 Flex DSL：用户不再编写 `.flex` 文档，MIR 也不负责 UI 结构或事件编排。
 
-如果后续要求所有表达式都使用 TBS 语法，应在 TurboScript 仓库提供受限的 pure-expression profile：
+如果后续要求所有表达式都使用 TBS 语法，应在 Toad 仓库提供受限的 pure-expression profile：
 禁止 I/O、宿主调用、分配和循环，编译一次后通过类型化输入槽执行。该能力可替换表达式前端，但不应
-让完整 TBS VM 进入每帧逐属性热路径。在 TurboScript 提供并通过数值一致性与 benchmark 验证前，
+让完整 TBS VM 进入每帧逐属性热路径。在 Toad 提供并通过数值一致性与 benchmark 验证前，
 不得假定该 API 已存在。
 
 ## 兼容性与迁移
@@ -536,8 +536,8 @@ Flex DSL：用户不再编写 `.flex` 文档，MIR 也不负责 UI 结构或事�
 ## 当前实现与风险
 
 - `事实`：`DesktopApplicationBuilder::xml_entry()` 已是默认入口，并默认注入
-  `WidgetRegistry::builtins()`；TurboScript 通过 `ScriptModuleFactory` 注入，因此 Core 公共边界不暴露
-  TurboScript 类型。候选只有在 strict CSS、typed widget、required export 与 mount 全部成功后发布。
+  `WidgetRegistry::builtins()`；Toad 通过 `ScriptModuleFactory` 注入，因此 Core 公共边界不暴露
+  Toad 类型。候选只有在 strict CSS、typed widget、required export 与 mount 全部成功后发布。
 - `事实`：`DesktopApplication::reload()` 在 owner thread 构建完整候选并一次交换；失败保持活动
   Box/program/controller，跨线程调用返回 `WrongThread`。
 - `事实`：`DesktopApplication::dispatch_event()` 已将 hit-test、widget consumption、native callback、

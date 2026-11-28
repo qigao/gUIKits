@@ -1,7 +1,7 @@
-#include <flexUI/application_turboscript.h>
+#include <flexUI/application_toad.h>
 #include <flexUI/gcanvas_plugin_window_host.h>
 
-#include <cmeta_fs.h>
+#include <file/fs.h>
 
 #include <chrono>
 #include <cstddef>
@@ -43,8 +43,8 @@ int fail(std::string_view stage, std::string_view message) {
 
 bool read_bounded_file(const std::filesystem::path &path, std::string &output, std::string &error) {
   const auto native_path = path.generic_string();
-  cmeta_fs_stat_t metadata{};
-  if (cmeta_fs_stat(native_path.c_str(), &metadata) != 0 || !metadata.is_file) {
+  fs_stat_t metadata{};
+  if (fs_stat(native_path.c_str(), &metadata) != 0 || !metadata.is_file) {
     error = "asset is not a readable regular file: " + native_path;
     return false;
   }
@@ -53,13 +53,13 @@ bool read_bounded_file(const std::filesystem::path &path, std::string &output, s
     return false;
   }
 
-  cmeta_fs_buf_t bytes{};
-  if (cmeta_fs_read_file(native_path.c_str(), &bytes) != 0) {
+  fs_buf_t bytes{};
+  if (fs_read_file(native_path.c_str(), &bytes) != 0) {
     error = "could not read asset: " + native_path;
     return false;
   }
   if (bytes.len > kMaximumAssetBytes || (bytes.len != 0U && bytes.base == nullptr)) {
-    cmeta_fs_buf_free(&bytes);
+    fs_buf_free(&bytes);
     error = "asset changed or became invalid while being read: " + native_path;
     return false;
   }
@@ -70,18 +70,18 @@ bool read_bounded_file(const std::filesystem::path &path, std::string &output, s
       output.assign(bytes.base, bytes.len);
     }
   } catch (const std::bad_alloc &) {
-    cmeta_fs_buf_free(&bytes);
+    fs_buf_free(&bytes);
     error = "could not allocate storage for asset: " + native_path;
     return false;
   }
-  cmeta_fs_buf_free(&bytes);
+  fs_buf_free(&bytes);
   return true;
 }
 
 bool load_sources(const std::filesystem::path &root, SourceBundle &sources, std::string &error) {
   return read_bounded_file(root / "editor.xml", sources.xml, error) &&
          read_bounded_file(root / "editor.css", sources.css, error) &&
-         read_bounded_file(root / "editor.tbs", sources.script, error);
+         read_bounded_file(root / "editor.toad", sources.script, error);
 }
 
 flexUI::GCanvasWindowHostConfig window_config(bool smoke) {
@@ -110,14 +110,14 @@ flexUI::PluginHostBuildResult build_plugins(const std::filesystem::path &plugin_
 }
 
 flexUI::DesktopApplicationBuilder application_builder(SourceBundle sources) {
-  flexUI::TurboScriptControllerOptions script_options;
-  script_options.execution_mode = flexUI::TurboScriptExecutionMode::Jit;
+  flexUI::ToadControllerOptions script_options;
+  script_options.execution_mode = flexUI::ToadExecutionMode::Jit;
 
   flexUI::DesktopApplicationBuilder builder;
   builder.xml_entry(std::move(sources.xml))
       .stylesheet(std::move(sources.css))
       .script(std::move(sources.script),
-              flexUI::make_turboscript_desktop_module_factory(script_options), "desktop-editor");
+              flexUI::make_toad_desktop_module_factory(script_options), "desktop-editor");
   return builder;
 }
 
