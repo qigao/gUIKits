@@ -46,6 +46,34 @@ suite("FlexUI typed TransitionManager core") {
     }
 
 
+    it("interpolates group blur, retargets and bounds overshooting timing curves") {
+        const auto* blur = style_property_find("group-blur");
+        check_not_null(blur);
+        if (!blur) return;
+        TransitionManager manager;
+        TransitionDef def;
+        def.duration_ms = 100.0f;
+        def.easing = EasingType::Linear;
+        check_true(manager.start_float(1, *blur, 0.0f, 8.0f, def, 0.0f));
+        check_within(manager.get_float(1, *blur, -1.0f, 25.0f), 2.0f, 0.0001f);
+        check_within(manager.get_float(1, *blur, -1.0f, 50.0f), 4.0f, 0.0001f);
+        check_false(manager.start_float(1, *blur, 0.0f, 9.0f, def, 50.0f));
+        check_false(manager.start_float(1, *blur, 0.0f, -1.0f, def, 50.0f));
+        check_within(manager.get_float(1, *blur, -1.0f, 50.0f), 4.0f, 0.0001f);
+        check_true(manager.start_float(1, *blur, 0.0f, 2.0f, def, 50.0f));
+        check_within(manager.get_float(1, *blur, -1.0f, 100.0f), 3.0f, 0.0001f);
+        check_equal(manager.active_impact(1, 100.0f), blur->impact);
+
+        def.easing = EasingType::CubicBezier;
+        def.bezier[0] = def.bezier[2] = 0.5f;
+        def.bezier[1] = def.bezier[3] = 2.0f;
+        check_true(manager.start_float(2, *blur, 2.0f, 6.0f, def, 0.0f));
+        check_within(manager.get_float(2, *blur, -1.0f, 50.0f), 6.0f, 0.0001f);
+        def.bezier[1] = def.bezier[3] = -1.0f;
+        check_true(manager.start_float(3, *blur, 2.0f, 6.0f, def, 0.0f));
+        check_within(manager.get_float(3, *blur, -1.0f, 50.0f), 2.0f, 0.0001f);
+    }
+
     it("interpolates a peer Color descriptor and writes the sampled native value") {
         const auto* background = style_property_find("background-color");
         check_not_null(background);

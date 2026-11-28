@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+from functools import lru_cache
 import json
 import math
 import os
@@ -567,10 +568,94 @@ def gaussian_expected(enabled, *, horizontal_only=False, radius=2, sigma=1.0):
 
 
 def blur_expected(radius, *, horizontal_only=False):
-    # This editor is a 1x surface. Independent documented logical-to-physical
-    # conversion: radius is integral here, sigma is radius/2.
+    # This editor is a 1x surface. Preserve unrounded logical sigma and ceil
+    # the physical support independently of the runtime's implementation.
     return gaussian_expected(radius != 0, horizontal_only=horizontal_only,
-                             radius=radius, sigma=max(.25, radius / 2))
+                             radius=math.ceil(radius), sigma=max(.25, radius / 2))
+
+
+# Rank a small, independent grid of possible intermediate kernels by edge
+# and impulse probes. Require the ENTIRE swatch to match the chosen reference
+# afterwards; a handful of plausible probe pixels never qualifies a frame.
+BLUR_ANIMATION_PROBES = (
+    tuple((x,18) for x in range(5,21)) +
+    tuple((20,y) for y in range(2,17)) +
+    tuple((x,18) for x in range(25,42)) +
+    tuple((76+dx,18+dy) for dx,dy in ((0,0),(1,0),(0,1),(1,1),(2,0),(0,2),(3,0),(0,3)))
+)
+
+
+@lru_cache(maxsize=257)
+def blur_animation_profiles(radius):
+    """Separable analytic source profiles, independent of the shader weights.
+
+    The swatch is a red/blue horizontal strip over rows [10,26), plus an
+    isolated impulse at (76,18). The finite supports do not overlap.
+    Quantize horizontal values before the vertical pass.
+    """
+    support = math.ceil(radius)
+    sigma = max(.25, radius / 2)
+    offsets = range(-support, support+1)
+    raw = [math.exp(-.5*(k/sigma)**2) for k in offsets]
+    total = sum(raw)
+    weights = [v/total for v in raw]
+    def q(v):
+        return int(math.floor(v+.5))
+    def weighted(x, lo, hi):
+        return sum(w for k,w in zip(offsets,weights) if lo <= x+k < hi)
+    columns = tuple(
+        (q(255*weighted(x,12,28)+127*weighted(x,28,36)),
+         q(128*weighted(x,28,52)), q(255*weighted(x,76,77)))
+        for x in range(BLUR_BOX[2]-BLUR_BOX[0]))
+    rows = tuple((weighted(y,10,26), weighted(y,18,19))
+                 for y in range(BLUR_BOX[3]-BLUR_BOX[1]))
+    return columns, rows
+
+
+def blur_profile_pixel(profiles, x, y):
+    columns, rows = profiles
+    red, blue, impulse = columns[x]
+    band, point = rows[y]
+    def channel(v):
+        return int(math.floor(.75*math.floor(v+.5)+.5))
+    return (channel(red*band+impulse*point), channel(impulse*point),
+            channel(blue*band+impulse*point))
+
+
+def blur_animation_grid():
+    # 1/32 logical pixel candidates, independent of frame timestamps or
+    # application introspection. Profiles make the grid inexpensive.
+    result = []
+    for i in range(257):
+        radius = i / 32
+        profiles = blur_animation_profiles(radius)
+        probes = tuple(blur_profile_pixel(profiles,x,y) for x,y in BLUR_ANIMATION_PROBES)
+        result.append((radius, profiles, probes))
+    return result
+
+
+def estimate_blur_radius(pixels, start, end, grid):
+    if start == end:
+        return None
+    width, height = BLUR_BOX[2]-BLUR_BOX[0], BLUR_BOX[3]-BLUR_BOX[1]
+    actual = tuple(pixels[y*width+x] for x,y in BLUR_ANIMATION_PROBES)
+    ranked = []
+    for radius, profiles, probes in grid:
+        fraction = (radius-start)/(end-start)
+        if not .14 <= fraction <= .86:
+            continue
+        deltas = [abs(a-b) for p,q in zip(actual,probes) for a,b in zip(p,q)]
+        if max(deltas) <= 4:
+            ranked.append((sum(deltas), radius, profiles))
+    # Best probe candidates only; full-region reference is the same
+    # tolerance as endpoints, no per-frame adjustment of the pixel budget.
+    for _, radius, profiles in sorted(ranked, key=lambda x: (x[0],x[1]))[:8]:
+        reference = tuple(blur_profile_pixel(profiles,x,y)
+                          for y in range(height) for x in range(width))
+        error = gaussian_error(pixels, reference)
+        if error["mismatched_pixels"] == 0:
+            return radius, error
+    return None
 
 
 def gaussian_pixels(frame, box=GAUSSIAN_BOX, *, code="gaussian5_pixels"):
@@ -591,7 +676,7 @@ def gaussian_error(actual, expected, tolerance=4):
 
 def qualify_gaussian_swatch(disp, target, process, expected_rect, deadline, out, report,
                              *, box, probes, prefix, expected, steps, state_field,
-                             error_code, companion=None):
+                             error_code, companion=None, animation_grid=None):
     """Require exact real client/root pixels and discriminate every other state."""
     from PIL import Image
     latest = out / f"desktop_{prefix}_latest.png"
@@ -599,11 +684,41 @@ def qualify_gaussian_swatch(disp, target, process, expected_rect, deadline, out,
                   samples=[], mouse_events=[])
     width = box[2] - box[0]
 
-    def phase(name, state, hold):
+    def retain(frame, name, state, pixels, error, other_errors, companion_error,
+               elapsed, fraction=None):
+        client_path = out / f"{prefix}_{name}.png"
+        desktop_path = out / f"desktop_{prefix}_{name}.png"
+        frame.save(client_path)
+        latest.replace(desktop_path)
+        x,y,w,h = expected_rect
+        with Image.open(client_path) as client, Image.open(desktop_path) as desktop:
+            if (client.mode != "RGB" or desktop.mode != "RGB" or
+                    desktop.crop((x,y,x+w,y+h)).tobytes() != client.tobytes() or
+                    gaussian_pixels(client, box, code=error_code) != pixels):
+                raise VisualFailure("retained Gaussian pixels differ from desktop capture",
+                                    code=error_code)
+        sample = dict(frame=name, elapsed_seconds=round(elapsed,4),
+                      pixels=error, opposite_mismatches=min(other_errors.values()),
+                      rgb={key:list(pixels[py*width+px]) for key,(px,py) in probes.items()},
+                      region_sha256=hashlib.sha256(bytes(c for rgb in pixels for c in rgb)).hexdigest(),
+                      client=client_path.name, desktop=desktop_path.name)
+        sample[state_field] = state
+        if companion_error is not None:
+            sample["fixed_gaussian5_pixels"] = companion_error
+            sample["other_radius_mismatches"] = other_errors
+        if fraction is not None:
+            sample["estimated_radius"] = state
+            sample["fraction"] = round(fraction,5)
+            sample["radius_grid_step"] = 1/32
+        report["samples"].append(sample)
+
+    def phase(name, state, hold, start=None):
         began = time.monotonic()
         phase_deadline = min(deadline, began + 3.5)
         stable_since = None
         last_error = None
+        last_fraction, intermediate_count = None, 0
+        animated = animation_grid is not None and start is not None and start != state
         while time.monotonic() < phase_deadline:
             if process.poll() is not None:
                 raise VisualFailure(f"editor exited during {prefix}: {process.returncode}")
@@ -616,43 +731,47 @@ def qualify_gaussian_swatch(disp, target, process, expected_rect, deadline, out,
             companion_error = (gaussian_error(gaussian_pixels(frame), companion)
                                if companion is not None else None)
             now = time.monotonic()
-            if (last_error["mismatched_pixels"] == 0 and opposite > 0 and
-                    (companion_error is None or companion_error["mismatched_pixels"] == 0)):
+            companion_ok = companion_error is None or companion_error["mismatched_pixels"] == 0
+            if animated and companion_ok and last_error["mismatched_pixels"] > 0 and opposite > 0:
+                # Not any of the four stationary states: a matched kernel must
+                # lie strictly inside this particular transition and advance.
+                estimated = estimate_blur_radius(pixels, start, state, animation_grid)
+                if estimated is not None:
+                    radius, error = estimated
+                    fraction = (radius-start)/(state-start)
+                    if last_fraction is None or fraction >= last_fraction + .12:
+                        intermediate_count += 1
+                        last_fraction = fraction
+                        all_static_errors = dict(other_errors)
+                        all_static_errors[str(state)] = last_error["mismatched_pixels"]
+                        retain(frame, f"{name}_intermediate_{intermediate_count}", radius,
+                               pixels, error, all_static_errors, companion_error,
+                               now-began, fraction)
+                        stable_since = None
+                        time.sleep(.025)
+                        continue
+            if last_error["mismatched_pixels"] == 0 and opposite > 0 and companion_ok:
                 if stable_since is None:
                     stable_since = now
                 elif now - stable_since >= hold:
-                    client_path = out / f"{prefix}_{name}.png"
-                    desktop_path = out / f"desktop_{prefix}_{name}.png"
-                    frame.save(client_path)
-                    latest.replace(desktop_path)
-                    x,y,w,h = expected_rect
-                    with Image.open(client_path) as client, Image.open(desktop_path) as desktop:
-                        if (client.mode != "RGB" or desktop.mode != "RGB" or
-                                desktop.crop((x,y,x+w,y+h)).tobytes() != client.tobytes() or
-                                gaussian_pixels(client, box, code=error_code) != pixels):
-                            raise VisualFailure("retained Gaussian pixels differ from desktop capture",
-                                                code=error_code)
-                    sample = dict(frame=name, elapsed_seconds=round(now-began,4),
-                                  pixels=last_error, opposite_mismatches=opposite,
-                                  rgb={key:list(pixels[py*width+px]) for key,(px,py) in probes.items()},
-                                  region_sha256=hashlib.sha256(bytes(c for rgb in pixels for c in rgb)).hexdigest(),
-                                  client=client_path.name, desktop=desktop_path.name)
-                    sample[state_field] = state
-                    if companion_error is not None:
-                        sample["fixed_gaussian5_pixels"] = companion_error
-                        sample["other_radius_mismatches"] = other_errors
-                    report["samples"].append(sample)
+                    if animated and intermediate_count < 2:
+                        raise VisualFailure(f"{name}: endpoint without two distinct intermediate kernels",
+                                            code="group_blur_animation")
+                    retain(frame, name, state, pixels, last_error, other_errors,
+                           companion_error, now-began)
                     return
             else:
                 stable_since = None
             time.sleep(.035)
-        raise VisualFailure(f"{name}: {prefix} state={state}, last pixel errors {last_error}",
-                            code=error_code)
+        raise VisualFailure(f"{name}: {prefix} state={state}, last pixel errors {last_error}, "
+                            f"intermediate kernels={intermediate_count}", code=error_code)
 
+    previous = None
     for where, click, name, state, hold in steps:
         report["mouse_events"].append(mouse(
             disp, target, *where, click=click, expected_rect=expected_rect))
-        phase(name, state, hold)
+        phase(name, state, hold, previous)
+        previous = state
     report["result"] = "PASS"
 
 
@@ -692,7 +811,7 @@ def qualify_native_blur(disp, target, process, expected_rect, deadline, out, rep
     qualify_gaussian_swatch(disp, target, process, expected_rect, deadline, out, report,
         box=BLUR_BOX, probes=BLUR_PROBES, prefix="blur", expected=expected,
         steps=steps, state_field="logical_radius", error_code="group_blur_pixels",
-        companion=gaussian_expected(True))
+        companion=gaussian_expected(True), animation_grid=blur_animation_grid())
 
 
 def qualify_native_group(disp, target, process, expected_rect, deadline, out, report):
@@ -936,7 +1055,7 @@ def run(args):
                 qualify_native_blur(disp, target, process, expected_rect,
                                     deadline, out, metadata["native_group_blur"])
                 print("NATIVE_GROUP_BLUR PASS", args.source_sha, backend,
-                      "four radius states, whole swatch H/V oracle, fixed companion and routed Toad persistence")
+                      "four radius states, continuous intermediate kernels, whole swatch H/V oracle, fixed companion and routed Toad persistence")
             center = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
             metadata["hover_mouse"] = mouse(
                 disp, target, *center, expected_rect=expected_rect)

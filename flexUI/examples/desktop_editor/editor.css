@@ -129,6 +129,11 @@
   height: 36px;
 }
 
+/* A real typed transition, not a sequence of scripted kernel variants. */
+#blur-group {
+  transition: group-blur 1600ms linear;
+}
+
 #gaussian-red, #blur-red {
   position: absolute;
   left: 12px;
