@@ -21,6 +21,7 @@ namespace gcanvas::opengl
             ? detail::GlPresentationMode::External
             : detail::GlPresentationMode::HostManaged;
         shared.backend = Backend::OpenGL;
+        shared.target_alpha = create_info.target_alpha;
         shared.runtime = &detail::desktop_gl_runtime();
         shared.vertex_shader_source = ogl_vertex_code;
         shared.fragment_shader_source = ogl_fragment_code;

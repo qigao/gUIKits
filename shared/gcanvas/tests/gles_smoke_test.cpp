@@ -3,6 +3,8 @@
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
+#include <GLES3/gl3.h>
+#include "capture_pixel_cases.hpp"
 
 #include <cstdint>
 #include <exception>
@@ -195,6 +197,13 @@ int main()
         std::cout << "GLES material pixel, ownership, cache and resource limits PASS\n";
 #endif
         canvas.reset();
+        gcanvas::test::verify_capture_pixels([&](gcanvas::TargetAlphaMode mode) {
+            auto info = create_info;
+            info.presentation = gcanvas::opengles::PresentationMode::External;
+            info.target_alpha = mode;
+            return gcanvas::opengles::create_context(info);
+        });
+        std::cout << "GLES borrowed FBO capture / legacy alpha pixels PASS\n";
     }
     catch (const std::exception& error)
     {

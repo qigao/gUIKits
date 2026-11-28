@@ -450,6 +450,8 @@ if(GCANVAS_BUILD_TESTS)
         gcanvas_gpu_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
       target_link_libraries(gcanvas_gpu_test PRIVATE gCanvas::Window)
       if(GCANVAS_BUILD_OPENGL)
+        target_compile_definitions(gcanvas_gpu_test PRIVATE GCANVAS_TEST_OPENGL=1)
+        target_link_libraries(gcanvas_gpu_test PRIVATE glfw glad::glad)
         add_test(NAME gcanvas_gpu_opengl
           COMMAND gcanvas_gpu_test opengl)
         set_tests_properties(gcanvas_gpu_opengl PROPERTIES LABELS "gpu;opengl")

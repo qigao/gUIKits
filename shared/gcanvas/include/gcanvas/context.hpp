@@ -32,6 +32,14 @@ namespace gcanvas
         Vulkan
     };
 
+    // The fragment ABI remains straight RGBA. This selects destination alpha
+    // semantics, not the representation of incoming images or shader outputs.
+    enum class TargetAlphaMode
+    {
+        CanvasAdditive,
+        PremultipliedSourceOver
+    };
+
     struct CanvasMetrics
     {
         int width = 1;

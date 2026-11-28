@@ -22,6 +22,7 @@ namespace gcanvas::opengles
             ? detail::GlPresentationMode::External
             : detail::GlPresentationMode::HostManaged;
         shared.backend = Backend::OpenGLES;
+        shared.target_alpha = create_info.target_alpha;
         shared.runtime = &detail::gles_runtime();
         shared.vertex_shader_source = shaders.vertex.c_str();
         shared.fragment_shader_source = shaders.fragment.c_str();

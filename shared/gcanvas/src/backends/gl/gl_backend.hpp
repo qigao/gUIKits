@@ -39,6 +39,7 @@ namespace gcanvas::detail
         GlHost host;
         GlPresentationMode presentation = GlPresentationMode::HostManaged;
         Backend backend = Backend::OpenGL;
+        TargetAlphaMode target_alpha = TargetAlphaMode::CanvasAdditive;
         const GlRuntime* runtime = nullptr;
         const char* vertex_shader_source = nullptr;
         const char* fragment_shader_source = nullptr;
