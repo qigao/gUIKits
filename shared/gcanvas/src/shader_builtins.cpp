@@ -4,6 +4,7 @@
 #include "shaders/generated/default_image_parameters.hpp"
 #include "shaders/generated/image_assets.inc"
 #include "shaders/generated/gaussian5_assets.inc"
+#include "shaders/generated/gaussian17_assets.inc"
 
 #include <stdexcept>
 
@@ -41,6 +42,14 @@ const ShaderAsset& gaussian5_asset()
     static const auto asset = ShaderAsset::from_memory(bytes(embedded::gaussian5_manifest),
         {bytes(embedded::gaussian5_spirv), bytes(embedded::gaussian5_glsl410),
          bytes(embedded::gaussian5_essl300)});
+    return asset;
+}
+
+const ShaderAsset& gaussian17_asset()
+{
+    static const auto asset = ShaderAsset::from_memory(bytes(embedded::gaussian17_manifest),
+        {bytes(embedded::gaussian17_spirv), bytes(embedded::gaussian17_glsl410),
+         bytes(embedded::gaussian17_essl300)});
     return asset;
 }
 

@@ -72,9 +72,8 @@ def verified_embedded_manifest(existing, name, manifest):
     return stored
 
 
-def emit_gaussian5(args):
-    name = "gaussian5"
-    output = args.gcanvas_root / "src/shaders/generated/gaussian5_assets.inc"
+def emit_gaussian(args, name):
+    output = args.gcanvas_root / f"src/shaders/generated/{name}_assets.inc"
     existing = output.read_text(encoding="utf-8") if args.check else ""
     manifest, payloads = load_asset(args.asset_root / name)
     if args.check:
@@ -89,12 +88,12 @@ def emit_gaussian5(args):
               "} // namespace gcanvas::shader::embedded\n"]
     contents = "\n".join(chunks)
     if args.check:
-        require(contents == existing, "embedded Gaussian5 shader code differs from pinned compiler output")
-        print("PASS: embedded Gaussian5 matches actual compiler outputs")
+        require(contents == existing, f"embedded {name} shader code differs from pinned compiler output")
+        print(f"PASS: embedded {name} matches actual compiler outputs")
     else:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(contents, encoding="utf-8", newline="\n")
-        print(f"Embedded compiled Gaussian5 asset in {output}")
+        print(f"Embedded compiled {name} asset in {output}")
 
 
 def main():
@@ -143,7 +142,8 @@ def main():
             destination.write_bytes(data)
         print(f"Embedded three compiled shader assets in {output}")
 
-    emit_gaussian5(args)
+    for name in ("gaussian5", "gaussian17"):
+        emit_gaussian(args, name)
 
 
 if __name__ == "__main__":

@@ -15,6 +15,7 @@ const ShaderAsset& color_matrix_asset();
 // Renderer-owned associated filter; ordinary Image shader creation rejects it.
 // Generated offline with the pinned compiler, available on compiler-free targets.
 const ShaderAsset& gaussian5_asset();
+const ShaderAsset& gaussian17_asset();
 
 } // namespace gcanvas::shader
 

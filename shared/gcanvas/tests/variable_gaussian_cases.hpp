@@ -2,34 +2,13 @@
 
 #include <gcanvas/context.hpp>
 #include <gcanvas/shader_assets.hpp>
-#include <nlohmann/json.hpp>
 #include <array>
 #include <cmath>
-#include <fstream>
-#include <iterator>
 #include <stdexcept>
 #include <string>
 
 namespace gcanvas::test
 {
-inline ShaderAsset load_variable_gaussian_asset()
-{
-    const std::string root = GCANVAS_GAUSSIAN17_GPU_ASSET_DIR;
-    const auto read = [&](const std::string& relative) {
-        std::ifstream file(root + "/" + relative, std::ios::binary);
-        if (!file) throw std::runtime_error("Missing actual compiled Gaussian17 asset: " + relative);
-        return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    };
-    const auto manifest = read("manifest.json");
-    const auto parsed = nlohmann::json::parse(manifest);
-    const auto payload = [&](const char* name) {
-        return read(parsed.at("artifacts").at(name).at("path").get<std::string>());
-    };
-    const auto spv = payload("fragment.spv"), gl = payload("fragment.glsl410"),
-               es = payload("fragment.essl300");
-    return ShaderAsset::from_memory(manifest, {spv, gl, es});
-}
-
 template<class Render, class Expect>
 void verify_variable_gaussian_frames(Context& canvas, const ShaderAsset& asset,
                                      Render render, Expect expect)

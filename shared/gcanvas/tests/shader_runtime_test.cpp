@@ -374,9 +374,10 @@ void check_resource_publication_and_limits()
     CHECK_RUNTIME(rejects<std::invalid_argument>([&] { CpuContext owner(model::Target::Vulkan, overflow); }));
 }
 
-void check_associated_filter_is_not_an_image_shader()
+void check_associated_filter_is_not_an_image_shader(const std::string& root,
+                                                    const ShaderAsset& builtin,
+                                                    std::size_t block_size)
 {
-    const std::string root = GCANVAS_LAYER_FILTER_TEST_ASSET_DIR;
     const auto read = [&](const std::string& path) {
         std::ifstream stream(root + "/" + path, std::ios::binary);
         CHECK_RUNTIME(stream.good());
@@ -390,12 +391,12 @@ void check_associated_filter_is_not_an_image_shader()
                es = payload("fragment.essl300");
     const ShaderPayloads payloads{spirv, gl, es};
     const auto asset = ShaderAsset::from_memory(manifest.dump(), payloads);
-    const auto& builtin = model::gaussian5_asset();
     CHECK_RUNTIME(asset.identity() == builtin.identity());
     for (const auto target : {model::Target::Vulkan, model::Target::OpenGL410,
                               model::Target::OpenGLES300})
     {
         CHECK_RUNTIME(asset.plan(target).profile == model::kPortableLayerFilterProfile);
+        CHECK_RUNTIME(asset.plan(target).block.size == block_size);
         CHECK_RUNTIME(asset.payload(target) == builtin.payload(target));
         CHECK_RUNTIME(asset.layout_fingerprint(target) == builtin.layout_fingerprint(target));
         CpuContext context(target);
@@ -426,5 +427,9 @@ void check_shader_runtime()
     check_asset_input_lifetime_and_validation();
     check_material_snapshots();
     check_resource_publication_and_limits();
-    check_associated_filter_is_not_an_image_shader();
+    CHECK_RUNTIME(model::gaussian5_asset().identity() != model::gaussian17_asset().identity());
+    check_associated_filter_is_not_an_image_shader(GCANVAS_LAYER_FILTER_TEST_ASSET_DIR,
+                                                  model::gaussian5_asset(), 16U);
+    check_associated_filter_is_not_an_image_shader(GCANVAS_GAUSSIAN17_TEST_ASSET_DIR,
+                                                  model::gaussian17_asset(), 48U);
 }

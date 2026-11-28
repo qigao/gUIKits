@@ -117,3 +117,26 @@ late first use of a second pipeline in an already allocated context.
 Managed Vulkan cycles both ABI slots across frames and repeats after
 resize. No local GPU test claimed. Embedded distribution and actual
 compiler-free variable-pixel validation remain a separate increment.
+
+## P4h.2c.2 candidate: verified compiler-free distribution
+
+Embed Gaussian17 from the successful #440 GUI #143 compiler artifact
+(15266236550, exact source `a8087a4a67ebef96254da8646188b46e1f72ed2b`).
+Generation `d0a2858126fa4b3ebaae8de36b3fbafa06d349fa56c24a02934e197374e9eb13`;
+all six payload lengths and SHA-256 values plus canonical provenance
+were independently verified. Generated include Git blob
+`3b42c0b22f996cd9cdbb405dea53ec659ab7d0bf` matches the exact local bytes.
+The existing regeneration/check path verifies both Gaussian assets;
+the runtime model compares identity, all three target payloads and
+binding fingerprints with actual fresh compiler output, and rejects both
+filter profiles from the ordinary image registry.
+
+GPU fixtures now execute the variable and mixed filter cases whenever
+ShaderRuntime is enabled, even without the offline compiler. The existing
+Android lifecycle app verifies the fixed impulse and a mixed two-kernel
+32x32 pixel region before/after actual Surface replacement, with different
+variable weights on the same Context. Its explicitly configured 128 Mi
+work-pixel test limit permits the full-surface mixed frame; production
+limits remain unchanged. No new CI/executable, no runtime shader compiler
+or fallback. Require exact-head CI and parent mixed-identity qualification.
+FlexUI native variable properties and local extent optimization remain open.

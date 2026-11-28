@@ -9,9 +9,7 @@
 #include <string>
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include <gcanvas/shader_assets.hpp>
-#if defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
 #include "variable_gaussian_cases.hpp"
-#endif
 #endif
 
 namespace gcanvas::test
@@ -177,11 +175,10 @@ inline void verify_gaussian_layer_pixels(Context& canvas)
     expect_capture_pixel(pixels, 25, 25, {0, 0, 0, 0});
 }
 
-#if defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
 template<class Factory>
 void verify_variable_gaussian_pixels(Factory create)
 {
-    const auto asset = load_variable_gaussian_asset();
+    const auto& asset = shader::gaussian17_asset();
     CaptureExtent extent;
     ResourceLimits limits;
     limits.max_layer_work_pixels = 74U * capture_extent * capture_extent;
@@ -195,8 +192,6 @@ void verify_variable_gaussian_pixels(Factory create)
         expect_capture_pixel(pixels, x, y, expected);
     });
 }
-
-#endif
 
 template<class Factory>
 void verify_gaussian_budgets(Factory create)
@@ -513,9 +508,7 @@ void verify_capture_pixels(Factory create)
     verify_layer_budgets(create);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     verify_gaussian_budgets(create);
-#if defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
     verify_variable_gaussian_pixels(create);
-#endif
 #endif
 }
 } // namespace gcanvas::test

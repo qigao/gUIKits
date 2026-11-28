@@ -603,7 +603,7 @@ namespace
         std::cout << "Vulkan managed Gaussian impulse / frame-slot pixels PASS\n";
     }
 
-#if defined(GCANVAS_TEST_VULKAN) && defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
+#if defined(GCANVAS_TEST_VULKAN)
     void verify_managed_variable_gaussian(gcanvas::Context& canvas,
                                            const gcanvas::ShaderAsset& asset)
     {
@@ -1011,11 +1011,11 @@ int main(int argc, char** argv)
 #if defined(GCANVAS_TEST_VULKAN)
             gcanvas::test::verify_vulkan_capture_pixels();
             std::cout << "Vulkan borrowed capture / legacy alpha pixels PASS\n";
-#if defined(GCANVAS_ENABLE_SHADER_RUNTIME) && defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
             {
                 // Keep a separate small window for the managed slot/resize
                 // sequence; both filter identities now coexist in its Context.
-                const auto asset = gcanvas::test::load_variable_gaussian_asset();
+                const auto& asset = gcanvas::shader::gaussian17_asset();
                 auto variable_window = gcanvas::Window::create(config);
                 auto& variable = variable_window->create_context();
                 verify_managed_variable_gaussian(variable, asset);

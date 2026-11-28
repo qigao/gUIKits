@@ -128,6 +128,65 @@ namespace
         __android_log_print(ANDROID_LOG_INFO, "GCANVAS_ANDROID_TEST",
                             "Gaussian5 physical-pixel impulse / %s PASS", phase);
     }
+
+    void verify_mixed_gaussian_surface(const char* phase, int radius, double sigma)
+    {
+        using namespace gcanvas;
+        const int width = context->get_width(), height = context->get_height();
+        if (width < 32 || height < 32)
+            throw std::runtime_error("Mixed Gaussian requires a 32x32 physical region");
+        const auto saved = context->metrics();
+        context->set_metrics(CanvasMetrics{width, height});
+        context->remove_rect_mask();
+        context->set_clear_color(color(0, 0, 0, 255));
+        // Both independent program ABIs and the same scratch in one frame.
+        context->begin_gaussian_layer(1.0f, shader::gaussian5_asset());
+        context->set_fill_color(color(255, 255, 255, 255));
+        context->fill_rect(0, 5, 1, 1);
+        context->end_layer();
+        context->begin_gaussian_layer(1.0f, shader::gaussian17_asset(), radius, sigma);
+        context->fill_rect(24, 23, 1, 1);
+        context->end_layer();
+        context->draw_frame();
+        const auto pixels = context->read_pixels();
+        context->present_frame();
+        context->set_metrics(saved);
+        if (pixels.size() != static_cast<std::size_t>(width) * height * 4U)
+            throw std::runtime_error("Mixed Gaussian Android readback size mismatch");
+
+        // Independent normalized CPU oracle, zero outside the surface and
+        // quantize each pass to UNORM8; footprints do not overlap.
+        struct Impulse { int x, y, radius; double sigma; };
+        const std::array<Impulse, 2> impulses{{{0, 5, 2, 1.0}, {24, 23, radius, sigma}}};
+        for (int y = 0; y < 32; ++y)
+            for (int x = 0; x < 32; ++x)
+            {
+                int expected = 0;
+                for (const auto& impulse : impulses)
+                {
+                    const int dx = std::abs(x - impulse.x), dy = std::abs(y - impulse.y);
+                    if (dx > impulse.radius || dy > impulse.radius) continue;
+                    const auto weight = [&](int k) {
+                        const double q = static_cast<double>(k) / impulse.sigma;
+                        return std::exp(-0.5 * q * q);
+                    };
+                    double total = 0.0;
+                    for (int k = -impulse.radius; k <= impulse.radius; ++k)
+                        total += weight(k);
+                    expected += static_cast<int>(std::lround(
+                        std::lround(255.0 * weight(dx) / total) * weight(dy) / total));
+                }
+                const auto offset = static_cast<std::size_t>((height - 1 - y) * width + x) * 4U;
+                for (int channel = 0; channel < 3; ++channel)
+                    if (std::abs(static_cast<int>(pixels[offset + channel]) - expected) > 3)
+                        throw std::runtime_error(std::string("Mixed Gaussian Android ") + phase +
+                            " pixel (" + std::to_string(x) + "," + std::to_string(y) +
+                            "): " + std::to_string(pixels[offset + channel]) +
+                            " != " + std::to_string(expected));
+            }
+        __android_log_print(ANDROID_LOG_INFO, "GCANVAS_ANDROID_TEST",
+                            "Gaussian5+17 mixed physical pixels / %s PASS", phase);
+    }
 #endif
 
     void render_first_frame()
@@ -214,6 +273,10 @@ namespace
             create_info.metrics.width = host->framebuffer_width();
             create_info.metrics.height = host->framebuffer_height();
             create_info.host = host->host_callbacks();
+            // Test fixture explicitly budgets 40 work units for two full-
+            // target filters on the emulator surface. Production defaults
+            // and admission checks remain unchanged.
+            create_info.resource_limits.max_layer_work_pixels = 128U * 1024U * 1024U;
 
             context = gcanvas::opengles::create_context(create_info);
             if (!context || context->backend() != gcanvas::Backend::OpenGLES)
@@ -227,6 +290,7 @@ namespace
             material_cases = std::make_unique<gcanvas::test::MaterialPixelCases>(*context);
             material_cases->run();
             verify_gaussian_surface("initial Surface");
+            verify_mixed_gaussian_surface("initial Surface", 4, 2.0);
 #endif
             render_first_frame();
             stage = 1;
@@ -240,6 +304,7 @@ namespace
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         material_cases->verify_after_resize();
         verify_gaussian_surface("replacement Surface");
+        verify_mixed_gaussian_surface("replacement Surface", 8, 3.0);
 #endif
         render_second_frame();
         stage = 2;

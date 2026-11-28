@@ -5,9 +5,7 @@
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include <gcanvas/shader_assets.hpp>
 #include <gcanvas/generated/color_matrix_parameters.hpp>
-#if defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
 #include "variable_gaussian_cases.hpp"
-#endif
 #endif
 
 #include <array>
@@ -510,9 +508,8 @@ inline void verify_vulkan_capture_pixels()
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     verify_vulkan_layer_budgets(fixture);
     verify_vulkan_gaussian_budgets(fixture);
-#if defined(GCANVAS_GAUSSIAN17_GPU_ASSET_DIR)
     {
-        const auto asset = load_variable_gaussian_asset();
+        const auto& asset = shader::gaussian17_asset();
         ResourceLimits limits;
         limits.max_layer_work_pixels = 74U * VulkanCaptureFixture::extent * VulkanCaptureFixture::extent;
         fixture.create(TargetAlphaMode::PremultipliedSourceOver, limits);
@@ -521,7 +518,6 @@ inline void verify_vulkan_capture_pixels()
         }, VulkanCaptureFixture::expect);
         fixture.canvas.reset();
     }
-#endif
 #endif
     fixture.target.format = VK_FORMAT_R8G8B8A8_SRGB;
     bool rejected_format = false;
