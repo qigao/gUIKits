@@ -63,6 +63,13 @@ namespace gcanvas
             CanvasMetrics metrics;
             ResourceLimits resource_limits;
             ExternalTarget* target = nullptr;
+            // Immutable per-context destination alpha policy. Capture requires
+            // a host-owned single-sample linear RGBA8/BGRA8 color attachment.
+            // Host guarantees image usage, lifetime and queue completion.
+            // Output must transition to shader-read-only (fragment sampling)
+            // or transfer-source (readback/copy), with matching access/stage.
+            // Straight fragment ABI remains unchanged; result RGB is associated.
+            TargetAlphaMode target_alpha = TargetAlphaMode::CanvasAdditive;
         };
 
         /**

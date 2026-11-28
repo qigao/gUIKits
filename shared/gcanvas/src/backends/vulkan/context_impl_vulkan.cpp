@@ -881,7 +881,10 @@ namespace gcanvas
     {
         ContextImplVulkan* impl = getImpl(this);
         _clear_color = color;
-        impl->clearValue.color = {color.rf(), color.gf(), color.bf(), color.af()};
+        const float factor = target_alpha_ == TargetAlphaMode::PremultipliedSourceOver
+            ? color.af() : 1.0f;
+        impl->clearValue.color = {color.rf() * factor, color.gf() * factor,
+                                  color.bf() * factor, color.af()};
     }
 
     void ContextImplVulkan::set_rect_mask(float x, float y, float width, float height)
@@ -2306,7 +2309,9 @@ namespace gcanvas
         pipelineColorBlendAttachmentState.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
         pipelineColorBlendAttachmentState.colorBlendOp = VK_BLEND_OP_ADD;
         pipelineColorBlendAttachmentState.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
-        pipelineColorBlendAttachmentState.dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
+        pipelineColorBlendAttachmentState.dstAlphaBlendFactor =
+            target_alpha_ == TargetAlphaMode::PremultipliedSourceOver
+                ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
         pipelineColorBlendAttachmentState.alphaBlendOp = VK_BLEND_OP_ADD;
         pipelineColorBlendAttachmentState.colorWriteMask =
             VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT |
@@ -2925,6 +2930,36 @@ namespace gcanvas
         vkCmdEndRenderPass(command_buffer);
     }
 
+    void ContextImplVulkan::validate_capture_target() const
+    {
+        if (target_alpha_ != TargetAlphaMode::PremultipliedSourceOver)
+            return;
+        const auto& target = *external_target_;
+        if (target.format != VK_FORMAT_R8G8B8A8_UNORM &&
+            target.format != VK_FORMAT_B8G8R8A8_UNORM)
+            throw std::invalid_argument("Vulkan capture requires a linear RGBA8/BGRA8 target");
+
+        const bool sampled =
+            target.final_layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL &&
+            target.final_stage_mask == VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT &&
+            target.final_access_mask == VK_ACCESS_SHADER_READ_BIT;
+        const bool transferred =
+            target.final_layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL &&
+            target.final_stage_mask == VK_PIPELINE_STAGE_TRANSFER_BIT &&
+            target.final_access_mask == VK_ACCESS_TRANSFER_READ_BIT;
+        if (!sampled && !transferred)
+            throw std::invalid_argument("Vulkan capture requires an explicit sampled or transfer output");
+
+        VkFormatProperties properties{};
+        vkGetPhysicalDeviceFormatProperties(target.physical_device, target.format, &properties);
+        const VkFormatFeatureFlags required =
+            VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
+            VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT |
+            (sampled ? VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT : VK_FORMAT_FEATURE_TRANSFER_SRC_BIT);
+        if ((properties.optimalTilingFeatures & required) != required)
+            throw std::invalid_argument("Vulkan capture format lacks required attachment/output features");
+    }
+
     void ContextImplVulkan::sync_external_target()
     {
         VulkanSharedInfo* shared = VulkanSharedInfo::getInstance();
@@ -2944,6 +2979,7 @@ namespace gcanvas
                 "External Vulkan target identity, extent, format or frame handles changed");
         }
 
+        validate_capture_target();
         if (swapchainImages[0] == external_target_->image)
             return;
 
@@ -3206,8 +3242,11 @@ namespace gcanvas
 
     ContextImplVulkan::ContextImplVulkan(const vulkan::ExternalCreateInfo& create_info)
         : Context(create_info.metrics, create_info.resource_limits),
-          external_target_(create_info.target)
+          target_alpha_(create_info.target_alpha), external_target_(create_info.target)
     {
+        if (target_alpha_ != TargetAlphaMode::CanvasAdditive &&
+            target_alpha_ != TargetAlphaMode::PremultipliedSourceOver)
+            throw std::invalid_argument("Invalid Vulkan destination alpha policy");
         if (external_target_ == nullptr || external_target_->instance == VK_NULL_HANDLE ||
             external_target_->physical_device == VK_NULL_HANDLE ||
             external_target_->device == VK_NULL_HANDLE ||
@@ -3233,6 +3272,7 @@ namespace gcanvas
         {
             throw std::invalid_argument("External Vulkan format or extent is unsupported");
         }
+        validate_capture_target();
         std::uint32_t family_count = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(external_target_->physical_device,
                                                  &family_count, nullptr);
