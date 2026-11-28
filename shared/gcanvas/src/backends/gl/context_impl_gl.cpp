@@ -1356,19 +1356,22 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 #endif
         if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
             throw std::invalid_argument("Layer opacity must be finite and in [0,1]");
-        if (rendering || headless || layer_open_ || _width <= 0 || _height <= 0)
-            throw std::logic_error("Layer requires an idle nonempty target and a non-nested scope");
-        if ((layer_framebuffer_ != 0 &&
-             (layer_width_ != _width || layer_height_ != _height)) ||
-            (layer_count_ != 0 &&
-             (queued_layer_width_ != _width || queued_layer_height_ != _height)))
-            throw std::logic_error("Layer target physical extent is fixed after first use");
+        if (rendering || headless || _width <= 0 || _height <= 0)
+            throw std::logic_error("Layer requires an idle nonempty target");
+        if (layer_count_ != 0 &&
+            (queued_layer_width_ != _width || queued_layer_height_ != _height))
+            throw std::logic_error("Recorded layer frame extent changed");
+        if (layer_depth_ >= layer_depth_limit ||
+            layer_depth_ >= _resource_limits.max_layer_depth)
+            throw std::length_error("Layer nesting depth exceeded");
 
         const auto width = static_cast<std::size_t>(_width);
         const auto height = static_cast<std::size_t>(_height);
         if (width > _resource_limits.max_layer_pixels / height)
             throw std::length_error("Layer target pixel budget exceeded");
         const auto pixels = width * height;
+        if (layer_depth_ + 1U > _resource_limits.max_layer_pixels / pixels)
+            throw std::length_error("Aggregate layer target pixel budget exceeded");
         if (layer_count_ >= _resource_limits.max_layers_per_frame ||
             layer_count_ >= _resource_limits.max_layer_work_pixels / pixels ||
             storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
@@ -1379,7 +1382,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         queued_layer_width_ = _width;
         queued_layer_height_ = _height;
         ++layer_count_;
-        layer_open_ = true;
+        ++layer_depth_;
+        layer_peak_depth_ = (std::max)(layer_peak_depth_, layer_depth_);
         current_type = LAYER_BEGIN;
         current_color_call_cnt = 0;
     }
@@ -1389,12 +1393,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         shader_resources->require_owner_thread();
 #endif
-        if (!layer_open_ || rendering)
+        if (layer_depth_ == 0 || rendering)
             throw std::logic_error("No open layer to end");
         if (storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::length_error("Layer command storage index limit reached");
         draw_call_indices.push_back({static_cast<int>(storage.size()), -1, LAYER_END});
-        layer_open_ = false;
+        --layer_depth_;
         current_type = LAYER_END;
         current_color_call_cnt = 0;
     }
@@ -1405,7 +1409,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         shader_resources->require_owner_thread();
 #endif
         ContextImplGl* impl = getImpl(this);
-        if (layer_open_)
+        if (layer_depth_ != 0)
             throw std::logic_error("Cannot draw an unbalanced layer scope");
         if (impl->rendering)
             return;
@@ -1491,10 +1495,15 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
         // std::cout << "------------- DRAW CALL START ------------- \n";
         bool convex_mask_active = false;
-        bool parent_convex = false;
-        GLboolean parent_scissor = GL_FALSE;
-        GLint parent_scissor_box[4]{};
-        float layer_opacity = 1.0f;
+        struct layer_scope
+        {
+            bool parent_convex = false;
+            GLboolean parent_scissor = GL_FALSE;
+            GLint parent_scissor_box[4]{};
+            float opacity = 1.0f;
+        };
+        std::array<layer_scope, layer_depth_limit> layer_scopes{};
+        std::size_t draw_layer_depth = 0;
         int uploaded_path_first = -1;
         int uploaded_path_last_call = -1;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
@@ -1521,11 +1530,13 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 #endif
             if (impl->draw_call_indices[i].type == LAYER_BEGIN)
             {
-                parent_convex = convex_mask_active;
-                parent_scissor = glIsEnabled(GL_SCISSOR_TEST);
-                glGetIntegerv(GL_SCISSOR_BOX, parent_scissor_box);
-                layer_opacity = impl->draw_call_indices[i].layer_opacity;
-                glBindFramebuffer(GL_FRAMEBUFFER, layer_framebuffer_);
+                auto& scope = layer_scopes[draw_layer_depth];
+                scope.parent_convex = convex_mask_active;
+                scope.parent_scissor = glIsEnabled(GL_SCISSOR_TEST);
+                glGetIntegerv(GL_SCISSOR_BOX, scope.parent_scissor_box);
+                scope.opacity = impl->draw_call_indices[i].layer_opacity;
+                glBindFramebuffer(GL_FRAMEBUFFER, layer_targets_[draw_layer_depth].framebuffer);
+                ++draw_layer_depth;
                 glViewport(0, 0, _width, _height);
                 glDisable(GL_SCISSOR_TEST);
                 glDisable(GL_STENCIL_TEST);
@@ -1541,23 +1552,32 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             }
             if (impl->draw_call_indices[i].type == LAYER_END)
             {
-                // Switch away from the written attachment before sampling it.
-                // Same-context GL command ordering makes sequential reuse safe.
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER,
-                                  static_cast<GLuint>(parent_draw_framebuffer));
-                glBindFramebuffer(GL_READ_FRAMEBUFFER,
-                                  static_cast<GLuint>(parent_read_framebuffer));
+                // The child has a distinct attachment at every live depth.
+                // Restore the immediate parent, not always the root framebuffer.
+                --draw_layer_depth;
+                const auto& scope = layer_scopes[draw_layer_depth];
+                const bool parent_is_layer = draw_layer_depth != 0;
+                if (parent_is_layer)
+                    glBindFramebuffer(GL_FRAMEBUFFER,
+                                      layer_targets_[draw_layer_depth - 1U].framebuffer);
+                else
+                {
+                    glBindFramebuffer(GL_DRAW_FRAMEBUFFER,
+                                      static_cast<GLuint>(parent_draw_framebuffer));
+                    glBindFramebuffer(GL_READ_FRAMEBUFFER,
+                                      static_cast<GLuint>(parent_read_framebuffer));
+                }
                 glViewport(0, 0, _width, _height);
-                if (parent_scissor)
+                if (scope.parent_scissor)
                 {
                     glEnable(GL_SCISSOR_TEST);
-                    glScissor(parent_scissor_box[0], parent_scissor_box[1],
-                              parent_scissor_box[2], parent_scissor_box[3]);
+                    glScissor(scope.parent_scissor_box[0], scope.parent_scissor_box[1],
+                              scope.parent_scissor_box[2], scope.parent_scissor_box[3]);
                 }
                 else
                     glDisable(GL_SCISSOR_TEST);
-                convex_mask_active = parent_convex;
-                if (parent_convex)
+                convex_mask_active = scope.parent_convex;
+                if (scope.parent_convex)
                 {
                     glEnable(GL_STENCIL_TEST);
                     glStencilMask(0x00);
@@ -1575,16 +1595,18 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 // The texture is already associated RGBA. Apply the group
                 // opacity once to all channels, then use a ONE RGB source factor.
                 // Keep the destination's existing alpha contract.
+                const GLenum destination_alpha = capture || parent_is_layer
+                    ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE;
                 glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
-                                    capture ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
+                                    destination_alpha);
                 GLint previous_active = 0, previous_texture = 0;
                 glGetIntegerv(GL_ACTIVE_TEXTURE, &previous_active);
                 glActiveTexture(GL_TEXTURE0);
                 glGetIntegerv(GL_TEXTURE_BINDING_2D, &previous_texture);
-                glBindTexture(GL_TEXTURE_2D, layer_texture_);
+                glBindTexture(GL_TEXTURE_2D, layer_targets_[draw_layer_depth].texture);
                 glUseProgram(layer_program_);
                 glUniform1i(layer_source_location_, 0);
-                glUniform1f(layer_opacity_location_, layer_opacity);
+                glUniform1f(layer_opacity_location_, scope.opacity);
                 glBindVertexArray(vertex_array_object);
                 glDrawArrays(GL_TRIANGLES, 0, 3);
                 glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(previous_texture));
@@ -1592,7 +1614,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 glUseProgram(shaderProgram);
                 glBindBufferBase(GL_UNIFORM_BUFFER, renderer_uniform_binding, storageBuffer);
                 glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
-                                    capture ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE);
+                                    destination_alpha);
                 continue;
             }
             if (impl->draw_call_indices[i].type == ContextImplGl::draw_call_type::COLOR)
@@ -1911,8 +1933,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 throw std::logic_error("Borrowed capture target extent is fixed");
             return;
         }
-        if (layer_count_ != 0 && (width != _width || height != _height))
-            throw std::logic_error("Cannot resize with a recorded layer frame");
+        if ((layer_count_ != 0 || (rendering && layer_target_count_ != 0)) &&
+            (width != _width || height != _height))
+            throw std::logic_error("Cannot resize with a recorded or open layer frame");
         impl->dirty = true;
         if (width == 0 || height == 0)
         {
@@ -1923,6 +1946,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             int framebuffer_width = 0;
             int framebuffer_height = 0;
             _host.framebuffer_size(_host.user_data, &framebuffer_width, &framebuffer_height);
+            if ((layer_count_ != 0 || (rendering && layer_target_count_ != 0)) &&
+                (framebuffer_width != _width || framebuffer_height != _height))
+                throw std::logic_error("Layer frame host extent changed before frame close");
             impl->headless = framebuffer_width == 0 || framebuffer_height == 0;
             if (!impl->headless)
             {
@@ -2496,7 +2522,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         current_color_call_cnt = 0;
         current_type = ContextImplGl::UNSET;
         layer_count_ = 0;
-        layer_open_ = false;
+        layer_depth_ = layer_peak_depth_ = 0;
         queued_layer_width_ = queued_layer_height_ = 0;
     }
 
@@ -2504,32 +2530,62 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     
 
+    void ContextImplGl::destroy_layer_target(layer_target& target) noexcept
+    {
+        glDeleteFramebuffers(1, &target.framebuffer);
+        glDeleteTextures(1, &target.texture);
+        glDeleteRenderbuffers(1, &target.stencil);
+        target = {};
+    }
+
+    void ContextImplGl::release_layer_targets() noexcept
+    {
+        for (std::size_t i = 0; i < layer_target_count_; ++i)
+            destroy_layer_target(layer_targets_[i]);
+        layer_target_count_ = 0;
+        layer_width_ = layer_height_ = 0;
+    }
+
     void ContextImplGl::release_layer_target() noexcept
     {
-        glDeleteFramebuffers(1, &layer_framebuffer_);
-        glDeleteTextures(1, &layer_texture_);
-        glDeleteRenderbuffers(1, &layer_stencil_);
+        // GL deletion on the owning current context retains in-flight object
+        // references internally. No texture name is exported to the caller.
+        release_layer_targets();
         if (layer_program_ != 0)
             glDeleteProgram(layer_program_);
-        layer_framebuffer_ = layer_texture_ = layer_stencil_ = layer_program_ = 0;
-        layer_width_ = layer_height_ = 0;
+        layer_program_ = 0;
         layer_source_location_ = layer_opacity_location_ = -1;
     }
 
     void ContextImplGl::prepare_layer_target()
     {
-        if (layer_framebuffer_ != 0)
-        {
-            if (layer_width_ != _width || layer_height_ != _height)
-                throw std::logic_error("Layer target physical extent is fixed after first use");
+        const bool extent_changed = layer_target_count_ != 0 &&
+            (layer_width_ != _width || layer_height_ != _height);
+        if (!extent_changed && layer_target_count_ >= layer_peak_depth_)
             return;
-        }
         GLint max_texture = 0, max_renderbuffer = 0;
         glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_texture);
         glGetIntegerv(GL_MAX_RENDERBUFFER_SIZE, &max_renderbuffer);
         if (_width > max_texture || _height > max_texture ||
             _width > max_renderbuffer || _height > max_renderbuffer)
             throw std::length_error("Layer exceeds device target dimensions");
+
+        if (extent_changed)
+        {
+            // At an explicit frame-boundary extent transition only. Retire
+            // old GPU use before allocating replacements, so the admitted
+            // target payload never contains both extent generations. No
+            // per-pass or steady-state frame fence/wait is introduced.
+            GLsync completion = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+            if (completion == nullptr)
+                throw std::runtime_error("Layer resize completion fence allocation failed");
+            const GLenum result = glClientWaitSync(completion, GL_SYNC_FLUSH_COMMANDS_BIT,
+                                                   1000000000ULL);
+            glDeleteSync(completion);
+            if (result != GL_ALREADY_SIGNALED && result != GL_CONDITION_SATISFIED)
+                throw std::runtime_error("Layer resize retirement did not complete");
+            release_layer_targets();
+        }
 
         GLint draw = 0, read = 0, texture = 0, renderbuffer = 0, unpack = 0;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw);
@@ -2544,44 +2600,51 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             glBindRenderbuffer(GL_RENDERBUFFER, static_cast<GLuint>(renderbuffer));
             glBindBuffer(GL_PIXEL_UNPACK_BUFFER, static_cast<GLuint>(unpack));
         };
+        std::array<layer_target, layer_depth_limit> candidates{};
+        GLuint candidate_program = 0;
+        GLint candidate_source = -1, candidate_opacity = -1;
         try
         {
-            glGenFramebuffers(1, &layer_framebuffer_);
-            glGenTextures(1, &layer_texture_);
-            glGenRenderbuffers(1, &layer_stencil_);
-            if (!layer_framebuffer_ || !layer_texture_ || !layer_stencil_)
-                throw std::runtime_error("Layer target allocation failed");
-            glBindFramebuffer(GL_FRAMEBUFFER, layer_framebuffer_);
-            glBindTexture(GL_TEXTURE_2D, layer_texture_);
-            glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
-            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, _width, _height, 0,
-                         GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
-                                   GL_TEXTURE_2D, layer_texture_, 0);
-            glBindRenderbuffer(GL_RENDERBUFFER, layer_stencil_);
-            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, _width, _height);
-            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
-                                      GL_RENDERBUFFER, layer_stencil_);
-            if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
-                throw std::runtime_error("Layer target framebuffer incomplete");
+            for (std::size_t i = layer_target_count_; i < layer_peak_depth_; ++i)
+            {
+                auto& target = candidates[i];
+                glGenFramebuffers(1, &target.framebuffer);
+                glGenTextures(1, &target.texture);
+                glGenRenderbuffers(1, &target.stencil);
+                if (!target.framebuffer || !target.texture || !target.stencil)
+                    throw std::runtime_error("Layer target allocation failed");
+                glBindFramebuffer(GL_FRAMEBUFFER, target.framebuffer);
+                glBindTexture(GL_TEXTURE_2D, target.texture);
+                glBindBuffer(GL_PIXEL_UNPACK_BUFFER, 0);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, _width, _height, 0,
+                             GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                       GL_TEXTURE_2D, target.texture, 0);
+                glBindRenderbuffer(GL_RENDERBUFFER, target.stencil);
+                glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, _width, _height);
+                glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
+                                          GL_RENDERBUFFER, target.stencil);
+                if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE)
+                    throw std::runtime_error("Layer target framebuffer incomplete");
+            }
 
-            // Fixed native composite operation, not a separate material registry
-            // or a public programmable shader ABI. Physical texel coordinates
-            // avoid a vertical flip or a second filtering/association operation.
-            const std::string prefix = _backend == Backend::OpenGLES
-                ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
-                : "#version 410 core\n";
-            const std::string vertex = prefix + R"(
+            if (layer_program_ == 0)
+            {
+                // Native composite program is independent of depth and extent.
+                const std::string prefix = _backend == Backend::OpenGLES
+                    ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
+                    : "#version 410 core\n";
+                const std::string vertex = prefix + R"(
 void main() {
     gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0,
                        gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
 }
 )";
-            const std::string fragment = prefix + R"(
+                const std::string fragment = prefix + R"(
 uniform sampler2D layerSource;
 uniform float groupOpacity;
 out vec4 fragmentColor;
@@ -2589,21 +2652,34 @@ void main() {
     fragmentColor = texelFetch(layerSource, ivec2(gl_FragCoord.xy), 0) * groupOpacity;
 }
 )";
-            layer_program_ = link_shader_program(vertex, fragment);
-            layer_source_location_ = glGetUniformLocation(layer_program_, "layerSource");
-            layer_opacity_location_ = glGetUniformLocation(layer_program_, "groupOpacity");
-            if (layer_source_location_ < 0 || layer_opacity_location_ < 0)
-                throw std::runtime_error("Layer composite uniforms unavailable");
-            layer_width_ = _width;
-            layer_height_ = _height;
+                candidate_program = link_shader_program(vertex, fragment);
+                candidate_source = glGetUniformLocation(candidate_program, "layerSource");
+                candidate_opacity = glGetUniformLocation(candidate_program, "groupOpacity");
+                if (candidate_source < 0 || candidate_opacity < 0)
+                    throw std::runtime_error("Layer composite uniforms unavailable");
+            }
         }
         catch (...)
         {
             restore_bindings();
-            release_layer_target();
+            for (auto& target : candidates)
+                destroy_layer_target(target);
+            if (candidate_program != 0)
+                glDeleteProgram(candidate_program);
             throw;
         }
         restore_bindings();
+        for (std::size_t i = layer_target_count_; i < layer_peak_depth_; ++i)
+            layer_targets_[i] = candidates[i];
+        layer_target_count_ = layer_peak_depth_;
+        layer_width_ = _width;
+        layer_height_ = _height;
+        if (candidate_program != 0)
+        {
+            layer_program_ = candidate_program;
+            layer_source_location_ = candidate_source;
+            layer_opacity_location_ = candidate_opacity;
+        }
     }
 
     void ContextImplGl::validate_capture_target() const

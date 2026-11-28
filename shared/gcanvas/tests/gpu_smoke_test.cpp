@@ -837,17 +837,20 @@ int main(int argc, char** argv)
         {
             auto* native = static_cast<gcanvas::WindowImpl*>(window.get());
             glfwMakeContextCurrent(native->_glfw_window);
-            gcanvas::test::verify_capture_pixels([](gcanvas::TargetAlphaMode mode) {
+            gcanvas::test::verify_capture_pixels([](gcanvas::TargetAlphaMode mode,
+                                                    gcanvas::test::CaptureExtent& extent,
+                                                    const gcanvas::ResourceLimits& limits) {
                 gcanvas::opengl::CreateInfo info{};
-                info.metrics.width = info.metrics.height = gcanvas::test::capture_extent;
+                info.metrics.width = extent.width;
+                info.metrics.height = extent.height;
+                info.resource_limits = limits;
+                info.host.user_data = &extent;
                 info.presentation = gcanvas::opengl::PresentationMode::External;
                 info.target_alpha = mode;
                 info.host.get_proc_address = [](void*, const char* name) {
                     return glfwGetProcAddress(name);
                 };
-                info.host.framebuffer_size = [](void*, int* w, int* h) {
-                    *w = *h = gcanvas::test::capture_extent;
-                };
+                info.host.framebuffer_size = gcanvas::test::capture_framebuffer_size;
                 return gcanvas::opengl::create_context(info);
             });
             std::cout << "OpenGL borrowed FBO capture / legacy alpha pixels PASS\n";

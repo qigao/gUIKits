@@ -73,11 +73,13 @@ namespace gcanvas
         std::size_t max_materials = 256;
         std::size_t max_material_draws = 16384;
 #endif
-        // One retained full-extent RGBA8 + D24S8 scratch (nominal 8 bytes/pixel).
+        // Aggregate retained full-extent RGBA8 + D24S8 targets (nominal 8 bytes/pixel).
         // Zero disables the corresponding layer budget.
         std::size_t max_layer_pixels = 4096U * 4096U;
         std::size_t max_layer_work_pixels = 64U * 1024U * 1024U;
         std::size_t max_layers_per_frame = 64U;
+        // GL/GLES supports up to 16 simultaneous scopes, subject to pixel budget.
+        std::size_t max_layer_depth = 4U;
     };
 
     class GCANVAS_API Context
@@ -364,9 +366,10 @@ namespace gcanvas
         // The source starts transparent with an independent clip; the parent
         // clip is applied at composition and restored for subsequent draws.
         // Paint parameters remain the caller's responsibility, as for other draws.
-        // GL/GLES: one non-nested group at a time, fixed physical target extent
-        // after first use. Unsupported backends, unbalanced scopes and exhausted
-        // limits fail explicitly. No CPU readback or ordinary Image exposure.
+        // GL/GLES: bounded nested scopes. A new physical extent is admitted only
+        // at a closed frame boundary; old targets retire before replacement.
+        // Unsupported backends, unbalanced scopes and exhausted limits fail
+        // explicitly. No CPU readback or ordinary Image exposure.
         virtual void begin_layer(float opacity);
         virtual void end_layer();
 
