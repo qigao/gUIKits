@@ -91,6 +91,23 @@ std::vector<std::string> tokens(const tw::NativeProgram& program) {
 }  // namespace
 
 spec("Native Tailwind paint values are compiled without a token catalog") {
+  it("admits only the fixed discrete Gaussian5 selection") {
+    const auto program = tw::compile_native_class_list(
+        "group-gaussian5-off hover:group-gaussian5-on");
+    check_true(bool(program));
+    if (!program) return;
+    check(has_float(winner(*program.program, Property::GroupGaussian5),
+                    Property::GroupGaussian5, 0.0f));
+    tw::NativeState hover;
+    hover.hover = true;
+    hover.hover_capable = true;
+    check(has_float(winner(*program.program, Property::GroupGaussian5, hover),
+                    Property::GroupGaussian5, 1.0f));
+    for (auto invalid : {"group-gaussian5-50", "group-gaussian5-[0.5]",
+                         "group-gaussian5-2px", "group-gaussian5"})
+      check(rejected(tw::compile_native_class_list(invalid)));
+  }
+
   it("lowers group opacity separately from ordinary opacity") {
     const auto program = tw::compile_native_class_list(
         "opacity-80 group-opacity-50 hover:group-opacity-[62.5%]");

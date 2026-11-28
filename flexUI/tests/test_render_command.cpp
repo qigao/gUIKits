@@ -454,6 +454,85 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.begin_frame_calls, before);
   }
 
+  it("mounts conditional Gaussian5 and shares the opacity scope with Binding") {
+    RecordingRenderer backend;
+    backend.layer_capable = true;
+    backend.gaussian_capable = true;
+    Box box(&backend);
+    box.set_viewport(100,80);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="GaussianGroup">
+        <div id="root">
+          <div id="group" native-paint="group-gaussian5-off hover:group-gaussian5-on group-opacity-50">
+            <div id="child"/>
+          </div>
+        </div>
+      </ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto registry = WidgetRegistry::builtins();
+    RecordingRenderer denied;
+    denied.layer_capable = true;
+    Box rejected(&denied);
+    const auto refused = UiDocumentInstantiator::instantiate(rejected, *program.program, registry);
+    check_false(bool(refused));
+    check(refused.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+    check_null(rejected.root());
+    check_equal(rejected.owned_element_count(), std::size_t{0});
+
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    box.load_css("#root { width:100px; height:80px; } "
+                 "#group { width:60px; height:40px; background-color:#ffffff; } "
+                 "#child { width:20px; height:20px; background-color:#ff0000; }");
+    auto* group = box.get_by_id("group");
+    auto* child = box.get_by_id("child");
+    check_not_null(group);
+    check_not_null(child);
+    Renderer facade(&backend);
+    RenderManager manager(&facade);
+    const auto snapshot = [&] {
+      return manager.build_frame_commands({box.root(), {100,80,1}, {0,0,0,1}},
+                                          backend.capabilities());
+    };
+    const auto verify = [&](bool gaussian) {
+      const auto frame = snapshot();
+      std::size_t count = 0;
+      for (const auto& command : frame.commands()) {
+        if (const auto* layer = std::get_if<BeginLayerCommand>(&command)) {
+          ++count;
+          check_equal(layer->gaussian5, gaussian);
+          check_within(layer->opacity, 0.5f, 0.0001f);
+        }
+      }
+      check_equal(count, std::size_t{1});
+      return frame.signature();
+    };
+    box.update();
+    check_within(group->computed_style->group_gaussian5, 0.0f, 0.0001f);
+    const auto idle = verify(false);
+    group->set_hover(true);
+    box.update();
+    check_within(group->computed_style->group_gaussian5, 1.0f, 0.0001f);
+    check_within(child->computed_style->group_gaussian5, 0.0f, 0.0001f);
+    check_true(verify(true) != idle);
+    auto& runtime = box.bindings();
+    runtime.inputs().set_number("enable", 0.0);
+    const auto binding = runtime.targets().bind_style_number(*group, "group-gaussian5", "enable");
+    box.update();
+    check_within(group->computed_style->group_gaussian5, 0.0f, 0.0001f);
+    verify(false);
+    runtime.inputs().set_number("enable", 1.0);
+    box.update();
+    verify(true);
+    check_true(runtime.targets().unbind(binding.id));
+    group->set_hover(false);
+    box.update();
+    verify(false);
+  }
+
   it("captures a mounted native subtree with typed group opacity and binding") {
     RecordingRenderer backend;
     backend.layer_capable = true;

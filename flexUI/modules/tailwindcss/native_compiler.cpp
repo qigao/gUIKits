@@ -322,6 +322,9 @@ NativeError compile_rule(const Token& token, const ThemeColors& colors,
     float value = 0.0f;
     error = opacity(utility.substr(8), value);
     rule.declaration = {Property::Opacity, value};
+  } else if (utility == "group-gaussian5-on" || utility == "group-gaussian5-off") {
+    error = NativeError::None;
+    rule.declaration = {Property::GroupGaussian5, utility == "group-gaussian5-on" ? 1.0f : 0.0f};
   } else if (starts(utility, "group-opacity-")) {
     float value = 0.0f;
     error = opacity(utility.substr(std::string_view("group-opacity-").size()), value);
