@@ -950,8 +950,58 @@ namespace gcanvas
             {(int)impl->storage.size(), {{0, 0}, {(uint32_t)_width, (uint32_t)_height}}});
     }
 
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+    void ContextImplVulkan::begin_layer(float opacity)
+    {
+        shader_runtime_->require_owner_thread();
+        if (!external_target_ || target_alpha_ != TargetAlphaMode::PremultipliedSourceOver)
+            throw std::logic_error("Vulkan layers require a premultiplied external target");
+        if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
+            throw std::invalid_argument("Layer opacity must be finite and in [0,1]");
+        if (layer_open_ || layer_recorded_)
+            throw std::logic_error("Vulkan currently supports one non-nested layer per frame");
+        const auto width = static_cast<std::size_t>(_width);
+        const auto height = static_cast<std::size_t>(_height);
+        if (_resource_limits.max_layer_depth == 0 || _resource_limits.max_layers_per_frame == 0 ||
+            width > _resource_limits.max_layer_pixels / height ||
+            width > _resource_limits.max_layer_work_pixels / height)
+            throw std::length_error("Vulkan layer budget exceeded");
+
+        // Split the existing clip sequence. The child begins with no parent
+        // mask, and the previous clip is explicitly reconstructed at resume.
+        draw_sequence_chain.reserve(draw_sequence_chain.size() + 1U);
+        layer_parent_clip_ = draw_sequence_chain.back();
+        layer_begin_sequence_ = draw_sequence_chain.size();
+        layer_first_ = static_cast<std::uint32_t>(storage.size());
+        draw_sequence_chain.push_back({static_cast<int>(layer_first_),
+                                       {{0, 0}, {static_cast<std::uint32_t>(_width),
+                                                  static_cast<std::uint32_t>(_height)}}});
+        layer_opacity_ = opacity;
+        layer_open_ = layer_recorded_ = true;
+    }
+
+    void ContextImplVulkan::end_layer()
+    {
+        shader_runtime_->require_owner_thread();
+        if (!layer_open_)
+            throw std::logic_error("No open Vulkan layer to end");
+        draw_sequence_chain.reserve(draw_sequence_chain.size() + 1U);
+        enqueue_layer_composite(); // preflights before publishing the paired draw
+        layer_resume_sequence_ = draw_sequence_chain.size();
+        auto resumed = layer_parent_clip_;
+        resumed.start_index = static_cast<int>(layer_composite_index_);
+        draw_sequence_chain.push_back(resumed);
+        layer_open_ = false;
+    }
+#endif
+
     void ContextImplVulkan::draw_frame()
     {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        shader_runtime_->require_owner_thread();
+        if (layer_open_)
+            throw std::logic_error("Cannot draw an unbalanced Vulkan layer");
+#endif
         ContextImplVulkan* impl = getImpl(this);
         if (impl->external_target_ != nullptr)
         {
@@ -2044,17 +2094,27 @@ namespace gcanvas
 
     void ContextImplVulkan::create_render_pass()
     {
+        renderPass = create_target_render_pass(false);
+    }
+
+    VkRenderPass ContextImplVulkan::create_target_render_pass(bool resume)
+    {
+        // Resume shares the existing compatible attachment/subpass contract;
+        // only the root color load operation and initial layout change.
+        // Stencil is cleared and the retained clip geometry is replayed.
         // --------------- Create Attachment Description ---------------
 
         VkAttachmentDescription attachmentDescription{};
         attachmentDescription.flags = 0;
         attachmentDescription.format = selectedImageFormat;
         attachmentDescription.samples = VK_SAMPLE_COUNT_1_BIT;
-        attachmentDescription.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+        attachmentDescription.loadOp = resume ? VK_ATTACHMENT_LOAD_OP_LOAD
+                                              : VK_ATTACHMENT_LOAD_OP_CLEAR;
         attachmentDescription.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
         attachmentDescription.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
         attachmentDescription.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
-        attachmentDescription.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        attachmentDescription.initialLayout = resume ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
+                                                     : VK_IMAGE_LAYOUT_UNDEFINED;
         attachmentDescription.finalLayout = external_target_ != nullptr
                                                 ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
                                                 : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
@@ -2126,8 +2186,10 @@ namespace gcanvas
 
         // --------------- Create Render Pass ---------------
 
+        VkRenderPass result = VK_NULL_HANDLE;
         vku::err_check(vkCreateRenderPass(VulkanSharedInfo::getInstance()->device,
-                                          &renderPassCreateInfo, nullptr, &renderPass));
+                                          &renderPassCreateInfo, nullptr, &result));
+        return result;
     }
 
     void ContextImplVulkan::create_descriptor_set_layout()
@@ -2635,7 +2697,10 @@ namespace gcanvas
     }
 
     void ContextImplVulkan::record_draw_sequences(VkCommandBuffer command_buffer,
-                                                   VkDescriptorSet descriptor_set)
+                                                   VkDescriptorSet descriptor_set,
+                                                   std::size_t first_sequence,
+                                                   std::size_t end_sequence,
+                                                   std::uint32_t terminal_instance)
     {
         VkViewport viewport{};
         viewport.width = static_cast<float>(_width);
@@ -2650,14 +2715,14 @@ namespace gcanvas
                                   static_cast<std::uint32_t>(_height)};
         clear_rect.layerCount = 1;
 
-        for (std::size_t sequence_index = 0; sequence_index < draw_sequence_chain.size();
+        for (std::size_t sequence_index = first_sequence; sequence_index < end_sequence;
              ++sequence_index)
         {
             const draw_sequence& sequence = draw_sequence_chain[sequence_index];
             const std::uint32_t sequence_start =
                 static_cast<std::uint32_t>(sequence.start_index);
-            std::uint32_t sequence_end = static_cast<std::uint32_t>(storage.size());
-            if (sequence_index + 1U < draw_sequence_chain.size())
+            std::uint32_t sequence_end = terminal_instance;
+            if (sequence_index + 1U < end_sequence)
             {
                 const draw_sequence& next = draw_sequence_chain[sequence_index + 1U];
                 sequence_end = next.convex_mask_active
@@ -2925,7 +2990,8 @@ namespace gcanvas
         begin_info.clearValueCount = static_cast<std::uint32_t>(clear_values.size());
         begin_info.pClearValues = clear_values.data();
         vkCmdBeginRenderPass(command_buffer, &begin_info, VK_SUBPASS_CONTENTS_INLINE);
-        record_draw_sequences(command_buffer, descriptor_set);
+        record_draw_sequences(command_buffer, descriptor_set, 0, draw_sequence_chain.size(),
+                              static_cast<std::uint32_t>(storage.size()));
 
         vkCmdEndRenderPass(command_buffer);
     }
@@ -2997,11 +3063,21 @@ namespace gcanvas
     void ContextImplVulkan::record_external_frame()
     {
         sync_external_target();
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (layer_recorded_)
+            prepare_layer_resources();
+#endif
         if (!storage.empty())
             update_storage(frameResources[0]);
 
-        record_draw_commands(external_target_->command_buffer, frameBuffers[0],
-                             frameResources[0].descriptor_set);
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (layer_recorded_)
+            record_layer_frame(external_target_->command_buffer, frameBuffers[0],
+                               frameResources[0].descriptor_set);
+        else
+#endif
+            record_draw_commands(external_target_->command_buffer, frameBuffers[0],
+                                 frameResources[0].descriptor_set);
         if (external_target_->final_layout != VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
         {
             VkImageMemoryBarrier barrier{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
@@ -3038,6 +3114,7 @@ namespace gcanvas
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
         material_image_draws_.clear();
         material_parameters_.clear();
+        layer_open_ = layer_recorded_ = false;
 #endif
         storage.clear();
         path_draws.clear();

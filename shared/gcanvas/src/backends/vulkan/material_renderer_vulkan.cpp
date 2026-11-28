@@ -81,7 +81,7 @@ VkShaderModule shader_module(VkDevice device, const std::uint32_t* words, std::s
 VkPipeline create_image_pipeline(VkDevice device, VkRenderPass render_pass,
                                  VkPipelineLayout layout, VkShaderModule vertex,
                                  VkShaderModule fragment, bool clipped,
-                                 TargetAlphaMode target_alpha)
+                                 TargetAlphaMode target_alpha, bool associated_source = false)
 {
     std::array<VkPipelineShaderStageCreateInfo, 2> stages{};
     for (auto& stage : stages)
@@ -112,7 +112,8 @@ VkPipeline create_image_pipeline(VkDevice device, VkRenderPass render_pass,
     samples.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
     VkPipelineColorBlendAttachmentState attachment{};
     attachment.blendEnable = VK_TRUE;
-    attachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    attachment.srcColorBlendFactor = associated_source
+        ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_SRC_ALPHA;
     attachment.dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
     attachment.colorBlendOp = VK_BLEND_OP_ADD;
     // The fixed Context target mode participates in every pipeline creation.
@@ -377,6 +378,241 @@ void ContextImplVulkan::enqueue_material_image(float x, float y, float width, fl
                                      static_cast<ImageImplVulkan*>(&image)});
 }
 
+void ContextImplVulkan::enqueue_layer_composite()
+{
+    if (material_image_draws_.size() >= _resource_limits.max_material_draws ||
+        storage.size() >= uniform_rect_capacity)
+        throw std::length_error("Vulkan layer composite draw limit exceeded");
+
+    // The existing default-image fragment multiplies all four channels by
+    // tint. Here tint is group opacity, and a private associated-source
+    // pipeline uses ONE rather than SRC_ALPHA. No ordinary Image is exposed.
+    if (!default_image_material_)
+    {
+        if (!default_image_shader_)
+            default_image_shader_ = &create_shader(shader::default_image_asset());
+        default_image_material_ = &create_material(*default_image_shader_);
+    }
+    shader::set_default_image_tint(*default_image_material_,
+        color(layer_opacity_, layer_opacity_, layer_opacity_, layer_opacity_));
+    const auto snapshot = shader_runtime_->snapshot(*default_image_material_);
+    if (snapshot.shader != default_image_shader_ || snapshot.parameter_size == 0 ||
+        snapshot.parameter_size > snapshot.parameters.size() ||
+        snapshot.parameter_size != snapshot.shader->plan().block.size)
+        throw std::logic_error("Vulkan layer composite parameter ABI mismatch");
+
+    const VkDeviceSize offset = (material_parameters_.size() + material_alignment_ - 1U) /
+                                material_alignment_ * material_alignment_;
+    const VkDeviceSize end = offset + snapshot.parameter_size;
+    if (end > (std::numeric_limits<std::uint32_t>::max)() ||
+        end > (std::numeric_limits<std::size_t>::max)())
+        throw std::length_error("Vulkan layer composite uniform offset exceeded");
+    reserve_command(storage, uniform_rect_capacity);
+    reserve_command(material_image_draws_, (std::min)(uniform_rect_capacity,
+                                                      _resource_limits.max_material_draws));
+    material_parameters_.resize(static_cast<std::size_t>(end), 0);
+    std::memcpy(material_parameters_.data() + offset, snapshot.parameters.data(),
+                snapshot.parameter_size);
+    // Physical full-target quad, independent of logical transform or DPI.
+    uniform_rect record{};
+    record.vertices[0] = vec2(-1, -1);
+    record.vertices[1] = vec2(1, -1);
+    record.vertices[2] = vec2(-1, 1);
+    record.vertices[3] = vec2(1, 1);
+    record.resolution = vec2(_width, _height);
+    record.uvs[0] = vec2(0);
+    record.uvs[1] = vec2(1);
+    layer_composite_index_ = static_cast<std::uint32_t>(storage.size());
+    storage.push_back(record);
+    material_image_draws_.push_back({layer_composite_index_,
+        static_cast<std::uint32_t>(offset), snapshot.shader, nullptr, true});
+}
+
+void ContextImplVulkan::destroy_layer_resources() noexcept
+{
+    auto* shared = VulkanSharedInfo::getInstance();
+    const auto device = shared->device;
+    if (layer_pipeline_) vkDestroyPipeline(device, layer_pipeline_, nullptr);
+    if (layer_clipped_pipeline_) vkDestroyPipeline(device, layer_clipped_pipeline_, nullptr);
+    if (layer_descriptor_pool_) vkDestroyDescriptorPool(device, layer_descriptor_pool_, nullptr);
+    if (layer_sampler_) vkDestroySampler(device, layer_sampler_, nullptr);
+    if (layer_framebuffer_) vkDestroyFramebuffer(device, layer_framebuffer_, nullptr);
+    if (layer_resume_pass_) vkDestroyRenderPass(device, layer_resume_pass_, nullptr);
+    if (layer_view_) vkDestroyImageView(device, layer_view_, nullptr);
+    if (layer_stencil_view_) vkDestroyImageView(device, layer_stencil_view_, nullptr);
+    if (layer_image_) vmaDestroyImage(shared->allocator, layer_image_, layer_image_allocation_);
+    if (layer_stencil_) vmaDestroyImage(shared->allocator, layer_stencil_, layer_stencil_allocation_);
+    layer_pipeline_ = layer_clipped_pipeline_ = VK_NULL_HANDLE;
+    layer_descriptor_pool_ = VK_NULL_HANDLE;
+    layer_texture_set_ = VK_NULL_HANDLE;
+    layer_sampler_ = VK_NULL_HANDLE;
+    layer_framebuffer_ = VK_NULL_HANDLE;
+    layer_resume_pass_ = VK_NULL_HANDLE;
+    layer_view_ = layer_stencil_view_ = VK_NULL_HANDLE;
+    layer_image_ = layer_stencil_ = VK_NULL_HANDLE;
+    layer_image_allocation_ = layer_stencil_allocation_ = nullptr;
+}
+
+void ContextImplVulkan::prepare_layer_resources()
+{
+    if (layer_framebuffer_ != VK_NULL_HANDLE)
+        return;
+    auto* shared = VulkanSharedInfo::getInstance();
+    const auto device = shared->device;
+    VkFormatProperties properties{};
+    vkGetPhysicalDeviceFormatProperties(shared->bestPhysicalDevice, selectedImageFormat, &properties);
+    const VkFormatFeatureFlags required = VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT |
+        VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BLEND_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+    if ((properties.optimalTilingFeatures & required) != required)
+        throw std::runtime_error("Vulkan layer format does not support blended sampled targets");
+    const auto allocate_image = [&](VkFormat format, VkImageUsageFlags usage,
+                                   VkImageAspectFlags aspect, VkImage& image,
+                                   VmaAllocation& allocation, VkImageView& view)
+    {
+        VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        info.imageType = VK_IMAGE_TYPE_2D;
+        info.format = format;
+        info.extent = {swapchainExtent.width, swapchainExtent.height, 1};
+        info.mipLevels = info.arrayLayers = 1;
+        info.samples = VK_SAMPLE_COUNT_1_BIT;
+        info.tiling = VK_IMAGE_TILING_OPTIMAL;
+        info.usage = usage;
+        info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+        info.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        VmaAllocationCreateInfo alloc{};
+        alloc.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        alloc.requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT;
+        vku::err_check(vmaCreateImage(shared->allocator, &info, &alloc, &image,
+                                      &allocation, nullptr));
+        VkImageViewCreateInfo view_info{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        view_info.image = image;
+        view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        view_info.format = format;
+        view_info.subresourceRange = {aspect, 0, 1, 0, 1};
+        vku::err_check(vkCreateImageView(device, &view_info, nullptr, &view));
+    };
+    try
+    {
+        allocate_image(selectedImageFormat, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+                        VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT,
+                        layer_image_, layer_image_allocation_, layer_view_);
+        allocate_image(stencilFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
+                        VK_IMAGE_ASPECT_STENCIL_BIT, layer_stencil_,
+                        layer_stencil_allocation_, layer_stencil_view_);
+        const VkImageView attachments[] = {layer_view_, layer_stencil_view_};
+        VkFramebufferCreateInfo fb{VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO};
+        fb.renderPass = renderPass;
+        fb.attachmentCount = 2;
+        fb.pAttachments = attachments;
+        fb.width = swapchainExtent.width;
+        fb.height = swapchainExtent.height;
+        fb.layers = 1;
+        vku::err_check(vkCreateFramebuffer(device, &fb, nullptr, &layer_framebuffer_));
+        layer_resume_pass_ = create_target_render_pass(true);
+
+        VkSamplerCreateInfo sampler{VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
+        sampler.magFilter = sampler.minFilter = VK_FILTER_NEAREST;
+        sampler.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+        sampler.addressModeU = sampler.addressModeV = sampler.addressModeW =
+            VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+        vku::err_check(vkCreateSampler(device, &sampler, nullptr, &layer_sampler_));
+        const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, 1},
+                                               {VK_DESCRIPTOR_TYPE_SAMPLER, 1}};
+        VkDescriptorPoolCreateInfo pool{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
+        pool.maxSets = 1;
+        pool.poolSizeCount = 2;
+        pool.pPoolSizes = sizes;
+        vku::err_check(vkCreateDescriptorPool(device, &pool, nullptr, &layer_descriptor_pool_));
+        VkDescriptorSetAllocateInfo set{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO};
+        set.descriptorPool = layer_descriptor_pool_;
+        set.descriptorSetCount = 1;
+        set.pSetLayouts = &image_texture_layout_;
+        vku::err_check(vkAllocateDescriptorSets(device, &set, &layer_texture_set_));
+        const VkDescriptorImageInfo image{VK_NULL_HANDLE, layer_view_,
+                                          VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL};
+        const VkDescriptorImageInfo sampler_info{layer_sampler_, VK_NULL_HANDLE,
+                                                 VK_IMAGE_LAYOUT_UNDEFINED};
+        std::array<VkWriteDescriptorSet, 2> writes{};
+        for (std::uint32_t i = 0; i < writes.size(); ++i)
+        {
+            writes[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            writes[i].dstSet = layer_texture_set_;
+            writes[i].dstBinding = i;
+            writes[i].descriptorCount = 1;
+        }
+        writes[0].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
+        writes[0].pImageInfo = &image;
+        writes[1].descriptorType = VK_DESCRIPTOR_TYPE_SAMPLER;
+        writes[1].pImageInfo = &sampler_info;
+        vkUpdateDescriptorSets(device, static_cast<std::uint32_t>(writes.size()),
+                               writes.data(), 0, nullptr);
+        auto& program = image_pipeline(*default_image_shader_);
+        layer_pipeline_ = create_image_pipeline(device, layer_resume_pass_, image_pipeline_layout_,
+            image_vertex_module_, program.fragment, false, target_alpha_, true);
+        layer_clipped_pipeline_ = create_image_pipeline(device, layer_resume_pass_, image_pipeline_layout_,
+            image_vertex_module_, program.fragment, true, target_alpha_, true);
+    }
+    catch (...)
+    {
+        destroy_layer_resources();
+        throw;
+    }
+}
+
+void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFramebuffer framebuffer,
+                                           VkDescriptorSet descriptor_set)
+{
+    const auto begin_pass = [&](VkRenderPass pass, VkFramebuffer target, VkClearValue clear)
+    {
+        VkRenderPassBeginInfo info{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
+        info.renderPass = pass;
+        info.framebuffer = target;
+        info.renderArea.extent = swapchainExtent;
+        std::array<VkClearValue, 2> values{};
+        values[0] = clear;
+        values[1].depthStencil = {1.0f, 0};
+        info.clearValueCount = static_cast<std::uint32_t>(values.size());
+        info.pClearValues = values.data();
+        vkCmdBeginRenderPass(command_buffer, &info, VK_SUBPASS_CONTENTS_INLINE);
+    };
+    begin_pass(renderPass, framebuffer, clearValue);
+    record_draw_sequences(command_buffer, descriptor_set, 0, layer_begin_sequence_, layer_first_);
+    vkCmdEndRenderPass(command_buffer);
+
+    begin_pass(renderPass, layer_framebuffer_, VkClearValue{});
+    record_draw_sequences(command_buffer, descriptor_set, layer_begin_sequence_,
+                          layer_resume_sequence_, layer_composite_index_);
+    vkCmdEndRenderPass(command_buffer);
+
+    // Preserve the root color for LOAD and synchronize its stencil
+    // attachment before clearing/replaying it. Child and root are distinct.
+    VkMemoryBarrier parent{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+    parent.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    parent.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                           VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT |
+                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT |
+                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    VkImageMemoryBarrier sample{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
+    sample.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    sample.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+    sample.oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    sample.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+    sample.srcQueueFamilyIndex = sample.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    sample.image = layer_image_;
+    sample.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+    const VkPipelineStageFlags attachments = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+        VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    vkCmdPipelineBarrier(command_buffer, attachments,
+        attachments | VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 1, &parent,
+        0, nullptr, 1, &sample);
+
+    begin_pass(layer_resume_pass_, framebuffer, clearValue);
+    record_draw_sequences(command_buffer, descriptor_set, layer_resume_sequence_,
+                          draw_sequence_chain.size(), static_cast<std::uint32_t>(storage.size()));
+    vkCmdEndRenderPass(command_buffer);
+}
+
 void ContextImplVulkan::update_material_storage(frame_resources& frame)
 {
     const VkDevice device = VulkanSharedInfo::getInstance()->device;
@@ -389,7 +625,8 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
     for (const auto& draw : material_image_draws_)
     {
         frame.material_sets.emplace(draw.shader, VK_NULL_HANDLE);
-        frame.image_sets.emplace(draw.image, VK_NULL_HANDLE);
+        if (!draw.layer_composite)
+            frame.image_sets.emplace(draw.image, VK_NULL_HANDLE);
         image_pipeline(*draw.shader);
     }
     const auto shaders = static_cast<std::uint32_t>(frame.material_sets.size());
@@ -397,11 +634,15 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
     if (frame.material_pool == VK_NULL_HANDLE || shaders > frame.material_shader_capacity ||
         images > frame.material_image_capacity)
     {
+        // A composite-only frame uses its persistent private texture set.
+        // Vulkan pool entries must have nonzero descriptor counts.
+        const auto texture_capacity = (std::max)(images, 1U);
         const VkDescriptorPoolSize sizes[] = {{VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1},
             {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER_DYNAMIC, shaders},
-            {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, images}, {VK_DESCRIPTOR_TYPE_SAMPLER, images}};
+            {VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE, texture_capacity},
+            {VK_DESCRIPTOR_TYPE_SAMPLER, texture_capacity}};
         VkDescriptorPoolCreateInfo info{VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO};
-        info.maxSets = 1U + shaders + images;
+        info.maxSets = 1U + shaders + texture_capacity;
         info.poolSizeCount = 4;
         info.pPoolSizes = sizes;
         VkDescriptorPool pool = VK_NULL_HANDLE;
@@ -409,7 +650,7 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
         if (frame.material_pool != VK_NULL_HANDLE) vkDestroyDescriptorPool(device, frame.material_pool, nullptr);
         frame.material_pool = pool;
         frame.material_shader_capacity = shaders;
-        frame.material_image_capacity = images;
+        frame.material_image_capacity = texture_capacity;
     }
     if (material_parameters_.size() > frame.material_capacity)
     {
@@ -508,10 +749,13 @@ void ContextImplVulkan::record_plain_range(VkCommandBuffer command_buffer, VkDes
     {
         legacy(cursor, draw->instance_index);
         auto& program = image_pipeline(*draw->shader);
-        vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                           clipped ? program.clipped : program.regular);
+        const VkPipeline selected = draw->layer_composite
+            ? (clipped ? layer_clipped_pipeline_ : layer_pipeline_)
+            : (clipped ? program.clipped : program.regular);
+        vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, selected);
         const VkDescriptorSet sets[] = {frame.image_renderer_set,
-            frame.material_sets.at(draw->shader), frame.image_sets.at(draw->image)};
+            frame.material_sets.at(draw->shader),
+            draw->layer_composite ? layer_texture_set_ : frame.image_sets.at(draw->image)};
         vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
             image_pipeline_layout_, 0, 3, sets, 1, &draw->parameter_offset);
         vkCmdDrawIndexed(command_buffer, static_cast<std::uint32_t>(rect_indices.size()),
@@ -538,6 +782,7 @@ void ContextImplVulkan::destroy_image_pipelines() noexcept
 void ContextImplVulkan::destroy_material_runtime() noexcept
 {
     const auto* shared = VulkanSharedInfo::getInstance();
+    destroy_layer_resources();
     destroy_image_pipelines();
     for (auto& frame : frameResources)
     {
