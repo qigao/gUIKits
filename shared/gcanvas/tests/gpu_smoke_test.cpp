@@ -478,6 +478,79 @@ namespace
         }
         return shapes_ok;
     }
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    void verify_managed_vulkan_layers(gcanvas::Context& canvas, bool queued)
+    {
+        using namespace gcanvas;
+        const unsigned char blue[] = {0, 0, 255, 255};
+        auto& image = canvas.create_image(1, 1, 4, blue, sizeof(blue));
+        // Multiple submissions without readback exercise the real managed
+        // frame ring before verifying a fresh, differently colored frame.
+        if (queued)
+        {
+            for (int i = 0; i < 5; ++i)
+            {
+                canvas.set_clear_color(color(0, 0, 0, 0));
+                canvas.begin_layer(0.5f);
+                canvas.begin_layer(0.5f);
+                canvas.set_fill_color(color(255, i * 30, 255, 255));
+                canvas.fill_rect(0, 0, 32, 32);
+                canvas.end_layer();
+                canvas.end_layer();
+                canvas.draw_frame();
+                canvas.present_frame();
+            }
+        }
+        canvas.set_clear_color(color(0, 0, 0, 0));
+        canvas.set_fill_color(color(0, 255, 0, 128));
+        canvas.fill_rect(0, 0, 8, 20);
+        canvas.set_rect_mask(0, 0, 28, 28);
+        canvas.begin_layer(0.5f);
+        Path red;
+        red.rect(2, 2, 18, 18);
+        canvas.fill_path(red, Paint::solid(color(255, 0, 0, 128)));
+        canvas.set_convex_mask({vec2(0,0), vec2(24,0), vec2(24,20), vec2(0,20)});
+        canvas.begin_layer(0.5f);
+        canvas.set_rect_mask(0, 0, 30, 14);
+        canvas.draw_image(12, 2, 18, 18, image);
+        canvas.end_layer();
+        canvas.set_fill_color(color(0, 255, 0, 255));
+        canvas.fill_rect(22, 15, 6, 4);
+        canvas.remove_rect_mask();
+        canvas.end_layer();
+        canvas.remove_rect_mask();
+        canvas.begin_layer(0.25f);
+        canvas.set_fill_color(color(255, 255, 255, 255));
+        canvas.fill_rect(2, 24, 6, 6);
+        canvas.end_layer();
+        canvas.begin_layer(1.0f);
+        canvas.end_layer();
+        canvas.draw_frame();
+        const auto pixels = canvas.read_pixels();
+        canvas.present_frame();
+
+        const auto expect = [&](int x, int y, std::array<int, 4> expected)
+        {
+            const auto actual = sample_logical_pixel(canvas, pixels, "vulkan",
+                canvas.get_width(), canvas.get_height(), static_cast<float>(x), static_cast<float>(y));
+            for (std::size_t channel = 0; channel < expected.size(); ++channel)
+                if (std::abs(static_cast<int>(actual[channel]) - expected[channel]) > 3)
+                    throw std::runtime_error("managed Vulkan layer pixel " +
+                        std::to_string(x) + "," + std::to_string(y) + " channel " +
+                        std::to_string(channel) + " expected " + std::to_string(expected[channel]) +
+                        " actual " + std::to_string(actual[channel]));
+        };
+        // Root alpha deliberately stays additive; inner alpha must be
+        // source-over. This differentiates both primitive and material variants.
+        expect(5, 8, {64, 96, 0, 192});
+        expect(15, 8, {32, 0, 64, 96});
+        expect(22, 8, {0, 0, 64, 64});
+        expect(25, 8, {0, 0, 0, 0});
+        expect(23, 16, {0, 128, 0, 128});
+        expect(26, 16, {0, 0, 0, 0});
+        expect(5, 26, {64, 64, 64, 64});
+    }
+#endif
 } // namespace
 
 int main(int argc, char** argv)
@@ -607,6 +680,8 @@ int main(int argc, char** argv)
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         gcanvas::test::MaterialPixelCases material_cases(canvas);
         material_cases.run();
+        if (backend == "vulkan")
+            verify_managed_vulkan_layers(canvas, true);
 #endif
 
         bool rejected_negative_framebuffer = false;
@@ -712,6 +787,11 @@ int main(int argc, char** argv)
         }
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         material_cases.verify_after_resize();
+        if (backend == "vulkan")
+        {
+            verify_managed_vulkan_layers(canvas, true);
+            std::cout << "Vulkan managed nested layer / frame-slot / resize pixels PASS\n";
+        }
 #endif
 
         if (!verify_path_features(canvas, backend, actual_width, actual_height))
@@ -813,11 +893,13 @@ int main(int argc, char** argv)
 
         if (backend == "vulkan")
         {
+#if !defined(GCANVAS_ENABLE_SHADER_RUNTIME)
             bool layer_rejected = false;
             try { canvas.begin_layer(0.5f); }
             catch (const std::logic_error&) { layer_rejected = true; }
             if (!layer_rejected)
-                throw std::runtime_error("unqualified Vulkan layer accepted");
+                throw std::runtime_error("Vulkan layer accepted without Shader/Material");
+#endif
 #if defined(GCANVAS_TEST_VULKAN)
             gcanvas::test::verify_vulkan_capture_pixels();
             std::cout << "Vulkan borrowed capture / legacy alpha pixels PASS\n";

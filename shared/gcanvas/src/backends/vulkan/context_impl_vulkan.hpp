@@ -20,6 +20,7 @@
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
 #include "../../shader_runtime.hpp"
 #include <map>
+#include <tuple>
 #include <utility>
 #endif
 
@@ -92,6 +93,18 @@ namespace gcanvas
             std::uint32_t blur_sample_count = 0;
         };
 
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        static constexpr std::size_t layer_depth_limit = 16U;
+        struct layer_target
+        {
+            VkImage image = VK_NULL_HANDLE, stencil = VK_NULL_HANDLE;
+            VmaAllocation image_allocation = nullptr, stencil_allocation = nullptr;
+            VkImageView view = VK_NULL_HANDLE, stencil_view = VK_NULL_HANDLE;
+            VkFramebuffer framebuffer = VK_NULL_HANDLE;
+            VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
+            VkDescriptorSet texture_set = VK_NULL_HANDLE;
+        };
+#endif
         struct frame_resources
         {
             VkBuffer storage_buffer = VK_NULL_HANDLE;
@@ -112,6 +125,8 @@ namespace gcanvas
             VkDescriptorSet image_renderer_set = VK_NULL_HANDLE;
             std::map<const Shader*, VkDescriptorSet> material_sets;
             std::map<ImageImplVulkan*, VkDescriptorSet> image_sets;
+            std::array<layer_target, layer_depth_limit> layer_targets{};
+            std::size_t layer_target_count = 0;
 #endif
         };
 
@@ -139,7 +154,8 @@ namespace gcanvas
         std::unique_ptr<shader::RuntimeResources> shader_runtime_;
         Shader* default_image_shader_ = nullptr;
         Material* default_image_material_ = nullptr;
-        std::map<std::pair<std::string, std::uint64_t>, image_pipeline_resources> image_pipelines_;
+        std::map<std::tuple<std::string, std::uint64_t, TargetAlphaMode>,
+                 image_pipeline_resources> image_pipelines_;
         std::vector<material_image_draw> material_image_draws_;
         std::vector<std::uint8_t> material_parameters_;
         VkDeviceSize material_alignment_ = 1;
@@ -152,9 +168,8 @@ namespace gcanvas
         std::uint64_t image_pipelines_created_ = 0;
         std::uint64_t image_cache_hits_ = 0;
 
-        // Existing external single frame slot: one private target per live
-        // nesting depth. The host completes its previous submission before reuse.
-        static constexpr std::size_t layer_depth_limit = 16U;
+        // One private target per live depth in each existing frame slot.
+        // Managed windows wait on that slot's fence; external hosts complete it.
         struct layer_scope
         {
             draw_sequence parent_clip{};
@@ -167,24 +182,15 @@ namespace gcanvas
             std::size_t target;
             bool begin;
         };
-        struct layer_target
-        {
-            VkImage image = VK_NULL_HANDLE, stencil = VK_NULL_HANDLE;
-            VmaAllocation image_allocation = nullptr, stencil_allocation = nullptr;
-            VkImageView view = VK_NULL_HANDLE, stencil_view = VK_NULL_HANDLE;
-            VkFramebuffer framebuffer = VK_NULL_HANDLE;
-            VkDescriptorPool descriptor_pool = VK_NULL_HANDLE;
-            VkDescriptorSet texture_set = VK_NULL_HANDLE;
-        };
         std::array<layer_scope, layer_depth_limit> layer_scopes_{};
         std::vector<layer_boundary> layer_boundaries_;
-        std::array<layer_target, layer_depth_limit> layer_targets_{};
         std::size_t layer_depth_ = 0, layer_peak_depth_ = 0, layer_count_ = 0;
-        std::size_t layer_target_count_ = 0;
+        VkRenderPass layer_clear_pass_ = VK_NULL_HANDLE;
         VkRenderPass layer_resume_pass_ = VK_NULL_HANDLE;
         VkSampler layer_sampler_ = VK_NULL_HANDLE;
         VkPipeline layer_pipeline_ = VK_NULL_HANDLE, layer_clipped_pipeline_ = VK_NULL_HANDLE;
-        void prepare_layer_resources();
+        VkPipeline layer_child_pipeline_ = VK_NULL_HANDLE, layer_child_clipped_pipeline_ = VK_NULL_HANDLE;
+        void prepare_layer_resources(frame_resources& frame);
         static void destroy_layer_target(layer_target& target) noexcept;
         void destroy_layer_resources() noexcept;
         std::uint32_t enqueue_layer_composite(float opacity, std::size_t target);
@@ -242,23 +248,30 @@ namespace gcanvas
         VkShaderModule vertShaderModule{};
         VkPipelineLayout pipelineLayout{};
         VkRenderPass renderPass{};
-        VkPipeline pipeline{};
-        VkPipeline clippedPipeline{};
-        VkPipeline convexMaskPipeline{};
-        VkPipeline evenOddMaskPipeline{};
-        VkPipeline unionMaskPipeline{};
-        VkPipeline pathPaintPipeline{};
-        VkPipeline evenOddClippedMaskPipeline{};
-        VkPipeline unionClippedMaskPipeline{};
-        VkPipeline clippedPathPaintPipeline{};
-        VkPipeline pathClearPipeline{};
-        VkPipeline shiftedEvenOddMaskPipeline{};
-        VkPipeline shiftedUnionMaskPipeline{};
-        VkPipeline shiftedEvenOddClippedMaskPipeline{};
-        VkPipeline shiftedUnionClippedMaskPipeline{};
-        VkPipeline insetPathPaintPipeline{};
-        VkPipeline clippedInsetPathPaintPipeline{};
-        VkPipeline shiftedPathClearPipeline{};
+        struct legacy_pipeline_set
+        {
+            VkPipeline pipeline{};
+            VkPipeline clippedPipeline{};
+            VkPipeline convexMaskPipeline{};
+            VkPipeline evenOddMaskPipeline{};
+            VkPipeline unionMaskPipeline{};
+            VkPipeline pathPaintPipeline{};
+            VkPipeline evenOddClippedMaskPipeline{};
+            VkPipeline unionClippedMaskPipeline{};
+            VkPipeline clippedPathPaintPipeline{};
+            VkPipeline pathClearPipeline{};
+            VkPipeline shiftedEvenOddMaskPipeline{};
+            VkPipeline shiftedUnionMaskPipeline{};
+            VkPipeline shiftedEvenOddClippedMaskPipeline{};
+            VkPipeline shiftedUnionClippedMaskPipeline{};
+            VkPipeline insetPathPaintPipeline{};
+            VkPipeline clippedInsetPathPaintPipeline{};
+            VkPipeline shiftedPathClearPipeline{};
+        };
+        legacy_pipeline_set root_pipelines_{};
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        legacy_pipeline_set child_pipelines_{};
+#endif
         std::vector<VkFramebuffer> frameBuffers;
         VkCommandPool commandPool{};
         std::vector<VkCommandBuffer> commandBuffers;
@@ -318,7 +331,11 @@ namespace gcanvas
         void initialize_material_runtime();
         void destroy_material_runtime() noexcept;
         void destroy_image_pipelines() noexcept;
-        image_pipeline_resources& image_pipeline(const Shader& shader);
+        image_pipeline_resources& image_pipeline(const Shader& shader)
+        {
+            return image_pipeline(shader, target_alpha_);
+        }
+        image_pipeline_resources& image_pipeline(const Shader& shader, TargetAlphaMode mode);
         void enqueue_material_image(float x, float y, float width, float height,
                                     Image& image, const MaterialSnapshot& snapshot,
                                     float src_x, float src_y, float src_width,
@@ -328,7 +345,8 @@ namespace gcanvas
                                    float src_width, float src_height, const Transform& transform);
         void update_material_storage(frame_resources& frame);
         void record_plain_range(VkCommandBuffer command_buffer, VkDescriptorSet legacy_set,
-                                std::uint32_t first, std::uint32_t end, bool clipped);
+                                std::uint32_t first, std::uint32_t end, bool clipped,
+                                TargetAlphaMode mode);
 #endif
         void draw_rounded_image(float x, float y, float width, float height, Image& image,
                                 float border_radius, bool tint = false) override;
@@ -375,9 +393,12 @@ namespace gcanvas
         void create_stencil_resources();
         void destroy_stencil_resources() noexcept;
         void create_render_pass();
-        VkRenderPass create_target_render_pass(bool resume);
+        VkRenderPass create_target_render_pass(bool resume, bool segmented = false);
         void create_descriptor_set_layout();
         void create_pipeline();
+        void create_legacy_pipelines(legacy_pipeline_set& target, TargetAlphaMode mode);
+        void destroy_legacy_pipelines(legacy_pipeline_set& target) noexcept;
+        const legacy_pipeline_set& legacy_pipelines(TargetAlphaMode mode) const noexcept;
         void destroy_pipeline_resources() noexcept;
         void create_framebuffer();
         void create_command_pool();
@@ -391,7 +412,8 @@ namespace gcanvas
                                   VkDescriptorSet descriptor_set);
         void record_draw_sequences(VkCommandBuffer command_buffer, VkDescriptorSet descriptor_set,
                                    std::size_t first_sequence, std::size_t end_sequence,
-                                   std::uint32_t terminal_instance);
+                                   std::uint32_t terminal_instance,
+                                   TargetAlphaMode mode);
         void record_external_frame();
         void sync_external_target();
         void append_uniform(uniform_rect value);

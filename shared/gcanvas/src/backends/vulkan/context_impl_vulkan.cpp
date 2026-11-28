@@ -954,8 +954,13 @@ namespace gcanvas
     void ContextImplVulkan::begin_layer(float opacity)
     {
         shader_runtime_->require_owner_thread();
-        if (!external_target_ || target_alpha_ != TargetAlphaMode::PremultipliedSourceOver)
-            throw std::logic_error("Vulkan layers require a premultiplied external target");
+        if (external_target_ && target_alpha_ != TargetAlphaMode::PremultipliedSourceOver)
+            throw std::logic_error("Vulkan external layers require a premultiplied target");
+        if (rendering || headless || _width <= 0 || _height <= 0)
+            throw std::logic_error("Vulkan layer requires an idle, nonempty target");
+        if (selectedImageFormat != VK_FORMAT_R8G8B8A8_UNORM &&
+            selectedImageFormat != VK_FORMAT_B8G8R8A8_UNORM)
+            throw std::logic_error("Vulkan layer requires linear RGBA8/BGRA8 target format");
         if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
             throw std::invalid_argument("Layer opacity must be finite and in [0,1]");
         if (layer_depth_ >= layer_depth_limit ||
@@ -966,7 +971,10 @@ namespace gcanvas
         if (width == 0 || height == 0 || width > _resource_limits.max_layer_pixels / height)
             throw std::length_error("Vulkan layer target pixel budget exceeded");
         const auto pixels = width * height;
-        if (layer_depth_ + 1U > _resource_limits.max_layer_pixels / pixels)
+        // Reserve the aggregate bound across both managed in-flight slots.
+        // External targets retain a single slot. Avoid multiplication overflow.
+        const auto slot_count = external_target_ ? 1U : frames_in_flight;
+        if (layer_depth_ + 1U > _resource_limits.max_layer_pixels / pixels / slot_count)
             throw std::length_error("Vulkan aggregate layer target pixel budget exceeded");
         if (layer_count_ >= _resource_limits.max_layers_per_frame ||
             layer_count_ >= uniform_rect_capacity ||
@@ -1036,6 +1044,13 @@ namespace gcanvas
                                        &frame.render_fence, VK_TRUE,
                                        std::numeric_limits<std::uint64_t>::max()));
 
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        // Prepare private targets and all referenced pipelines before acquiring
+        // the swapchain image, while this frame slot is known complete.
+        if (!layer_boundaries_.empty())
+            prepare_layer_resources(frame);
+#endif
+        impl->update_storage(frame);
         impl->imageIndex = invalid_image_index;
         const VkResult acquire_result = vkAcquireNextImageKHR(
             VulkanSharedInfo::getInstance()->device, impl->swapchain,
@@ -1062,7 +1077,6 @@ namespace gcanvas
         }
         image_fence = frame.render_fence;
 
-        impl->update_storage(frame);
         impl->record_command_buffer(impl->imageIndex, frame.descriptor_set);
         impl->dirty = false;
 
@@ -1233,6 +1247,10 @@ namespace gcanvas
             throw std::logic_error("External Vulkan target extent is owned by the host");
         if (width < 0 || height < 0)
             throw std::invalid_argument("Vulkan framebuffer dimensions must be non-negative");
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (!layer_boundaries_.empty())
+            throw std::logic_error("Cannot resize with a recorded Vulkan layer frame");
+#endif
         ContextImplVulkan* impl = getImpl(this);
         impl->dirty = true;
         if (width == 0 || height == 0)
@@ -2109,7 +2127,7 @@ namespace gcanvas
         renderPass = create_target_render_pass(false);
     }
 
-    VkRenderPass ContextImplVulkan::create_target_render_pass(bool resume)
+    VkRenderPass ContextImplVulkan::create_target_render_pass(bool resume, bool segmented)
     {
         // Resume shares the existing compatible attachment/subpass contract;
         // only the root color load operation and initial layout change.
@@ -2127,7 +2145,7 @@ namespace gcanvas
         attachmentDescription.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
         attachmentDescription.initialLayout = resume ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
                                                      : VK_IMAGE_LAYOUT_UNDEFINED;
-        attachmentDescription.finalLayout = external_target_ != nullptr
+        attachmentDescription.finalLayout = external_target_ != nullptr || segmented
                                                 ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL
                                                 : VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
 
@@ -2182,14 +2200,13 @@ namespace gcanvas
         // Both CLEAR and LOAD passes use the same dependency contract so
         // attachment compatibility is retained. A reused private image may
         // have been sampled in the previous parent segment.
-        if (target_alpha_ == TargetAlphaMode::PremultipliedSourceOver)
-        {
-            subpassDependency.srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
-                                              VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
-            subpassDependency.dstStageMask |= VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-            subpassDependency.srcAccessMask = VK_ACCESS_SHADER_READ_BIT |
-                VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-        }
+        // All root/segmented/child passes must have identical dependencies.
+        // Sibling reuse may follow a sampled read, even on additive roots.
+        subpassDependency.srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT |
+                                          VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT;
+        subpassDependency.dstStageMask |= VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+        subpassDependency.srcAccessMask = VK_ACCESS_SHADER_READ_BIT |
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
         subpassDependency.dependencyFlags = 0;
 
         // --------------- Create Render Pass Create Info ---------------
@@ -2268,6 +2285,40 @@ namespace gcanvas
         vku::create_shader_module(vk_fragment_code, &fragShaderModule);
         vku::create_shader_module(vk_vertex_code, &vertShaderModule);
 
+        // --------------- Create Pipeline Layout Create Info ---------------
+
+        VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo{};
+        pipelineLayoutCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+        pipelineLayoutCreateInfo.pNext = nullptr;
+        pipelineLayoutCreateInfo.flags = 0;
+        pipelineLayoutCreateInfo.setLayoutCount = 1;
+        pipelineLayoutCreateInfo.pSetLayouts = &descriptorSetLayout;
+        pipelineLayoutCreateInfo.pushConstantRangeCount = 0;
+        pipelineLayoutCreateInfo.pPushConstantRanges = nullptr;
+
+        // --------------- Create Pipeline Layout ---------------
+
+        vku::err_check(vkCreatePipelineLayout(VulkanSharedInfo::getInstance()->device,
+                                              &pipelineLayoutCreateInfo, nullptr, &pipelineLayout));
+
+        create_legacy_pipelines(root_pipelines_, target_alpha_);
+    }
+
+    const ContextImplVulkan::legacy_pipeline_set&
+    ContextImplVulkan::legacy_pipelines(TargetAlphaMode mode) const noexcept
+    {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (mode != target_alpha_)
+            return child_pipelines_;
+#else
+        (void)mode;
+#endif
+        return root_pipelines_;
+    }
+
+    void ContextImplVulkan::create_legacy_pipelines(legacy_pipeline_set& target,
+                                                     TargetAlphaMode mode)
+    {
         // --------------- Create Pipeline Shader Stage Create Info ---------------
 
         VkPipelineShaderStageCreateInfo shaderStageCreateInfoVert{};
@@ -2395,7 +2446,7 @@ namespace gcanvas
         pipelineColorBlendAttachmentState.colorBlendOp = VK_BLEND_OP_ADD;
         pipelineColorBlendAttachmentState.srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE;
         pipelineColorBlendAttachmentState.dstAlphaBlendFactor =
-            target_alpha_ == TargetAlphaMode::PremultipliedSourceOver
+            mode == TargetAlphaMode::PremultipliedSourceOver
                 ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
         pipelineColorBlendAttachmentState.alphaBlendOp = VK_BLEND_OP_ADD;
         pipelineColorBlendAttachmentState.colorWriteMask =
@@ -2434,22 +2485,6 @@ namespace gcanvas
         pipelineDynamicStateCreateInfo.dynamicStateCount = 2;
         pipelineDynamicStateCreateInfo.pDynamicStates = dynamicStates;
 
-        // --------------- Create Pipeline Layout Create Info ---------------
-
-        VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo{};
-        pipelineLayoutCreateInfo.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
-        pipelineLayoutCreateInfo.pNext = nullptr;
-        pipelineLayoutCreateInfo.flags = 0;
-        pipelineLayoutCreateInfo.setLayoutCount = 1;
-        pipelineLayoutCreateInfo.pSetLayouts = &descriptorSetLayout;
-        pipelineLayoutCreateInfo.pushConstantRangeCount = 0;
-        pipelineLayoutCreateInfo.pPushConstantRanges = nullptr;
-
-        // --------------- Create Pipeline Layout ---------------
-
-        vku::err_check(vkCreatePipelineLayout(VulkanSharedInfo::getInstance()->device,
-                                              &pipelineLayoutCreateInfo, nullptr, &pipelineLayout));
-
         // --------------- Create Graphics Pipeline Create Info ---------------
 
         VkGraphicsPipelineCreateInfo graphicsPipelineCreateInfo{};
@@ -2477,7 +2512,7 @@ namespace gcanvas
 
         vku::err_check(vkCreateGraphicsPipelines(VulkanSharedInfo::getInstance()->device,
                                                  VK_NULL_HANDLE, 1, &graphicsPipelineCreateInfo,
-                                                 nullptr, &pipeline));
+                                                 nullptr, &target.pipeline));
 
         const auto create_variant = [&](VkPipeline& result) {
             vku::err_check(vkCreateGraphicsPipelines(
@@ -2494,7 +2529,7 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0;
         depth_stencil.front.reference = 0x02;
         depth_stencil.back = depth_stencil.front;
-        create_variant(clippedPipeline);
+        create_variant(target.clippedPipeline);
 
         pipelineColorBlendAttachmentState.colorWriteMask = 0;
         depth_stencil.front.compareOp = VK_COMPARE_OP_ALWAYS;
@@ -2503,7 +2538,7 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0x02;
         depth_stencil.front.reference = 0x02;
         depth_stencil.back = depth_stencil.front;
-        create_variant(convexMaskPipeline);
+        create_variant(target.convexMaskPipeline);
 
         depth_stencil.front.compareOp = VK_COMPARE_OP_ALWAYS;
         depth_stencil.front.passOp = VK_STENCIL_OP_INVERT;
@@ -2511,11 +2546,11 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0x01;
         depth_stencil.front.reference = 1;
         depth_stencil.back = depth_stencil.front;
-        create_variant(evenOddMaskPipeline);
+        create_variant(target.evenOddMaskPipeline);
 
         depth_stencil.front.passOp = VK_STENCIL_OP_REPLACE;
         depth_stencil.back = depth_stencil.front;
-        create_variant(unionMaskPipeline);
+        create_variant(target.unionMaskPipeline);
 
         depth_stencil.front.compareOp = VK_COMPARE_OP_ALWAYS;
         depth_stencil.front.passOp = VK_STENCIL_OP_INVERT;
@@ -2523,11 +2558,11 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0x04;
         depth_stencil.front.reference = 0x04;
         depth_stencil.back = depth_stencil.front;
-        create_variant(shiftedEvenOddMaskPipeline);
+        create_variant(target.shiftedEvenOddMaskPipeline);
 
         depth_stencil.front.passOp = VK_STENCIL_OP_REPLACE;
         depth_stencil.back = depth_stencil.front;
-        create_variant(shiftedUnionMaskPipeline);
+        create_variant(target.shiftedUnionMaskPipeline);
 
         depth_stencil.front.compareOp = VK_COMPARE_OP_EQUAL;
         depth_stencil.front.passOp = VK_STENCIL_OP_INVERT;
@@ -2535,11 +2570,11 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0x01;
         depth_stencil.front.reference = 0x03;
         depth_stencil.back = depth_stencil.front;
-        create_variant(evenOddClippedMaskPipeline);
+        create_variant(target.evenOddClippedMaskPipeline);
 
         depth_stencil.front.passOp = VK_STENCIL_OP_REPLACE;
         depth_stencil.back = depth_stencil.front;
-        create_variant(unionClippedMaskPipeline);
+        create_variant(target.unionClippedMaskPipeline);
 
         depth_stencil.front.compareOp = VK_COMPARE_OP_EQUAL;
         depth_stencil.front.passOp = VK_STENCIL_OP_INVERT;
@@ -2547,11 +2582,11 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0x04;
         depth_stencil.front.reference = 0x06;
         depth_stencil.back = depth_stencil.front;
-        create_variant(shiftedEvenOddClippedMaskPipeline);
+        create_variant(target.shiftedEvenOddClippedMaskPipeline);
 
         depth_stencil.front.passOp = VK_STENCIL_OP_REPLACE;
         depth_stencil.back = depth_stencil.front;
-        create_variant(shiftedUnionClippedMaskPipeline);
+        create_variant(target.shiftedUnionClippedMaskPipeline);
 
         pipelineColorBlendAttachmentState.colorWriteMask =
             VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT |
@@ -2566,24 +2601,24 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0x01;
         depth_stencil.front.reference = 0x01;
         depth_stencil.back = depth_stencil.front;
-        create_variant(pathPaintPipeline);
+        create_variant(target.pathPaintPipeline);
 
         depth_stencil.front.passOp = VK_STENCIL_OP_KEEP;
         depth_stencil.front.writeMask = 0;
         depth_stencil.front.compareMask = 0x03;
         depth_stencil.front.reference = 0x03;
         depth_stencil.back = depth_stencil.front;
-        create_variant(clippedPathPaintPipeline);
+        create_variant(target.clippedPathPaintPipeline);
 
         depth_stencil.front.compareMask = 0x05;
         depth_stencil.front.reference = 0x01;
         depth_stencil.back = depth_stencil.front;
-        create_variant(insetPathPaintPipeline);
+        create_variant(target.insetPathPaintPipeline);
 
         depth_stencil.front.compareMask = 0x07;
         depth_stencil.front.reference = 0x03;
         depth_stencil.back = depth_stencil.front;
-        create_variant(clippedInsetPathPaintPipeline);
+        create_variant(target.clippedInsetPathPaintPipeline);
 
         pipelineColorBlendAttachmentState.colorWriteMask = 0;
         depth_stencil.front.compareOp = VK_COMPARE_OP_ALWAYS;
@@ -2592,28 +2627,25 @@ namespace gcanvas
         depth_stencil.front.writeMask = 0x01;
         depth_stencil.front.reference = 0;
         depth_stencil.back = depth_stencil.front;
-        create_variant(pathClearPipeline);
+        create_variant(target.pathClearPipeline);
 
         depth_stencil.front.compareMask = 0x04;
         depth_stencil.front.writeMask = 0x04;
         depth_stencil.back = depth_stencil.front;
-        create_variant(shiftedPathClearPipeline);
+        create_variant(target.shiftedPathClearPipeline);
     }
 
-    void ContextImplVulkan::destroy_pipeline_resources() noexcept
+    void ContextImplVulkan::destroy_legacy_pipelines(legacy_pipeline_set& target) noexcept
     {
-#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
-        destroy_image_pipelines();
-#endif
         const VkDevice device = VulkanSharedInfo::getInstance()->device;
         for (VkPipeline* pipeline_handle :
-             {&pipeline, &clippedPipeline, &convexMaskPipeline, &evenOddMaskPipeline,
-              &unionMaskPipeline, &pathPaintPipeline, &evenOddClippedMaskPipeline,
-              &unionClippedMaskPipeline, &clippedPathPaintPipeline,
-              &pathClearPipeline, &shiftedEvenOddMaskPipeline,
-              &shiftedUnionMaskPipeline, &shiftedEvenOddClippedMaskPipeline,
-              &shiftedUnionClippedMaskPipeline, &insetPathPaintPipeline,
-              &clippedInsetPathPaintPipeline, &shiftedPathClearPipeline})
+             {&target.pipeline, &target.clippedPipeline, &target.convexMaskPipeline, &target.evenOddMaskPipeline,
+              &target.unionMaskPipeline, &target.pathPaintPipeline, &target.evenOddClippedMaskPipeline,
+              &target.unionClippedMaskPipeline, &target.clippedPathPaintPipeline,
+              &target.pathClearPipeline, &target.shiftedEvenOddMaskPipeline,
+              &target.shiftedUnionMaskPipeline, &target.shiftedEvenOddClippedMaskPipeline,
+              &target.shiftedUnionClippedMaskPipeline, &target.insetPathPaintPipeline,
+              &target.clippedInsetPathPaintPipeline, &target.shiftedPathClearPipeline})
         {
             if (*pipeline_handle != VK_NULL_HANDLE)
             {
@@ -2621,6 +2653,17 @@ namespace gcanvas
                 *pipeline_handle = VK_NULL_HANDLE;
             }
         }
+    }
+
+    void ContextImplVulkan::destroy_pipeline_resources() noexcept
+    {
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        destroy_layer_resources();
+        destroy_image_pipelines();
+        destroy_legacy_pipelines(child_pipelines_);
+#endif
+        destroy_legacy_pipelines(root_pipelines_);
+        const VkDevice device = VulkanSharedInfo::getInstance()->device;
         if (pipelineLayout != VK_NULL_HANDLE)
         {
             vkDestroyPipelineLayout(device, pipelineLayout, nullptr);
@@ -2715,7 +2758,12 @@ namespace gcanvas
         begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
         begin_info.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
         vku::err_check(vkBeginCommandBuffer(command_buffer, &begin_info));
-        record_draw_commands(command_buffer, frameBuffers[image_index], descriptor_set);
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (!layer_boundaries_.empty())
+            record_layer_frame(command_buffer, frameBuffers[image_index], descriptor_set);
+        else
+#endif
+            record_draw_commands(command_buffer, frameBuffers[image_index], descriptor_set);
         vku::err_check(vkEndCommandBuffer(command_buffer));
     }
 
@@ -2723,8 +2771,10 @@ namespace gcanvas
                                                    VkDescriptorSet descriptor_set,
                                                    std::size_t first_sequence,
                                                    std::size_t end_sequence,
-                                                   std::uint32_t terminal_instance)
+                                                   std::uint32_t terminal_instance,
+                                                   TargetAlphaMode mode)
     {
+        const auto& active = legacy_pipelines(mode);
         VkViewport viewport{};
         viewport.width = static_cast<float>(_width);
         viewport.height = static_cast<float>(_height);
@@ -2765,7 +2815,7 @@ namespace gcanvas
                 if (sequence.mask_triangle_count > 0U)
                 {
                     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                      convexMaskPipeline);
+                                      active.convexMaskPipeline);
                     vkCmdDrawIndexed(command_buffer,
                                      static_cast<std::uint32_t>(rect_indices.size()),
                                      sequence.mask_triangle_count, 0, 0,
@@ -2782,10 +2832,10 @@ namespace gcanvas
                 {
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
                     record_plain_range(command_buffer, descriptor_set, cursor, path.instance_index,
-                                         sequence.convex_mask_active);
+                                         sequence.convex_mask_active, mode);
 #else
                     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                      sequence.convex_mask_active ? clippedPipeline : pipeline);
+                                      sequence.convex_mask_active ? active.clippedPipeline : active.pipeline);
                     vkCmdDrawIndexed(command_buffer,
                                      static_cast<std::uint32_t>(rect_indices.size()),
                                      path.instance_index - cursor, 0, 0, cursor);
@@ -2795,9 +2845,9 @@ namespace gcanvas
                 if (path.blur_sample_count > 0U)
                 {
                     const VkPipeline path_mask_pipeline = sequence.convex_mask_active
-                        ? (path.even_odd ? evenOddClippedMaskPipeline
-                                         : unionClippedMaskPipeline)
-                        : (path.even_odd ? evenOddMaskPipeline : unionMaskPipeline);
+                        ? (path.even_odd ? active.evenOddClippedMaskPipeline
+                                         : active.unionClippedMaskPipeline)
+                        : (path.even_odd ? active.evenOddMaskPipeline : active.unionMaskPipeline);
                     for (std::uint32_t sample = 0; sample < path.blur_sample_count; ++sample)
                     {
                         const vec2 offset =
@@ -2813,15 +2863,15 @@ namespace gcanvas
                                          path.mask_count, 0, 0, path.instance_index);
                         vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                           sequence.convex_mask_active
-                                              ? clippedPathPaintPipeline
-                                              : pathPaintPipeline);
+                                              ? active.clippedPathPaintPipeline
+                                              : active.pathPaintPipeline);
                         vkCmdDrawIndexed(command_buffer,
                                          static_cast<std::uint32_t>(rect_indices.size()), 1, 0,
                                          0, path.instance_index + path.mask_count + sample);
                         if (sequence.convex_mask_active)
                         {
                             vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                              pathClearPipeline);
+                                              active.pathClearPipeline);
                             vkCmdDrawIndexed(command_buffer,
                                              static_cast<std::uint32_t>(rect_indices.size()),
                                              path.mask_count, 0, 0, path.instance_index);
@@ -2843,9 +2893,9 @@ namespace gcanvas
                         shifted_viewport.y += offset.get_y();
                         vkCmdSetViewport(command_buffer, 0, 1, &shifted_viewport);
                         const VkPipeline base_mask_pipeline = sequence.convex_mask_active
-                            ? (path.even_odd ? evenOddClippedMaskPipeline
-                                             : unionClippedMaskPipeline)
-                            : (path.even_odd ? evenOddMaskPipeline : unionMaskPipeline);
+                            ? (path.even_odd ? active.evenOddClippedMaskPipeline
+                                             : active.unionClippedMaskPipeline)
+                            : (path.even_odd ? active.evenOddMaskPipeline : active.unionMaskPipeline);
                         vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                           base_mask_pipeline);
                         vkCmdDrawIndexed(command_buffer,
@@ -2853,15 +2903,15 @@ namespace gcanvas
                                          path.mask_count, 0, 0, path.instance_index);
 
                         vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                          pathClearPipeline);
+                                          active.pathClearPipeline);
                         vkCmdDrawIndexed(command_buffer,
                                          static_cast<std::uint32_t>(rect_indices.size()),
                                          path.erosion_mask_count, 0, 0,
                                          path.instance_index + path.mask_count);
 
                         vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                          sequence.convex_mask_active ? clippedPathPaintPipeline
-                                                                      : pathPaintPipeline);
+                                          sequence.convex_mask_active ? active.clippedPathPaintPipeline
+                                                                      : active.pathPaintPipeline);
                         vkCmdDrawIndexed(command_buffer,
                                          static_cast<std::uint32_t>(rect_indices.size()), 1, 0,
                                          0, path.instance_index + path.mask_count +
@@ -2870,7 +2920,7 @@ namespace gcanvas
                         if (sequence.convex_mask_active)
                         {
                             vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                              pathClearPipeline);
+                                              active.pathClearPipeline);
                             vkCmdDrawIndexed(command_buffer,
                                              static_cast<std::uint32_t>(rect_indices.size()),
                                              path.mask_count, 0, 0, path.instance_index);
@@ -2885,9 +2935,9 @@ namespace gcanvas
                 if (path.inset_sample_count > 0U)
                 {
                     const VkPipeline original_mask_pipeline = sequence.convex_mask_active
-                        ? (path.even_odd ? evenOddClippedMaskPipeline
-                                         : unionClippedMaskPipeline)
-                        : (path.even_odd ? evenOddMaskPipeline : unionMaskPipeline);
+                        ? (path.even_odd ? active.evenOddClippedMaskPipeline
+                                         : active.unionClippedMaskPipeline)
+                        : (path.even_odd ? active.evenOddMaskPipeline : active.unionMaskPipeline);
                     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                       original_mask_pipeline);
                     vkCmdDrawIndexed(command_buffer,
@@ -2904,10 +2954,10 @@ namespace gcanvas
                         shifted_viewport.y += offset.get_y();
                         vkCmdSetViewport(command_buffer, 0, 1, &shifted_viewport);
                         const VkPipeline shifted_mask_pipeline = sequence.convex_mask_active
-                            ? (path.shifted_even_odd ? shiftedEvenOddClippedMaskPipeline
-                                             : shiftedUnionClippedMaskPipeline)
-                            : (path.shifted_even_odd ? shiftedEvenOddMaskPipeline
-                                             : shiftedUnionMaskPipeline);
+                            ? (path.shifted_even_odd ? active.shiftedEvenOddClippedMaskPipeline
+                                             : active.shiftedUnionClippedMaskPipeline)
+                            : (path.shifted_even_odd ? active.shiftedEvenOddMaskPipeline
+                                             : active.shiftedUnionMaskPipeline);
                         vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                           shifted_mask_pipeline);
                         vkCmdDrawIndexed(command_buffer,
@@ -2917,8 +2967,8 @@ namespace gcanvas
                         {
                             vkCmdBindPipeline(
                                 command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                sequence.convex_mask_active ? shiftedUnionClippedMaskPipeline
-                                                            : shiftedUnionMaskPipeline);
+                                sequence.convex_mask_active ? active.shiftedUnionClippedMaskPipeline
+                                                            : active.shiftedUnionMaskPipeline);
                             vkCmdDrawIndexed(
                                 command_buffer,
                                 static_cast<std::uint32_t>(rect_indices.size()),
@@ -2928,15 +2978,15 @@ namespace gcanvas
 
                         vkCmdBindPipeline(
                             command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                            sequence.convex_mask_active ? clippedInsetPathPaintPipeline
-                                                        : insetPathPaintPipeline);
+                            sequence.convex_mask_active ? active.clippedInsetPathPaintPipeline
+                                                        : active.insetPathPaintPipeline);
                         vkCmdDrawIndexed(command_buffer,
                                          static_cast<std::uint32_t>(rect_indices.size()),
                                          1, 0, 0, sample_instance + path.shifted_base_count +
                                                       path.shifted_extra_count + sample);
 
                         vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                          shiftedPathClearPipeline);
+                                          active.shiftedPathClearPipeline);
                         vkCmdDrawIndexed(command_buffer,
                                          static_cast<std::uint32_t>(rect_indices.size()),
                                          path.shifted_base_count + path.shifted_extra_count,
@@ -2946,7 +2996,7 @@ namespace gcanvas
                     vkCmdSetViewport(command_buffer, 0, 1, &viewport);
 
                     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                      pathClearPipeline);
+                                      active.pathClearPipeline);
                     vkCmdDrawIndexed(command_buffer,
                                      static_cast<std::uint32_t>(rect_indices.size()),
                                      path.mask_count, 0, 0, path.instance_index);
@@ -2956,17 +3006,17 @@ namespace gcanvas
                 }
 
                 const VkPipeline path_mask_pipeline = sequence.convex_mask_active
-                    ? (path.even_odd ? evenOddClippedMaskPipeline
-                                     : unionClippedMaskPipeline)
-                    : (path.even_odd ? evenOddMaskPipeline : unionMaskPipeline);
+                    ? (path.even_odd ? active.evenOddClippedMaskPipeline
+                                     : active.unionClippedMaskPipeline)
+                    : (path.even_odd ? active.evenOddMaskPipeline : active.unionMaskPipeline);
                 vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
                                   path_mask_pipeline);
                 vkCmdDrawIndexed(command_buffer,
                                  static_cast<std::uint32_t>(rect_indices.size()),
                                  path.mask_count, 0, 0, path.instance_index);
                 vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                  sequence.convex_mask_active ? clippedPathPaintPipeline
-                                                              : pathPaintPipeline);
+                                  sequence.convex_mask_active ? active.clippedPathPaintPipeline
+                                                              : active.pathPaintPipeline);
                 vkCmdDrawIndexed(command_buffer,
                                  static_cast<std::uint32_t>(rect_indices.size()), 1, 0, 0,
                                  path.instance_index + path.mask_count);
@@ -2974,7 +3024,7 @@ namespace gcanvas
                 if (sequence.convex_mask_active)
                 {
                     vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                      pathClearPipeline);
+                                      active.pathClearPipeline);
                     vkCmdDrawIndexed(command_buffer,
                                      static_cast<std::uint32_t>(rect_indices.size()),
                                      path.mask_count, 0, 0, path.instance_index);
@@ -2985,10 +3035,10 @@ namespace gcanvas
             {
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
                 record_plain_range(command_buffer, descriptor_set, cursor, sequence_end,
-                                     sequence.convex_mask_active);
+                                     sequence.convex_mask_active, mode);
 #else
                 vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                  sequence.convex_mask_active ? clippedPipeline : pipeline);
+                                  sequence.convex_mask_active ? active.clippedPipeline : active.pipeline);
                 vkCmdDrawIndexed(command_buffer,
                                  static_cast<std::uint32_t>(rect_indices.size()),
                                  sequence_end - cursor, 0, 0, cursor);
@@ -3014,7 +3064,7 @@ namespace gcanvas
         begin_info.pClearValues = clear_values.data();
         vkCmdBeginRenderPass(command_buffer, &begin_info, VK_SUBPASS_CONTENTS_INLINE);
         record_draw_sequences(command_buffer, descriptor_set, 0, draw_sequence_chain.size(),
-                              static_cast<std::uint32_t>(storage.size()));
+                              static_cast<std::uint32_t>(storage.size()), target_alpha_);
 
         vkCmdEndRenderPass(command_buffer);
     }
@@ -3088,7 +3138,7 @@ namespace gcanvas
         sync_external_target();
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
         if (!layer_boundaries_.empty())
-            prepare_layer_resources();
+            prepare_layer_resources(frameResources[0]);
 #endif
         if (!storage.empty())
             update_storage(frameResources[0]);
