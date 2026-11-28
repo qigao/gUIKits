@@ -96,6 +96,7 @@ namespace gcanvas
         std::size_t retained_depth = 0;
         std::size_t retained_scratch = 0;
         bool gaussian5 = false;
+        bool gaussian17 = false; // explicit variable-weight associated filter
     };
 
     class GCANVAS_API Context
@@ -397,6 +398,11 @@ namespace gcanvas
         // two physical-pixel axis passes precede associated group composition.
         // One immutable asset identity per Context; unsupported targets reject.
         virtual void begin_gaussian_layer(float opacity, const ShaderAsset& asset);
+        // Bounded variable Gaussian17. Physical radius 0..8, sigma [0.25,8].
+        // GL/GLES accepts the trusted offline asset explicitly; parameters are
+        // snapshotted per group. Unsupported backends reject, without fallback.
+        virtual void begin_gaussian_layer(float opacity, const ShaderAsset& asset,
+                                          int radius, double sigma);
 #endif
         virtual void end_layer();
 

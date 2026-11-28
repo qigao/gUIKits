@@ -43,3 +43,36 @@ to be the only admitted runtime layer filter in this slice.
 
 No #412 M0–M3 closure; no claim of variable blur runtime support, physical
 GPU speedup, or full effect-graph execution.
+
+## P4h.2a candidate: explicit-asset GL/GLES execution
+
+The existing Context overload admits the exact Gaussian17 semantic field
+IDs/types/48-byte target ABI, validates physical radius/sigma, packs both
+axes at enqueue with the canonical asset descriptor, and keeps immutable
+per-group parameter snapshots. The existing GL/GLES H/V replacement passes
+and associated parent composite are reused. Each group reserves 37
+full-target pixel work units (two 17-sample reads plus writes and one
+composite), one shared scratch and existing retained layer depth. Gaussian5
+retains its original three-unit budget. This conservative accounting can
+reject a full-HD default-budget group; no automatic downsampling.
+
+The existing GL program uses the admitted reflected block size, one pinned
+asset identity per Context, and the existing material UBO. Thus Gaussian5
+and Gaussian17 cannot yet be mixed in one Context; no identity switch or
+fallback is introduced. The Vulkan variable overload explicitly rejects.
+
+Compiler-enabled existing capture fixture loads the actual offline output
+via ShaderAsset, checks two disjoint physical impulses at different
+radius/sigma in one frame (including transparent boundary), independent
+RGBA8 H/V quantization, identity next frame, empty scratch reuse and strict
+worst-case work rejection. The compiler-free GLES/Android builds still
+exercise the original Gaussian5; new variable-effect pixels on those targets
+and Vulkan need the verified embedded asset/runtime follow-up. No new CI
+or executable; no local full build or GPU test claimed.
+
+Reference qualified source: #440 `a8087a4a67ebef96254da8646188b46e1f72ed2b`;
+GUI #143 artifact 15266236550, Gaussian17 build key
+`d0a2858126fa4b3ebaae8de36b3fbafa06d349fa56c24a02934e197374e9eb13`.
+All six artifact lengths/SHA256 and canonical provenance verified from the
+actual ZIP; target layouts are 48 bytes, offsets 0/8/16/32. No generated
+payload committed in this slice.

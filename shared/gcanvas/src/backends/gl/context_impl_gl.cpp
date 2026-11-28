@@ -13,6 +13,7 @@
 #include "../../utf8.hpp"
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include "../../shader_builtins.hpp"
+#include "../../gaussian_kernel.hpp"
 #endif
 
 
@@ -1351,7 +1352,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ContextImplGl::begin_layer(float opacity)
     {
-        begin_layer_impl(opacity, false);
+        begin_layer_impl(opacity, false, 1U);
     }
 
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
@@ -1371,15 +1372,93 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             schema.fields[0].type != shader::ValueType::Float2 ||
             plan.block.size != 16 || plan.block.fields[0].offset != 0)
             throw std::invalid_argument("Gaussian layer requires the associated gaussian5 asset ABI");
+        if (_width <= 0 || _height <= 0)
+            throw std::logic_error("Layer requires an idle nonempty target");
+        const float horizontal[] = {1.0f / static_cast<float>(_width), 0.0f};
+        const float vertical[] = {0.0f, 1.0f / static_cast<float>(_height)};
+        record_layer_filter(opacity, asset, horizontal, vertical, sizeof(horizontal), 3U);
+    }
+
+    void ContextImplGl::begin_gaussian_layer(float opacity, const ShaderAsset& asset,
+                                              int radius, double sigma)
+    {
+        shader_resources->require_owner_thread();
+        const auto target = _backend == Backend::OpenGLES
+            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
+        const auto& schema = asset.model().schema;
+        const auto& plan = asset.plan(target);
+        const std::array<const char*, 4> ids{
+            "gcanvas.layer.gaussian17.texel_step", "gcanvas.layer.gaussian17.center_weight",
+            "gcanvas.layer.gaussian17.weights_1_4", "gcanvas.layer.gaussian17.weights_5_8"};
+        const std::array<shader::ValueType, 4> types{shader::ValueType::Float2,
+            shader::ValueType::Float, shader::ValueType::Float4, shader::ValueType::Float4};
+        const std::array<std::uint32_t, 4> offsets{0, 8, 16, 32};
+        if (plan.profile != shader::kPortableLayerFilterProfile ||
+            schema.id != "gcanvas.layer.gaussian17.parameters.v1" ||
+            schema.field_count != ids.size() || plan.block.size != 48 ||
+            plan.block.field_count != ids.size())
+            throw std::invalid_argument("Variable Gaussian layer requires the associated gaussian17 asset ABI");
+        // ShaderAsset already verifies canonical schema order and physical
+        // layout. Check each stable field identity/type, not just block size.
+        for (std::size_t i = 0; i < ids.size(); ++i)
+            if (schema.fields[i].id != ids[i] || schema.fields[i].type != types[i] ||
+                plan.block.fields[i].id != ids[i] || plan.block.fields[i].offset != offsets[i])
+                throw std::invalid_argument("Variable Gaussian parameter ABI mismatch");
+        detail::Gaussian17Weights weights{};
+        if (!detail::make_gaussian17_weights(radius, sigma, weights))
+            throw std::invalid_argument("Variable Gaussian radius or sigma outside admitted physical domain");
+        if (_width <= 0 || _height <= 0)
+            throw std::logic_error("Layer requires an idle nonempty target");
+        // ShaderAsset's canonical native descriptor uses contiguous binary32
+        // components in semantic field order, not the padded GPU block.
+        std::array<float, 11> horizontal{}, vertical{};
+        horizontal[0] = 1.0f / static_cast<float>(_width);
+        vertical[1] = 1.0f / static_cast<float>(_height);
+        std::copy(weights.begin(), weights.end(), horizontal.begin() + 2);
+        std::copy(weights.begin(), weights.end(), vertical.begin() + 2);
+        // 17 worst-case samples and one replacement write per axis, plus
+        // final composite. Zero weights do not reduce the work reservation.
+        record_layer_filter(opacity, asset, horizontal.data(), vertical.data(),
+                            horizontal.size() * sizeof(float), 37U);
+    }
+
+    void ContextImplGl::record_layer_filter(float opacity, const ShaderAsset& asset,
+                                            const float* horizontal, const float* vertical,
+                                            std::size_t native_bytes, std::size_t work)
+    {
         if (layer_filter_asset_ && layer_filter_asset_->identity() != asset.identity())
             throw std::invalid_argument("Gaussian layer asset identity is fixed per Context");
-        begin_layer_impl(opacity, true);
+        const auto target = _backend == Backend::OpenGLES
+            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
+        const auto& plan = asset.plan(target);
+        layer_filter_parameters candidate{};
+        candidate.size = plan.block.size;
+        const auto pack = [&](const float* native, auto& output) {
+            const auto result = shader::pack_parameters(asset.model().schema, plan,
+                asset.parameter_schema(), native, native_bytes, output.data(), output.size());
+            if (!result)
+                throw std::invalid_argument(result.message);
+        };
+        pack(horizontal, candidate.horizontal);
+        pack(vertical, candidate.vertical);
+        const auto index = layer_filter_parameters_.size();
+        layer_filter_parameters_.push_back(candidate);
+        try
+        {
+            begin_layer_impl(opacity, true, work, index);
+        }
+        catch (...)
+        {
+            layer_filter_parameters_.pop_back();
+            throw;
+        }
         if (!layer_filter_asset_)
             layer_filter_asset_.emplace(asset);
     }
 #endif
 
-    void ContextImplGl::begin_layer_impl(float opacity, bool filter)
+    void ContextImplGl::begin_layer_impl(float opacity, bool filter, std::size_t added_work,
+                                        std::size_t filter_index)
     {
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         shader_resources->require_owner_thread();
@@ -1411,14 +1490,13 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         if (peak + (needs_scratch ? 1U : 0U) > _resource_limits.max_layer_pixels / pixels)
             throw std::length_error("Aggregate layer/filter target pixel budget exceeded");
         const auto work_limit = _resource_limits.max_layer_work_pixels / pixels;
-        const auto added_work = filter ? 3U : 1U;
         if (layer_count_ >= _resource_limits.max_layers_per_frame ||
             added_work > work_limit || layer_work_units_ > work_limit - added_work ||
             storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::length_error("Layer frame work budget exceeded");
 
         draw_call_indices.push_back({static_cast<int>(storage.size()), -1,
-                                     LAYER_BEGIN, -1, opacity, filter});
+                                     LAYER_BEGIN, -1, opacity, filter, filter_index});
         layer_work_units_ += added_work;
         layer_needs_filter_ = layer_needs_filter_ || filter;
         queued_layer_width_ = _width;
@@ -1548,6 +1626,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             GLint parent_scissor_box[4]{};
             float opacity = 1.0f;
             bool filter = false;
+            std::size_t filter_index = 0;
         };
         std::array<layer_scope, layer_depth_limit> layer_scopes{};
         std::size_t draw_layer_depth = 0;
@@ -1583,6 +1662,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 glGetIntegerv(GL_SCISSOR_BOX, scope.parent_scissor_box);
                 scope.opacity = impl->draw_call_indices[i].layer_opacity;
                 scope.filter = impl->draw_call_indices[i].layer_filter;
+                scope.filter_index = impl->draw_call_indices[i].layer_filter_index;
                 glBindFramebuffer(GL_FRAMEBUFFER, layer_targets_[draw_layer_depth].framebuffer);
                 ++draw_layer_depth;
                 glViewport(0, 0, _width, _height);
@@ -1606,7 +1686,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 const auto& scope = layer_scopes[draw_layer_depth];
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
                 if (scope.filter)
-                    execute_layer_filter(layer_targets_[draw_layer_depth]);
+                    execute_layer_filter(layer_targets_[draw_layer_depth],
+                                         layer_filter_parameters_[scope.filter_index]);
 #endif
                 const bool parent_is_layer = draw_layer_depth != 0;
                 if (parent_is_layer)
@@ -2563,6 +2644,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         image_material_draws.clear();
         image_parameter_bytes.clear();
+        layer_filter_parameters_.clear();
 #endif
         storage.clear();
         draw_call_indices.clear();
@@ -2625,16 +2707,6 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
         const auto& asset = *layer_filter_asset_;
         const auto& plan = asset.plan(target);
-        const float horizontal[] = {1.0f / static_cast<float>(_width), 0.0f};
-        const float vertical[] = {0.0f, 1.0f / static_cast<float>(_height)};
-        const auto pack = [&](const float (&step)[2], auto& output) {
-            const auto result = shader::pack_parameters(asset.model().schema, plan,
-                asset.parameter_schema(), step, sizeof(step), output.data(), output.size());
-            if (!result)
-                throw std::invalid_argument(result.message);
-        };
-        pack(horizontal, layer_filter_horizontal_);
-        pack(vertical, layer_filter_vertical_);
         if (layer_filter_program_ != 0)
             return;
         const std::string prefix = _backend == Backend::OpenGLES
@@ -2661,7 +2733,7 @@ void main() {
             glGetActiveUniformBlockiv(program, block, GL_UNIFORM_BLOCK_DATA_SIZE, &size);
             glGetProgramiv(program, GL_ACTIVE_UNIFORM_BLOCKS, &count);
             sampler = glGetUniformLocation(program, plan.texture.combined_name.c_str());
-            if (size != 16 || count != 1 || sampler < 0)
+            if (size != static_cast<GLint>(plan.block.size) || count != 1 || sampler < 0)
                 throw std::runtime_error("Gaussian filter native binding layout mismatch: block bytes=" +
                     std::to_string(size) + ", blocks=" + std::to_string(count) +
                     ", sampler location=" + std::to_string(sampler));
@@ -2675,7 +2747,8 @@ void main() {
         layer_filter_source_location_ = sampler;
     }
 
-    void ContextImplGl::execute_layer_filter(layer_target& source)
+    void ContextImplGl::execute_layer_filter(layer_target& source,
+                                             const layer_filter_parameters& parameters)
     {
         // A child group is complete. The two replacement passes have
         // disjoint input/output attachments; no parent clip or blend applies.
@@ -2697,15 +2770,15 @@ void main() {
         glBindVertexArray(vertex_array_object);
         glBindBufferBase(GL_UNIFORM_BUFFER, 0, image_material_buffer);
         const auto pass = [&](const layer_target& input, const layer_target& output,
-                              const std::array<std::uint8_t, 16>& parameters) {
+                              const std::array<std::uint8_t, 48>& bytes) {
             glBindFramebuffer(GL_FRAMEBUFFER, output.framebuffer);
             glBindTexture(GL_TEXTURE_2D, input.texture);
             glBindBuffer(GL_UNIFORM_BUFFER, image_material_buffer);
-            glBufferSubData(GL_UNIFORM_BUFFER, 0, parameters.size(), parameters.data());
+            glBufferSubData(GL_UNIFORM_BUFFER, 0, static_cast<GLsizeiptr>(parameters.size), bytes.data());
             glDrawArrays(GL_TRIANGLES, 0, 3);
         };
-        pass(source, layer_filter_scratch_, layer_filter_horizontal_);
-        pass(layer_filter_scratch_, source, layer_filter_vertical_);
+        pass(source, layer_filter_scratch_, parameters.horizontal);
+        pass(layer_filter_scratch_, source, parameters.vertical);
         // Same-context ordered rendering and texture reads; no CPU wait.
         glBindTexture(GL_TEXTURE_2D, static_cast<GLuint>(texture));
         glBindSampler(0, static_cast<GLuint>(sampler));

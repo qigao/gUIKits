@@ -85,6 +85,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             int path_index = -1;
             float layer_opacity = 1.0f;
             bool layer_filter = false;
+            std::size_t layer_filter_index = 0;
         };
         struct path_draw
         {
@@ -176,14 +177,25 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         std::size_t layer_work_units_ = 0;
         bool layer_needs_filter_ = false;
         layer_target layer_filter_scratch_{};
-        void begin_layer_impl(float opacity, bool filter);
+        void begin_layer_impl(float opacity, bool filter, std::size_t added_work,
+                              std::size_t filter_index = 0);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         std::optional<ShaderAsset> layer_filter_asset_;
         GLuint layer_filter_program_ = 0;
         GLint layer_filter_source_location_ = -1;
-        std::array<std::uint8_t, 16> layer_filter_horizontal_{}, layer_filter_vertical_{};
+        struct layer_filter_parameters
+        {
+            std::array<std::uint8_t, 48> horizontal{}, vertical{};
+            std::size_t size = 0;
+        };
+        // Indexed by recorded LAYER_BEGIN, retained through replay. Distinct
+        // sibling/nested groups must never observe the last recorded weights.
+        std::vector<layer_filter_parameters> layer_filter_parameters_;
+        void record_layer_filter(float opacity, const ShaderAsset& asset,
+                                 const float* horizontal, const float* vertical,
+                                 std::size_t native_bytes, std::size_t work);
         void prepare_layer_filter();
-        void execute_layer_filter(layer_target& source);
+        void execute_layer_filter(layer_target& source, const layer_filter_parameters& parameters);
 #endif
         void prepare_layer_target();
         static void destroy_layer_target(layer_target& target) noexcept;
@@ -313,12 +325,15 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                     same_extent && layer_filter_scratch_.framebuffer ? 1U : 0U};
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
             limits.gaussian5 = true;
+            limits.gaussian17 = true;
 #endif
             return limits;
         }
         void begin_layer(float opacity) override;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         void begin_gaussian_layer(float opacity, const ShaderAsset& asset) override;
+        void begin_gaussian_layer(float opacity, const ShaderAsset& asset,
+                                  int radius, double sigma) override;
 #endif
         void end_layer() override;
         void draw_frame() override;
