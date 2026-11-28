@@ -238,6 +238,20 @@ void validate_image_tint(gcanvas::Context& context, flex::Renderer& renderer,
     if (!out) throw std::runtime_error("cannot write image tint test fixture");
   }
   check_true(renderer.capabilities().image_tint);
+  // Establish the ordinary image baseline using an actual draw on both
+  // backends: GL realizes its default material at initialization, whereas
+  // Vulkan realizes it on first use. Count only the *additional* effect
+  // resources below, without weakening the exact +1 or steady-state checks.
+  renderer.begin_frame(static_cast<float>(kCanvasWidth),
+                       static_cast<float>(kCanvasHeight), 1.0f);
+  renderer.clear({0,0,0,1});
+  renderer.draw_image(source, 70, 10, 20, 20);
+  renderer.end_frame();
+  const auto baseline_pixels = context.read_pixels();
+  context.present_frame();
+  const auto baseline_white = sample_pixel(baseline_pixels, backend, 80, 20);
+  check_true(baseline_white.r >= 247 && baseline_white.g >= 247 &&
+             baseline_white.b >= 247);
   const auto initial = context.shader_runtime_stats();
   auto draw = [&] {
     renderer.begin_frame(static_cast<float>(kCanvasWidth),
