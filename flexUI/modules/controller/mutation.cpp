@@ -41,7 +41,8 @@ void visit_strings(const UiMutation &mutation, Visitor &&visitor) {
             std::is_same_v<T, SetBindingInputStringMutation>) {
           visitor(value.name);
           visitor(value.value);
-        } else if constexpr (std::is_same_v<T, SetStyleNumberMutation>) {
+        } else if constexpr (std::is_same_v<T, SetStyleNumberMutation> ||
+                             std::is_same_v<T, SetStyleColorMutation>) {
           visitor(value.target.id);
           visitor(value.property);
         } else {
@@ -117,6 +118,16 @@ MutationResult validate_mutation(const UiMutation &mutation,
             if (!std::isfinite(value.value)) {
               return fail(MutationErrorCode::InvalidNumber, index,
                           "style property number must be finite");
+            }
+          } else if constexpr (std::is_same_v<T, SetStyleColorMutation>) {
+            if (value.property.empty()) {
+              return fail(MutationErrorCode::InvalidName, index,
+                          "style property name must not be empty");
+            }
+            if (!std::isfinite(value.r) || !std::isfinite(value.g) ||
+                !std::isfinite(value.b) || !std::isfinite(value.a)) {
+              return fail(MutationErrorCode::InvalidNumber, index,
+                          "style color components must be finite");
             }
           }
         }

@@ -1,6 +1,8 @@
 #include <flexUI/box.h>
 #include <flexUI/box_mutation_host.h>
 #include <flexUI/controller_toad.h>
+#include <flexUI/widgets/image_widget.h>
+#include <flexUI/render_command.h>
 
 #include <tinytest.hpp>
 
@@ -132,6 +134,65 @@ void run_service_completion_values(flexUI::ToadExecutionMode mode) {
   check(failed.commands.empty());
 }
 
+void run_tint_mutations(flexUI::ToadExecutionMode mode) {
+  // Exercise the real adapter callback and Box transaction on an ImageWidget.
+  // The event is dispatched directly through the compiled save route.
+  flexUI::Box box(nullptr);
+  auto* image = box.create_widget<flexUI::ImageWidget>("img", "save", "fixture.png");
+  box.set_root(image);
+  box.update();
+  auto created = create_module(R"toad(
+    func save_document(event) {
+      return map {mutations:list(
+        map {type:"set_style_number",target:event.target,property:"image-tint-strength",value:event.x},
+        map {type:"set_style_color",target:event.target,property:"image-tint-color",r:event.y,g:0.5,b:1,a:0.75}
+      )};
+    };
+    export("save_document");
+  )toad", mode);
+  check(static_cast<bool>(created));
+  if (!created) return;
+  flexUI::BoxMutationHost host(box);
+  flexUI::UiMutationEngine engine(host);
+  flexUI::ScriptController controller(engine);
+  auto event = click_event();
+  event.target = box.handle_for(*image);
+  event.x = 0.5;
+  event.y = 0.25;
+  check(controller.load(std::move(created.module), controller_program()));
+  check(controller.mount());
+  check(controller.dispatch(event));
+  box.update();
+  check_within(image->computed_style->image_tint_strength, 0.5f, 0.0001f);
+  check_within(image->computed_style->image_tint_color.r, 0.25f, 0.0001f);
+  check_within(image->computed_style->image_tint_color.a, 0.75f, 0.0001f);
+
+  // Actual ImageWidget CPU command emission under the supplied profile.
+  // This does not qualify a native backend or real window input.
+  flex::RendererCapabilities caps;
+  caps.image_tint = true;
+  image->set_layout_bounds(0, 0, 16, 16);
+  flexUI::RenderCommandList commands(caps);
+  image->widget->emit_render_commands(*image, commands);
+  check_equal(commands.commands().size(), std::size_t{1});
+  const auto& draw = std::get<flexUI::DrawImageCommand>(commands.commands().front());
+  check_true(draw.tint.has_value());
+  check_within(draw.tint->r, 0.625f, 0.0001f);
+  check_within(draw.tint->a, 0.875f, 0.0001f);
+
+  event.x = 0.9; // valid staged strength
+  event.y = 1.5; // invalid color: reject both writes
+  const auto rejected = controller.dispatch(event);
+  check_false(static_cast<bool>(rejected));
+  check(rejected.error.code == flexUI::ControllerErrorCode::MutationFailed);
+  check(rejected.error.mutation_error.code == flexUI::MutationErrorCode::InvalidValue);
+  check_equal(rejected.error.mutation_error.mutation_index, std::size_t{1});
+  check(controller.state() == flexUI::ControllerState::Faulted);
+  box.update();
+  check_within(image->computed_style->image_tint_strength, 0.5f, 0.0001f);
+  check_within(image->computed_style->image_tint_color.r, 0.25f, 0.0001f);
+}
+
 bool interrupt_immediately(void *user_data) {
   auto *checks = static_cast<std::uint32_t *>(user_data);
   ++*checks;
@@ -141,6 +202,15 @@ bool interrupt_immediately(void *user_data) {
 } // namespace
 
 spec("FlexUI Toad controller adapter") {
+  it("admits typed image tint transactions with the interpreter") {
+    run_tint_mutations(flexUI::ToadExecutionMode::Interpreter);
+  }
+
+  it("admits typed image tint transactions with the JIT") {
+    run_tint_mutations(flexUI::ToadExecutionMode::Jit);
+  }
+
+
   it("runs the controller lifecycle with the interpreter") {
     run_lifecycle(flexUI::ToadExecutionMode::Interpreter);
   }

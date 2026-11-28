@@ -3466,6 +3466,13 @@ public:
       }
     }
 
+    for (const auto& [property_id, value] : elem->registered_style_colors()) {
+      if (const auto* property = detail::style_property_descriptor(property_id)) {
+        (void)detail::style_property_write(
+            *property, *elem->computed_style, &flex::cmeta_type_color, &value);
+      }
+    }
+
     // Composite controls paint their visible control surface through stable
     // child parts. Project author-facing host box properties into inherited
     // internal tokens so normal CSS remains useful without overriding a

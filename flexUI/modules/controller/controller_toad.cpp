@@ -354,6 +354,23 @@ ScriptModuleError append_mutation(const toad_script_value_view_t &encoded,
       return error;
     }
     mutation = std::move(value);
+  } else if (type == "set_style_color") {
+    if (auto field_error =
+            validate_fields(encoded, {"type", "target", "property", "r", "g", "b", "a"},
+                            "set_style_color mutation");
+        field_error) {
+      return field_error;
+    }
+    SetStyleColorMutation value;
+    if (!required_target(encoded, value.target, error) ||
+        !required_string(encoded, "property", value.property, error) ||
+        !required_number(encoded, "r", value.r, error) ||
+        !required_number(encoded, "g", value.g, error) ||
+        !required_number(encoded, "b", value.b, error) ||
+        !required_number(encoded, "a", value.a, error)) {
+      return error;
+    }
+    mutation = std::move(value);
   } else if (type == "set_binding_number") {
     if (auto field_error =
             validate_fields(encoded, {"type", "name", "value"}, "set_binding_number mutation");
