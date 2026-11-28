@@ -1,10 +1,13 @@
 #include <jni.h>
 #include <android/native_window_jni.h>
+#include <android/log.h>
 
 #include "gcanvas/backends/opengles.hpp"
 #include "gcanvas/platform/android_egl.hpp"
 #include "../../../../../material_pixel_cases.hpp"
 
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -76,6 +79,56 @@ namespace
                close(pixels[offset + 2U], blue) &&
                pixels[offset + 3U] >= 220U;
     }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    void verify_gaussian_surface(const char* phase)
+    {
+        const int width = context->get_width(), height = context->get_height();
+        if (width < 32 || height < 32)
+            throw std::runtime_error("Gaussian surface requires a 32x32 physical region");
+        const auto saved = context->metrics();
+        // Isolate the physical-pixel kernel from any logical DPI transform.
+        context->set_metrics(gcanvas::CanvasMetrics{width, height});
+        context->remove_rect_mask();
+        context->set_clear_color(gcanvas::color(0, 0, 0, 255));
+        context->begin_gaussian_layer(1.0f, gcanvas::shader::gaussian5_asset());
+        context->set_fill_color(gcanvas::color(255, 255, 255, 255));
+        context->fill_rect(8, 8, 1, 1);
+        context->end_layer();
+        context->draw_frame();
+        const auto pixels = context->read_pixels();
+        context->present_frame();
+        context->set_metrics(saved);
+        if (pixels.size() != static_cast<std::size_t>(width) * height * 4U)
+            throw std::runtime_error("Gaussian Android readback size mismatch");
+
+        // An impulse distinguishes H-only, V-only and true separable filtering.
+        // Quantize the intermediate UNORM8 attachment before the second pass.
+        std::array<double, 5> kernel{};
+        double sum = 0.0;
+        for (int k = -2; k <= 2; ++k)
+            sum += kernel[k + 2] = std::exp(-0.5 * k * k);
+        for (auto& w : kernel) w /= sum;
+        for (int y = 4; y <= 12; ++y)
+            for (int x = 4; x <= 12; ++x)
+            {
+                const int dx = x - 8, dy = y - 8;
+                const auto offset = static_cast<std::size_t>((height - 1 - y) * width + x) * 4U;
+                const int expected = std::abs(dx) <= 2 && std::abs(dy) <= 2
+                    ? static_cast<int>(std::lround(std::lround(255.0 * kernel[dx + 2]) *
+                                                   kernel[dy + 2]))
+                    : 0;
+                for (int c = 0; c < 3; ++c)
+                    if (std::abs(static_cast<int>(pixels[offset + c]) - expected) > 3)
+                        throw std::runtime_error(std::string("Gaussian Android ") + phase +
+                            " pixel (" + std::to_string(x) + "," + std::to_string(y) +
+                            "): " + std::to_string(pixels[offset + c]) +
+                            " != " + std::to_string(expected));
+            }
+        __android_log_print(ANDROID_LOG_INFO, "GCANVAS_ANDROID_TEST",
+                            "Gaussian5 physical-pixel impulse / %s PASS", phase);
+    }
+#endif
 
     void render_first_frame()
     {
@@ -173,6 +226,7 @@ namespace
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
             material_cases = std::make_unique<gcanvas::test::MaterialPixelCases>(*context);
             material_cases->run();
+            verify_gaussian_surface("initial Surface");
 #endif
             render_first_frame();
             stage = 1;
@@ -185,6 +239,7 @@ namespace
         host->resume(*context, window);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         material_cases->verify_after_resize();
+        verify_gaussian_surface("replacement Surface");
 #endif
         render_second_frame();
         stage = 2;

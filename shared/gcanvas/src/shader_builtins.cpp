@@ -3,6 +3,7 @@
 #include <gcanvas/shader_assets.hpp>
 #include "shaders/generated/default_image_parameters.hpp"
 #include "shaders/generated/image_assets.inc"
+#include "shaders/generated/gaussian5_assets.inc"
 
 #include <stdexcept>
 
@@ -32,6 +33,14 @@ const ShaderAsset& color_matrix_asset()
     static const auto asset = ShaderAsset::from_memory(bytes(embedded::color_matrix_manifest),
         {bytes(embedded::color_matrix_spirv), bytes(embedded::color_matrix_glsl410),
          bytes(embedded::color_matrix_essl300)});
+    return asset;
+}
+
+const ShaderAsset& gaussian5_asset()
+{
+    static const auto asset = ShaderAsset::from_memory(bytes(embedded::gaussian5_manifest),
+        {bytes(embedded::gaussian5_spirv), bytes(embedded::gaussian5_glsl410),
+         bytes(embedded::gaussian5_essl300)});
     return asset;
 }
 

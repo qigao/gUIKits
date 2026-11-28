@@ -390,10 +390,14 @@ void check_associated_filter_is_not_an_image_shader()
                es = payload("fragment.essl300");
     const ShaderPayloads payloads{spirv, gl, es};
     const auto asset = ShaderAsset::from_memory(manifest.dump(), payloads);
+    const auto& builtin = model::gaussian5_asset();
+    CHECK_RUNTIME(asset.identity() == builtin.identity());
     for (const auto target : {model::Target::Vulkan, model::Target::OpenGL410,
                               model::Target::OpenGLES300})
     {
         CHECK_RUNTIME(asset.plan(target).profile == model::kPortableLayerFilterProfile);
+        CHECK_RUNTIME(asset.payload(target) == builtin.payload(target));
+        CHECK_RUNTIME(asset.layout_fingerprint(target) == builtin.layout_fingerprint(target));
         CpuContext context(target);
         bool realized = false;
         CHECK_RUNTIME(rejects<std::invalid_argument>([&] {

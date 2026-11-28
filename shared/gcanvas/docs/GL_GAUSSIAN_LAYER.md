@@ -36,3 +36,24 @@ step. Vulkan explicitly rejects the new API.
 No claim of a complete graph executor, CSS/FlexUI blur, arbitrary radius,
 subextent halo, backdrop, physical GPU performance, or #412 M1 completion.
 No generated payload is hand-authored and no new workflow is introduced.
+
+## P4f.3: compiler-free target distribution and qualification
+
+The committed Gaussian5 asset is generated from the actual #435 GUI CI
+artifact (run 46141634888, build key
+`2e26b367189476e4af4fba009dd2ddbcef71d2ca52d32e7a56627f7febf2e353`).
+All compiler artifact hashes and canonical provenance were checked before
+embedding. The existing regeneration script verifies every generated
+payload and contract, including the separate Gaussian5 include. The
+built-in loader verifies the same asset at runtime; no target compiler.
+Compiler/model tests compare embedded identity, layouts and payload bytes
+against fresh compiler output. The existing GL/GLES capture fixture always
+executes the Gaussian oracle whenever ShaderRuntime is enabled, including
+compiler-free GLES CI. The real Android lifecycle APK checks a physical
+pixel impulse over the complete 9x9 surrounding region before and after
+Surface replacement. The explicit asset argument remains available.
+
+OpenGL 4.1 needs a location-zero vertex output to match the offline
+fragment's explicitly located input; ESSL300 uses named varying linkage.
+The native driver binding check is retained. Exact-head CI is required;
+no claim of physical-device performance or complete Vulkan filter support.

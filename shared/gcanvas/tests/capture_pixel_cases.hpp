@@ -7,12 +7,8 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
-#if defined(GCANVAS_LAYER_FILTER_TEST_ASSET_DIR)
-#include <gcanvas/shader.hpp>
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include <gcanvas/shader_assets.hpp>
-#include <nlohmann/json.hpp>
-#include <fstream>
-#include <iterator>
 #endif
 
 namespace gcanvas::test
@@ -89,28 +85,10 @@ inline void expect_capture_pixel(const std::vector<std::uint8_t>& pixels, int x,
                                      std::to_string(expected[channel]));
 }
 
-#if defined(GCANVAS_LAYER_FILTER_TEST_ASSET_DIR)
-inline ShaderAsset load_gaussian_test_asset()
-{
-    const std::string root = GCANVAS_LAYER_FILTER_TEST_ASSET_DIR;
-    const auto read = [&](const std::string& path) {
-        std::ifstream file(root + "/" + path, std::ios::binary);
-        if (!file) throw std::runtime_error("missing offline Gaussian test asset: " + path);
-        return std::string(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    };
-    const auto text = read("manifest.json");
-    const auto manifest = nlohmann::json::parse(text);
-    const auto payload = [&](const char* name) {
-        return read(manifest.at("artifacts").at(name).at("path").get<std::string>());
-    };
-    const auto spirv = payload("fragment.spv"), gl = payload("fragment.glsl410"),
-               es = payload("fragment.essl300");
-    return ShaderAsset::from_memory(text, {spirv, gl, es});
-}
-
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 inline void verify_gaussian_layer_pixels(Context& canvas)
 {
-    const auto asset = load_gaussian_test_asset();
+    const auto& asset = shader::gaussian5_asset();
     bool wrong_profile = false;
     try { canvas.begin_gaussian_layer(1.0f, shader::color_matrix_asset()); }
     catch (const std::invalid_argument&) { wrong_profile = true; }
@@ -199,7 +177,7 @@ inline void verify_gaussian_layer_pixels(Context& canvas)
 template<class Factory>
 void verify_gaussian_budgets(Factory create)
 {
-    const auto asset = load_gaussian_test_asset();
+    const auto& asset = shader::gaussian5_asset();
     for (int kind = 0; kind < 2; ++kind)
     {
         CaptureExtent extent;
@@ -479,7 +457,7 @@ void verify_capture_pixels(Factory create)
         expect_capture_pixel(pixels, 1, 25, {0, 0, 0, 0});
         verify_group_pixels(*canvas, capture);
         verify_nested_pixels(*canvas);
-#if defined(GCANVAS_LAYER_FILTER_TEST_ASSET_DIR)
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         verify_gaussian_layer_pixels(*canvas);
 #endif
         if (capture)
@@ -509,7 +487,7 @@ void verify_capture_pixels(Factory create)
             verify_layer_resize(*canvas, extent);
     }
     verify_layer_budgets(create);
-#if defined(GCANVAS_LAYER_FILTER_TEST_ASSET_DIR)
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     verify_gaussian_budgets(create);
 #endif
 }
