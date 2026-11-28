@@ -3,6 +3,8 @@
 #include <flexUI/box.h>
 #include <flexUI/element.h>
 #include <flexUI/widget_registry.h>
+#include <flexUI/widgets/image_widget.h>
+#include <flexUI/tailwind_native.h>
 
 #include <flex/dsl/flex_parser.h>
 #include <flex/core/expr_mir.h>
@@ -35,7 +37,7 @@ UiDocumentError make_error(UiDocumentErrorCode code, std::string message, int li
 }
 
 bool is_string_property(const std::string &name) {
-  return name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
+  return name == "native-paint" || name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
          name == "text" || name == "content" || name == "slot" ||
          name.rfind("var.", 0) == 0 || name.rfind("on.", 0) == 0 ||
          name.rfind("bind.", 0) == 0;
@@ -262,6 +264,59 @@ UiDocumentError validate_definition_node(const UiNodeDefinition &node,
     if (error) {
       return error;
     }
+  }
+  return {};
+}
+
+// The first mounted native effect profile is deliberately narrower than
+// the standalone compiler: only image tint, unconditional or hover. Compile
+// once before publication and charge immutable rule memory across the tree.
+UiDocumentError lower_native_paint(UiNodeDefinition &node,
+                                   const UiDocumentLimits &limits,
+                                   std::size_t &retained) {
+  node.native_paint.reset();
+  const auto found = node.properties.find("native-paint");
+  if (found != node.properties.end()) {
+    const auto span = node.property_spans.find("native-paint");
+    const auto location = span == node.property_spans.end() ? node.source : span->second;
+    const auto invalid = [&](std::string message) {
+      return make_error(UiDocumentErrorCode::InvalidNativePaint,
+                        std::move(message), location.line, location.column);
+    };
+    if (node.tag != "image") {
+      return invalid("native-paint is admitted only on image widgets");
+    }
+    const auto *source = std::get_if<std::string>(&found->second);
+    if (!source) return invalid("native-paint requires a class string");
+    auto compiled = tailwind::compile_native_class_list(*source);
+    if (!compiled) {
+      return invalid("native-paint: " + compiled.diagnostic.message +
+                     " (decoded attribute byte " +
+                     std::to_string(compiled.diagnostic.source.offset) + ")");
+    }
+    if (compiled.program->rules().empty()) {
+      return invalid("native-paint requires at least one image tint declaration");
+    }
+    for (const auto &rule : compiled.program->rules()) {
+      using Id = detail::StylePropertyId;
+      if ((rule.declaration.property != Id::ImageTintStrength &&
+           rule.declaration.property != Id::ImageTintColor) ||
+          (rule.condition.required & ~tailwind::NativeHover) != 0u) {
+        return invalid("mounted native-paint admits only image tint and hover");
+      }
+    }
+    const auto bytes = compiled.program->retained_bytes();
+    if (retained > limits.max_native_paint_bytes ||
+        bytes > limits.max_native_paint_bytes - retained) {
+      return make_error(UiDocumentErrorCode::ResourceLimitExceeded,
+                        "compiled native paint exceeds document retained budget",
+                        location.line, location.column);
+    }
+    retained += bytes;
+    node.native_paint = std::move(compiled.program);
+  }
+  for (auto &child : node.children) {
+    if (auto error = lower_native_paint(child, limits, retained)) return error;
   }
   return {};
 }
@@ -626,7 +681,8 @@ std::string scoped_id(std::string_view local, const UiMountOptions &options) {
 }
 
 UiDocumentError validate_target(Box &box, const UiDocumentDefinition &definition,
-                                const UiMountOptions &options) {
+                                const UiMountOptions &options,
+                                bool compiled_with_registry) {
   if (options.mode == UiMountMode::Root && box.root()) {
     return make_error(UiDocumentErrorCode::BoxAlreadyHasRoot,
                       "UI document requires a Box without an installed root");
@@ -641,6 +697,19 @@ UiDocumentError validate_target(Box &box, const UiDocumentDefinition &definition
       return make_error(UiDocumentErrorCode::ElementIdConflict,
                         "Box already contains element id: " +
                             scoped_id(node->id, options));
+    }
+    if (node->properties.count("native-paint") || node->native_paint) {
+      if (!compiled_with_registry || !node->native_paint) {
+        return make_error(UiDocumentErrorCode::InvalidNativePaint,
+                          "native-paint requires a compiled program and WidgetRegistry");
+      }
+      // Admission is independent of the currently sampled amount. A hover
+      // rule or identity baseline may later become a nonidentity draw.
+      const auto caps = box.renderer_capabilities();
+      if (!caps.raster_images || !caps.image_tint || caps.retained_mode) {
+        return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                          "renderer does not admit immediate raster image tint");
+      }
     }
     for (const auto &[name, value] : node->properties) {
       if (name != "utility" && name != "utilities") {
@@ -672,6 +741,7 @@ struct DetachedTree {
     std::unique_ptr<Widget> widget;
   };
   std::vector<DetachedWidget> widgets;
+  std::vector<std::pair<Element*, std::shared_ptr<const tailwind::NativeProgram>>> native_paint;
 };
 
 void apply_native_presentation(Element &element,
@@ -769,7 +839,7 @@ void apply_properties(Element &element, const UiNodeDefinition &definition,
   }
 
   for (const auto &[name, value] : definition.properties) {
-    if (name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
+    if (name == "native-paint" || name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
         name == "text" || name == "content" || name == "slot" ||
         name == "layout_width" || name == "layout_height" ||
         name == "focusable" || name == "tab_index") {
@@ -816,6 +886,15 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
     widget = std::move(created.widget);
   }
 
+  if (definition.native_paint) {
+    auto* image = dynamic_cast<ImageWidget*>(widget.get());
+    if (!image || !image->has_raster_source()) {
+      build_error = make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                              "native-paint requires a raster ImageWidget source",
+                              definition.source.line, definition.source.column);
+      return nullptr;
+    }
+  }
   auto element = std::make_unique<Element>();
   element->set_tag(definition.tag);
   if (!definition.id.empty()) {
@@ -828,6 +907,9 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
   apply_properties(*element, definition, include_event_attributes);
 
   Element *raw = element.get();
+  if (definition.native_paint) {
+    tree.native_paint.emplace_back(raw, definition.native_paint);
+  }
   if (!definition.id.empty()) {
     tree.elements_by_id.emplace(definition.id, raw);
   }
@@ -1082,6 +1164,10 @@ UiDocumentCompileResult compile_ui_definition(
         "UI document exceeds maximum declared resource count");
     return result;
   }
+
+  std::size_t native_bytes = 0;
+  result.error = lower_native_paint(definition.root, limits, native_bytes);
+  if (result.error) return result;
 
   auto impl = std::make_unique<CompiledUiProgram::Impl>();
   impl->definition =
@@ -1615,7 +1701,7 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
       }
     }
   }
-  result.error = validate_target(box, definition, options);
+  result.error = validate_target(box, definition, options, program && registry);
   if (result.error) return result;
 
   DetachedTree detached;
@@ -1644,6 +1730,9 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
     if (build_error) {
       result.error = std::move(build_error);
       return result;
+    }
+    for (auto& [element, paint] : detached.native_paint) {
+      element->native_paint_ = std::move(paint);
     }
     if (program) {
       for (const auto &event_binding : program->impl_->event_bindings) {

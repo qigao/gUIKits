@@ -4,6 +4,9 @@
 #include <flexUI/render_command.h>
 #include <flexUI/renderer.h>
 #include <flexUI/element.h>
+#include <flexUI/box.h>
+#include <flexUI/ui_xml.h>
+#include <flexUI/widget_registry.h>
 #include <flexUI/widgets/image_widget.h>
 #include <stdexcept>
 #include <limits>
@@ -319,6 +322,98 @@ void require_color(const flex::Color& color, float r, float g, float b,
 } // namespace
 
 spec("RenderCommandList replays backend-neutral commands") {
+  it("mounts a compiled XML native effect and reevaluates real Box hover") {
+    RecordingRenderer backend;
+    backend.tint_capable = true;
+    Box box(&backend);
+    box.set_viewport(100.0f, 80.0f);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="NativeImage"><image id="preview" src="fixture.png"
+          native-paint="image-tint-strength-50 hover:image-tint-strength-100 image-tint-color-[#00ff00]"/></ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto registry = WidgetRegistry::builtins();
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    auto* preview = box.get_by_id("preview");
+    check_not_null(preview);
+    check_not_null(preview->native_paint_program());
+    check_null(preview->attribute("native-paint"));
+    box.load_css("#preview { width: 32px; height: 16px; }");
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.5f, 0.0001f);
+    check_false(backend.image_tints.empty());
+    require_color(backend.image_tints.back(), 0.5f, 1.0f, 0.5f, 1.0f);
+    const auto width = preview->width();
+    const auto height = preview->height();
+
+    preview->set_hover(true);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 1.0f, 0.0001f);
+    require_color(backend.image_tints.back(), 0.0f, 1.0f, 0.0f, 1.0f);
+    check_equal(preview->width(), width);
+    check_equal(preview->height(), height);
+
+    auto media = box.media_environment();
+    media.hover_available = false;
+    box.set_media_environment(media);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.5f, 0.0001f);
+    require_color(backend.image_tints.back(), 0.5f, 1.0f, 0.5f, 1.0f);
+
+    media.hover_available = true;
+    box.set_media_environment(media);
+    preview->set_hover(false);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.5f, 0.0001f);
+
+    // Existing typed overrides have precedence over immutable native rules.
+    const auto* strength = find_registered_style_property("image-tint-strength");
+    check_true(preview->set_registered_style_number(*strength, 0.25));
+    preview->set_hover(true);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.25f, 0.0001f);
+    require_color(backend.image_tints.back(), 0.75f, 1.0f, 0.75f, 1.0f);
+  }
+
+  it("rejects native XML effect sources and capabilities before publication") {
+    const auto registry = WidgetRegistry::builtins();
+    for (const auto* src : {"fixture.SVG", ""}) {
+      RecordingRenderer backend;
+      backend.tint_capable = true;
+      Box box(&backend);
+      const std::string xml = std::string("<ui name=\"Bad\"><image id=\"preview\" src=\"") +
+          src + "\" native-paint=\"image-tint-strength-0\"/></ui>";
+      const auto program = compile_ui_xml(xml);
+      check_true(bool(program));
+      if (!program) return;
+      const auto result = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+      check_false(bool(result));
+      check(result.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+      check_null(box.root());
+      check_null(box.get_by_id("preview"));
+      check_equal(box.owned_element_count(), std::size_t{0});
+      check_equal(backend.begin_frame_calls, 0);
+    }
+
+    RecordingRenderer backend;
+    Box box(&backend);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="Denied"><image id="preview" src="fixture.png"
+      native-paint="image-tint-strength-0 hover:image-tint-strength-100"/></ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto denied = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_false(bool(denied));
+    check(denied.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+    check_null(box.root());
+    check_equal(box.owned_element_count(), std::size_t{0});
+  }
+
+
   it("snapshots native ImageWidget tint and rejects unsupported replay") {
     RecordingRenderer backend;
     backend.tint_capable = true;
