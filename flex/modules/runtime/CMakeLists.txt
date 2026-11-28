@@ -26,6 +26,8 @@ target_link_libraries(
 
 if(WIN32)
   target_compile_definitions(flex_runtime PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+if(MSVC)
   target_compile_options(flex_runtime PUBLIC /bigobj)
 endif()
 set_target_properties(

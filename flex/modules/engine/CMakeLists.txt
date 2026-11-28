@@ -11,6 +11,8 @@ add_library(
 
 if(WIN32)
   target_compile_definitions(flex PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+if(MSVC)
   target_compile_options(flex PUBLIC /bigobj)
 endif()
 
