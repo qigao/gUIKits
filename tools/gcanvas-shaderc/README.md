@@ -220,6 +220,13 @@ baseline. The current SDK and repository do not expose a reusable cryptographic 
 this dependency keeps hashing out of handwritten infrastructure and out of runtime targets.
 The parser uses the existing nlohmann-json package privately.
 
+The SHA256 implementation is compiled in a separate private translation unit with optimization
+enabled in Debug host builds. The rest of the compiler and ShaderModel retain their selected
+build configuration. This keeps full byte verification of the compiler bundle practical: the
+first Windows Debug CI attempt spent its 180-second test budget hashing the same admitted
+bundle across multiple compiler invocations. No hash checks, negative cases, or timeouts are
+removed to accommodate that cost.
+
 The production compiler test invokes the real tools, checks cross-directory byte equality,
 PATH invocation, imported-source and compiler-option invalidation, final emitted resource
 names, the admitted mixed scalar/vector/matrix layout, compiler bundle mismatch, unsupported

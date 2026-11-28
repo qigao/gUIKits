@@ -21,12 +21,20 @@ foreach(_gcanvas_tool_input IN ITEMS
   endif()
 endforeach()
 
+add_library(gcanvas_shader_hash STATIC content_hash.cpp)
+target_compile_features(gcanvas_shader_hash PRIVATE cxx_std_17)
+target_include_directories(gcanvas_shader_hash PRIVATE "${PICOSHA2_INCLUDE_DIR}")
+target_link_libraries(gcanvas_shader_hash PRIVATE Salts::Core)
+# Debug CI measured repeated bundle hashing as the offline compiler bottleneck.
+# Keep the driver/model debuggable and optimize only this streaming hash unit.
+target_compile_options(gcanvas_shader_hash PRIVATE
+  "$<$<AND:$<CONFIG:Debug>,$<CXX_COMPILER_ID:Clang,AppleClang>>:-O2>")
+
 add_executable(gcanvas-shaderc main.cpp spirv_backend.cpp native_schema.cpp)
 target_compile_features(gcanvas-shaderc PRIVATE cxx_std_17)
-target_include_directories(gcanvas-shaderc PRIVATE
-  "${PICOSHA2_INCLUDE_DIR}" "${CMAKE_CURRENT_BINARY_DIR}")
+target_include_directories(gcanvas-shaderc PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_link_libraries(gcanvas-shaderc PRIVATE
-  gCanvas::ShaderModel Salts::Core nlohmann_json::nlohmann_json
+  gCanvas::ShaderModel gcanvas_shader_hash Salts::Core nlohmann_json::nlohmann_json
   spirv-cross-core spirv-cross-glsl SPIRV-Tools-static)
 
 get_filename_component(_gcanvas_material_source

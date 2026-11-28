@@ -1,12 +1,12 @@
 #include "native_schema.hpp"
 #include "spirv_backend.hpp"
 #include "build_identity.hpp"
+#include "content_hash.hpp"
 
 #include <core/process.h>
 #include <file/fs.h>
 #include <gcanvas/shader_model.hpp>
 #include <nlohmann/json.hpp>
-#include <picosha2.h>
 
 #include <algorithm>
 #include <array>
@@ -29,8 +29,9 @@ namespace
 namespace fs = std::filesystem;
 namespace model = gcanvas::shader;
 using Json = nlohmann::json;
+using gcanvas::shaderc::hash_file;
+using gcanvas::shaderc::sha256;
 constexpr std::size_t kMaxSourceBytes = 16U * 1024U * 1024U;
-constexpr std::size_t kMaxToolBytes = 512U * 1024U * 1024U;
 constexpr std::size_t kMaxDependencies = 256;
 constexpr std::size_t kMaxToolFiles = 1024;
 constexpr std::uint64_t kCompileTimeoutMs = 60000;
@@ -68,36 +69,6 @@ void write_file(const fs::path& path, std::string_view bytes)
     fs_buf_t buffer{const_cast<char*>(bytes.data()), bytes.size()};
     require(fs_write_file(path.u8string().c_str(), &buffer) == SALTS_OK,
             "cannot write: " + path.u8string());
-}
-
-std::string sha256(std::string_view bytes)
-{
-    return picosha2::hash256_hex_string(bytes.begin(), bytes.end());
-}
-
-std::string hash_file(const fs::path& path, std::size_t limit = kMaxToolBytes)
-{
-    const auto name = path.u8string();
-    fs_stat_t info{};
-    require(fs_stat(name.c_str(), &info) == SALTS_OK && info.is_file && info.size <= limit,
-            "cannot hash bounded regular file: " + name);
-    const auto handle = fs_open(name.c_str(), SALTS_FS_O_RDONLY, 0);
-    require(handle != SALTS_INVALID_FILE, "cannot open for hashing: " + name);
-    struct Close { file_t handle; ~Close() { fs_close(handle); } } close{handle};
-    picosha2::hash256_one_by_one hash;
-    std::array<unsigned char, 65536> buffer{};
-    std::size_t total = 0;
-    for (;;)
-    {
-        const int count = fs_read(handle, reinterpret_cast<char*>(buffer.data()), buffer.size());
-        require(count >= 0, "cannot read for hashing: " + name);
-        if (count == 0) break;
-        total += static_cast<std::size_t>(count);
-        require(total <= limit, "hash input exceeds its byte limit: " + name);
-        hash.process(buffer.begin(), buffer.begin() + count);
-    }
-    hash.finish();
-    return picosha2::get_hash_hex_string(hash);
 }
 
 Json parse_json(std::string_view bytes, const char* context)
