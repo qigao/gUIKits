@@ -67,6 +67,30 @@ class GuiPixelTests(unittest.TestCase):
         wrong[18*width+32] = (120,0,96)
         self.assertEqual(gui.gaussian_error(wrong,on)["mismatched_pixels"], 1)
 
+    def test_variable_blur_oracle_distinguishes_four_radii_and_both_axes(self):
+        expected = {radius: gui.blur_expected(radius) for radius in (0, 2, 4, 8)}
+        for radius, pixels in expected.items():
+            self.assertEqual(gui.gaussian_error(pixels,pixels)["mismatched_pixels"], 0)
+            for other, reference in expected.items():
+                if radius != other:
+                    self.assertGreater(gui.gaussian_error(pixels,reference)["mismatched_pixels"], 0)
+            if radius:
+                horizontal = gui.blur_expected(radius, horizontal_only=True)
+                self.assertGreater(gui.gaussian_error(horizontal,pixels)["mismatched_pixels"], 0)
+        width = gui.BLUR_BOX[2] - gui.BLUR_BOX[0]
+        self.assertEqual(expected[0][18*width+76], (191,191,191))
+        self.assertEqual(expected[2], gui.gaussian_expected(True))
+        self.assertEqual(expected[8][18*width+85], (0,0,0))
+        # The fifth pixel beyond the red edge is present only with radius eight.
+        self.assertEqual(expected[4][18*width+7], (0,0,0))
+        self.assertGreater(expected[8][18*width+7][0], 4)
+        x1,y1,x2,y2 = gui.BLUR_BOX
+        frame = Frame(pixels={(x,y):expected[8][(y-y1)*width+x-x1]
+                              for y in range(y1,y2) for x in range(x1,x2)})
+        self.assertEqual(gui.gaussian_pixels(frame,gui.BLUR_BOX), expected[8])
+        with self.assertRaises(gui.VisualFailure):
+            gui.gaussian_pixels(Frame(width=x2-1),gui.BLUR_BOX)
+
     def test_gaussian_requires_complete_window_region(self):
         expected = gui.gaussian_expected(True)
         x1,y1,x2,y2 = gui.GAUSSIAN_BOX

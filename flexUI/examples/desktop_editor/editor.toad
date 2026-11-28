@@ -106,3 +106,21 @@ func gaussian_clicked(event) {
   )};
 };
 export("gaussian_clicked");
+
+// The fourth swatch uses a logical radius rather than a fixed switch.
+// First click overrides hover with radius eight, next click with radius two.
+blur_wide = false;
+func blur_clicked(event) {
+  blur_wide = !blur_wide;
+  if (blur_wide) {
+    return map {mutations: list(
+      map {type: "set_style_number", target: event.current_target,
+           property: "group-blur", value: 8}
+    )};
+  };
+  return map {mutations: list(
+    map {type: "set_style_number", target: event.current_target,
+         property: "group-blur", value: 2}
+  )};
+};
+export("blur_clicked");
