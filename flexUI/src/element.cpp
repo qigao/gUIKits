@@ -439,9 +439,10 @@ const std::string* Element::custom_property(const std::string& name) const {
 }
 
 bool Element::set_registered_style_number(
-    const RegisteredStyleProperty& property, float value) {
-  if (!property.write || !std::isfinite(value) ||
-      !detail::style_property_accepts_type(property, &cmeta_type_float)) {
+    const RegisteredStyleProperty& property, double source) {
+  float value = 0.0f;
+  if (!property.write ||
+      !detail::style_property_number_from_double(property, source, value)) {
     return false;
   }
   const auto found = registered_style_numbers_.find(property.id);

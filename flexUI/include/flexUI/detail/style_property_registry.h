@@ -100,6 +100,15 @@ bool style_property_accepts_value(const StylePropertyDesc& property,
                                   const cmeta_type_desc* type,
                                   const void* value) noexcept;
 
+// Convert source numbers before narrowing to native storage. Bounded
+// domains are checked in source precision so rounding cannot admit an
+// out-of-range script or binding value. Output is unchanged on failure.
+bool style_property_number_from_double(const StylePropertyDesc& property,
+                                       double source, float& out) noexcept;
+bool style_property_color_from_doubles(const StylePropertyDesc& property,
+                                       double r, double g, double b, double a,
+                                       Color& out) noexcept;
+
 bool style_property_read(const StylePropertyDesc& property,
                          const ComputedStyle& style,
                          const cmeta_type_desc* expected_type,

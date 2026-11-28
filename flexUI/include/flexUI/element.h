@@ -136,13 +136,17 @@ public:
     return custom_properties_;
   }
   bool set_registered_style_number(const RegisteredStyleProperty& property,
-                                   float value);
+                                   double source);
   bool remove_registered_style_number(RegisteredStylePropertyId property);
   const float* registered_style_number(
       RegisteredStylePropertyId property) const noexcept;
   const std::unordered_map<RegisteredStylePropertyId, float>&
   registered_style_numbers() const noexcept {
     return registered_style_numbers_;
+  }
+  const std::unordered_map<RegisteredStylePropertyId, Color>&
+  registered_style_colors() const noexcept {
+    return registered_style_colors_;
   }
 
   // ========== 伪状态操作 ==========
@@ -556,6 +560,7 @@ private:
   std::unordered_map<Symbol, std::string, SymbolHash> custom_properties_;
   std::unordered_map<RegisteredStylePropertyId, float>
       registered_style_numbers_;
+  std::unordered_map<RegisteredStylePropertyId, Color> registered_style_colors_;
   std::unordered_set<Symbol, SymbolHash> pseudo_states_;
   std::string text_content_;
   ClickCallback onclick_;

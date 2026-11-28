@@ -3,6 +3,8 @@
 #include <flex/core/cmeta_types.h>
 
 #include <array>
+#include <cmath>
+#include <limits>
 #include <string_view>
 
 namespace flexUI::detail {
@@ -288,6 +290,48 @@ bool style_property_accepts_value(const StylePropertyDesc& property,
     }
     }
     return false;
+}
+
+namespace {
+bool source_float_representable(double value) noexcept {
+    const double bound = static_cast<double>((std::numeric_limits<float>::max)());
+    return std::isfinite(value) && value >= -bound && value <= bound;
+}
+
+bool source_in_unit_interval(double value) noexcept {
+    return value >= 0.0 && value <= 1.0;
+}
+} // namespace
+
+bool style_property_number_from_double(const StylePropertyDesc& property,
+                                       double source, float& out) noexcept {
+    if (!source_float_representable(source) ||
+        (property.domain == StylePropertyDomain::UnitInterval &&
+         !source_in_unit_interval(source))) {
+        return false;
+    }
+    const float candidate = static_cast<float>(source);
+    if (!style_property_accepts_value(property, &cmeta_type_float, &candidate))
+        return false;
+    out = candidate;
+    return true;
+}
+
+bool style_property_color_from_doubles(const StylePropertyDesc& property,
+                                       double r, double g, double b, double a,
+                                       Color& out) noexcept {
+    // This first authored-color profile is normalized RGBA only.
+    if (property.domain != StylePropertyDomain::UnitInterval ||
+        !source_in_unit_interval(r) || !source_in_unit_interval(g) ||
+        !source_in_unit_interval(b) || !source_in_unit_interval(a)) {
+        return false;
+    }
+    const Color candidate{static_cast<float>(r), static_cast<float>(g),
+                          static_cast<float>(b), static_cast<float>(a)};
+    if (!style_property_accepts_value(property, &flex::cmeta_type_color, &candidate))
+        return false;
+    out = candidate;
+    return true;
 }
 
 bool style_property_read(const StylePropertyDesc& property,
