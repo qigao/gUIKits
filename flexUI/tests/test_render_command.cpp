@@ -103,11 +103,17 @@ public:
 
   void end_frame() override { ++end_frame_calls; }
   void validate_layer_plan(float, float, float, std::size_t depth,
-                           std::size_t count) const override {
-    if (!layer_capable) throw std::logic_error("no layer support");
-    if (depth > 2 || count > 3) throw std::length_error("layer budget");
+                           std::size_t count, std::size_t filters) const override {
+    if (!layer_capable || (filters && !gaussian_capable))
+      throw std::logic_error("no layer support");
+    if (depth > 2 || count > 3 || count + 2 * filters > 5)
+      throw std::length_error("layer budget");
   }
   void begin_layer(float opacity) override { layer_events.push_back(opacity); }
+  void begin_gaussian_layer(float opacity) override {
+    layer_events.push_back(opacity);
+    ++gaussian_begins;
+  }
   void end_layer() override { layer_events.push_back(-1.0f); }
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
   void set_retained_insertion_anchor(flex::PaintHandle before) override {
@@ -211,6 +217,7 @@ public:
     caps.retained_mode = retained_capable;
     caps.image_tint = tint_capable;
     caps.isolated_layers = layer_capable;
+    caps.gaussian_layers = gaussian_capable;
     return caps;
   }
 
@@ -274,6 +281,8 @@ public:
   bool retained_capable = false;
   bool tint_capable = false;
   bool layer_capable = false;
+  bool gaussian_capable = false;
+  std::size_t gaussian_begins = 0;
   std::vector<float> layer_events;
   std::vector<flex::Color> image_tints;
   int begin_frame_calls = 0;
@@ -408,6 +417,40 @@ spec("RenderCommandList replays backend-neutral commands") {
     clear_inside.end_layer();
     clear_inside.end_frame();
     check_throws_as(clear_inside.replay(renderer), std::logic_error);
+    check_equal(backend.begin_frame_calls, before);
+  }
+
+  it("admits one filtered subtree scope and checks additional work before replay") {
+    RecordingRenderer backend;
+    backend.layer_capable = true;
+    backend.gaussian_capable = true;
+    Renderer renderer(&backend);
+    const auto caps = renderer.capabilities();
+    const auto make = [&](bool filter) {
+      RenderCommandList list(caps);
+      list.begin_frame({100,80,1});
+      list.begin_layer(0.5f, filter);
+      list.end_layer();
+      list.end_frame();
+      return list;
+    };
+    auto filtered = make(true);
+    check_true(filtered.signature() != make(false).signature());
+    filtered.replay(renderer);
+    check_equal(backend.gaussian_begins, std::size_t{1});
+    const auto before = backend.begin_frame_calls;
+    backend.gaussian_capable = false;
+    check_throws_as(filtered.replay(renderer), std::logic_error);
+    check_equal(backend.begin_frame_calls, before);
+    backend.gaussian_capable = true;
+    RenderCommandList over(caps);
+    over.begin_frame({100,80,1});
+    for (int i = 0; i < 2; ++i) {
+      over.begin_layer(1.0f, true);
+      over.end_layer();
+    }
+    over.end_frame();
+    check_throws_as(over.replay(renderer), std::length_error);
     check_equal(backend.begin_frame_calls, before);
   }
 

@@ -345,13 +345,16 @@ public:
   }
 
   void validate_layer_plan(float width, float height, float pixel_ratio,
-                           std::size_t depth, std::size_t count) const override {
+                           std::size_t depth, std::size_t count,
+                           std::size_t filters) const override {
     const auto limits = context_.layer_limits();
+    if (filters != 0 && !capabilities().gaussian_layers)
+      unsupported("Gaussian5 layers");
     if (!capabilities().isolated_layers)
       unsupported("isolated layers");
     if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(pixel_ratio) ||
         width <= 0.0f || height <= 0.0f || pixel_ratio <= 0.0f ||
-        depth == 0 || count < depth)
+        depth == 0 || count < depth || filters > count)
       throw std::invalid_argument("invalid isolated layer frame plan");
     if (depth > limits.max_depth || count > limits.max_count)
       throw std::length_error("isolated layer depth/count budget exceeded");
@@ -374,12 +377,29 @@ public:
     if (sw > limits.max_pixels / sh)
       throw std::length_error("isolated layer target pixel budget exceeded");
     const auto pixels = sw * sh;
-    if (depth > limits.max_pixels / pixels / limits.frame_slots ||
-        count > limits.max_work_pixels / pixels)
+    // A proposed owned GL extent change retires the old pool.
+    const bool same_extent = w == context_.get_width() && h == context_.get_height();
+    const auto retained_depth = same_extent ? limits.retained_depth : 0U;
+    const auto scratch = (filters != 0 || (same_extent && limits.retained_scratch != 0))
+        ? 1U : 0U;
+    const auto targets = (std::max)(depth, retained_depth) + scratch;
+    const auto work = limits.max_work_pixels / pixels;
+    if (targets > limits.max_pixels / pixels / limits.frame_slots ||
+        count > work || filters > (work - count) / 2U)
       throw std::length_error("isolated layer aggregate/work pixel budget exceeded");
   }
 
   void begin_layer(float opacity) override {
+    begin_layer_scope(opacity, false);
+  }
+
+  void begin_gaussian_layer(float opacity) override {
+    if (!capabilities().gaussian_layers)
+      unsupported("Gaussian5 layers");
+    begin_layer_scope(opacity, true);
+  }
+
+  void begin_layer_scope(float opacity, bool gaussian) {
     require_frame();
     if (!capabilities().isolated_layers)
       unsupported("isolated layers");
@@ -388,7 +408,14 @@ public:
     State saved = state_;
     state_stack_.reserve(state_stack_.size() + 1U);
     layer_floors_.reserve(layer_floors_.size() + 1U);
-    context_.begin_layer(opacity);
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    if (gaussian)
+      context_.begin_gaussian_layer(opacity, ::gcanvas::shader::gaussian5_asset());
+    else
+#else
+    if (gaussian) unsupported("Gaussian5 layers");
+#endif
+      context_.begin_layer(opacity);
     state_stack_.push_back(std::move(saved));
     layer_floors_.push_back(state_stack_.size());
     state_.clip.clear();
@@ -871,6 +898,7 @@ public:
                            limits.max_pixels != 0 && limits.max_work_pixels != 0;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     caps.image_tint = true;
+    caps.gaussian_layers = caps.isolated_layers && limits.gaussian5;
 #endif
     return caps;
   }
