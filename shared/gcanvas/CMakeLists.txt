@@ -7,6 +7,10 @@ include(GNUInstallDirs)
 
 if(PROJECT_IS_TOP_LEVEL)
   set(GCANVAS_STANDALONE ON)
+  # Capture the actual configured compiler, including toolchain-local values
+  # that CMake need not serialize into CMakeCache.txt. No compiler probe.
+  file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/gcanvas-sdk-build.txt"
+    CONTENT "version=${PROJECT_VERSION}\ncxx_compiler=${CMAKE_CXX_COMPILER}\ncxx_compiler_id=${CMAKE_CXX_COMPILER_ID}\ncxx_compiler_version=${CMAKE_CXX_COMPILER_VERSION}\n")
 else()
   set(GCANVAS_STANDALONE OFF)
 endif()

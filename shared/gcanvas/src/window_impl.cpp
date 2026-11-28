@@ -18,7 +18,12 @@
 #include "gcanvas/backends/vulkan.hpp"
 #endif
 
+// The Window target follows the explicitly selected renderer components.
+// GLFW's Vulkan declarations are needed only by its Vulkan surface adapter.
+#define GLFW_INCLUDE_NONE
+#ifdef GCANVAS_HAS_VULKAN
 #define GLFW_INCLUDE_VULKAN
+#endif
 #include <GLFW/glfw3.h>
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -683,7 +688,7 @@ namespace gcanvas
             glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
             glfwWindowHint(GLFW_STENCIL_BITS, 8);
 #ifdef __APPLE__
-            glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
+            glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
 #endif
         }
         glfwWindowHint(GLFW_DECORATED, config.decorated);
