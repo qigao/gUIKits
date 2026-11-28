@@ -91,6 +91,11 @@ namespace gcanvas
         std::size_t max_pixels = 0;       // all retained frame slots
         std::size_t max_work_pixels = 0;  // one frame
         std::size_t frame_slots = 1;
+        // Per-slot retained depth/scratch at the current physical extent.
+        // max_pixels is the raw total budget, including these allocations.
+        std::size_t retained_depth = 0;
+        std::size_t retained_scratch = 0;
+        bool gaussian5 = false;
     };
 
     class GCANVAS_API Context

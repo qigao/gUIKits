@@ -464,12 +464,14 @@ void RenderCommandList::set_global_alpha(float alpha) {
   add(SetGlobalAlphaCommand{alpha});
 }
 
-void RenderCommandList::begin_layer(float opacity) {
+void RenderCommandList::begin_layer(float opacity, bool gaussian5) {
+  if (gaussian5 && !capabilities_.gaussian_layers)
+    throw std::logic_error("Gaussian5 layer is not admitted by this renderer");
   if (!capabilities_.isolated_layers || capabilities_.retained_mode)
     throw std::logic_error("isolated layer is not admitted by this renderer");
   if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
     throw std::invalid_argument("isolated layer opacity must be finite and normalized");
-  add(BeginLayerCommand{opacity});
+  add(BeginLayerCommand{opacity, gaussian5});
 }
 
 void RenderCommandList::end_layer() {
@@ -494,7 +496,7 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
       !std::holds_alternative<EndFrameCommand>(commands_.back()))
     throw std::logic_error("isolated layers require a complete immediate frame");
 
-  std::size_t saves = 0, count = 0, peak_depth = 0;
+  std::size_t saves = 0, count = 0, peak_depth = 0, filters = 0;
   std::vector<std::size_t> floors;
   for (std::size_t i = 1; i + 1 < commands_.size(); ++i) {
     const auto& command = commands_[i];
@@ -504,6 +506,11 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
     if (const auto* layer = std::get_if<BeginLayerCommand>(&command)) {
       if (!std::isfinite(layer->opacity) || layer->opacity < 0.0f || layer->opacity > 1.0f)
         throw std::invalid_argument("invalid isolated layer opacity snapshot");
+      if (layer->gaussian5) {
+        if (!caps.gaussian_layers)
+          throw std::logic_error("Gaussian5 layer is not admitted by the replay renderer");
+        ++filters;
+      }
       floors.push_back(saves);
       ++count;
       peak_depth = (std::max)(peak_depth, floors.size());
@@ -525,7 +532,7 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
     throw std::logic_error("unbalanced isolated layer frame");
   const auto& viewport = std::get<BeginFrameCommand>(commands_.front()).viewport;
   renderer.validate_layer_plan(viewport.width, viewport.height, viewport.pixel_ratio,
-                               peak_depth, count);
+                               peak_depth, count, filters);
 }
 
 void RenderCommandList::set_shadow(const flex::Shadow& shadow) {
@@ -725,7 +732,10 @@ void RenderCommandList::replay(Renderer& renderer) const {
                                    cmd.viewport.pixel_ratio);
             },
             [&](const EndFrameCommand&) { renderer.end_frame(); },
-            [&](const BeginLayerCommand& cmd) { renderer.begin_layer(cmd.opacity); },
+            [&](const BeginLayerCommand& cmd) {
+              if (cmd.gaussian5) renderer.begin_gaussian_layer(cmd.opacity);
+              else renderer.begin_layer(cmd.opacity);
+            },
             [&](const EndLayerCommand&) { renderer.end_layer(); },
             [&](const ClearCommand& cmd) { renderer.clear(cmd.color); },
             [&](const SaveCommand&) { renderer.save(); },
@@ -1180,7 +1190,10 @@ uint64_t RenderCommandList::signature() const {
               hash_float(hash, cmd.viewport.pixel_ratio);
             },
             [&](const EndFrameCommand&) {},
-            [&](const BeginLayerCommand& layer) { hash_float(hash, layer.opacity); },
+            [&](const BeginLayerCommand& layer) {
+              hash_float(hash, layer.opacity);
+              hash_float(hash, layer.gaussian5 ? 1.0f : 0.0f);
+            },
             [&](const EndLayerCommand&) {},
             [&](const ClearCommand& cmd) { hash_color(hash, cmd.color); },
             [&](const SaveCommand&) {},

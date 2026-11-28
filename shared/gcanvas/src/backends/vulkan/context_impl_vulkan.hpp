@@ -390,17 +390,14 @@ namespace gcanvas
             auto count = _resource_limits.max_layers_per_frame;
             if (count > uniform_rect_capacity) count = uniform_rect_capacity;
             if (count > _resource_limits.max_material_draws) count = _resource_limits.max_material_draws;
-            const auto slots = external_target_ ? 1U : frames_in_flight;
-            auto pixels = _resource_limits.max_layer_pixels;
-            if (has_retained_layer_scratch())
-            {
-                // Conservatively reserve one scratch for every frame slot.
-                const auto area = static_cast<std::size_t>(_width) * _height;
-                if (area > pixels / slots) return {};
-                pixels -= area * slots;
-            }
+            std::size_t retained_depth = 0;
+            for (const auto& frame : frameResources)
+                if (frame.layer_target_count > retained_depth)
+                    retained_depth = frame.layer_target_count;
             return {depth < layer_depth_limit ? depth : layer_depth_limit, count,
-                    pixels, _resource_limits.max_layer_work_pixels, slots};
+                    _resource_limits.max_layer_pixels, _resource_limits.max_layer_work_pixels,
+                    external_target_ ? 1U : frames_in_flight, retained_depth,
+                    has_retained_layer_scratch() ? 1U : 0U, true};
         }
         void begin_layer(float opacity) override;
         void begin_gaussian_layer(float opacity, const ShaderAsset& asset) override;

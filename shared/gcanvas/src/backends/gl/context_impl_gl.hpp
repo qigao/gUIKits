@@ -305,13 +305,16 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         LayerLimits layer_limits() const noexcept override
         {
             const auto depth = _resource_limits.max_layer_depth;
-            auto pixels = _resource_limits.max_layer_pixels;
-            if (layer_filter_scratch_.framebuffer && layer_width_ == _width &&
-                layer_height_ == _height)
-                pixels -= static_cast<std::size_t>(layer_width_) * layer_height_;
-            return {depth < layer_depth_limit ? depth : layer_depth_limit,
-                    _resource_limits.max_layers_per_frame, pixels,
-                    _resource_limits.max_layer_work_pixels, 1U};
+            const bool same_extent = layer_width_ == _width && layer_height_ == _height;
+            LayerLimits limits{depth < layer_depth_limit ? depth : layer_depth_limit,
+                    _resource_limits.max_layers_per_frame, _resource_limits.max_layer_pixels,
+                    _resource_limits.max_layer_work_pixels, 1U,
+                    same_extent ? layer_target_count_ : 0U,
+                    same_extent && layer_filter_scratch_.framebuffer ? 1U : 0U};
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+            limits.gaussian5 = true;
+#endif
+            return limits;
         }
         void begin_layer(float opacity) override;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)

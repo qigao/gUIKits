@@ -59,7 +59,10 @@ struct SetGlobalAlphaCommand {
   float alpha = 1.0f;
 };
 
-struct BeginLayerCommand { float opacity = 1.0f; };
+struct BeginLayerCommand {
+  float opacity = 1.0f;
+  bool gaussian5 = false;
+};
 struct EndLayerCommand {};
 
 struct SetShadowCommand {
@@ -195,7 +198,7 @@ public:
   void rotate(float degrees);
   void scale(float x, float y);
   void set_global_alpha(float alpha);
-  void begin_layer(float opacity);
+  void begin_layer(float opacity, bool gaussian5 = false);
   void end_layer();
   // Isolated-layer lists must replay as one complete immediate frame.
   // Validation includes appended/cached command fragments and runs before
