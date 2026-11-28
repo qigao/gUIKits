@@ -40,6 +40,8 @@ enum class StylePropertyId : std::uint16_t {
     BoxShadowSpread,
     BoxShadowColor,
     Visibility,
+    ImageTintStrength,
+    ImageTintColor,
 };
 
 enum StylePropertyFlags : std::uint32_t {
@@ -59,6 +61,13 @@ enum StylePropertyImpact : std::uint32_t {
     STYLE_IMPACT_COMPOSITE = 1u << 4,
 };
 
+// A value domain constrains an existing CMeta semantic type, not a new type.
+// UnitInterval applies component-wise to a normalized Color and to a float.
+enum class StylePropertyDomain : std::uint8_t {
+    Unrestricted,
+    UnitInterval,
+};
+
 using StylePropertyReadFn = bool (*)(const ComputedStyle&, void*);
 using StylePropertyWriteFn = bool (*)(ComputedStyle&, const void*);
 
@@ -71,6 +80,7 @@ struct StylePropertyDesc {
     const char* transition_group = nullptr;
     StylePropertyReadFn read = nullptr;
     StylePropertyWriteFn write = nullptr;
+    StylePropertyDomain domain = StylePropertyDomain::Unrestricted;
 };
 
 std::size_t style_property_count() noexcept;
@@ -84,6 +94,11 @@ bool style_value_type_matches(const cmeta_type_desc* expected,
 
 bool style_property_accepts_type(const StylePropertyDesc& property,
                                  const cmeta_type_desc* type) noexcept;
+
+// Validate the same typed domain for native writes and animation admission.
+bool style_property_accepts_value(const StylePropertyDesc& property,
+                                  const cmeta_type_desc* type,
+                                  const void* value) noexcept;
 
 bool style_property_read(const StylePropertyDesc& property,
                          const ComputedStyle& style,

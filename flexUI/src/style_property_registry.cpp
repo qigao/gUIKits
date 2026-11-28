@@ -91,7 +91,7 @@ const cmeta_type_desc kVisibilityType = {
 constexpr std::uint32_t kFontImpact =
     STYLE_IMPACT_TEXT_LAYOUT | STYLE_IMPACT_LAYOUT | STYLE_IMPACT_PAINT;
 
-const std::array<StylePropertyDesc, 24> kProperties = {{
+const std::array<StylePropertyDesc, 26> kProperties = {{
     {StylePropertyId::Opacity, "opacity", &cmeta_type_float, kAnim,
      kOpacityImpact, nullptr,
      read_member<float, &ComputedStyle::opacity>,
@@ -179,6 +179,16 @@ const std::array<StylePropertyDesc, 24> kProperties = {{
      kAnim, kPaint, "box-shadow", read_shadow_spread, write_shadow_spread},
     {StylePropertyId::BoxShadowColor, "box-shadow-color", &flex::cmeta_type_color,
      kAnim, kPaint, "box-shadow", read_shadow_color, write_shadow_color},
+    {StylePropertyId::ImageTintStrength, "image-tint-strength", &cmeta_type_float,
+     kAnim, kPaint, "image-tint",
+     read_member<float, &ComputedStyle::image_tint_strength>,
+     write_member<float, &ComputedStyle::image_tint_strength>,
+     StylePropertyDomain::UnitInterval},
+    {StylePropertyId::ImageTintColor, "image-tint-color", &flex::cmeta_type_color,
+     kAnim, kPaint, "image-tint",
+     read_member<Color, &ComputedStyle::image_tint_color>,
+     write_member<Color, &ComputedStyle::image_tint_color>,
+     StylePropertyDomain::UnitInterval},
 }};
 
 struct PropertyName {
@@ -186,7 +196,7 @@ struct PropertyName {
     StylePropertyId id;
 };
 
-constexpr std::array<PropertyName, 28> kNames = {{
+constexpr std::array<PropertyName, 30> kNames = {{
     {"background-color", StylePropertyId::BackgroundColor},
     {"border-color", StylePropertyId::BorderColor},
     {"box-shadow-blur", StylePropertyId::BoxShadowBlur},
@@ -197,6 +207,8 @@ constexpr std::array<PropertyName, 28> kNames = {{
     {"color", StylePropertyId::TextColor},
     {"font-size", StylePropertyId::FontSize},
     {"fontSize", StylePropertyId::FontSize},
+    {"image-tint-strength", StylePropertyId::ImageTintStrength},
+    {"image-tint-color", StylePropertyId::ImageTintColor},
     {"opacity", StylePropertyId::Opacity},
     {"outline-color", StylePropertyId::OutlineColor},
     {"outline-offset", StylePropertyId::OutlineOffset},
@@ -256,6 +268,28 @@ bool style_property_accepts_type(const StylePropertyDesc& property,
     return style_value_type_matches(property.type, type);
 }
 
+bool style_property_accepts_value(const StylePropertyDesc& property,
+                                  const cmeta_type_desc* type,
+                                  const void* value) noexcept {
+    if (!value || !style_property_accepts_type(property, type)) return false;
+    switch (property.domain) {
+    case StylePropertyDomain::Unrestricted:
+        return true;
+    case StylePropertyDomain::UnitInterval: {
+        const auto unit = [](float v) { return v >= 0.0f && v <= 1.0f; };
+        if (style_value_type_matches(property.type, &cmeta_type_float)) {
+            return unit(*static_cast<const float*>(value));
+        }
+        if (style_value_type_matches(property.type, &flex::cmeta_type_color)) {
+            const auto& color = *static_cast<const Color*>(value);
+            return unit(color.r) && unit(color.g) && unit(color.b) && unit(color.a);
+        }
+        return false;
+    }
+    }
+    return false;
+}
+
 bool style_property_read(const StylePropertyDesc& property,
                          const ComputedStyle& style,
                          const cmeta_type_desc* expected_type,
@@ -269,8 +303,8 @@ bool style_property_write(const StylePropertyDesc& property,
                           ComputedStyle& style,
                           const cmeta_type_desc* supplied_type,
                           const void* value) noexcept {
-    return property.write && value &&
-           style_property_accepts_type(property, supplied_type) &&
+    return property.write &&
+           style_property_accepts_value(property, supplied_type, value) &&
            property.write(style, value);
 }
 
