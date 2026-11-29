@@ -16,7 +16,6 @@ namespace {
 constexpr int kRecognizedModifierMask =
     gcanvas::KEY_MOD_SHIFT | gcanvas::KEY_MOD_CONTROL | gcanvas::KEY_MOD_ALT |
     gcanvas::KEY_MOD_SUPER | gcanvas::KEY_MOD_CAPS_LOCK | gcanvas::KEY_MOD_NUM_LOCK;
-constexpr std::size_t kMaximumTextInputBytes = 1024U * 1024U;
 
 GCanvasInputResult input_error(GCanvasInputErrorCode code, const char *message) {
   return {std::nullopt, {code, message}};
@@ -288,7 +287,7 @@ GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event 
                        "unknown native text event kind");
   }
 
-  if (native.text.size() > kMaximumTextInputBytes) {
+  if (native.text.size() > gcanvas::maximum_text_input_bytes) {
     return input_error(GCanvasInputErrorCode::TextCapacityExceeded,
                        "native text input exceeds the byte limit");
   }

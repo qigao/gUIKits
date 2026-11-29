@@ -359,7 +359,8 @@ if(GCANVAS_BUILD_WINDOW)
     PUBLIC gCanvas::Core
     PRIVATE glfw)
   if(WIN32)
-    target_link_libraries(gcanvas_window PRIVATE user32)
+    target_sources(gcanvas_window PRIVATE src/ime_win32.cpp)
+    target_link_libraries(gcanvas_window PRIVATE user32 imm32 comctl32)
   elseif(APPLE)
     enable_language(OBJCXX)
     target_sources(gcanvas_window PRIVATE src/clipboard_macos.mm)
@@ -451,6 +452,13 @@ if(GCANVAS_BUILD_TESTS)
       target_compile_definitions(gcanvas_backend_link_test PRIVATE GCANVAS_TEST_VULKAN=1)
     endif()
     add_test(NAME gcanvas_backend_link COMMAND gcanvas_backend_link_test)
+
+    if(WIN32)
+      add_executable(gcanvas_win32_ime_test tests/ime_win32_test.cpp)
+      target_include_directories(gcanvas_win32_ime_test PRIVATE src)
+      target_link_libraries(gcanvas_win32_ime_test PRIVATE gCanvas::Window)
+      add_test(NAME gcanvas_win32_ime COMMAND gcanvas_win32_ime_test)
+    endif()
 
     if(APPLE)
       # Real native pasteboard server, independent of GPU/WindowServer rendering.

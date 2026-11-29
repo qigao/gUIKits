@@ -280,3 +280,28 @@ contract. It does not yet implement a native Windows IMM/TSF, macOS marked
 text, X11 XIM or Wayland text-input provider, candidate positioning, or
 hardware/IME integration acceptance. Those providers must use this single
 channel and retire the older example-only Win32 helper during migration.
+
+## Windows IMM provider (first native slice)
+
+The production GLFW Window installs one owner-thread Win32 subclass with
+SetWindowSubclass, without replacing GLFW window user data or its ordinary
+message handler. It reads GCS_COMPSTR / GCS_RESULTSTR from the actual HIMC
+with bounded UTF-16 storage, strict Win32 conversion, and releases the
+borrow before publishing callbacks. Start, update, commit and end use the
+existing text listener. Direct Unicode WM_IME_CHAR results are consumed
+once (including surrogate pairs); handled result messages never pass to
+the default procedure that could generate duplicate WM_CHAR. Ordinary
+GLFW character delivery carries the currently active composition ID.
+WM_IME_SETCONTEXT suppresses only the system composition display, not
+candidate UI. The subclass is retired before Window destruction, and
+callback failures propagate through the existing event-pump error state.
+
+The existing Windows SDK lane executes a real HWND subclass/message
+regression without GPU requirements. It covers start/end, Unicode
+WM_IME_CHAR, surrogate pairs, canceled preedit, standalone conversion,
+ordinary message forwarding and removal. It does not simulate a live
+IME's GCS_COMPSTR/GCS_RESULTSTR buffer and does not establish actual
+Chinese/Japanese/Korean input, TSF, candidate positioning or native
+focus-cancellation behavior. Those are subsequent integration gates.
+The older standalone example helper is not used by the production Window;
+its callers still need migration to the shared host before deletion.

@@ -1,0 +1,116 @@
+#include "ime_win32.hpp"
+#include "native_callback_error_state.hpp"
+#include "window_listener_state.hpp"
+
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace
+{
+    int ordinary_chars = 0;
+
+    LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wp, LPARAM lp)
+    {
+        if (message == WM_CHAR)
+        {
+            ++ordinary_chars;
+            return 0;
+        }
+        return DefWindowProcW(window, message, wp, lp);
+    }
+
+    class NativeWindow
+    {
+    public:
+        NativeWindow()
+        {
+            WNDCLASSW cls{};
+            cls.lpfnWndProc = window_proc;
+            cls.hInstance = GetModuleHandleW(nullptr);
+            cls.lpszClassName = L"gCanvasImeNativeTest";
+            if (!RegisterClassW(&cls))
+                throw std::runtime_error("RegisterClassW failed");
+            window_ = CreateWindowExW(0, cls.lpszClassName, L"IME native regression",
+                                       WS_POPUP, 0, 0, 64, 64, nullptr, nullptr,
+                                       cls.hInstance, nullptr);
+            if (!window_)
+                throw std::runtime_error("CreateWindowExW failed");
+        }
+        ~NativeWindow()
+        {
+            DestroyWindow(window_);
+            UnregisterClassW(L"gCanvasImeNativeTest", GetModuleHandleW(nullptr));
+        }
+        HWND get() const { return window_; }
+    private:
+        HWND window_;
+    };
+
+    struct Record
+    {
+        gcanvas::text_input_kind kind;
+        std::uint64_t id;
+        std::string text;
+    };
+}
+
+int main()
+{
+    using Kind = gcanvas::text_input_kind;
+    NativeWindow window;
+    auto listeners = std::make_shared<gcanvas::detail::WindowListenerState>();
+    gcanvas::detail::NativeCallbackErrorState errors;
+    std::vector<Record> records;
+    auto subscription = listeners->subscribe_text([&](gcanvas::text_input_event event) {
+        records.push_back({event.kind, event.composition_id, std::string(event.text)});
+    });
+    {
+        gcanvas::detail::Win32Ime ime(window.get(), *listeners, errors);
+        const auto send = [&](UINT message, WPARAM wp = 0, LPARAM lp = 0) {
+            SendMessageW(window.get(), message, wp, lp);
+            errors.rethrow_pending();
+        };
+        send(WM_IME_STARTCOMPOSITION);
+        const auto first = ime.active_id();
+        if (!first) return 1;
+        send(WM_IME_CHAR, 0x4e2d);
+        send(WM_IME_CHAR, 0xd83d);
+        send(WM_IME_CHAR, 0xde42);
+        send(WM_IME_ENDCOMPOSITION);
+        if (records.size() != 4 || ordinary_chars != 0 || ime.active_id() != 0)
+            return 2;
+        if (records[0].kind != Kind::CompositionStart || records[0].id != first ||
+            records[1].kind != Kind::Commit || records[1].id != first ||
+            records[1].text != "\xe4\xb8\xad" ||
+            records[2].kind != Kind::Commit || records[2].id != first ||
+            records[2].text != "\xf0\x9f\x99\x82" ||
+            records[3].kind != Kind::CompositionEnd || records[3].id != first)
+            return 3;
+
+        send(WM_IME_STARTCOMPOSITION);
+        const auto second = ime.active_id();
+        send(WM_IME_COMPOSITION, 0, 0);
+        send(WM_IME_ENDCOMPOSITION);
+        if (second <= first || records.size() != 7 ||
+            records[5].kind != Kind::CompositionUpdate || records[5].id != second ||
+            !records[5].text.empty() || records[6].kind != Kind::CompositionEnd)
+            return 4;
+
+        send(WM_IME_CHAR, 0x6587);
+        if (records.size() != 8 || records.back().kind != Kind::Commit ||
+            records.back().id != 0 || records.back().text != "\xe6\x96\x87")
+            return 5;
+        send(WM_CHAR, 'a');
+        if (ordinary_chars != 1 || records.size() != 8)
+            return 6;
+    }
+
+    // Native subclass retirement: the real HWND no longer dispatches to the
+    // released adapter. Ordinary window messages still reach its owner.
+    SendMessageW(window.get(), WM_IME_STARTCOMPOSITION, 0, 0);
+    SendMessageW(window.get(), WM_CHAR, 'b', 0);
+    errors.rethrow_pending();
+    return ordinary_chars == 2 && records.size() == 8 ? 0 : 7;
+}

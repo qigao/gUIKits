@@ -2,6 +2,7 @@
 #define GCANVAS_EVENT_HPP
 
 #include "gcanvas.hpp"
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -217,6 +218,8 @@ namespace gcanvas
         keyboard_mod mods;
         const char* key_name;
     };
+
+    inline constexpr std::size_t maximum_text_input_bytes = 1024U * 1024U;
 
     enum class text_input_kind
     {

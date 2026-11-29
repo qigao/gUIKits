@@ -1,0 +1,48 @@
+#ifndef GCANVAS_IME_WIN32_HPP
+#define GCANVAS_IME_WIN32_HPP
+
+#include "gcanvas/event.hpp"
+
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <commctrl.h>
+
+namespace gcanvas::detail
+{
+    class NativeCallbackErrorState;
+    class WindowListenerState;
+
+    // The native HWND and borrowed event owner outlive the subclass.
+    // Construct, dispatch and destroy on the HWND's owner thread.
+    class Win32Ime final
+    {
+    public:
+        Win32Ime(HWND window, WindowListenerState& listeners, NativeCallbackErrorState& errors);
+        ~Win32Ime() noexcept;
+        Win32Ime(const Win32Ime&) = delete;
+        Win32Ime& operator=(const Win32Ime&) = delete;
+
+        std::uint64_t active_id() const noexcept { return active_; }
+
+    private:
+        static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wp, LPARAM lp,
+                                          UINT_PTR id, DWORD_PTR data) noexcept;
+        void begin();
+        void finish();
+        void composition(LPARAM flags);
+        void ime_char(WPARAM value);
+        void publish(text_input_kind kind, std::string_view text = {});
+
+        HWND window_;
+        WindowListenerState& listeners_;
+        NativeCallbackErrorState& errors_;
+        std::uint64_t next_ = 1;
+        std::uint64_t active_ = 0;
+        wchar_t high_surrogate_ = 0;
+        std::uint64_t surrogate_owner_ = 0;
+    };
+}
+
+#endif // GCANVAS_IME_WIN32_HPP
