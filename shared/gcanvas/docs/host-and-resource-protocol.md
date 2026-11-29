@@ -26,16 +26,20 @@ subsequent event delivery may continue if the owner deliberately keeps the windo
 
 Window focus and native close-request callbacks are notifications. They cannot veto closing, and
 calling `Window::close()` directly only sets the close flag; it does not synthesize another close
-notification. On Windows, `Window` exposes native GUI pointer capture through
+notification. On Windows and Linux X11, `Window` exposes native GUI pointer capture through
 `supports_pointer_capture()`, `has_pointer_capture()`, and `set_pointer_capture()`. Acquisition and
 release are idempotent for the owning window and fail explicitly if the requested native state was
-not reached. Other platforms report no capability and reject capture changes instead of replacing
-capture with cursor confinement.
+not reached. X11 uses one explicit XGrabPointer on the GLFW display, with no confinement or cursor
+replacement; it requires a focused, viewable window and rejects ownership by another gCanvas
+window. The owner-thread lease is retired on focus loss and unviewability. Wayland and Cocoa
+report no capability and reject capture changes instead of replacing capture with cursor confinement.
 
-Before publishing a Windows focus-loss notification, `Window` releases any native pointer capture
-owned by that window. A host handles the notification by clearing its own UI focus and logical
-capture state. Focus gain does not restore either state automatically. Native capture is also
-released during window destruction; this cleanup does not change listener ownership.
+Before publishing a focus-loss or native close notification, `Window` releases its native pointer
+capture. A host handles the notification by clearing its UI focus and logical capture state.
+Focus gain does not restore either state automatically. Native capture is also released on explicit
+minimize, close, fullscreen transitions and window destruction. The existing Linux native graphics
+regression checks real X11 competing-client grab failure, unconstrained outside-window motion,
+focus loss and explicit release. It does not create another production input loop.
 
 ## Native text clipboard
 
@@ -406,3 +410,15 @@ and adapter retirement. This is not a live
 IME input source selection test and does not exercise physical GPU rendering.
 Apple contracts: https://developer.apple.com/documentation/appkit/nstextinputclient
 and https://developer.apple.com/documentation/appkit/nstextinputcontext.
+
+## Linux native composition dependency boundary
+
+GLFW 3.4 owns X11 XIM/XIC, requests XIMPreeditNothing|XIMStatusNothing, and
+filters events before converting committed text into scalar callbacks. Its
+public native API exposes the display/window, not the owned input context or
+preedit/whole-commit callbacks. Do not install a competing context or drain a
+second event queue. A reusable native extension is tracked in
+https://github.com/qigao/vcpkg-cache/issues/324; Linux composition is still
+unqualified pending that provider. Wayland text-input-v3 needs its own native
+seat/surface transaction contract; ordinary GLFW character delivery remains
+unchanged. This pointer capture slice does not claim XIM support.

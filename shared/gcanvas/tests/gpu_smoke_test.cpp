@@ -25,8 +25,101 @@
 #include <string>
 #include <vector>
 
+#ifdef GCANVAS_HAS_X11_CAPTURE
+#ifndef GLFW_INCLUDE_NONE
+#define GLFW_INCLUDE_NONE
+#endif
+#include <GLFW/glfw3.h>
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
+#endif
+
 namespace
 {
+#ifdef GCANVAS_HAS_X11_CAPTURE
+    void verify_x11_pointer_capture(gcanvas::Window& window)
+    {
+        auto* native = static_cast<gcanvas::WindowImpl&>(window)._glfw_window;
+        // Xvfb/native X11 tests use a mapped window and a separate actual X client.
+        glfwShowWindow(native);
+        Display* display = glfwGetX11Display();
+        XSync(display, False);
+        const auto xid = glfwGetX11Window(native);
+        std::unique_ptr<Display, decltype(&XCloseDisplay)> peer(XOpenDisplay(nullptr), XCloseDisplay);
+        if (!peer) throw std::runtime_error("cannot open independent X11 test client");
+        const auto root = DefaultRootWindow(peer.get());
+        XSetInputFocus(peer.get(), xid, RevertToPointerRoot, CurrentTime);
+        XSync(peer.get(), False);
+        window.poll_events();
+        if (!window.supports_pointer_capture())
+            throw std::runtime_error("X11 capture unavailable");
+
+        const auto peer_grab = [&] {
+            return XGrabPointer(peer.get(), root, False, ButtonPressMask | ButtonReleaseMask,
+                                GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+        };
+        const auto peer_release = [&] {
+            XUngrabPointer(peer.get(), CurrentTime);
+            XSync(peer.get(), False);
+        };
+        // Establish that native acquisition errors propagate and do not publish ownership.
+        if (peer_grab() != GrabSuccess)
+            throw std::runtime_error("peer could not acquire initial X11 pointer grab");
+        bool rejected = false;
+        try { window.set_pointer_capture(true); }
+        catch (const std::runtime_error&) { rejected = true; }
+        peer_release();
+        if (!rejected || window.has_pointer_capture())
+            throw std::runtime_error("failed X11 grab published capture ownership");
+
+        window.set_pointer_capture(true);
+        window.set_pointer_capture(true);
+        if (!window.has_pointer_capture() || peer_grab() != AlreadyGrabbed)
+            throw std::runtime_error("X11 capture did not own the server grab");
+
+        // Move the real pointer outside the client rectangle. GLFW must still
+        // deliver the motion to the original gCanvas window, unconstrained.
+        std::optional<gcanvas::mouse_move_event> moved;
+        auto motion = window.subscribe_mouse_move_listener(
+            [&](gcanvas::mouse_move_event event) { moved = event; });
+        int root_x = 0, root_y = 0;
+        ::Window child = None;
+        XTranslateCoordinates(display, xid, DefaultRootWindow(display), 0, 0,
+                              &root_x, &root_y, &child);
+        const int screen_width = DisplayWidth(peer.get(), DefaultScreen(peer.get()));
+        const int outside_x = root_x > 1 ? root_x - 1 : screen_width - 1;
+        XWarpPointer(peer.get(), None, root, 0, 0, 0, 0, outside_x, root_y);
+        XSync(peer.get(), False);
+        window.poll_events();
+        if (!moved || (moved->x >= 0 && moved->x < window.get_width()))
+            throw std::runtime_error("X11 grab did not deliver outside-window motion");
+
+        bool focus_lost = false;
+        auto focus = window.subscribe_focus_listener([&](gcanvas::focus_event event) {
+            if (!event.focused)
+                focus_lost = !window.has_pointer_capture();
+        });
+        XSetInputFocus(peer.get(), root, RevertToPointerRoot, CurrentTime);
+        XSync(peer.get(), False);
+        window.poll_events();
+        if (!focus_lost || window.has_pointer_capture() || peer_grab() != GrabSuccess)
+            throw std::runtime_error("X11 focus loss did not release server grab before notification");
+        peer_release();
+
+        XSetInputFocus(peer.get(), xid, RevertToPointerRoot, CurrentTime);
+        XSync(peer.get(), False);
+        window.poll_events();
+        window.set_pointer_capture(true);
+        window.set_pointer_capture(false);
+        window.set_pointer_capture(false);
+        if (window.has_pointer_capture() || peer_grab() != GrabSuccess)
+            throw std::runtime_error("X11 explicit release retained server grab");
+        peer_release();
+        glfwHideWindow(native);
+        window.poll_events();
+    }
+#endif
+
     bool near_channel(std::uint8_t actual, std::uint8_t expected)
     {
         constexpr int tolerance = 8;
@@ -661,6 +754,12 @@ int main(int argc, char** argv)
             return 20;
         }
 #else
+#ifdef GCANVAS_HAS_X11_CAPTURE
+        if (glfwGetPlatform() == GLFW_PLATFORM_X11)
+            verify_x11_pointer_capture(*window);
+        else
+#endif
+        {
         if (window->supports_pointer_capture())
         {
             std::cerr << "unsupported platform reported native pointer capture support\n";
@@ -679,6 +778,7 @@ int main(int argc, char** argv)
         {
             std::cerr << "unsupported platform accepted native pointer capture\n";
             return 19;
+        }
         }
 #endif
         if (!render_and_verify(canvas, canvas.get_width(), canvas.get_height(),
