@@ -60,6 +60,20 @@ No process-local cache or automatic retry. Linux is still unsupported:
 supports_clipboard() is false and operations reject explicitly. No claim of
 Wayland/X11 selection support.
 
+## Native cursor ownership
+
+Standard cursor shapes are allocated on first use and retained once per
+Window. Subsequent requests reuse the handle; creation or application errors
+are reported rather than passing a null cursor as an implicit arrow.
+The custom cursor API accepts an owned RGBA8 image with exact dimensions,
+hotspot and byte extent. Native creation copies the image synchronously.
+The Window owns only the current custom native cursor, not a cache keyed
+by caller addresses. Replacing it or selecting a standard shape releases
+the old custom handle; Window destruction releases all remaining handles.
+The old pointer-keyed Cursor overload is removed; select ARROW_CURSOR
+to restore the arrow. Existing native Window regression exercises real
+standard and non-square custom creation, repeat, rejection and retirement.
+
 ## Window coordinate contract
 
 The GLFW adapter keeps three coordinate domains separate:

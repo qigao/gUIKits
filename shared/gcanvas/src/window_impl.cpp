@@ -709,38 +709,83 @@ namespace gcanvas
         impl->_listeners->reset();
     }
 
-    void Window::set_cursor(CURSOR_TYPE cursor_type)
+    namespace
     {
-        WindowImpl* impl = getImpl(this);
+        using NativeCursor = std::unique_ptr<GLFWcursor, decltype(&glfwDestroyCursor)>;
 
-        if (impl->_default_cursors.find(cursor_type) != impl->_default_cursors.end())
+        [[noreturn]] void cursor_failure(const char* operation, const char* description)
         {
-            impl->_default_cursors[cursor_type] = glfwCreateStandardCursor(cursor_type);
+            throw std::runtime_error(std::string(operation) +
+                (description ? std::string(": ") + description : std::string(" failed")));
         }
 
-        glfwSetCursor(impl->_glfw_window, impl->_default_cursors[cursor_type]);
+        NativeCursor own_cursor(GLFWcursor* cursor, const char* operation)
+        {
+            if (!cursor)
+            {
+                const char* description = nullptr;
+                glfwGetError(&description);
+                cursor_failure(operation, description);
+            }
+            return NativeCursor(cursor, glfwDestroyCursor);
+        }
+
+        void apply_cursor(GLFWwindow* window, GLFWcursor* cursor)
+        {
+            // GLFW errors are thread-local and sticky. Isolate the error
+            // from this void native operation rather than a previous call.
+            glfwGetError(nullptr);
+            glfwSetCursor(window, cursor);
+            const char* description = nullptr;
+            if (glfwGetError(&description) != GLFW_NO_ERROR)
+                cursor_failure("glfwSetCursor", description);
+        }
     }
 
-    void Window::set_cursor(Cursor* cursor)
+    void Window::set_cursor(CURSOR_TYPE cursor_type)
     {
-        WindowImpl* impl = getImpl(this);
-        if (cursor == nullptr)
+        auto* impl = getImpl(this);
+        auto it = impl->_default_cursors.find(cursor_type);
+        if (it == impl->_default_cursors.end())
         {
-            glfwSetCursor(impl->_glfw_window, NULL);
-            return;
+            auto native = own_cursor(glfwCreateStandardCursor(cursor_type),
+                                     "glfwCreateStandardCursor");
+            // The handle is still owned if map allocation throws.
+            it = impl->_default_cursors.emplace(cursor_type, native.get()).first;
+            native.release();
         }
+        apply_cursor(impl->_glfw_window, it->second);
+        if (impl->_custom_cursor)
+            glfwDestroyCursor(std::exchange(impl->_custom_cursor, nullptr));
+    }
 
-        if (impl->_cursors.find(cursor) == impl->_cursors.end())
-        {
-            GLFWimage image;
-            image.width = 16;
-            image.height = 16;
-            image.pixels = cursor->data;
+    void Window::set_cursor(const Cursor& cursor)
+    {
+        if (cursor.width <= 0 || cursor.height <= 0 ||
+            cursor.hot_x < 0 || cursor.hot_x >= cursor.width ||
+            cursor.hot_y < 0 || cursor.hot_y >= cursor.height)
+            throw std::invalid_argument("invalid native cursor dimensions or hotspot");
 
-            impl->_cursors[cursor] = glfwCreateCursor(&image, cursor->hot_x, cursor->hot_y);
-        }
+        // GLFW backends use int-sized pixel dimensions. Bound the byte
+        // product before conversion or access to caller-owned image bytes.
+        const auto width = static_cast<std::size_t>(cursor.width);
+        const auto height = static_cast<std::size_t>(cursor.height);
+        constexpr auto max_bytes = static_cast<std::size_t>((std::numeric_limits<int>::max)());
+        if (height > max_bytes / 4U / width)
+            throw std::length_error("native cursor image is too large");
+        if (cursor.pixels.size() != width * height * 4U)
+            throw std::invalid_argument("native cursor RGBA8 extent mismatch");
 
-        glfwSetCursor(impl->_glfw_window, impl->_cursors[cursor]);
+        auto* impl = getImpl(this);
+        // GLFW takes a non-const pixel pointer in GLFWimage but copies the
+        // data before returning; it does not mutate the supplied bytes.
+        GLFWimage image{cursor.width, cursor.height,
+                        const_cast<unsigned char*>(cursor.pixels.data())};
+        auto native = own_cursor(glfwCreateCursor(&image, cursor.hot_x, cursor.hot_y),
+                                 "glfwCreateCursor");
+        apply_cursor(impl->_glfw_window, native.get());
+        auto* retired = std::exchange(impl->_custom_cursor, native.release());
+        if (retired) glfwDestroyCursor(retired);
     }
 
     void Window::minimize()
@@ -1013,12 +1058,11 @@ namespace gcanvas
             glfwDestroyCursor(cursor.second);
         }
 
+        if (_custom_cursor)
+            glfwDestroyCursor(_custom_cursor);
+
         glfwDestroyWindow(_glfw_window);
         --window_count;
-        for (auto& cursor : _cursors)
-        {
-            glfwDestroyCursor(cursor.second);
-        }
 
         if (window_count == 0)
         {

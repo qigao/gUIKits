@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 #include <cstddef>
+#include <vector>
 
 #include "gcanvas/context.hpp"
 #include "gcanvas/event.hpp"
@@ -89,13 +90,14 @@ namespace gcanvas
         VRESIZE_CURSOR = 0x00036006
     };
 
-    extern "C" struct GCANVAS_API Cursor
+    /// A complete straight-alpha RGBA8 cursor image (four bytes per pixel).
+    struct GCANVAS_API Cursor
     {
         int width;
         int height;
         int hot_x;
         int hot_y;
-        unsigned char* data;
+        std::vector<std::uint8_t> pixels;
     };
 
     class GCANVAS_API Window
@@ -197,8 +199,12 @@ namespace gcanvas
         /// Existing scoped tokens become inactive.
         void reset_listener();
 
+        /// Select a standard native cursor. ARROW_CURSOR restores the arrow.
+        /// Native failures propagate; each standard handle is owned once.
         void set_cursor(CURSOR_TYPE cursor_type);
-        void set_cursor(Cursor* cursor);
+        /// The native cursor copies the image during this owner-thread call.
+        /// Pixel extent and hotspot must match the supplied dimensions.
+        void set_cursor(const Cursor& cursor);
 
         void minimize();
         void maximize();

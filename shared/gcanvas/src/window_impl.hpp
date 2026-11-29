@@ -52,7 +52,7 @@ namespace gcanvas
         std::unique_ptr<detail::MacIme> _ime;
 #endif
 
-        std::unordered_map<Cursor*, GLFWcursor*> _cursors;
+        GLFWcursor* _custom_cursor = nullptr;
         std::unordered_map<CURSOR_TYPE, GLFWcursor*> _default_cursors;
 
         GLFWwindow* getGLFWWindow();
