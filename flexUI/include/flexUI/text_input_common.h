@@ -431,7 +431,9 @@ inline void draw_composition_underlines(RenderCommandList& commands, float x, fl
     const float advance = measure(text.substr(clause.begin, clause.end - clause.begin)) +
         (i + 1 < clauses.size() ? letter_spacing : 0.0f);
     const bool target = clause.attribute == CompositionAttribute::TargetConverted ||
-                        clause.attribute == CompositionAttribute::TargetInput;
+                        clause.attribute == CompositionAttribute::TargetInput ||
+                        clause.attribute == CompositionAttribute::Selected ||
+                        clause.attribute == CompositionAttribute::Emphasized;
     const bool converted = clause.attribute == CompositionAttribute::Converted ||
                            clause.attribute == CompositionAttribute::FixedConverted;
     const bool error = clause.attribute == CompositionAttribute::InputError;

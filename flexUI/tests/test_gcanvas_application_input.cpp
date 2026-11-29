@@ -336,7 +336,7 @@ spec("gCanvas application router gates text and owner-thread state") {
     check(paints_caret(*document, caret_x, caret_y, caret_w, caret_h));
     check_within(textarea_moved.caret_x, document->absolute_x() + caret_x, 0.001);
     check(router.text({Kind::CompositionUpdate, 4, "wen", 0,
-        {{0, 1, Attr::Converted}, {1, 3, Attr::TargetInput}}}).processed);
+        {{0, 1, Attr::Emphasized}, {1, 3, Attr::Selected}}}).processed);
     check(paints_target(*document));
     check_within(router.composition_target().caret_x, textarea_origin.caret_x, 0.001);
     check(paints(*document, "wen"));

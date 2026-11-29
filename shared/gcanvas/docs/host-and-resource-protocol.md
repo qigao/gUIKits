@@ -377,7 +377,7 @@ native window retirement. GLFW still owns key, pointer, focus and rendering.
 The Cocoa insertText callback is the single macOS committed-text provider;
 the GLFW scalar char callback is not registered on this platform.
 
-Marked text is an owned NSString snapshot; native UTF-16 selection offsets
+Marked text is an owned NSAttributedString snapshot; native UTF-16 selection offsets
 are converted to strict UTF-8 scalar boundaries. setMarkedText begins/updates
 the session, insertText commits once and ends it, empty marked text cancels,
 and unmarkText commits the current marked snapshot per AppKit's contract.
@@ -386,14 +386,23 @@ callbacks during discard cannot deliver stale text. The same WindowHost
 logical anchor is converted to view points then screen coordinates, with
 invalidateCharacterCoordinates on change. Only marked-text replacement is
 supported; arbitrary replacement in surrounding committed document text is
-rejected rather than silently misapplied. Attribute/selection styling and
-surrounding-document reconversion remain explicit gaps. No real CJK IME
+rejected rather than silently misapplied. The adapter advertises and retains
+NSMarkedClauseSegmentAttributeName and NSUnderlineStyleAttributeName. Effective
+attribute ranges and nonempty selection boundaries form a bounded UTF-8
+partition. A selected range maps to Selected; thick/double underline maps to
+Emphasized when not selected; other spans are Unknown rather than guessed
+conversion states. The shared widgets emphasize both, and Toad exposes the
+same semantic names. The native snapshot preserves attributes for AppKit
+substring queries and untouched ranges in a partial marked replacement.
+Exact underline patterns, colors and surrounding-document reconversion remain
+explicit gaps. No real CJK IME
 hardware or complex text layout parity is claimed.
 
 The existing native SDK workflow runs the real hidden GLFW Cocoa view test
 with GLFW_NO_API, delivering actual NSTextInputClient selectors and checking
 session IDs, complete Unicode commits, selected range, screen anchor,
-owner cancellation, isolation and adapter retirement. This is not a live
+owner cancellation, isolation, attributed range ownership, partial replacement
+and adapter retirement. This is not a live
 IME input source selection test and does not exercise physical GPU rendering.
 Apple contracts: https://developer.apple.com/documentation/appkit/nstextinputclient
 and https://developer.apple.com/documentation/appkit/nstextinputcontext.

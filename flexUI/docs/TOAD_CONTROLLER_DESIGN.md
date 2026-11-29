@@ -73,7 +73,8 @@ CapsLock/NumLock 保留在 modifier 位中。按键不合成 TextInput；IME 构
 构字更新的 `composition_caret` 为构字 UTF-8 文本中的字节偏移；-1 表示原生输入没有提供位置。
 `composition_clauses` 是有序 record 列表，每项包含半开 UTF-8 字节范围 `begin` / `end`
 和 `attribute`（`unknown`、`input`、`converted`、`target_converted`、`target_input`、
-`input_error`、`fixed_converted`）。无原生子句数据或非构字事件时为真正的空列表。
+`input_error`、`fixed_converted`、`selected`、`emphasized`）。后两种仅表示原生选区或强调样式，
+不推断转换状态。无原生子句数据或非构字事件时为真正的空列表。
 沿用既有未被控件消费的事件通知契约，不增加旁路观察接口。
 不新增旧名称别名或另一套脚本输入接口。真实 XML 应用的 press/repeat/release 回归分别由
 Toad Interpreter/JIT 执行，纳入现有 Runtime conformance 的 Linux XML 作业。

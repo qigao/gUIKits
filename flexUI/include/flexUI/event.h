@@ -23,7 +23,8 @@ class Element;
 // ============================================================================
 
 enum class CompositionAttribute {
-  Unknown, Input, Converted, TargetConverted, TargetInput, InputError, FixedConverted
+  Unknown, Input, Converted, TargetConverted, TargetInput, InputError, FixedConverted,
+  Selected, Emphasized
 };
 
 struct CompositionClause {

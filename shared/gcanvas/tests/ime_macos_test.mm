@@ -15,6 +15,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -26,6 +27,7 @@ namespace
         std::uint64_t id;
         std::string text;
         std::optional<std::size_t> caret;
+        std::vector<gcanvas::composition_clause> clauses;
     };
     void require(bool condition, const char* message)
     {
@@ -58,7 +60,8 @@ namespace
         gcanvas::detail::NativeCallbackErrorState errors;
         std::vector<Record> records;
         auto subscription = listeners->subscribe_text([&](gcanvas::text_input_event event) {
-            records.push_back({event.kind, event.composition_id, std::string(event.text), event.composition_caret});
+            records.push_back({event.kind, event.composition_id, std::string(event.text),
+                               event.composition_caret, std::move(event.composition_clauses)});
         });
         const NSRange absent = NSMakeRange(NSNotFound, 0);
         {
@@ -112,6 +115,48 @@ namespace
             require(records.size() == 12 && records[10].kind == Kind::Commit &&
                     records[10].text == "ok" && records[11].kind == Kind::CompositionEnd,
                     "unmark did not commit once");
+
+            using Attr = gcanvas::composition_attribute;
+            NSArray* accepted = [client validAttributesForMarkedText];
+            require([accepted containsObject:NSMarkedClauseSegmentAttributeName] &&
+                    [accepted containsObject:NSUnderlineStyleAttributeName], "marked attributes not advertised");
+            NSMutableAttributedString* attributed = [[NSMutableAttributedString alloc] initWithString:@"中文🙂"];
+            [attributed addAttributes:@{NSMarkedClauseSegmentAttributeName:@0,
+                                        NSUnderlineStyleAttributeName:@(NSUnderlineStyleThick)}
+                                range:NSMakeRange(0, 2)];
+            [attributed addAttributes:@{NSMarkedClauseSegmentAttributeName:@1,
+                                        NSUnderlineStyleAttributeName:@(NSUnderlineStyleSingle)}
+                                range:NSMakeRange(2, 2)];
+            [client setMarkedText:attributed selectedRange:NSMakeRange(2, 2) replacementRange:absent];
+            errors.rethrow_pending();
+            const auto attributed_id = ime.active_id();
+            require(records.size() == 14 && records.back().id == attributed_id &&
+                    records.back().caret == 6 && records.back().clauses.size() == 2,
+                    "attributed session not delivered");
+            const auto& clauses = records.back().clauses;
+            require(clauses[0].begin == 0 && clauses[0].end == 6 && clauses[0].attribute == Attr::Emphasized &&
+                    clauses[1].begin == 6 && clauses[1].end == 10 && clauses[1].attribute == Attr::Selected,
+                    "Cocoa clause/selection byte offsets or state mismatch");
+            // Snapshot must own original attributes, including after a partial replacement.
+            [attributed removeAttribute:NSMarkedClauseSegmentAttributeName range:NSMakeRange(0, 4)];
+            NSRange returned = absent;
+            NSAttributedString* snapshot = [client attributedSubstringForProposedRange:NSMakeRange(2, 2)
+                                                                            actualRange:&returned];
+            require(snapshot && NSEqualRanges(returned, NSMakeRange(2, 2)) &&
+                    [[snapshot attribute:NSMarkedClauseSegmentAttributeName atIndex:0 effectiveRange:nullptr] isEqual:@1],
+                    "marked attributes not owned");
+            [client setMarkedText:@"新" selectedRange:NSMakeRange(1, 0) replacementRange:NSMakeRange(0, 1)];
+            errors.rethrow_pending();
+            require(records.size() == 15 && records.back().id == attributed_id && records.back().text == "新文🙂" &&
+                    records.back().caret == 3, "partial marked replacement failed");
+            snapshot = [client attributedSubstringForProposedRange:NSMakeRange(2, 2) actualRange:&returned];
+            require(snapshot && [[snapshot attribute:NSMarkedClauseSegmentAttributeName atIndex:0
+                                      effectiveRange:nullptr] isEqual:@1], "partial replacement lost untouched metadata");
+            [client insertText:@"新文🙂" replacementRange:absent];
+            errors.rethrow_pending();
+            require(records.size() == 17 && records[15].kind == Kind::Commit && records[15].text == "新文🙂" &&
+                    records[15].clauses.empty() && records[16].kind == Kind::CompositionEnd &&
+                    records[16].clauses.empty(), "metadata leaked into commit or end");
         }
         require(object_getClass(view) == original && object_getClass(sibling.contentView) == original,
                 "original view class not restored");

@@ -11,6 +11,7 @@
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
@@ -23,13 +24,19 @@ namespace gcanvas::detail
     {
         char ime_owner_key;
 
-        NSString* plain_text(id value)
+        NSAttributedString* attributed_text(id value)
         {
             if ([value isKindOfClass:[NSAttributedString class]])
-                return [(NSAttributedString*)value string];
+                return (NSAttributedString*)value;
             if ([value isKindOfClass:[NSString class]])
-                return (NSString*)value;
+                return [[NSAttributedString alloc] initWithString:(NSString*)value];
             throw std::invalid_argument("invalid Cocoa text input object");
+        }
+
+        NSAttributedString* empty_marked()
+        {
+            static NSAttributedString* empty = [[NSAttributedString alloc] initWithString:@""];
+            return empty;
         }
 
         std::string utf8(NSString* value)
@@ -59,12 +66,62 @@ namespace gcanvas::detail
             utf8([text substringToIndex:range.location + range.length]);
         }
 
-        NSString* replace_marked(NSString* marked, NSString* inserted, NSRange replacement)
+        NSAttributedString* replace_marked(NSAttributedString* marked,
+                                           NSAttributedString* inserted, NSRange replacement)
         {
             if (replacement.location == NSNotFound)
                 return inserted;
-            validate_range(marked, replacement);
-            return [marked stringByReplacingCharactersInRange:replacement withString:inserted];
+            validate_range(marked.string, replacement);
+            NSMutableAttributedString* updated = [marked mutableCopy];
+            [updated replaceCharactersInRange:replacement withAttributedString:inserted];
+            return updated;
+        }
+
+        std::vector<composition_clause> composition_clauses(NSAttributedString* marked,
+                                                           NSRange selection)
+        {
+            const NSRange full = NSMakeRange(0, marked.length);
+            const bool selected = selection.location != NSNotFound && selection.length != 0;
+            bool has_metadata = selected;
+            std::vector<composition_clause> clauses;
+            std::size_t byte = 0;
+            for (NSUInteger start = 0; start < full.length;)
+            {
+                NSRange clause_range{}, underline_range{};
+                id clause = [marked attribute:NSMarkedClauseSegmentAttributeName
+                                      atIndex:start longestEffectiveRange:&clause_range inRange:full];
+                id underline = [marked attribute:NSUnderlineStyleAttributeName
+                                         atIndex:start longestEffectiveRange:&underline_range inRange:full];
+                if ((clause && ![clause isKindOfClass:[NSNumber class]]) ||
+                    (underline && ![underline isKindOfClass:[NSNumber class]]))
+                    throw std::invalid_argument("invalid Cocoa marked text attribute");
+
+                NSUInteger end = std::min(NSMaxRange(clause_range), NSMaxRange(underline_range));
+                if (selected)
+                {
+                    if (start < selection.location)
+                        end = std::min(end, selection.location);
+                    else if (start < NSMaxRange(selection))
+                        end = std::min(end, NSMaxRange(selection));
+                }
+                if (clauses.size() == maximum_composition_clauses)
+                    throw std::length_error("Cocoa composition clause limit exceeded");
+
+                has_metadata = has_metadata || clause != nil || underline != nil;
+                const NSInteger style = underline ? [(NSNumber*)underline integerValue] & 0xff : 0;
+                composition_attribute attribute = composition_attribute::Unknown;
+                if (selected && start >= selection.location && start < NSMaxRange(selection))
+                    attribute = composition_attribute::Selected;
+                else if (style == NSUnderlineStyleThick || style == NSUnderlineStyleDouble)
+                    attribute = composition_attribute::Emphasized;
+                // AppKit's presentation attributes do not indicate conversion status.
+                const auto bytes = utf8([marked.string substringWithRange:NSMakeRange(start, end - start)]).size();
+                clauses.push_back({byte, byte + bytes, attribute});
+                byte += bytes;
+                start = end;
+            }
+            if (!has_metadata) return {};
+            return clauses;
         }
 
         std::string ordinary_text(std::string_view text)
@@ -90,7 +147,7 @@ namespace gcanvas::detail
         NativeCallbackErrorState& errors;
         Class original = Nil;
         Class installed = Nil;
-        NSString* marked = @"";
+        NSAttributedString* marked = empty_marked();
         NSRange selection = NSMakeRange(NSNotFound, 0);
         std::optional<NSPoint> anchor;
         std::uint64_t active = 0;
@@ -141,14 +198,15 @@ namespace gcanvas::detail
         }
 
         void publish(text_input_kind kind, std::uint64_t id, std::string_view text = {},
-                     std::optional<std::size_t> caret = std::nullopt)
+                     std::optional<std::size_t> caret = std::nullopt,
+                     std::vector<composition_clause> clauses = {})
         {
-            listeners.publish(text_input_event{kind, id, text, caret});
+            listeners.publish(text_input_event{kind, id, text, caret, std::move(clauses)});
         }
 
         std::uint64_t clear() noexcept
         {
-            marked = @"";
+            marked = empty_marked();
             selection = NSMakeRange(NSNotFound, 0);
             anchor.reset();
             return std::exchange(active, 0);
@@ -162,16 +220,16 @@ namespace gcanvas::detail
 
         void set_marked(id value, NSRange selected, NSRange replacement)
         {
-            NSString* inserted = plain_text(value);
+            NSAttributedString* inserted = attributed_text(value);
             if (selected.location == NSNotFound)
             {
                 if (selected.length)
                     throw std::invalid_argument("invalid absent Cocoa selection");
             }
             else
-                validate_range(inserted, selected);
-            NSString* updated = replace_marked(marked, inserted, replacement);
-            const std::string text = utf8(updated);
+                validate_range(inserted.string, selected);
+            NSAttributedString* updated = replace_marked(marked, inserted, replacement);
+            const std::string text = utf8(updated.string);
             if (text.empty())
             {
                 end();
@@ -182,9 +240,10 @@ namespace gcanvas::detail
             {
                 if (replacement.location != NSNotFound)
                     selected.location += replacement.location;
-                validate_range(updated, selected);
-                caret = utf8([updated substringToIndex:selected.location]).size();
+                validate_range(updated.string, selected);
+                caret = utf8([updated.string substringToIndex:selected.location]).size();
             }
+            auto clauses = composition_clauses(updated, selected);
             marked = [updated copy];
             selection = selected;
             if (!active)
@@ -197,13 +256,13 @@ namespace gcanvas::detail
                 // WindowHost may synchronously retire a newly rejected owner.
                 if (active != id) return;
             }
-            publish(text_input_kind::CompositionUpdate, active, text, caret);
+            publish(text_input_kind::CompositionUpdate, active, text, caret, std::move(clauses));
         }
 
         void insert(id value, NSRange replacement)
         {
-            NSString* inserted = replace_marked(marked, plain_text(value), replacement);
-            std::string text = utf8(inserted);
+            NSAttributedString* inserted = replace_marked(marked, attributed_text(value), replacement);
+            std::string text = utf8(inserted.string);
             if (!active)
             {
                 if (([NSApp currentEvent].modifierFlags & NSEventModifierFlagCommand) != 0)
@@ -218,7 +277,7 @@ namespace gcanvas::detail
         void unmark()
         {
             if (!active) return;
-            const auto text = utf8(marked);
+            const auto text = utf8(marked.string);
             const auto id = clear();
             if (!text.empty()) publish(text_input_kind::Commit, id, text);
             publish(text_input_kind::CompositionEnd, id);
@@ -288,11 +347,16 @@ namespace gcanvas::detail
                 return nil;
             NSAttributedString* result = nil;
             owner.callback([&] {
-                validate_range(owner.marked, proposed);
-                result = [[NSAttributedString alloc] initWithString:[owner.marked substringWithRange:proposed]];
+                validate_range(owner.marked.string, proposed);
+                result = [owner.marked attributedSubstringFromRange:proposed];
                 if (actual) *actual = proposed;
             });
             return result;
+        }
+
+        static NSArray<NSAttributedStringKey>* valid_attributes(id, SEL) noexcept
+        {
+            return @[NSMarkedClauseSegmentAttributeName, NSUnderlineStyleAttributeName];
         }
 
         static NSUInteger character_index(id, SEL, NSPoint) noexcept
@@ -337,6 +401,7 @@ namespace gcanvas::detail
                     add(@selector(hasMarkedText), reinterpret_cast<IMP>(has_marked));
                     add(@selector(markedRange), reinterpret_cast<IMP>(marked_range));
                     add(@selector(selectedRange), reinterpret_cast<IMP>(selected_range));
+                    add(@selector(validAttributesForMarkedText), reinterpret_cast<IMP>(valid_attributes));
                     add(@selector(attributedSubstringForProposedRange:actualRange:), reinterpret_cast<IMP>(substring));
                     add(@selector(characterIndexForPoint:), reinterpret_cast<IMP>(character_index));
                     add(@selector(firstRectForCharacterRange:actualRange:), reinterpret_cast<IMP>(first_rect));
