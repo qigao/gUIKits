@@ -3,6 +3,7 @@
 
 #include <tinytest.hpp>
 
+#include <cstdio>
 #include <string>
 #include <string_view>
 
@@ -192,7 +193,9 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(event.modifiers!=48){throw "lock modifiers";};
           if(event.text!=""){throw "key synthesized text";};
           if(event.composition_caret!=-1){throw "key carries preedit caret";};
-          if(len(event.composition_clauses)!=0){throw "key carries preedit clauses";};
+          var key_clauses=event.composition_clauses;
+          if(!is_list(key_clauses)){throw "key clause type";};
+          if(key_clauses.length()!=0){throw "key carries preedit clauses";};
           if(state==5){
             state=6;
             return map {mutations:list(
@@ -219,9 +222,10 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(event.kind!="composition_update"){throw "composition kind";};
           if(event.composition_text!="中文🙂"){throw "preedit text";};
           var clauses=event.composition_clauses;
+          if(!is_list(clauses)){throw "composition clause type";};
           if(state==3){
             if(event.composition_caret!=6){throw "preedit caret";};
-            if(len(clauses)!=2){throw "clause count";};
+            if(clauses.length()!=2){throw "clause count";};
             var first=clauses[0];
             var second=clauses[1];
             if(first.begin!=0){throw "first begin";};
@@ -234,7 +238,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           };
           if(state!=4){throw "unexpected composition delivery";};
           if(event.composition_caret!=-1){throw "unknown preedit caret";};
-          if(len(clauses)!=0){throw "absent clauses not empty";};
+          if(clauses.length()!=0){throw "absent clauses not empty";};
           state=5;return null;
         };
         func unexpected_consumed(event) {
@@ -282,8 +286,18 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   auto known = flexUI::Event::composition_update("中文🙂", 6,
       {{0, 6, Attr::Converted}, {6, 10, Attr::TargetInput}});
   auto unknown = flexUI::Event::composition_update("中文🙂");
-  check(application.dispatch_event(known));
-  check(application.dispatch_event(unknown));
+  const auto known_result = application.dispatch_event(known);
+  if (!known_result)
+    std::fprintf(stderr, "IME clause dispatch: %s; module: %s\n",
+                 known_result.error.message.c_str(),
+                 known_result.error.controller_error.module_error.message.c_str());
+  check(known_result);
+  const auto unknown_result = application.dispatch_event(unknown);
+  if (!unknown_result)
+    std::fprintf(stderr, "Empty IME clause dispatch: %s; module: %s\n",
+                 unknown_result.error.message.c_str(),
+                 unknown_result.error.controller_error.module_error.message.c_str());
+  check(unknown_result);
   auto proof = flexUI::Event::key_up(flexUI::KeyCode::KeypadEnter, mods, 96);
   check(application.dispatch_event(proof));
   check_equal(key->text(), "Keyboard and IME delivered");
