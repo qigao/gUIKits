@@ -90,3 +90,36 @@ glyph data and metrics for proof and replay (freeze or an owner-thread
 immutable lifetime contract), and resolve #457's origin-dependent pixel
 failure before enabling text capture. No local GPU execution or
 performance claim. Keep #412 open.
+
+
+## P4i.4c.2 — immutable font geometry before proof/replay
+
+P4i.4c.1 #458 exact HEAD `daebb778fc420e2d812143878a2696fddb086e76`
+has all six native workflows green. This independent child removes a real
+state mutation: Font measurement and wrapping used map operator[] for
+missing characters, even though native drawing used find. All three now
+use the same read-only lookup. Missing positive codepoints still produce
+empty glyphs, and codepoint zero uses the existing zero glyph when present.
+Glyph metadata is private with a const accessor; backend constructors may
+initialize metadata before publication. Context-owned fonts cannot be
+reloaded. Measurement and wrapping are const and never add missing glyphs.
+
+Actual source review corrects an earlier assumption: the gCanvas Flex
+adapter's resolve_font already only looks up registered faces/default
+fallback, and register_font explicitly creates the resource. There is no
+lazy font creation in that resolver. However existing immediate rendering
+deliberately permits changing family registrations mid-frame; do not
+globally forbid this or reinterpret the existing fallback contract.
+The next automatic local-text admission must retain the exact resolved
+Context-owned face (not just a family string), size, placement/projection
+and surface metrics in the selected plan and consume that same proof at
+replay. Context ownership preserves the old face after alias removal.
+Do not add an independent glyph cache or re-resolve an admitted run.
+
+Existing native contract and GPU tests check const metadata, missing-glyph
+measure/wrap nonmutation, and real text pixel containment. The existing
+RecordingFont fixture initializes its metadata through the construction
+path. No new executable, CI, visual algorithm or resource budget changes.
+Text automatic local admission remains disabled until the actual proof/
+replay integration and full/local pixel equivalence are qualified. No
+local native execution or speedup is claimed for this new HEAD.
