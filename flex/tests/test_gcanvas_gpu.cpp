@@ -472,6 +472,54 @@ void validate_local_gaussian_selection(gcanvas::Context& context, flex::Renderer
 }
 #endif
 
+// Query the same native font and glyph geometry as the actual draw, not
+// layout advances. Check every non-background pixel in the real framebuffer.
+void validate_text_quad_bounds(gcanvas::Context& context, flex::Renderer& renderer,
+                               gcanvas::Backend backend) {
+  const auto saved = context.metrics();
+  auto& font = context.get_default_font();
+  const std::string text = "j W\nFlex";
+  const auto transform = gcanvas::Transform::translation(3.25f,-1.5f);
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw = static_cast<int>(kCanvasWidth/dpi);
+    const int lh = static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
+    renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),1.0f);
+    renderer.clear({0,0,0,1});
+    context.set_font(font);
+    context.set_font_size(18);
+    context.set_fill_color(gcanvas::color(255,255,255,255));
+    const auto measure_before = context.measure_text(text);
+    const auto bounds = context.text_quad_bounds(text,font,18,10.25f,6.5f,transform);
+    check_false(bounds.empty());
+    check_true(bounds.valid() && bounds.x0 >= 0 && bounds.y0 >= 0 &&
+               bounds.x1 <= kCanvasWidth && bounds.y1 <= kCanvasHeight);
+    check_true(context.text_quad_bounds("",font,18,10.25f,6.5f,transform).empty());
+    // A different-size query must not change the actual draw's font state.
+    const auto smaller = context.text_quad_bounds(text,font,9,10.25f,6.5f,transform);
+    check_false(smaller.empty());
+    const auto measure_after = context.measure_text(text);
+    check_true(measure_before == measure_after);
+    context.draw_text(10.25f,6.5f,text,transform);
+    renderer.end_frame();
+    const auto pixels = context.read_pixels();
+    context.present_frame();
+    std::size_t visible = 0, escaped = 0;
+    for (int y=0;y<kCanvasHeight;++y) {
+      for (int x=0;x<kCanvasWidth;++x) {
+        const auto pixel = sample_pixel(pixels,backend,x,y);
+        if (pixel.r <= 2 && pixel.g <= 2 && pixel.b <= 2) continue;
+        ++visible;
+        if (x < bounds.x0 || x >= bounds.x1 || y < bounds.y0 || y >= bounds.y1)
+          ++escaped;
+      }
+    }
+    check_true(visible > 0U);
+    check_equal(escaped,std::size_t{0});
+  }
+  context.set_metrics(saved);
+}
+
 void validate_backend(gcanvas::Backend backend) {
   gcanvas::WindowConfig config{"Flex gCanvas GPU validation", kCanvasWidth,
                              kCanvasHeight};
@@ -500,6 +548,7 @@ void validate_backend(gcanvas::Backend backend) {
                                         static_cast<float>(kCanvasHeight), 1.0f),
                   std::invalid_argument);
   context.set_metrics(window_metrics);
+  validate_text_quad_bounds(context, *renderer, backend);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
   validate_image_tint(context, *renderer, backend);
   validate_isolated_layers(context, *renderer, backend);
