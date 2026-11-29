@@ -5,6 +5,7 @@
 #include "gcanvas/context.hpp"
 #include <array>
 #include <cmath>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
@@ -199,6 +200,156 @@ void verify_variable_gaussian_pixels(Factory create)
     limits.max_layer_work_pixels = 73U * capture_extent * capture_extent;
     canvas = create(TargetAlphaMode::PremultipliedSourceOver, extent, limits);
     verify_effect_chain_frames(*canvas, render, expect);
+}
+
+// Use an independent full-frame GPU baseline, not a CPU reimplementation
+// of the rasterizer. The parent clip selects only the source's blur halo.
+template<class Factory>
+void verify_local_effect_pixels(Factory create)
+{
+    const LayerEffectStage stages[] = {
+        {LayerFilterAbi::Gaussian5, &shader::gaussian5_asset()},
+        {LayerFilterAbi::Gaussian17, &shader::gaussian17_asset(), 4, 2.0}};
+    struct Case
+    {
+        LayerPixelRect source, output;
+        bool convex;
+        std::size_t retained_pixels;
+    };
+    // Mixed ABI: conservative halo 10. First two allocate 14x12, then
+    // relocate the same pool. Last clips at both actual surface edges
+    // and allocates 14x10. These expectations are independent of planner.
+    const Case cases[] = {
+        {{5,8,14,16}, {14,10,19,14}, false, 336U},
+        {{8,11,17,19}, {17,13,22,17}, true, 336U},
+        {{0,0,9,8}, {9,2,14,6}, false, 280U}
+    };
+    const auto render = [&](Context& canvas, const Case& entry, bool local) {
+        const auto s = entry.source, out = entry.output;
+        const float sx = static_cast<float>(s.x0), sy = static_cast<float>(s.y0);
+        const float ox = static_cast<float>(out.x0), oy = static_cast<float>(out.y0);
+        canvas.set_clear_color(color(0, 0, 0, 0));
+        canvas.set_fill_color(color(255, 255, 0, 128));
+        canvas.fill_rect(28, 28, 3, 3);
+        if (entry.convex)
+            canvas.set_convex_mask({vec2(ox,oy), vec2(ox+5,oy), vec2(ox,oy+4)});
+        else
+            canvas.set_rect_mask(ox,oy,5,4);
+        if (local)
+        {
+            canvas.begin_local_effect_layer(.75f, stages, 2U, s, out);
+            bool nested_denied = false;
+            try { canvas.begin_layer(1.0f); }
+            catch (const std::logic_error&) { nested_denied = true; }
+            if (!nested_denied) throw std::runtime_error("Local profile admitted nested layer");
+        }
+        else
+            canvas.begin_effect_layer(.75f, stages, 2U);
+
+        // Source content, independent rect/convex masks and mask removal;
+        // all draw coordinates remain in the original global pixel space.
+        canvas.set_fill_color(color(255, 0, 0, 255));
+        canvas.fill_rect(sx+1,sy+1,8,6);
+        canvas.set_rect_mask(sx+3,sy+2,6,4);
+        canvas.set_fill_color(color(0, 0, 255, 192));
+        canvas.fill_rect(sx+1,sy+1,8,6);
+        canvas.remove_rect_mask();
+        canvas.set_convex_mask({vec2(sx+2,sy+1),vec2(sx+8,sy+1),vec2(sx+8,sy+7)});
+        canvas.set_fill_color(color(0,255,0,128));
+        canvas.fill_rect(sx+1,sy+1,8,6);
+        canvas.remove_rect_mask();
+        canvas.set_fill_color(color(255,255,255,255));
+        canvas.fill_rect(sx+8,sy+4,1,1);
+        canvas.end_layer();
+
+        if (local)
+        {
+            bool sibling_denied = false;
+            try { canvas.begin_local_effect_layer(1.0f, stages, 2U, s, out); }
+            catch (const std::logic_error&) { sibling_denied = true; }
+            if (!sibling_denied) throw std::runtime_error("Local profile admitted sibling layer");
+        }
+        // Restored parent clip applies to this ordinary root draw.
+        canvas.set_fill_color(color(255, 0, 255, 128));
+        canvas.fill_rect(ox+4,oy+3,4,4);
+        canvas.remove_rect_mask();
+        canvas.set_fill_color(color(0, 255, 255, 255));
+        canvas.fill_rect(29, 1, 2, 2);
+        canvas.draw_frame();
+        auto pixels = canvas.read_pixels();
+        canvas.present_frame();
+        GLint viewport[4]{};
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        if (viewport[0] != 0 || viewport[1] != 0 ||
+            viewport[2] != capture_extent || viewport[3] != capture_extent)
+            throw std::runtime_error("Local effect did not restore root viewport");
+        return pixels;
+    };
+
+    CaptureExtent extent;
+    ResourceLimits limits;
+    limits.max_layer_depth = 1U;
+    auto canvas = create(TargetAlphaMode::PremultipliedSourceOver, extent, limits);
+    std::array<std::vector<std::uint8_t>, 3> baseline{};
+    for (std::size_t i = 0; i < baseline.size(); ++i)
+    {
+        baseline[i] = render(*canvas, cases[i], false);
+        const auto& out = cases[i].output;
+        const auto offset = static_cast<std::size_t>(
+            (capture_extent - 1 - out.y0) * capture_extent + out.x0) * 4U;
+        if (baseline[i][offset+3U] <= 3U)
+            throw std::runtime_error("Full reference has no halo contribution outside the source");
+    }
+    canvas.reset();
+
+    // The first two cases require 168 tile pixels, two actual attachments,
+    // 39 IR work units plus four full replacement clears (43 total).
+    limits.max_layer_pixels = 336U;
+    limits.max_layer_work_pixels = 43U * 168U;
+    canvas = create(TargetAlphaMode::PremultipliedSourceOver, extent, limits);
+    if (!canvas->layer_limits().local_effect_layers)
+        throw std::runtime_error("GL/GLES local effect capability missing");
+    bool full_denied = false;
+    try { canvas->begin_effect_layer(1.0f, stages, 2U); }
+    catch (const std::length_error&) { full_denied = true; }
+    if (!full_denied) throw std::runtime_error("Tight local budget admitted full target");
+    bool empty_denied = false;
+    try { canvas->begin_local_effect_layer(1.0f, stages, 2U, {0,0,1,1}, {31,31,32,32}); }
+    catch (const std::invalid_argument&) { empty_denied = true; }
+    if (!empty_denied) throw std::runtime_error("Empty local contribution admitted");
+    for (std::size_t i = 0; i < baseline.size(); ++i)
+    {
+        const auto actual = render(*canvas, cases[i], true);
+        if (actual.size() != baseline[i].size())
+            throw std::runtime_error("Local/full readback size mismatch");
+        for (std::size_t j = 0; j < actual.size(); ++j)
+            if (std::abs(static_cast<int>(actual[j])-baseline[i][j]) > 2)
+                throw std::runtime_error("Local/full RGBA mismatch at case " +
+                    std::to_string(i) + " byte " + std::to_string(j));
+        if (canvas->layer_limits().retained_local_pixels != cases[i].retained_pixels)
+            throw std::runtime_error("Actual retained local layer/scratch pixel count mismatch");
+    }
+    canvas.reset();
+    // Reject a one-pixel-short allocation or a one-work-pixel-short
+    // reservation. No command or asset identity is published on failure.
+    for (int kind = 0; kind < 2; ++kind)
+    {
+        auto short_limits = limits;
+        if (kind == 0) --short_limits.max_layer_pixels;
+        else --short_limits.max_layer_work_pixels;
+        canvas = create(TargetAlphaMode::PremultipliedSourceOver, extent, short_limits);
+        bool denied = false;
+        try { canvas->begin_local_effect_layer(1.0f, stages, 2U, cases[0].source, cases[0].output); }
+        catch (const std::length_error&) { denied = true; }
+        if (!denied) throw std::runtime_error("Local target/work budget not enforced");
+        canvas->set_clear_color(color(0,0,0,0));
+        canvas->draw_frame();
+        canvas->present_frame();
+        if (canvas->layer_limits().retained_local_pixels != 0U)
+            throw std::runtime_error("Rejected local plan retained targets");
+        canvas.reset();
+    }
+    std::cout << "GL/GLES local effect-chain full-frame RGBA / halo / clip / budget PASS\n";
 }
 
 template<class Factory>
@@ -517,6 +668,7 @@ void verify_capture_pixels(Factory create)
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     verify_gaussian_budgets(create);
     verify_variable_gaussian_pixels(create);
+    verify_local_effect_pixels(create);
 #endif
 }
 } // namespace gcanvas::test

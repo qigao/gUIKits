@@ -92,7 +92,7 @@ struct LayerRegionPlan
     std::size_t target_pixels = 0; // one tile
     std::size_t scratch_targets = 0;
     std::size_t scope_pixels = 0;  // nominal Layer + Scratch, not frame peak
-    std::size_t work_pixels = 0;   // conservative all-passes-at-tile-size charge
+    std::size_t work_pixels = 0;   // all passes + replacement clears at tile size
 };
 
 // Exact for the admitted transparent-zero separable profile, assuming the
@@ -142,7 +142,8 @@ constexpr bool plan_layer_regions(const LayerEffectPlan& effect, int width, int 
     if (!layer_rect_pixels(result.allocation, result.target_pixels) ||
         !checked_layer_product(result.target_pixels, 1U + result.scratch_targets,
                                result.scope_pixels) ||
-        !checked_layer_product(result.target_pixels, cost.work_units, result.work_pixels))
+        !checked_layer_product(result.target_pixels, cost.work_units + effect.pass_count,
+                               result.work_pixels))
         return false;
 
     output = result;

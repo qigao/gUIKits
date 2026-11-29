@@ -48,3 +48,8 @@ plan on a real GL/GLES target, then Vulkan, compare native full/local pixels,
 and account retained/candidate/in-flight allocations before enabling it
 in FlexUI. Do not expose a local capability or reduce actual GPU budget
 based on a CPU-only region estimate.
+
+P4i.3b implements the first explicit GL/GLES local profile. The conservative
+local work estimate now adds one full-tile clear for each replacement pass
+in addition to the existing IR charge. Full-frame work remains unchanged.
+See [LOCAL_LAYER_GL.md](LOCAL_LAYER_GL.md).

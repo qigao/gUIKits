@@ -199,14 +199,14 @@ bool verify_layer_regions()
     if (!plan_layer_regions(mixed,100,80,whole,whole,r) ||
         !(r.allocation == whole) || !(r.capture == whole) ||
         r.target_pixels != 8000U || r.scope_pixels != 16000U ||
-        r.work_pixels != 312000U || r.scratch_targets != 1U)
+        r.work_pixels != 344000U || r.scratch_targets != 1U)
         return false;
     // Full isolated contribution, then crop requested output independently.
     if (!plan_layer_regions(mixed,100,80,{30,25,50,45},whole,r) ||
         !(r.output == LayerPixelRect{20,15,60,55}) ||
         !(r.capture == LayerPixelRect{30,25,50,45}) ||
         !(r.allocation == r.output) || r.target_pixels != 1600U ||
-        r.work_pixels != 62400U || r.scope_pixels != 3200U)
+        r.work_pixels != 68800U || r.scope_pixels != 3200U)
         return false;
     if (!plan_layer_regions(mixed,100,80,whole,{45,35,46,36},r) ||
         !(r.capture == LayerPixelRect{35,25,56,46}) ||

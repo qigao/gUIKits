@@ -1429,8 +1429,10 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         layer_filter_parameters_.push_back(candidate);
         try
         {
-            begin_layer_impl(opacity, true, admitted.cost.work_units, index,
-                             source ? &local : nullptr);
+            // Local reuse additionally clears every replacement target before
+            // its restricted pass. Charge those full tile writes explicitly.
+            const auto work = admitted.cost.work_units + (source ? admitted.plan.pass_count : 0U);
+            begin_layer_impl(opacity, true, work, index, source ? &local : nullptr);
         }
         catch (...)
         {
