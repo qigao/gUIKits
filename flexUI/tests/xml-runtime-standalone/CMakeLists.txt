@@ -80,6 +80,14 @@ foreach(test IN ITEMS test_ui_content_models test_ui_xml_admission test_ui_xml
   set_tests_properties(${test} PROPERTIES TIMEOUT 120)
   add_dependencies(stun_xml_runtime_qualification ${test})
 endforeach()
+# Exercise the existing real key normalization test in the same runtime suite,
+# rather than adding a separate native input workflow or synthetic consumer.
+add_executable(test_gcanvas_input "${STUN_ROOT}/flexUI/tests/test_gcanvas_input.cpp")
+target_link_libraries(test_gcanvas_input PRIVATE FlexUI::GCanvasInput Salts::TinyTest)
+add_test(NAME test_gcanvas_input COMMAND test_gcanvas_input)
+set_tests_properties(test_gcanvas_input PROPERTIES TIMEOUT 120)
+add_dependencies(stun_xml_runtime_qualification test_gcanvas_input)
+
 # Execute the existing production binding suite in the same focused graph.
 # BUILD_TESTING was disabled when the full FlexUI module was added above.
 add_executable(test_binding_runtime

@@ -158,6 +158,10 @@ struct Event {
 
   // 键盘事件数据
   KeyCode key = KeyCode::Unknown;
+  // Native platform-local scan code, -1 when no native identity is supplied.
+  int native_scancode = -1;
+  // KeyDown may be an initial press or an autorepeat. KeyUp never repeats.
+  bool repeat = false;
   int mods = 0;                 // KeyMod 位标记
   std::string text;             // TextInput 事件的文本（UTF-8）
   std::string composition_text; // IME 构字文本
@@ -210,19 +214,23 @@ struct Event {
     return e;
   }
 
-  static Event key_down(KeyCode key, int mods = 0) {
+  static Event key_down(KeyCode key, int mods = 0, bool repeat = false,
+                        int native_scancode = -1) {
     Event e;
     e.type = EventType::KeyDown;
     e.key = key;
     e.mods = mods;
+    e.repeat = repeat;
+    e.native_scancode = native_scancode;
     return e;
   }
 
-  static Event key_up(KeyCode key, int mods = 0) {
+  static Event key_up(KeyCode key, int mods = 0, int native_scancode = -1) {
     Event e;
     e.type = EventType::KeyUp;
     e.key = key;
     e.mods = mods;
+    e.native_scancode = native_scancode;
     return e;
   }
 

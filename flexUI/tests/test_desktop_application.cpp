@@ -2174,10 +2174,12 @@ spec("Desktop XML components share one native ScriptController and Effects engin
     check_not_null(sales);
     if (!sale || !sales) return;
     app.box().set_focus(sales);
-    auto event = flexUI::Event::key_down(flexUI::KeyCode::A);
+    auto event = flexUI::Event::key_down(flexUI::KeyCode::A, 0, true, 30);
     check(app.dispatch_event(event));
     check_equal(probe->events.size(), std::size_t{1});
     check_equal(probe->events.back().current_target.id, "sales::action");
+    check_true(probe->events.back().repeat);
+    check_equal(probe->events.back().native_scancode, 30);
 
     const auto generation = app.generation();
     const auto missing = app.retire_scoped_event_handlers("other");

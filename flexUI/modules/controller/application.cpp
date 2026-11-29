@@ -145,6 +145,8 @@ private:
     snapshot.delta_y = event.delta_y;
     snapshot.button = static_cast<std::int32_t>(event.button);
     snapshot.key = static_cast<std::int32_t>(event.key);
+    snapshot.native_scancode = event.native_scancode;
+    snapshot.repeat = event.repeat;
     snapshot.modifiers = event.mods;
     snapshot.text = event.text;
     snapshot.composition_text = event.composition_text;

@@ -194,10 +194,12 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
                        "gCanvas key modifiers contain unknown bits");
   }
   if (native.action == gcanvas::ACTION_RELEASE) {
-    return {Event::key_up(map_key(native.key), *modifiers), {}};
+    return {Event::key_up(map_key(native.key), *modifiers, native.scancode), {}};
   }
   if (native.action == gcanvas::ACTION_PRESS || native.action == gcanvas::ACTION_REPEAT) {
-    return {Event::key_down(map_key(native.key), *modifiers), {}};
+    return {Event::key_down(map_key(native.key), *modifiers,
+                            native.action == gcanvas::ACTION_REPEAT,
+                            native.scancode), {}};
   }
   return input_error(GCanvasInputErrorCode::UnsupportedAction,
                      "gCanvas key action must be press, repeat or release");
