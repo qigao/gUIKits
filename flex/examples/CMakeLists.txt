@@ -27,15 +27,14 @@ elseif(WIN32)
   list(APPEND FLEX_EXAMPLES_OPENGL_LIB opengl32)
 endif()
 
-# Build only examples backed by the public OpenGL, Vulkan, TUI or Direct2D
+# Build only examples backed by the public OpenGL, Vulkan or Direct2D
 # contracts. Retired ThorVG hosts are archived under legacy/thorvg and are
 # intentionally not part of the supported build.
 set(CPP_FILES
   component_binding_demo.cpp
   direct2d_hwnd_demo.cpp
   opengl_glfw_demo.cpp
-  runtime_system_demo.cpp
-  tui_flex_demo.cpp)
+  runtime_system_demo.cpp)
 
 if(TARGET flex_render_engine_gcanvas AND TARGET gcanvas_window)
   list(APPEND CPP_FILES loading_animation_demo.cpp)
@@ -46,11 +45,7 @@ foreach(CPP_FILE ${CPP_FILES})
   add_executable(${CPP_NAME} ${CPP_FILE})
   target_link_libraries(${CPP_NAME} PRIVATE flex ${FLEX_EXAMPLES_OPENGL_LIB})
 
-  if(CPP_NAME STREQUAL "tui_flex_demo")
-    if(TARGET flex_backend_tui)
-      target_link_libraries(${CPP_NAME} PRIVATE flex_backend_tui)
-    endif()
-  elseif(CPP_NAME STREQUAL "opengl_glfw_demo")
+  if(CPP_NAME STREQUAL "opengl_glfw_demo")
     if(TARGET flex_backend_opengl)
       target_link_libraries(${CPP_NAME} PRIVATE flex_backend_opengl)
     endif()
@@ -63,9 +58,6 @@ foreach(CPP_FILE ${CPP_FILES})
     target_compile_definitions(${CPP_NAME} PRIVATE
       FLEX_EXAMPLE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
   endif()
-  
-  # Link tango for tango backend examples
-    target_link_libraries(${CPP_NAME} PRIVATE tango)
   
   # Link SDL2 if available
   if(TARGET SDL2::SDL2)

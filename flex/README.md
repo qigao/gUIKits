@@ -108,7 +108,7 @@ flex/
 ├── backends/               # opengl/vulkan/tui/d2d 四种公开平台后端
 ├── render/engines/         # gCanvas 默认适配器与 NanoVG 迁移对比适配器
 ├── examples/               # 示例程序
-│   ├── *_demo.cpp         # OpenGL/Vulkan/TUI/Direct2D 与开发工具示例
+│   ├── *_demo.cpp         # OpenGL/Vulkan/Direct2D 与开发工具示例
 │   └── *.flex             # DSL examples
 ├── docs/
 │   └── dsl.md             # DSL reference
@@ -146,8 +146,6 @@ cmake --build . --config Release
 # Direct2D + HWND 演示（Windows）
 ./bin/direct2d_hwnd_demo.exe
 
-# 终端渲染演示
-./bin/tui_flex_demo.exe
 ```
 
 ### 3. 创建你的第一个动画
@@ -207,7 +205,8 @@ int main() {
 | `loading_animation_demo.cpp` | 动画场景与双 GPU gCanvas host | gCanvas OpenGL/Vulkan |
 | `opengl_glfw_demo.cpp` | OpenGL + GLFW 集成 | OpenGL backend + GLFW |
 | `direct2d_hwnd_demo.cpp` | Direct2D + HWND 集成 | Direct2D |
-| `tui_flex_demo.cpp` | 终端渲染演示 | TUI |
+
+TUI 后端与 Tango C11 核心库继续支持下游应用的终端渲染；仓库不再维护独立 TUI 演示应用。实际库级回归保留。
 
 ## 🎮 应用场景
 
