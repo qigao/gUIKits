@@ -72,9 +72,9 @@ public:
   /// @return MouseDown/MouseUp, or a scalar, button, action or modifier error.
   GCanvasInputResult mouse_button(const gcanvas::mouse_button_event &native);
 
-  /// @param native Native key action, scan code and modifier state.
+  /// @param native Native key action, scan code, modifiers and owned UTF-8 layout name.
   /// Repeat is retained on KeyDown; native scan codes are platform-local.
-  /// @return KeyDown/KeyUp, or UnsupportedAction/InvalidModifiers.
+  /// The name is never copied into committed text. Invalid input is rejected.
   GCanvasInputResult key(const gcanvas::key_event &native) const;
 
   /// @param native A bounded, callback-owned UTF-8 commit/preedit event.

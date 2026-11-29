@@ -263,12 +263,16 @@ snapshot without modifying existing shortcut bits. Widgets handle Space,
 Enter and keypad Enter deliberately; holding a toggle key does not repeatedly
 toggle a control, and numeric zero is not an activation key. TextArea treats
 both Enter keys as a newline while retaining distinct event identities.
-Scan codes are platform-local, not portable hardware identities. Native
-key names are not committed text. The existing Toad event record carries
-repeat and native_scancode directly from the C++ snapshot; its interpreter
-and JIT application regressions run in the existing XML runtime suite.
-Full native IME composition remains separate work. Linux native clipboard
-protocol completion is tracked in #480.
+Scan codes are platform-local, not portable hardware identities. The
+native layout-dependent printable key name from glfwGetKeyName is copied
+before listener dispatch and retained in Event and ScriptEventSnapshot.
+An empty name means the native provider has no printable name. It does
+not encode shifted output, committed text or an IME association, and
+never synthesizes TextInput. The existing Toad record carries repeat,
+native_scancode and key_name directly; interpreter/JIT application tests
+verify UTF-8 names and absence. Actual shifted/base-layout key identity
+and key/commit correlation require further native contracts. Linux native
+IME and strict clipboard completion are tracked in vcpkg-cache #324/#325.
 
 ## Unified native text delivery
 

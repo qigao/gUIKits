@@ -70,6 +70,7 @@ struct ScriptEventSnapshot {
   std::int32_t button = 0;
   std::int32_t key = 0;
   std::int32_t native_scancode = -1;
+  std::string key_name;
   bool repeat = false;
   std::int32_t modifiers = 0;
   std::string text;

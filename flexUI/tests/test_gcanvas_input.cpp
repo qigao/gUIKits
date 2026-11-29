@@ -97,7 +97,7 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     for (const auto &entry : cases) {
       const auto event = normalizer.key(
           {entry.native, 30, gcanvas::ACTION_PRESS,
-           static_cast<gcanvas::keyboard_mod>(0), nullptr});
+           static_cast<gcanvas::keyboard_mod>(0), {}});
       check(static_cast<bool>(event));
       check(event.event->key == entry.expected);
     }
@@ -108,9 +108,13 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     const auto mods = static_cast<gcanvas::keyboard_mod>(
         gcanvas::KEY_MOD_ALT | gcanvas::KEY_MOD_SUPER | gcanvas::KEY_MOD_CAPS_LOCK |
         gcanvas::KEY_MOD_NUM_LOCK);
-    const auto pressed = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "a"});
-    const auto repeated = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_REPEAT, mods, "a"});
-    const auto released = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_RELEASE, mods, "a"});
+    gcanvas::key_event native{gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "ф"};
+    const auto pressed = normalizer.key(native);
+    native.action = gcanvas::ACTION_REPEAT;
+    const auto repeated = normalizer.key(native);
+    native.action = gcanvas::ACTION_RELEASE;
+    const auto released = normalizer.key(native);
+    native.key_name.clear();
 
     check(static_cast<bool>(pressed));
     check(static_cast<bool>(released));
@@ -120,22 +124,35 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check_false(released.event->repeat);
     check_equal(pressed.event->native_scancode, 30);
     check_equal(released.event->native_scancode, 30);
+    check_equal(pressed.event->key_name, std::string("ф"));
+    check_equal(released.event->key_name, std::string("ф"));
+    check(pressed.event->text.empty());
+    check(released.event->text.empty());
 
     check(static_cast<bool>(repeated));
     check(repeated.event->type == flexUI::EventType::KeyDown);
     check(repeated.event->key == flexUI::KeyCode::A);
     check_true(repeated.event->repeat);
     check_equal(repeated.event->native_scancode, 30);
+    check_equal(repeated.event->key_name, std::string("ф"));
+    check(repeated.event->text.empty());
     check_equal(repeated.event->mods,
                 static_cast<int>(flexUI::KeyMod::Alt) | static_cast<int>(flexUI::KeyMod::Super) |
                 static_cast<int>(flexUI::KeyMod::CapsLock) | static_cast<int>(flexUI::KeyMod::NumLock));
 
     const auto unknown = normalizer.key(
-        {gcanvas::KEY_UNKNOWN, 123, gcanvas::ACTION_PRESS, mods, nullptr});
+        {gcanvas::KEY_UNKNOWN, 123, gcanvas::ACTION_PRESS, mods, {}});
     check(static_cast<bool>(unknown));
     check(unknown.event->key == flexUI::KeyCode::Unknown);
     check_equal(unknown.event->native_scancode, 123);
     check_false(unknown.event->repeat);
+    check(unknown.event->key_name.empty());
+    const auto malformed = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "\xc0\xaf"});
+    check_false(static_cast<bool>(malformed));
+    check(malformed.error.code == flexUI::GCanvasInputErrorCode::InvalidText);
+    const auto nul_name = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, std::string("a\0b", 3)});
+    check_false(static_cast<bool>(nul_name));
+    check(nul_name.error.code == flexUI::GCanvasInputErrorCode::InvalidText);
 
     const auto invalid_mods = normalizer.key({gcanvas::KEY_A, 0, gcanvas::ACTION_PRESS,
                                               static_cast<gcanvas::keyboard_mod>(0x4000), "a"});

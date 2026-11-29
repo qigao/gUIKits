@@ -21,6 +21,14 @@ GCanvasInputResult input_error(GCanvasInputErrorCode code, const char *message) 
   return {std::nullopt, {code, message}};
 }
 
+void validate_native_utf8(const std::string& text) {
+  std::size_t cursor = 0;
+  while (cursor < text.size()) {
+    if (utf8_next_scalar(text, cursor).value == 0)
+      throw std::invalid_argument("native input contains NUL");
+  }
+}
+
 std::optional<float> checked_float(double value) {
   constexpr double maximum = static_cast<double>(std::numeric_limits<float>::max());
   if (!std::isfinite(value) || value < -maximum || value > maximum) {
@@ -247,13 +255,22 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
     return input_error(GCanvasInputErrorCode::InvalidModifiers,
                        "gCanvas key modifiers contain unknown bits");
   }
+  if (native.key_name.size() > gcanvas::maximum_text_input_bytes) {
+    return input_error(GCanvasInputErrorCode::TextCapacityExceeded,
+                       "native key name exceeds the byte limit");
+  }
+  try {
+    validate_native_utf8(native.key_name);
+  } catch (const std::invalid_argument &error) {
+    return input_error(GCanvasInputErrorCode::InvalidText, error.what());
+  }
   if (native.action == gcanvas::ACTION_RELEASE) {
-    return {Event::key_up(map_key(native.key), *modifiers, native.scancode), {}};
+    return {Event::key_up(map_key(native.key), *modifiers, native.scancode, native.key_name), {}};
   }
   if (native.action == gcanvas::ACTION_PRESS || native.action == gcanvas::ACTION_REPEAT) {
     return {Event::key_down(map_key(native.key), *modifiers,
                             native.action == gcanvas::ACTION_REPEAT,
-                            native.scancode), {}};
+                            native.scancode, native.key_name), {}};
   }
   return input_error(GCanvasInputErrorCode::UnsupportedAction,
                      "gCanvas key action must be press, repeat or release");
@@ -298,13 +315,7 @@ GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event 
   }
   std::string owned(native.text);
   try {
-    std::size_t cursor = 0;
-    while (cursor < owned.size()) {
-      if (utf8_next_scalar(owned, cursor).value == 0) {
-        return input_error(GCanvasInputErrorCode::InvalidText,
-                           "native text input contains NUL");
-      }
-    }
+    validate_native_utf8(owned);
   } catch (const std::invalid_argument &error) {
     return input_error(GCanvasInputErrorCode::InvalidText, error.what());
   }

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -218,7 +219,9 @@ namespace gcanvas
         int scancode;
         input_action action;
         keyboard_mod mods;
-        const char* key_name;
+        // Owned UTF-8 layout key name; empty when no printable name exists.
+        // This is key identity, never committed text or a shifted character.
+        std::string key_name{};
     };
 
     inline constexpr std::size_t maximum_text_input_bytes = 1024U * 1024U;
