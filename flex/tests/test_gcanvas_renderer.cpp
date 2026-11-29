@@ -295,8 +295,7 @@ private:
   void register_image(gcanvas::Image*) override {}
   void register_font(gcanvas::Font*) override {}
   void update_image(gcanvas::Image*) override { ++updated_images; }
-  void draw_tessellated_path(const gcanvas::Path&, const gcanvas::Paint&, float,
-                             const gcanvas::Transform&) override {
+  void submit_path_geometry(const gcanvas::detail::PathGeometry&) override {
     ++paths;
   }
   void draw_tessellated_path_blur(

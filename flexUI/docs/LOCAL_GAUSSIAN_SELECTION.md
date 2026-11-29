@@ -316,3 +316,47 @@ test at 1/1.25/2 DPI, nonzero offsets, and an empty clip on both native
 backends in the existing GPU executable. No new CI, test executable,
 pixel tolerance change or budget increase. The new HEAD must pass all
 existing native gates before mixed UI qualification is claimed.
+
+
+## P4i.4d.1 — authoritative prepared path geometry
+
+The next increment moves the existing ordinary path tessellation into a
+single Context preparation step, used by both direct fill/stroke and
+explicit prepared-path replay. The backend receives the actual immutable
+PathGeometry and performs the same stencil and paint submission as
+before. No extra parser, parallel shape implementation, shader, texture
+cache or compatibility override. The Vulkan recording quad budget remains
+checked before tessellation and at actual enqueue (other commands may
+consume capacity between preparation and replay).
+
+The tessellator already computes min/max while emitting mask quads.
+Publish those real mesh bounds, not control-point or nominal stroke
+bounds. The physical proof normalizes through the same root NDC mapping
+and outward-rounds with a two-pixel guard. The stencil restricts paint
+coverage to that mesh even when the gradient paint quad is larger.
+Existing stroke geometry uses round segments/joins/caps; this does not
+claim arbitrary cap/join/miter/dash support. Curves, arcs, fill rules,
+gradient UVs and stencil semantics are the existing implementation.
+
+Context::PreparedPath pins the actual CPU geometry and solid/gradient
+paint, owner and root metrics. Context::submit_prepared_path submits the
+same geometry without parsing/tessellating again or realizing resources
+at preparation time. A changed owner or physical projection is rejected.
+Prepared paths are synchronous owner-lifetime snapshots; aggregate CPU
+prepared-geometry admission must be addressed before admitting arbitrary
+numbers of such commands in an automatic plan. Image-pattern snapshots,
+sampled shadows/blur and automatic path admission are not part of this
+increment. Direct ordinary paths keep their existing resource behavior.
+Existing recording test adapters migrate to the one mesh-submission
+hook.
+
+The existing GPU suite checks real cubic/quadratic contours with a hole,
+gradient and round stroke under affine transform at 1/1.25/2 DPI:
+all visible unfiltered pixels within the mesh proof; then compare
+ordinary full Gaussian capture with actual prepared local replay at
+unchanged tolerance 2, positive fill/stroke signals and measured retained
+local pixels. Changed metrics reject prepared submission. This is native
+explicit preparation/replay, not yet automatic FlexUI path selection.
+Based on #461's scissor correction HEAD; both the corrected mixed-frame
+gate and this new exact-head gate must pass. No local native execution,
+new workflow/executable, budget increase or merge.

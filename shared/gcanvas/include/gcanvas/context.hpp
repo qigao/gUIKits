@@ -20,6 +20,7 @@
 
 namespace gcanvas
 {
+    namespace detail { struct PathGeometry; }
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
     class ShaderAsset;
     class Shader;
@@ -141,6 +142,34 @@ namespace gcanvas
                        const Transform& transform = {});
         void stroke_path(const Path& path, const Paint& paint, float line_width,
                          const Transform& transform = {});
+
+        // One immutable CPU geometry snapshot for immediate proof/replay.
+        // The Context must outlive its prepared paths. No GPU resource is
+        // created until submit; geometry and paint are not recomputed then.
+        class PreparedPath
+        {
+        public:
+            PreparedPath(const PreparedPath&) = default;
+            PreparedPath(PreparedPath&&) noexcept = default;
+            PreparedPath& operator=(const PreparedPath&) = default;
+            PreparedPath& operator=(PreparedPath&&) noexcept = default;
+            LayerPixelRect bounds() const noexcept { return bounds_; }
+
+        private:
+            friend class Context;
+            PreparedPath() = default;
+            const Context* owner_ = nullptr;
+            CanvasMetrics metrics_{};
+            int surface_width_ = 0, surface_height_ = 0;
+            LayerPixelRect bounds_{};
+            std::shared_ptr<const detail::PathGeometry> geometry_;
+        };
+
+        // Zero line width selects fill; positive width selects the existing
+        // round stroke mesh. Solid and gradient paints are immutable.
+        PreparedPath prepare_path(const Path& path, const Paint& paint,
+                                  float line_width, const Transform& transform = {}) const;
+        void submit_prepared_path(const PreparedPath& prepared);
 
         /**
          * Draws a bounded sampled Gaussian blur of a filled or stroked path.
@@ -551,8 +580,12 @@ namespace gcanvas
         virtual void register_image(Image* image) = 0;
         virtual void register_font(Font* font) = 0;
         virtual void update_image(Image* image) = 0;
-        virtual void draw_tessellated_path(const Path& path, const Paint& paint,
-                                           float line_width, const Transform& transform) = 0;
+        detail::PathGeometry prepare_path_geometry(const Path& path, const Paint& paint,
+                                                   float line_width, const Transform& transform) const;
+        void draw_tessellated_path(const Path& path, const Paint& paint,
+                                   float line_width, const Transform& transform);
+        virtual std::size_t available_path_mesh_quads() const;
+        virtual void submit_path_geometry(const detail::PathGeometry& geometry) = 0;
         virtual void draw_tessellated_path_blur(
             const Path& path, const Paint& paint, float line_width,
             const ShadowKernel& kernel, float source_alpha,

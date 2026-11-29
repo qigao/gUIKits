@@ -135,7 +135,7 @@ private:
     void register_image(Image*) override { unsupported(); }
     void register_font(Font*) override { unsupported(); }
     void update_image(Image*) override { unsupported(); }
-    void draw_tessellated_path(const Path&, const Paint&, float, const Transform&) override { unsupported(); }
+    void submit_path_geometry(const detail::PathGeometry&) override { unsupported(); }
     void draw_tessellated_path_blur(const Path&, const Paint&, float, const ShadowKernel&,
                                     float, const Transform&) override { unsupported(); }
     void draw_text_alpha_mask(float, float, std::u32string, float, const Transform&) override { unsupported(); }
