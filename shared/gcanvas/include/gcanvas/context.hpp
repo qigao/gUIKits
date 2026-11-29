@@ -420,6 +420,12 @@ namespace gcanvas
         // is restricted to the required capture. The parent clip applies only
         // to composition. No empty output, other layer in this frame, or
         // custom image Material is admitted by the initial local profile.
+        // Read-only policy selection before beginning a frame. False means
+        // no nonempty, lower-work local plan; an admitted local plan with
+        // insufficient budget or invalid parameters throws, never retries full.
+        virtual bool select_local_effect_layer(float opacity, const LayerEffectStage* stages,
+                                               std::size_t count, LayerPixelRect source,
+                                               LayerPixelRect requested_output) const;
         virtual void begin_local_effect_layer(float opacity, const LayerEffectStage* stages,
                                               std::size_t count, LayerPixelRect source,
                                               LayerPixelRect requested_output);

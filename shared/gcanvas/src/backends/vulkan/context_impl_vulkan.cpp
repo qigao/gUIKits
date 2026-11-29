@@ -994,6 +994,30 @@ namespace gcanvas
         record_effect_layer(opacity, stages, count, nullptr, nullptr);
     }
 
+    bool ContextImplVulkan::select_local_effect_layer(float opacity, const LayerEffectStage* stages,
+                                                   std::size_t count, LayerPixelRect source,
+                                                   LayerPixelRect requested_output) const
+    {
+        shader_runtime_->require_owner_thread();
+        if (!layer_limits().local_effect_layers)
+            return false;
+        if (local_layer_region_ || layer_count_ != 0U)
+            throw std::logic_error("Local effect selection requires the only layer in its frame");
+        const auto target = shader::Target::Vulkan;
+        std::array<const ShaderAsset*, 2> pinned{};
+        for (std::size_t i = 0; i < pinned.size(); ++i)
+            if (layer_filter_programs_[i].asset)
+                pinned[i] = &*layer_filter_programs_[i].asset;
+        const auto admitted = detail::admit_layer_effect(stages, count, target, pinned);
+        detail::LayerRegionPlan local{};
+        if (!detail::plan_layer_regions(admitted.plan, _width, _height, source, requested_output, local))
+            throw std::invalid_argument("Invalid or overflowing local layer region");
+        if (!detail::local_region_reduces_work(local, admitted.cost))
+            return false;
+        validate_layer_begin(opacity, true, admitted.cost.work_units + admitted.plan.pass_count, &local);
+        return true;
+    }
+
     void ContextImplVulkan::begin_local_effect_layer(float opacity, const LayerEffectStage* stages,
                                                      std::size_t count, LayerPixelRect source,
                                                      LayerPixelRect requested_output)
@@ -1038,9 +1062,9 @@ namespace gcanvas
                 layer_filter_programs_[i].asset.emplace(*admitted.assets[i]);
     }
 
-    void ContextImplVulkan::begin_layer_impl(float opacity, bool filter,
-                                             std::size_t added_work, std::size_t filter_index,
-                                             const detail::LayerRegionPlan* local)
+    void ContextImplVulkan::validate_layer_begin(float opacity, bool filter,
+                                               std::size_t added_work,
+                                               const detail::LayerRegionPlan* local) const
     {
         shader_runtime_->require_owner_thread();
         if (external_target_ && target_alpha_ != TargetAlphaMode::PremultipliedSourceOver)
@@ -1095,6 +1119,13 @@ namespace gcanvas
             layer_count_ >= uniform_rect_capacity || budget == detail::LayerFrameBudget::Work)
             throw std::length_error("Vulkan layer frame work/count budget exceeded");
 
+    }
+
+    void ContextImplVulkan::begin_layer_impl(float opacity, bool filter,
+                                             std::size_t added_work, std::size_t filter_index,
+                                             const detail::LayerRegionPlan* local)
+    {
+        validate_layer_begin(opacity, filter, added_work, local);
         // Reserve both command records before publishing either. A layer
         // owns its clip and records a split independent of mask geometry.
         draw_sequence_chain.reserve(draw_sequence_chain.size() + 1U);

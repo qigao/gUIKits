@@ -1382,6 +1382,31 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         record_effect_layer(opacity, stages, count, nullptr, nullptr);
     }
 
+    bool ContextImplGl::select_local_effect_layer(float opacity, const LayerEffectStage* stages,
+                                                   std::size_t count, LayerPixelRect source,
+                                                   LayerPixelRect requested_output) const
+    {
+        shader_resources->require_owner_thread();
+        if (!layer_limits().local_effect_layers)
+            return false;
+        if (local_layer_region_ || layer_count_ != 0U)
+            throw std::logic_error("Local effect selection requires the only layer in its frame");
+        const auto target = _backend == Backend::OpenGLES
+            ? shader::Target::OpenGLES300 : shader::Target::OpenGL410;
+        std::array<const ShaderAsset*, 2> pinned{};
+        for (std::size_t i = 0; i < pinned.size(); ++i)
+            if (layer_filter_programs_[i].asset)
+                pinned[i] = &*layer_filter_programs_[i].asset;
+        const auto admitted = detail::admit_layer_effect(stages, count, target, pinned);
+        detail::LayerRegionPlan local{};
+        if (!detail::plan_layer_regions(admitted.plan, _width, _height, source, requested_output, local))
+            throw std::invalid_argument("Invalid or overflowing local layer region");
+        if (!detail::local_region_reduces_work(local, admitted.cost))
+            return false;
+        validate_layer_begin(opacity, true, admitted.cost.work_units + admitted.plan.pass_count, &local);
+        return true;
+    }
+
     void ContextImplGl::begin_local_effect_layer(float opacity, const LayerEffectStage* stages,
                                                  std::size_t count, LayerPixelRect source,
                                                  LayerPixelRect requested_output)
@@ -1445,8 +1470,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     }
 #endif
 
-    void ContextImplGl::begin_layer_impl(float opacity, bool filter, std::size_t added_work,
-                                        std::size_t filter_index, const detail::LayerRegionPlan* local)
+    void ContextImplGl::validate_layer_begin(float opacity, bool filter,
+                                               std::size_t added_work,
+                                               const detail::LayerRegionPlan* local) const
     {
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         shader_resources->require_owner_thread();
@@ -1484,6 +1510,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::length_error("Layer frame work budget exceeded");
 
+    }
+
+    void ContextImplGl::begin_layer_impl(float opacity, bool filter, std::size_t added_work,
+                                        std::size_t filter_index, const detail::LayerRegionPlan* local)
+    {
+        validate_layer_begin(opacity, filter, added_work, local);
         draw_call_indices.push_back({static_cast<int>(storage.size()), -1,
                                      LAYER_BEGIN, -1, opacity, filter, filter_index});
         if (local) local_layer_region_ = *local;
