@@ -1041,7 +1041,11 @@ void InputWidget::render_selection(RenderCommandList& commands,
 
 void InputWidget::render_composition(RenderCommandList& commands, const Element& elem) {
   auto* style = elem.computed_style;
-  if (!style || composition_text_.empty()) return;
+  if (!style) return;
+  if (composition_text_.empty()) {
+    if (composition_caret_) render_cursor(commands, elem);
+    return;
+  }
 
   const auto palette = input_palette(variant_);
   const auto metrics = resolve_editable_text_metrics(

@@ -1496,7 +1496,11 @@ bool TextAreaWidget::handle_composition_end(const Event& event, Element& elem) {
 
 void TextAreaWidget::render_composition(RenderCommandList& commands, const Element& elem) {
   auto* style = elem.computed_style;
-  if (!style || composition_text_.empty()) return;
+  if (!style) return;
+  if (composition_text_.empty()) {
+    if (composition_caret_) render_cursor(commands, elem);
+    return;
+  }
 
   const auto metrics = resolve_editable_text_metrics(
       style, style->font_size, Symbol("--textarea-text"), style->text_color,

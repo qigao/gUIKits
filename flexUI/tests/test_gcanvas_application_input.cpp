@@ -8,6 +8,7 @@
 #include <tinytest.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -250,6 +251,18 @@ spec("gCanvas application router gates text and owner-thread state") {
     input->get_caret_rect(*editor, caret_x, caret_y, caret_w, caret_h);
     check_within(target.caret_x, editor->absolute_x() + caret_x, 0.001);
     check_within(target.caret_y, editor->absolute_y() + caret_y + caret_h, 0.001);
+    const auto paints_caret = [](flexUI::Element &element, float x, float y,
+                                 float w, float h) {
+      flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+      element.widget->emit_render_commands(element, commands);
+      return std::any_of(commands.commands().begin(), commands.commands().end(),
+                         [&](const flexUI::RenderCommand &command) {
+        const auto *draw = std::get_if<flexUI::DrawRectCommand>(&command);
+        return draw && std::abs(draw->x - x) < 0.001f &&
+               std::abs(draw->y - y) < 0.001f && std::abs(draw->width - w) < 0.001f &&
+               std::abs(draw->height - h) < 0.001f;
+      });
+    };
     const auto paints = [](flexUI::Element &element, const std::string &text) {
       flexUI::RenderCommandList commands(flex::RendererCapabilities{});
       element.widget->emit_render_commands(element, commands);
@@ -263,6 +276,9 @@ spec("gCanvas application router gates text and owner-thread state") {
     const auto moved = router.composition_target();
     check(moved.caret_x > target.caret_x);
     check_within(moved.caret_y, target.caret_y, 0.001);
+    input->get_caret_rect(*editor, caret_x, caret_y, caret_w, caret_h);
+    check(paints_caret(*editor, caret_x, caret_y, caret_w, caret_h));
+    check_within(moved.caret_x, editor->absolute_x() + caret_x, 0.001);
     check(router.text({Kind::CompositionUpdate, 1, "zhong", 0}).processed);
     check_within(router.composition_target().caret_x, target.caret_x, 0.001);
     check_equal(input->text(), std::string{});
@@ -301,7 +317,11 @@ spec("gCanvas application router gates text and owner-thread state") {
     check(router.text({Kind::CompositionStart, 4, {}}).processed);
     const auto textarea_origin = router.composition_target();
     check(router.text({Kind::CompositionUpdate, 4, "wen", 2}).processed);
-    check(router.composition_target().caret_x > textarea_origin.caret_x);
+    const auto textarea_moved = router.composition_target();
+    check(textarea_moved.caret_x > textarea_origin.caret_x);
+    textarea->get_caret_rect(*document, caret_x, caret_y, caret_w, caret_h);
+    check(paints_caret(*document, caret_x, caret_y, caret_w, caret_h));
+    check_within(textarea_moved.caret_x, document->absolute_x() + caret_x, 0.001);
     check(router.text({Kind::CompositionUpdate, 4, "wen", 0}).processed);
     check_within(router.composition_target().caret_x, textarea_origin.caret_x, 0.001);
     check(paints(*document, "wen"));

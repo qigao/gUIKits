@@ -70,6 +70,7 @@ adapter 必须在此之前将需要的字符串、mutation 与 command 数据复
 键盘事件 record 直接传递已有 `key`、`modifiers`、`native_scancode`（合成事件为 -1）与
 `repeat`（布尔值；首次按下和释放为 false）。小键盘与左右修饰键保持独立身份，
 CapsLock/NumLock 保留在 modifier 位中。按键不合成 TextInput；IME 构字、提交文本仍为独立事件。
+构字更新的 `composition_caret` 为构字 UTF-8 文本中的字节偏移；-1 表示原生输入没有提供位置。
 不新增旧名称别名或另一套脚本输入接口。真实 XML 应用的 press/repeat/release 回归分别由
 Toad Interpreter/JIT 执行，纳入现有 Runtime conformance 的 Linux XML 作业。
 

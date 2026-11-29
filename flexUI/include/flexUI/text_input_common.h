@@ -7,6 +7,8 @@
 #include <flexUI/element.h>
 #include <flexUI/event.h>
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>

@@ -75,6 +75,7 @@ namespace
         gcanvas::text_input_kind kind;
         std::uint64_t id;
         std::string text;
+        std::optional<std::size_t> caret;
     };
 }
 
@@ -87,7 +88,8 @@ int main()
     gcanvas::detail::NativeCallbackErrorState errors;
     std::vector<Record> records;
     auto subscription = listeners->subscribe_text([&](gcanvas::text_input_event event) {
-        records.push_back({event.kind, event.composition_id, std::string(event.text)});
+        records.push_back({event.kind, event.composition_id, std::string(event.text),
+                           event.composition_caret});
     });
     {
         gcanvas::detail::Win32Ime ime(window.get(), *listeners, errors);
@@ -128,7 +130,8 @@ int main()
         send(WM_IME_ENDCOMPOSITION);
         if (second <= first || records.size() != 7 ||
             records[5].kind != Kind::CompositionUpdate || records[5].id != second ||
-            !records[5].text.empty() || records[6].kind != Kind::CompositionEnd)
+            !records[5].text.empty() || records[5].caret.has_value() ||
+            records[6].kind != Kind::CompositionEnd || records[6].caret.has_value())
             return 4;
 
         send(WM_IME_CHAR, 0x6587);
