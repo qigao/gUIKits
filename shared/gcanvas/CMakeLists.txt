@@ -44,6 +44,7 @@ unset(_GCANVAS_BUILD_ANDROID_EGL_DEFAULT)
 unset(_GCANVAS_BUILD_VULKAN_DEFAULT)
 unset(_GCANVAS_BUILD_SVG_DEFAULT)
 unset(_GCANVAS_BUILD_WINDOW_DEFAULT)
+option(GCANVAS_BUILD_FONT_DISCOVERY "Build the desktop native installed-font service" OFF)
 option(GCANVAS_BUILD_TESTS "Build gCanvas contract tests" ${GCANVAS_STANDALONE})
 option(GCANVAS_BUILD_GPU_TESTS "Run real-window GPU pixel tests" ${GCANVAS_STANDALONE})
 set(_GCANVAS_BUILD_EXAMPLES_DEFAULT OFF)
@@ -88,6 +89,10 @@ endif()
 find_package(ZLIB MODULE REQUIRED)
 find_package(Freetype REQUIRED)
 find_path(STB_INCLUDE_DIRS "stb_image.h" REQUIRED)
+
+if(GCANVAS_BUILD_FONT_DISCOVERY)
+  add_subdirectory(font_discovery)
+endif()
 
 add_library(gcanvas_core STATIC
   src/color.cpp
@@ -491,6 +496,9 @@ if(GCANVAS_BUILD_EXAMPLES)
 endif()
 
 set(_gcanvas_install_targets gcanvas_core gcanvas)
+if(GCANVAS_BUILD_FONT_DISCOVERY)
+  list(APPEND _gcanvas_install_targets gcanvas_font_discovery)
+endif()
 if(GCANVAS_BUILD_SHADER_RUNTIME)
   list(APPEND _gcanvas_install_targets gcanvas_shader_runtime gcanvas_shader_model)
 endif()
@@ -519,6 +527,7 @@ install(TARGETS ${_gcanvas_install_targets}
   LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
   RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+  PATTERN "font_discovery.h" EXCLUDE
   PATTERN "shader_model.hpp" EXCLUDE
   PATTERN "shader.hpp" EXCLUDE
   PATTERN "shader_assets.hpp" EXCLUDE
@@ -527,6 +536,10 @@ if(GCANVAS_BUILD_SHADER_RUNTIME)
   install(FILES include/gcanvas/shader.hpp include/gcanvas/shader_assets.hpp
     DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/gcanvas)
   install(DIRECTORY include/gcanvas/generated DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/gcanvas)
+endif()
+if(GCANVAS_BUILD_FONT_DISCOVERY)
+  install(FILES include/gcanvas/font_discovery.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/gcanvas)
+  install(FILES font_discovery/LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/gCanvas/FontDiscovery)
 endif()
 install(EXPORT gCanvasTargets
   FILE gCanvasTargets.cmake
@@ -551,6 +564,10 @@ if(GCANVAS_BUILD_SHADER_MODEL)
   endif()
 endif()
 
+set(GCANVAS_CONFIG_FIND_FONTCONFIG "")
+if(GCANVAS_BUILD_FONT_DISCOVERY AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+  set(GCANVAS_CONFIG_FIND_FONTCONFIG "find_dependency(Fontconfig)")
+endif()
 set(GCANVAS_CONFIG_FIND_GLFW "")
 if(GCANVAS_BUILD_WINDOW)
   set(GCANVAS_CONFIG_FIND_GLFW "find_dependency(glfw3 CONFIG)")

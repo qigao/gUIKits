@@ -3,6 +3,7 @@
 include(CMakeFindDependencyMacro)
 find_dependency(ZLIB)
 find_dependency(Freetype)
+@GCANVAS_CONFIG_FIND_FONTCONFIG@
 @GCANVAS_CONFIG_FIND_PLUTOSVG@
 @GCANVAS_CONFIG_FIND_GLFW@
 @GCANVAS_CONFIG_FIND_GLAD@

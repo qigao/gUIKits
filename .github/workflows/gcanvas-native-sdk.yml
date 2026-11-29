@@ -72,7 +72,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             ninja-build libgl1-mesa-dev libx11-dev libxrandr-dev \
-            libxinerama-dev libxcursor-dev libxi-dev xvfb xauth
+            libxinerama-dev libxcursor-dev libxi-dev xvfb xauth libfontconfig1-dev fonts-dejavu-core
 
       - name: Restore canonical curl-only vcpkg toolchain
         id: vcpkg
@@ -117,6 +117,7 @@ jobs:
             '-DGCANVAS_BUILD_SHADER_MODEL=OFF', '-DGCANVAS_BUILD_SHADER_RUNTIME=OFF',
             '-DGCANVAS_BUILD_SHADER_COMPILER=OFF', '-DGCANVAS_BUILD_SHADER_TESTS=OFF',
             '-DGCANVAS_BUILD_TESTS=ON', '-DGCANVAS_BUILD_EXAMPLES=OFF',
+            '-DGCANVAS_BUILD_FONT_DISCOVERY=ON',
             "-DGCANVAS_BUILD_GPU_TESTS=$env:SDK_GPU_TESTS"
           )
           cmake @configure 2>&1 | Tee-Object build/gcanvas-sdk-evidence/configure.log
@@ -181,3 +182,21 @@ jobs:
             build/gcanvas-sdk/CMakeCache.txt
             build/gcanvas-sdk/vcpkg-manifest-install.log
           if-no-files-found: warn
+
+  macos-font-discovery:
+    name: gCanvas native FontDiscovery / macOS
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Build native font service with system Clang
+        run: |
+          set -euo pipefail
+          brew install freetype ninja
+          cmake -S shared/gcanvas/font_discovery -B build/font-discovery -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$(brew --prefix freetype)"
+          cmake --build build/font-discovery --parallel 2
+          ctest --test-dir build/font-discovery --output-on-failure --no-tests=error
