@@ -662,6 +662,52 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.images.size(),std::size_t{2});
   }
 
+  it("admits rounded image and frozen text in one captured source union") {
+    RecordingRenderer backend;
+    backend.layer_capable = backend.variable_gaussian_capable = backend.local_capable = true;
+    backend.tint_capable = true;
+    backend.prove_text = true;
+    Renderer renderer(&backend);
+    const auto make = [&](bool unsupported) {
+      RenderCommandList list(renderer.capabilities());
+      list.begin_frame({100,80,1});
+      list.draw_image("root.ppm",0,0,100,80);
+      list.begin_layer(.75f,false,2.0f);
+      list.set_transform(flex::make_translation(10,20));
+      list.draw_rect(2,3,8,6,2,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
+      list.save();
+      list.translate(-3,4);
+      list.draw_image("child.ppm",1,2,16,9);
+      list.draw_text("glyph",18,4,"ui",12,false,Color{1,1,1,1});
+      list.restore();
+      if (unsupported)
+        list.draw_image_tinted("tint.ppm",2,3,8,6,Color{1,0,0,1});
+      list.end_layer();
+      list.end_frame();
+      return list;
+    };
+    const auto commands = make(false);
+    commands.replay(renderer);
+    check_equal(backend.local_sources.size(),std::size_t{1});
+    const auto bounds=backend.local_sources.back();
+    check_equal(bounds.left,8.0f);
+    check_equal(bounds.top,23.0f);
+    check_equal(bounds.right,37.0f);
+    check_equal(bounds.bottom,36.0f);
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.text_proofs,1);
+    check_equal(backend.prepared_text_draws,1);
+    check_equal(backend.images.size(),std::size_t{2});
+    check_equal(backend.texts.size(),std::size_t{1});
+    check_equal(backend.texts.back().x,25.0f);
+    check_equal(backend.texts.back().y,28.0f);
+    make(true).replay(renderer);
+    check_equal(backend.local_sources.size(),std::size_t{1});
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.text_proofs,2);
+    check_equal(backend.prepared_text_draws,1);
+  }
+
   it("preflights and snapshots variable group blur") {
     RecordingRenderer backend;
     backend.layer_capable = backend.gaussian_capable = backend.variable_gaussian_capable = true;
