@@ -26,7 +26,6 @@ namespace gcanvas
         VkSampler _sampler{};
         int _sampler_index = -1;
         uint32_t _mipLevels = 1;
-        ImageConfig _imageConfig = {};
 
         VmaAllocation _stagingAllocation = nullptr;
         VkBuffer _stagingBuffer = {};
