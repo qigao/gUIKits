@@ -151,7 +151,7 @@ spec("gCanvas application router dispatches validated native input") {
     flexUI::GCanvasApplicationInputRouter router(*built.application);
     const auto send_key = [&](gcanvas::keyboard_key key, gcanvas::input_action action) {
       return router.key({key, 30, action,
-                         static_cast<gcanvas::keyboard_mod>(0), nullptr});
+                         static_cast<gcanvas::keyboard_mod>(0), {}});
     };
 
     box.set_focus(toggle);

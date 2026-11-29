@@ -187,8 +187,17 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
     )xml")
       .script(R"toad(
         state=0;
+        saw_layout=false;
         func on_key(event) {
+          if(event.key==65){
+            if(state!=0 || saw_layout){throw "unexpected layout key";};
+            if(event.key_name!="ф"){throw "native layout key name";};
+            if(event.text!=""){throw "layout name synthesized text";};
+            saw_layout=true;return null;
+          };
+          if(!saw_layout){throw "layout key not delivered";};
           if(event.key!=335){throw "keypad identity";};
+          if(event.key_name!=""){throw "nonprintable key name";};
           if(event.native_scancode!=96){throw "native scan code";};
           if(event.modifiers!=48){throw "lock modifiers";};
           if(event.text!=""){throw "key synthesized text";};
@@ -267,6 +276,8 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   box.set_focus(key);
   const int mods = static_cast<int>(flexUI::KeyMod::CapsLock) |
                    static_cast<int>(flexUI::KeyMod::NumLock);
+  auto layout = flexUI::Event::key_down(flexUI::KeyCode::A, mods, false, 30, "ф");
+  check(application.dispatch_event(layout));
   auto press = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, false, 96);
   auto repeat = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, true, 96);
   auto release = flexUI::Event::key_up(flexUI::KeyCode::KeypadEnter, mods, 96);

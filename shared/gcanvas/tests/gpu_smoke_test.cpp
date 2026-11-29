@@ -828,6 +828,34 @@ int main(int argc, char** argv)
             cursor_owner._default_cursors.at(gcanvas::IBEAM_CURSOR) != text_cursor)
             throw std::runtime_error("standard selection did not retire the custom cursor");
 
+#if defined(GCANVAS_TEST_OPENGL) || defined(GCANVAS_HAS_X11_CAPTURE)
+        // Exercise the production key callback with a real GLFW layout query.
+        // A second listener's native query must not invalidate the first event.
+        const int scan = glfwGetKeyScancode(GLFW_KEY_A);
+        const char* layout_name = glfwGetKeyName(GLFW_KEY_A, scan);
+        if (!layout_name) throw std::runtime_error("printable native layout key unavailable");
+        const std::string expected_name(layout_name);
+        std::optional<gcanvas::key_event> received_key;
+        int text_events = 0;
+        auto query_key = window->subscribe_key_listener([](gcanvas::key_event) {
+            (void)glfwGetKeyName(GLFW_KEY_B, glfwGetKeyScancode(GLFW_KEY_B));
+        });
+        auto observed_key = window->subscribe_key_listener([&](gcanvas::key_event event) {
+            received_key = std::move(event);
+        });
+        auto observed_text = window->subscribe_text_listener([&](gcanvas::text_input_event) {
+            ++text_events;
+        });
+        gcanvas::key_callback(cursor_owner._glfw_window, GLFW_KEY_A, scan, GLFW_PRESS, 0);
+        window->poll_events();
+        if (!received_key || received_key->key != gcanvas::KEY_A ||
+            received_key->scancode != scan || received_key->key_name != expected_name || text_events != 0)
+            throw std::runtime_error("native layout key identity or text separation failed");
+        query_key.reset();
+        observed_key.reset();
+        observed_text.reset();
+#endif
+
         // Frame submission is a single-use protocol. Repeated presentation and an empty frame
         // must remain no-ops instead of reusing an acquired image or consumed semaphore.
         canvas.present_frame();

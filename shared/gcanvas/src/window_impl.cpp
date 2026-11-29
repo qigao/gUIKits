@@ -1346,7 +1346,10 @@ namespace gcanvas
     void key_callback_impl(GLFWwindow* window, int key, int scancode, int action, int mods)
     {
         WindowImpl* winImpl = (WindowImpl*)glfwGetWindowUserPointer(window);
-        const char* key_code = glfwGetKeyName(key, scancode);
+        const char* native_name = glfwGetKeyName(key, scancode);
+        // GLFW owns the returned bytes and another query can invalidate them.
+        // Copy before publishing to any listener (which may itself query GLFW).
+        std::string key_name = native_name ? native_name : "";
 
 #ifdef DEBUG
         std::cout << "event: key "
@@ -1355,7 +1358,7 @@ namespace gcanvas
 #endif
 
         winImpl->_listeners->publish(key_event{(keyboard_key)key, scancode, (input_action)action,
-                                               (keyboard_mod)mods, key_code});
+                                               (keyboard_mod)mods, std::move(key_name)});
     }
 
     void char_callback_impl(GLFWwindow* window, unsigned int codepoint)
