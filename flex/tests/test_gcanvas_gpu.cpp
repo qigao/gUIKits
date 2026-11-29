@@ -470,6 +470,66 @@ void validate_local_gaussian_selection(gcanvas::Context& context, flex::Renderer
   }
   context.set_metrics(saved);
 }
+
+void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
+                                              flex::Renderer& renderer,
+                                              gcanvas::Backend backend) {
+  const std::string image = "flex-gcanvas-local-image.ppm";
+  {
+    std::ofstream out(image, std::ios::binary | std::ios::trunc);
+    out << "P6\n2 2\n255\n";
+    const unsigned char rgb[12] = {0,255,255,0,128,255,0,192,128,0,255,128};
+    out.write(reinterpret_cast<const char*>(rgb), sizeof(rgb));
+    if (!out) throw std::runtime_error("cannot write local image fixture");
+  }
+  const auto saved = context.metrics();
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw = static_cast<int>(kCanvasWidth/dpi);
+    const int lh = static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
+    const flex::LocalLayerSource source{20,15,44.25f,28.75f};
+    const auto plan = renderer.select_local_gaussian_layer(
+        static_cast<float>(lw),static_cast<float>(lh),1,0.75f,false,2.0f,source);
+    check_true(plan.has_value());
+    if (!plan) continue;
+    const auto draw = [&](bool local) {
+      renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),1);
+      renderer.clear({0,0,0,1});
+      if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,*plan);
+      else renderer.begin_gaussian_layer(.75f,2.0f);
+      renderer.draw_rect(20,15,12,10,3,flex::Paint::solid(flex::Color{1,0,0,1}),
+                         flex::Paint::none(),0);
+      renderer.save();
+      renderer.translate(3.5f,-2.25f);
+      renderer.set_global_alpha(.6f);
+      renderer.draw_image(image,24.75f,21.5f,16,9.5f);
+      renderer.restore();
+      renderer.end_layer();
+      renderer.end_frame();
+      auto pixels = context.read_pixels();
+      context.present_frame();
+      return pixels;
+    };
+    const auto full = draw(false);
+    const auto local = draw(true);
+    check_equal(full.size(),local.size());
+    if (full.size() == local.size()) {
+      std::size_t mismatches = 0;
+      for (std::size_t i=0;i<full.size();++i)
+        if (std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]))>2) ++mismatches;
+      check_equal(mismatches,std::size_t{0});
+    }
+    const auto visible = sample_pixel(full,backend,static_cast<int>(39*dpi),
+                                      static_cast<int>(23*dpi));
+    check_true(visible.g > 20 && visible.b > 20);
+    const auto limits = context.layer_limits();
+    check_true(limits.retained_local_pixels > 0U);
+    check_true(limits.retained_local_pixels <
+        2U * static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
+  }
+  context.set_metrics(saved);
+  std::filesystem::remove(image);
+}
 #endif
 
 void validate_backend(gcanvas::Backend backend) {
@@ -506,6 +566,7 @@ void validate_backend(gcanvas::Backend backend) {
   validate_gaussian_layers(context, *renderer, backend);
   validate_variable_gaussian_layers(context, *renderer, backend);
   validate_local_gaussian_selection(context, *renderer);
+  validate_mixed_local_gaussian_selection(context, *renderer, backend);
 #endif
 
   auto definition = flex::Definition::load(standard_scene_source());
