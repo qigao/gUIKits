@@ -137,7 +137,7 @@ def main():
         "Linux x64 Clang and macOS arm64 Apple Clang. "
         "Linux real GL pixels qualified; Windows/macOS hosted tests qualify native libraries and fonts, not GPU pixel parity. "
         "No ShaderRuntime, Vulkan, GLES, AndroidEGL, FlexUI or third-party binaries in these SDK archives. "
-        "FreeType 2.13.3#3 with shared allocation rollback patches; the manifest records its actual ABI. "
+        "FreeType 2.13.3#0; the manifest records its actual ABI. "
         "Select one compatible downstream dependency graph. Exact source, dependency and SHA256 records "
         "are in the attached manifest.\n", encoding="utf-8")
 

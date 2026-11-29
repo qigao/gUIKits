@@ -2,9 +2,12 @@
 
 One producer builds and exports the actual static targets `gCanvas::Core`,
 `gCanvas::OpenGL`, `gCanvas::Window`, and `gCanvas::FontDiscovery`. Its
-product-owned manifest selects FreeType **2.13.3#3** from the shared
-vcpkg-cache overlay, retaining the three allocation rollback patches. The SDK
-does not bundle a second FreeType or other third-party library.
+product-owned manifest selects FreeType **2.13.3#0** with the existing
+published vcpkg-cache v0.1.9 infrastructure. The unshipped #3 cache
+candidate is not an SDK input. This selection does not include ClearTTY's
+three allocation rollback patches. The SDK does not bundle a second
+FreeType or other third-party library; ClearTTY must retain its qualified
+font dependency until a single compatible dependency graph is established.
 
 The native matrix is Windows x64 (LLVM-MinGW 20261020), Linux x64 (host Clang),
 and macOS ARM64 (Apple Clang). All three build the same four components and
@@ -18,8 +21,8 @@ SHA256SUMS, including the installed FreeType version, port-version and ABI.
 Downstream applications must choose a single compatible dependency graph.
 
 There is no older SDK producer, alternate FreeType version, compatibility
-package, installer/consumer fixture or synthetic CI lane. Old pre-2.13.3#3
-SDK candidates are retired, not publication inputs.
+package, installer/consumer fixture or synthetic CI lane. Only the selected
+manifest identity is accepted; other SDK candidates are not publication inputs.
 
 ## Publish
 
