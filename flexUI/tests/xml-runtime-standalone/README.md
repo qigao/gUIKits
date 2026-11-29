@@ -1,9 +1,12 @@
-# Headless XML runtime qualification
+# Native XML and desktop runtime qualification
 
 This profile builds the normal production `flexUI`, `flexUI_controller`, Flex
-Runtime/Compiler/Expression/Render/Animation and Markdown targets. gCanvas Core
-is configured to provide the real desktop target graph, but these selected tests
-do not build or execute it.
+Runtime/Compiler/Expression/Render/Animation and Markdown targets.
+The existing Linux Runtime CI additionally enables STUN_RUNTIME_DESKTOP:
+it builds the real gCanvas Core/Svg/OpenGL/Window and Flex renderer,
+then executes the existing desktop application lifecycle and renderer suites
+under system Mesa/Xvfb. There is one production graph, not a second gCanvas
+build for text measurement or an installed-consumer project.
 It executes the original XML admission, XML compiler, UI document, widget registry,
 content model and desktop application suites with ASan/UBSan. Whole-tree schema
 rejection, factory ordering, failed application publication and failed reload
@@ -77,8 +80,16 @@ headless and desktop screenshot workflows were retired; native Runtime
 Conformance remains the automated integration gate.
 All three tests retain a 120-second CTest timeout.
 
-This profile excludes window/GPU/Mesa and does not qualify an installed editor
-(#31). The native PluginHost, real dynamically loaded plugin fixtures and
+The optional local headless profile excludes the native window. CI enables
+STUN_RUNTIME_DESKTOP=ON with GLFW, GLAD (GL 4.3 + extensions), the exact
+qualified PlutoSVG/PlutoVG source dependencies, and the system X11/Mesa/Xvfb
+environment. Its actual WindowHost test uses hidden OpenGL windows, service
+completion, owner thread and shutdown behavior. Vulkan is only tested when
+its real backend is selected in the ordinary full build; it is not silently
+substituted. No screenshot workflow, generated consumer or separate compile
+probe is restored. Linux software rendering does not establish physical GPU
+or Windows IMM end-to-end parity. This profile does not qualify an installed
+editor (#31). The native PluginHost, real dynamically loaded plugin fixtures and
 completion lifecycle tests are included. With Toad disabled, existing
 ScriptModuleFactory fixtures cover the controller/application boundary without
 qualifying a published Toad runtime.

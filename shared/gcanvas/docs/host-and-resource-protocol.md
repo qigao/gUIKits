@@ -331,3 +331,15 @@ test configuration, not a compile-only probe.
 
 Native API references: https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immnotifyime
 and https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcandidatewindow .
+
+### Desktop host integration
+
+The existing Linux Runtime profile enables the real OpenGL WindowHost,
+gCanvas SVG and Flex renderer in its single XML graph. The existing
+test_gcanvas_window_host and test_gcanvas_renderer execute there, with
+system Mesa/Xvfb rather than a separate GPU/screenshot workflow. The old
+measurement-only build is removed from CI; its assertions remain. This
+exercises actual native host creation, frames, service requests/completions
+and teardown; it does not establish Windows native IME cancellation or
+physical GPU parity. Vulkan remains an explicitly selected backend in
+the full-build test configuration.

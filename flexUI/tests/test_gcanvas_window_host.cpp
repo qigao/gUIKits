@@ -247,9 +247,11 @@ spec("FlexUI gCanvas window host owns the GPU desktop lifecycle") {
     exercise_backend(gcanvas::Backend::OpenGL);
   }
 
+#if defined(FLEXUI_TEST_VULKAN)
   it("drives a hidden Vulkan application") {
     exercise_backend(gcanvas::Backend::Vulkan);
   }
+#endif
 
   it("keeps a DPI-scaled OpenGL viewport in logical coordinates") {
     auto built = flexUI::GCanvasWindowHost::create(

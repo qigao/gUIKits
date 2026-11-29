@@ -63,3 +63,9 @@ Former GUI screenshot/Tango demo/headless workflow helpers retained for
 manual real diagnostics are not active CI. They are not substitutes for
 actual GUI or native runtime evidence. Earlier policy and historical evidence
 are available in Git history, not current acceptance rules.
+
+The native XML runtime now shares its real gCanvas renderer and WindowHost
+build with the former independent measurement regression. Actual hidden
+OpenGL application lifecycle and renderer tests run in the existing Linux
+Runtime job using system Mesa/Xvfb. This replaces duplicate measurement
+compilation; no GUI screenshot workflow or compile-only test is added.

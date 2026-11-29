@@ -16,18 +16,23 @@ set(ENABLE_SANITIZER_UNDEFINED ON CACHE BOOL "Qualify production runtime")
 include("${STUN_ROOT}/cmake/Sanitizers.cmake")
 
 # The same production targets and complete source lists used by the application.
-# Optional test/example/window/GPU consumers stay disabled; native Toad
-# acceptance is opt-in so the sanitizer profile keeps its existing scope.
+# The desktop runtime profile enables the real OpenGL Window and renderer.
+# Other optional backends and unrelated module test graphs stay disabled.
 set(BUILD_TESTING OFF)
 set(CMAKE_SKIP_INSTALL_RULES ON)
 set(BUILD_SHARED_LIBS OFF)
 set(NANOGUI_BUILD_EXAMPLES OFF)
 set(FLEXUI_ENABLE_PLUGINS ON)
 option(FLEXUI_ENABLE_TOAD "Qualify the published Toad controller runtime" OFF)
-foreach(option IN ITEMS GCANVAS_BUILD_OPENGL GCANVAS_BUILD_GLES
-    GCANVAS_BUILD_ANDROID_EGL GCANVAS_BUILD_VULKAN GCANVAS_BUILD_SVG
-    GCANVAS_BUILD_WINDOW GCANVAS_BUILD_TESTS GCANVAS_BUILD_EXAMPLES
-    FLEX_BUILD_RENDER_ENGINE_GCANVAS FLEX_BUILD_RENDER_ENGINE_NANOVG
+option(STUN_RUNTIME_DESKTOP "Run actual OpenGL WindowHost and renderer regressions" OFF)
+foreach(option IN ITEMS GCANVAS_BUILD_OPENGL GCANVAS_BUILD_SVG GCANVAS_BUILD_WINDOW
+    FLEX_BUILD_RENDER_ENGINE_GCANVAS)
+  set(${option} ${STUN_RUNTIME_DESKTOP} CACHE BOOL "Desktop runtime selection" FORCE)
+endforeach()
+foreach(option IN ITEMS GCANVAS_BUILD_GLES
+    GCANVAS_BUILD_ANDROID_EGL GCANVAS_BUILD_VULKAN
+    GCANVAS_BUILD_TESTS GCANVAS_BUILD_EXAMPLES
+    FLEX_BUILD_RENDER_ENGINE_NANOVG
     FLEX_BUILD_BACKEND_OPENGL FLEX_BUILD_BACKEND_VULKAN FLEX_BUILD_BACKEND_D2D
     FLEX_BUILD_BINARY FLEX_BUILD_TOOLS)
   set(${option} OFF CACHE BOOL "Not part of headless XML qualification" FORCE)
@@ -96,6 +101,22 @@ target_include_directories(test_gcanvas_application_input PRIVATE "${STUN_ROOT}/
 add_test(NAME test_gcanvas_application_input COMMAND test_gcanvas_application_input)
 set_tests_properties(test_gcanvas_application_input PROPERTIES TIMEOUT 120)
 add_dependencies(stun_xml_runtime_qualification test_gcanvas_application_input)
+
+if(STUN_RUNTIME_DESKTOP)
+  add_executable(test_gcanvas_window_host
+    "${STUN_ROOT}/flexUI/tests/test_gcanvas_window_host.cpp")
+  target_link_libraries(test_gcanvas_window_host PRIVATE
+    FlexUI::GCanvasWindowHost Salts::TinyTest)
+  add_executable(test_gcanvas_renderer
+    "${STUN_ROOT}/flex/tests/test_gcanvas_renderer.cpp")
+  target_link_libraries(test_gcanvas_renderer PRIVATE
+    flex_render_engine_gcanvas Salts::TinyTest)
+  foreach(test IN ITEMS test_gcanvas_window_host test_gcanvas_renderer)
+    add_test(NAME ${test} COMMAND ${test})
+    set_tests_properties(${test} PROPERTIES TIMEOUT 120)
+    add_dependencies(stun_xml_runtime_qualification ${test})
+  endforeach()
+endif()
 
 # Execute the existing production binding suite in the same focused graph.
 # BUILD_TESTING was disabled when the full FlexUI module was added above.

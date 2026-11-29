@@ -331,6 +331,9 @@ if(FLEX_BUILD_GCANVAS_GPU_TESTS AND TARGET FlexUI::GCanvasWindowHost)
   add_executable(test_gcanvas_window_host test_gcanvas_window_host.cpp)
   target_link_libraries(
     test_gcanvas_window_host PRIVATE FlexUI::GCanvasWindowHost)
+  if(GCANVAS_BUILD_VULKAN)
+    target_compile_definitions(test_gcanvas_window_host PRIVATE FLEXUI_TEST_VULKAN=1)
+  endif()
   flexui_configure_tinytest(test_gcanvas_window_host)
   set_target_properties(
     test_gcanvas_window_host PROPERTIES FOLDER "flexUI/tests")

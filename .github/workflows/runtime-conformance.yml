@@ -26,7 +26,6 @@ jobs:
     outputs:
       golden: ${{ steps.gold_scope.outputs.affected }}
       animation: ${{ steps.animation_scope.outputs.affected }}
-      measurement: ${{ steps.measurement_scope.outputs.affected }}
       xml_runtime: ${{ steps.xml_scope.outputs.affected }}
       unicode: ${{ steps.unicode_scope.outputs.affected }}
       expression: ${{ steps.expression_scope.outputs.affected }}
@@ -62,17 +61,7 @@ jobs:
             'flexUI/tests/typed-animation-standalone/*' 'flexUI/CMakeLists.txt' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
-      - name: Detect headless text measurement changes
-        id: measurement_scope
-        shell: bash
-        run: |
-          bash .github/scripts/ci-affected.sh \
-            'shared/gcanvas/*' 'flex/render/engines/gcanvas/*' \
-            'flex/tests/test_gcanvas_renderer.cpp' 'flex/tests/gcanvas-standalone/*' \
-            'flex/include/flex/core/renderer.h' 'flexUI/include/flexUI/renderer.h' \
-            '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
-
-      - name: Detect headless XML and Streaming UI runtime changes
+      - name: Detect XML, renderer, window host and Streaming UI runtime changes
         id: xml_scope
         shell: bash
         run: |
@@ -129,7 +118,7 @@ jobs:
   golden:
     name: Linux / focused installed-SDK ASan/UBSan
     needs: [changes]
-    if: needs.changes.outputs.golden == 'true' || needs.changes.outputs.animation == 'true' || needs.changes.outputs.measurement == 'true' || needs.changes.outputs.xml_runtime == 'true' || needs.changes.outputs.unicode == 'true' || needs.changes.outputs.expression == 'true'
+    if: needs.changes.outputs.golden == 'true' || needs.changes.outputs.animation == 'true' || needs.changes.outputs.xml_runtime == 'true' || needs.changes.outputs.unicode == 'true' || needs.changes.outputs.expression == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
@@ -200,21 +189,39 @@ jobs:
           set -euo pipefail
           python3 .ci/vcpkg-infrastructure/scripts/setup-vcpkg-curl-cache.py .ci/vcpkg-infrastructure
 
-      - name: Restore stb and pugixml from canonical vcpkg cache
+      - name: Install actual native build prerequisites
         shell: bash
+        env:
+          XML_RUNTIME: ${{ needs.changes.outputs.xml_runtime }}
         run: |
           set -euo pipefail
+          sudo apt-get update -qq
+          packages=(ninja-build nlohmann-json3-dev libfreetype-dev)
+          if [[ "$XML_RUNTIME" == true ]]; then
+            packages+=(libgl1-mesa-dev libgl1-mesa-dri libx11-dev libxrandr-dev
+              libxinerama-dev libxcursor-dev libxi-dev xvfb xauth)
+          fi
+          sudo apt-get install -y --no-install-recommends "${packages[@]}"
+
+      - name: Restore actual native dependencies through canonical vcpkg
+        shell: bash
+        env:
+          XML_RUNTIME: ${{ needs.changes.outputs.xml_runtime }}
+        run: |
+          set -euo pipefail
+          packages=(stb pugixml)
+          if [[ "$XML_RUNTIME" == true ]]; then
+            packages+=(glfw3 'glad[gl-api-43,extensions]')
+          fi
           "$VCPKG_ROOT/vcpkg" install --classic \
             --overlay-ports="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports" \
-            --triplet x64-linux --host-triplet x64-linux stb pugixml
+            --triplet x64-linux --host-triplet x64-linux "${packages[@]}"
           echo "STUN_VCPKG_PREFIX=$VCPKG_ROOT/installed/x64-linux" >> "$GITHUB_ENV"
 
       - name: Install parser prerequisites and build re2c master
         shell: bash
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ninja-build nlohmann-json3-dev libfreetype-dev
           bash .github/scripts/build-re2c-master.sh
 
       - uses: actions/setup-node@v4
@@ -281,30 +288,28 @@ jobs:
             --verbose --output-on-failure --timeout 30
           git diff --exit-code
 
-      - name: Checkout PlutoVG development source
-        if: needs.changes.outputs.measurement == 'true'
+      - name: Checkout qualified PlutoVG source
+        if: needs.changes.outputs.xml_runtime == 'true'
         uses: actions/checkout@v4
         with:
           repository: sammycage/plutovg
-          ref: main
+          ref: 557a81886f082cd57532cab0a9880e8393ecf52c
           path: .ci/measurement-plutovg
           persist-credentials: false
-      - name: Checkout PlutoSVG development source
-        if: needs.changes.outputs.measurement == 'true'
+      - name: Checkout qualified PlutoSVG source
+        if: needs.changes.outputs.xml_runtime == 'true'
         uses: actions/checkout@v4
         with:
           repository: sammycage/plutosvg
-          ref: master
+          ref: fd8a080b3d0bccc41f1ae708d3785e7f08398a58
           path: .ci/measurement-plutosvg
           persist-credentials: false
-      - name: Build real SVG dependencies and headless renderer tests
-        if: needs.changes.outputs.measurement == 'true'
+      - name: Build shared SVG dependencies
+        if: needs.changes.outputs.xml_runtime == 'true'
         shell: bash
         run: |
           set -euo pipefail
           prefix="$RUNNER_TEMP/stun-measurement-deps"
-          git -C .ci/measurement-plutovg rev-parse HEAD
-          git -C .ci/measurement-plutosvg rev-parse HEAD
           cmake -S .ci/measurement-plutovg -B build/measurement-plutovg -G Ninja \
             -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$prefix" -DPLUTOVG_BUILD_EXAMPLES=OFF
           cmake --build build/measurement-plutovg --parallel 2
@@ -314,13 +319,6 @@ jobs:
             "-Dplutovg_DIR=$prefix/lib/cmake/plutovg" -DPLUTOSVG_BUILD_EXAMPLES=OFF
           cmake --build build/measurement-plutosvg --parallel 2
           cmake --install build/measurement-plutosvg
-          cmake -S flex/tests/gcanvas-standalone -B build/measurement -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_PREFIX_PATH=$prefix;$STUN_VCPKG_PREFIX" \
-            "-DSTB_INCLUDE_DIRS=$STUN_VCPKG_PREFIX/include"
-          cmake --build build/measurement --parallel 2
-          ctest --test-dir build/measurement --no-tests=error --verbose --output-on-failure
-          git diff --exit-code
-
       - name: Restore pinned headless XML dependencies
         if: needs.changes.outputs.xml_runtime == 'true'
         id: xml_deps
@@ -340,7 +338,7 @@ jobs:
           cmake --build build/xml-deps --parallel 2
           cmake --install build/xml-deps
 
-      - name: Execute real XML registry and application load/reload regressions
+      - name: Execute real XML, renderer and desktop application regressions
         if: needs.changes.outputs.xml_runtime == 'true'
         shell: bash
         run: |
@@ -349,11 +347,14 @@ jobs:
             -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DENABLE_SANITIZER_ADDRESS=ON -DENABLE_SANITIZER_UNDEFINED=ON \
             -DENABLE_SANITIZER_LEAK=OFF -DFLEXUI_ENABLE_TOAD=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$TOAD_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps;$STUN_VCPKG_PREFIX" \
+            -DSTUN_RUNTIME_DESKTOP=ON \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$TOAD_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps;$RUNNER_TEMP/stun-measurement-deps;$STUN_VCPKG_PREFIX" \
             "-DSTB_INCLUDE_DIRS=$STUN_VCPKG_PREFIX/include"
           cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
-          ctest --test-dir build/xml-runtime --no-tests=error --verbose --output-on-failure \
-            --timeout 120 --output-junit build/xml-runtime/results.xml
+          LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe \
+            xvfb-run -a -s '-screen 0 1280x900x24 -nolisten tcp -noreset' \
+            ctest --test-dir build/xml-runtime --no-tests=error --verbose --output-on-failure \
+              --timeout 120 --output-junit build/xml-runtime/results.xml
           git diff --exit-code
 
       # Record the one actual native sanitizer run. ASan on Linux enables
@@ -699,7 +700,6 @@ jobs:
             build/flowchart-json-golden/Testing/Temporary/LastTest.log
             ${{ runner.temp }}/flowchart-mermaid-oracle.json
             build/typed-animation/Testing/Temporary/LastTest.log
-            build/measurement/Testing/Temporary/LastTest.log
             build/xml-runtime/Testing/Temporary/LastTest.log
             build/xml-runtime/results.xml
             build/xml-runtime/compile_commands.json
