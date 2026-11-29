@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 namespace gcanvas
 {
@@ -222,6 +223,21 @@ namespace gcanvas
 
     inline constexpr std::size_t maximum_text_input_bytes = 1024U * 1024U;
 
+    inline constexpr std::size_t maximum_composition_clauses = 1024;
+
+    enum class composition_attribute
+    {
+        Unknown, Input, Converted, TargetConverted, TargetInput, InputError, FixedConverted
+    };
+
+    // Half-open UTF-8 byte range in a single preedit snapshot.
+    struct composition_clause
+    {
+        std::size_t begin;
+        std::size_t end;
+        composition_attribute attribute;
+    };
+
     enum class text_input_kind
     {
         Commit,
@@ -244,6 +260,9 @@ namespace gcanvas
         // UTF-8 byte boundary within preedit; absent when not supplied by the IME.
         // Only CompositionUpdate may carry this position.
         std::optional<std::size_t> composition_caret = std::nullopt;
+        // Empty means no native segmentation metadata; otherwise a complete
+        // ordered partition of the preedit, with Unknown for absent attributes.
+        std::vector<composition_clause> composition_clauses{};
     };
 
     /// Current application's ownership of one native composition and its

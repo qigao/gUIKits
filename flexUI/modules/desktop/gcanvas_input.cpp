@@ -261,9 +261,10 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
 
 GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event &native) const {
   using Kind = gcanvas::text_input_kind;
-  if (native.composition_caret && native.kind != Kind::CompositionUpdate) {
+  if ((native.composition_caret || !native.composition_clauses.empty()) &&
+      native.kind != Kind::CompositionUpdate) {
     return input_error(GCanvasInputErrorCode::InvalidTextPhase,
-                       "only composition update may carry a caret");
+                       "only composition update may carry preedit metadata");
   }
   switch (native.kind) {
   case Kind::CompositionStart:
@@ -308,17 +309,46 @@ GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event 
     return input_error(GCanvasInputErrorCode::InvalidText, error.what());
   }
 
+  const auto boundary = [&](std::size_t offset) {
+    return offset <= owned.size() && (offset == owned.size() ||
+        (static_cast<unsigned char>(owned[offset]) & 0xc0U) != 0x80U);
+  };
   if (native.composition_caret) {
-    const auto offset = *native.composition_caret;
-    if (offset > owned.size() ||
-        (offset < owned.size() &&
-         (static_cast<unsigned char>(owned[offset]) & 0xc0U) == 0x80U)) {
+    if (!boundary(*native.composition_caret)) {
       return input_error(GCanvasInputErrorCode::InvalidText,
                          "composition caret is not a UTF-8 scalar boundary");
     }
   }
+  if (native.composition_clauses.size() > gcanvas::maximum_composition_clauses) {
+    return input_error(GCanvasInputErrorCode::TextCapacityExceeded, "too many composition clauses");
+  }
+  std::vector<CompositionClause> clauses;
+  clauses.reserve(native.composition_clauses.size());
+  std::size_t end = 0;
+  for (const auto& clause : native.composition_clauses) {
+    if (clause.begin != end || clause.end <= clause.begin || !boundary(clause.end)) {
+      return input_error(GCanvasInputErrorCode::InvalidText, "invalid composition clause partition");
+    }
+    CompositionAttribute attribute;
+    using Native = gcanvas::composition_attribute;
+    switch (clause.attribute) {
+      case Native::Unknown: attribute = CompositionAttribute::Unknown; break;
+      case Native::Input: attribute = CompositionAttribute::Input; break;
+      case Native::Converted: attribute = CompositionAttribute::Converted; break;
+      case Native::TargetConverted: attribute = CompositionAttribute::TargetConverted; break;
+      case Native::TargetInput: attribute = CompositionAttribute::TargetInput; break;
+      case Native::InputError: attribute = CompositionAttribute::InputError; break;
+      case Native::FixedConverted: attribute = CompositionAttribute::FixedConverted; break;
+      default: return input_error(GCanvasInputErrorCode::InvalidText, "invalid composition attribute");
+    }
+    clauses.push_back({clause.begin, clause.end, attribute});
+    end = clause.end;
+  }
+  if (!clauses.empty() && end != owned.size()) {
+    return input_error(GCanvasInputErrorCode::InvalidText, "incomplete composition clause partition");
+  }
   Event event = native.kind == Kind::Commit ? Event::text_input(std::move(owned))
-                                            : Event::composition_update(std::move(owned), native.composition_caret);
+      : Event::composition_update(std::move(owned), native.composition_caret, std::move(clauses));
   return {std::move(event), {}};
 }
 

@@ -276,6 +276,21 @@ post-widget observation contract is separate work. Input and TextArea draw
 the known caret and derive the native candidate anchor from the same widget
 geometry; commit, end and focus retirement clear the preedit caret. This uses
 the existing single-line preedit layout, not a new shaping or bidi engine.
+CompositionUpdate additionally carries a bounded partition of UTF-8 clause ranges
+(up to 1024). IMM GCS_COMPATTR/GCS_COMPCLAUSE changes retrieve the current
+preedit and available metadata from the same HIMC. Attribute runs are used
+when only attributes are supplied; a clause-only snapshot has Unknown
+attributes. Absent metadata remains empty, rather than inventing native state.
+Reject incomplete partitions, split Unicode scalars and unknown native
+attributes. Both editable widgets share one underline policy: thin input,
+thicker converted, emphasized target, error color. The existing text paint
+and caret paths remain unchanged; the underline metrics retain the existing
+single-line approximation, not full shaped glyph-boundary geometry. Clear
+all metadata on commit/end/focus loss. This slice carries clauses to the
+owned widget event; scripting clause-list serialization remains separate.
+The native decoder regression uses real conversion code with captured-format
+UTF-16 metadata, not a claim of live CJK IME device qualification.
+Reference: https://learn.microsoft.com/en-us/windows/win32/intl/composition-string.
 
 The input router records the application generation and focus revision for
 each active native session. A focus change, even away and back, or application

@@ -8,6 +8,7 @@
 #define FLEXUI_TEXTAREA_WIDGET_H
 
 #include "../widget.h"
+#include "../event.h"
 #include "../text_value_widget.h"
 #include "../render_command.h"
 #include "../group.h"
@@ -201,6 +202,7 @@ private:
   bool is_composing_ = false;
   std::string composition_text_;
   std::optional<std::size_t> composition_caret_;
+  std::vector<CompositionClause> composition_clauses_;
 
   Element* viewport_ = nullptr;
   Element* selection_layer_ = nullptr;

@@ -15,6 +15,12 @@ namespace gcanvas::detail
     class NativeCallbackErrorState;
     class WindowListenerState;
 
+    // Convert the actual IMM Unicode attribute and clause buffers. Both may
+    // be absent; nonempty buffers must match the preedit snapshot.
+    std::vector<composition_clause> decode_imm_clauses(
+        std::wstring_view preedit, const std::vector<BYTE>& attributes,
+        const std::vector<DWORD>& boundaries);
+
     // The native HWND and borrowed event owner outlive the subclass.
     // Construct, dispatch and destroy on the HWND's owner thread.
     class Win32Ime final
@@ -36,7 +42,8 @@ namespace gcanvas::detail
         void composition(LPARAM flags);
         void ime_char(WPARAM value);
         void publish(text_input_kind kind, std::string_view text = {},
-                     std::optional<std::size_t> caret = std::nullopt);
+                     std::optional<std::size_t> caret = std::nullopt,
+                     std::vector<composition_clause> clauses = {});
 
         HWND window_;
         WindowListenerState& listeners_;

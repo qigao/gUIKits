@@ -750,7 +750,7 @@ bool TextAreaWidget::handle_event(const Event& event, Element& elem) {
     case EventType::FocusOut:
       elem.remove_state("focus");
       handled = text_input_common::handle_focus_out(
-          is_composing_, composition_text_, composition_caret_, cursor_blink_time_, cursor_visible_, elem);
+          is_composing_, composition_text_, composition_caret_, composition_clauses_, cursor_blink_time_, cursor_visible_, elem);
       break;
     default:
       handled = false;
@@ -1313,6 +1313,7 @@ bool TextAreaWidget::handle_text_input(const Event& event, Element& elem) {
   // Retire converted preedit before notifying observers of the committed text.
   composition_text_.clear();
   composition_caret_.reset();
+  composition_clauses_.clear();
   insert_text(event.text);
   elem.mark_paint_dirty();
   return true;
@@ -1478,20 +1479,20 @@ bool TextAreaWidget::handle_composition_start(const Event& event, Element& elem)
   if (readonly_ || elem.has_state("readonly")) return false;
   (void)event;
   return text_input_common::handle_composition_start(
-      is_composing_, composition_text_, composition_caret_, elem);
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, elem);
 }
 
 bool TextAreaWidget::handle_composition_update(const Event& event, Element& elem) {
   if (readonly_ || elem.has_state("readonly")) return false;
   return text_input_common::handle_composition_update(
-      is_composing_, composition_text_, composition_caret_, event, elem);
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, event, elem);
 }
 
 bool TextAreaWidget::handle_composition_end(const Event& event, Element& elem) {
   if (readonly_ || elem.has_state("readonly")) return false;
   (void)event;
   return text_input_common::handle_composition_end(
-      is_composing_, composition_text_, composition_caret_, elem);
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, elem);
 }
 
 void TextAreaWidget::render_composition(RenderCommandList& commands, const Element& elem) {
@@ -1524,8 +1525,11 @@ void TextAreaWidget::render_composition(RenderCommandList& commands, const Eleme
       commands, composition_text_, x, text_y - scroll_offset_, style, metrics,
       text_color);
 
-  commands.draw_rect(x, y_top + metrics.line_height - 2 - scroll_offset_, w, 2, 0,
-                     Paint::solid(text_color), Paint::none(), 0);
+  text_input_common::draw_composition_underlines(commands, x,
+      y_top + metrics.line_height - 2 - scroll_offset_, w, text_color,
+      style->get_variable_color("--input-error", Color{0.8f, 0.15f, 0.15f, 1.0f}),
+      2.0f, composition_text_, composition_clauses_, effective_letter_spacing(style),
+      [&](const std::string& segment) { return textarea_line_width(segment, style, metrics); });
   if (composition_caret_) render_cursor(commands, elem);
 }
 
