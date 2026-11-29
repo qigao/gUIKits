@@ -12,6 +12,9 @@ struct GLFWcursor;
 
 namespace gcanvas
 {
+#ifdef _WIN32
+    namespace detail { class Win32Ime; }
+#endif
     class WindowImpl : public Window
     {
     public:
@@ -41,6 +44,9 @@ namespace gcanvas
         std::shared_ptr<detail::WindowListenerState> _listeners =
             std::make_shared<detail::WindowListenerState>();
         detail::NativeCallbackErrorState _native_callback_errors;
+#ifdef _WIN32
+        std::unique_ptr<detail::Win32Ime> _ime;
+#endif
 
         std::unordered_map<Cursor*, GLFWcursor*> _cursors;
         std::unordered_map<CURSOR_TYPE, GLFWcursor*> _default_cursors;

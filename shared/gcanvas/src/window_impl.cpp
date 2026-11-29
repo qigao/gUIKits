@@ -31,6 +31,7 @@
 #ifdef _WIN32
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
+#include "ime_win32.hpp"
 #endif
 
 namespace gcanvas
@@ -804,6 +805,11 @@ namespace gcanvas
         glfwSetScrollCallback(impl->_glfw_window, scroll_callback);
         glfwSetWindowFocusCallback(impl->_glfw_window, focus_callback);
         glfwSetWindowCloseCallback(impl->_glfw_window, close_callback);
+#ifdef _WIN32
+        impl->_ime = std::make_unique<detail::Win32Ime>(
+            glfwGetWin32Window(impl->_glfw_window), *impl->_listeners,
+            impl->_native_callback_errors);
+#endif
 
         int framebuffer_width = 0;
         int framebuffer_height = 0;
@@ -884,6 +890,9 @@ namespace gcanvas
 
     WindowImpl::~WindowImpl()
     {
+#ifdef _WIN32
+        _ime.reset();
+#endif
         release_pointer_capture_on_window_loss(this);
         if (_context != nullptr)
         {
@@ -1211,7 +1220,12 @@ namespace gcanvas
                   << "char: " << codepoint << std::endl;
 #endif
 
-        winImpl->_listeners->publish(text_input_event{text_input_kind::Commit, 0, utf8});
+#ifdef _WIN32
+        const auto composition_id = winImpl->_ime->active_id();
+#else
+        const std::uint64_t composition_id = 0;
+#endif
+        winImpl->_listeners->publish(text_input_event{text_input_kind::Commit, composition_id, utf8});
     }
 
     void scroll_callback_impl(GLFWwindow* window, double xoffset, double yoffset)
