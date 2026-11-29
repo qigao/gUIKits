@@ -8,6 +8,7 @@
 #define FLEXUI_EVENT_H
 
 #include <string>
+#include <utility>
 
 namespace flexUI {
 
@@ -293,10 +294,10 @@ struct Event {
     return e;
   }
 
-  static Event text_input(const std::string &text) {
+  static Event text_input(std::string text) {
     Event e;
     e.type = EventType::TextInput;
-    e.text = text;
+    e.text = std::move(text);
     return e;
   }
 
@@ -318,10 +319,10 @@ struct Event {
     return e;
   }
 
-  static Event composition_update(const std::string &text) {
+  static Event composition_update(std::string text) {
     Event e;
     e.type = EventType::CompositionUpdate;
-    e.composition_text = text;
+    e.composition_text = std::move(text);
     return e;
   }
 

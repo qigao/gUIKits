@@ -308,10 +308,10 @@ namespace gcanvas
         impl->_listeners->add_key(std::move(callback));
     }
 
-    void Window::add_char_listener(std::function<void(char_event)> callback)
+    void Window::add_text_listener(std::function<void(text_input_event)> callback)
     {
         WindowImpl* impl = getImpl(this);
-        impl->_listeners->add_char(std::move(callback));
+        impl->_listeners->add_text(std::move(callback));
     }
 
     void Window::add_scroll_listener(std::function<void(scroll_event)> callback)
@@ -580,10 +580,10 @@ namespace gcanvas
         return getImpl(this)->_listeners->subscribe_key(std::move(callback));
     }
 
-    WindowListenerSubscription Window::subscribe_char_listener(
-        std::function<void(char_event)> callback)
+    WindowListenerSubscription Window::subscribe_text_listener(
+        std::function<void(text_input_event)> callback)
     {
-        return getImpl(this)->_listeners->subscribe_char(std::move(callback));
+        return getImpl(this)->_listeners->subscribe_text(std::move(callback));
     }
 
     WindowListenerSubscription Window::subscribe_scroll_listener(
@@ -1211,7 +1211,7 @@ namespace gcanvas
                   << "char: " << codepoint << std::endl;
 #endif
 
-        winImpl->_listeners->publish(char_event{codepoint, utf8.c_str()});
+        winImpl->_listeners->publish(text_input_event{text_input_kind::Commit, 0, utf8});
     }
 
     void scroll_callback_impl(GLFWwindow* window, double xoffset, double yoffset)

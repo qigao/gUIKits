@@ -244,9 +244,9 @@ struct GCanvasWindowHost::Impl {
         [this](gcanvas::key_event event) {
           native_callback([&] { receive_input(input->key(event)); });
         }));
-    subscriptions.emplace_back(window->subscribe_char_listener(
-        [this](gcanvas::char_event event) {
-          native_callback([&] { receive_input(input->character(event)); });
+    subscriptions.emplace_back(window->subscribe_text_listener(
+        [this](gcanvas::text_input_event event) {
+          native_callback([&] { receive_input(input->text(event)); });
         }));
     subscriptions.emplace_back(window->subscribe_scroll_listener(
         [this](gcanvas::scroll_event event) {

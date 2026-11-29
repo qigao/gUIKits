@@ -145,27 +145,32 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
 }
 
 spec("gCanvas input normalizer validates text and viewport metrics") {
-  it("copies UTF-8 text and rejects null text") {
+  it("copies complete UTF-8 commits and preedit text and rejects invalid input") {
     flexUI::GCanvasInputNormalizer normalizer;
-    std::string text = "中";
-    const auto character = normalizer.character({0x4E2DU, text.c_str()});
+    using Kind = gcanvas::text_input_kind;
+    std::string text = "中文🙂";
+    const auto committed = normalizer.text({Kind::Commit, 0, text});
+    const auto preedit = normalizer.text({Kind::CompositionUpdate, 7, text});
     text.clear();
-
-    check(static_cast<bool>(character));
-    check(character.event->type == flexUI::EventType::TextInput);
-    check_equal(character.event->text, std::string("中"));
-
-    const auto null_text = normalizer.character({0x4E2DU, nullptr});
-    check_false(static_cast<bool>(null_text));
-    check(null_text.error.code == flexUI::GCanvasInputErrorCode::NullText);
-
-    const auto mismatched_text = normalizer.character({0x4E2DU, "x"});
-    check_false(static_cast<bool>(mismatched_text));
-    check(mismatched_text.error.code == flexUI::GCanvasInputErrorCode::InvalidText);
-
-    const auto invalid_codepoint = normalizer.character({0xD800U, "x"});
-    check_false(static_cast<bool>(invalid_codepoint));
-    check(invalid_codepoint.error.code == flexUI::GCanvasInputErrorCode::InvalidCodepoint);
+    check(static_cast<bool>(committed));
+    check(committed.event->type == flexUI::EventType::TextInput);
+    check_equal(committed.event->text, std::string("中文🙂"));
+    check(static_cast<bool>(preedit));
+    check(preedit.event->type == flexUI::EventType::CompositionUpdate);
+    check_equal(preedit.event->composition_text, std::string("中文🙂"));
+    const auto invalid = normalizer.text({Kind::Commit, 0, "\xc0\xaf"});
+    check_false(static_cast<bool>(invalid));
+    check(invalid.error.code == flexUI::GCanvasInputErrorCode::InvalidText);
+    const auto nul = normalizer.text({Kind::Commit, 0, std::string_view("a\0b", 3)});
+    check_false(static_cast<bool>(nul));
+    check(nul.error.code == flexUI::GCanvasInputErrorCode::InvalidText);
+    const auto bad_phase = normalizer.text({Kind::CompositionUpdate, 0, "preedit"});
+    check_false(static_cast<bool>(bad_phase));
+    check(bad_phase.error.code == flexUI::GCanvasInputErrorCode::InvalidTextPhase);
+    const std::string large(1024U * 1024U + 1U, 'x');
+    const auto too_large = normalizer.text({Kind::Commit, 0, large});
+    check_false(static_cast<bool>(too_large));
+    check(too_large.error.code == flexUI::GCanvasInputErrorCode::TextCapacityExceeded);
   }
 
   it("accepts only positive logical viewport dimensions") {

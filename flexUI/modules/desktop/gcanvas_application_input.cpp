@@ -1,6 +1,5 @@
 #include "flexUI/gcanvas_application_input.h"
 
-#include "flexUI/application_host_bridge.h"
 #include "flexUI/host_bridge.h"
 
 #include <utility>
@@ -72,21 +71,49 @@ GCanvasApplicationInputResult GCanvasApplicationInputRouter::key(const gcanvas::
 }
 
 GCanvasApplicationInputResult
-GCanvasApplicationInputRouter::character(const gcanvas::char_event &native) {
+GCanvasApplicationInputRouter::text(const gcanvas::text_input_event &native) {
   if (!is_owner_thread()) {
     return wrong_thread_result();
   }
 
-  auto normalized = normalizer_.character(native);
+  auto normalized = normalizer_.text(native);
   if (!normalized) {
     return normalization_error(std::move(normalized.error));
   }
 
-  auto dispatched = host::dispatch_text_input_if_focused(application_, normalized.event->text);
-  if (!dispatched) {
-    return application_error(std::move(dispatched.error));
+  auto &box = application_.box();
+  const auto generation = application_.generation();
+  const auto revision = box.focus_revision();
+  // A preedit belongs to the original focus incarnation, not merely the
+  // current widget ID or pointer. Moving away and back retires it too.
+  if (composition_ &&
+      (composition_->application_generation != generation ||
+       composition_->focus_revision != revision || !host::box_wants_text_input(&box))) {
+    composition_.reset();
   }
-  return {dispatched.dispatched, {}};
+
+  using Kind = gcanvas::text_input_kind;
+  if (native.kind == Kind::CompositionStart) {
+    if (composition_) {
+      return normalization_error({GCanvasInputErrorCode::InvalidTextPhase,
+                                  "native composition already active"});
+    }
+    if (!host::box_wants_text_input(&box)) {
+      return {};
+    }
+    composition_ = CompositionOwner{native.composition_id, generation, revision};
+  } else if (native.composition_id != 0) {
+    if (!composition_ || composition_->id != native.composition_id) {
+      return {}; // Retired native session; never deliver to a new owner.
+    }
+    if (native.kind == Kind::CompositionEnd) {
+      composition_.reset();
+    }
+  } else if (!host::box_wants_text_input(&box)) {
+    return {};
+  }
+
+  return dispatch(std::move(normalized));
 }
 
 GCanvasApplicationInputResult
@@ -122,6 +149,7 @@ GCanvasApplicationInputRouter::focus(const gcanvas::focus_event &native) {
   if (native.focused) {
     return {false, {}};
   }
+  composition_.reset();
   return {host::clear_focus_and_capture(&application_.box()), {}};
 }
 

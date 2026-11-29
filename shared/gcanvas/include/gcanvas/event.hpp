@@ -2,6 +2,8 @@
 #define GCANVAS_EVENT_HPP
 
 #include "gcanvas.hpp"
+#include <cstdint>
+#include <string_view>
 
 namespace gcanvas
 {
@@ -216,10 +218,25 @@ namespace gcanvas
         const char* key_name;
     };
 
-    struct GCANVAS_API char_event
+    enum class text_input_kind
     {
-        unsigned int unnicode;
-        const char* utf8;
+        Commit,
+        CompositionStart,
+        CompositionUpdate,
+        CompositionEnd
+    };
+
+    /// The UTF-8 view is borrowed only for synchronous callback delivery.
+    /// A zero composition ID denotes independent committed text. Nonzero IDs
+    /// identify native preedit sessions; never reuse an ID within a Window.
+    /// Start/End carry empty text; Update may be empty; Commit is nonempty.
+    /// A provider ends each session once and never emits its committed text
+    /// again as a standalone character event.
+    struct GCANVAS_API text_input_event
+    {
+        text_input_kind kind;
+        std::uint64_t composition_id;
+        std::string_view text;
     };
 
     /// Reports whether the native window owns input focus.

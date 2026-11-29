@@ -77,7 +77,7 @@ int main()
     listeners->add_mouse_move([&](gcanvas::mouse_move_event) { ++reset_calls; });
     listeners->add_mouse_button([&](gcanvas::mouse_button_event) { ++reset_calls; });
     listeners->add_key([&](gcanvas::key_event) { ++reset_calls; });
-    listeners->add_char([&](gcanvas::char_event) { ++reset_calls; });
+    listeners->add_text([&](gcanvas::text_input_event) { ++reset_calls; });
     listeners->add_scroll([&](gcanvas::scroll_event) { ++reset_calls; });
     listeners->add_focus([&](gcanvas::focus_event) { ++reset_calls; });
     listeners->add_close([&](gcanvas::close_event) { ++reset_calls; });
@@ -86,7 +86,7 @@ int main()
     listeners->publish(gcanvas::mouse_move_event{1.0, 1.0});
     listeners->publish(gcanvas::mouse_button_event{});
     listeners->publish(gcanvas::key_event{});
-    listeners->publish(gcanvas::char_event{});
+    listeners->publish(gcanvas::text_input_event{});
     listeners->publish(gcanvas::scroll_event{});
     listeners->publish(gcanvas::focus_event{false});
     listeners->publish(gcanvas::close_event{});
@@ -160,6 +160,19 @@ int main()
     if (callback_errors.pending())
         return 17;
     callback_errors.rethrow_pending();
+
+    std::string delivered;
+    auto text_subscription = listeners->subscribe_text([&](gcanvas::text_input_event event) {
+        delivered.assign(event.text);
+    });
+    {
+        std::string payload = "\xe4\xb8\xad\xe6\x96\x87";
+        listeners->publish(gcanvas::text_input_event{gcanvas::text_input_kind::Commit, 0, payload});
+    }
+    if (delivered != "\xe4\xb8\xad\xe6\x96\x87") return 18;
+    text_subscription.reset();
+    listeners->publish(gcanvas::text_input_event{gcanvas::text_input_kind::Commit, 0, "late"});
+    if (delivered != "\xe4\xb8\xad\xe6\x96\x87") return 19;
 
     return 0;
 }

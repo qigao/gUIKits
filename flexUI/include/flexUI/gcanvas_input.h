@@ -15,8 +15,8 @@ enum class GCanvasInputErrorCode {
   UnsupportedMouseButton,
   UnsupportedAction,
   InvalidModifiers,
-  NullText,
-  InvalidCodepoint,
+  InvalidTextPhase,
+  TextCapacityExceeded,
   InvalidText,
   MissingPointerPosition,
   InvalidViewportSize,
@@ -77,9 +77,9 @@ public:
   /// @return KeyDown/KeyUp, or UnsupportedAction/InvalidModifiers.
   GCanvasInputResult key(const gcanvas::key_event &native) const;
 
-  /// @param native Unicode scalar and matching callback-owned UTF-8 pointer.
-  /// @return A copied TextInput event, or a null/codepoint/text error.
-  GCanvasInputResult character(const gcanvas::char_event &native) const;
+  /// @param native A bounded, callback-owned UTF-8 commit/preedit event.
+  /// @return An owned FlexUI text/composition Event or a phase/text error.
+  GCanvasInputResult text(const gcanvas::text_input_event &native) const;
 
   /// @param native Finite logical scroll offsets.
   /// @return MouseWheel at the last pointer position, or a scalar/state error.
