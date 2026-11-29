@@ -31,13 +31,16 @@ vendored fork. NanoGUI remains an integration helper; it is not a gCanvas backen
 ## Native desktop SDK
 
 The existing native SDK producer builds and packages Core, OpenGL, Window and
-FontDiscovery for Windows x64 (LLVM-MinGW), Linux x64 (Clang) and macOS arm64
+FontDiscovery for Windows x64 (LLVM-MinGW), Linux x64/arm64 (Clang) and macOS arm64
 (Apple Clang) using the canonical curl-only vcpkg toolchain. The same
 producer tests actual installed fonts on each platform; only Linux has the
 real GL pixel gate in this matrix. Publication requires all five exact-HEAD
-native workflows, SHA256-verified archives for all three profiles, and an
+native workflows, SHA256-verified archives for all four profiles, and an
 identical tested/merged source tree. The SDK does not bundle third-party
-dependencies; Linux consumers need native Fontconfig. See
+dependencies; Linux consumers need native Fontconfig. An explicit
+`find_package(gCanvas CONFIG REQUIRED COMPONENTS FontDiscovery)` imports the
+single font-service target without GLFW, GLAD or other renderer dependencies.
+See
 [FontDiscovery](font_discovery/README.md) for ownership and API details.
 
 ## Build

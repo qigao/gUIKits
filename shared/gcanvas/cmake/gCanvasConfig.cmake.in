@@ -1,18 +1,46 @@
 @PACKAGE_INIT@
 
 include(CMakeFindDependencyMacro)
-find_dependency(ZLIB)
-find_dependency(Freetype)
-@GCANVAS_CONFIG_FIND_FONTCONFIG@
-@GCANVAS_CONFIG_FIND_PLUTOSVG@
-@GCANVAS_CONFIG_FIND_GLFW@
-@GCANVAS_CONFIG_FIND_GLAD@
-@GCANVAS_CONFIG_FIND_VULKAN@
-if(@GCANVAS_BUILD_SHADER_RUNTIME@)
-  find_dependency(CMeta CONFIG)
+
+# FontDiscovery is an independent C11 host service, not a renderer facade.
+# An explicit font-only request must never load a graphics dependency.
+set(_gcanvas_load_renderers TRUE)
+set(_gcanvas_load_fonts @GCANVAS_BUILD_FONT_DISCOVERY@)
+if(gCanvas_FIND_COMPONENTS)
+  set(_gcanvas_load_renderers FALSE)
+  set(_gcanvas_load_fonts FALSE)
+  foreach(_gcanvas_requested IN LISTS gCanvas_FIND_COMPONENTS)
+    if(_gcanvas_requested STREQUAL "FontDiscovery")
+      set(_gcanvas_load_fonts TRUE)
+    else()
+      set(_gcanvas_load_renderers TRUE)
+    endif()
+  endforeach()
+  unset(_gcanvas_requested)
 endif()
 
-include("${CMAKE_CURRENT_LIST_DIR}/gCanvasTargets.cmake")
+if(_gcanvas_load_renderers OR (_gcanvas_load_fonts AND @GCANVAS_BUILD_FONT_DISCOVERY@))
+  find_dependency(ZLIB)
+  find_dependency(Freetype)
+endif()
+
+if(_gcanvas_load_fonts AND @GCANVAS_BUILD_FONT_DISCOVERY@)
+  @GCANVAS_CONFIG_FIND_FONTCONFIG@
+  include("${CMAKE_CURRENT_LIST_DIR}/gCanvasFontDiscoveryTargets.cmake")
+endif()
+
+if(_gcanvas_load_renderers)
+  @GCANVAS_CONFIG_FIND_PLUTOSVG@
+  @GCANVAS_CONFIG_FIND_GLFW@
+  @GCANVAS_CONFIG_FIND_GLAD@
+  @GCANVAS_CONFIG_FIND_VULKAN@
+  if(@GCANVAS_BUILD_SHADER_RUNTIME@)
+    find_dependency(CMeta CONFIG)
+  endif()
+  include("${CMAKE_CURRENT_LIST_DIR}/gCanvasTargets.cmake")
+endif()
+unset(_gcanvas_load_renderers)
+unset(_gcanvas_load_fonts)
 foreach(_gcanvas_component IN LISTS gCanvas_FIND_COMPONENTS)
   if(_gcanvas_component STREQUAL "ShaderModel")
     if(@GCANVAS_BUILD_SHADER_MODEL@)
