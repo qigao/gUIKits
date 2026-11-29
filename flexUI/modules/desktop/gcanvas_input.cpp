@@ -1,6 +1,7 @@
 #include "flexUI/gcanvas_input.h"
 
-#include <gcanvas/font.hpp>
+#include <flexUI/text_util.h>
+#include <stdexcept>
 
 #include <cmath>
 #include <cstddef>
@@ -15,7 +16,7 @@ namespace {
 constexpr int kRecognizedModifierMask =
     gcanvas::KEY_MOD_SHIFT | gcanvas::KEY_MOD_CONTROL | gcanvas::KEY_MOD_ALT |
     gcanvas::KEY_MOD_SUPER | gcanvas::KEY_MOD_CAPS_LOCK | gcanvas::KEY_MOD_NUM_LOCK;
-constexpr std::size_t kMaximumUtf8ScalarBytes = 4;
+constexpr std::size_t kMaximumTextInputBytes = 1024U * 1024U;
 
 GCanvasInputResult input_error(GCanvasInputErrorCode code, const char *message) {
   return {std::nullopt, {code, message}};
@@ -195,27 +196,6 @@ KeyCode map_key(gcanvas::keyboard_key key) {
   }
 }
 
-bool is_unicode_scalar(unsigned int codepoint) {
-  constexpr unsigned int maximum_codepoint = 0x10FFFFU;
-  constexpr unsigned int surrogate_first = 0xD800U;
-  constexpr unsigned int surrogate_last = 0xDFFFU;
-  return codepoint <= maximum_codepoint &&
-         (codepoint < surrogate_first || codepoint > surrogate_last);
-}
-
-std::optional<std::string> copy_scalar_utf8(const char *utf8) {
-  if (utf8 == nullptr) {
-    return std::nullopt;
-  }
-  std::size_t length = 0;
-  while (length <= kMaximumUtf8ScalarBytes && utf8[length] != '\0') {
-    ++length;
-  }
-  if (length == 0 || length > kMaximumUtf8ScalarBytes) {
-    return std::nullopt;
-  }
-  return std::string(utf8, length);
-}
 
 } // namespace
 
@@ -280,21 +260,54 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
                      "gCanvas key action must be press, repeat or release");
 }
 
-GCanvasInputResult GCanvasInputNormalizer::character(const gcanvas::char_event &native) const {
-  if (native.utf8 == nullptr) {
-    return input_error(GCanvasInputErrorCode::NullText,
-                       "gCanvas character event must provide UTF-8 text");
+GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event &native) const {
+  using Kind = gcanvas::text_input_kind;
+  switch (native.kind) {
+  case Kind::CompositionStart:
+  case Kind::CompositionEnd:
+    if (native.composition_id == 0 || !native.text.empty()) {
+      return input_error(GCanvasInputErrorCode::InvalidTextPhase,
+                         "composition start/end requires an ID and no text");
+    }
+    return {native.kind == Kind::CompositionStart ? Event::composition_start()
+                                                  : Event::composition_end(), {}};
+  case Kind::CompositionUpdate:
+    if (native.composition_id == 0) {
+      return input_error(GCanvasInputErrorCode::InvalidTextPhase,
+                         "composition update requires a session ID");
+    }
+    break;
+  case Kind::Commit:
+    if (native.text.empty()) {
+      return input_error(GCanvasInputErrorCode::InvalidText,
+                         "committed text must not be empty");
+    }
+    break;
+  default:
+    return input_error(GCanvasInputErrorCode::InvalidTextPhase,
+                       "unknown native text event kind");
   }
-  if (!is_unicode_scalar(native.unnicode)) {
-    return input_error(GCanvasInputErrorCode::InvalidCodepoint,
-                       "gCanvas character event has an invalid Unicode scalar");
+
+  if (native.text.size() > kMaximumTextInputBytes) {
+    return input_error(GCanvasInputErrorCode::TextCapacityExceeded,
+                       "native text input exceeds the byte limit");
   }
-  const auto text = copy_scalar_utf8(native.utf8);
-  if (!text || *text != gcanvas::Font::UnicodeToUTF8(native.unnicode)) {
-    return input_error(GCanvasInputErrorCode::InvalidText,
-                       "gCanvas character text must match its Unicode scalar");
+  std::string owned(native.text);
+  try {
+    std::size_t cursor = 0;
+    while (cursor < owned.size()) {
+      if (utf8_next_scalar(owned, cursor).value == 0) {
+        return input_error(GCanvasInputErrorCode::InvalidText,
+                           "native text input contains NUL");
+      }
+    }
+  } catch (const std::invalid_argument &error) {
+    return input_error(GCanvasInputErrorCode::InvalidText, error.what());
   }
-  return {Event::text_input(*text), {}};
+
+  Event event = native.kind == Kind::Commit ? Event::text_input(owned)
+                                            : Event::composition_update(owned);
+  return {std::move(event), {}};
 }
 
 GCanvasInputResult GCanvasInputNormalizer::scroll(const gcanvas::scroll_event &native) const {

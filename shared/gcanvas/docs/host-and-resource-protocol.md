@@ -251,3 +251,32 @@ repeat and native_scancode directly from the C++ snapshot; its interpreter
 and JIT application regressions run in the existing XML runtime suite.
 Full native IME composition remains separate work. Linux native clipboard
 protocol completion is tracked in #480.
+
+## Unified native text delivery
+
+The former scalar-only char_event/listener is replaced by text_input_event
+and the existing Window listener registry's text channel. GLFW's ordinary
+character callback publishes a standalone Commit (ID 0). Future native
+IME providers use unique nonzero session IDs: CompositionStart, zero or more
+CompositionUpdate and Commit events, and CompositionEnd (including cancel).
+A commit is one complete UTF-8 string, not synthesized key events or
+multiple scalar callbacks. A session end does not itself insert text.
+The provider must not duplicate native committed text through GLFW's
+ordinary character callback. Text views are borrowed only for synchronous
+delivery; FlexUI accepts at most 1 MiB per text event, validates UTF-8 using
+Salts::Unicode and copies into the existing Event. Start/end have no text;
+empty preedit is valid, committed text is nonempty and NUL-free.
+
+The input router records the application generation and focus revision for
+each active native session. A focus change, even away and back, or application
+replacement retires that owner. Late updates/commits for a retired ID are
+ignored, not delivered to a new editor. Ordinary key events remain separate.
+The real application regression covers multi-scalar commit, preedit
+non-mutation, cancellation and late commit rejection. Existing IME widget
+rendering and script Event kinds are retained.
+
+This slice migrates the real GLFW text path and the application routing
+contract. It does not yet implement a native Windows IMM/TSF, macOS marked
+text, X11 XIM or Wayland text-input provider, candidate positioning, or
+hardware/IME integration acceptance. Those providers must use this single
+channel and retire the older example-only Win32 helper during migration.

@@ -211,15 +211,49 @@ spec("gCanvas application router gates text and owner-thread state") {
     }
 
     flexUI::GCanvasApplicationInputRouter router(*built.application);
-    const auto ignored = router.character({static_cast<unsigned int>('x'), "x"});
+    const auto ignored = router.text({gcanvas::text_input_kind::Commit, 0, "x"});
     built.application->box().set_focus(editor);
-    const auto accepted = router.character({static_cast<unsigned int>('x'), "x"});
+    const auto accepted = router.text({gcanvas::text_input_kind::Commit, 0, "x"});
 
     check(static_cast<bool>(ignored));
     check_false(ignored.processed);
     check(static_cast<bool>(accepted));
     check_true(accepted.processed);
     check_equal(input->text(), std::string("x"));
+  }
+
+  it("commits composed text once and discards late events after focus changes") {
+    auto built = build_input_application();
+    check(static_cast<bool>(built));
+    if (!built) return;
+    prepare_layout(*built.application);
+    auto &box = built.application->box();
+    auto *editor = box.get_by_id("editor");
+    auto *input = static_cast<flexUI::InputWidget *>(editor->widget);
+    flexUI::GCanvasApplicationInputRouter router(*built.application);
+    using Kind = gcanvas::text_input_kind;
+    box.set_focus(editor);
+    check(router.text({Kind::CompositionStart, 1, {}}).processed);
+    check(router.text({Kind::CompositionUpdate, 1, "zhong"}).processed);
+    check_equal(input->text(), std::string{});
+    check(router.text({Kind::Commit, 1, "中文🙂"}).processed);
+    check(router.text({Kind::CompositionEnd, 1, {}}).processed);
+    check_equal(input->text(), std::string("中文🙂"));
+
+    check(router.text({Kind::CompositionStart, 2, {}}).processed);
+    check(router.text({Kind::CompositionUpdate, 2, "late"}).processed);
+    box.set_focus(box.get_by_id("button"));
+    box.set_focus(editor);
+    const auto late = router.text({Kind::Commit, 2, "wrong owner"});
+    check(static_cast<bool>(late));
+    check_false(late.processed);
+    check_false(router.text({Kind::CompositionEnd, 2, {}}).processed);
+    check_equal(input->text(), std::string("中文🙂"));
+
+    check(router.text({Kind::CompositionStart, 3, {}}).processed);
+    check(router.text({Kind::CompositionUpdate, 3, "cancel"}).processed);
+    check(router.text({Kind::CompositionEnd, 3, {}}).processed);
+    check_equal(input->text(), std::string("中文🙂"));
   }
 
   it("rejects a foreign thread before changing cached pointer state") {

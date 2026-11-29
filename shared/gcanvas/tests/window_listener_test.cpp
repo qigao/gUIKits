@@ -77,7 +77,7 @@ int main()
     listeners->add_mouse_move([&](gcanvas::mouse_move_event) { ++reset_calls; });
     listeners->add_mouse_button([&](gcanvas::mouse_button_event) { ++reset_calls; });
     listeners->add_key([&](gcanvas::key_event) { ++reset_calls; });
-    listeners->add_char([&](gcanvas::char_event) { ++reset_calls; });
+    listeners->add_text([&](gcanvas::text_input_event) { ++reset_calls; });
     listeners->add_scroll([&](gcanvas::scroll_event) { ++reset_calls; });
     listeners->add_focus([&](gcanvas::focus_event) { ++reset_calls; });
     listeners->add_close([&](gcanvas::close_event) { ++reset_calls; });
@@ -86,7 +86,7 @@ int main()
     listeners->publish(gcanvas::mouse_move_event{1.0, 1.0});
     listeners->publish(gcanvas::mouse_button_event{});
     listeners->publish(gcanvas::key_event{});
-    listeners->publish(gcanvas::char_event{});
+    listeners->publish(gcanvas::text_input_event{});
     listeners->publish(gcanvas::scroll_event{});
     listeners->publish(gcanvas::focus_event{false});
     listeners->publish(gcanvas::close_event{});

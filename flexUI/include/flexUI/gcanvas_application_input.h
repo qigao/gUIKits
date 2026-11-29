@@ -3,6 +3,9 @@
 #include "flexUI/application.h"
 #include "flexUI/gcanvas_input.h"
 
+#include <cstdint>
+#include <optional>
+
 namespace flexUI {
 
 enum class GCanvasApplicationInputErrorCode {
@@ -32,8 +35,8 @@ struct GCanvasApplicationInputResult {
 /// The application is borrowed and must outlive this router. Every operation
 /// must run on the thread that built the application. A wrong-thread call is
 /// rejected before native input normalization, so it cannot change cached
-/// pointer state. Successful character input may report `processed == false`
-/// when no editable widget owns focus.
+/// pointer state. Text input may report `processed == false` if no editable
+/// widget owns focus or the native composition's owner has been retired.
 class GCanvasApplicationInputRouter final {
 public:
   /// @param application Borrowed application and owner-thread authority.
@@ -54,7 +57,7 @@ public:
   GCanvasApplicationInputResult key(const gcanvas::key_event &native);
 
   /// @return Success with `processed == false` when focused text input is absent.
-  GCanvasApplicationInputResult character(const gcanvas::char_event &native);
+  GCanvasApplicationInputResult text(const gcanvas::text_input_event &native);
 
   /// @return Application dispatch status, or a thread/normalization error.
   GCanvasApplicationInputResult scroll(const gcanvas::scroll_event &native);
@@ -72,6 +75,12 @@ private:
 
   DesktopApplication &application_;
   GCanvasInputNormalizer normalizer_;
+  struct CompositionOwner {
+    std::uint64_t id;
+    std::uint64_t application_generation;
+    std::uint64_t focus_revision;
+  };
+  std::optional<CompositionOwner> composition_;
 };
 
 } // namespace flexUI

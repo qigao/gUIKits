@@ -530,6 +530,7 @@ void EventDispatcher::notify_framework_event(const Event &event, Element *target
 void EventDispatcher::set_focus(Element *elem) {
   if (focused_ == elem)
     return;
+  ++focus_revision_;
 
   // Focus callbacks may synchronously run the application while the target
   // and its ancestors are still borrowed but not yet stored in focused_.

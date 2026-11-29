@@ -270,6 +270,7 @@ public:
 
   void set_focus(Element *elem) { events_.set_focus(elem); }
   Element *focused_element() { return events_.focused_element(); }
+  std::uint64_t focus_revision() const noexcept { return events_.focus_revision(); }
 
   // 鼠标捕获（委托给 EventDispatcher）
   void set_mouse_capture(Element *elem) { events_.set_capture(elem); }
