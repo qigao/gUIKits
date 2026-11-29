@@ -123,3 +123,45 @@ path. No new executable, CI, visual algorithm or resource budget changes.
 Text automatic local admission remains disabled until the actual proof/
 replay integration and full/local pixel equivalence are qualified. No
 local native execution or speedup is claimed for this new HEAD.
+
+
+## P4i.4c.3 — freeze the resolved text proof in immediate replay
+
+Based on all-green #459 `e1decb3531fe12cf3ed81b31bf2688c5b4c5b43d`.
+This child remains independent of #457 until its final ordinary-build
+gate passes; rounded/image admission and the raster-lattice/Shader fixes
+must be integrated before the combined mixed UI claim.
+
+A backend-neutral ephemeral LocalTextProof contains conservative source
+edges and an owner-bound replay closure. gCanvas resolves the same
+registered/default face and integer font size as ordinary draw_text,
+queries actual glyph quads at the captured transform and borrowed metrics,
+and freezes the exact owned face, string, x/y, transform, dimensions and
+metrics. The physical proof is converted outward to logical edges for
+the existing union; final physical outward rounding/guard remains.
+Replay checks the same owner, transform, surface metrics and ordinary
+effect state, then uses the exact frozen face and bytes, not the family
+alias. It is synchronous frame-plan state, not an externally retained
+font handle, additional glyph cache or registry. Existing mid-frame
+registration behavior for ordinary draws is unchanged.
+
+The actual RenderCommandList preflight keeps these proofs by captured
+command index only for a selected local plan, then replays that same
+plan. Root text and unsupported or unprofitable profiles remain on the
+ordinary path. Proof/selection failures occur before begin_frame; a
+selected resource-admission error is not a full-frame retry. The current
+admission remains one borrowed-surface Gaussian layer, exact translation,
+plain rectangles and ordinary nonempty proven text without stroke,
+primitive shadow or blur. Empty or fully clipped native text bounds are
+conservatively not admitted in this increment. Other unsupported geometry
+still selects full; no partial or nested layer admission.
+
+Existing RenderCommand tests cover root/captured text, union, save/restore,
+unproven content, rejected selection and budget error. Existing recording
+gCanvas renderer proves the exact old font remains selected after alias
+replacement; ordinary draw resolves the new face, and transform mismatch
+rejects. Existing native GPU test compares a real multiline text and
+rectangle with the ordinary full-frame result at 1/1.25/2 DPI, unchanged
+component tolerance 2, positive glyph signal and retained local pixels.
+No local build/native pass claimed yet, no new executable/workflow,
+resource-budget increase or merge.
