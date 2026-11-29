@@ -250,6 +250,11 @@ public:
   const std::vector<RenderCommand>& commands() const { return commands_; }
 
 private:
+  struct LayerReplayPlan {
+    std::optional<flex::LocalLayerSelection> selection;
+    std::vector<std::pair<std::size_t,flex::LocalTextProof>> text;
+  };
+  LayerReplayPlan prepare_layers(Renderer& renderer) const;
   void add(RenderCommand command);
 
   flex::RendererCapabilities capabilities_{};
