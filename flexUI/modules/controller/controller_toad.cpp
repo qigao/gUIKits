@@ -15,6 +15,7 @@ static_assert(TOAD_SCRIPT_HOST_ABI_VERSION == 1u,
 #include <thread>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace flexUI {
 namespace {
@@ -90,6 +91,19 @@ const char *event_kind_name(UiEventKind event) noexcept {
     return "composition_update";
   case UiEventKind::CompositionEnd:
     return "composition_end";
+  }
+  return nullptr;
+}
+
+const char *composition_attribute_name(CompositionAttribute attribute) noexcept {
+  switch (attribute) {
+  case CompositionAttribute::Unknown: return "unknown";
+  case CompositionAttribute::Input: return "input";
+  case CompositionAttribute::Converted: return "converted";
+  case CompositionAttribute::TargetConverted: return "target_converted";
+  case CompositionAttribute::TargetInput: return "target_input";
+  case CompositionAttribute::InputError: return "input_error";
+  case CompositionAttribute::FixedConverted: return "fixed_converted";
   }
   return nullptr;
 }
@@ -585,12 +599,16 @@ public:
     std::array<toad_script_value_view_t, 1> arguments{};
     std::array<toad_script_record_entry_view_t, 2> target_entries{};
     std::array<toad_script_record_entry_view_t, 2> current_target_entries{};
-    std::array<toad_script_record_entry_view_t, 20> event_entries{};
+    std::array<toad_script_record_entry_view_t, 21> event_entries{};
     std::array<toad_script_record_entry_view_t, 5> completion_entries{};
+    // Own all backing storage until the synchronous host call returns.
+    std::vector<std::array<toad_script_record_entry_view_t, 3>> clause_entries;
+    std::vector<toad_script_value_view_t> clause_values;
     std::size_t argument_count = 0;
     ScriptModuleError argument_error;
     if (!make_arguments(context, arguments, argument_count, target_entries, current_target_entries,
-                        event_entries, completion_entries, argument_error)) {
+                        event_entries, completion_entries, clause_entries, clause_values,
+                        argument_error)) {
       return {std::move(argument_error)};
     }
     if (argument_count < metadata->second.min_arity ||
@@ -632,8 +650,10 @@ private:
       const ScriptCallContext &context, std::array<toad_script_value_view_t, 1> &arguments,
       std::size_t &argument_count, std::array<toad_script_record_entry_view_t, 2> &target_entries,
       std::array<toad_script_record_entry_view_t, 2> &current_target_entries,
-      std::array<toad_script_record_entry_view_t, 20> &event_entries,
+      std::array<toad_script_record_entry_view_t, 21> &event_entries,
       std::array<toad_script_record_entry_view_t, 5> &completion_entries,
+      std::vector<std::array<toad_script_record_entry_view_t, 3>> &clause_entries,
+      std::vector<toad_script_value_view_t> &clause_values,
       ScriptModuleError &error) {
     switch (context.callback) {
     case ScriptCallbackKind::Mount:
@@ -713,6 +733,37 @@ private:
     current_target_value.kind = TOAD_SCRIPT_VALUE_RECORD;
     current_target_value.as.record = {current_target_entries.data(), current_target_entries.size()};
 
+    const auto &clauses = context.event->composition_clauses;
+    clause_entries.resize(clauses.size());
+    clause_values.resize(clauses.size());
+    for (std::size_t i = 0; i < clauses.size(); ++i) {
+      const auto &clause = clauses[i];
+      const char *attribute = composition_attribute_name(clause.attribute);
+      if (!attribute) {
+        error = {ScriptModuleErrorCode::RuntimeFailure,
+                 "FlexUI composition clause has an invalid attribute"};
+        return false;
+      }
+      constexpr auto max_integer = (std::numeric_limits<std::int64_t>::max)();
+      if (clause.begin > static_cast<std::uint64_t>(max_integer) ||
+          clause.end > static_cast<std::uint64_t>(max_integer)) {
+        error = {ScriptModuleErrorCode::ResourceLimitExceeded,
+                 "FlexUI composition offset exceeds Toad int64 range"};
+        return false;
+      }
+      auto &entries = clause_entries[i];
+      entries = {
+          record_entry("begin", integer_value(static_cast<std::int64_t>(clause.begin))),
+          record_entry("end", integer_value(static_cast<std::int64_t>(clause.end))),
+          record_entry("attribute", text_value(attribute))};
+      auto &value = clause_values[i];
+      value.kind = TOAD_SCRIPT_VALUE_RECORD;
+      value.as.record = {entries.data(), entries.size()};
+    }
+    toad_script_value_view_t composition_clauses{};
+    composition_clauses.kind = TOAD_SCRIPT_VALUE_ARRAY;
+    composition_clauses.as.array = {clause_values.data(), clause_values.size()};
+
     event_entries = {
         record_entry("kind", text_value(kind_name)),
         record_entry("target", target),
@@ -730,6 +781,7 @@ private:
         record_entry("composition_text", text_value(context.event->composition_text)),
         record_entry("composition_caret", integer_value(context.event->composition_caret
             ? static_cast<std::int64_t>(*context.event->composition_caret) : -1)),
+        record_entry("composition_clauses", composition_clauses),
         record_entry("timestamp_ms", number_value(context.event->timestamp_ms)),
         record_entry("handled", bool_value(context.event->handled)),
         record_entry("propagate", bool_value(context.event->propagate)),
