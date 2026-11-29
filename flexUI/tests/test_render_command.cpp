@@ -210,6 +210,20 @@ public:
                  float, bool, const flex::Color& color) override {
     texts.push_back({text, x + tx_, y + ty_, color});
   }
+  std::optional<flex::LocalTextProof> prepare_local_text(
+      const std::string& text,float x,float y,const std::string&,float,bool,
+      const flex::Transform& transform) const override {
+    if (!prove_text) return std::nullopt;
+    ++text_proofs;
+    const auto left = x+flex::tx(transform), top = y+flex::ty(transform);
+    return flex::LocalTextProof{{left,top,left+12,top+8},
+      [text,left,top,this](flex::Renderer& target,const flex::Color& color) {
+        if (&target!=this) throw std::logic_error("wrong text proof owner");
+        auto& renderer = static_cast<RecordingRenderer&>(target);
+        ++renderer.prepared_text_draws;
+        renderer.texts.push_back({text,left,top,color});
+      }};
+  }
   void draw_image(const std::string& src, float x, float y, float width,
                   float height) override {
     images.push_back({src, x + tx_, y + ty_, width, height});
@@ -308,6 +322,9 @@ public:
   bool gaussian_capable = false;
   bool variable_gaussian_capable = false;
   bool local_capable = false, choose_local = true, deny_local = false;
+  bool prove_text = false;
+  mutable int text_proofs = 0;
+  int prepared_text_draws = 0;
   mutable std::vector<flex::LocalLayerSource> local_sources;
   std::vector<flex::LocalLayerSelection> local_begins;
   std::vector<float> variable_blurs;
@@ -538,6 +555,55 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_throws_as(frame.replay(renderer),std::length_error);
     check_equal(backend.begin_frame_calls,frames);
     check_equal(backend.local_begins.size(),std::size_t{1});
+  }
+
+  it("unions prepared glyph bounds and replays only captured text proofs") {
+    RecordingRenderer backend;
+    backend.layer_capable = backend.variable_gaussian_capable = backend.local_capable = true;
+    backend.prove_text = true;
+    Renderer renderer(&backend);
+    const auto make = [&](bool unproven) {
+      RenderCommandList frame(renderer.capabilities());
+      frame.begin_frame({100,80,1});
+      frame.draw_text("root",0,0,"ui",12,false,Color{1,1,1,1});
+      frame.set_transform(flex::make_translation(8,10));
+      frame.begin_layer(.75f,false,2.0f);
+      frame.draw_rect(0,0,4,5,0,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
+      frame.save();
+      frame.translate(4,6);
+      frame.draw_text("captured",1,2,"ui",12,false,Color{1,1,1,1});
+      frame.restore();
+      if (unproven) frame.fill_path("M 0 0 L 2 0 L 2 2 Z",Paint::solid(Color{1,1,1,1}));
+      frame.end_layer();
+      frame.end_frame();
+      return frame;
+    };
+    const auto frame = make(false);
+    frame.replay(renderer);
+    check_equal(backend.text_proofs,1);
+    check_equal(backend.prepared_text_draws,1);
+    check_equal(backend.texts.size(),std::size_t{2});
+    check_equal(backend.texts.back().x,13.0f);
+    check_equal(backend.texts.back().y,18.0f);
+    check_equal(backend.local_sources.size(),std::size_t{1});
+    const auto bounds = backend.local_sources.back();
+    check_equal(bounds.left,8.0f);
+    check_equal(bounds.top,10.0f);
+    check_equal(bounds.right,25.0f);
+    check_equal(bounds.bottom,26.0f);
+    make(true).replay(renderer);
+    check_equal(backend.text_proofs,2);
+    check_equal(backend.prepared_text_draws,1);
+    backend.choose_local = false;
+    frame.replay(renderer);
+    check_equal(backend.text_proofs,3);
+    check_equal(backend.prepared_text_draws,1);
+    backend.choose_local = true;
+    backend.deny_local = true;
+    const auto before = backend.begin_frame_calls;
+    check_throws_as(frame.replay(renderer),std::length_error);
+    check_equal(backend.begin_frame_calls,before);
+    check_equal(backend.prepared_text_draws,1);
   }
 
   it("preflights and snapshots variable group blur") {
