@@ -168,7 +168,7 @@ jobs:
             --overlay-ports="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports" \
             --triplet "$VCPKG_TARGET_TRIPLET" \
             --host-triplet "$VCPKG_TARGET_TRIPLET" nlohmann-json pugixml stb freetype glfw3 glad plutosvg vulkan-headers \
-            vulkan-memory-allocator picosha2 spirv-cross spirv-tools
+            vulkan-memory-allocator picosha2 spirv-cross spirv-tools 'glslang[tools]'
 
       - name: Cache actual Lexbor / Box2D / Tree-sitter source builds
         id: xml_deps
@@ -213,6 +213,22 @@ jobs:
             -DRE2C_BUILD_RE2GO=OFF -DRE2C_BUILD_RE2HS=OFF
           cmake --build build/stun-gui-re2c --target re2c --parallel 2
           echo "STUN_GUI_RE2C=$GITHUB_WORKSPACE/build/stun-gui-re2c/re2c" >> "$GITHUB_ENV"
+
+      # Compile the revised legacy Vulkan source for the actual native
+      # GUI build. Retain the compiler-produced include for the final
+      # checked-in asset; other workflows still use the old include until
+      # that asset is committed. No runtime compiler or shader fallback.
+      - name: Compile legacy Vulkan fragment for production GPU tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake \
+            "-DGLSLANG_VALIDATOR=$VCPKG_ROOT/installed/x64-linux/tools/glslang/glslangValidator" \
+            -DSHADER=shared/gcanvas/src/shaders/rounded_rect.frag \
+            -DOUTPUT=build/stun-gui/legacy-shaders/rounded_rect.frag.spv.inc \
+            -P shared/gcanvas/cmake/GenerateSpirvInclude.cmake
+          sha256sum shared/gcanvas/src/shaders/rounded_rect.frag build/stun-gui/legacy-shaders/rounded_rect.frag.spv.inc
+          cp build/stun-gui/legacy-shaders/rounded_rect.frag.spv.inc shared/gcanvas/src/shaders/rounded_rect.frag.spv.inc
 
       - name: Configure actual Stun FlexUI Desktop Editor GPU application
         shell: bash
@@ -296,6 +312,7 @@ jobs:
             ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
             ${{ runner.temp }}/stun-shader-sdk/toolchain-lock.json
             build/stun-gui/gcanvas-shaders/
+            build/stun-gui/legacy-shaders/
             build/stun-gui/gcanvas-shader-compiler-test/
             build/stun-gui/Testing/Temporary/LastTest.log
             build/stun-gui/gui-e2e/
