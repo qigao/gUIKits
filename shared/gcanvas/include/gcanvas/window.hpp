@@ -145,7 +145,7 @@ namespace gcanvas
 
         /// Actual native text clipboard on the Window owner thread. Empty read
         /// succeeds with an empty string. Failure throws; no process fallback.
-        /// Native Win32 support is implemented; other hosts reject explicitly.
+        /// Native Win32 and macOS support; other hosts reject explicitly.
         bool supports_clipboard() const noexcept;
         std::string read_clipboard_text(std::size_t maximum);
         void write_clipboard_text(std::string_view text, std::size_t maximum);

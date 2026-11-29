@@ -451,13 +451,14 @@ namespace gcanvas
 
     bool Window::supports_clipboard() const noexcept
     {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
         return true;
 #else
         return false;
 #endif
     }
 
+#ifndef __APPLE__
     void Window::write_clipboard_text(std::string_view text, std::size_t maximum)
     {
 #ifdef _WIN32
@@ -540,6 +541,8 @@ namespace gcanvas
         throw std::logic_error("native clipboard is unavailable on this platform");
 #endif
     }
+
+#endif // !__APPLE__
 
     void Window::add_focus_listener(std::function<void(focus_event)> callback)
     {
