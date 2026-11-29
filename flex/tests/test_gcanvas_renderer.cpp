@@ -49,13 +49,8 @@ public:
 
 class RecordingFont final : public gcanvas::Font {
 public:
-  explicit RecordingFont(std::string source) : source_(std::move(source)) {
-    _line_height = 64.0f;
-    gcanvas::character glyph{};
-    glyph.advance = source_.find("bold") != std::string::npos ? 20 : 10;
-    _characters[0] = glyph;
-    _characters[U'H'] = glyph;
-  }
+  explicit RecordingFont(std::string source)
+      : Font(64.0f, make_glyphs(source)), source_(std::move(source)) {}
   const std::string& source() const noexcept { return source_; }
 
 protected:
@@ -65,6 +60,11 @@ protected:
   }
 
 private:
+  static std::map<char32_t, gcanvas::character> make_glyphs(const std::string& source) {
+    gcanvas::character glyph{};
+    glyph.advance = source.find("bold") != std::string::npos ? 20 : 10;
+    return {{0, glyph}, {U'H', glyph}};
+  }
   std::string source_;
 };
 
