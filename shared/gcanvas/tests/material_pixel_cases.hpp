@@ -392,15 +392,17 @@ private:
                {image,rect,filled.bounds(),outlined.bounds()});
 
         begin(background_);
-        const auto circle=canvas_.ellipse_quad_bounds(8,8,5,5);
-        const auto ellipse=canvas_.ellipse_quad_bounds(22,8,7,4);
+        // Leave a genuine interior and a stroke plateau outside the
+        // derivative-based inner/outer antialias bands, even at 1x DPI.
+        const auto circle=canvas_.ellipse_quad_bounds(8,8,7,7);
+        const auto ellipse=canvas_.ellipse_quad_bounds(23,8,7,6);
         canvas_.set_fill_color(as_color(green));
         canvas_.set_stroke_color(as_color(yellow));
         canvas_.set_line_width(3);
-        canvas_.fill_circle(8,8,5);
-        canvas_.stroke_circle(8,8,5);
-        canvas_.fill_ellipse(22,8,7,4);
-        canvas_.stroke_ellipse(22,8,7,4);
+        canvas_.fill_circle(8,8,7);
+        canvas_.stroke_circle(8,8,7);
+        canvas_.fill_ellipse(23,8,7,6);
+        canvas_.stroke_ellipse(23,8,7,6);
         Path line;
         line.move_to(6,24).line_to(13,24);
         Path round;
@@ -413,7 +415,7 @@ private:
                 "prepared round shape and capped segment coverage");
         canvas_.submit_prepared_path(segment);
         canvas_.submit_prepared_path(affine);
-        finish({{8,8,green},{11,8,yellow},{22,8,green},{27,8,yellow},
+        finish({{8,8,green},{13,8,yellow},{23,8,green},{28,8,yellow},
                 {9,24,blue},{5,24,blue},{23,24,red},{1,1,background_}},
                "native circle, ellipse, affine round mesh and capped segment coverage",
                {circle,ellipse,segment.bounds(),affine.bounds()});
