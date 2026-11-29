@@ -17,24 +17,6 @@ def matrix(*changed):
 
 
 class RequirementTests(unittest.TestCase):
-    def test_real_gui_gate_requires_native_window_job(self):
-        for path in (
-            "flexUI/examples/desktop_editor/editor.xml",
-            ".github/scripts/gui_native_e2e.py",
-            ".github/scripts/gui_native_suite.py",
-            ".github/scripts/tests/test_gui_native_e2e.py",
-            ".github/scripts/tests/test_gui_native_suite.py",
-            ".github/scripts/gui_runtime/CMakeLists.txt",
-            ".github/workflows/gui-native-e2e.yml",
-        ):
-            with self.subTest(path=path):
-                result = matrix(path)
-                self.assertIn(".github/workflows/gui-native-e2e.yml", result)
-                self.assertEqual(
-                    result[".github/workflows/gui-native-e2e.yml"],
-                    ["GUI visible screenshot / Linux X11"])
-                self.assertIn(policy.RUNTIME, result)
-
     def test_documentation_only_avoids_native_matrix(self):
         result = matrix("docs/CI_SCOPE.md", "README.md")
         self.assertEqual(result, {policy.RUNTIME: [policy.SCOPE]})
@@ -52,7 +34,6 @@ class RequirementTests(unittest.TestCase):
     def test_markdown_source_fixture_requires_native_runtime(self):
         result = matrix("shared/markdown/tests/fixtures/parser.md")
         self.assertIn(policy.RUNTIME, result)
-        self.assertIn(".github/workflows/gui-native-e2e.yml", result)
 
     def test_doc_only_nul_scope_classifier_is_fail_closed(self):
         with tempfile.TemporaryDirectory(prefix="stun-doc-scope-") as temp:
@@ -77,10 +58,9 @@ class RequirementTests(unittest.TestCase):
         ):
             self.assertIn(".github/workflows/" + workflow, result)
 
-    def test_markdown_selects_native_gui_and_runtime(self):
+    def test_markdown_selects_native_runtime(self):
         result = matrix("shared/markdown/src/markdown.c")
-        self.assertIn(".github/workflows/gui-native-e2e.yml", result)
-        self.assertIn(policy.RUNTIME, result)
+        self.assertIn(policy.NATIVE, result[policy.RUNTIME])
 
     def test_tango_requires_three_native_hosts(self):
         result = matrix("tango/src/tango.cpp")

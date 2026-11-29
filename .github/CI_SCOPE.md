@@ -210,8 +210,9 @@ and its existing policy/screenshot-oracle unit fixtures now execute **once**
 inside the already-running `Runtime change scope` job in
 `Stun runtime conformance`. No extra job or runner is created.
 This scope test is never counted as native runtime acceptance: real
-CMake/CTest/SDK coverage is supplied by the existing focused native jobs,
-`Stun native GUI screenshot E2E`, and relevant platform workflows.
+CMake/CTest/SDK coverage is supplied by the existing focused native jobs
+and relevant platform workflows. Desktop GL/Vulkan pixel and GUI evidence
+is now manual-only.
 
 ## Retired status-only workflow
 
@@ -255,8 +256,7 @@ synthetic status.
 ## Retire duplicate FlexUI Tango cross-platform headless qualification (2026-11-29)
 
 The standalone Windows/macOS FlexUI/Tango headless workflow is removed by
-request. The native Runtime Conformance and real GUI workflows remain the
-FlexUI integration gates; Tango Core retains its own platform matrix. This
+request. Native Runtime Conformance remains the automated FlexUI integration gate; Tango Core retains its own platform matrix. This
 intentionally removes the additional Windows/macOS FlexUI headless coverage,
 not the underlying XML, widget, Toad or Tango test sources. Keep local test
 profiles and the SDK restore helper used by other workflows. The read-only
@@ -283,3 +283,18 @@ case and exercises a deterministic first-post QueueFull with a real owner
 cancellation lease. The historical log cannot establish which exact
 post status occurred in #1593. No new workflow, skipped CTest, timeout
 increase or sanitizer suppression.
+
+## Retire native desktop GUI screenshot workflow (2026-11-29)
+
+At the user's request delete `.github/workflows/gui-native-e2e.yml`,
+including its desktop OpenGL/Vulkan GPU test and screenshot/OCR runner.
+Remove its CI routing and SDK release evidence requirement, and stop
+running its Python harness self-tests in the generic CI-policy job.
+Keep native renderer tests, GUI build composition, harness and its unit
+tests for manual execution; no replacement workflow or synthetic status.
+The remaining Runtime, GLES, Android EGL, Android runtime and producer
+SDK gates do not establish equivalent desktop GL/Vulkan or GUI coverage.
+Historical GUI #191 remains failed: all 24 mixed command comparisons
+passed, but a later OpenGL test raised legacy texture sampler limit
+reached. The resource problem is still open (#412); retiring the workflow
+is not a renderer fix or a desktop qualification claim.
