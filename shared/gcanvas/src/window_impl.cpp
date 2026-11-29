@@ -121,7 +121,7 @@ namespace gcanvas
             x11_capture_owner = nullptr;
             Display* display = glfwGetX11Display();
             XUngrabPointer(display, CurrentTime);
-            XFlush(display);
+            XSync(display, False);
         }
 #else
         (void)impl;
