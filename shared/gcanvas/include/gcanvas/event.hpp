@@ -242,6 +242,15 @@ namespace gcanvas
         std::string_view text;
     };
 
+    /// Current application's ownership of one native composition and its
+    /// caret anchor in logical window coordinates. ID zero means no owner.
+    struct GCANVAS_API text_input_target
+    {
+        std::uint64_t composition_id = 0;
+        double caret_x = 0;
+        double caret_y = 0;
+    };
+
     /// Reports whether the native window owns input focus.
     struct GCANVAS_API focus_event
     {

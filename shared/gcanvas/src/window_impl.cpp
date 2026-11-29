@@ -450,6 +450,38 @@ namespace gcanvas
     }
 #endif
 
+    void Window::synchronize_text_input(const text_input_target& target)
+    {
+#ifdef _WIN32
+        auto* impl = getImpl(this);
+        if (!impl->_ime)
+            throw std::logic_error("text input synchronization requires a Window context");
+        const auto active = impl->_ime->active_id();
+        if (!active)
+            return;
+        POINT caret{};
+        if (target.composition_id == active)
+        {
+            // Use the inverse of the same window-to-logical mapping as
+            // pointer delivery. IMM expects client-window coordinates.
+            const auto scale = impl->window_to_logical_scale();
+            const double x = target.caret_x / scale.get_x();
+            const double y = target.caret_y / scale.get_y();
+            constexpr double minimum = static_cast<double>((std::numeric_limits<LONG>::min)());
+            constexpr double maximum = static_cast<double>((std::numeric_limits<LONG>::max)());
+            if (!std::isfinite(x) || !std::isfinite(y) ||
+                x < minimum || x > maximum || y < minimum || y > maximum)
+                throw std::invalid_argument("native IME caret is outside the coordinate range");
+            caret = {static_cast<LONG>(std::lround(x)), static_cast<LONG>(std::lround(y))};
+        }
+        impl->_ime->synchronize(target.composition_id, caret);
+        impl->_native_callback_errors.rethrow_pending();
+#else
+        if (target.composition_id)
+            throw std::logic_error("native composition is unavailable on this platform");
+#endif
+    }
+
     bool Window::supports_clipboard() const noexcept
     {
 #if defined(_WIN32) || defined(__APPLE__)

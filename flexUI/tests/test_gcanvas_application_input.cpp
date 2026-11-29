@@ -234,16 +234,25 @@ spec("gCanvas application router gates text and owner-thread state") {
     using Kind = gcanvas::text_input_kind;
     box.set_focus(editor);
     check(router.text({Kind::CompositionStart, 1, {}}).processed);
+    const auto target = router.composition_target();
+    check_equal(target.composition_id, std::uint64_t{1});
+    float caret_x = 0.0F, caret_y = 0.0F, caret_w = 0.0F, caret_h = 0.0F;
+    input->get_caret_rect(*editor, caret_x, caret_y, caret_w, caret_h);
+    check_within(target.caret_x, editor->absolute_x() + caret_x, 0.001);
+    check_within(target.caret_y, editor->absolute_y() + caret_y + caret_h, 0.001);
     check(router.text({Kind::CompositionUpdate, 1, "zhong"}).processed);
     check_equal(input->text(), std::string{});
     check(router.text({Kind::Commit, 1, "中文🙂"}).processed);
     check(router.text({Kind::CompositionEnd, 1, {}}).processed);
+    check_equal(router.composition_target().composition_id, std::uint64_t{0});
     check_equal(input->text(), std::string("中文🙂"));
 
     check(router.text({Kind::CompositionStart, 2, {}}).processed);
     check(router.text({Kind::CompositionUpdate, 2, "late"}).processed);
     box.set_focus(box.get_by_id("button"));
+    check_equal(router.composition_target().composition_id, std::uint64_t{0});
     box.set_focus(editor);
+    check_equal(router.composition_target().composition_id, std::uint64_t{0});
     const auto late = router.text({Kind::Commit, 2, "wrong owner"});
     check(static_cast<bool>(late));
     check_false(late.processed);

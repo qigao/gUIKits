@@ -150,6 +150,13 @@ namespace gcanvas
         std::string read_clipboard_text(std::size_t maximum);
         void write_clipboard_text(std::string_view text, std::size_t maximum);
 
+        /// Synchronize a native composition with its current editor after
+        /// context creation, on the Window owner thread. A matching ID moves
+        /// its candidate anchor; a different/zero ID cancels the old session.
+        /// With no native session, an empty target requires no operation.
+        /// Platforms without a composition provider reject nonzero targets.
+        void synchronize_text_input(const text_input_target& target);
+
         bool is_fullscreen();
 
         /// Adds persistent callbacks retained until reset_listener() or Window destruction.
