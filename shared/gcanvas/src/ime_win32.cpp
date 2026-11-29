@@ -14,7 +14,6 @@ namespace gcanvas::detail
 {
     namespace
     {
-        constexpr std::size_t maximum_text_bytes = 1024U * 1024U;
         constexpr UINT_PTR subclass_id = 1;
 
         class ImmContext final
@@ -48,7 +47,7 @@ namespace gcanvas::detail
         {
             if (text.empty())
                 return {};
-            if (text.size() > maximum_text_bytes / sizeof(wchar_t))
+            if (text.size() > maximum_text_input_bytes / sizeof(wchar_t))
                 throw std::length_error("IMM text exceeds the UTF-16 byte limit");
             if (text.find(L'\0') != std::wstring_view::npos)
                 throw std::invalid_argument("IMM text contains NUL");
@@ -57,7 +56,7 @@ namespace gcanvas::detail
                                                 units, nullptr, 0, nullptr, nullptr);
             if (size <= 0)
                 throw std::runtime_error("IMM UTF-16 conversion failed");
-            if (static_cast<std::size_t>(size) > maximum_text_bytes)
+            if (static_cast<std::size_t>(size) > maximum_text_input_bytes)
                 throw std::length_error("IMM text exceeds the UTF-8 byte limit");
             std::string result(static_cast<std::size_t>(size), '\0');
             if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), units,
@@ -74,7 +73,7 @@ namespace gcanvas::detail
                                          std::to_string(bytes));
             if (bytes % sizeof(wchar_t) != 0)
                 throw std::runtime_error("invalid IMM UTF-16 byte count");
-            if (static_cast<std::size_t>(bytes) > maximum_text_bytes)
+            if (static_cast<std::size_t>(bytes) > maximum_text_input_bytes)
                 throw std::length_error("IMM composition exceeds the byte limit");
             if (bytes == 0)
                 return {};

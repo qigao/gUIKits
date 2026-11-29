@@ -792,6 +792,11 @@ namespace gcanvas
             throw std::logic_error("gCanvas was built without the Vulkan backend");
 #endif
         }
+#ifdef _WIN32
+        impl->_ime = std::make_unique<detail::Win32Ime>(
+            glfwGetWin32Window(impl->_glfw_window), *impl->_listeners,
+            impl->_native_callback_errors);
+#endif
         _context = std::move(context);
 
         glfwSetWindowUserPointer(impl->_glfw_window, impl);
@@ -805,11 +810,6 @@ namespace gcanvas
         glfwSetScrollCallback(impl->_glfw_window, scroll_callback);
         glfwSetWindowFocusCallback(impl->_glfw_window, focus_callback);
         glfwSetWindowCloseCallback(impl->_glfw_window, close_callback);
-#ifdef _WIN32
-        impl->_ime = std::make_unique<detail::Win32Ime>(
-            glfwGetWin32Window(impl->_glfw_window), *impl->_listeners,
-            impl->_native_callback_errors);
-#endif
 
         int framebuffer_width = 0;
         int framebuffer_height = 0;
