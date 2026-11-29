@@ -404,8 +404,9 @@ bool SelectWidget::handle_key_down(const Event& event, Element& elem) {
 
   switch (event.key) {
     case KeyCode::Enter:
-    case KeyCode::Num0:  // Space 的替代
-      toggle_dropdown(elem);
+    case KeyCode::KeypadEnter:
+    case KeyCode::Space:
+      if (!event.repeat) toggle_dropdown(elem);
       return true;
 
     case KeyCode::Up:

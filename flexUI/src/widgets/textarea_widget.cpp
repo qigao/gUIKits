@@ -1272,6 +1272,7 @@ bool TextAreaWidget::handle_key_down(const Event& event, Element& elem) {
     }
 
     case KeyCode::Enter:
+    case KeyCode::KeypadEnter:
       if (!readonly_ && !elem.has_state("readonly")) {
         insert_text("\n");
       }

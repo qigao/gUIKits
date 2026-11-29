@@ -70,10 +70,44 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check(invalid_mods.error.code == flexUI::GCanvasInputErrorCode::InvalidModifiers);
   }
 
-  it("preserves press repeat release and native scan code without changing shortcut modifiers") {
+  it("retains distinct function, punctuation, keypad and modifier key identities") {
+    flexUI::GCanvasInputNormalizer normalizer;
+    const struct {
+      gcanvas::keyboard_key native;
+      flexUI::KeyCode expected;
+    } cases[] = {
+        {gcanvas::KEY_F1, flexUI::KeyCode::F1},
+        {gcanvas::KEY_F25, flexUI::KeyCode::F25},
+        {gcanvas::KEY_APOSTROPHE, flexUI::KeyCode::Apostrophe},
+        {gcanvas::KEY_WORLD_2, flexUI::KeyCode::World2},
+        {gcanvas::KEY_0, flexUI::KeyCode::Num0},
+        {gcanvas::KEY_KP_0, flexUI::KeyCode::Keypad0},
+        {gcanvas::KEY_ENTER, flexUI::KeyCode::Enter},
+        {gcanvas::KEY_KP_ENTER, flexUI::KeyCode::KeypadEnter},
+        {gcanvas::KEY_KP_DIVIDE, flexUI::KeyCode::KeypadDivide},
+        {gcanvas::KEY_LEFT_SHIFT, flexUI::KeyCode::LeftShift},
+        {gcanvas::KEY_RIGHT_SHIFT, flexUI::KeyCode::RightShift},
+        {gcanvas::KEY_RIGHT_CONTROL, flexUI::KeyCode::RightControl},
+        {gcanvas::KEY_RIGHT_ALT, flexUI::KeyCode::RightAlt},
+        {gcanvas::KEY_RIGHT_SUPER, flexUI::KeyCode::RightSuper},
+        {gcanvas::KEY_CAPS_LOCK, flexUI::KeyCode::CapsLock},
+        {gcanvas::KEY_NUM_LOCK, flexUI::KeyCode::NumLock},
+        {gcanvas::KEY_MENU, flexUI::KeyCode::Menu},
+    };
+    for (const auto &entry : cases) {
+      const auto event = normalizer.key(
+          {entry.native, 30, gcanvas::ACTION_PRESS,
+           static_cast<gcanvas::keyboard_mod>(0), nullptr});
+      check(static_cast<bool>(event));
+      check(event.event->key == entry.expected);
+    }
+  }
+
+  it("preserves press repeat release and native scan code and lock modifiers") {
     flexUI::GCanvasInputNormalizer normalizer;
     const auto mods = static_cast<gcanvas::keyboard_mod>(
-        gcanvas::KEY_MOD_ALT | gcanvas::KEY_MOD_SUPER | gcanvas::KEY_MOD_CAPS_LOCK);
+        gcanvas::KEY_MOD_ALT | gcanvas::KEY_MOD_SUPER | gcanvas::KEY_MOD_CAPS_LOCK |
+        gcanvas::KEY_MOD_NUM_LOCK);
     const auto pressed = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "a"});
     const auto repeated = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_REPEAT, mods, "a"});
     const auto released = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_RELEASE, mods, "a"});
@@ -93,7 +127,8 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check_true(repeated.event->repeat);
     check_equal(repeated.event->native_scancode, 30);
     check_equal(repeated.event->mods,
-                static_cast<int>(flexUI::KeyMod::Alt) | static_cast<int>(flexUI::KeyMod::Super));
+                static_cast<int>(flexUI::KeyMod::Alt) | static_cast<int>(flexUI::KeyMod::Super) |
+                static_cast<int>(flexUI::KeyMod::CapsLock) | static_cast<int>(flexUI::KeyMod::NumLock));
 
     const auto unknown = normalizer.key(
         {gcanvas::KEY_UNKNOWN, 123, gcanvas::ACTION_PRESS, mods, nullptr});

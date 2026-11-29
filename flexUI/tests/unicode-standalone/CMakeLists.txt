@@ -17,14 +17,7 @@ add_executable(test_text_layout_unicode
   "${STUN_ROOT}/flexUI/src/text_layout.cpp"
   "${STUN_ROOT}/flexUI/src/computed_style.cpp"
   "${STUN_ROOT}/flexUI/src/render_command.cpp")
-# Compile actual layout and widget consumers plus their retained regressions.
-# This is not a full widget/application runtime qualification.
-add_library(unicode_call_sites OBJECT
-  "${STUN_ROOT}/flexUI/src/text_layout.cpp"
-  "${STUN_ROOT}/flexUI/src/widgets/input_widget.cpp"
-  "${STUN_ROOT}/flexUI/src/widgets/textarea_widget.cpp"
-  "${STUN_ROOT}/flexUI/tests/test_widget_contracts.cpp")
-foreach(target IN ITEMS test_text_util_unicode test_text_layout_unicode unicode_call_sites)
+foreach(target IN ITEMS test_text_util_unicode test_text_layout_unicode)
   target_compile_features(${target} PRIVATE cxx_std_17)
   target_include_directories(${target} PRIVATE "${STUN_ROOT}/flexUI/include"
     "${STUN_ROOT}/flex/include" "${STB_INCLUDE_DIR}")

@@ -1,5 +1,7 @@
 #include <flexUI/gcanvas_application_input.h>
 #include <flexUI/widgets/input_widget.h>
+#include <flexUI/widgets/checkbox_widget.h>
+#include <flexUI/widgets/textarea_widget.h>
 
 #include "window_coordinates.hpp"
 
@@ -126,6 +128,44 @@ spec("gCanvas application router dispatches validated native input") {
     check_true(wheel.processed);
     check(static_cast<bool>(repeated));
     check_true(repeated.processed);
+  }
+
+  it("routes real activation and keypad newline without treating digit zero as Space") {
+    flexUI::DesktopApplicationBuilder builder(nullptr);
+    builder.xml_entry(R"xml(<ui name="Keyboard"><div id="root">
+      <checkbox id="toggle" label="Keyboard" checked="false"/>
+      <textarea id="document"></textarea>
+    </div></ui>)xml");
+    auto built = builder.build();
+    check(static_cast<bool>(built));
+    if (!built) return;
+    auto &box = built.application->box();
+    prepare_layout(*built.application);
+    auto *toggle = box.get_by_id("toggle");
+    auto *document = box.get_by_id("document");
+    auto *checkbox = static_cast<flexUI::CheckboxWidget *>(toggle->widget);
+    auto *textarea = static_cast<flexUI::TextAreaWidget *>(document->widget);
+    flexUI::GCanvasApplicationInputRouter router(*built.application);
+    const auto send_key = [&](gcanvas::keyboard_key key, gcanvas::input_action action) {
+      return router.key({key, 30, action,
+                         static_cast<gcanvas::keyboard_mod>(0), nullptr});
+    };
+
+    box.set_focus(toggle);
+    check_false(checkbox->is_checked());
+    check(static_cast<bool>(send_key(gcanvas::KEY_0, gcanvas::ACTION_PRESS)));
+    check_false(checkbox->is_checked());
+    check(static_cast<bool>(send_key(gcanvas::KEY_SPACE, gcanvas::ACTION_PRESS)));
+    check_true(checkbox->is_checked());
+    check(static_cast<bool>(send_key(gcanvas::KEY_SPACE, gcanvas::ACTION_REPEAT)));
+    check_true(checkbox->is_checked());
+    check(static_cast<bool>(send_key(gcanvas::KEY_KP_ENTER, gcanvas::ACTION_PRESS)));
+    check_false(checkbox->is_checked());
+
+    box.set_focus(document);
+    textarea->set_text("");
+    check(static_cast<bool>(send_key(gcanvas::KEY_KP_ENTER, gcanvas::ACTION_PRESS)));
+    check_equal(textarea->text(), std::string("\n"));
   }
 
   it("preserves normalization errors without dispatching") {
