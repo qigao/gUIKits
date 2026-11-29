@@ -178,8 +178,9 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   builder.xml_entry(R"xml(
       <ui name="Keyboard" xmlns:on="urn:flexui:event">
         <div id="root">
-          <button id="key" text="Initial" on:key_down="on_key" on:key_up="on_key"/>
-          <input id="editor" on:composition_update="on_comp"/>
+          <button id="key" text="Initial" on:key_down="on_key" on:key_up="on_key"
+                  on:composition_update="on_comp"/>
+          <input id="editor" on:composition_update="unexpected_consumed"/>
         </div>
       </ui>
     )xml")
@@ -224,8 +225,12 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(event.composition_caret!=-1){throw "unknown preedit caret";};
           state=5;return null;
         };
+        func unexpected_consumed(event) {
+          throw "consumed widget event entered script";
+        };
         export("on_key");
         export("on_comp");
+        export("unexpected_consumed");
       )toad", flexUI::make_toad_desktop_module_factory(options));
   auto built = builder.build();
   check(static_cast<bool>(built));
@@ -247,16 +252,24 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   check_equal(key->text(), "Initial");
   check(application.dispatch_event(release));
   check_equal(key->text(), "Keyboard delivered");
+  // The editor consumes composition events. Existing XML bindings must not
+  // receive consumed events; its actual caret/rendering is tested in the router.
   box.set_focus(box.get_by_id("editor"));
   auto start = flexUI::Event::composition_start();
-  auto known = flexUI::Event::composition_update("zhong", 2);
-  auto unknown = flexUI::Event::composition_update("zhong");
+  auto consumed = flexUI::Event::composition_update("zhong", 2);
   auto end = flexUI::Event::composition_end();
   check(application.dispatch_event(start));
+  check(application.dispatch_event(consumed));
+  check_true(consumed.handled);
+  check(application.dispatch_event(end));
+
+  // A focused button declines composition updates, exercising the real
+  // unconsumed script event record without changing bubbling semantics.
+  box.set_focus(key);
+  auto known = flexUI::Event::composition_update("zhong", 2);
+  auto unknown = flexUI::Event::composition_update("zhong");
   check(application.dispatch_event(known));
   check(application.dispatch_event(unknown));
-  check(application.dispatch_event(end));
-  box.set_focus(key);
   auto proof = flexUI::Event::key_up(flexUI::KeyCode::KeypadEnter, mods, 96);
   check(application.dispatch_event(proof));
   check_equal(key->text(), "Keyboard and IME delivered");
