@@ -10,6 +10,7 @@
 #include "font_impl_gl.hpp"
 #include "../../path_tessellator.hpp"
 #include "../../resources.hpp"
+#include "../../layer_region_plan.hpp"
 #include "../../utf8.hpp"
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include "../../shader_builtins.hpp"
@@ -1426,24 +1427,21 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             layer_depth_ >= _resource_limits.max_layer_depth)
             throw std::length_error("Layer nesting depth exceeded");
 
-        const auto width = static_cast<std::size_t>(_width);
-        const auto height = static_cast<std::size_t>(_height);
-        if (width > _resource_limits.max_layer_pixels / height)
-            throw std::length_error("Layer target pixel budget exceeded");
-        const auto pixels = width * height;
         const bool same_extent = layer_width_ == _width && layer_height_ == _height;
         const auto retained_depth = same_extent ? layer_target_count_ : 0U;
         const auto peak = (std::max)((std::max)(retained_depth, layer_peak_depth_),
                                      layer_depth_ + 1U);
         const bool needs_scratch = filter || layer_needs_filter_ ||
             (same_extent && layer_filter_scratch_.framebuffer != 0);
-        // Account for the actually retained depth pool plus one full scratch.
-        // Count each extra full-target filter write as one work unit.
-        if (peak + (needs_scratch ? 1U : 0U) > _resource_limits.max_layer_pixels / pixels)
+        const auto budget = detail::check_full_layer_budget(_width, _height, peak, needs_scratch, 1U,
+            layer_work_units_, added_work, _resource_limits.max_layer_pixels,
+            _resource_limits.max_layer_work_pixels);
+        if (budget == detail::LayerFrameBudget::Target)
+            throw std::length_error("Layer target pixel budget exceeded");
+        if (budget == detail::LayerFrameBudget::Retained)
             throw std::length_error("Aggregate layer/filter target pixel budget exceeded");
-        const auto work_limit = _resource_limits.max_layer_work_pixels / pixels;
         if (layer_count_ >= _resource_limits.max_layers_per_frame ||
-            added_work > work_limit || layer_work_units_ > work_limit - added_work ||
+            budget == detail::LayerFrameBudget::Work ||
             storage.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
             throw std::length_error("Layer frame work budget exceeded");
 

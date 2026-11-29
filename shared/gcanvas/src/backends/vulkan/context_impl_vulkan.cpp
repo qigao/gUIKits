@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "../../resources.hpp"
+#include "../../layer_region_plan.hpp"
 #include "../../path_tessellator.hpp"
 #include "../../utf8.hpp"
 #ifdef GCANVAS_ENABLE_SHADER_RUNTIME
@@ -1022,11 +1023,6 @@ namespace gcanvas
         if (layer_depth_ >= layer_depth_limit ||
             layer_depth_ >= _resource_limits.max_layer_depth)
             throw std::length_error("Vulkan layer depth exceeded");
-        const auto width = static_cast<std::size_t>(_width);
-        const auto height = static_cast<std::size_t>(_height);
-        if (width == 0 || height == 0 || width > _resource_limits.max_layer_pixels / height)
-            throw std::length_error("Vulkan layer target pixel budget exceeded");
-        const auto pixels = width * height;
         // Reserve the aggregate bound across both managed in-flight slots.
         // External targets retain a single slot. Avoid multiplication overflow.
         const auto slot_count = external_target_ ? 1U : frames_in_flight;
@@ -1034,12 +1030,15 @@ namespace gcanvas
         for (const auto& frame : frameResources)
             peak = (std::max)(peak, frame.layer_target_count);
         const bool scratch = filter || layer_needs_filter_ || has_retained_layer_scratch();
-        if (peak + (scratch ? 1U : 0U) > _resource_limits.max_layer_pixels / pixels / slot_count)
+        const auto budget = detail::check_full_layer_budget(_width, _height, peak, scratch, slot_count,
+            layer_work_units_, added_work, _resource_limits.max_layer_pixels,
+            _resource_limits.max_layer_work_pixels);
+        if (budget == detail::LayerFrameBudget::Target)
+            throw std::length_error("Vulkan layer target pixel budget exceeded");
+        if (budget == detail::LayerFrameBudget::Retained)
             throw std::length_error("Vulkan aggregate layer/filter target pixel budget exceeded");
-        const auto work_limit = _resource_limits.max_layer_work_pixels / pixels;
         if (layer_count_ >= _resource_limits.max_layers_per_frame ||
-            layer_count_ >= uniform_rect_capacity ||
-            added_work > work_limit || layer_work_units_ > work_limit - added_work)
+            layer_count_ >= uniform_rect_capacity || budget == detail::LayerFrameBudget::Work)
             throw std::length_error("Vulkan layer frame work/count budget exceeded");
 
         // Reserve both command records before publishing either. A layer

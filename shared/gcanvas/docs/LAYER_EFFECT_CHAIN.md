@@ -43,3 +43,7 @@ initial/replacement Surface using the existing explicit test work budget.
 No new executable/workflow, no full native or GPU run claimed locally.
 Require exact-head CI. FlexUI multi-effect authoring, local extents/halo,
 backdrop, DAG/generalized pass profiles and damage remain open.
+
+P4i.3a adds the CPU spatial lowering and shared checked full-frame budget
+arithmetic; see [LOCAL_LAYER_REGION_PLAN.md](LOCAL_LAYER_REGION_PLAN.md).
+It does not yet change native target allocation or expose local rendering.
