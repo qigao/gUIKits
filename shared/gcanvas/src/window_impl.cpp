@@ -34,9 +34,11 @@
 #include "ime_win32.hpp"
 #elif defined(__APPLE__)
 #include "ime_macos.hpp"
-#elif defined(GCANVAS_HAS_X11_CAPTURE)
+#elif defined(GCANVAS_HAS_X11)
 #define GLFW_EXPOSE_NATIVE_X11
 #include <GLFW/glfw3native.h>
+#include <X11/XKBlib.h>
+#include <xkbcommon/xkbcommon.h>
 #endif
 
 namespace gcanvas
@@ -44,10 +46,44 @@ namespace gcanvas
     namespace
     {
         std::uint32_t window_count = 0;
-#ifdef GCANVAS_HAS_X11_CAPTURE
+#ifdef GCANVAS_HAS_X11
         // X11 has one active pointer grab per server. Only gCanvas owns this
         // explicit grab on the GLFW connection, on the native owner thread.
         WindowImpl* x11_capture_owner = nullptr;
+
+        std::string x11_shifted_key_name(int scancode)
+        {
+            Display* display = glfwGetX11Display();
+            int first = 0, last = 0;
+            XDisplayKeycodes(display, &first, &last);
+            if (scancode < first || scancode > last)
+                return {};
+
+            // Query the current effective layout group; do not apply the
+            // currently held Ctrl/Alt/Lock modifiers or advance XIM state.
+            XkbStateRec state{};
+            if (XkbGetState(display, XkbUseCoreKbd, &state) != Success)
+                throw std::runtime_error("XkbGetState failed");
+            unsigned int remaining_modifiers = 0;
+            KeySym symbol = NoSymbol;
+            if (!XkbLookupKeySym(display, static_cast<::KeyCode>(scancode),
+                                 XkbBuildCoreState(ShiftMask, state.group),
+                                 &remaining_modifiers, &symbol))
+                return {};
+
+            // XKB includes historical non-Unicode keysyms. Let libxkbcommon
+            // perform the canonical conversion; never reinterpret the keysym
+            // as a codepoint or manufacture an ASCII uppercase character.
+            const auto scalar = xkb_keysym_to_utf32(static_cast<xkb_keysym_t>(symbol));
+            if (scalar < 0x20U || (scalar >= 0x7fU && scalar < 0xa0U))
+                return {};
+            char utf8[8]{};
+            const int bytes = xkb_keysym_to_utf8(static_cast<xkb_keysym_t>(symbol),
+                                                utf8, sizeof(utf8));
+            if (bytes <= 0)
+                throw std::runtime_error("XKB Unicode keysym conversion failed");
+            return std::string(utf8, static_cast<std::size_t>(bytes - 1));
+        }
 #endif
 
 #ifdef GCANVAS_HAS_OPENGL
@@ -115,7 +151,7 @@ namespace gcanvas
         HWND native_window = glfwGetWin32Window(impl->_glfw_window);
         if (GetCapture() == native_window)
             ReleaseCapture();
-#elif defined(GCANVAS_HAS_X11_CAPTURE)
+#elif defined(GCANVAS_HAS_X11)
         if (x11_capture_owner == impl)
         {
             x11_capture_owner = nullptr;
@@ -344,7 +380,7 @@ namespace gcanvas
     {
 #ifdef _WIN32
         return true;
-#elif defined(GCANVAS_HAS_X11_CAPTURE)
+#elif defined(GCANVAS_HAS_X11)
         return glfwGetPlatform() == GLFW_PLATFORM_X11;
 #else
         return false;
@@ -356,7 +392,7 @@ namespace gcanvas
 #ifdef _WIN32
         const WindowImpl* impl = getImpl(this);
         return GetCapture() == glfwGetWin32Window(impl->_glfw_window);
-#elif defined(GCANVAS_HAS_X11_CAPTURE)
+#elif defined(GCANVAS_HAS_X11)
         // A grab is automatically lost when its window becomes unviewable.
         // Retire that lease; no X11 API can query another client's grab.
         if (x11_capture_owner &&
@@ -388,7 +424,7 @@ namespace gcanvas
             if (GetCapture() == native_window)
                 throw std::runtime_error("failed to release Win32 pointer capture");
         }
-#elif defined(GCANVAS_HAS_X11_CAPTURE)
+#elif defined(GCANVAS_HAS_X11)
         if (!supports_pointer_capture())
             throw std::logic_error("native pointer capture is not supported on this platform");
         auto* impl = getImpl(this);
@@ -1354,6 +1390,9 @@ namespace gcanvas
 #ifdef __APPLE__
         if (winImpl->_ime)
             shifted = winImpl->_ime->shifted_key_name(scancode, action == GLFW_RELEASE);
+#elif defined(GCANVAS_HAS_X11)
+        if (glfwGetPlatform() == GLFW_PLATFORM_X11)
+            shifted = x11_shifted_key_name(scancode);
 #endif
 
 #ifdef DEBUG

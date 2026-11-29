@@ -276,8 +276,14 @@ original keyDown:/keyUp: selector. For matching scan code and phase,
 charactersByApplyingModifiers: with Shift alone supplies shifted_key_name
 without modifying the event, keyboard state, or text dispatch. No printable
 translation, older macOS API absence, or a callback outside that native
-scope leaves the field empty. Other providers do not guess it. This does
-not implement base-layout identity or key/commit correlation. Linux native
+scope leaves the field empty. On X11, the existing GLFW connection supplies
+the effective XKB layout group at callback time; XkbLookupKeySym resolves
+the native scan code with ShiftMask alone, and libxkbcommon converts the
+keysym to UTF-8. This is a live layout query, not a historical event-group
+snapshot. No XIM lookup, keyboard mutation, guessed uppercase mapping,
+or new event queue is used. Unmapped and nonprintable keys have an empty
+name. Windows and Wayland do not guess it. This does not implement
+base-layout identity or key/commit correlation. Linux native
 IME and strict clipboard completion are tracked in vcpkg-cache #324/#325.
 
 ## Unified native text delivery

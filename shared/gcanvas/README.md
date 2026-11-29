@@ -37,7 +37,9 @@ producer tests actual installed fonts on each platform; only Linux has the
 real GL pixel gate in this matrix. Publication requires all five exact-HEAD
 native workflows, SHA256-verified archives for all four profiles, and an
 identical tested/merged source tree. The SDK does not bundle third-party
-dependencies; Linux consumers need native Fontconfig. An explicit
+dependencies; Linux FontDiscovery consumers need native Fontconfig, and
+Linux Window consumers need X11 and libxkbcommon development libraries
+and pkg-config. An explicit
 `find_package(gCanvas CONFIG REQUIRED COMPONENTS FontDiscovery)` imports the
 single font-service target without GLFW, GLAD or other renderer dependencies.
 See

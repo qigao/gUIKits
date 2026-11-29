@@ -13,7 +13,9 @@ The native matrix is Windows x64 (LLVM-MinGW 20261020), Linux x64/ARM64 (host Cl
 and macOS ARM64 (Apple Clang). All four build the same four components and
 execute the existing native regressions, including real installed-font
 discovery. Linux additionally exercises real OpenGL framebuffer pixels under
-X11/Xvfb with Mesa. Hosted Windows/macOS CI does not establish physical GPU
+X11/Xvfb with Mesa. Linux Window links native X11 and libxkbcommon
+development libraries (pkg-config); FontDiscovery-only imports do not
+require these Window dependencies. Hosted Windows/macOS CI does not establish physical GPU
 pixel parity. The four architecture-matched archives are produced only after
 native CTest succeeds. Each contains the actual installed headers, static
 libraries, CMake exports, licenses, compiler/dependency/source provenance and
