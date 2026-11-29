@@ -5,6 +5,8 @@
 #include <cstdint>
 #include <cstddef>
 #include <memory>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -424,6 +426,21 @@ namespace gcanvas
                                          const Transform& transform = {}) const;
         LayerPixelRect rect_quad_bounds(float x, float y, float width, float height) const;
         LayerPixelRect ellipse_quad_bounds(float cx, float cy, float rx, float ry) const;
+
+        // Logical-device shadow parameters after the caller's affine
+        // scaling. The proof uses the very same bounded kernels as drawing.
+        struct SampledQuadShadow
+        {
+            float offset_x = 0, offset_y = 0;
+            float blur_radius = 0, spread_radius = 0, alpha = 0;
+            bool inset = false;
+        };
+        // The read-only callback projects actual image/glyph quads at the
+        // supplied transform. Each sample is projected BEFORE root clipping.
+        LayerPixelRect sampled_quad_bounds(
+            const Transform& transform, float blur_radius, float content_alpha,
+            const std::optional<SampledQuadShadow>& shadow,
+            const std::function<LayerPixelRect(const Transform&)>& bounds) const;
 
         virtual void set_clear_color(color color) = 0;
         virtual void set_rect_mask(float x, float y, float width, float height) = 0;

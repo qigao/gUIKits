@@ -616,7 +616,7 @@ void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& ren
     const int lh = static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
     const auto proof = renderer.prepare_local_text(text,10.25f,6.5f,
-                                                   "sans-serif",18,false,transform,flex::Color::White);
+                                                   "sans-serif",18,false,transform,flex::Color::White,1.0f,{},{});
     check_true(proof.has_value());
     if (!proof) continue;
     const flex::LocalLayerSource source{
@@ -720,9 +720,11 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
           target.translate(-32,-26);
         }
         target.set_global_alpha(.6f);
-        if (affine)
-          target.draw_image_tinted(image,24.75f,21.5f,16,9.5f,flex::Color{1,.9f,.8f,.9f});
-        else target.draw_image(image,24.75f,21.5f,16,9.5f);
+        if (affine) {
+          target.set_shadow(flex::Shadow::drop(2,3,1,flex::Color{0,1,1,.6f}));
+          target.set_blur(flex::BlurFilter(1));
+          target.draw_image(image,24.75f,21.5f,16,9.5f);
+        } else target.draw_image(image,24.75f,21.5f,16,9.5f);
         target.restore();
         target.save();
         target.translate(3.25f,-1.5f);
@@ -731,6 +733,10 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
           target.rotate(-7);
           target.scale(.95f,1.05f);
           target.translate(-64,-24);
+        }
+        if (affine) {
+          target.set_shadow(flex::Shadow::inner(1,1,1,flex::Color{.5f,.5f,.5f,.4f}));
+          target.set_blur(flex::BlurFilter(.75f));
         }
         target.draw_text("j W\nFlex",46.25f,9.5f,"sans-serif",15,false,flex::Color::White);
         target.restore();

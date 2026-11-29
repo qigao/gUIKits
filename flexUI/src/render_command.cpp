@@ -505,7 +505,8 @@ std::optional<flex::LocalLayerSource> single_filter_source(
   struct State {
     Transform transform;
     float alpha = 1.0f;
-    bool shadow = false, blur = false;
+    std::optional<flex::Shadow> shadow;
+    std::optional<flex::BlurFilter> blur;
   };
   State state;
   std::vector<State> saves;
@@ -533,14 +534,14 @@ std::optional<flex::LocalLayerSource> single_filter_source(
       state.transform = state.transform * flex::create_transform(0,0,t->degrees,1,1);
     } else if (const auto* t = std::get_if<ScaleCommand>(&command)) {
       state.transform = state.transform * flex::make_scale(t->x,t->y);
-    } else if (std::holds_alternative<SetShadowCommand>(command)) {
-      state.shadow = true;
+    } else if (const auto* effect=std::get_if<SetShadowCommand>(&command)) {
+      state.shadow=effect->shadow;
     } else if (std::holds_alternative<ClearShadowCommand>(command)) {
-      state.shadow = false;
-    } else if (std::holds_alternative<SetBlurCommand>(command)) {
-      state.blur = true;
+      state.shadow.reset();
+    } else if (const auto* effect=std::get_if<SetBlurCommand>(&command)) {
+      state.blur=effect->blur;
     } else if (std::holds_alternative<ClearBlurCommand>(command)) {
-      state.blur = false;
+      state.blur.reset();
     } else if (const auto* alpha = std::get_if<SetGlobalAlphaCommand>(&command)) {
       if (!std::isfinite(alpha->alpha))
         throw std::invalid_argument("Local layer alpha must be finite");
@@ -553,11 +554,10 @@ std::optional<flex::LocalLayerSource> single_filter_source(
       // Alpha/clip cannot expand support. Root draws do not enter capture.
     } else {
       const auto& m = state.transform.data;
-      if (state.shadow || state.blur ||
-          m[6] != 0.0f || m[7] != 0.0f || m[8] != 1.0f ||
+      if (m[6] != 0.0f || m[7] != 0.0f || m[8] != 1.0f ||
           !std::all_of(m,m+9,[](float v){return std::isfinite(v);}))
         return std::nullopt;
-      auto proof=prepare_paint(command,state.transform,state.alpha);
+      auto proof=prepare_paint(command,state.transform,state.alpha,state.shadow,state.blur);
       if (!proof || !proof->replay) return std::nullopt;
       const auto edges=proof->source;
       prepared.emplace_back(index,std::move(*proof));
@@ -649,10 +649,18 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
     LayerReplayPlan plan;
     std::size_t remaining_quads=renderer.local_path_quad_budget();
     const auto prepare = [&](const RenderCommand& command,const flex::Transform& transform,
-                             float alpha) -> std::optional<flex::LocalPaintProof> {
+                             float alpha,const std::optional<flex::Shadow>& shadow,
+                             const std::optional<flex::BlurFilter>& blur)
+                             -> std::optional<flex::LocalPaintProof> {
       if (const auto* text = std::get_if<DrawTextCommand>(&command))
         return renderer.prepare_local_text(text->text,text->x,text->y,text->font,
-                                           text->size,text->bold,transform,text->color);
+            text->size,text->bold,transform,text->color,alpha,
+            shadow.value_or(flex::Shadow{}),blur.value_or(flex::BlurFilter{}));
+      if (const auto* image=std::get_if<DrawImageCommand>(&command))
+        return renderer.prepare_local_image(image->src,image->x,image->y,image->width,
+            image->height,image->tint,transform,alpha,
+            shadow.value_or(flex::Shadow{}),blur.value_or(flex::BlurFilter{}));
+      if (shadow || blur) return std::nullopt;
       if (const auto* fill=std::get_if<FillPathCommand>(&command))
         return renderer.prepare_local_path(fill->d,fill->paint,0.0f,transform,
                                            alpha,remaining_quads);
@@ -674,9 +682,6 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
       if (const auto* line=std::get_if<DrawLineCommand>(&command))
         return renderer.prepare_local_line(line->x1,line->y1,line->x2,line->y2,line->paint,
                                            line->width,transform,alpha,remaining_quads);
-      if (const auto* image=std::get_if<DrawImageCommand>(&command))
-        return renderer.prepare_local_image(image->src,image->x,image->y,image->width,
-                                             image->height,image->tint,transform,alpha);
       return std::nullopt;
     };
     if (const auto source = single_filter_source(commands_,prepare,plan.prepared)) {

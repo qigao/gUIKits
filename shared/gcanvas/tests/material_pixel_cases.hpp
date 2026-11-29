@@ -419,6 +419,30 @@ private:
                 {9,24,blue},{5,24,blue},{23,24,red},{1,1,background_}},
                "native circle, ellipse, affine round mesh and capped segment coverage",
                {circle,ellipse,segment.bounds(),affine.bounds()});
+
+        // The base quad is entirely outside the root, but its outer
+        // shadow enters the framebuffer. Also exercise an independent
+        // sampled blur and an inset mask in a different region.
+        begin(background_);
+        const auto offscreen=Transform::translation(-12,0);
+        const Context::SampledQuadShadow outer{15,0,0,0,1,false};
+        const auto shadow_bounds=canvas_.sampled_quad_bounds(offscreen,0,1,outer,
+            [&](const Transform& t){return canvas_.image_quad_bounds(0,3,8,8,t);});
+        require(!shadow_bounds.empty() && shadow_bounds.x1>8,
+                "offscreen image shadow enters root");
+        canvas_.set_fill_color(as_color(red));
+        canvas_.draw_image_shadow(0,3,8,8,*image_,0,0,Transform::translation(3,0));
+        const auto blurred=Transform::translation(18,19);
+        const Context::SampledQuadShadow inset{2,1,1,0,.8f,true};
+        const auto blur_bounds=canvas_.sampled_quad_bounds(blurred,2,1,inset,
+            [&](const Transform& t){return canvas_.image_quad_bounds(0,0,10,8,t);});
+        canvas_.set_fill_color(color(255,255,255,255));
+        canvas_.draw_image_blur(0,0,10,8,*image_,2,blurred);
+        canvas_.set_fill_color(color(0,0,0,204));
+        canvas_.draw_image_inset_shadow(0,0,10,8,*image_,2,1,1,0,blurred);
+        finish({{9,9,red},{1,1,background_}},
+               "native sampled image shadow, blur and inset coverage",
+               {shadow_bounds,blur_bounds});
     }
 
     void verify_clip_and_order()

@@ -212,8 +212,12 @@ public:
   }
   std::optional<flex::LocalPaintProof> prepare_local_text(
       const std::string& text,float x,float y,const std::string&,float,bool,
-      const flex::Transform& transform,const flex::Color& color) const override {
-    if (!prove_text) return std::nullopt;
+      const flex::Transform& transform,const flex::Color& color,float,
+      const flex::Shadow& shadow,const flex::BlurFilter& blur) const override {
+    if (!prove_text || ((!shadow.is_none() || !blur.is_none()) && !prove_effects))
+      return std::nullopt;
+    effect_shadows.push_back(shadow);
+    effect_blurs.push_back(blur);
     ++text_proofs;
     const auto origin=transform*flex::Vec2{x,y};
     const auto edges=proof_rect(transform,x,y,12,8);
@@ -298,7 +302,9 @@ public:
   }
   std::optional<flex::LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
-      const std::optional<flex::Color>& tint,const flex::Transform& transform,float) const override {
+      const std::optional<flex::Color>& tint,const flex::Transform& transform,float,
+      const flex::Shadow& shadow,const flex::BlurFilter& blur) const override {
+    if ((!shadow.is_none() || !blur.is_none()) && !prove_effects) return std::nullopt;
     if ((!prove_affine_primitives && !flex::is_translation_only(transform)) ||
         (tint && (!prove_tint || !flex::valid_image_tint(*tint))) ||
         src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
@@ -411,7 +417,9 @@ public:
   bool variable_gaussian_capable = false;
   bool local_capable = false, choose_local = true, deny_local = false;
   bool prove_text = false, prove_path = false, prove_affine_primitives = false;
-  bool prove_tint = false;
+  bool prove_tint = false, prove_effects = false;
+  mutable std::vector<flex::Shadow> effect_shadows;
+  mutable std::vector<flex::BlurFilter> effect_blurs;
   int prepared_rect_draws = 0, prepared_image_draws = 0;
   int prepared_round_draws = 0, prepared_line_draws = 0;
   mutable int text_proofs = 0;
@@ -896,6 +904,40 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_true(approx_eq(mixed.top,20));
     check_true(approx_eq(mixed.right,34));
     check_true(approx_eq(mixed.bottom,54));
+  }
+
+  it("passes captured sampled effect values and restores them for later paints") {
+    RecordingRenderer backend;
+    backend.layer_capable=backend.variable_gaussian_capable=backend.local_capable=true;
+    backend.prove_text=true;
+    backend.prove_effects=true;
+    Renderer renderer(&backend);
+    RenderCommandList list(renderer.capabilities());
+    list.begin_frame({100,80,1});
+    list.begin_layer(.75f,false,2);
+    list.save();
+    auto shadow=flex::Shadow::drop(3,4,2,Color{1,0,0,.7f});
+    shadow.spread=-1;
+    list.set_shadow(shadow);
+    list.set_blur(flex::BlurFilter(3));
+    list.draw_text("shadow",12,12,"ui",12,false,Color{1,1,1,1});
+    list.restore();
+    list.draw_text("plain",20,20,"ui",12,false,Color{1,1,1,1});
+    list.end_layer();
+    list.end_frame();
+    list.replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.prepared_text_draws,2);
+    check_equal(backend.effect_shadows.size(),std::size_t{2});
+    check_equal(backend.effect_shadows[0].offset_x,3.0f);
+    check_equal(backend.effect_shadows[0].spread,-1.0f);
+    check_equal(backend.effect_blurs[0].radius,3.0f);
+    check_true(backend.effect_shadows[1].is_none());
+    check_true(backend.effect_blurs[1].is_none());
+    backend.prove_effects=false;
+    list.replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.prepared_text_draws,2);
   }
 
   it("preflights and snapshots variable group blur") {

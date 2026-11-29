@@ -597,3 +597,39 @@ pixels must remain within the union of the actual native proofs. Extend
 the retained manual desktop mixed scene. No new executable or workflow.
 Fresh native CI remains required; desktop GL/Vulkan pixel execution is
 manual and not yet verified. Sampled shadows/primitive blur remain open.
+
+
+## P4i.4f.1 — sampled text and image support
+
+#470 at `88e0656819c496972a3e1a71e0579e1e9670bb51` passed
+all four actual native workflows (Runtime #1616, GLES #424, EGL #416,
+Android #399). The previous circle fixture's pure-color sample was
+corrected without changing the production shader or tolerance.
+
+Retain complete shadow and blur values through local plan save/restore.
+For ordinary images and text, use the actual native glyph/image quad
+projection at each offset of the existing bounded ShadowKernel.
+Outer shadow support includes the transformed shadow offset and actual
+tap offsets; project before root clipping, including offscreen
+sources whose shadows enter the root. Inset masks sample inside the
+original emitted quad; their support cannot exceed it. Existing
+kernel validation and sample caps remain in force. A conservative
+unshifted contribution is retained in the union. No new kernel, guessed
+halo, resource cap or independent replay implementation. Text shares its
+ordinary draw path with frozen-font replay and the renderer checks
+captured alpha, transform and complete effect values. Images retain
+ordinary lazy realization. Fixed Tint with active sampled effects is
+not admitted; production already rejects that combination.
+
+Extend the existing renderer and command tests for frozen effect state,
+save/restore, offscreen shadow admission and sampled replay. The
+existing native material pixel suite verifies sampled image shadow,
+blur and inset coverage and an independently visible shadow from an
+offscreen base. The retained manual desktop mixed scene includes
+sampled image and text effects. No new CI or executable. The new
+exact-head native CI and manual desktop pixel evidence remain pending.
+
+Analytic shape shadows, sampled path effects and multiple layers remain
+future work. Path blur requires its actual pre-clipping mesh support,
+backend-specific sample offset order, and existing command/storage
+admission, rather than translating already clipped bounds.

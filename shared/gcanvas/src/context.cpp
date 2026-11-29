@@ -490,6 +490,49 @@ namespace gcanvas
         return quad_pixel_bounds(make_ellipse_quad(cx,cy,rx,ry));
     }
 
+    LayerPixelRect Context::sampled_quad_bounds(
+        const Transform& transform,float blur_radius,float content_alpha,
+        const std::optional<SampledQuadShadow>& shadow,
+        const std::function<LayerPixelRect(const Transform&)>& bounds) const
+    {
+        validate_transform(transform);
+        validate_shadow_filter(blur_radius,0.0f);
+        // The unshifted support also bounds the inset alpha-mask writes.
+        LayerPixelRect result=bounds(transform);
+        const auto include=[&](LayerPixelRect next) {
+            if (next.empty()) return;
+            if (result.empty()) result=next;
+            else result={(std::min)(result.x0,next.x0),(std::min)(result.y0,next.y0),
+                         (std::max)(result.x1,next.x1),(std::max)(result.y1,next.y1)};
+        };
+        const auto include_samples=[&](const Transform& base,const ShadowKernel& kernel) {
+            for (std::size_t i=0;i<kernel.count;++i)
+            {
+                const auto& sample=kernel.samples[i];
+                include(bounds(offset_transform(base,sample.x,sample.y)));
+            }
+        };
+        if (blur_radius>0)
+            include_samples(transform,make_blur_kernel(blur_radius,content_alpha));
+        if (shadow)
+        {
+            validate_inset_shadow(shadow->offset_x,shadow->offset_y,
+                                  shadow->blur_radius,shadow->spread_radius);
+            const auto kernel=make_shadow_kernel(shadow->blur_radius,shadow->spread_radius,
+                                                 shadow->alpha);
+            if (!shadow->inset)
+            {
+                Transform shifted=transform;
+                shifted.e+=shadow->offset_x;
+                shifted.f+=shadow->offset_y;
+                include_samples(shifted,kernel);
+            }
+            // Inset morphology samples texture coordinates; it cannot
+            // emit a fragment outside the original glyph/image quad.
+        }
+        return result;
+    }
+
     Context::ShadowQuad Context::make_shadow_quad(float x, float y, float width, float height,
                                                    float blur_radius) const
     {

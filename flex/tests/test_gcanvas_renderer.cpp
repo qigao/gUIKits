@@ -74,7 +74,11 @@ class RecordingContext final : public gcanvas::Context {
 public:
   RecordingContext(int width, int height,
                    gcanvas::ResourceLimits limits = {})
-      : Context(gcanvas::CanvasMetrics{width, height}, limits) {}
+      : Context(gcanvas::CanvasMetrics{width, height}, limits) {
+    // Match the native Context's owned default face; do not select it
+    // until drawing, so read-only proof/measurement checks stay meaningful.
+    _default_font=&create_font("default.ttf");
+  }
 
   gcanvas::Backend backend() const noexcept override { return gcanvas::Backend::OpenGL; }
   bool local_text_fixture = false;
@@ -518,7 +522,7 @@ suite("Flex gCanvas renderer") {
     const auto transform = flex::make_translation(5,7) *
         flex::create_transform(0,0,12,1,1) * flex::make_scale(1.2f,.8f) *
         flex::make_translation(3,2);
-    const auto proof = renderer->prepare_local_text("H",8,9,"ui",32,false,transform,flex::Color::White);
+    const auto proof = renderer->prepare_local_text("H",8,9,"ui",32,false,transform,flex::Color::White,1.0f,{},{});
     check_true(proof.has_value());
     check_equal(canvas.texts,0);
     check_true(canvas.selected_font_source().empty());
@@ -533,6 +537,25 @@ suite("Flex gCanvas renderer") {
     check_equal(canvas.font_size(),32);
     renderer->draw_text("H",8,9,"ui",32,false,flex::Color::White);
     check_equal(canvas.last_font_source,"ui-bold.ttf");
+    const auto shadow=flex::Shadow::drop(4,3,2,flex::Color{0,0,0,.8f});
+    const auto blur=flex::BlurFilter(2);
+    // The base image is outside the root. Its shifted shadow enters it.
+    const auto shadow_image=renderer->prepare_local_image("outside.ppm",-12,20,4,4,
+        std::nullopt,flex::Transform{},1,flex::Shadow::drop(12,0,2,flex::Color::White),{});
+    check_true(shadow_image.has_value());
+    check_true(shadow_image->source.right>0);
+    const auto sampled=renderer->prepare_local_text("H",8,9,"ui",32,false,transform,
+                                                   flex::Color::White,1,shadow,blur);
+    check_true(sampled.has_value());
+    renderer->set_shadow(shadow);
+    renderer->set_blur(blur);
+    const int texts_before=canvas.texts;
+    sampled->replay(*renderer);
+    check_true(canvas.texts>texts_before+1);
+    check_true(canvas.text_masks>1);
+    renderer->clear_blur();
+    check_throws_as(sampled->replay(*renderer),std::logic_error);
+    renderer->clear_shadow();
     renderer->translate(1,0);
     check_throws_as(proof->replay(*renderer),std::logic_error);
     renderer->end_frame();
@@ -597,9 +620,9 @@ suite("Flex gCanvas renderer") {
     const auto analytic=renderer->prepare_local_rect(2,3,8,6,1,solid,solid,1,
                                                        axis,.5f,budget);
     const auto image=renderer->prepare_local_image("native-proof.ppm",1,2,8,6,
-                                                   std::nullopt,affine,.5f);
+                                                   std::nullopt,affine,.5f,{},{});
     const auto tinted=renderer->prepare_local_image("native-proof.ppm",1,2,8,6,
-                                                    flex::Color{.5f,.8f,1,.6f},affine,.5f);
+                                                    flex::Color{.5f,.8f,1,.6f},affine,.5f,{},{});
     check_true(tinted.has_value());
     check_equal(canvas.created_images,0);
     check_true(analytic.has_value());
