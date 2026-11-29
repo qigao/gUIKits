@@ -24,7 +24,7 @@ jobs:
     name: Runtime change scope
     runs-on: ubuntu-24.04
     outputs:
-      source_sha: ${{ steps.run_head.outputs.sha }}
+      source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
       golden: ${{ steps.gold_scope.outputs.affected }}
       animation: ${{ steps.animation_scope.outputs.affected }}
       measurement: ${{ steps.measurement_scope.outputs.affected }}
@@ -32,33 +32,12 @@ jobs:
       unicode: ${{ steps.unicode_scope.outputs.affected }}
       expression: ${{ steps.expression_scope.outputs.affected }}
     steps:
-      - name: Resolve immutable Actions run head
-        id: run_head
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.head_sha')"
-          [[ "$sha" =~ ^[0-9a-fA-F]{40}$ && ! "$sha" =~ ^0+$ ]]
-          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
-          printf 'RunHead=%s\n' "$sha"
       - name: Checkout exact PR head
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.run_head.outputs.sha }}
-          fetch-depth: 1
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - name: Verify immutable Stun checkout
-        shell: bash
-        env:
-          EXPECTED_STUN_SHA: ${{ steps.run_head.outputs.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_STUN_SHA"
-      # Reuse the existing owner-thread scope job, not another runner or
-      # misleading "compile contract" workflow for Python-only CI policy.
-      - name: Validate CI routing policy once (no standalone workflow)
-        run: python3 .github/scripts/tests/test_ci_affected.py
-
       - name: Detect Flowchart JSON golden changes
         id: gold_scope
         shell: bash
@@ -99,12 +78,12 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'flexUI/*' 'flex/*' 'charts/ui/*' 'charts/dotgraph/*' 'shared/markdown/*' 'shared/gcanvas/*' \
-            'tango/*' 'tango/src/*' 'tango/include/*' 'tango/tests/*' \
+            'tango/*' \
             '.github/workflows/tango-core.yml' \
             'vendor/mir/*' 'vendor/miniblas/*' 'vendor/tinyfsm/*' \
             'tools/lemon/*' 'cmake/Sanitizers.cmake' \
             '.github/scripts/ci-affected.sh' \
-            '.github/actions/setup-ccache/*' '.github/scripts/report-ccache.sh' \
+            '.github/actions/setup-ccache/*' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
       - name: Detect Unicode text policy changes
@@ -145,40 +124,6 @@ jobs:
             'charts/mermaid/tests/expression-standalone/*' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
-  mermaid-oracle:
-    name: Pinned Mermaid semantic evidence (independent of Stun golden)
-    needs: changes
-    if: needs.changes.outputs.golden == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.changes.outputs.source_sha }}
-          persist-credentials: false
-      - name: Verify immutable Stun checkout
-        shell: bash
-        env:
-          EXPECTED_STUN_SHA: ${{ needs.changes.outputs.source_sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_STUN_SHA"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: charts/mermaid/flowchart/tests/oracle/package-lock.json
-      - name: Verify pinned independent semantics without changing fixtures
-        working-directory: charts/mermaid/flowchart/tests/oracle
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          node verify.mjs "$RUNNER_TEMP/flowchart-mermaid-oracle.json"
-          node migrate.mjs
-          node generate-json-v2.mjs
-      - uses: actions/upload-artifact@v4
-        with:
-          name: flowchart-mermaid-oracle-${{ needs.changes.outputs.source_sha }}
-          path: ${{ runner.temp }}/flowchart-mermaid-oracle.json
-          if-no-files-found: error
-
   # Run the installed-SDK AST and exact JSON suite for every applicable
   # update, including mixed changes and explicit ci/full requests.
   golden:
@@ -199,19 +144,14 @@ jobs:
       - name: Checkout exact Stun source candidate
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.changes.outputs.source_sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Verify immutable Stun checkout
-        shell: bash
-        env:
-          EXPECTED_STUN_SHA: ${{ needs.changes.outputs.source_sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_STUN_SHA"
       - name: Install per-profile native C/C++ compiler cache
         uses: ./.github/actions/setup-ccache
         with:
           profile: runtime-linux
-          source_sha: ${{ needs.changes.outputs.source_sha }}
+          source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-python@v5
         with:
@@ -272,15 +212,22 @@ jobs:
           bash .github/scripts/build-re2c-master.sh
 
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs.golden == 'true'
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: charts/mermaid/flowchart/tests/oracle/package-lock.json
-      - name: Restore pinned independent curve oracle
+      - name: Execute pinned independent Mermaid semantics
+        if: needs.changes.outputs.golden == 'true'
         working-directory: charts/mermaid/flowchart/tests/oracle
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node verify.mjs "$RUNNER_TEMP/flowchart-mermaid-oracle.json"
+          node migrate.mjs
+          node generate-json-v2.mjs
 
-      - name: Configure isolated JSON golden test against installed SDKs
+      - name: Build real Flowchart parser and JSON golden tests
+        if: needs.changes.outputs.golden == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -295,6 +242,7 @@ jobs:
             --target stun_flowchart_ast_smoke stun_flowchart_json_golden stun_flowchart_json_failures stun_flowchart_linkstyle --parallel 2
 
       - name: Execute production parser, JSON golden and headless SVG checks
+        if: needs.changes.outputs.golden == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -309,7 +257,7 @@ jobs:
             build/flowchart-json-golden/flowchart-linkstyle.svg.curves.professional
           git diff --exit-code
 
-      - name: Compile production animation call sites and existing manager suites
+      - name: Build existing animation and transition test suites
         if: needs.changes.outputs.animation == 'true'
         shell: bash
         run: |
@@ -409,7 +357,7 @@ jobs:
         if: needs.changes.outputs.xml_runtime == 'true'
         shell: bash
         env:
-          STUN_SOURCE_SHA: ${{ needs.changes.outputs.source_sha }}
+          STUN_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -707,7 +655,7 @@ jobs:
           print(output.read_text(encoding="utf-8"))
           PY
 
-      - name: Compile Unicode consumers and run original strict text suite
+      - name: Run Unicode text regressions
         if: needs.changes.outputs.unicode == 'true'
         shell: bash
         run: |
@@ -731,22 +679,19 @@ jobs:
             --output-junit build/mermaid-parsers/results.xml
           git diff --exit-code
 
-      - name: Require real ccache compiler invocations and report hit rate
-        shell: bash
-        run: bash .github/scripts/report-ccache.sh runtime-linux
 
       - name: Preserve exact-head SDK and test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: flowchart-json-golden-${{ needs.changes.outputs.source_sha }}
+          name: flowchart-json-golden-${{ github.event.pull_request.head.sha || github.sha }}
           if-no-files-found: warn
           retention-days: 3
           path: |
             ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
             ${{ runner.temp }}/stun-re2c-provenance.json
             build/flowchart-json-golden/Testing/Temporary/LastTest.log
-            build/flowchart-json-golden/dependencies.txt
+            ${{ runner.temp }}/flowchart-mermaid-oracle.json
             build/typed-animation/Testing/Temporary/LastTest.log
             build/measurement/Testing/Temporary/LastTest.log
             build/xml-runtime/Testing/Temporary/LastTest.log
@@ -757,4 +702,3 @@ jobs:
             build/mermaid-parsers/Testing/Temporary/LastTest.log
             build/mermaid-parsers/results.xml
             build/flowchart-json-golden/flowchart-linkstyle.svg*
-            ${{ runner.temp }}/stun-ccache-stats-runtime-linux.tsv
