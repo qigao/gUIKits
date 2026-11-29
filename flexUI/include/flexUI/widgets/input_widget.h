@@ -10,6 +10,7 @@
 #include "../textedit.h"
 #include "../text_value_widget.h"
 #include "../widget.h"
+#include "../event.h"
 #include "../render_command.h"
 #include "../group.h"
 #include "../shapes.h"

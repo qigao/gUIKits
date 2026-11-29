@@ -8,6 +8,7 @@
 #define FLEXUI_TEXTAREA_WIDGET_H
 
 #include "../widget.h"
+#include "../event.h"
 #include "../text_value_widget.h"
 #include "../render_command.h"
 #include "../group.h"
