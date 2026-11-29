@@ -311,6 +311,8 @@ void ContextImplVulkan::draw_image(float x, float y, float width, float height, 
                                   float src_width, float src_height, const Transform& transform)
 {
     const auto snapshot = shader_runtime_->snapshot(material);
+    if (local_layer_region_ && layer_depth_ != 0U && &material != default_image_material_)
+        throw std::invalid_argument("Local effect capture does not admit custom image Material");
     enqueue_material_image(x, y, width, height, image, snapshot, src_x, src_y,
                             src_width, src_height, transform);
 }
@@ -384,8 +386,9 @@ void ContextImplVulkan::enqueue_material_image(float x, float y, float width, fl
 
 std::uint32_t ContextImplVulkan::enqueue_layer_composite(float opacity, std::size_t target)
 {
+    const std::size_t instances = local_layer_region_ ? 2U : 1U;
     if (material_image_draws_.size() >= _resource_limits.max_material_draws ||
-        storage.size() >= uniform_rect_capacity)
+        storage.size() > uniform_rect_capacity - instances)
         throw std::length_error("Vulkan layer composite draw limit exceeded");
 
     // The existing default-image fragment multiplies all four channels by
@@ -412,6 +415,7 @@ std::uint32_t ContextImplVulkan::enqueue_layer_composite(float opacity, std::siz
         end > (std::numeric_limits<std::size_t>::max)())
         throw std::length_error("Vulkan layer composite uniform offset exceeded");
     reserve_command(storage, uniform_rect_capacity);
+    if (local_layer_region_) storage.reserve(storage.size() + instances);
     reserve_command(material_image_draws_, (std::min)(uniform_rect_capacity,
                                                       _resource_limits.max_material_draws));
     material_parameters_.resize(static_cast<std::size_t>(end), 0);
@@ -426,6 +430,28 @@ std::uint32_t ContextImplVulkan::enqueue_layer_composite(float opacity, std::siz
     record.resolution = vec2(_width, _height);
     record.uvs[0] = vec2(0);
     record.uvs[1] = vec2(1);
+    if (local_layer_region_)
+    {
+        // Private filter geometry fills the local viewport and samples the
+        // whole tile. Parent geometry/UVs cover only the requested output.
+        const auto tile = local_layer_region_->allocation;
+        const auto out = local_layer_region_->output;
+        const float w = static_cast<float>(tile.x1-tile.x0);
+        const float h = static_cast<float>(tile.y1-tile.y0);
+        record.resolution = vec2(w,h);
+        storage.push_back(record);
+        const auto nx = [&](int x) { return 2.0f*static_cast<float>(x)/static_cast<float>(_width)-1.0f; };
+        const auto ny = [&](int y) { return 2.0f*static_cast<float>(y)/static_cast<float>(_height)-1.0f; };
+        record.vertices[0] = vec2(nx(out.x0),ny(out.y0));
+        record.vertices[1] = vec2(nx(out.x1),ny(out.y0));
+        record.vertices[2] = vec2(nx(out.x0),ny(out.y1));
+        record.vertices[3] = vec2(nx(out.x1),ny(out.y1));
+        record.resolution = vec2(out.x1-out.x0,out.y1-out.y0);
+        record.uvs[0] = vec2(static_cast<float>(out.x0-tile.x0)/w,
+                             static_cast<float>(out.y0-tile.y0)/h);
+        record.uvs[1] = vec2(static_cast<float>(out.x1-tile.x0)/w,
+                             static_cast<float>(out.y1-tile.y0)/h);
+    }
     const auto instance = static_cast<std::uint32_t>(storage.size());
     storage.push_back(record);
     material_image_draws_.push_back({instance,
@@ -446,18 +472,23 @@ void ContextImplVulkan::destroy_layer_target(layer_target& target) noexcept
     target = {};
 }
 
+void ContextImplVulkan::release_layer_slot(frame_resources& frame) noexcept
+{
+    for (std::size_t i = 0; i < frame.layer_target_count; ++i)
+        destroy_layer_target(frame.layer_targets[i]);
+    frame.layer_target_count = 0;
+    destroy_layer_target(frame.layer_filter_scratch);
+    frame.layer_extent = {};
+    frame.local_layer_pool = false;
+    frame.layer_filter_material_sets.fill(VK_NULL_HANDLE);
+    frame.layer_filter_offsets.clear();
+}
+
 void ContextImplVulkan::destroy_layer_resources() noexcept
 {
     const auto device = VulkanSharedInfo::getInstance()->device;
     for (auto& frame : frameResources)
-    {
-        for (std::size_t i = 0; i < frame.layer_target_count; ++i)
-            destroy_layer_target(frame.layer_targets[i]);
-        frame.layer_target_count = 0;
-        destroy_layer_target(frame.layer_filter_scratch);
-        frame.layer_filter_material_sets.fill(VK_NULL_HANDLE);
-        frame.layer_filter_offsets.clear();
-    }
+        release_layer_slot(frame);
     for (auto& filter : layer_filter_programs_)
     {
         if (filter.pipeline) vkDestroyPipeline(device, filter.pipeline, nullptr);
@@ -507,6 +538,29 @@ void ContextImplVulkan::prepare_layer_filter_pipeline(std::size_t program_index)
 
 void ContextImplVulkan::prepare_layer_resources(frame_resources& frame)
 {
+    const auto extent = layer_extent(local_layer_region_ ? &*local_layer_region_ : nullptr);
+    const bool changed = frame.layer_target_count != 0U &&
+        (frame.layer_extent.width != extent.width || frame.layer_extent.height != extent.height);
+    auto* shared = VulkanSharedInfo::getInstance();
+    if (local_layer_region_)
+    {
+        VkPhysicalDeviceProperties properties{};
+        vkGetPhysicalDeviceProperties(shared->bestPhysicalDevice, &properties);
+        const auto& limits = properties.limits;
+        const auto tile = local_layer_region_->allocation;
+        if (extent.width > limits.maxFramebufferWidth || extent.height > limits.maxFramebufferHeight ||
+            extent.width > limits.maxImageDimension2D || extent.height > limits.maxImageDimension2D ||
+            swapchainExtent.width > limits.maxViewportDimensions[0] ||
+            swapchainExtent.height > limits.maxViewportDimensions[1] ||
+            -static_cast<double>(tile.x0) < limits.viewportBoundsRange[0] ||
+            -static_cast<double>(tile.y0) < limits.viewportBoundsRange[0] ||
+            static_cast<double>(_width)-tile.x0 > limits.viewportBoundsRange[1] ||
+            static_cast<double>(_height)-tile.y0 > limits.viewportBoundsRange[1])
+            throw std::length_error("Vulkan local layer exceeds device dimensions");
+    }
+    // Only the selected completed slot is retired; other in-flight slots
+    // retain their own attachments/descriptors. No device-wide wait.
+    if (changed) release_layer_slot(frame);
     const bool filters_ready = std::all_of(layer_filter_weights_.begin(), layer_filter_weights_.end(),
         [&](const auto& filter) {
             for (std::size_t i = 0; i < filter.effect.pass_count; ++i)
@@ -517,8 +571,10 @@ void ContextImplVulkan::prepare_layer_resources(frame_resources& frame)
         });
     if (frame.layer_target_count >= layer_peak_depth_ && filters_ready &&
         (!layer_needs_filter_ || frame.layer_filter_scratch.framebuffer != VK_NULL_HANDLE))
+    {
+        frame.local_layer_pool = local_layer_region_.has_value();
         return;
-    auto* shared = VulkanSharedInfo::getInstance();
+    }
     const auto device = shared->device;
     VkFormatProperties properties{};
     vkGetPhysicalDeviceFormatProperties(shared->bestPhysicalDevice, selectedImageFormat, &properties);
@@ -533,7 +589,7 @@ void ContextImplVulkan::prepare_layer_resources(frame_resources& frame)
         VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         info.imageType = VK_IMAGE_TYPE_2D;
         info.format = format;
-        info.extent = {swapchainExtent.width, swapchainExtent.height, 1};
+        info.extent = {extent.width, extent.height, 1};
         info.mipLevels = info.arrayLayers = 1;
         info.samples = VK_SAMPLE_COUNT_1_BIT;
         info.tiling = VK_IMAGE_TILING_OPTIMAL;
@@ -603,8 +659,8 @@ void ContextImplVulkan::prepare_layer_resources(frame_resources& frame)
             fb.renderPass = layer_clear_pass_;
             fb.attachmentCount = 2;
             fb.pAttachments = attachments;
-            fb.width = swapchainExtent.width;
-            fb.height = swapchainExtent.height;
+            fb.width = extent.width;
+            fb.height = extent.height;
             fb.layers = 1;
             vku::err_check(vkCreateFramebuffer(device, &fb, nullptr, &target.framebuffer));
 
@@ -644,6 +700,8 @@ void ContextImplVulkan::prepare_layer_resources(frame_resources& frame)
         if (new_scratch)
             allocate_target(frame.layer_filter_scratch);
         frame.layer_target_count = (std::max)(previous_count, layer_peak_depth_);
+        frame.layer_extent = extent;
+        frame.local_layer_pool = local_layer_region_.has_value();
     }
     catch (...)
     {
@@ -664,12 +722,13 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
                                            VkDescriptorSet descriptor_set)
 {
     auto& frame = frameResources[external_target_ ? 0U : currentFrame];
-    const auto begin_pass = [&](VkRenderPass pass, VkFramebuffer target, VkClearValue clear)
+    const auto begin_pass = [&](VkRenderPass pass, VkFramebuffer target, VkClearValue clear,
+                                VkExtent2D extent)
     {
         VkRenderPassBeginInfo info{VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO};
         info.renderPass = pass;
         info.framebuffer = target;
-        info.renderArea.extent = swapchainExtent;
+        info.renderArea.extent = extent;
         std::array<VkClearValue, 2> values{};
         values[0] = clear;
         values[1].depthStencil = {1.0f, 0};
@@ -705,14 +764,22 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
     };
     const auto filter_pass = [&](const layer_target& input, const layer_target& output,
                                  std::uint32_t instance, std::uint32_t parameter_offset,
-                                 std::size_t program_index)
+                                 std::size_t program_index, std::size_t pass_index)
     {
-        begin_pass(layer_clear_pass_, output.framebuffer, VkClearValue{});
+        begin_pass(layer_clear_pass_, output.framebuffer, VkClearValue{}, frame.layer_extent);
         VkViewport viewport{};
-        viewport.width = static_cast<float>(_width);
-        viewport.height = static_cast<float>(_height);
+        viewport.width = static_cast<float>(frame.layer_extent.width);
+        viewport.height = static_cast<float>(frame.layer_extent.height);
         viewport.maxDepth = 1.0f;
-        const VkRect2D scissor{{0, 0}, swapchainExtent};
+        VkRect2D scissor{{0, 0}, frame.layer_extent};
+        if (local_layer_region_)
+        {
+            const auto tile = local_layer_region_->allocation;
+            const auto area = local_layer_region_->passes[pass_index].output;
+            scissor = {{area.x0-tile.x0, area.y0-tile.y0},
+                {static_cast<std::uint32_t>(area.x1-area.x0),
+                 static_cast<std::uint32_t>(area.y1-area.y0)}};
+        }
         vkCmdSetViewport(command_buffer, 0, 1, &viewport);
         vkCmdSetScissor(command_buffer, 0, 1, &scissor);
         vkCmdBindIndexBuffer(command_buffer, indexBuffer, 0, VK_INDEX_TYPE_UINT32);
@@ -722,8 +789,8 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
             frame.layer_filter_material_sets[program_index], input.texture_set};
         vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
             image_pipeline_layout_, 0, 3, sets, 1, &parameter_offset);
-        // The already recorded composite instance is a physical full-target
-        // quad, so reuse it without adding paint instances or changing order.
+        // Full frames reuse the composite quad; local frames use their
+        // private full-tile quad excluded from ordinary paint replay.
         vkCmdDrawIndexed(command_buffer, static_cast<std::uint32_t>(rect_indices.size()),
                          1, 0, 0, instance);
         vkCmdEndRenderPass(command_buffer);
@@ -732,13 +799,15 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
     std::array<bool, layer_depth_limit> used{};
     std::size_t first_sequence = 0;
     auto active_alpha = target_alpha_;
-    begin_pass(layer_clear_pass_, framebuffer, clearValue);
+    bool capturing_local = false;
+    begin_pass(layer_clear_pass_, framebuffer, clearValue, swapchainExtent);
     for (const auto& boundary : layer_boundaries_)
     {
         // Boundaries are in paint order. Explicit terminal indices prevent
         // a restored ancestor's old convex-mask records becoming draws.
         record_draw_sequences(command_buffer, descriptor_set, first_sequence,
-                              boundary.sequence, boundary.instance, active_alpha);
+                              boundary.sequence, boundary.instance, active_alpha,
+                              capturing_local ? &*local_layer_region_ : nullptr);
         vkCmdEndRenderPass(command_buffer);
         auto& target = frame.layer_targets[boundary.target];
         if (boundary.begin)
@@ -756,7 +825,8 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
             }
             used[boundary.target] = true;
             active_alpha = TargetAlphaMode::PremultipliedSourceOver;
-            begin_pass(layer_clear_pass_, target.framebuffer, VkClearValue{});
+            begin_pass(layer_clear_pass_, target.framebuffer, VkClearValue{}, frame.layer_extent);
+            capturing_local = local_layer_region_.has_value();
         }
         else
         {
@@ -780,7 +850,7 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
                     const auto& operation = effect.passes[i];
                     auto& output = attachment(operation.output);
                     filter_pass(attachment(operation.input), output, boundary.instance,
-                                offsets[operation.parameter_slot], detail::layer_program_slot(operation.abi));
+                                offsets[operation.parameter_slot], detail::layer_program_slot(operation.abi), i);
                     sample_ready(output);
                 }
             }
@@ -791,7 +861,9 @@ void ContextImplVulkan::record_layer_frame(VkCommandBuffer command_buffer, VkFra
                 : frame.layer_targets[boundary.target - 1U].framebuffer;
             active_alpha = boundary.target == 0 ? target_alpha_
                 : TargetAlphaMode::PremultipliedSourceOver;
-            begin_pass(layer_resume_pass_, parent_target, clearValue);
+            begin_pass(layer_resume_pass_, parent_target, clearValue,
+                       boundary.target == 0 ? swapchainExtent : frame.layer_extent);
+            capturing_local = false;
         }
         first_sequence = boundary.sequence;
     }
@@ -890,7 +962,8 @@ void ContextImplVulkan::update_material_storage(frame_resources& frame)
                 const auto bytes = detail::layer_filter_block_bytes(pass.abi);
                 const auto slot = pass.parameter_slot;
                 packed_filters[i][slot] = detail::pack_layer_effect_pass(
-                    pass, snapshot.weights[j / 2U], asset, shader::Target::Vulkan, _width, _height);
+                    pass, snapshot.weights[j / 2U], asset, shader::Target::Vulkan,
+                    static_cast<int>(frame.layer_extent.width), static_cast<int>(frame.layer_extent.height));
                 const auto offset = align(required);
                 required = offset + bytes;
                 if (required > (std::numeric_limits<std::uint32_t>::max)() ||
