@@ -539,7 +539,18 @@ GCanvasWindowHost::create(GCanvasWindowHostConfig config,
                      "Flex gCanvas renderer creation failed with an unknown exception")};
   }
 
+  clipboard::Port clipboard_port;
+  if (impl->window->supports_clipboard()) {
+    clipboard_port = {impl->window.get(),
+      [](void* context, std::size_t maximum) {
+        return static_cast<gcanvas::Window*>(context)->read_clipboard_text(maximum);
+      },
+      [](void* context, std::string_view text, std::size_t maximum) {
+        static_cast<gcanvas::Window*>(context)->write_clipboard_text(text, maximum);
+      }};
+  }
   auto built = builder.renderer(impl->renderer.get())
+                   .clipboard_port(clipboard_port)
                    .completion_wakeup(
                        {&wake_gcanvas_event_loop, nullptr})
                    .build();

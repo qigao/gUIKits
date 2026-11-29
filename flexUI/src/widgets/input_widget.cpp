@@ -1097,7 +1097,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
       if (textedit_ &&
           text_input_common::handle_copy_shortcut(
               ctrl, event.key,
-              [&]() { return has_selection() && text_input_common::copy_selection_to_clipboard(textedit_->copy()); })) {
+              [&]() { return has_selection() && text_input_common::copy_selection_to_clipboard(elem, textedit_->copy()); })) {
         return true;
       }
       break;
@@ -1110,7 +1110,12 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
                 if (!has_selection()) {
                   return false;
                 }
-                return text_input_common::copy_selection_to_clipboard(textedit_->cut());
+                if (!text_input_common::copy_selection_to_clipboard(elem, textedit_->copy())) {
+                  return false;
+                }
+                // Never delete the selection before the actual clipboard write.
+                textedit_->cut();
+                return true;
               },
               [&]() {
                 text_input_common::finish_text_change(
@@ -1126,7 +1131,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
               ctrl, event.key, readonly,
               [&]() {
                 std::string text;
-                if (!text_input_common::read_clipboard_text(text)) {
+                if (!text_input_common::read_clipboard_text(elem, text)) {
                   return false;
                 }
                 textedit_->paste(text);

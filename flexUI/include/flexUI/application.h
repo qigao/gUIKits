@@ -421,6 +421,8 @@ public:
   /// Replaces the borrowed renderer used by subsequently built candidates.
   DesktopApplicationBuilder &renderer(flex::Renderer *renderer) noexcept;
   DesktopApplicationBuilder &box_options(BoxOptions options);
+  /// Borrowed host capability; retained across atomic application reload.
+  DesktopApplicationBuilder &clipboard_port(clipboard::Port port);
   DesktopApplicationBuilder &limits(DesktopApplicationLimits limits);
   /// Installs a borrowed allocation-free callback invoked after successful
   /// completion publication. Its context must outlive the built application

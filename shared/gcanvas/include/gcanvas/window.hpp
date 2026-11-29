@@ -5,6 +5,8 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <cstddef>
 
 #include "gcanvas/context.hpp"
 #include "gcanvas/event.hpp"
@@ -140,6 +142,13 @@ namespace gcanvas
         /// Acquires or releases native GUI pointer capture. Unsupported
         /// platforms throw std::logic_error instead of changing cursor mode.
         void set_pointer_capture(bool captured);
+
+        /// Actual native text clipboard on the Window owner thread. Empty read
+        /// succeeds with an empty string. Failure throws; no process fallback.
+        /// Native Win32 support is implemented; other hosts reject explicitly.
+        bool supports_clipboard() const noexcept;
+        std::string read_clipboard_text(std::size_t maximum);
+        void write_clipboard_text(std::string_view text, std::size_t maximum);
 
         bool is_fullscreen();
 

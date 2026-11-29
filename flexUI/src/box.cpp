@@ -580,7 +580,7 @@ BoxOptions BoxOptions::legacy_without_jit() {
 }
 
 Box::Box(flex::Renderer* renderer, BoxOptions options)
-    : theme_mode_(options.theme),
+    : clipboard_(options.clipboard), theme_mode_(options.theme),
       bindings_([this]() {
         dirty_style_ = true;
         dirty_layout_ = true;

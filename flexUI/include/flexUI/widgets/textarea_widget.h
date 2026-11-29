@@ -149,9 +149,9 @@ private:
   bool handle_composition_update(const Event& event, Element& elem);
   bool handle_composition_end(const Event& event, Element& elem);
 
-  bool copy_selection_to_clipboard() const;
-  bool cut_selection_to_clipboard();
-  bool paste_from_clipboard();
+  bool copy_selection_to_clipboard(const Element& elem) const;
+  bool cut_selection_to_clipboard(const Element& elem);
+  bool paste_from_clipboard(const Element& elem);
 
   void insert_text(const std::string& str);
   void delete_selection();

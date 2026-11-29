@@ -4,6 +4,9 @@
 
 #include "stb_image.h"
 #include <cmath>
+#include <algorithm>
+#include <exception>
+#include <system_error>
 #include <cstring>
 #include <iostream>
 #include <limits>
@@ -359,6 +362,182 @@ namespace gcanvas
 #else
         (void)captured;
         throw std::logic_error("native pointer capture is not supported on this platform");
+#endif
+    }
+
+#ifdef _WIN32
+    namespace
+    {
+        [[noreturn]] void clipboard_native_error(const char* operation)
+        {
+            throw std::system_error(static_cast<int>(GetLastError()), std::system_category(), operation);
+        }
+
+        // Explicit retirement on success; on an earlier exception each still
+        // owned native obligation is released once, never retried.
+        class ClipboardSession
+        {
+        public:
+            explicit ClipboardSession(HWND window)
+            {
+                if (!OpenClipboard(window)) clipboard_native_error("OpenClipboard");
+            }
+            ~ClipboardSession()
+            {
+                if (opened_ && !CloseClipboard()) std::terminate();
+            }
+            void close()
+            {
+                opened_ = false;
+                if (!CloseClipboard()) clipboard_native_error("CloseClipboard");
+            }
+            ClipboardSession(const ClipboardSession&) = delete;
+            ClipboardSession& operator=(const ClipboardSession&) = delete;
+        private:
+            bool opened_ = true;
+        };
+
+        class ClipboardStorage
+        {
+        public:
+            explicit ClipboardStorage(std::size_t bytes)
+                : handle_(GlobalAlloc(GMEM_MOVEABLE, bytes))
+            {
+                if (!handle_) throw std::bad_alloc();
+            }
+            ~ClipboardStorage()
+            {
+                if (handle_ && GlobalFree(handle_) != nullptr) std::terminate();
+            }
+            HGLOBAL get() const noexcept { return handle_; }
+            void transfer() noexcept { handle_ = nullptr; }
+            ClipboardStorage(const ClipboardStorage&) = delete;
+            ClipboardStorage& operator=(const ClipboardStorage&) = delete;
+        private:
+            HGLOBAL handle_;
+        };
+
+        class ClipboardLock
+        {
+        public:
+            explicit ClipboardLock(HGLOBAL handle) : handle_(handle), data_(GlobalLock(handle))
+            {
+                if (!data_) clipboard_native_error("GlobalLock");
+            }
+            ~ClipboardLock() { if (handle_) unlock(); }
+            void* data() const noexcept { return data_; }
+            void unlock() noexcept
+            {
+                // A still-locked buffer cannot safely be freed/closed. Treat
+                // an actual native unlock failure as an ownership invariant.
+                SetLastError(NO_ERROR);
+                if (!GlobalUnlock(handle_) && GetLastError() != NO_ERROR) std::terminate();
+                handle_ = nullptr;
+            }
+            ClipboardLock(const ClipboardLock&) = delete;
+            ClipboardLock& operator=(const ClipboardLock&) = delete;
+        private:
+            HGLOBAL handle_;
+            void* data_;
+        };
+
+        void admit_clipboard_limit(std::size_t maximum)
+        {
+            if (maximum == 0 || maximum >= static_cast<std::size_t>(std::numeric_limits<int>::max()))
+                throw std::invalid_argument("invalid clipboard text limit");
+        }
+    }
+#endif
+
+    bool Window::supports_clipboard() const noexcept
+    {
+#ifdef _WIN32
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    void Window::write_clipboard_text(std::string_view text, std::size_t maximum)
+    {
+#ifdef _WIN32
+        admit_clipboard_limit(maximum);
+        if (text.size() > maximum) throw std::length_error("clipboard text exceeds limit");
+        if (text.find('\0') != std::string_view::npos)
+            throw std::invalid_argument("clipboard text contains NUL");
+        const int units = text.empty() ? 0 :
+            MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
+                                static_cast<int>(text.size()), nullptr, 0);
+        if (!text.empty() && units == 0) clipboard_native_error("clipboard UTF-8 conversion");
+        ClipboardStorage storage((static_cast<std::size_t>(units) + 1U) * sizeof(wchar_t));
+        {
+            ClipboardLock lock(storage.get());
+            auto* wide = static_cast<wchar_t*>(lock.data());
+            if (units != 0 &&
+                MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(),
+                                    static_cast<int>(text.size()), wide, units) != units)
+                clipboard_native_error("clipboard UTF-8 conversion");
+            wide[units] = L'\0';
+        }
+        // Allocate and validate before mutating the real system clipboard.
+        ClipboardSession session(glfwGetWin32Window(getImpl(this)->_glfw_window));
+        if (!EmptyClipboard()) clipboard_native_error("EmptyClipboard");
+        if (!SetClipboardData(CF_UNICODETEXT, storage.get()))
+            clipboard_native_error("SetClipboardData");
+        storage.transfer();
+        session.close();
+#else
+        (void)text; (void)maximum;
+        throw std::logic_error("native clipboard is unavailable on this platform");
+#endif
+    }
+
+    std::string Window::read_clipboard_text(std::size_t maximum)
+    {
+#ifdef _WIN32
+        admit_clipboard_limit(maximum);
+        ClipboardSession session(glfwGetWin32Window(getImpl(this)->_glfw_window));
+        if (!IsClipboardFormatAvailable(CF_UNICODETEXT))
+        {
+            session.close();
+            return {};
+        }
+        HGLOBAL memory = GetClipboardData(CF_UNICODETEXT);
+        if (!memory) clipboard_native_error("GetClipboardData");
+        const std::size_t extent = GlobalSize(memory);
+        if (extent < sizeof(wchar_t) || extent % sizeof(wchar_t) != 0)
+            throw std::runtime_error("invalid native clipboard text storage");
+        std::string text;
+        {
+            ClipboardLock lock(memory);
+            const auto* wide = static_cast<const wchar_t*>(lock.data());
+            const std::size_t capacity = extent / sizeof(wchar_t);
+            const std::size_t scan = std::min(capacity, maximum + 1U);
+            std::size_t units = 0;
+            while (units < scan && wide[units] != L'\0') ++units;
+            if (units == scan)
+            {
+                if (capacity > maximum) throw std::length_error("clipboard text exceeds limit");
+                throw std::runtime_error("unterminated native clipboard text");
+            }
+            if (units != 0)
+            {
+                const int bytes = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide,
+                    static_cast<int>(units), nullptr, 0, nullptr, nullptr);
+                if (bytes == 0) clipboard_native_error("clipboard UTF-16 conversion");
+                if (static_cast<std::size_t>(bytes) > maximum)
+                    throw std::length_error("clipboard text exceeds limit");
+                text.resize(static_cast<std::size_t>(bytes));
+                if (WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, wide,
+                    static_cast<int>(units), text.data(), bytes, nullptr, nullptr) != bytes)
+                    clipboard_native_error("clipboard UTF-16 conversion");
+            }
+        }
+        session.close();
+        return text;
+#else
+        (void)maximum;
+        throw std::logic_error("native clipboard is unavailable on this platform");
 #endif
     }
 

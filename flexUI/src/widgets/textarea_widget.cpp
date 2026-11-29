@@ -1170,18 +1170,17 @@ bool TextAreaWidget::handle_key_down(const Event& event, Element& elem) {
   const bool readonly = readonly_ || elem.has_state("readonly");
 
   if (text_input_common::handle_copy_shortcut(ctrl, event.key, [&]() {
-        copy_selection_to_clipboard();
-        return true;
+        return copy_selection_to_clipboard(elem);
       })) {
     return true;
   }
   if (text_input_common::handle_cut_shortcut(
-          ctrl, event.key, readonly, [&]() { return cut_selection_to_clipboard(); },
+          ctrl, event.key, readonly, [&]() { return cut_selection_to_clipboard(elem); },
           [&]() { elem.mark_paint_dirty(); })) {
     return true;
   }
   if (text_input_common::handle_paste_shortcut(
-          ctrl, event.key, readonly, [&]() { return paste_from_clipboard(); },
+          ctrl, event.key, readonly, [&]() { return paste_from_clipboard(elem); },
           [&]() { elem.mark_paint_dirty(); })) {
     return true;
   }
@@ -1329,20 +1328,20 @@ std::string TextAreaWidget::selected_text() const {
   return text_.substr(static_cast<size_t>(start), static_cast<size_t>(end - start));
 }
 
-bool TextAreaWidget::copy_selection_to_clipboard() const {
+bool TextAreaWidget::copy_selection_to_clipboard(const Element& elem) const {
   const std::string selected = selected_text();
-  return text_input_common::copy_selection_to_clipboard(selected);
+  return text_input_common::copy_selection_to_clipboard(elem, selected);
 }
 
-bool TextAreaWidget::cut_selection_to_clipboard() {
-  if (!copy_selection_to_clipboard()) return false;
+bool TextAreaWidget::cut_selection_to_clipboard(const Element& elem) {
+  if (!copy_selection_to_clipboard(elem)) return false;
   delete_selection();
   return true;
 }
 
-bool TextAreaWidget::paste_from_clipboard() {
+bool TextAreaWidget::paste_from_clipboard(const Element& elem) {
   std::string utf8;
-  if (!text_input_common::read_clipboard_text(utf8)) return false;
+  if (!text_input_common::read_clipboard_text(elem, utf8)) return false;
   insert_text(utf8);
   return true;
 }

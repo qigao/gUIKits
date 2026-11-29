@@ -37,6 +37,18 @@ owned by that window. A host handles the notification by clearing its own UI foc
 capture state. Focus gain does not restore either state automatically. Native capture is also
 released during window destruction; this cleanup does not change listener ownership.
 
+## Native text clipboard
+
+The window owner thread may use the actual native text clipboard. Windows
+uses its own HWND with CF_UNICODETEXT, strict UTF-8/UTF-16 conversion, bounded
+NUL scanning and allocation, explicit empty success and native error
+propagation. Writes validate and allocate before opening/emptying the
+clipboard, transfer GlobalAlloc storage exactly once, and close before
+returning success. A close error after mutation is an error, not a retry.
+No process-local cache or automatic retry. Native Linux/macOS clipboard
+providers are not implemented in this slice: supports_clipboard() is false
+and operations reject explicitly. No claim of Wayland/X11 selection support.
+
 ## Window coordinate contract
 
 The GLFW adapter keeps three coordinate domains separate:
