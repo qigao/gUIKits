@@ -72,7 +72,8 @@ public:
   /// @return MouseDown/MouseUp, or a scalar, button, action or modifier error.
   GCanvasInputResult mouse_button(const gcanvas::mouse_button_event &native);
 
-  /// @param native Native key action and modifier state; repeat maps to KeyDown.
+  /// @param native Native key action, scan code and modifier state.
+  /// Repeat is retained on KeyDown; native scan codes are platform-local.
   /// @return KeyDown/KeyUp, or UnsupportedAction/InvalidModifiers.
   GCanvasInputResult key(const gcanvas::key_event &native) const;
 

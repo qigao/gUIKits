@@ -70,17 +70,37 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check(invalid_mods.error.code == flexUI::GCanvasInputErrorCode::InvalidModifiers);
   }
 
-  it("treats key repeat as key down and filters lock-state modifiers") {
+  it("preserves press repeat release and native scan code without changing shortcut modifiers") {
     flexUI::GCanvasInputNormalizer normalizer;
     const auto mods = static_cast<gcanvas::keyboard_mod>(
         gcanvas::KEY_MOD_ALT | gcanvas::KEY_MOD_SUPER | gcanvas::KEY_MOD_CAPS_LOCK);
-    const auto repeated = normalizer.key({gcanvas::KEY_A, 0, gcanvas::ACTION_REPEAT, mods, "a"});
+    const auto pressed = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "a"});
+    const auto repeated = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_REPEAT, mods, "a"});
+    const auto released = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_RELEASE, mods, "a"});
+
+    check(static_cast<bool>(pressed));
+    check(static_cast<bool>(released));
+    check(pressed.event->type == flexUI::EventType::KeyDown);
+    check(released.event->type == flexUI::EventType::KeyUp);
+    check_false(pressed.event->repeat);
+    check_false(released.event->repeat);
+    check_equal(pressed.event->native_scancode, 30);
+    check_equal(released.event->native_scancode, 30);
 
     check(static_cast<bool>(repeated));
     check(repeated.event->type == flexUI::EventType::KeyDown);
     check(repeated.event->key == flexUI::KeyCode::A);
+    check_true(repeated.event->repeat);
+    check_equal(repeated.event->native_scancode, 30);
     check_equal(repeated.event->mods,
                 static_cast<int>(flexUI::KeyMod::Alt) | static_cast<int>(flexUI::KeyMod::Super));
+
+    const auto unknown = normalizer.key(
+        {gcanvas::KEY_UNKNOWN, 123, gcanvas::ACTION_PRESS, mods, nullptr});
+    check(static_cast<bool>(unknown));
+    check(unknown.event->key == flexUI::KeyCode::Unknown);
+    check_equal(unknown.event->native_scancode, 123);
+    check_false(unknown.event->repeat);
 
     const auto invalid_mods = normalizer.key({gcanvas::KEY_A, 0, gcanvas::ACTION_PRESS,
                                               static_cast<gcanvas::keyboard_mod>(0x4000), "a"});

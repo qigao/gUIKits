@@ -229,3 +229,17 @@ surface destruction, resumes on a replacement ANativeWindow, then verifies a sec
 using the pre-existing texture while also exercising text and analytic primitives. The
 OpenGL/Vulkan libraries are also inspected through their exported link interfaces to ensure GLFW
 is confined to `gCanvas::Window`.
+
+## Native keyboard identity
+
+The gCanvas callback already exposes press/repeat/release, platform-local scan
+code and modifiers separately from committed character input. FlexUI now
+retains repeat and native_scancode in its existing KeyDown/KeyUp Event and
+pointer-free C++ ScriptEventSnapshot. A synthetic event has scan code -1;
+unknown logical keys can still retain a real native scan code. No extra key
+or text event is synthesized. Existing logical shortcut mapping and modifier
+projection remain unchanged in this slice. Scan codes are not portable key
+identifiers, key names are not committed text, and the external Toad ABI does
+not yet expose the new snapshot fields. Full physical key mapping, lock
+state and native IME composition need their own measured host contract.
+Linux native clipboard protocol completion is tracked in #480.
