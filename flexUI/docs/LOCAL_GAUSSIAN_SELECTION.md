@@ -96,3 +96,33 @@ Backdrop/damage requires paint-order dependencies and old/new output/input
 regions; bounded source selection alone is not incremental whole-frame
 damage or evidence of speedup. Keep #412 OPEN until its remaining original
 gates are satisfied. No merge, SDK release or production budget changes.
+
+
+### P4i.4b raster lattice correction
+
+Native GUI #169 on `0440ef36c9c3be12fbb8485b531d5f3e90c779df` isolated
+the mismatch to ordinary analytic rounded rectangle coverage. GL at 1x:
+rounded-only 8 RGBA components outside tolerance 2, image-only 0;
+Vulkan at 1.25x: rounded-only 63, image-only 0. Enlarging the conservative
+source rectangle without changing paint changes the mismatch. The actual
+shader has derivative-dependent and degenerate edge expressions; these
+results do not prove which expression is causal.
+
+Keep the existing Shader and raster algorithms unchanged. The shared
+region planner now expands only the allocated attachment to preserve the
+root 2x2 raster lattice: even x0 and y0, and even (surfaceHeight-y1) for
+the GL/GLES bottom-left origin. This also handles odd root heights. No
+change to source support, capture, pass dependencies, pass output, or
+final composite bounds. Extra transparent storage and clear work are
+included in exact admission/retained-pool costs; production limits are
+unchanged. The largest shared external GPU case now charges 392 retained
+pixels and 8428 work pixels, with exact/one-below checks on that case.
+Managed Vulkan accounts for actual padded sizes of both live slots.
+All mixed, rounded-only, image-only, alternate-origin and shifted-edge
+comparisons now execute at all three DPI values, even if the first
+comparison is green. Original tolerance 2 is unchanged.
+
+This is a causal candidate, not a verified fix until the exact-head
+native GL/GLES/Vulkan results are available. If still RED, distinguish
+undefined degenerate smoothstep/coverage expressions from viewport
+rounding using the isolated cases; do not silently relax the oracle.
