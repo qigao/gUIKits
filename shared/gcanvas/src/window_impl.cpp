@@ -32,6 +32,8 @@
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 #include "ime_win32.hpp"
+#elif defined(__APPLE__)
+#include "ime_macos.hpp"
 #endif
 
 namespace gcanvas
@@ -476,6 +478,20 @@ namespace gcanvas
         }
         impl->_ime->synchronize(target.composition_id, caret);
         impl->_native_callback_errors.rethrow_pending();
+#elif defined(__APPLE__)
+        auto* impl = getImpl(this);
+        if (!impl->_ime)
+            throw std::logic_error("text input synchronization requires a Window context");
+        if (!impl->_ime->active_id()) return;
+        double x = 0.0, y = 0.0;
+        if (target.composition_id == impl->_ime->active_id())
+        {
+            const auto scale = impl->window_to_logical_scale();
+            x = target.caret_x / scale.get_x();
+            y = target.caret_y / scale.get_y();
+        }
+        impl->_ime->synchronize(target.composition_id, x, y);
+        impl->_native_callback_errors.rethrow_pending();
 #else
         if (target.composition_id)
             throw std::logic_error("native composition is unavailable on this platform");
@@ -828,6 +844,9 @@ namespace gcanvas
         impl->_ime = std::make_unique<detail::Win32Ime>(
             glfwGetWin32Window(impl->_glfw_window), *impl->_listeners,
             impl->_native_callback_errors);
+#elif defined(__APPLE__)
+        impl->_ime = std::make_unique<detail::MacIme>(
+            impl->_glfw_window, *impl->_listeners, impl->_native_callback_errors);
 #endif
         _context = std::move(context);
 
@@ -838,7 +857,9 @@ namespace gcanvas
         glfwSetCursorPosCallback(impl->_glfw_window, mouse_position_callback);
         glfwSetMouseButtonCallback(impl->_glfw_window, mouse_button_callback);
         glfwSetKeyCallback(impl->_glfw_window, key_callback);
+#ifndef __APPLE__
         glfwSetCharCallback(impl->_glfw_window, char_callback);
+#endif
         glfwSetScrollCallback(impl->_glfw_window, scroll_callback);
         glfwSetWindowFocusCallback(impl->_glfw_window, focus_callback);
         glfwSetWindowCloseCallback(impl->_glfw_window, close_callback);
@@ -922,7 +943,7 @@ namespace gcanvas
 
     WindowImpl::~WindowImpl()
     {
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
         _ime.reset();
 #endif
         release_pointer_capture_on_window_loss(this);

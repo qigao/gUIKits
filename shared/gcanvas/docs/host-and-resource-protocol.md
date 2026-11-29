@@ -364,3 +364,36 @@ test configuration, not a compile-only probe.
 
 Native API references: https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immnotifyime
 and https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcandidatewindow .
+
+## macOS Cocoa marked-text provider
+
+The existing GLFW 3.4 Cocoa content view already receives NSTextInputClient
+messages but does not forward marked text to its public character callback.
+gCanvas installs one owner-thread, per-instance Objective-C subclass on that
+view using the public runtime and glfwGetCocoaWindow. No global method swizzle,
+replacement native window, GLFW private ivar access, extra event loop, or
+second text provider. The original class and association are restored before
+native window retirement. GLFW still owns key, pointer, focus and rendering.
+The Cocoa insertText callback is the single macOS committed-text provider;
+the GLFW scalar char callback is not registered on this platform.
+
+Marked text is an owned NSString snapshot; native UTF-16 selection offsets
+are converted to strict UTF-8 scalar boundaries. setMarkedText begins/updates
+the session, insertText commits once and ends it, empty marked text cancels,
+and unmarkText commits the current marked snapshot per AppKit's contract.
+Owner retirement clears state before discardMarkedText, so synchronous native
+callbacks during discard cannot deliver stale text. The same WindowHost
+logical anchor is converted to view points then screen coordinates, with
+invalidateCharacterCoordinates on change. Only marked-text replacement is
+supported; arbitrary replacement in surrounding committed document text is
+rejected rather than silently misapplied. Attribute/selection styling and
+surrounding-document reconversion remain explicit gaps. No real CJK IME
+hardware or complex text layout parity is claimed.
+
+The existing native SDK workflow runs the real hidden GLFW Cocoa view test
+with GLFW_NO_API, delivering actual NSTextInputClient selectors and checking
+session IDs, complete Unicode commits, selected range, screen anchor,
+owner cancellation, isolation and adapter retirement. This is not a live
+IME input source selection test and does not exercise physical GPU rendering.
+Apple contracts: https://developer.apple.com/documentation/appkit/nstextinputclient
+and https://developer.apple.com/documentation/appkit/nstextinputcontext.
