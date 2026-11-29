@@ -227,6 +227,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   check(application.dispatch_event(release));
   check_equal(key->text(), "Keyboard delivered");
   check(application.controller()->state() == flexUI::ControllerState::Mounted);
+  check(application.request_close());
   check(application.shutdown());
 }
 
