@@ -20,6 +20,27 @@ The native sequence is:
 
 No gCanvas Context, shader program, font atlas, or test texture is recreated between steps 4 and 7.
 
+## Build and run
+
+The lifecycle fixture has no AndroidX, third-party Java code, Gradle plugin
+or Maven dependency. Build the actual JNI target with NDK 28.2.13676358 and
+CMake 3.22.1, compile the Activity with JDK 17 and the API 35 android.jar,
+convert classes using D8, and create/sign a debuggable APK with SDK
+build-tools 36.0.0. All native libraries are packaged from the actual build,
+including the Salts shared target. No Gradle or alternate build path remains.
+
+After restoring the SDK/native dependencies using the existing runtime
+workflow, run from the repository root:
+
+```sh
+bash shared/gcanvas/tests/android/build-lifecycle-apk.sh
+bash shared/gcanvas/tests/android/run-emulator-lifecycle.sh
+```
+
+The second command requires a booted x86_64 API 35 emulator. The local test
+key is created only for this APK, not for production signing. No artifact or
+installation-only probe counts as a runtime pass.
+
 The workflow restores the published CMeta 0.1.7 and SaltsBase 0.1.8 Android x64 SDKs and
 packages `libsalts.so` through the canonical imported target. The APK uses minimum API 26
 and the existing API 35 emulator. Pinned nlohmann-json/PicoSHA2 header-only exports and

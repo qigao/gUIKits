@@ -43,15 +43,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Gradle 9.6
-        uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: "9.6.0"
-          # Keep successful dependency downloads in the PR-scoped Gradle
-          # cache across updates; cache misses still resolve normally and fail
-          # on transport errors. Do not retry builds or change repositories.
-          cache-read-only: false
-
       - name: Install Android build SDK
         shell: bash
         run: |
@@ -119,7 +110,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gradle -p shared/gcanvas/tests/android --no-daemon :app:assembleDebug
+          bash shared/gcanvas/tests/android/build-lifecycle-apk.sh
       - name: Enable KVM
         shell: bash
         run: |
