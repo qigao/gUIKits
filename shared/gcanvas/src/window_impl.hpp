@@ -14,6 +14,8 @@ namespace gcanvas
 {
 #ifdef _WIN32
     namespace detail { class Win32Ime; }
+#elif defined(__APPLE__)
+    namespace detail { class MacIme; }
 #endif
     class WindowImpl : public Window
     {
@@ -46,6 +48,8 @@ namespace gcanvas
         detail::NativeCallbackErrorState _native_callback_errors;
 #ifdef _WIN32
         std::unique_ptr<detail::Win32Ime> _ime;
+#elif defined(__APPLE__)
+        std::unique_ptr<detail::MacIme> _ime;
 #endif
 
         std::unordered_map<Cursor*, GLFWcursor*> _cursors;

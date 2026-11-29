@@ -363,7 +363,7 @@ if(GCANVAS_BUILD_WINDOW)
     target_link_libraries(gcanvas_window PRIVATE user32 imm32 comctl32)
   elseif(APPLE)
     enable_language(OBJCXX)
-    target_sources(gcanvas_window PRIVATE src/clipboard_macos.mm)
+    target_sources(gcanvas_window PRIVATE src/clipboard_macos.mm src/ime_macos.mm)
     set_target_properties(gcanvas_window PROPERTIES
       OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
     target_compile_options(gcanvas_window PRIVATE
@@ -469,6 +469,15 @@ if(GCANVAS_BUILD_TESTS)
       target_compile_options(gcanvas_macos_clipboard_test PRIVATE -fobjc-arc)
       target_link_libraries(gcanvas_macos_clipboard_test PRIVATE gCanvas::Window)
       add_test(NAME gcanvas_macos_clipboard COMMAND gcanvas_macos_clipboard_test)
+
+      # Native Cocoa text-input messages on a real GLFW view, no GPU context.
+      add_executable(gcanvas_macos_ime_test tests/ime_macos_test.mm)
+      target_include_directories(gcanvas_macos_ime_test PRIVATE src)
+      set_target_properties(gcanvas_macos_ime_test PROPERTIES
+        OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
+      target_compile_options(gcanvas_macos_ime_test PRIVATE -fobjc-arc)
+      target_link_libraries(gcanvas_macos_ime_test PRIVATE gCanvas::Window glfw "-framework AppKit")
+      add_test(NAME gcanvas_macos_ime COMMAND gcanvas_macos_ime_test)
     endif()
 
     if(GCANVAS_BUILD_GPU_TESTS)
