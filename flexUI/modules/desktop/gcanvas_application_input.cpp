@@ -2,6 +2,7 @@
 
 #include "flexUI/host_bridge.h"
 
+#include <stdexcept>
 #include <utility>
 
 namespace flexUI {
@@ -87,8 +88,7 @@ GCanvasApplicationInputRouter::text(const gcanvas::text_input_event &native) {
   // A preedit belongs to the original focus incarnation, not merely the
   // current widget ID or pointer. Moving away and back retires it too.
   if (composition_ &&
-      (composition_->application_generation != generation ||
-       composition_->focus_revision != revision || !host::box_wants_text_input(&box))) {
+      (!composition_is_current() || !host::box_wants_text_input(&box))) {
     composition_.reset();
   }
 
@@ -114,6 +114,26 @@ GCanvasApplicationInputRouter::text(const gcanvas::text_input_event &native) {
   }
 
   return dispatch(std::move(normalized));
+}
+
+bool GCanvasApplicationInputRouter::composition_is_current() const noexcept {
+  return composition_ &&
+         composition_->application_generation == application_.generation() &&
+         composition_->focus_revision == application_.box().focus_revision();
+}
+
+gcanvas::text_input_target GCanvasApplicationInputRouter::composition_target() const {
+  if (!is_owner_thread()) {
+    throw std::logic_error("composition target requires the application owner thread");
+  }
+  if (!composition_is_current()) {
+    return {};
+  }
+  float x = 0.0F, y = 0.0F;
+  if (!host::focused_text_input_caret_anchor(&application_.box(), x, y)) {
+    return {};
+  }
+  return {composition_->id, x, y};
 }
 
 GCanvasApplicationInputResult

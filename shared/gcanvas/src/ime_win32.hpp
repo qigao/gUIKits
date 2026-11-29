@@ -8,6 +8,7 @@
 #endif
 #include <windows.h>
 #include <commctrl.h>
+#include <optional>
 
 namespace gcanvas::detail
 {
@@ -25,6 +26,7 @@ namespace gcanvas::detail
         Win32Ime& operator=(const Win32Ime&) = delete;
 
         std::uint64_t active_id() const noexcept { return active_; }
+        void synchronize(std::uint64_t owner, POINT caret);
 
     private:
         static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wp, LPARAM lp,
@@ -40,6 +42,8 @@ namespace gcanvas::detail
         NativeCallbackErrorState& errors_;
         std::uint64_t next_ = 1;
         std::uint64_t active_ = 0;
+        bool cancel_requested_ = false;
+        std::optional<POINT> candidate_position_;
         wchar_t high_surrogate_ = 0;
         std::uint64_t surrogate_owner_ = 0;
     };

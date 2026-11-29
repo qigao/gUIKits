@@ -101,6 +101,37 @@ namespace gcanvas::detail
             std::terminate();
     }
 
+    void Win32Ime::synchronize(std::uint64_t owner, POINT caret)
+    {
+        if (!active_ || cancel_requested_)
+            return;
+        if (owner != active_)
+        {
+            // Retain the native session ID until the actual END message.
+            // ImmNotifyIME may synchronously enter our subclass again.
+            ImmContext context(window_);
+            cancel_requested_ = true;
+            high_surrogate_ = 0;
+            if (!ImmNotifyIME(context.get(), NI_COMPOSITIONSTR, CPS_CANCEL, 0))
+                throw std::runtime_error("ImmNotifyIME CPS_CANCEL failed");
+            context.release();
+            return;
+        }
+        if (candidate_position_ && candidate_position_->x == caret.x &&
+            candidate_position_->y == caret.y)
+            return;
+
+        ImmContext context(window_);
+        CANDIDATEFORM candidate{};
+        candidate.dwIndex = 0;
+        candidate.dwStyle = CFS_CANDIDATEPOS;
+        candidate.ptCurrentPos = caret;
+        if (!ImmSetCandidateWindow(context.get(), &candidate))
+            throw std::runtime_error("ImmSetCandidateWindow failed");
+        context.release();
+        candidate_position_ = caret;
+    }
+
     void Win32Ime::publish(text_input_kind kind, std::string_view text)
     {
         listeners_.publish(text_input_event{kind, active_, text});
@@ -113,6 +144,7 @@ namespace gcanvas::detail
         if (!next_)
             throw std::overflow_error("IMM composition ID space exhausted");
         active_ = next_++;
+        candidate_position_.reset();
         publish(text_input_kind::CompositionStart);
     }
 
@@ -123,11 +155,15 @@ namespace gcanvas::detail
         if (!active_)
             return;
         const auto id = std::exchange(active_, 0);
+        cancel_requested_ = false;
+        candidate_position_.reset();
         listeners_.publish(text_input_event{text_input_kind::CompositionEnd, id, {}});
     }
 
     void Win32Ime::composition(LPARAM flags)
     {
+        if (cancel_requested_)
+            return;
         const bool has_result = (flags & GCS_RESULTSTR) != 0;
         const bool has_preedit = (flags & GCS_COMPSTR) != 0;
         if (!has_result && !has_preedit)
@@ -159,6 +195,8 @@ namespace gcanvas::detail
 
     void Win32Ime::ime_char(WPARAM value)
     {
+        if (cancel_requested_)
+            return;
         // Some Unicode IMEs deliver the conversion result as WM_IME_CHAR
         // instead of GCS_RESULTSTR. Consume that message directly as well.
         if (value > 0xffffU || value == 0)

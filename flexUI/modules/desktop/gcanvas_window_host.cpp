@@ -189,7 +189,7 @@ struct GCanvasWindowHost::Impl {
   }
 
   void receive_input(GCanvasApplicationInputResult result,
-                     bool synchronize_capture = false) noexcept {
+                     bool synchronize_capture = false) {
     if (!result) {
       record_failure(input_failure(std::move(result.error)));
       return;
@@ -199,7 +199,11 @@ struct GCanvasWindowHost::Impl {
       auto synchronized = sync_pointer_capture();
       if (!synchronized) {
         record_failure(std::move(synchronized.error));
+        return;
       }
+    }
+    if (application->state() == DesktopApplicationState::Ready) {
+      window->synchronize_text_input(input->composition_target());
     }
   }
 
@@ -436,6 +440,7 @@ struct GCanvasWindowHost::Impl {
       application->box().update_time(
           static_cast<float>(delta_seconds * kMillisecondsPerSecond));
       application->box().update();
+      window->synchronize_text_input(input->composition_target());
       context->present_frame();
     } catch (const std::exception &exception) {
       record_failure(fail(GCanvasWindowHostErrorCode::FrameFailed,
@@ -640,6 +645,7 @@ GCanvasWindowHostResult GCanvasWindowHost::pump_once(double delta_seconds) {
   }
 
   try {
+    impl_->window->synchronize_text_input(impl_->input->composition_target());
     impl_->window->poll_events();
   } catch (const std::exception &exception) {
     impl_->record_failure(fail(
@@ -685,6 +691,7 @@ GCanvasWindowHostResult GCanvasWindowHost::run() {
   while (impl_->application->state() == DesktopApplicationState::Ready &&
          impl_->window->is_running()) {
     try {
+      impl_->window->synchronize_text_input(impl_->input->composition_target());
       if (impl_->config.frame_mode == GCanvasWindowHostFrameMode::EventDriven) {
         impl_->window->wait_events();
       } else {

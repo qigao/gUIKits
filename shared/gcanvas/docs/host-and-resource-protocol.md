@@ -305,3 +305,29 @@ Chinese/Japanese/Korean input, TSF, candidate positioning or native
 focus-cancellation behavior. Those are subsequent integration gates.
 The older standalone example helper is not used by the production Window;
 its callers still need migration to the shared host before deletion.
+
+### Native candidate anchor and cancellation
+
+The existing FlexUI input router now publishes its current composition ID and
+logical caret anchor, or ID zero when that owner is absent/retired. WindowHost
+synchronizes after each delivered native event, before pumping more native
+events and after layout; no separate caret provider or DPI model. Win32 uses
+the inverse of existing window-to-logical coordinates and sets the first
+native IMM candidate list position with ImmSetCandidateWindow. Unchanged
+coordinates do not trigger another native position request. A mismatched or
+retired owner requests CPS_CANCEL through ImmNotifyIME once, keeps the native
+session ID until the actual END notification, and suppresses its pending IMM
+result/preedit events. Errors are not retried or converted to success.
+
+The existing HWND regression sets and reads back candidate coordinates on a
+real associated HIMC. The existing application test verifies actual caret
+geometry and retirement after focus changes, including moving away and back.
+These are not live candidate-window or language-IME cancellation evidence.
+Native cancellation completion with an actual IME, candidate placement on
+real HiDPI displays, multiple candidate lists, TSF and platform parity remain
+open. The headless XML build still does not build the complete WindowHost;
+actual desktop WindowHost integration requires its own existing application
+test configuration, not a compile-only probe.
+
+Native API references: https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immnotifyime
+and https://learn.microsoft.com/en-us/windows/win32/api/imm/nf-imm-immsetcandidatewindow .

@@ -1,6 +1,7 @@
 #include "ime_win32.hpp"
 #include "native_callback_error_state.hpp"
 #include "window_listener_state.hpp"
+#include <imm.h>
 
 #include <memory>
 #include <stdexcept>
@@ -48,6 +49,27 @@ namespace
         HWND window_;
     };
 
+    class NativeImmContext
+    {
+    public:
+        explicit NativeImmContext(HWND window) : window_(window), context_(ImmCreateContext())
+        {
+            if (!context_)
+                throw std::runtime_error("ImmCreateContext failed");
+            previous_ = ImmAssociateContext(window_, context_);
+        }
+        ~NativeImmContext()
+        {
+            ImmAssociateContext(window_, previous_);
+            ImmDestroyContext(context_);
+        }
+        HIMC get() const { return context_; }
+    private:
+        HWND window_;
+        HIMC context_;
+        HIMC previous_;
+    };
+
     struct Record
     {
         gcanvas::text_input_kind kind;
@@ -60,6 +82,7 @@ int main()
 {
     using Kind = gcanvas::text_input_kind;
     NativeWindow window;
+    NativeImmContext native_context(window.get());
     auto listeners = std::make_shared<gcanvas::detail::WindowListenerState>();
     gcanvas::detail::NativeCallbackErrorState errors;
     std::vector<Record> records;
@@ -75,6 +98,16 @@ int main()
         send(WM_IME_STARTCOMPOSITION);
         const auto first = ime.active_id();
         if (!first) return 1;
+        ime.synchronize(first, POINT{17, 29});
+        CANDIDATEFORM candidate{};
+        if (!ImmGetCandidateWindow(native_context.get(), 0, &candidate) ||
+            candidate.dwStyle != CFS_CANDIDATEPOS ||
+            candidate.ptCurrentPos.x != 17 || candidate.ptCurrentPos.y != 29)
+            return 8;
+        ime.synchronize(first, POINT{35, 44});
+        if (!ImmGetCandidateWindow(native_context.get(), 0, &candidate) ||
+            candidate.ptCurrentPos.x != 35 || candidate.ptCurrentPos.y != 44)
+            return 9;
         send(WM_IME_CHAR, 0x4e2d);
         send(WM_IME_CHAR, 0xd83d);
         send(WM_IME_CHAR, 0xde42);

@@ -59,6 +59,10 @@ public:
   /// @return Success with `processed == false` when focused text input is absent.
   GCanvasApplicationInputResult text(const gcanvas::text_input_event &native);
 
+  /// Current composition owner and caret, or ID zero for a retired/no owner.
+  /// Queried after dispatch and after layout, on the application owner thread.
+  gcanvas::text_input_target composition_target() const;
+
   /// @return Application dispatch status, or a thread/normalization error.
   GCanvasApplicationInputResult scroll(const gcanvas::scroll_event &native);
 
@@ -72,6 +76,7 @@ public:
 private:
   GCanvasApplicationInputResult dispatch(GCanvasInputResult normalized);
   bool is_owner_thread() const noexcept;
+  bool composition_is_current() const noexcept;
 
   DesktopApplication &application_;
   GCanvasInputNormalizer normalizer_;
