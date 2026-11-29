@@ -89,6 +89,14 @@ add_test(NAME test_gcanvas_input COMMAND test_gcanvas_input)
 set_tests_properties(test_gcanvas_input PROPERTIES TIMEOUT 120)
 add_dependencies(stun_xml_runtime_qualification test_gcanvas_input)
 
+# Run the existing application-level routing suite against real widgets.
+add_executable(test_gcanvas_application_input "${STUN_ROOT}/flexUI/tests/test_gcanvas_application_input.cpp")
+target_link_libraries(test_gcanvas_application_input PRIVATE FlexUI::GCanvasApplicationInput Salts::TinyTest)
+target_include_directories(test_gcanvas_application_input PRIVATE "${STUN_ROOT}/shared/gcanvas/src")
+add_test(NAME test_gcanvas_application_input COMMAND test_gcanvas_application_input)
+set_tests_properties(test_gcanvas_application_input PROPERTIES TIMEOUT 120)
+add_dependencies(stun_xml_runtime_qualification test_gcanvas_application_input)
+
 # Execute the existing production binding suite in the same focused graph.
 # BUILD_TESTING was disabled when the full FlexUI module was added above.
 add_executable(test_binding_runtime

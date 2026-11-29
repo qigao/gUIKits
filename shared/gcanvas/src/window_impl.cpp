@@ -1034,6 +1034,7 @@ namespace gcanvas
                                                           : "Failed to create GLFW window");
         }
         ++window_count;
+        glfwSetInputMode(_glfw_window, GLFW_LOCK_KEY_MODS, GLFW_TRUE);
         load_icon(config);
 
         if (config.position_x != -1 && config.position_y != -1)
@@ -1189,12 +1190,10 @@ namespace gcanvas
         WindowImpl* winImpl = (WindowImpl*)glfwGetWindowUserPointer(window);
         const char* key_code = glfwGetKeyName(key, scancode);
 
-        std::string key_name = (key_code == NULL) ? " " : key_code;
-
 #ifdef DEBUG
         std::cout << "event: key "
                   << "key: " << key << " scancode: " << scancode << " action: " << action
-                  << " mods: " << mods << " key name: " << key_name << std::endl;
+                  << " mods: " << mods << std::endl;
 #endif
 
         winImpl->_listeners->publish(key_event{(keyboard_key)key, scancode, (input_action)action,

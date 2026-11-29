@@ -237,9 +237,15 @@ code and modifiers separately from committed character input. FlexUI now
 retains repeat and native_scancode in its existing KeyDown/KeyUp Event and
 pointer-free C++ ScriptEventSnapshot. A synthetic event has scan code -1;
 unknown logical keys can still retain a real native scan code. No extra key
-or text event is synthesized. Existing logical shortcut mapping and modifier
-projection remain unchanged in this slice. Scan codes are not portable key
-identifiers, key names are not committed text, and the external Toad ABI does
-not yet expose the new snapshot fields. Full physical key mapping, lock
-state and native IME composition need their own measured host contract.
-Linux native clipboard protocol completion is tracked in #480.
+or text event is synthesized. The logical key set preserves all gCanvas
+key identities, including function keys, punctuation, international keys,
+keypad Enter/digits and left/right modifiers. GLFW lock modifier reporting
+is explicitly enabled; CapsLock and NumLock bits reach FlexUI and its script
+snapshot without modifying existing shortcut bits. Widgets handle Space,
+Enter and keypad Enter deliberately; holding a toggle key does not repeatedly
+toggle a control, and numeric zero is not an activation key. TextArea treats
+both Enter keys as a newline while retaining distinct event identities.
+Scan codes are platform-local, not portable hardware identities. Native
+key names are not committed text. Full native IME composition and the Toad
+record's repeat/scan-code fields remain separate work. Linux native
+clipboard protocol completion is tracked in #480.
