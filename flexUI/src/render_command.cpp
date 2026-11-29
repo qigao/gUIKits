@@ -494,10 +494,10 @@ bool RenderCommandList::has_layers() const {
 
 namespace {
 
-// First proven capture subset: plain solid fill rectangles, exact translation
-// only, no stroke/shadow/primitive blur. All other content selects full
-// before admission. Parent/source clips are deliberately NOT used to shrink
-// source support, so a source outside the final clip can still contribute.
+// Proven capture subset: solid fill rectangles (including analytic rounded
+// rects) and ordinary image quads, under exact translation only. No stroke,
+// shadow, primitive blur or custom image Material. Parent/source clips are
+// deliberately NOT used to shrink source support, preserving halo input.
 std::optional<flex::LocalLayerSource> single_filter_source(
     const std::vector<RenderCommand>& commands) {
   struct State {
@@ -548,22 +548,56 @@ std::optional<flex::LocalLayerSource> single_filter_source(
                std::holds_alternative<ClipRectCommand>(command) ||
                std::holds_alternative<ResetClipCommand>(command)) {
       // Alpha/clip cannot expand support. Root draws do not enter capture.
-    } else if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
-      if (!state.translation || state.shadow || state.blur ||
-          rect->radius != 0.0f || rect->fill.type != Paint::Type::Solid ||
-          rect->stroke.type != Paint::Type::None ||
-          !std::isfinite(rect->width) || !std::isfinite(rect->height) ||
-          rect->width <= 0.0f || rect->height <= 0.0f)
+    } else {
+      if (!state.translation || state.shadow || state.blur)
         return std::nullopt;
-      const flex::LocalLayerSource edges{rect->x + state.x, rect->y + state.y,
-          (rect->x + rect->width) + state.x, (rect->y + rect->height) + state.y};
-      // Limit the coordinate domain of this first proof. The adapter also
-      // checks the physical projection and outward raster rounding.
-      for (const float value : {edges.left, edges.top, edges.right, edges.bottom})
+      float x, y, width, height;
+      bool image_quad = false;
+      if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
+        // The native analytic rounded rectangle emits the same bounded
+        // quad as fill_rect; the corner shader only reduces its coverage.
+        if (!std::isfinite(rect->radius) || rect->radius < 0.0f ||
+            rect->radius > (std::min)(rect->width, rect->height) ||
+            rect->fill.type != Paint::Type::Solid ||
+            rect->stroke.type != Paint::Type::None)
+          return std::nullopt;
+        x = rect->x; y = rect->y; width = rect->width; height = rect->height;
+      } else if (const auto* image = std::get_if<DrawImageCommand>(&command)) {
+        // Only renderer-owned default image Material is origin-independent.
+        // No image loading or material realization during preflight.
+        if (image->src.empty() || image->tint)
+          return std::nullopt;
+        x = image->x; y = image->y; width = image->width; height = image->height;
+        image_quad = true;
+      } else {
+        // Text, paths, gradients, strokes, SVG and other unproven coverage.
+        return std::nullopt;
+      }
+      if (!std::isfinite(width) || !std::isfinite(height) ||
+          width <= 0.0f || height <= 0.0f)
+        return std::nullopt;
+      const float right = x + width, bottom = y + height;
+      const flex::LocalLayerSource edges{x + state.x, y + state.y,
+          right + state.x, bottom + state.y};
+      float max_edge = 0.0f;
+      // The adapter also bounds the physical projection and outward rounding.
+      for (const float value : {edges.left, edges.top, edges.right, edges.bottom}) {
         if (!std::isfinite(value) || std::fabs(value) > 65536.0f)
           return std::nullopt;
+        max_edge = (std::max)(max_edge, std::fabs(value));
+      }
       if (!(edges.left < edges.right && edges.top < edges.bottom))
         return std::nullopt;
+      // ImageQuad multiplies scale into the transform before mapping the
+      // vertices. Bound both operands, not just their translated sum, so
+      // cancellation cannot escape the adapter's two physical pixel guard.
+      // The union's physical edges are <=65536, hence scaled operands
+      // in this admitted profile are <=524288 (up to float rounding).
+      if (image_quad) {
+        for (const float value : {x, y, right, bottom, state.x, state.y})
+          if (!std::isfinite(value) || std::fabs(value) > 8.0f * max_edge)
+            return std::nullopt;
+      }
       if (!source) source = edges;
       else {
         source->left = (std::min)(source->left, edges.left);
@@ -571,10 +605,6 @@ std::optional<flex::LocalLayerSource> single_filter_source(
         source->right = (std::max)(source->right, edges.right);
         source->bottom = (std::max)(source->bottom, edges.bottom);
       }
-    } else {
-      // Text, paths, gradients, strokes, images (including custom tint
-      // materials) and other unproven coverage must never underestimate.
-      return std::nullopt;
     }
   }
   return source;
