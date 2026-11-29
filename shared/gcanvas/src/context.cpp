@@ -425,8 +425,22 @@ namespace gcanvas
         const float sy = _metrics.scale_y * _metrics.dpi_scale;
         x = (x + _metrics.offset_x) * sx;
         y = (y + _metrics.offset_y) * sy;
-        width *= sx;
-        height *= sy;
+        return make_device_quad(x,y,width*sx,height*sy);
+    }
+
+    Context::ImageQuad Context::make_ellipse_quad(float cx,float cy,float rx,float ry) const
+    {
+        const float sx = _metrics.scale_x * _metrics.dpi_scale;
+        const float sy = _metrics.scale_y * _metrics.dpi_scale;
+        const float x = (cx + _metrics.offset_x) * sx;
+        const float y = (cy + _metrics.offset_y) * sy;
+        const float width = rx * 2.0f * sx;
+        const float height = ry * 2.0f * sy;
+        return make_device_quad(x-width*.5f,y-height*.5f,width,height);
+    }
+
+    Context::ImageQuad Context::make_device_quad(float x,float y,float width,float height) const
+    {
         const float xf = x / _width, yf = y / _height;
         const float wf = width / _width, hf = height / _height;
         return {vec2(xf,yf)*2.0f-vec2(1),
@@ -469,6 +483,11 @@ namespace gcanvas
     LayerPixelRect Context::rect_quad_bounds(float x,float y,float width,float height) const
     {
         return quad_pixel_bounds(make_rect_quad(x,y,width,height));
+    }
+
+    LayerPixelRect Context::ellipse_quad_bounds(float cx,float cy,float rx,float ry) const
+    {
+        return quad_pixel_bounds(make_ellipse_quad(cx,cy,rx,ry));
     }
 
     Context::ShadowQuad Context::make_shadow_quad(float x, float y, float width, float height,

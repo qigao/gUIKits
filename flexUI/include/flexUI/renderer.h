@@ -160,6 +160,19 @@ private:
     return flex_renderer_->prepare_local_rect(x,y,w,h,radius,fill,stroke,stroke_width,
                                                transform,alpha,remaining_quads);
   }
+  std::optional<flex::LocalPaintProof> prepare_local_round_shape(
+      float cx,float cy,float rx,std::optional<float> ry,const flex::Paint& fill,
+      const flex::Paint& stroke,float width,const flex::Transform& transform,
+      float alpha,std::size_t& remaining_quads) const {
+    return flex_renderer_->prepare_local_round_shape(cx,cy,rx,ry,fill,stroke,width,
+                                                      transform,alpha,remaining_quads);
+  }
+  std::optional<flex::LocalPaintProof> prepare_local_line(
+      float x1,float y1,float x2,float y2,const flex::Paint& paint,float width,
+      const flex::Transform& transform,float alpha,std::size_t& remaining_quads) const {
+    return flex_renderer_->prepare_local_line(x1,y1,x2,y2,paint,width,
+                                               transform,alpha,remaining_quads);
+  }
   std::optional<flex::LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
       const std::optional<flex::Color>& tint,const flex::Transform& transform,float alpha) const {

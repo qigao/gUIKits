@@ -423,6 +423,7 @@ namespace gcanvas
         LayerPixelRect image_quad_bounds(float x, float y, float width, float height,
                                          const Transform& transform = {}) const;
         LayerPixelRect rect_quad_bounds(float x, float y, float width, float height) const;
+        LayerPixelRect ellipse_quad_bounds(float cx, float cy, float rx, float ry) const;
 
         virtual void set_clear_color(color color) = 0;
         virtual void set_rect_mask(float x, float y, float width, float height) = 0;
@@ -570,6 +571,8 @@ namespace gcanvas
         ImageQuad make_image_quad(float x, float y, float width, float height,
                                   const Transform& transform) const;
         ImageQuad make_rect_quad(float x, float y, float width, float height) const;
+        ImageQuad make_ellipse_quad(float cx, float cy, float rx, float ry) const;
+        ImageQuad make_device_quad(float x, float y, float width, float height) const;
         LayerPixelRect quad_pixel_bounds(const ImageQuad& quad) const;
         ShadowQuad make_shadow_quad(float x, float y, float width, float height,
                                     float blur_radius) const;

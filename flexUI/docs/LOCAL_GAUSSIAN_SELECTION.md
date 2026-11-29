@@ -560,3 +560,40 @@ scan. The retained manual desktop mixed command case also includes
 gradient/stroke and tint under affine transforms. No new workflow,
 executable, resource limit or pixel tolerance change. Exact-head native
 validation pending; desktop GL/Vulkan pixel evidence remains manual.
+
+
+## P4i.4e.4 — native circle, ellipse and line coverage
+
+#469 at `7e9e1f1c3263e2642076c9bfc77d9b653d0bb643` passed all four
+actual native workflows: Runtime #1613, GLES #421, Android EGL #413
+and Android runtime #396. GLES real material and local effect pixels passed.
+
+Extend the same automatic captured LocalPaintProof dispatch to circles,
+ellipses and lines. The native Context shares centered quad generation
+between circle/ellipse fill and stroke in GL/GLES/Vulkan, and shares
+physical quad normalization with analytic rectangles. Circle keeps its
+existing rounded-box coverage shader and resolution convention; ellipse
+keeps the analytic ellipse shader. Their centered geometry now uses the
+ellipse binary32 metric multiplication order. The physical proof comes
+from those actual vertices, not a separately estimated logical box.
+
+Circle and rectangle retain their uniform-axis analytic predicate;
+ellipse retains its axis-aligned nonuniform analytic predicate. The
+ordinary renderer and local planner share one shape predicate and the
+actual ellipse/segment Path builders. Gradients and transformed shapes
+that require a path use the existing ordered fill/stroke prepared meshes.
+A line always prepares the existing stroke mesh, including real round
+caps. Both operations consume the same aggregate path quad budget.
+No change to shader semantics, bounds guard, resource caps, or admission
+of sampled primitive effects. Absent radius_y denotes the existing circle
+draw in the shared round-shape preparation API.
+
+Extend the existing command and renderer fixtures with circle/ellipse/line
+dispatch, affine union, analytic versus mesh replay, inherited alpha,
+and actual aggregate budget. Extend the existing GLES/Android material
+pixel case with independently visible circle/ellipse fill and stroke,
+transformed ellipse path and round-capped segment; all changed framebuffer
+pixels must remain within the union of the actual native proofs. Extend
+the retained manual desktop mixed scene. No new executable or workflow.
+Fresh native CI remains required; desktop GL/Vulkan pixel execution is
+manual and not yet verified. Sampled shadows/primitive blur remain open.

@@ -753,6 +753,13 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
           const std::string path="M 20 44 C 24 39 35 42 40 48 L 37 61 Q 28 66 20 58 Z";
           target.fill_path(path,flex::Paint(gradient));
           target.stroke_path(path,flex::Paint::solid(flex::Color{1,1,0,1}),2.5f);
+          if (affine) {
+            target.draw_circle(48,52,4,flex::Paint::solid(flex::Color{0,1,0,1}),
+                               flex::Paint::solid(flex::Color::White),1);
+            target.draw_ellipse(62,53,6,3,flex::Paint::solid(flex::Color{0,0,1,1}),
+                                flex::Paint::none(),0);
+            target.draw_line(50,63,68,63,flex::Paint::solid(flex::Color{1,1,0,1}),2);
+          }
           target.restore();
         }
         target.restore();

@@ -266,6 +266,36 @@ public:
         renderer.draw_rect(x,y,w,h,radius,fill,stroke,stroke_width);
       }};
   }
+  std::optional<flex::LocalPaintProof> prepare_local_round_shape(
+      float cx,float cy,float rx,std::optional<float> ry,const flex::Paint& fill,
+      const flex::Paint& stroke,float width,const flex::Transform& transform,
+      float,std::size_t&) const override {
+    if (!prove_affine_primitives) return std::nullopt;
+    const float radius_y=ry.value_or(rx);
+    return flex::LocalPaintProof{proof_rect(transform,cx-rx,cy-radius_y,rx*2,radius_y*2),
+      [this,cx,cy,rx,ry,fill,stroke,width](flex::Renderer& target) {
+        if (&target!=this) throw std::logic_error("wrong round proof owner");
+        auto& renderer=static_cast<RecordingRenderer&>(target);
+        ++renderer.prepared_round_draws;
+        if (ry) renderer.draw_ellipse(cx,cy,rx,*ry,fill,stroke,width);
+        else renderer.draw_circle(cx,cy,rx,fill,stroke,width);
+      }};
+  }
+  std::optional<flex::LocalPaintProof> prepare_local_line(
+      float x1,float y1,float x2,float y2,const flex::Paint& paint,float width,
+      const flex::Transform& transform,float,std::size_t& budget) const override {
+    if (!prove_affine_primitives || y1!=y2 || x2<=x1) return std::nullopt;
+    if (budget<3U) throw std::length_error("fixture line budget");
+    budget-=3U;
+    const float r=width*.5f;
+    return flex::LocalPaintProof{proof_rect(transform,x1-r,y1-r,x2-x1+width,width),
+      [this,x1,y1,x2,y2,paint,width](flex::Renderer& target) {
+        if (&target!=this) throw std::logic_error("wrong line proof owner");
+        auto& renderer=static_cast<RecordingRenderer&>(target);
+        ++renderer.prepared_line_draws;
+        renderer.draw_line(x1,y1,x2,y2,paint,width);
+      }};
+  }
   std::optional<flex::LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
       const std::optional<flex::Color>& tint,const flex::Transform& transform,float) const override {
@@ -383,6 +413,7 @@ public:
   bool prove_text = false, prove_path = false, prove_affine_primitives = false;
   bool prove_tint = false;
   int prepared_rect_draws = 0, prepared_image_draws = 0;
+  int prepared_round_draws = 0, prepared_line_draws = 0;
   mutable int text_proofs = 0;
   int prepared_text_draws = 0, prepared_path_draws = 0;
   mutable std::vector<flex::Transform> proof_transforms;
@@ -813,6 +844,10 @@ spec("RenderCommandList replays backend-neutral commands") {
       if (transformed_rect) {
         list.draw_rect(0,0,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
         list.draw_image("affine.ppm",1,16,4,4);
+        const auto solid=Paint::solid(Color{1,1,1,1});
+        list.draw_circle(8,8,2,solid,Paint::none(),0);
+        list.draw_ellipse(4,22,2,2,solid,Paint::none(),0);
+        list.draw_line(2,8,13,8,solid,2);
       }
       list.restore();
       list.draw_rect(0,0,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
@@ -853,12 +888,14 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.prepared_text_draws,2);
     check_equal(backend.prepared_rect_draws,3);
     check_equal(backend.prepared_image_draws,1);
+    check_equal(backend.prepared_round_draws,2);
+    check_equal(backend.prepared_line_draws,1);
     const auto mixed=backend.local_sources.back();
-    // Image (1,16)..(5,20) maps to (18,28)..(20,36).
-    check_true(approx_eq(mixed.left,18));
+    // Ellipse box contributes x=16; the horizontal capped line reaches y=54.
+    check_true(approx_eq(mixed.left,16));
     check_true(approx_eq(mixed.top,20));
     check_true(approx_eq(mixed.right,34));
-    check_true(approx_eq(mixed.bottom,50));
+    check_true(approx_eq(mixed.bottom,54));
   }
 
   it("preflights and snapshots variable group blur") {

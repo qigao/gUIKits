@@ -390,6 +390,33 @@ private:
                 {18,23,yellow},{2,2,background_}},
                "native tinted affine image, gradient and analytic/path stroke coverage",
                {image,rect,filled.bounds(),outlined.bounds()});
+
+        begin(background_);
+        const auto circle=canvas_.ellipse_quad_bounds(8,8,5,5);
+        const auto ellipse=canvas_.ellipse_quad_bounds(22,8,7,4);
+        canvas_.set_fill_color(as_color(green));
+        canvas_.set_stroke_color(as_color(yellow));
+        canvas_.set_line_width(3);
+        canvas_.fill_circle(8,8,5);
+        canvas_.stroke_circle(8,8,5);
+        canvas_.fill_ellipse(22,8,7,4);
+        canvas_.stroke_ellipse(22,8,7,4);
+        Path line;
+        line.move_to(6,24).line_to(13,24);
+        Path round;
+        round.ellipse(0,0,5,3);
+        auto remaining=canvas_.prepared_path_quad_budget();
+        const auto segment=canvas_.prepare_path(line,Paint::solid(as_color(blue)),4,{},remaining);
+        const auto affine=canvas_.prepare_path(round,Paint::solid(as_color(red)),0,
+            Transform::translation(23,24)*Transform::rotation(.4f),remaining);
+        require(!segment.bounds().empty() && !affine.bounds().empty(),
+                "prepared round shape and capped segment coverage");
+        canvas_.submit_prepared_path(segment);
+        canvas_.submit_prepared_path(affine);
+        finish({{8,8,green},{11,8,yellow},{22,8,green},{27,8,yellow},
+                {9,24,blue},{5,24,blue},{23,24,red},{1,1,background_}},
+               "native circle, ellipse, affine round mesh and capped segment coverage",
+               {circle,ellipse,segment.bounds(),affine.bounds()});
     }
 
     void verify_clip_and_order()
