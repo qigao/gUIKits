@@ -290,13 +290,16 @@ void verify_local_effect_frames(Create create, Reset reset, Submit submit, bool 
         std::size_t retained_pixels;
     };
     // Mixed ABI: conservative halo 10. Root-lattice padding changes
-    // allocations to 15x12, 14x14, and 14x10 respectively. The output
-    // and capture rectangles are unchanged, including true surface edges.
-    // Keep independently derived exact pixel charges.
+    // allocations to 15x12, 14x14, 14x10, 15x12 and 15x12 respectively.
+    // Keep the three original cases plus an even translation of the first,
+    // followed by the original, to exercise same-size pool relocation.
+    // All original capture/output and independent cost checks remain.
     const Case cases[] = {
         {{5,8,14,16}, {14,10,19,14}, false, 360U},
         {{8,11,17,19}, {17,13,22,17}, true, 392U},
-        {{0,0,9,8}, {9,2,14,6}, false, 280U}
+        {{0,0,9,8}, {9,2,14,6}, false, 280U},
+        {{7,10,16,18}, {16,12,21,16}, true, 360U},
+        {{5,8,14,16}, {14,10,19,14}, false, 360U}
     };
     const auto render = [&](Context& canvas, const Case& entry, bool local) {
         const auto s = entry.source, out = entry.output;
@@ -355,7 +358,7 @@ void verify_local_effect_frames(Create create, Reset reset, Submit submit, bool 
     ResourceLimits limits;
     limits.max_layer_depth = 1U;
     auto* canvas = &create(limits);
-    std::array<std::vector<std::uint8_t>, 3> baseline{};
+    std::array<std::vector<std::uint8_t>, sizeof(cases)/sizeof(cases[0])> baseline{};
     for (std::size_t i = 0; i < baseline.size(); ++i)
     {
         baseline[i] = render(*canvas, cases[i], false);
