@@ -360,6 +360,14 @@ if(GCANVAS_BUILD_WINDOW)
     PRIVATE glfw)
   if(WIN32)
     target_link_libraries(gcanvas_window PRIVATE user32)
+  elseif(APPLE)
+    enable_language(OBJCXX)
+    target_sources(gcanvas_window PRIVATE src/clipboard_macos.mm)
+    set_target_properties(gcanvas_window PROPERTIES
+      OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
+    target_compile_options(gcanvas_window PRIVATE
+      $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
+    target_link_libraries(gcanvas_window PRIVATE "-framework AppKit")
   endif()
   if(GCANVAS_BUILD_OPENGL)
     target_link_libraries(gcanvas_window PUBLIC gCanvas::OpenGL)
@@ -452,6 +460,17 @@ if(GCANVAS_BUILD_TESTS)
       target_compile_definitions(gcanvas_backend_link_test PRIVATE GCANVAS_TEST_VULKAN=1)
     endif()
     add_test(NAME gcanvas_backend_link COMMAND gcanvas_backend_link_test)
+
+    if(APPLE)
+      # Real native pasteboard server, independent of GPU/WindowServer rendering.
+      add_executable(gcanvas_macos_clipboard_test tests/clipboard_macos_test.mm)
+      target_include_directories(gcanvas_macos_clipboard_test PRIVATE src)
+      set_target_properties(gcanvas_macos_clipboard_test PROPERTIES
+        OBJCXX_STANDARD 17 OBJCXX_STANDARD_REQUIRED ON)
+      target_compile_options(gcanvas_macos_clipboard_test PRIVATE -fobjc-arc)
+      target_link_libraries(gcanvas_macos_clipboard_test PRIVATE gCanvas::Window)
+      add_test(NAME gcanvas_macos_clipboard COMMAND gcanvas_macos_clipboard_test)
+    endif()
 
     if(GCANVAS_BUILD_GPU_TESTS)
       add_executable(gcanvas_gpu_test tests/gpu_smoke_test.cpp)

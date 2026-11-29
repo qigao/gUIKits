@@ -45,9 +45,16 @@ NUL scanning and allocation, explicit empty success and native error
 propagation. Writes validate and allocate before opening/emptying the
 clipboard, transfer GlobalAlloc storage exactly once, and close before
 returning success. A close error after mutation is an error, not a retry.
-No process-local cache or automatic retry. Native Linux/macOS clipboard
-providers are not implemented in this slice: supports_clipboard() is false
-and operations reject explicitly. No claim of Wayland/X11 selection support.
+macOS uses AppKit's general NSPasteboard on the main (Window owner) thread.
+Read the actual public.utf8-plain-text data, enforce the byte limit before
+creating application-owned storage, and reject embedded NUL/malformed UTF-8.
+Prepare the entire pasteboard item before clearing native contents; return
+success only if writeObjects succeeds. AppKit's internal pasteboard data
+allocation is OS-owned and may precede our size check. Empty/no-text is a
+successful empty read; advertised text that cannot be read is an error.
+No process-local cache or automatic retry. Linux is still unsupported:
+supports_clipboard() is false and operations reject explicitly. No claim of
+Wayland/X11 selection support.
 
 ## Window coordinate contract
 
