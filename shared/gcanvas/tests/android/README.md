@@ -28,3 +28,11 @@ The runtime consumes the committed real Slang assets and contains no shader comp
 The small local
 `stb_image.h` shim intentionally disables file image loading because this qualification uses only
 memory-backed image creation.
+
+The single supported build path is Gradle 9.6.0 with AGP 9.4.0, JDK 17,
+Android SDK 35, NDK 28.2.13676358 and CMake 3.22.1. Gradle builds and packages
+the real JNI target and its imported Salts shared runtime. Do not generate
+an alternative APK build pipeline or installer/consumer probes. HTTP 429 from
+Maven Central is an external dependency-resolution failure, not a reason to
+replace the production Android toolchain. The runtime test still requires
+actual emulator execution and Surface replacement/pixel assertions.

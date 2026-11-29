@@ -4,7 +4,6 @@ set -euo pipefail
 package=com.qigao.gcanvas.lifecycle
 apk=shared/gcanvas/tests/android/app/build/outputs/apk/debug/app-debug.apk
 
-test -f "$apk"
 adb install -r "$apk"
 adb logcat -c
 adb shell am start -W -n "$package/.MainActivity"

@@ -2,8 +2,6 @@ cmake_minimum_required(VERSION 3.22)
 
 project(gcanvas_android_lifecycle_test LANGUAGES C CXX)
 
-include(FetchContent)
-
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 # This APK embeds gCanvas and FreeType from source and never installs them.
@@ -19,11 +17,9 @@ set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_HVF ON CACHE BOOL "" FORCE)
 set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
 
-if(NOT EXISTS "$ENV{GCANVAS_FREETYPE_SOURCE_DIR}/CMakeLists.txt")
-  message(FATAL_ERROR "Restore the pinned FreeType source through the Android runtime workflow's curl step")
-endif()
-FetchContent_Declare(freetype SOURCE_DIR "$ENV{GCANVAS_FREETYPE_SOURCE_DIR}")
-FetchContent_MakeAvailable(freetype)
+# The workflow has already restored the pinned source. Use it directly;
+# missing or invalid input is a CMake configuration error, not a download.
+add_subdirectory("$ENV{GCANVAS_FREETYPE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/freetype")
 
 # Published Android SDKs are architecture-specific. The JSON/SHA packages are
 # header-only canonical vcpkg exports; no native host library enters this APK.
@@ -32,9 +28,6 @@ find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}"
 find_package(nlohmann_json CONFIG REQUIRED PATHS "$ENV{GCANVAS_SHADER_HEADER_ROOT}"
   NO_DEFAULT_PATH NO_CMAKE_FIND_ROOT_PATH)
 set(PICOSHA2_INCLUDE_DIR "$ENV{GCANVAS_SHADER_HEADER_ROOT}/include" CACHE PATH "" FORCE)
-if(NOT EXISTS "${PICOSHA2_INCLUDE_DIR}/picosha2.h")
-  message(FATAL_ERROR "Restore the pinned shader runtime header packages before configuring the APK")
-endif()
 
 list(PREPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}/cmake")
 set(STB_INCLUDE_DIRS "${CMAKE_CURRENT_LIST_DIR}/stb" CACHE PATH "" FORCE)

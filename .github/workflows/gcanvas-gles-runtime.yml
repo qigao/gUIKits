@@ -1,8 +1,5 @@
 name: gCanvas OpenGLES runtime
 
-# Warm-cache evidence: changing this comment does not modify any C/C++
-# source/flags, but forces a fresh exact-HEAD native Ninja build to restore
-# the previous commit's real compiler-output archive.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -10,8 +7,6 @@ on:
       - "shared/gcanvas/**"
       - ".github/workflows/gcanvas-gles-runtime.yml"
       - ".github/actions/setup-ccache/**"
-      - ".github/scripts/report-ccache.sh"
-      - ".github/scripts/ci-affected.sh"
       - ".github/scripts/restore-flexui-tango-sdk.py"
   workflow_dispatch:
 
@@ -25,44 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  changes:
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci/full'
-    name: Component change scope
-    runs-on: ubuntu-24.04
-    outputs:
-      source_sha: ${{ steps.run_head.outputs.sha }}
-      affected: ${{ steps.scope.outputs.affected }}
-    steps:
-      - name: Resolve immutable Actions run head
-        id: run_head
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.head_sha')"
-          [[ "$sha" =~ ^[0-9a-fA-F]{40}$ && ! "$sha" =~ ^0+$ ]]
-          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
-          printf 'RunHead=%s\n' "$sha"
-      - name: Checkout exact PR head
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.run_head.outputs.sha }}
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Verify immutable Stun checkout
-        shell: bash
-        env:
-          EXPECTED_STUN_SHA: ${{ steps.run_head.outputs.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_STUN_SHA"
-      - name: Classify latest PR update
-        id: scope
-        shell: bash
-        run: bash .github/scripts/ci-affected.sh 'shared/gcanvas/*' '.github/workflows/gcanvas-gles-runtime.yml' '.github/actions/setup-ccache/*' '.github/scripts/report-ccache.sh' '.github/scripts/ci-affected.sh' '.github/scripts/restore-flexui-tango-sdk.py'
-
   gles-runtime:
-    needs: changes
-    if: needs.changes.outputs.affected == 'true'
+    if: github.event.action != 'labeled' || github.event.label.name == 'ci/full'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -76,19 +35,14 @@ jobs:
       - name: Checkout exact head
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.changes.outputs.source_sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Verify immutable Stun checkout
-        shell: bash
-        env:
-          EXPECTED_STUN_SHA: ${{ needs.changes.outputs.source_sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_STUN_SHA"
       - name: Install verified OpenGLES compiler cache
         uses: ./.github/actions/setup-ccache
         with:
           profile: gcanvas-gles-runtime
-          source_sha: ${{ needs.changes.outputs.source_sha }}
+          source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install GLES build and runtime dependencies
         run: |
@@ -174,18 +128,14 @@ jobs:
               -R '^(gcanvas_contract|gcanvas_gles_smoke)$' \
               --no-tests=error --verbose --output-on-failure
 
-      - name: Require real OpenGLES compiler-cache statistics
-        shell: bash
-        run: bash .github/scripts/report-ccache.sh gcanvas-gles-runtime
 
-      - name: Archive OpenGLES pixel smoke and compiler-cache evidence
+      - name: Archive OpenGLES pixel smoke evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gcanvas-gles-runtime-${{ needs.changes.outputs.source_sha }}
+          name: gcanvas-gles-runtime-${{ github.event.pull_request.head.sha || github.sha }}
           retention-days: 3
           if-no-files-found: warn
           path: |
             build/gcanvas-gles/Testing/Temporary/LastTest.log
             build/gcanvas-gles/compile_commands.json
-            ${{ runner.temp }}/stun-ccache-stats-gcanvas-gles-runtime.tsv

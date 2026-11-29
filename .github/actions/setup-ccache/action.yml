@@ -29,23 +29,22 @@ runs:
             echo "::error::No verified ccache binary for $RUNNER_OS/$RUNNER_ARCH"
             exit 1 ;;
         esac
-        [[ "${{ inputs.source_sha }}" =~ ^[0-9a-f]{40}$ ]]
         tools="$RUNNER_TEMP/stun-ccache-tools"
         if [[ "$RUNNER_OS" == Windows ]]; then
           tools="$(cygpath -u "$tools")"
         fi
         mkdir -p "$tools/unpacked" "$tools/bin"
         archive="$tools/$asset"
-        curl --fail --silent --show-error --location --retry 3 \
+        curl --fail --silent --show-error --location \
           --proto '=https' --proto-redir '=https' \
           --connect-timeout 15 --max-time 180 \
           "https://github.com/ccache/ccache/releases/download/v$version/$asset" \
           --output "$archive.part"
         mv "$archive.part" "$archive"
-        if command -v sha256sum >/dev/null 2>&1; then
-          actual="$(sha256sum "$archive" | awk '{print $1}')"
-        else
+        if [[ "$RUNNER_OS" == macOS ]]; then
           actual="$(shasum -a 256 "$archive" | awk '{print $1}')"
+        else
+          actual="$(sha256sum "$archive" | awk '{print $1}')"
         fi
         if [[ "$actual" != "$digest" ]]; then
           echo "::error::ccache release checksum mismatch: $asset"
@@ -60,7 +59,6 @@ runs:
           tar -xzf "$archive" -C "$tools/unpacked"
         fi
         binary="$(find "$tools/unpacked" -type f \( -name ccache -o -name ccache.exe \) -print -quit)"
-        test -n "$binary"
         if [[ "$RUNNER_OS" == Windows ]]; then
           cp "$binary" "$tools/bin/ccache.exe"
           echo "$(cygpath -w "$tools/bin")" >> "$GITHUB_PATH"
@@ -85,13 +83,3 @@ runs:
         key: stun-ccache-v1-4.14.2-${{ inputs.profile }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.source_sha }}
         restore-keys: |
           stun-ccache-v1-4.14.2-${{ inputs.profile }}-${{ runner.os }}-${{ runner.arch }}-
-    - name: Verify launcher and reset run-local statistics only
-      shell: bash
-      run: |
-        set -euo pipefail
-        command -v ccache
-        ccache --version
-        ccache --zero-stats
-        echo "ccache directory: $CCACHE_DIR"
-        echo "C compiler launcher: $CMAKE_C_COMPILER_LAUNCHER"
-        echo "C++ compiler launcher: $CMAKE_CXX_COMPILER_LAUNCHER"

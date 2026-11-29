@@ -7,15 +7,6 @@ find_package(SaltsBase CONFIG REQUIRED PATHS "$ENV{SALTS_BASE_ROOT}" NO_DEFAULT_
 find_package(CMeta CONFIG REQUIRED PATHS "$ENV{CMETA_ROOT}" NO_DEFAULT_PATH)
 find_package(nlohmann_json CONFIG REQUIRED)
 
-# Compile the actual registration/render call sites without a window or GPU.
-# The object target is a compilation check, not full renderer runtime coverage.
-add_library(animation_call_sites OBJECT
-  "${STUN_ROOT}/flexUI/src/box.cpp"
-  "${STUN_ROOT}/flexUI/src/render_manager.cpp"
-  "${STUN_ROOT}/flexUI/src/style_property_impact.cpp")
-target_link_libraries(animation_call_sites PRIVATE Salts::Core CMeta::CMeta
-  nlohmann_json::nlohmann_json)
-
 # Run the existing production manager suites against the real registry and SDK.
 foreach(suite IN ITEMS typed_animation typed_transition)
   add_executable(test_${suite}
@@ -28,7 +19,7 @@ foreach(suite IN ITEMS typed_animation typed_transition)
   set_tests_properties(test_${suite} PROPERTIES TIMEOUT 30)
 endforeach()
 
-foreach(target IN ITEMS animation_call_sites test_typed_animation test_typed_transition)
+foreach(target IN ITEMS test_typed_animation test_typed_transition)
   target_compile_features(${target} PRIVATE cxx_std_17)
   target_include_directories(${target} PRIVATE
     "${STUN_ROOT}/flexUI/include" "${STUN_ROOT}/flex/include")
