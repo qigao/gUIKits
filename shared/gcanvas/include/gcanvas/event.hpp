@@ -4,6 +4,7 @@
 #include "gcanvas.hpp"
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace gcanvas
@@ -240,6 +241,9 @@ namespace gcanvas
         text_input_kind kind;
         std::uint64_t composition_id;
         std::string_view text;
+        // UTF-8 byte boundary within preedit; absent when not supplied by the IME.
+        // Only CompositionUpdate may carry this position.
+        std::optional<std::size_t> composition_caret = std::nullopt;
     };
 
     /// Current application's ownership of one native composition and its

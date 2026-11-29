@@ -12,7 +12,9 @@
 #include "../render_command.h"
 #include "../group.h"
 #include "../shapes.h"
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <functional>
 #include <utility>
@@ -198,6 +200,7 @@ private:
 
   bool is_composing_ = false;
   std::string composition_text_;
+  std::optional<std::size_t> composition_caret_;
 
   Element* viewport_ = nullptr;
   Element* selection_layer_ = nullptr;

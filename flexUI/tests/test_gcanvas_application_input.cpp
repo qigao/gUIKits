@@ -259,7 +259,12 @@ spec("gCanvas application router gates text and owner-thread state") {
         return draw && draw->text == text;
       });
     };
-    check(router.text({Kind::CompositionUpdate, 1, "zhong"}).processed);
+    check(router.text({Kind::CompositionUpdate, 1, "zhong", 2}).processed);
+    const auto moved = router.composition_target();
+    check(moved.caret_x > target.caret_x);
+    check_within(moved.caret_y, target.caret_y, 0.001);
+    check(router.text({Kind::CompositionUpdate, 1, "zhong", 0}).processed);
+    check_within(router.composition_target().caret_x, target.caret_x, 0.001);
     check_equal(input->text(), std::string{});
     check(paints(*editor, "zhong"));
     check(router.text({Kind::Commit, 1, "中文🙂"}).processed);
@@ -294,7 +299,11 @@ spec("gCanvas application router gates text and owner-thread state") {
     auto *textarea = static_cast<flexUI::TextAreaWidget *>(document->widget);
     box.set_focus(document);
     check(router.text({Kind::CompositionStart, 4, {}}).processed);
-    check(router.text({Kind::CompositionUpdate, 4, "wen"}).processed);
+    const auto textarea_origin = router.composition_target();
+    check(router.text({Kind::CompositionUpdate, 4, "wen", 2}).processed);
+    check(router.composition_target().caret_x > textarea_origin.caret_x);
+    check(router.text({Kind::CompositionUpdate, 4, "wen", 0}).processed);
+    check_within(router.composition_target().caret_x, textarea_origin.caret_x, 0.001);
     check(paints(*document, "wen"));
     check(router.text({Kind::Commit, 4, "文"}).processed);
     check_equal(textarea->text(), std::string("文"));

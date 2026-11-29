@@ -596,6 +596,11 @@ void TextAreaWidget::get_caret_rect(const Element& elem, float& x, float& y, flo
   const std::string& current_line = lines_[static_cast<size_t>(
       std::max(0, std::min(line, static_cast<int>(lines_.size()) - 1)))];
   x = textarea_caret_x(elem, style, metrics, current_line, col);
+  if (composition_caret_) {
+    if (is_rtl(style)) x -= textarea_line_width(composition_text_, style, metrics);
+    x += textarea_line_width(composition_text_.substr(0, *composition_caret_),
+                             style, metrics);
+  }
   y = metrics.padding_top + line * metrics.line_height - scroll_offset_;
   w = 2;
   h = metrics.line_height;
@@ -745,7 +750,7 @@ bool TextAreaWidget::handle_event(const Event& event, Element& elem) {
     case EventType::FocusOut:
       elem.remove_state("focus");
       handled = text_input_common::handle_focus_out(
-          is_composing_, composition_text_, cursor_blink_time_, cursor_visible_, elem);
+          is_composing_, composition_text_, composition_caret_, cursor_blink_time_, cursor_visible_, elem);
       break;
     default:
       handled = false;
@@ -1062,9 +1067,6 @@ void TextAreaWidget::render_cursor(RenderCommandList& commands,
   auto* style = elem.computed_style;
   if (!style) return;
 
-  int line = get_line_from_cursor();
-  int col = get_column_from_cursor();
-
   Color cursor_color = part_style
                            ? part_style->background_color
                            : style->get_variable_color(
@@ -1072,17 +1074,9 @@ void TextAreaWidget::render_cursor(RenderCommandList& commands,
                                  style->get_variable_color(
                                      "--caret-color",
                                      {0.0f, 0.0f, 0.0f, 1.0f}));
-  const auto metrics = resolve_editable_text_metrics(
-      style, style->font_size, Symbol("--textarea-text"), style->text_color,
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
-
-  const std::string& current_line = lines_[static_cast<size_t>(
-      std::max(0, std::min(line, static_cast<int>(lines_.size()) - 1)))];
-  float x = textarea_caret_x(elem, style, metrics, current_line, col);
-  float y = metrics.padding_top + line * metrics.line_height;
-
-  commands.draw_rect(x, y - scroll_offset_, 2, metrics.line_height, 0,
-                     Paint::solid(cursor_color), Paint::none(), 0);
+  float x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f;
+  get_caret_rect(elem, x, y, w, h);
+  commands.draw_rect(x, y, w, h, 0, Paint::solid(cursor_color), Paint::none(), 0);
 }
 
 // ============================================================================
@@ -1318,6 +1312,7 @@ bool TextAreaWidget::handle_text_input(const Event& event, Element& elem) {
   if (readonly_ || elem.has_state("readonly")) return false;
   // Retire converted preedit before notifying observers of the committed text.
   composition_text_.clear();
+  composition_caret_.reset();
   insert_text(event.text);
   elem.mark_paint_dirty();
   return true;
@@ -1482,19 +1477,21 @@ void TextAreaWidget::update_cursor_blink(float delta_ms) {
 bool TextAreaWidget::handle_composition_start(const Event& event, Element& elem) {
   if (readonly_ || elem.has_state("readonly")) return false;
   (void)event;
-  return text_input_common::handle_composition_start(is_composing_, composition_text_, elem);
+  return text_input_common::handle_composition_start(
+      is_composing_, composition_text_, composition_caret_, elem);
 }
 
 bool TextAreaWidget::handle_composition_update(const Event& event, Element& elem) {
   if (readonly_ || elem.has_state("readonly")) return false;
   return text_input_common::handle_composition_update(
-      is_composing_, composition_text_, event.composition_text, elem);
+      is_composing_, composition_text_, composition_caret_, event, elem);
 }
 
 bool TextAreaWidget::handle_composition_end(const Event& event, Element& elem) {
   if (readonly_ || elem.has_state("readonly")) return false;
   (void)event;
-  return text_input_common::handle_composition_end(is_composing_, composition_text_, elem);
+  return text_input_common::handle_composition_end(
+      is_composing_, composition_text_, composition_caret_, elem);
 }
 
 void TextAreaWidget::render_composition(RenderCommandList& commands, const Element& elem) {
@@ -1525,6 +1522,7 @@ void TextAreaWidget::render_composition(RenderCommandList& commands, const Eleme
 
   commands.draw_rect(x, y_top + metrics.line_height - 2 - scroll_offset_, w, 2, 0,
                      Paint::solid(text_color), Paint::none(), 0);
+  if (composition_caret_) render_cursor(commands, elem);
 }
 
 } // namespace flexUI

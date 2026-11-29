@@ -412,30 +412,37 @@ inline void finish_drag_selection(
   controller.collapse_if_empty();
 }
 
-inline void clear_composition_state(bool& is_composing, std::string& composition_text) {
+inline void clear_composition_state(bool& is_composing, std::string& composition_text,
+                                    std::optional<std::size_t>& composition_caret) {
   is_composing = false;
   composition_text.clear();
+  composition_caret.reset();
 }
 
 inline bool handle_composition_start(
-    bool& is_composing, std::string& composition_text, Element& elem) {
+    bool& is_composing, std::string& composition_text,
+    std::optional<std::size_t>& composition_caret, Element& elem) {
   is_composing = true;
   composition_text.clear();
+  composition_caret.reset();
   elem.mark_paint_dirty();
   return true;
 }
 
 inline bool handle_composition_update(
-    bool& is_composing, std::string& composition_text, const std::string& text, Element& elem) {
+    bool& is_composing, std::string& composition_text,
+    std::optional<std::size_t>& composition_caret, const Event& event, Element& elem) {
   is_composing = true;
-  composition_text = text;
+  composition_text = event.composition_text;
+  composition_caret = event.composition_caret;
   elem.mark_paint_dirty();
   return true;
 }
 
 inline bool handle_composition_end(
-    bool& is_composing, std::string& composition_text, Element& elem) {
-  clear_composition_state(is_composing, composition_text);
+    bool& is_composing, std::string& composition_text,
+    std::optional<std::size_t>& composition_caret, Element& elem) {
+  clear_composition_state(is_composing, composition_text, composition_caret);
   elem.mark_paint_dirty();
   return true;
 }
@@ -443,10 +450,11 @@ inline bool handle_composition_end(
 inline bool handle_focus_out(
     bool& is_composing,
     std::string& composition_text,
+    std::optional<std::size_t>& composition_caret,
     float& cursor_blink_time,
     bool& cursor_visible,
     Element& elem) {
-  clear_composition_state(is_composing, composition_text);
+  clear_composition_state(is_composing, composition_text, composition_caret);
   cursor_blink_time = 0.0f;
   cursor_visible = false;
   elem.mark_paint_dirty();

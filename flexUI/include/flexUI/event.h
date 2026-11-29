@@ -7,6 +7,8 @@
 #ifndef FLEXUI_EVENT_H
 #define FLEXUI_EVENT_H
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -225,6 +227,7 @@ struct Event {
   int mods = 0;                 // KeyMod 位标记
   std::string text;             // TextInput 事件的文本（UTF-8）
   std::string composition_text; // IME 构字文本
+  std::optional<std::size_t> composition_caret; // UTF-8 byte offset, if known
 
   // 目标元素（事件路由后填充）
   Element *target = nullptr;
@@ -319,10 +322,12 @@ struct Event {
     return e;
   }
 
-  static Event composition_update(std::string text) {
+  static Event composition_update(std::string text,
+                                  std::optional<std::size_t> caret = std::nullopt) {
     Event e;
     e.type = EventType::CompositionUpdate;
     e.composition_text = std::move(text);
+    e.composition_caret = caret;
     return e;
   }
 

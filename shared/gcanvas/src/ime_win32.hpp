@@ -35,7 +35,8 @@ namespace gcanvas::detail
         void finish();
         void composition(LPARAM flags);
         void ime_char(WPARAM value);
-        void publish(text_input_kind kind, std::string_view text = {});
+        void publish(text_input_kind kind, std::string_view text = {},
+                     std::optional<std::size_t> caret = std::nullopt);
 
         HWND window_;
         WindowListenerState& listeners_;
