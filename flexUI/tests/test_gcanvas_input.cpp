@@ -150,7 +150,7 @@ spec("gCanvas input normalizer validates text and viewport metrics") {
     using Kind = gcanvas::text_input_kind;
     std::string text = "中文🙂";
     const auto committed = normalizer.text({Kind::Commit, 0, text});
-    const auto preedit = normalizer.text({Kind::CompositionUpdate, 7, text});
+    const auto preedit = normalizer.text({Kind::CompositionUpdate, 7, text, 6});
     text.clear();
     check(static_cast<bool>(committed));
     check(committed.event->type == flexUI::EventType::TextInput);
@@ -158,6 +158,18 @@ spec("gCanvas input normalizer validates text and viewport metrics") {
     check(static_cast<bool>(preedit));
     check(preedit.event->type == flexUI::EventType::CompositionUpdate);
     check_equal(preedit.event->composition_text, std::string("中文🙂"));
+    check(preedit.event->composition_caret.has_value());
+    check_equal(*preedit.event->composition_caret, std::size_t{6});
+    check_false(committed.event->composition_caret.has_value());
+    const auto split = normalizer.text({Kind::CompositionUpdate, 7, "中文🙂", 7});
+    check_false(static_cast<bool>(split));
+    check(split.error.code == flexUI::GCanvasInputErrorCode::InvalidText);
+    const auto outside = normalizer.text({Kind::CompositionUpdate, 7, "中文🙂", 11});
+    check_false(static_cast<bool>(outside));
+    check(outside.error.code == flexUI::GCanvasInputErrorCode::InvalidText);
+    const auto wrong_kind = normalizer.text({Kind::Commit, 7, "中", 0});
+    check_false(static_cast<bool>(wrong_kind));
+    check(wrong_kind.error.code == flexUI::GCanvasInputErrorCode::InvalidTextPhase);
     const auto invalid = normalizer.text({Kind::Commit, 0, "\xc0\xaf"});
     check_false(static_cast<bool>(invalid));
     check(invalid.error.code == flexUI::GCanvasInputErrorCode::InvalidText);

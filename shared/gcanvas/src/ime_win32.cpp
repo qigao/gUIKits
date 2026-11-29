@@ -65,7 +65,7 @@ namespace gcanvas::detail
             return result;
         }
 
-        std::string read_composition(HIMC context, DWORD index)
+        std::wstring read_composition(HIMC context, DWORD index)
         {
             const LONG bytes = ImmGetCompositionStringW(context, index, nullptr, 0);
             if (bytes < 0)
@@ -83,7 +83,21 @@ namespace gcanvas::detail
             if (read != bytes)
                 throw std::runtime_error("ImmGetCompositionStringW read failed: " +
                                          std::to_string(read));
-            return to_utf8(text);
+            return text;
+        }
+
+        std::optional<std::size_t> read_caret(HIMC context, std::wstring_view preedit)
+        {
+            const LONG position = ImmGetCompositionStringW(context, GCS_CURSORPOS, nullptr, 0);
+            if (position == IMM_ERROR_NODATA)
+                return std::nullopt;
+            if (position < 0)
+                throw std::runtime_error("IMM cursor query failed: " + std::to_string(position));
+            if (static_cast<std::size_t>(position) > preedit.size())
+                throw std::runtime_error("IMM cursor outside composition");
+            // IMM reports a Unicode code-unit offset. Strict conversion also
+            // rejects a cursor splitting a surrogate pair.
+            return to_utf8(preedit.substr(0, static_cast<std::size_t>(position))).size();
         }
     }
 
@@ -132,9 +146,10 @@ namespace gcanvas::detail
         candidate_position_ = caret;
     }
 
-    void Win32Ime::publish(text_input_kind kind, std::string_view text)
+    void Win32Ime::publish(text_input_kind kind, std::string_view text,
+                           std::optional<std::size_t> caret)
     {
-        listeners_.publish(text_input_event{kind, active_, text});
+        listeners_.publish(text_input_event{kind, active_, text, caret});
     }
 
     void Win32Ime::begin()
@@ -165,7 +180,8 @@ namespace gcanvas::detail
         if (cancel_requested_)
             return;
         const bool has_result = (flags & GCS_RESULTSTR) != 0;
-        const bool has_preedit = (flags & GCS_COMPSTR) != 0;
+        // A cursor-only notification still describes the current preedit.
+        const bool has_preedit = (flags & (GCS_COMPSTR | GCS_CURSORPOS)) != 0;
         if (!has_result && !has_preedit)
         {
             // With no GCS flags the IME canceled its current preedit.
@@ -179,10 +195,15 @@ namespace gcanvas::detail
         ImmContext context(window_);
         std::string result;
         std::string preedit;
+        std::optional<std::size_t> caret;
         if (has_result)
-            result = read_composition(context.get(), GCS_RESULTSTR);
+            result = to_utf8(read_composition(context.get(), GCS_RESULTSTR));
         if (has_preedit)
-            preedit = read_composition(context.get(), GCS_COMPSTR);
+        {
+            const auto wide = read_composition(context.get(), GCS_COMPSTR);
+            preedit = to_utf8(wide);
+            caret = read_caret(context.get(), wide);
+        }
         context.release();
 
         // Consume this message ourselves. Never send a handled GCS_RESULTSTR
@@ -190,7 +211,7 @@ namespace gcanvas::detail
         if (!result.empty())
             publish(text_input_kind::Commit, result);
         if (has_preedit)
-            publish(text_input_kind::CompositionUpdate, preedit);
+            publish(text_input_kind::CompositionUpdate, preedit, caret);
     }
 
     void Win32Ime::ime_char(WPARAM value)

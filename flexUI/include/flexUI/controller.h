@@ -72,6 +72,7 @@ struct ScriptEventSnapshot {
   std::int32_t modifiers = 0;
   std::string text;
   std::string composition_text;
+  std::optional<std::size_t> composition_caret;
   double timestamp_ms = 0.0;
   bool handled = false;
   bool propagate = true;

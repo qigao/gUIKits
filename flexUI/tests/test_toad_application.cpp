@@ -177,7 +177,11 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   flexUI::DesktopApplicationBuilder builder(nullptr);
   builder.xml_entry(R"xml(
       <ui name="Keyboard" xmlns:on="urn:flexui:event">
-        <button id="key" text="Initial" on:key_down="on_key" on:key_up="on_key"/>
+        <div id="root">
+          <button id="key" text="Initial" on:key_down="on_key" on:key_up="on_key"
+                  on:composition_update="on_comp"/>
+          <input id="editor" on:composition_update="unexpected_consumed"/>
+        </div>
       </ui>
     )xml")
       .script(R"toad(
@@ -187,6 +191,12 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(event.native_scancode!=96){throw "native scan code";};
           if(event.modifiers!=48){throw "lock modifiers";};
           if(event.text!=""){throw "key synthesized text";};
+          if(event.composition_caret!=-1){throw "key carries preedit caret";};
+          if(state==5){
+            state=6;
+            return map {mutations:list(
+              map {type:"set_text",target:event.target,text:"Keyboard and IME delivered"})};
+          };
           if(state==0){
             if(event.kind!="key_down"){throw "initial press kind";};
             if(event.repeat){throw "initial press repeat";};
@@ -204,7 +214,23 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           return map {mutations:list(
             map {type:"set_text",target:event.target,text:"Keyboard delivered"})};
         };
+        func on_comp(event) {
+          if(event.kind!="composition_update"){throw "composition kind";};
+          if(event.composition_text!="zhong"){throw "preedit text";};
+          if(state==3){
+            if(event.composition_caret!=2){throw "preedit caret";};
+            state=4;return null;
+          };
+          if(state!=4){throw "unexpected composition delivery";};
+          if(event.composition_caret!=-1){throw "unknown preedit caret";};
+          state=5;return null;
+        };
+        func unexpected_consumed(event) {
+          throw "consumed widget event entered script";
+        };
         export("on_key");
+        export("on_comp");
+        export("unexpected_consumed");
       )toad", flexUI::make_toad_desktop_module_factory(options));
   auto built = builder.build();
   check(static_cast<bool>(built));
@@ -226,6 +252,27 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   check_equal(key->text(), "Initial");
   check(application.dispatch_event(release));
   check_equal(key->text(), "Keyboard delivered");
+  // The editor consumes composition events. Existing XML bindings must not
+  // receive consumed events; its actual caret/rendering is tested in the router.
+  box.set_focus(box.get_by_id("editor"));
+  auto start = flexUI::Event::composition_start();
+  auto consumed = flexUI::Event::composition_update("zhong", 2);
+  auto end = flexUI::Event::composition_end();
+  check(application.dispatch_event(start));
+  check(application.dispatch_event(consumed));
+  check_true(consumed.handled);
+  check(application.dispatch_event(end));
+
+  // A focused button declines composition updates, exercising the real
+  // unconsumed script event record without changing bubbling semantics.
+  box.set_focus(key);
+  auto known = flexUI::Event::composition_update("zhong", 2);
+  auto unknown = flexUI::Event::composition_update("zhong");
+  check(application.dispatch_event(known));
+  check(application.dispatch_event(unknown));
+  auto proof = flexUI::Event::key_up(flexUI::KeyCode::KeypadEnter, mods, 96);
+  check(application.dispatch_event(proof));
+  check_equal(key->text(), "Keyboard and IME delivered");
   check(application.controller()->state() == flexUI::ControllerState::Mounted);
   check(application.request_close());
   check(application.shutdown());

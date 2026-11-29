@@ -261,6 +261,10 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
 
 GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event &native) const {
   using Kind = gcanvas::text_input_kind;
+  if (native.composition_caret && native.kind != Kind::CompositionUpdate) {
+    return input_error(GCanvasInputErrorCode::InvalidTextPhase,
+                       "only composition update may carry a caret");
+  }
   switch (native.kind) {
   case Kind::CompositionStart:
   case Kind::CompositionEnd:
@@ -304,8 +308,17 @@ GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event 
     return input_error(GCanvasInputErrorCode::InvalidText, error.what());
   }
 
+  if (native.composition_caret) {
+    const auto offset = *native.composition_caret;
+    if (offset > owned.size() ||
+        (offset < owned.size() &&
+         (static_cast<unsigned char>(owned[offset]) & 0xc0U) == 0x80U)) {
+      return input_error(GCanvasInputErrorCode::InvalidText,
+                         "composition caret is not a UTF-8 scalar boundary");
+    }
+  }
   Event event = native.kind == Kind::Commit ? Event::text_input(std::move(owned))
-                                            : Event::composition_update(std::move(owned));
+                                            : Event::composition_update(std::move(owned), native.composition_caret);
   return {std::move(event), {}};
 }
 

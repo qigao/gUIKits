@@ -150,6 +150,7 @@ private:
     snapshot.modifiers = event.mods;
     snapshot.text = event.text;
     snapshot.composition_text = event.composition_text;
+    snapshot.composition_caret = event.composition_caret;
     snapshot.timestamp_ms = event.timestamp_ms;
     snapshot.handled = event.handled;
     snapshot.propagate = event.propagate;

@@ -266,6 +266,16 @@ ordinary character callback. Text views are borrowed only for synchronous
 delivery; FlexUI accepts at most 1 MiB per text event, validates UTF-8 using
 Salts::Unicode and copies into the existing Event. Start/end have no text;
 empty preedit is valid, committed text is nonempty and NUL-free.
+CompositionUpdate may additionally carry a known caret as a UTF-8 byte offset
+at a scalar boundary, including zero or the string end. No other event carries
+this field; absence is not a synthesized cursor position. The same owned
+FlexUI Event and controller snapshot preserve it; for unconsumed events,
+Toad's record exposes `composition_caret` as the offset or -1 when absent.
+Widget-consumed events do not invoke ordinary XML script bindings. An explicit
+post-widget observation contract is separate work. Input and TextArea draw
+the known caret and derive the native candidate anchor from the same widget
+geometry; commit, end and focus retirement clear the preedit caret. This uses
+the existing single-line preedit layout, not a new shaping or bidi engine.
 
 The input router records the application generation and focus revision for
 each active native session. A focus change, even away and back, or application
@@ -287,7 +297,10 @@ The production GLFW Window installs one owner-thread Win32 subclass with
 SetWindowSubclass, without replacing GLFW window user data or its ordinary
 message handler. It reads GCS_COMPSTR / GCS_RESULTSTR from the actual HIMC
 with bounded UTF-16 storage, strict Win32 conversion, and releases the
-borrow before publishing callbacks. Start, update, commit and end use the
+borrow before publishing callbacks. GCS_CURSORPOS also triggers a preedit
+snapshot, including cursor-only changes. The Unicode code-unit position is
+converted to a UTF-8 byte boundary; no-data is explicit absence, invalid
+native offsets or conversion errors fail. Start, update, commit and end use the
 existing text listener. Direct Unicode WM_IME_CHAR results are consumed
 once (including surrogate pairs); handled result messages never pass to
 the default procedure that could generate duplicate WM_CHAR. Ordinary
