@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import tarfile
 
+from contract import COMPONENTS, PROFILES
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -20,6 +22,8 @@ def main():
     parser.add_argument("--triplet", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    if PROFILES.get(args.profile) != args.triplet:
+        raise SystemExit(f"Unsupported native SDK profile/triplet: {args.profile}/{args.triplet}")
     root = Path(__file__).resolve().parents[3]
     sha = subprocess.check_output(
         ["git", "-C", str(root), "rev-parse", "HEAD"], text=True
@@ -44,7 +48,7 @@ def main():
         "vcpkg_tool_revision": os.environ["VCPKG_TOOL_REVISION"],
         "vcpkg_scripts_revision": os.environ["VCPKG_SCRIPTS_REVISION"],
         "vcpkg_cache_revision": os.environ["VCPKG_CACHE_REVISION"],
-        "components": ["Core", "OpenGL", "Window", "FontDiscovery"],
+        "components": COMPONENTS,
         "shader_runtime": False,
         "build_configuration": "Release",
         "cxx_compiler": build_metadata["cxx_compiler"],

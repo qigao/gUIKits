@@ -10,10 +10,8 @@ import subprocess
 import tarfile
 
 
-PROFILES = {
-    "windows-llvm-mingw-x64": "qigao-x64-windows-llvm-mingw",
-    "linux-clang-x64": "x64-linux",
-}
+from contract import COMPONENTS, PROFILES
+
 REQUIRED_WORKFLOWS = (
     "gCanvas native SDK",
     "Stun runtime conformance",
@@ -101,7 +99,7 @@ def main():
                 provenance["profile"] == profile and
                 provenance["vcpkg_triplet"] == triplet and
                 provenance["build_configuration"] == "Release" and
-                provenance["components"] == ["Core", "OpenGL", "Window"] and
+                provenance["components"] == COMPONENTS and
                 provenance["shader_runtime"] is False,
                 f"SDK identity mismatch for {profile}")
         target = args.output / filename
@@ -129,8 +127,9 @@ def main():
         f"Native desktop OpenGL SDK {args.version}\n\n"
         f"Tested source: `{args.head}`. Release commit: `{args.target}`.\n"
         f"Producer and native qualification: https://github.com/{args.repository}/actions/runs/{args.run_id}\n\n"
-        "Static Core, OpenGL and Window libraries. Windows x64 LLVM-MinGW and Linux x64 Clang. "
-        "Linux real GL pixels qualified; Windows hosted tests do not establish Windows GPU pixel parity. "
+        "Static Core, OpenGL, Window and FontDiscovery libraries. Windows x64 LLVM-MinGW, "
+        "Linux x64 Clang and macOS arm64 Apple Clang. "
+        "Linux real GL pixels qualified; Windows/macOS hosted tests qualify native libraries and fonts, not GPU pixel parity. "
         "No ShaderRuntime, Vulkan, GLES, AndroidEGL, FlexUI or third-party binaries in these SDK archives. "
         "Select one compatible downstream dependency graph. Exact source, dependency and SHA256 records "
         "are in the attached manifest.\n", encoding="utf-8")
