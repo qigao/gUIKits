@@ -305,8 +305,8 @@ GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event 
     return input_error(GCanvasInputErrorCode::InvalidText, error.what());
   }
 
-  Event event = native.kind == Kind::Commit ? Event::text_input(owned)
-                                            : Event::composition_update(owned);
+  Event event = native.kind == Kind::Commit ? Event::text_input(std::move(owned))
+                                            : Event::composition_update(std::move(owned));
   return {std::move(event), {}};
 }
 

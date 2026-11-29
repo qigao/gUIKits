@@ -161,5 +161,18 @@ int main()
         return 17;
     callback_errors.rethrow_pending();
 
+    std::string delivered;
+    auto text_subscription = listeners->subscribe_text([&](gcanvas::text_input_event event) {
+        delivered.assign(event.text);
+    });
+    {
+        std::string payload = "\xe4\xb8\xad\xe6\x96\x87";
+        listeners->publish(gcanvas::text_input_event{gcanvas::text_input_kind::Commit, 0, payload});
+    }
+    if (delivered != "\xe4\xb8\xad\xe6\x96\x87") return 18;
+    text_subscription.reset();
+    listeners->publish(gcanvas::text_input_event{gcanvas::text_input_kind::Commit, 0, "late"});
+    if (delivered != "\xe4\xb8\xad\xe6\x96\x87") return 19;
+
     return 0;
 }
