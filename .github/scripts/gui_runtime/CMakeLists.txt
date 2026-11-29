@@ -72,3 +72,11 @@ add_subdirectory("${STUN_ROOT}/shared/markdown" markdown)
 add_subdirectory("${STUN_ROOT}/flex" flex)
 add_subdirectory("${STUN_ROOT}/flexUI" flexUI)
 target_link_libraries(flexUI PRIVATE Stun::UICore)
+
+# The existing native GUI acceptance target already builds both Flex and
+# FlexUI. Exercise real RenderCommand replay in that same GPU executable;
+# standalone Flex GPU builds remain independent of the UI layer.
+if(GCANVAS_BUILD_SHADER_RUNTIME)
+  target_link_libraries(test_gcanvas_gpu PRIVATE flexUI)
+  target_compile_definitions(test_gcanvas_gpu PRIVATE FLEXUI_MIXED_GPU_TESTS=1)
+endif()
