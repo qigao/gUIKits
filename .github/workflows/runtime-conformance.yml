@@ -722,7 +722,8 @@ jobs:
         run: |
           set -euo pipefail
           cmake -S flexUI/tests/unicode-standalone -B build/unicode -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug
+            -DCMAKE_BUILD_TYPE=Debug \
+            "-DSTB_INCLUDE_DIR=$STUN_VCPKG_PREFIX/include"
           cmake --build build/unicode --parallel 2
           ctest --test-dir build/unicode --no-tests=error --verbose --output-on-failure
           git diff --exit-code
