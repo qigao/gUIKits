@@ -49,6 +49,7 @@ public:
 
         verify_snapshots();
         verify_crop_transform_and_tint();
+        verify_native_quad_bounds();
         verify_clip_and_order();
         verify_distinct_images();
 
@@ -243,12 +244,14 @@ private:
         canvas_.set_clear_color(as_color(clear));
     }
 
-    void finish(std::initializer_list<Sample> samples, const char* label)
+    void finish(std::initializer_list<Sample> samples, const char* label,
+                std::initializer_list<LayerPixelRect> coverage = {})
     {
-        finish(std::vector<Sample>(samples), label);
+        finish(std::vector<Sample>(samples), label, coverage);
     }
 
-    void finish(const std::vector<Sample>& samples, const char* label)
+    void finish(const std::vector<Sample>& samples, const char* label,
+                std::initializer_list<LayerPixelRect> coverage = {})
     {
         canvas_.remove_rect_mask();
         canvas_.draw_frame();
@@ -258,6 +261,25 @@ private:
         const int height = canvas_.get_height();
         require(pixels.size() == static_cast<std::size_t>(width) * height * 4U,
                 std::string(label) + " readback size");
+        if (coverage.size()!=0)
+        {
+            std::size_t visible=0;
+            for (int y=0;y<height;++y)
+                for (int x=0;x<width;++x)
+                {
+                    const int row=canvas_.backend()==Backend::Vulkan ? y : height-1-y;
+                    const auto offset=(static_cast<std::size_t>(row)*width+x)*4U;
+                    bool changed=false;
+                    for (std::size_t c=0;c<4U;++c)
+                        changed |= std::abs(static_cast<int>(pixels[offset+c])-background_[c])>8;
+                    if (!changed) continue;
+                    ++visible;
+                    require(std::any_of(coverage.begin(),coverage.end(),[&](const LayerPixelRect& r) {
+                        return x>=r.x0 && x<r.x1 && y>=r.y0 && y<r.y1;
+                    }),std::string(label)+" escaped native quad bounds");
+                }
+            require(visible>0,std::string(label)+" has no visible coverage");
+        }
         const auto& metrics = canvas_.metrics();
         for (const Sample& sample : samples)
         {
@@ -326,6 +348,24 @@ private:
                 {25, 10, background_},
                 {8, 24, transformed(source_pixel(3), tint_parameters, background_)}},
                "cropped affine image and default tint material");
+    }
+
+    void verify_native_quad_bounds()
+    {
+        const Transform transform=Transform::translation(24,4) *
+                                  Transform::rotation(1.5707963267948966f);
+        const auto image=canvas_.image_quad_bounds(0,0,12,8,transform);
+        const auto rect=canvas_.rect_quad_bounds(2,18,12,10);
+        require(image.valid() && !image.empty() && rect.valid() && !rect.empty(),
+                "native quad proof is empty");
+        begin(background_);
+        canvas_.set_fill_color(color(255,255,255,255));
+        canvas_.draw_image(0,0,12,8,*image_,transform);
+        const Pixel green{20,190,50,255};
+        canvas_.set_fill_color(as_color(green));
+        canvas_.fill_rounded_rect(2,18,12,10,2);
+        finish({{18,13,source_pixel(3)},{8,23,green},{2,2,background_}},
+               "native affine image and analytic rectangle coverage",{image,rect});
     }
 
     void verify_clip_and_order()

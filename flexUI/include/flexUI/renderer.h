@@ -153,6 +153,18 @@ private:
       const flex::Transform& transform,float alpha,std::size_t& remaining_quads) const {
     return flex_renderer_->prepare_local_path(data,paint,width,transform,alpha,remaining_quads);
   }
+  std::optional<flex::LocalPaintProof> prepare_local_rect(
+      float x,float y,float w,float h,float radius,const flex::Paint& fill,
+      const flex::Paint& stroke,float stroke_width,const flex::Transform& transform,
+      float alpha,std::size_t& remaining_quads) const {
+    return flex_renderer_->prepare_local_rect(x,y,w,h,radius,fill,stroke,stroke_width,
+                                               transform,alpha,remaining_quads);
+  }
+  std::optional<flex::LocalPaintProof> prepare_local_image(
+      const std::string& src,float x,float y,float w,float h,
+      const flex::Transform& transform,float alpha) const {
+    return flex_renderer_->prepare_local_image(src,x,y,w,h,transform,alpha);
+  }
   void replay_local_paint(const flex::LocalPaintProof& proof) {
     proof.replay(*flex_renderer_);
   }

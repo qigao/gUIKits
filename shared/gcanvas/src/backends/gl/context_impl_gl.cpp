@@ -448,35 +448,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
     void ContextImplGl::fill_rect(float x, float y, float width, float height)
     {
-        ContextImplGl* impl = getImpl(this);
-        
-        x += impl->_metrics.offset_x;
-        y += impl->_metrics.offset_y;
-        x *= impl->_metrics.scale_x * impl->_metrics.dpi_scale;
-        y *= impl->_metrics.scale_y * impl->_metrics.dpi_scale;
-        width *= impl->_metrics.scale_x * impl->_metrics.dpi_scale;
-        height *= impl->_metrics.scale_y * impl->_metrics.dpi_scale;
-
-        float xf = (x / _width);
-        float yf = (y / _height);
-        float widthf = (width / _width);
-        float heightf = (height / _height);
-  
-        impl->storage.push_back({
-            _fill_color,                                                            // color
-            {vec2(xf, yf) * 2.0f - vec2(1), vec2(xf + widthf, yf) * 2.0f - vec2(1), //
-             vec2(xf, yf + heightf) * 2.0f - vec2(1),                               //
-             vec2(xf + widthf, yf + heightf) * 2.0f - vec2(1)},                     // vertices
-            {0, 0, 0, 0},                                                           // border_radius
-            -1,                                                                     // sampler_index
-            0,                                                                      // use_tint
-            vec2(width, height),                                                    // resolution
-            {vec2(0), vec2(1)},                                                     // uvs
-            {0, 0, 0, 0},                                                           // line_width
-            0,                                                                      // shadow_size
-            {0, 0, 0},                                                              // is_msdf
-        });
-        impl->queue_color_call();
+        fill_rounded_rect(x,y,width,height,0.0f,0.0f,0.0f,0.0f);
     }
 
     void ContextImplGl::fill_rounded_rect(float x, float y, float width, float height,
@@ -491,17 +463,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
     {
         ContextImplGl* impl = getImpl(this);
 
-        x += impl->_metrics.offset_x;
-        y += impl->_metrics.offset_y;
-        x *= impl->_metrics.scale_x * impl->_metrics.dpi_scale;
-        y *= impl->_metrics.scale_y * impl->_metrics.dpi_scale;
-        width *= impl->_metrics.scale_x * impl->_metrics.dpi_scale;
-        height *= impl->_metrics.scale_y * impl->_metrics.dpi_scale;
-
-        float xf = (x / _width);
-        float yf = (y / _height);
-        float widthf = (width / _width);
-        float heightf = (height / _height);
+        const auto quad = make_rect_quad(x,y,width,height);
 
         float nwf = radius_nw * (impl->_metrics.scale_x * impl->_metrics.dpi_scale);
         float nef = radius_ne * (impl->_metrics.scale_x * impl->_metrics.dpi_scale);
@@ -510,13 +472,11 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
         impl->storage.push_back({
             _fill_color,                                                            // color
-            {vec2(xf, yf) * 2.0f - vec2(1), vec2(xf + widthf, yf) * 2.0f - vec2(1), //
-             vec2(xf, yf + heightf) * 2.0f - vec2(1),                               //
-             vec2(xf + widthf, yf + heightf) * 2.0f - vec2(1)},                     // vertices
+            {quad.top_left,quad.top_right,quad.bottom_left,quad.bottom_right},
             {nef, sef, nwf, swf},                                                   // border_radius
             -1,                                                                     // sampler_index
             0,                                                                      // use_tint
-            vec2(width, height),                                                    // resolution
+            quad.resolution,                                                    // resolution
             {vec2(0), vec2(1)},                                                     // uvs
             {0, 0, 0, 0},                                                           // line_width
             0,                                                                      // shadow_size

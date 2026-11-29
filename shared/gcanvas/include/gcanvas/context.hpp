@@ -418,6 +418,11 @@ namespace gcanvas
         LayerPixelRect text_quad_bounds(const std::string& text, Font& font,
                                         int font_size, float x, float y,
                                         const Transform& transform = {}) const;
+        // Actual root-space emitted quads, outward rounded with raster guard.
+        // No image lookup/upload or draw recording is performed.
+        LayerPixelRect image_quad_bounds(float x, float y, float width, float height,
+                                         const Transform& transform = {}) const;
+        LayerPixelRect rect_quad_bounds(float x, float y, float width, float height) const;
 
         virtual void set_clear_color(color color) = 0;
         virtual void set_rect_mask(float x, float y, float width, float height) = 0;
@@ -564,6 +569,8 @@ namespace gcanvas
         void validate_convex_mask(const std::vector<vec2>& vertices) const;
         ImageQuad make_image_quad(float x, float y, float width, float height,
                                   const Transform& transform) const;
+        ImageQuad make_rect_quad(float x, float y, float width, float height) const;
+        LayerPixelRect quad_pixel_bounds(const ImageQuad& quad) const;
         ShadowQuad make_shadow_quad(float x, float y, float width, float height,
                                     float blur_radius) const;
         void validate_shadow_radii(float radius_nw, float radius_ne, float radius_se,

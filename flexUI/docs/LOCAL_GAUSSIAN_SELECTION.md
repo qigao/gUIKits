@@ -477,3 +477,46 @@ General affine analytic primitives, SVG image paths, sampled shadows
 and primitive blur remain outside this increment. Exact-head native
 CI and manual desktop evidence are still required for their respective
 claims.
+
+
+## P4i.4e.2 — authoritative rectangle and image coverage
+
+#467 at `63add0bd199d93a1488836ef816310a907c2576d` passed
+Runtime #1609 (all three actual jobs). Continue from this qualified
+affine path/text base.
+
+Move rectangle and ordinary image preparation into the actual renderer.
+All admitted captured paint kinds now use one LocalPaintProof list;
+remove the planner's separate translated-edge/operand estimates.
+Context::image_quad_bounds projects the same four emitted vertices as
+the native image/material path and text uses the same quad projection.
+Context::rect_quad_bounds shares the analytic quad builder with the
+GL/GLES and Vulkan rounded fill. Plain fill uses that same zero-radius
+implementation, preserving the original binary32 normalization order.
+The existing two-pixel outward guard, half-open root clipping and
+physical extent contract remain unchanged.
+
+For solid fill-only rectangles, the ordinary renderer and preparation
+share the same analytic-vs-path predicate, transformed rectangle and
+Path builder. Uniform axis-aligned fills keep the analytic draw; rotation,
+shear and nonuniform scale use the existing prepared stencil mesh,
+charged to the same aggregate quad budget. Ordinary affine images use
+their actual quad proof without loading a source during preflight, then
+the existing lazy image/material draw. The proof checks exact renderer,
+surface, affine state, and alpha before submission. Shared borrowed
+projection selection and replay checks replace repeated adapter logic.
+No secondary shape parser, guessed transformed layout box, fallback
+geometry, new resource cap or compatibility alias.
+
+Existing command fixture checks mixed affine path/text/rect/image
+union, inherited alpha, restore and unavailable-proof full profile.
+Existing native renderer fixture exercises both rectangle branches,
+actual mesh budget charging and affine image replay. Existing shared
+material GPU test adds actual rotated default-image and analytic
+rounded-rectangle pixels; every changed pixel must lie in the native
+proof union, with positive independent visible samples. The retained
+manual desktop mixed command fixture includes affine rounded fills and
+ordinary images alongside paths and glyphs. No new executable or CI.
+Desktop GL/Vulkan execution remains manual and is not yet qualified.
+Gradient/stroked analytic shapes, tinted images, sampled effects and
+multiple layers remain subsequent work.

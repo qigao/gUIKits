@@ -576,6 +576,51 @@ suite("Flex gCanvas renderer") {
   }
 #endif
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  it("prepares affine rectangles and images from the native draw geometry") {
+    RecordingContext canvas(96,64);
+    canvas.local_text_fixture=true;
+    auto renderer=flex::render::engines::gcanvas::create_renderer(canvas);
+    auto budget=renderer->local_path_quad_budget();
+    const auto initial=budget;
+    const auto solid=flex::Paint::solid(flex::Color::White);
+    const auto none=flex::Paint::none();
+    const auto affine=flex::create_transform(32,12,20,1.2f,.8f);
+    const auto axis=flex::create_transform(4,5,0,2,2);
+    const auto rect=renderer->prepare_local_rect(2,3,8,6,1,solid,none,0,
+                                                  affine,.5f,budget);
+    check_true(rect.has_value());
+    check_true(budget<initial);
+    const auto retained=budget;
+    const auto analytic=renderer->prepare_local_rect(2,3,8,6,1,solid,none,0,
+                                                       axis,.5f,budget);
+    const auto image=renderer->prepare_local_image("native-proof.ppm",1,2,8,6,
+                                                   affine,.5f);
+    check_true(analytic.has_value());
+    check_true(image.has_value());
+    check_equal(budget,retained);
+    check_equal(canvas.paths,0);
+    check_true(canvas.rects.empty());
+    check_equal(canvas.images,0);
+    renderer->begin_frame(96,64,1);
+    renderer->set_global_alpha(.5f);
+    renderer->set_transform(affine);
+    rect->replay(*renderer);
+    image->replay(*renderer);
+    check_equal(canvas.paths,1);
+    check_equal(canvas.images,1);
+    check_true(canvas.rects.empty());
+    renderer->set_transform(axis);
+    analytic->replay(*renderer);
+    check_equal(canvas.rects.size(),std::size_t{1});
+    check_equal(canvas.rects.front().x,8.0f);
+    check_equal(canvas.rects.front().y,11.0f);
+    check_equal(canvas.rects.front().width,16.0f);
+    check_throws_as(image->replay(*renderer),std::logic_error);
+    renderer->end_frame();
+  }
+#endif
+
   it("fails before queuing blur commands when the configured tap bound is exceeded") {
     gcanvas::ResourceLimits limits;
     limits.max_blur_samples = 1;
