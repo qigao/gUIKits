@@ -1,0 +1,63 @@
+name: Publish gCanvas native SDK
+
+# Publication is an explicit maintainer action, never a PR side effect.
+on:
+  workflow_dispatch:
+    inputs:
+      producer_head:
+        description: Fully qualified PR HEAD (40 hex characters)
+        required: true
+        type: string
+      producer_run:
+        description: Successful gCanvas native SDK run ID for that HEAD
+        required: true
+        type: string
+      version:
+        description: SDK version recorded by the producer
+        required: true
+        type: string
+        default: '0.8.0'
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: publish-gcanvas-sdk
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish verified desktop GL SDK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Require the merged source on master
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/master
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Publish only the exact qualified producer archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SDK_HEAD: ${{ inputs.producer_head }}
+          SDK_RUN: ${{ inputs.producer_run }}
+          SDK_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python shared/gcanvas/sdk/release.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --head "$SDK_HEAD" --run-id "$SDK_RUN" \
+            --target "$GITHUB_SHA" --version "$SDK_VERSION" \
+            --output "$RUNNER_TEMP/gcanvas-release"
