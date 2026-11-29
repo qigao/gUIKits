@@ -27,10 +27,11 @@ compilation. A **cold** build is allowed zero hits, never zero cacheable
 compiles. A subsequent same-platform build should show reusable hits;
 measure timings separately before claiming a speedup.
 
-Current rollout: Stun runtime conformance Linux (including separately
-instrumented LSan) and FlexUI/Tango native headless Windows/macOS.
-These tests still run their existing cross-platform and sanitizer gates.
-Other workflows will require separately scoped follow-up activation.
+Historical rollout: Stun runtime conformance Linux (including separately
+instrumented LSan) and the former FlexUI/Tango native headless Windows/macOS
+workflow. The latter was retired on 2026-11-29. Its historical measurements
+below remain evidence for those runs, not current required CI coverage.
+Other native workflows retain their separately scoped cache configuration.
 
 ## First verified cold-run evidence — 2026-10-28
 
@@ -68,8 +69,8 @@ documentation-only push does not match the deliberate
 `.github/scripts/ci-affected.sh` latest-push filters. A skipped job is
 NOT a Linux warm-cache qualification. Changes to the shared
 `setup-ccache` Action and stats reporter must now select the native XML
-runtime gate, and the Windows/macOS Headless workflow path filter includes
-them too. This workflow change triggers a fresh Linux full native build,
+runtime gate. The former Windows/macOS Headless workflow included
+them until its retirement. This workflow change triggers a fresh Linux full native build,
 allowing the first run's Linux compiler-output snapshot to prove restore
 and recompile correctness. Continue to evaluate the real exact-HEAD stats;
 do not count a skip as proof.
