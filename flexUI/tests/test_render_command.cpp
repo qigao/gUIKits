@@ -540,6 +540,62 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.local_begins.size(),std::size_t{1});
   }
 
+  it("proves rounded fills and default image quads without loading images") {
+    RecordingRenderer backend;
+    backend.layer_capable = backend.variable_gaussian_capable = backend.local_capable = true;
+    backend.tint_capable = true;
+    Renderer renderer(&backend);
+    const auto make = [&](int kind) {
+      RenderCommandList list(renderer.capabilities());
+      list.begin_frame({100,80,1});
+      list.draw_image("root.ppm",0,0,100,80);
+      list.set_transform(flex::make_translation(10,20));
+      list.begin_layer(.75f,false,2.0f);
+      if (kind != 1)
+        list.draw_rect(2,3,8,6,2,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
+      if (kind != 2) {
+        list.save();
+        list.translate(-3,4);
+        list.draw_image("not-loaded-in-preflight.ppm",1,2,16,9);
+        list.restore();
+      }
+      if (kind == 3)
+        list.draw_image_tinted("tint.ppm",2,3,8,6,Color{1,0,0,1});
+      if (kind == 4) {
+        // Small translated output does not prove the scaled image operands.
+        list.set_transform(flex::make_translation(-100000000.0f,0));
+        list.draw_image("cancellation.ppm",100000000.0f,2,16,9);
+      }
+      if (kind == 5)
+        list.fill_path("M 0 0 L 8 0 L 8 8 Z",Paint::solid(Color{1,1,1,1}));
+      if (kind == 6)
+        list.draw_rect(2,3,8,6,100,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
+      if (kind == 7)
+        list.draw_svg("vector.svg",2,3,8,6);
+      list.end_layer();
+      list.end_frame();
+      return list;
+    };
+    for (int kind=0; kind<=2; ++kind) {
+      const auto frame = make(kind);
+      check_true(frame.validate_layers(renderer).has_value());
+      const auto source = backend.local_sources.back();
+      check_equal(source.left,kind == 2 ? 12.0f : 8.0f);
+      check_equal(source.top,kind == 1 ? 26.0f : 23.0f);
+      check_equal(source.right,kind == 2 ? 20.0f : 24.0f);
+      check_equal(source.bottom,kind == 2 ? 29.0f : 35.0f);
+    }
+    const auto before = backend.local_sources.size();
+    for (int kind=3; kind<=7; ++kind)
+      check_false(make(kind).validate_layers(renderer).has_value());
+    check_equal(backend.local_sources.size(),before);
+    check_equal(backend.begin_frame_calls,0);
+    check_true(backend.images.empty());
+    make(0).replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.images.size(),std::size_t{2});
+  }
+
   it("preflights and snapshots variable group blur") {
     RecordingRenderer backend;
     backend.layer_capable = backend.gaussian_capable = backend.variable_gaussian_capable = true;
