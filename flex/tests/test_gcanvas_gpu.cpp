@@ -495,7 +495,7 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
     check_true(plan.has_value());
     if (!plan) continue;
     // Keep the original fractional mixed case and its tolerance exactly.
-    // On RED, isolate source draws, a different allocation origin and
+    // Always isolate source draws, a different allocation origin and
     // nearby image edges on the same physical surface. Every comparison
     // uses the same full-frame oracle and same per-component tolerance.
     const auto draw = [&](bool local, const flex::LocalLayerSelection& selected,
@@ -560,11 +560,11 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
     };
     const auto full = draw(false,*plan,true,true,0);
     const auto local = draw(true,*plan,true,true,0);
-    const bool mixed_ok = compare("mixed-original",full,local,*plan);
+    compare("mixed-original",full,local,*plan);
     const auto visible = sample_pixel(full,backend,static_cast<int>(39*dpi),
                                       static_cast<int>(23*dpi));
     check_true(visible.g > 20 && visible.b > 20);
-    if (!mixed_ok) {
+    {
       // Same source region, filter, viewport size and resource profile:
       // isolate coverage of the two actual source primitives.
       const auto rounded_full = draw(false,*plan,true,false,0);
@@ -581,8 +581,8 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
       check_true(expanded.has_value());
       if (expanded)
         compare("mixed-expanded-bound",full,draw(true,*expanded,true,true,0),*expanded);
-      // At 2x the original image edges lie on half-integer pixel centers.
-      // Move in both directions within a conservative enlarged source proof.
+      // Exercise neighboring image edge positions within the same
+      // conservative enlarged source proof.
       if (expanded) {
         for (const float delta : {-.125f,.125f}) {
           const auto shifted_full = draw(false,*expanded,true,true,delta);
