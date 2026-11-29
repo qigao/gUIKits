@@ -25,18 +25,20 @@
 #include <string>
 #include <vector>
 
-#ifdef GCANVAS_HAS_X11_CAPTURE
+#ifdef GCANVAS_HAS_X11
 #ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
 #endif
 #include <GLFW/glfw3.h>
 #define GLFW_EXPOSE_NATIVE_X11
 #include <GLFW/glfw3native.h>
+#include <X11/XKBlib.h>
+#include <xkbcommon/xkbcommon.h>
 #endif
 
 namespace
 {
-#ifdef GCANVAS_HAS_X11_CAPTURE
+#ifdef GCANVAS_HAS_X11
     void verify_x11_pointer_capture(gcanvas::Window& window)
     {
         auto* native = static_cast<gcanvas::WindowImpl&>(window)._glfw_window;
@@ -754,7 +756,7 @@ int main(int argc, char** argv)
             return 20;
         }
 #else
-#ifdef GCANVAS_HAS_X11_CAPTURE
+#ifdef GCANVAS_HAS_X11
         if (glfwGetPlatform() == GLFW_PLATFORM_X11)
             verify_x11_pointer_capture(*window);
         else
@@ -828,7 +830,7 @@ int main(int argc, char** argv)
             cursor_owner._default_cursors.at(gcanvas::IBEAM_CURSOR) != text_cursor)
             throw std::runtime_error("standard selection did not retire the custom cursor");
 
-#if defined(GCANVAS_TEST_OPENGL) || defined(GCANVAS_HAS_X11_CAPTURE)
+#if defined(GCANVAS_TEST_OPENGL) || defined(GCANVAS_HAS_X11)
         // Exercise the production key callback with a real GLFW layout query.
         // A second listener's native query must not invalidate the first event.
         const int scan = glfwGetKeyScancode(GLFW_KEY_A);
@@ -851,6 +853,51 @@ int main(int argc, char** argv)
         if (!received_key || received_key->key != gcanvas::KEY_A ||
             received_key->scancode != scan || received_key->key_name != expected_name || text_events != 0)
             throw std::runtime_error("native layout key identity or text separation failed");
+#ifdef GCANVAS_HAS_X11
+        if (glfwGetPlatform() == GLFW_PLATFORM_X11)
+        {
+            // Compare with the real server's configured layout, not a US
+            // keyboard table. Check all three phases and ignore current lock/
+            // control bits for this Shift-only identity.
+            Display* display = glfwGetX11Display();
+            XkbStateRec state{};
+            if (XkbGetState(display, XkbUseCoreKbd, &state) != Success)
+                throw std::runtime_error("native XKB state unavailable");
+            unsigned int remaining = 0;
+            KeySym sym = NoSymbol;
+            if (!XkbLookupKeySym(display, static_cast<::KeyCode>(scan),
+                                 XkbBuildCoreState(ShiftMask, state.group),
+                                 &remaining, &sym))
+                throw std::runtime_error("native XKB printable key unavailable");
+            char expected_shifted[8]{};
+            if (xkb_keysym_to_utf8(static_cast<xkb_keysym_t>(sym),
+                                   expected_shifted, sizeof(expected_shifted)) <= 1)
+                throw std::runtime_error("native XKB shifted name unavailable");
+
+            if (received_key->shifted_key_name != expected_shifted)
+                throw std::runtime_error("XKB shifted press identity mismatch");
+            for (const int phase : {GLFW_REPEAT, GLFW_RELEASE})
+            {
+                gcanvas::key_callback(cursor_owner._glfw_window, GLFW_KEY_A, scan, phase,
+                                      GLFW_MOD_CONTROL | GLFW_MOD_CAPS_LOCK);
+                window->poll_events();
+                if (!received_key || received_key->shifted_key_name != expected_shifted ||
+                    received_key->action != static_cast<gcanvas::input_action>(phase))
+                    throw std::runtime_error("XKB shifted repeat/release identity mismatch");
+            }
+            const int function_scan = glfwGetKeyScancode(GLFW_KEY_F1);
+            gcanvas::key_callback(cursor_owner._glfw_window, GLFW_KEY_F1, function_scan, GLFW_PRESS, 0);
+            window->poll_events();
+            if (!received_key || received_key->key != gcanvas::KEY_F1 ||
+                !received_key->shifted_key_name.empty() || text_events != 0)
+                throw std::runtime_error("XKB nonprintable key or text separation mismatch");
+            XkbStateRec after{};
+            if (XkbGetState(display, XkbUseCoreKbd, &after) != Success ||
+                after.group != state.group || after.mods != state.mods ||
+                after.locked_mods != state.locked_mods)
+                throw std::runtime_error("XKB identity query modified native keyboard state");
+        }
+#endif
         query_key.reset();
         observed_key.reset();
         observed_text.reset();

@@ -32,6 +32,7 @@ endif()
 if(_gcanvas_load_renderers)
   @GCANVAS_CONFIG_FIND_PLUTOSVG@
   @GCANVAS_CONFIG_FIND_GLFW@
+  # Native Linux Window dependencies (not used by FontDiscovery-only imports).
   @GCANVAS_CONFIG_FIND_X11@
   @GCANVAS_CONFIG_FIND_GLAD@
   @GCANVAS_CONFIG_FIND_VULKAN@
