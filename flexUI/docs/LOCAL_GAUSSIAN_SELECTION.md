@@ -126,3 +126,28 @@ This is a causal candidate, not a verified fix until the exact-head
 native GL/GLES/Vulkan results are available. If still RED, distinguish
 undefined degenerate smoothstep/coverage expressions from viewport
 rounding using the isolated cases; do not silently relax the oracle.
+
+
+### P4i.4b compiler-qualified rounded coverage
+
+After root-lattice alignment, GUI #176 established all 18 OpenGL probes
+green, but Vulkan at 1.25x still differed on rounded-only coverage.
+The Vulkan legacy fill evaluated smoothstep with equal edges (zero
+stroke width); the actual embedded SPIR-V contained the same expression.
+The revised GLSL uses the existing GL/GLES guarded derivative width
+and plain-quad coverage rule. GUI #179 on
+`ff706c5047b61d8625964af1184e9ac416262aa2` compiled the actual asset
+with the pinned vcpkg glslang[tools] 15.1.0 and ran the real native
+GL/Vulkan tests. All 18 comparisons per backend have zero components
+outside tolerance 2 (maximum observed delta 1), including 1.25x,
+rounded-only, image-only and alternative origins.
+
+The compiler-produced include was recovered from existing GUI artifact
+15297509315, verified against the job's SHA-256
+`90c3b894617e578aaa30717d5572cdfa9c29a16e1bbef293485d0a1a320f3454`
+and committed byte-for-byte (Git blob
+`c30ee0f3781721bde85573738f27cd3d7798e467`, commit `0e91ee94`).
+The temporary regeneration step and dependency were removed; ordinary
+builds consume the checked-in include as before. Final exact-head
+standard CI still required. No runtime shader compilation, tolerance
+change, budget increase or new CI workflow.
