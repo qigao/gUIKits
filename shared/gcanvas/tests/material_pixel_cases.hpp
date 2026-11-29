@@ -359,13 +359,37 @@ private:
         require(image.valid() && !image.empty() && rect.valid() && !rect.empty(),
                 "native quad proof is empty");
         begin(background_);
-        canvas_.set_fill_color(color(255,255,255,255));
-        canvas_.draw_image(0,0,12,8,*image_,transform);
-        const Pixel green{20,190,50,255};
+        Params tint{};
+        tint.matrix[0]=.5f;
+        tint.matrix[5]=.75f;
+        tint.matrix[10]=1.0f;
+        tint.matrix[15]=.8f;
+        set(tint);
+        canvas_.draw_image(0,0,12,8,*image_,*material_,transform);
+        const Pixel green{20,190,50,255}, yellow{230,200,20,255};
         canvas_.set_fill_color(as_color(green));
         canvas_.fill_rounded_rect(2,18,12,10,2);
-        finish({{18,13,source_pixel(3)},{8,23,green},{2,2,background_}},
-               "native affine image and analytic rectangle coverage",{image,rect});
+        canvas_.set_stroke_color(as_color(yellow));
+        canvas_.set_line_width(3);
+        canvas_.stroke_rounded_rect(2,18,12,10,2);
+        Path path;
+        path.rect(18,18,12,10);
+        const Pixel red{230,20,30,255}, blue{20,30,230,255};
+        const auto gradient=Paint::linear_gradient(18,18,30,18,
+            {{0,as_color(red)},{.33f,as_color(red)},
+             {.67f,as_color(blue)},{1,as_color(blue)}});
+        auto budget=canvas_.prepared_path_quad_budget();
+        const auto filled=canvas_.prepare_path(path,gradient,0,{},budget);
+        const auto outlined=canvas_.prepare_path(path,Paint::solid(as_color(yellow)),3,{},budget);
+        require(!filled.bounds().empty() && !outlined.bounds().empty(),
+                "prepared gradient/stroke coverage");
+        canvas_.submit_prepared_path(filled);
+        canvas_.submit_prepared_path(outlined);
+        finish({{18,13,transformed(source_pixel(3),tint,background_)},
+                {8,23,green},{4,23,yellow},{20,23,red},{27,23,blue},
+                {18,23,yellow},{2,2,background_}},
+               "native tinted affine image, gradient and analytic/path stroke coverage",
+               {image,rect,filled.bounds(),outlined.bounds()});
     }
 
     void verify_clip_and_order()

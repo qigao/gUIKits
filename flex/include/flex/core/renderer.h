@@ -186,7 +186,7 @@ public:
         const Transform&, float, std::size_t&) const { return std::nullopt; }
     virtual std::optional<LocalPaintProof> prepare_local_image(
         const std::string&, float, float, float, float,
-        const Transform&, float) const { return std::nullopt; }
+        const std::optional<Color>&, const Transform&, float) const { return std::nullopt; }
 
     // Explicit optional real-metrics capability. Returning false means this
     // backend does not provide text measurement; out_metrics remains unchanged.

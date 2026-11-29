@@ -520,3 +520,43 @@ ordinary images alongside paths and glyphs. No new executable or CI.
 Desktop GL/Vulkan execution remains manual and is not yet qualified.
 Gradient/stroked analytic shapes, tinted images, sampled effects and
 multiple layers remain subsequent work.
+
+
+## P4i.4e.3 — gradient and stroke rectangle coverage, fixed image tint
+
+#468 at `015b509d881ca64460ec64627302b23509f001bf` passed all four
+actual native workflows: Runtime #1611, GLES #419, EGL #411 and Android
+runtime #394. The GLES native quad coverage/material/resource test passed.
+
+Admit solid and gradient rectangle fills, strokes and their combinations.
+The unchanged ordinary renderer predicate still decides analytic versus
+path drawing. Analytic strokes occupy the same submitted rectangle quad
+as fills. Plain/rounded GL/GLES and Vulkan stroke draws now reuse the
+existing shared native rectangle quad builder, rather than keeping a
+second coordinate implementation. Plain stroke projection adopts the
+same binary32 metric multiplication order as rounded stroke/fill.
+There is no increase in the physical coverage guard.
+
+The one prepared-path proof can own a fill mesh and a stroke mesh,
+prepared using the existing path tessellator and shared aggregate quad
+budget. Its source is the union of the actual physical bounds. Replay
+submits the two existing stencil/paint operations in ordinary fill then
+stroke order; never replace them by a merged approximate shape.
+Explicit single fill/stroke paths use this same proof implementation.
+
+Replace the local image proof signature with the existing optional tint
+value. Default images and the fixed gCanvas color-matrix tint Material
+use the same actual affine image quad, with tint captured before replay.
+No image or Material is loaded/realized during preflight. Replay uses
+the existing draw methods. Arbitrary coordinate-sensitive custom
+Materials, SVG, primitive blur and sampled shadows remain unadmitted.
+
+Extend the existing RenderCommand and renderer fixtures for admitted
+tint, gradient fill plus stroke, analytic fill/stroke ordering and
+path budget. Extend the existing GLES/Android material pixel case:
+tinted rotated image, analytic rounded stroke and actual prepared
+gradient/stroke meshes, positive color samples and complete coverage
+scan. The retained manual desktop mixed command case also includes
+gradient/stroke and tint under affine transforms. No new workflow,
+executable, resource limit or pixel tolerance change. Exact-head native
+validation pending; desktop GL/Vulkan pixel evidence remains manual.
