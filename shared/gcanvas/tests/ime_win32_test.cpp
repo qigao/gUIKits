@@ -70,6 +70,49 @@ namespace
         HIMC previous_;
     };
 
+    void verify_shifted_key_layout()
+    {
+        // Use a real Windows layout with dead keys. Do not activate it for
+        // the application or synthesize input into the desktop.
+        const HKL original = GetKeyboardLayout(0);
+        const HKL international = LoadKeyboardLayoutW(L"00020409", KLF_NOTELLSHELL);
+        if (!international)
+            throw std::runtime_error("US International native keyboard layout unavailable");
+        struct RestoreLayout
+        {
+            HKL original;
+            ~RestoreLayout()
+            {
+                if (GetKeyboardLayout(0) != original)
+                    ActivateKeyboardLayout(original, 0);
+            }
+        } restore{original};
+
+        BYTE unmodified[256]{};
+        wchar_t text[16]{};
+        // Seed a real acute dead key in this test's GUI input queue BEFORE
+        // generating the layout snapshot. The worker must neither see nor
+        // consume it.
+        if (ToUnicodeEx(VK_OEM_7, 0x28, unmodified, text, 16, 0, international) >= 0)
+            throw std::runtime_error("native US International acute dead key missing");
+        const auto shifted = gcanvas::detail::win32_shifted_key_name(international, 0x1e);
+        const int combined = ToUnicodeEx('A', 0x1e, unmodified, text, 16, 0, international);
+        if (shifted != "A" || combined != 1 || text[0] != L'\x00e1')
+            throw std::runtime_error("isolated Shift query observed or consumed GUI dead key");
+
+        if (gcanvas::detail::win32_shifted_key_name(international, 0x02) != "!" ||
+            !gcanvas::detail::win32_shifted_key_name(international, 0x28).empty() ||
+            !gcanvas::detail::win32_shifted_key_name(international, 0x3b).empty() ||
+            !gcanvas::detail::win32_shifted_key_name(international, -1).empty())
+            throw std::runtime_error("native Shift-only punctuation/dead/function key mismatch");
+
+        const HKL us = LoadKeyboardLayoutW(L"00000409", KLF_NOTELLSHELL);
+        if (!us || us == international ||
+            gcanvas::detail::win32_shifted_key_name(us, 0x28) != "\"" ||
+            !gcanvas::detail::win32_shifted_key_name(international, 0x28).empty())
+            throw std::runtime_error("native layout snapshot not refreshed for HKL change");
+    }
+
     struct Record
     {
         gcanvas::text_input_kind kind;
@@ -99,6 +142,7 @@ int main()
         // A clause may not split a UTF-16 surrogate pair.
     }
     NativeWindow window;
+    verify_shifted_key_layout();
     NativeImmContext native_context(window.get());
     auto listeners = std::make_shared<gcanvas::detail::WindowListenerState>();
     gcanvas::detail::NativeCallbackErrorState errors;

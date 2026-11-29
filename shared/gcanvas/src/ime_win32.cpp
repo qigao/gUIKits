@@ -5,7 +5,9 @@
 #include <imm.h>
 
 #include <algorithm>
+#include <array>
 #include <exception>
+#include <future>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -64,6 +66,55 @@ namespace gcanvas::detail
                                     result.data(), size, nullptr, nullptr) != size)
                 throw std::runtime_error("IMM UTF-8 conversion failed");
             return result;
+        }
+
+        // Generate a bounded layout snapshot away from the GUI thread. A
+        // non-mutating ToUnicodeEx call can still observe an existing dead
+        // key, so never query it on the native input queue. The worker has
+        // its own queue, receives no keyboard messages and never attaches
+        // to the Window's input thread. No layout activation is necessary.
+        using ShiftedKeyMap = std::array<std::string, 512>;
+
+        ShiftedKeyMap build_shifted_key_map(HKL layout)
+        {
+            MSG message{};
+            PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+            ShiftedKeyMap names{};
+            BYTE state[256]{};
+            state[VK_SHIFT] = 0x80;
+            state[VK_LSHIFT] = 0x80;
+
+            // Windows 10 1607+ documents bit 2 as preserving keyboard state.
+            // Retain this flag even on the isolated input queue.
+            constexpr UINT preserve_keyboard_state = 1U << 2U;
+            for (std::size_t scan = 1; scan < names.size(); ++scan)
+            {
+                const auto low = static_cast<UINT>(scan & 0xffU);
+                if (!low)
+                    continue;
+                const auto extended = static_cast<UINT>(
+                    low | ((scan & 0x100U) ? 0xe000U : 0U));
+                const UINT vk = MapVirtualKeyExW(extended, MAPVK_VSC_TO_VK_EX, layout);
+                if (!vk)
+                    continue;
+                wchar_t text[32]{};
+                const int count = ToUnicodeEx(vk, static_cast<UINT>(scan), state,
+                    text, static_cast<int>(sizeof(text) / sizeof(text[0])),
+                    preserve_keyboard_state, layout);
+                // Dead keys are not standalone printable key translations.
+                if (count <= 0)
+                    continue;
+                if (count >= static_cast<int>(sizeof(text) / sizeof(text[0])))
+                    throw std::length_error("Win32 layout translation exceeds capacity");
+                const std::wstring_view translated(text, static_cast<std::size_t>(count));
+                // Do not present control/function output as printable names.
+                if (std::any_of(translated.begin(), translated.end(), [](wchar_t unit) {
+                        return unit < 0x20 || (unit >= 0x7f && unit < 0xa0);
+                    }))
+                    continue;
+                names[scan] = to_utf8(translated);
+            }
+            return names;
         }
 
         std::wstring read_composition(HIMC context, DWORD index)
@@ -130,6 +181,29 @@ namespace gcanvas::detail
             // rejects a cursor splitting a surrogate pair.
             return to_utf8(preedit.substr(0, static_cast<std::size_t>(position))).size();
         }
+    }
+
+    std::string win32_shifted_key_name(HKL layout, int scancode)
+    {
+        if (!layout || scancode <= 0 || scancode >= 512)
+            return {};
+        // One current snapshot per owner thread, refreshed when the actual
+        // input locale changes. IME layouts need not expose a printable map.
+        if (ImmIsIME(layout))
+            return {};
+        struct Snapshot
+        {
+            HKL layout = nullptr;
+            ShiftedKeyMap names{};
+        };
+        thread_local Snapshot current;
+        if (current.layout != layout)
+        {
+            auto built = std::async(std::launch::async, build_shifted_key_map, layout).get();
+            current.names = std::move(built);
+            current.layout = layout;
+        }
+        return current.names[static_cast<std::size_t>(scancode)];
     }
 
     std::vector<composition_clause> decode_imm_clauses(

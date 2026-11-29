@@ -1387,7 +1387,9 @@ namespace gcanvas
         // Copy before publishing to any listener (which may itself query GLFW).
         std::string key_name = native_name ? native_name : "";
         std::string shifted;
-#ifdef __APPLE__
+#ifdef _WIN32
+        shifted = detail::win32_shifted_key_name(GetKeyboardLayout(0), scancode);
+#elif defined(__APPLE__)
         if (winImpl->_ime)
             shifted = winImpl->_ime->shifted_key_name(scancode, action == GLFW_RELEASE);
 #elif defined(GCANVAS_HAS_X11)
