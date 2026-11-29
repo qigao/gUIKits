@@ -1350,6 +1350,11 @@ namespace gcanvas
         // GLFW owns the returned bytes and another query can invalidate them.
         // Copy before publishing to any listener (which may itself query GLFW).
         std::string key_name = native_name ? native_name : "";
+        std::string shifted;
+#ifdef __APPLE__
+        if (winImpl->_ime)
+            shifted = winImpl->_ime->shifted_key_name(scancode, action == GLFW_RELEASE);
+#endif
 
 #ifdef DEBUG
         std::cout << "event: key "
@@ -1358,7 +1363,7 @@ namespace gcanvas
 #endif
 
         winImpl->_listeners->publish(key_event{(keyboard_key)key, scancode, (input_action)action,
-                                               (keyboard_mod)mods, std::move(key_name)});
+                                               (keyboard_mod)mods, std::move(key_name), std::move(shifted)});
     }
 
     void char_callback_impl(GLFWwindow* window, unsigned int codepoint)

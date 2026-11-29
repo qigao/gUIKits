@@ -153,6 +153,8 @@ namespace gcanvas::detail
         std::uint64_t active = 0;
         std::uint64_t next = 1;
         bool cancelling = false;
+        // Borrowed only inside this view's original GLFW key selector.
+        NSEvent* key_event = nil;
 
         Impl(GLFWwindow* window, WindowListenerState& ls, NativeCallbackErrorState& es)
             : view(nil), listeners(ls), errors(es)
@@ -304,6 +306,42 @@ namespace gcanvas::detail
             [[view inputContext] invalidateCharacterCoordinates];
         }
 
+        std::string shifted_key_name(int scancode, bool released) const
+        {
+            NSEvent* event = key_event;
+            if (!event || scancode != event.keyCode ||
+                event.type != (released ? NSEventTypeKeyUp : NSEventTypeKeyDown))
+                return {};
+            if (@available(macOS 10.15, *))
+            {
+                NSString* shifted = [event charactersByApplyingModifiers:NSEventModifierFlagShift];
+                if (!shifted) return {};
+                return ordinary_text(utf8(shifted));
+            }
+            return {};
+        }
+
+        static void native_key(id self, SEL selector, NSEvent* event) noexcept
+        {
+            auto& owner = from(self);
+            owner.callback([&] {
+                // Delegate to the existing GLFW view. Preserve scope across
+                // synchronous nesting; no new native event delivery.
+                NSEvent* previous = owner.key_event;
+                owner.key_event = event;
+                struct Restore
+                {
+                    Impl& owner;
+                    NSEvent* previous;
+                    ~Restore() { owner.key_event = previous; }
+                } restore{owner, previous};
+                using KeyMethod = void (*)(id, SEL, NSEvent*);
+                auto method = reinterpret_cast<KeyMethod>(
+                    class_getMethodImplementation(owner.original, selector));
+                method(self, selector, event);
+            });
+        }
+
         static void set_marked_text(id self, SEL, id value, NSRange selected, NSRange replacement) noexcept
         {
             auto& owner = from(self);
@@ -395,6 +433,8 @@ namespace gcanvas::detail
                 };
                 try
                 {
+                    add(@selector(keyDown:), reinterpret_cast<IMP>(native_key));
+                    add(@selector(keyUp:), reinterpret_cast<IMP>(native_key));
                     add(@selector(setMarkedText:selectedRange:replacementRange:), reinterpret_cast<IMP>(set_marked_text));
                     add(@selector(insertText:replacementRange:), reinterpret_cast<IMP>(insert_text));
                     add(@selector(unmarkText), reinterpret_cast<IMP>(unmark_text));
@@ -424,6 +464,10 @@ namespace gcanvas::detail
         : impl_(std::make_unique<Impl>(window, listeners, errors)) {}
     MacIme::~MacIme() noexcept = default;
     std::uint64_t MacIme::active_id() const noexcept { return impl_->active; }
+    std::string MacIme::shifted_key_name(int scancode, bool released) const
+    {
+        return impl_->shifted_key_name(scancode, released);
+    }
     void MacIme::synchronize(std::uint64_t owner, double x, double y)
     {
         impl_->synchronize(owner, x, y);

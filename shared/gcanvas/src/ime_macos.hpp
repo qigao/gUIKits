@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 
 struct GLFWwindow;
 
@@ -21,6 +22,7 @@ namespace gcanvas::detail
         MacIme& operator=(const MacIme&) = delete;
 
         std::uint64_t active_id() const noexcept;
+        std::string shifted_key_name(int scancode, bool released) const;
         void synchronize(std::uint64_t owner, double x, double y);
 
     private:

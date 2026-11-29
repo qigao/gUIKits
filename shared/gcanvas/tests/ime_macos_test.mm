@@ -157,6 +157,51 @@ namespace
             require(records.size() == 17 && records[15].kind == Kind::Commit && records[15].text == "新文🙂" &&
                     records[15].clauses.empty() && records[16].kind == Kind::CompositionEnd &&
                     records[16].clauses.empty(), "metadata leaked into commit or end");
+
+            // Invoke actual Cocoa key selectors on the existing GLFW view.
+            // Use an independent native event translation as the oracle; the
+            // hosted runner's keyboard layout is not assumed to be US.
+            struct KeyProbe
+            {
+                gcanvas::detail::MacIme* ime;
+                std::vector<std::string> shifted;
+                std::vector<int> actions;
+            } probe{&ime, {}, {}};
+            glfwSetWindowUserPointer(first.get(), &probe);
+            glfwSetKeyCallback(first.get(), [](GLFWwindow* window, int, int scan, int action, int) {
+                auto& p = *static_cast<KeyProbe*>(glfwGetWindowUserPointer(window));
+                p.shifted.push_back(p.ime->shifted_key_name(scan, action == GLFW_RELEASE));
+                p.actions.push_back(action);
+            });
+            const auto event_for = [&](NSEventType type) {
+                return [NSEvent keyEventWithType:type location:NSZeroPoint
+                                  modifierFlags:NSEventModifierFlagCommand
+                                       timestamp:0 windowNumber:native.windowNumber context:nil
+                                      characters:@"a" charactersIgnoringModifiers:@"a"
+                                       isARepeat:NO keyCode:0];
+            };
+            NSEvent* down = event_for(NSEventTypeKeyDown);
+            NSEvent* up = event_for(NSEventTypeKeyUp);
+            require(down && up, "native key event creation failed");
+            std::string expected_down, expected_up;
+            if (@available(macOS 10.15, *))
+            {
+                NSString* shifted_down = [down charactersByApplyingModifiers:NSEventModifierFlagShift];
+                NSString* shifted_up = [up charactersByApplyingModifiers:NSEventModifierFlagShift];
+                if (shifted_down.UTF8String) expected_down = shifted_down.UTF8String;
+                if (shifted_up.UTF8String) expected_up = shifted_up.UTF8String;
+            }
+            [view keyDown:down];
+            [view keyUp:up];
+            errors.rethrow_pending();
+            require(probe.actions == std::vector<int>{GLFW_PRESS, GLFW_RELEASE} &&
+                    probe.shifted == std::vector<std::string>{expected_down, expected_up},
+                    "scoped native Shift translation or key delivery mismatch");
+            require(ime.shifted_key_name(0, false).empty() &&
+                    ime.shifted_key_name(0, true).empty(),
+                    "native key scope escaped its selector");
+            glfwSetKeyCallback(first.get(), nullptr);
+            glfwSetWindowUserPointer(first.get(), nullptr);
         }
         require(object_getClass(view) == original && object_getClass(sibling.contentView) == original,
                 "original view class not restored");

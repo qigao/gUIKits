@@ -222,6 +222,9 @@ namespace gcanvas
         // Owned UTF-8 layout key name; empty when no printable name exists.
         // This is key identity, never committed text or a shifted character.
         std::string key_name{};
+        // Native Shift-only layout translation, empty when not provided.
+        // This describes the key, not a committed character.
+        std::string shifted_key_name{};
     };
 
     inline constexpr std::size_t maximum_text_input_bytes = 1024U * 1024U;

@@ -269,9 +269,15 @@ before listener dispatch and retained in Event and ScriptEventSnapshot.
 An empty name means the native provider has no printable name. It does
 not encode shifted output, committed text or an IME association, and
 never synthesizes TextInput. The existing Toad record carries repeat,
-native_scancode and key_name directly; interpreter/JIT application tests
-verify UTF-8 names and absence. Actual shifted/base-layout key identity
-and key/commit correlation require further native contracts. Linux native
+native_scancode, key_name and shifted_key_name directly; interpreter/JIT
+application tests verify UTF-8 names and absence. On macOS, the same
+per-instance Cocoa view adapter scopes the actual NSEvent around GLFW's
+original keyDown:/keyUp: selector. For matching scan code and phase,
+charactersByApplyingModifiers: with Shift alone supplies shifted_key_name
+without modifying the event, keyboard state, or text dispatch. No printable
+translation, older macOS API absence, or a callback outside that native
+scope leaves the field empty. Other providers do not guess it. This does
+not implement base-layout identity or key/commit correlation. Linux native
 IME and strict clipboard completion are tracked in vcpkg-cache #324/#325.
 
 ## Unified native text delivery

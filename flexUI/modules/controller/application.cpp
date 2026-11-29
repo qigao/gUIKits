@@ -147,6 +147,7 @@ private:
     snapshot.key = static_cast<std::int32_t>(event.key);
     snapshot.native_scancode = event.native_scancode;
     snapshot.key_name = event.key_name;
+    snapshot.shifted_key_name = event.shifted_key_name;
     snapshot.repeat = event.repeat;
     snapshot.modifiers = event.mods;
     snapshot.text = event.text;
