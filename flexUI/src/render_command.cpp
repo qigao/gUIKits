@@ -554,6 +554,8 @@ std::optional<flex::LocalLayerSource> single_filter_source(
     } else {
       if (!state.translation || state.shadow || state.blur) return std::nullopt;
       flex::LocalLayerSource edges;
+      float image_operands[6]{};
+      bool image_quad = false;
       if (const auto* text = std::get_if<DrawTextCommand>(&command)) {
         auto proof = prepare_text(*text,flex::make_translation(state.x,state.y));
         if (!proof || !proof->replay) return std::nullopt;
@@ -561,7 +563,6 @@ std::optional<flex::LocalLayerSource> single_filter_source(
         prepared.emplace_back(index,std::move(*proof));
       } else {
         float x, y, width, height;
-        bool image_quad = false;
         if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
           // The native analytic rounded rectangle emits the same bounded
           // quad as fill_rect; the corner shader only reduces its coverage.
@@ -588,32 +589,30 @@ std::optional<flex::LocalLayerSource> single_filter_source(
         const float right = x + width, bottom = y + height;
         edges = {x + state.x, y + state.y,
             right + state.x, bottom + state.y};
-        float max_edge = 0.0f;
-        // The adapter also bounds the physical projection and outward rounding.
-        for (const float value : {edges.left, edges.top, edges.right, edges.bottom}) {
-          if (!std::isfinite(value) || std::fabs(value) > 65536.0f)
-            return std::nullopt;
-          max_edge = (std::max)(max_edge, std::fabs(value));
-        }
-        if (!(edges.left < edges.right && edges.top < edges.bottom))
-          return std::nullopt;
-        // ImageQuad multiplies scale into the transform before mapping the
-        // vertices. Bound both operands, not just their translated sum, so
-        // cancellation cannot escape the adapter's two physical pixel guard.
-        // The union's physical edges are <=65536, hence scaled operands
-        // in this admitted profile are <=524288 (up to float rounding).
         if (image_quad) {
-          for (const float value : {x, y, right, bottom, state.x, state.y})
-            if (!std::isfinite(value) || std::fabs(value) > 8.0f * max_edge)
-              return std::nullopt;
+          image_operands[0]=x; image_operands[1]=y;
+          image_operands[2]=right; image_operands[3]=bottom;
+          image_operands[4]=state.x; image_operands[5]=state.y;
         }
       }
-      // The adapter also checks physical projection and raster rounding.
-      for (const float value : {edges.left, edges.top, edges.right, edges.bottom})
+      // One common validation and union for all admitted paint sources.
+      // The adapter also bounds physical projection and outward rounding.
+      float max_edge = 0.0f;
+      for (const float value : {edges.left, edges.top, edges.right, edges.bottom}) {
         if (!std::isfinite(value) || std::fabs(value) > 65536.0f)
           return std::nullopt;
+        max_edge = (std::max)(max_edge,std::fabs(value));
+      }
       if (!(edges.left < edges.right && edges.top < edges.bottom))
         return std::nullopt;
+      // ImageQuad multiplies scale into the transform before mapping the
+      // vertices. Bound operands, not only the translated sum, preserving
+      // the qualified two-physical-pixel guard under cancellation.
+      if (image_quad) {
+        for (const float value : image_operands)
+          if (!std::isfinite(value) || std::fabs(value) > 8.0f * max_edge)
+            return std::nullopt;
+      }
       if (!source) source = edges;
       else {
         source->left = (std::min)(source->left, edges.left);
