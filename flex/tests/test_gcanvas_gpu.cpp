@@ -6,6 +6,7 @@
 #include <gcanvas/shader.hpp>
 #include <fstream>
 #include <filesystem>
+#include <iostream>
 #endif
 #include <tinytest.hpp>
 
@@ -492,36 +493,99 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
         static_cast<float>(lw),static_cast<float>(lh),1,0.75f,false,2.0f,source);
     check_true(plan.has_value());
     if (!plan) continue;
-    const auto draw = [&](bool local) {
+    // Keep the original fractional mixed case and its tolerance exactly.
+    // On RED, isolate source draws, a different allocation origin and
+    // nearby image edges on the same physical surface. Every comparison
+    // uses the same full-frame oracle and same per-component tolerance.
+    const auto draw = [&](bool local, const flex::LocalLayerSelection& selected,
+                          bool rounded, bool raster, float delta) {
       renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),1);
       renderer.clear({0,0,0,1});
-      if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,*plan);
+      if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,selected);
       else renderer.begin_gaussian_layer(.75f,2.0f);
-      renderer.draw_rect(20,15,12,10,3,flex::Paint::solid(flex::Color{1,0,0,1}),
-                         flex::Paint::none(),0);
-      renderer.save();
-      renderer.translate(3.5f,-2.25f);
-      renderer.set_global_alpha(.6f);
-      renderer.draw_image(image,24.75f,21.5f,16,9.5f);
-      renderer.restore();
+      if (rounded)
+        renderer.draw_rect(20,15,12,10,3,flex::Paint::solid(flex::Color{1,0,0,1}),
+                           flex::Paint::none(),0);
+      if (raster) {
+        renderer.save();
+        renderer.translate(3.5f,-2.25f);
+        renderer.set_global_alpha(.6f);
+        renderer.draw_image(image,24.75f+delta,21.5f+delta,16,9.5f);
+        renderer.restore();
+      }
       renderer.end_layer();
       renderer.end_frame();
       auto pixels = context.read_pixels();
       context.present_frame();
       return pixels;
     };
-    const auto full = draw(false);
-    const auto local = draw(true);
-    check_equal(full.size(),local.size());
-    if (full.size() == local.size()) {
+    const auto compare = [&](const char* name, const auto& full, const auto& local,
+                             const flex::LocalLayerSelection& selected) {
+      check_equal(full.size(),local.size());
+      if (full.size() != local.size()) return false;
       std::size_t mismatches = 0;
-      for (std::size_t i=0;i<full.size();++i)
-        if (std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]))>2) ++mismatches;
+      int max_delta = 0;
+      int min_x = kCanvasWidth, min_y = kCanvasHeight, max_x = -1, max_y = -1;
+      for (std::size_t i=0;i<full.size();++i) {
+        const int error = std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]));
+        max_delta = (std::max)(max_delta,error);
+        if (error <= 2) continue;
+        const int px = static_cast<int>((i/4U)%kCanvasWidth);
+        const int row = static_cast<int>((i/4U)/kCanvasWidth);
+        const int py = backend == gcanvas::Backend::OpenGL ? kCanvasHeight-1-row : row;
+        min_x = (std::min)(min_x,px);
+        min_y = (std::min)(min_y,py);
+        max_x = (std::max)(max_x,px);
+        max_y = (std::max)(max_y,py);
+        if (mismatches < 8U)
+          std::cerr << "local paint diff " << name << " dpi=" << dpi
+                    << " xy=" << px << "," << py << " channel=" << i%4U
+                    << " full=" << static_cast<int>(full[i])
+                    << " local=" << static_cast<int>(local[i]) << "\n";
+        ++mismatches;
+      }
+      std::cerr << "local paint compare " << name << " backend="
+                << (backend == gcanvas::Backend::OpenGL ? "GL" : "Vulkan")
+                << " dpi=" << dpi << " source=" << selected.x0 << "," << selected.y0
+                << "," << selected.x1 << "," << selected.y1
+                << " count=" << mismatches << " max_delta=" << max_delta
+                << " diff_bbox=" << min_x << "," << min_y << "," << max_x << "," << max_y
+                << "\n";
       check_equal(mismatches,std::size_t{0});
-    }
+      return mismatches == 0U;
+    };
+    const auto full = draw(false,*plan,true,true,0);
+    const auto local = draw(true,*plan,true,true,0);
+    const bool mixed_ok = compare("mixed-original",full,local,*plan);
     const auto visible = sample_pixel(full,backend,static_cast<int>(39*dpi),
                                       static_cast<int>(23*dpi));
     check_true(visible.g > 20 && visible.b > 20);
+    if (!mixed_ok) {
+      // Same source region, filter, viewport size and resource profile:
+      // isolate coverage of the two actual source primitives.
+      compare("rounded-only",draw(false,*plan,true,false,0),
+              draw(true,*plan,true,false,0),*plan);
+      compare("image-only",draw(false,*plan,false,true,0),
+              draw(true,*plan,false,true,0),*plan);
+      // An enlarged source proof moves the allocation origin while keeping
+      // the painted content exactly unchanged.
+      const auto expanded = renderer.select_local_gaussian_layer(
+          static_cast<float>(lw),static_cast<float>(lh),1,.75f,false,2.0f,
+          flex::LocalLayerSource{17,12,47.25f,31.75f});
+      check_true(expanded.has_value());
+      if (expanded)
+        compare("mixed-expanded-bound",full,draw(true,*expanded,true,true,0),*expanded);
+      // At 2x the original image edges lie on half-integer pixel centers.
+      // Move in both directions within a conservative enlarged source proof.
+      if (expanded) {
+        for (const float delta : {-.125f,.125f}) {
+          const auto shifted_full = draw(false,*expanded,true,true,delta);
+          const auto shifted_local = draw(true,*expanded,true,true,delta);
+          compare(delta < 0 ? "mixed-negative-edge" : "mixed-positive-edge",
+                  shifted_full,shifted_local,*expanded);
+        }
+      }
+    }
     const auto limits = context.layer_limits();
     check_true(limits.retained_local_pixels > 0U);
     check_true(limits.retained_local_pixels <
