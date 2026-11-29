@@ -55,6 +55,13 @@ static_assert(std::is_same_v<
                   std::declval<const std::string&>(), std::declval<gcanvas::Font&>(), 16)),
               gcanvas::vec2>);
 
+static_assert(std::is_same_v<
+    decltype(std::declval<gcanvas::Font&>().get_characters()),
+    const std::map<char32_t, gcanvas::character>&>);
+static_assert(std::is_same_v<
+    decltype(std::declval<const gcanvas::Font&>().measure_dimensions(U"j", 16)),
+    gcanvas::vec2>);
+
 namespace {
 
 bool verify_glyph_placement()
