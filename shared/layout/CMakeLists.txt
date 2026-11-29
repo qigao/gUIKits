@@ -142,7 +142,7 @@ endif()
 # Headless consumer qualification without the full parser/UI/render graph.
 # Infographic's geometry adapter must compile and execute on the same native
 # toolchain matrix as GraphLayout; chart adapters are validated by the root-build CI gate.
-if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../charts/infographic/src/layout/layout_engine.cpp")
+if(BUILD_TESTING)
     add_executable(stun_graphlayout_infographic_tests
         tests/infographic_adapter_test.cpp
         ../../charts/infographic/src/layout/layout_engine.cpp
@@ -197,9 +197,7 @@ endif()
 
 # Exercise real DOT/Mermaid AST-to-Graph placement adapters headlessly. Chart
 # parsers, UI, Mustache, OpenGL and libavoid are deliberately not linked.
-if(BUILD_TESTING AND
-   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../charts/dotgraph/src/dotgraph_layout.cpp" AND
-   EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../charts/mermaid/flowchart/src/flowchart_layout.cpp")
+if(BUILD_TESTING)
     add_executable(stun_graphlayout_chart_adapter_tests
         tests/chart_adapter_test.cpp
         ../../charts/dotgraph/src/dotgraph_layout.cpp
@@ -221,7 +219,7 @@ if(BUILD_TESTING)
 endif()
 
 # Real Mermaid Mindmap AST adapter: no parser, UI or rendering dependency.
-if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../charts/mermaid/mindmap/src/mindmap_layout.cpp")
+if(BUILD_TESTING)
     add_executable(stun_graphlayout_mindmap_tests
         tests/mindmap_adapter_test.cpp
         ../../charts/mermaid/mindmap/src/mindmap_layout.cpp
@@ -235,7 +233,7 @@ endif()
 
 # Compile and execute the actual tree renderer source against a lightweight
 # headless rendering contract; the installed/full Charts build is a separate gate.
-if(BUILD_TESTING AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../charts/infographic/tree/src/tree_layout_renderer.cpp")
+if(BUILD_TESTING)
     add_executable(stun_graphlayout_tree_renderer_tests
         tests/infographic_tree_renderer_test.cpp
         ../../charts/infographic/tree/src/tree_layout_renderer.cpp

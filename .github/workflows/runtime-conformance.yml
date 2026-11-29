@@ -1,7 +1,7 @@
 name: Stun runtime conformance
 
-# Focused parser, headless renderer and typed animation checks against published SDKs. Keep normal PR validation
-# independent of Mesa source builds and desktop/window runtime qualification.
+# Actual parser, headless renderer, controller and animation behavior tests.
+# Scope selection is scheduling only; only executed native tests count.
 on:
   pull_request:
     types: [opened, synchronize, reopened, labeled]
@@ -24,7 +24,6 @@ jobs:
     name: Runtime change scope
     runs-on: ubuntu-24.04
     outputs:
-      source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
       golden: ${{ steps.gold_scope.outputs.affected }}
       animation: ${{ steps.animation_scope.outputs.affected }}
       measurement: ${{ steps.measurement_scope.outputs.affected }}
@@ -70,7 +69,8 @@ jobs:
           bash .github/scripts/ci-affected.sh \
             'shared/gcanvas/*' 'flex/render/engines/gcanvas/*' \
             'flex/tests/test_gcanvas_renderer.cpp' 'flex/tests/gcanvas-standalone/*' \
-            'flex/include/flex/core/renderer.h' 'flexUI/include/flexUI/renderer.h'
+            'flex/include/flex/core/renderer.h' 'flexUI/include/flexUI/renderer.h' \
+            '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect headless XML and Streaming UI runtime changes
         id: xml_scope

@@ -19,6 +19,7 @@ include("${STUN_ROOT}/cmake/Sanitizers.cmake")
 # Optional test/example/window/GPU consumers stay disabled; native Toad
 # acceptance is opt-in so the sanitizer profile keeps its existing scope.
 set(BUILD_TESTING OFF)
+set(CMAKE_SKIP_INSTALL_RULES ON)
 set(BUILD_SHARED_LIBS OFF)
 set(NANOGUI_BUILD_EXAMPLES OFF)
 set(FLEXUI_ENABLE_PLUGINS ON)
@@ -131,10 +132,8 @@ if(FLEXUI_ENABLE_TOAD)
       "PATH=path_list_prepend:${_flexui_compiler_runtime_dir}")
   endif()
 endif()
-# This exact production Controller/service boundary now includes the registry,
-# bounded MPSC mailbox, and owner-thread dispatcher; all run with ASan/UBSan
-# and a separate LSan build, plus Windows/macOS headless native CTest.
-# C11 PluginSDK remains installable without plugin runtime dependencies.
+# Exercise the actual PluginHost/DSO service boundary and worker lifecycle.
+# Linux ASan/UBSan includes leak detection in the same native run.
 include("${STUN_ROOT}/flexUI/tests/plugin-native-targets.cmake")
 flexui_add_native_plugin_tests()
 foreach(test IN ITEMS test_plugin_host test_plugin_manifest test_plugin_create_unwind)

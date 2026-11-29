@@ -2,8 +2,6 @@ cmake_minimum_required(VERSION 3.22)
 
 project(gcanvas_android_lifecycle_test LANGUAGES C CXX)
 
-include(FetchContent)
-
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 # This APK embeds gCanvas and FreeType from source and never installs them.
@@ -19,8 +17,9 @@ set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
 set(FT_DISABLE_HVF ON CACHE BOOL "" FORCE)
 set(SKIP_INSTALL_ALL ON CACHE BOOL "" FORCE)
 
-FetchContent_Declare(freetype SOURCE_DIR "$ENV{GCANVAS_FREETYPE_SOURCE_DIR}")
-FetchContent_MakeAvailable(freetype)
+# The workflow has already restored the pinned source. Use it directly;
+# missing or invalid input is a CMake configuration error, not a download.
+add_subdirectory("$ENV{GCANVAS_FREETYPE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}/freetype")
 
 # Published Android SDKs are architecture-specific. The JSON/SHA packages are
 # header-only canonical vcpkg exports; no native host library enters this APK.
