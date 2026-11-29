@@ -119,7 +119,7 @@ status-only publisher.
 
 ## Isolate unrelated PR labels from real CI execution
 
-The eight active workflows listening for `labeled` events accept `ci/full` as an
+The active workflows listening for `labeled` events accept `ci/full` as an
 explicit same-HEAD requalification. Any other label must not cancel a
 queued/running check or claim a green test. For unrelated label events,
 workflow concurrency uses a unique `github.run_id` suffix, and `changes`
@@ -129,7 +129,7 @@ per-ref `qualification` concurrency group, so new source heads can still
 cancel obsolete executions.
 
 The existing classifier also ignores unrelated label events (defense in
-depth). `test_ci_affected.py` statically checks all nine label-sensitive
+depth). `test_ci_affected.py` statically checks the remaining label-sensitive
 workflow guards and concurrency groups. A skipped label event must never
 be presented as an executed native test.
 
@@ -251,3 +251,15 @@ synthetic status.
   `cmake --build build/flowchart-ast-fast`, and
   `ctest --test-dir build/flowchart-ast-fast --output-on-failure` (re2c is
   required). This does not replace the full exact-HEAD JSON golden gate.
+
+## Retire duplicate FlexUI Tango cross-platform headless qualification (2026-11-29)
+
+The standalone Windows/macOS FlexUI/Tango headless workflow is removed by
+request. The native Runtime Conformance and real GUI workflows remain the
+FlexUI integration gates; Tango Core retains its own platform matrix. This
+intentionally removes the additional Windows/macOS FlexUI headless coverage,
+not the underlying XML, widget, Toad or Tango test sources. Keep local test
+profiles and the SDK restore helper used by other workflows. The read-only
+exact-HEAD policy and SDK release evidence list no longer require the
+retired workflow. Do not recreate it as a skipped or synthetic acceptance
+job. Historical CI records remain unchanged.
