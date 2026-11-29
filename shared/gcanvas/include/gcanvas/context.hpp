@@ -167,8 +167,12 @@ namespace gcanvas
 
         // Zero line width selects fill; positive width selects the existing
         // round stroke mesh. Solid and gradient paints are immutable.
+        // Initialize one budget per prepared plan. Each successful snapshot
+        // charges retained mask storage plus its paint quad before replay.
+        std::size_t prepared_path_quad_budget() const;
         PreparedPath prepare_path(const Path& path, const Paint& paint,
-                                  float line_width, const Transform& transform = {}) const;
+                                  float line_width, const Transform& transform,
+                                  std::size_t& remaining_quads) const;
         void submit_prepared_path(const PreparedPath& prepared);
 
         /**
@@ -581,7 +585,8 @@ namespace gcanvas
         virtual void register_font(Font* font) = 0;
         virtual void update_image(Image* image) = 0;
         detail::PathGeometry prepare_path_geometry(const Path& path, const Paint& paint,
-                                                   float line_width, const Transform& transform) const;
+                                                   float line_width, const Transform& transform,
+                                                   std::size_t maximum_quads) const;
         void draw_tessellated_path(const Path& path, const Paint& paint,
                                    float line_width, const Transform& transform);
         virtual std::size_t available_path_mesh_quads() const;

@@ -616,7 +616,7 @@ void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& ren
     const int lh = static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
     const auto proof = renderer.prepare_local_text(text,10.25f,6.5f,
-                                                   "sans-serif",18,false,transform);
+                                                   "sans-serif",18,false,transform,flex::Color::White);
     check_true(proof.has_value());
     if (!proof) continue;
     const flex::LocalLayerSource source{
@@ -633,7 +633,7 @@ void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& ren
       renderer.draw_rect(10,10,14,13,0,flex::Paint::solid(flex::Color{1,0,0,1}),
                          flex::Paint::none(),0);
       renderer.set_transform(transform);
-      if (local) proof->replay(renderer,flex::Color::White);
+      if (local) proof->replay(renderer);
       else renderer.draw_text(text,10.25f,6.5f,"sans-serif",18,false,flex::Color::White);
       renderer.end_layer();
       renderer.end_frame();
@@ -680,6 +680,7 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
     const int lw=static_cast<int>(kCanvasWidth/dpi);
     const int lh=static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1,1,0,0,dpi});
+    for (const bool with_path : {false,true}) {
     for (const float shift : {0.0f,11.5f}) {
       // The root marker and parent clip are not part of the isolated source.
       const auto root = [&](auto& target) {
@@ -702,6 +703,17 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
         target.translate(3.25f,-1.5f);
         target.draw_text("j W\nFlex",46.25f,9.5f,"sans-serif",15,false,flex::Color::White);
         target.restore();
+        if (with_path) {
+          target.save();
+          target.set_global_alpha(.65f);
+          flex::LinearGradient gradient(.20f,.44f,.40f,.61f);
+          gradient.add_stop(0.0f,flex::Color{1,0,1,1});
+          gradient.add_stop(1.0f,flex::Color{1,0,.4f,1});
+          const std::string path="M 20 44 C 24 39 35 42 40 48 L 37 61 Q 28 66 20 58 Z";
+          target.fill_path(path,flex::Paint(gradient));
+          target.stroke_path(path,flex::Paint::solid(flex::Color{1,1,0,1}),2.5f);
+          target.restore();
+        }
         target.restore();
       };
       flexUI::RenderCommandList commands(facade.capabilities());
@@ -749,14 +761,20 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
           static_cast<int>((90+shift)*dpi),static_cast<int>(65*dpi),
           [](Pixel p){return p.r>30 && p.g>30 && p.b>30;}));
       check_true(sample(5,5).b>200);
+      if (with_path)
+        check_true(region_has_pixel(full,backend,
+            static_cast<int>((20+shift)*dpi),static_cast<int>(43*dpi),
+            static_cast<int>((40+shift)*dpi),static_cast<int>(63*dpi),
+            [](Pixel p){return p.r>40 && p.b>20 && p.g<20;}));
       const auto limits=context.layer_limits();
       check_true(limits.retained_local_pixels>0U);
       check_true(limits.retained_local_pixels<
           2U*static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
       std::cerr<<"mixed command GPU "<<(backend==gcanvas::Backend::OpenGL?"GL":"Vulkan")
-               <<" dpi="<<dpi<<" shift="<<shift<<" count="<<mismatch
+               <<" dpi="<<dpi<<" shift="<<shift<<" path="<<with_path<<" count="<<mismatch
                <<" max_delta="<<max_delta<<" retained="<<limits.retained_local_pixels<<"\n";
       total_mismatches+=mismatch;
+    }
     }
   }
   context.set_metrics(saved);
@@ -884,8 +902,11 @@ void validate_prepared_path_geometry(gcanvas::Context& context,flex::Renderer& r
     const int lh=static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1,1,0,0,dpi});
     const auto initial_pool=context.layer_limits().retained_local_pixels;
-    const auto prepared_fill=context.prepare_path(path,fill,0,transform);
-    const auto prepared_stroke=context.prepare_path(path,stroke,3.25f,transform);
+    auto budget=context.prepared_path_quad_budget();
+    const auto initial_budget=budget;
+    const auto prepared_fill=context.prepare_path(path,fill,0,transform,budget);
+    const auto prepared_stroke=context.prepare_path(path,stroke,3.25f,transform,budget);
+    check_true(budget<initial_budget);
     check_equal(context.layer_limits().retained_local_pixels,initial_pool);
     const auto f=prepared_fill.bounds(), t=prepared_stroke.bounds();
     check_true(f.valid() && !f.empty() && t.valid() && !t.empty());

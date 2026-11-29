@@ -210,14 +210,14 @@ public:
                  float, bool, const flex::Color& color) override {
     texts.push_back({text, x + tx_, y + ty_, color});
   }
-  std::optional<flex::LocalTextProof> prepare_local_text(
+  std::optional<flex::LocalPaintProof> prepare_local_text(
       const std::string& text,float x,float y,const std::string&,float,bool,
-      const flex::Transform& transform) const override {
+      const flex::Transform& transform,const flex::Color& color) const override {
     if (!prove_text) return std::nullopt;
     ++text_proofs;
     const auto left = x+flex::tx(transform), top = y+flex::ty(transform);
-    return flex::LocalTextProof{{left,top,left+12,top+8},
-      [text,left,top,this](flex::Renderer& target,const flex::Color& color) {
+    return flex::LocalPaintProof{{left,top,left+12,top+8},
+      [text,left,top,this,color](flex::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong text proof owner");
         auto& renderer = static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_text_draws;

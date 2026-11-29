@@ -360,3 +360,48 @@ explicit preparation/replay, not yet automatic FlexUI path selection.
 Based on #461's scissor correction HEAD; both the corrected mixed-frame
 gate and this new exact-head gate must pass. No local native execution,
 new workflow/executable, budget increase or merge.
+
+
+## P4i.4d.2 — automatic bounded path admission
+
+The explicit native prepared path gate #462 on `19502b1a` passed
+GUI #186: six GL/Vulkan comparisons at 1/1.25/2 DPI have maximum
+component delta zero, with real unfiltered containment and fill/stroke
+signals. All five retained native workflows passed. The requested
+retirement of the Windows/macOS FlexUI Tango headless workflow is
+carried into this development base (`9f96c204`); master retirement
+is tracked independently in #463.
+
+Replace LocalTextProof with a single LocalPaintProof containing source
+edges and a backend-owned immutable replay closure. Both actual glyph
+runs and prepared fill/stroke paths use the same command-index proof
+list and replay dispatch; no old text-only proof or compatibility alias.
+A path proof parses once with Path::from_svg and prepares the existing
+stencil mesh and solid/gradient paint. Replay submits the same mesh,
+checks owner, exact projection, transform and inherited alpha/effect
+state, and does not parse/tessellate again. Match immediate renderer
+alpha inheritance across saves and layer scope before freezing paint.
+
+Initialize one aggregate path quad budget from the existing native
+Context limit before planning. Each successful preparation charges
+retained mask-vector capacity plus its paint quad. Tessellation itself
+is bounded by the remaining budget and existing native quad capacity.
+A rejected allocation propagates before begin_frame, with no partial
+submission or full-frame retry. Existing parser/flattening and gradient
+stop limits remain independent. This bounds retained prepared mesh
+storage, not all CPU heap bytes. Ordinary direct paths still consume
+the existing per-draw resource and native recording capacity limits.
+
+Automatic admission is still the existing single isolated Gaussian
+scope, borrowed uniform surface and translation-only recorded transforms.
+Ordinary SVG Path fill/stroke (solid and gradient, existing round stroke
+geometry) can now share one local source union with qualified text,
+rounded fills and images. Other shape gradients/strokes, SVG images,
+sampled primitive effects and general automatic affine transforms remain
+outside this profile. Preserve prior test cases. Existing native GPU
+fixture additionally executes mixed automatic commands with actual
+gradient cubic/quadratic fill, stroke and inherited alpha at both
+origins and all three DPIs. Existing renderer fixture tests cumulative
+quad exhaustion before native enqueue. No new workflow or executable,
+resource-limit increase, tolerance change or local execution claim.
+Exact-head qualification is required.
