@@ -3,6 +3,7 @@
 
 #include <map>
 #include <memory>
+#include <utility>
 
 #include "gcanvas/gcanvas.hpp"
 #include "gcanvas/image.hpp"
@@ -48,6 +49,11 @@ namespace gcanvas
         std::unique_ptr<Image> _texture_atlas;
 
         Font() = default;
+        // Construct metadata before publication (e.g. backend-provided
+        // faces). There is no mutable metadata accessor after construction.
+        Font(float line_height, std::map<char32_t, character> characters)
+            : _line_height(line_height), _characters(std::move(characters)) {}
+
 
         void load_from_file(std::string file_path);
         void load_from_memory(const unsigned char* data, size_t size);
