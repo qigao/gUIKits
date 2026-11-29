@@ -44,7 +44,7 @@ def main():
         "vcpkg_tool_revision": os.environ["VCPKG_TOOL_REVISION"],
         "vcpkg_scripts_revision": os.environ["VCPKG_SCRIPTS_REVISION"],
         "vcpkg_cache_revision": os.environ["VCPKG_CACHE_REVISION"],
-        "components": ["Core", "OpenGL", "Window"],
+        "components": ["Core", "OpenGL", "Window", "FontDiscovery"],
         "shader_runtime": False,
         "build_configuration": "Release",
         "cxx_compiler": build_metadata["cxx_compiler"],
