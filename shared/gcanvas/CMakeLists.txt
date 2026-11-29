@@ -496,9 +496,6 @@ if(GCANVAS_BUILD_EXAMPLES)
 endif()
 
 set(_gcanvas_install_targets gcanvas_core gcanvas)
-if(GCANVAS_BUILD_FONT_DISCOVERY)
-  list(APPEND _gcanvas_install_targets gcanvas_font_discovery)
-endif()
 if(GCANVAS_BUILD_SHADER_RUNTIME)
   list(APPEND _gcanvas_install_targets gcanvas_shader_runtime gcanvas_shader_model)
 endif()
@@ -538,6 +535,16 @@ if(GCANVAS_BUILD_SHADER_RUNTIME)
   install(DIRECTORY include/gcanvas/generated DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/gcanvas)
 endif()
 if(GCANVAS_BUILD_FONT_DISCOVERY)
+  # One independent host-service export; renderer targets do not depend on it.
+  install(TARGETS gcanvas_font_discovery
+    EXPORT gCanvasFontDiscoveryTargets
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  install(EXPORT gCanvasFontDiscoveryTargets
+    FILE gCanvasFontDiscoveryTargets.cmake
+    NAMESPACE gCanvas::
+    DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/gCanvas)
   install(FILES include/gcanvas/font_discovery.h DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/gcanvas)
   install(FILES font_discovery/LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/gCanvas/FontDiscovery)
 endif()

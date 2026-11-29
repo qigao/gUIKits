@@ -134,7 +134,7 @@ def main():
         f"Tested source: `{args.head}`. Release commit: `{args.target}`.\n"
         f"Producer and native qualification: https://github.com/{args.repository}/actions/runs/{args.run_id}\n\n"
         "Static Core, OpenGL, Window and FontDiscovery libraries. Windows x64 LLVM-MinGW, "
-        "Linux x64 Clang and macOS arm64 Apple Clang. "
+        "Linux x64/arm64 Clang and macOS arm64 Apple Clang. "
         "Linux real GL pixels qualified; Windows/macOS hosted tests qualify native libraries and fonts, not GPU pixel parity. "
         "No ShaderRuntime, Vulkan, GLES, AndroidEGL, FlexUI or third-party binaries in these SDK archives. "
         "FreeType 2.13.3#0; the manifest records its actual ABI. "

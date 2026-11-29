@@ -9,16 +9,20 @@ three allocation rollback patches. The SDK does not bundle a second
 FreeType or other third-party library; ClearTTY must retain its qualified
 font dependency until a single compatible dependency graph is established.
 
-The native matrix is Windows x64 (LLVM-MinGW 20261020), Linux x64 (host Clang),
-and macOS ARM64 (Apple Clang). All three build the same four components and
+The native matrix is Windows x64 (LLVM-MinGW 20261020), Linux x64/ARM64 (host Clang),
+and macOS ARM64 (Apple Clang). All four build the same four components and
 execute the existing native regressions, including real installed-font
 discovery. Linux additionally exercises real OpenGL framebuffer pixels under
 X11/Xvfb with Mesa. Hosted Windows/macOS CI does not establish physical GPU
-pixel parity. The three architecture-matched archives are produced only after
+pixel parity. The four architecture-matched archives are produced only after
 native CTest succeeds. Each contains the actual installed headers, static
 libraries, CMake exports, licenses, compiler/dependency/source provenance and
 SHA256SUMS, including the installed FreeType version, port-version and ABI.
 Downstream applications must choose a single compatible dependency graph.
+`find_package(gCanvas CONFIG REQUIRED COMPONENTS FontDiscovery)` loads only
+the independent C11 font target and its font dependencies, not GLFW, GLAD,
+CMeta or renderer targets. The default package import still loads the built
+components; both imports refer to the same exported native libraries.
 
 There is no older SDK producer, alternate FreeType version, compatibility
 package, installer/consumer fixture or synthetic CI lane. Only the selected
@@ -29,7 +33,7 @@ manifest identity is accepted; other SDK candidates are not publication inputs.
 After all five required exact-HEAD workflows succeed and the producer PR
 merges, dispatch **Publish gCanvas native SDK** on master with the tested
 PR HEAD, native SDK run ID and version (initially 0.8.0). The tested source
-tree must equal the release commit tree. Publication validates all three
+tree must equal the release commit tree. Publication validates all four
 archives, their SHA256 and their actual dependency identity before publishing
 the versioned release. Existing tags are never overwritten. The downstream
 lock selects the official release URL, exact SHA256, profile and dependency

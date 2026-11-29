@@ -37,6 +37,10 @@ jobs:
             profile: linux-clang-x64
             triplet: x64-linux
             gpu_tests: 'ON'
+          - runner: ubuntu-24.04-arm
+            profile: linux-clang-arm64
+            triplet: arm64-linux
+            gpu_tests: 'ON'
           - runner: macos-15
             profile: macos-clang-arm64
             triplet: arm64-osx
