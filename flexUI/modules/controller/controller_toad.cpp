@@ -601,7 +601,7 @@ public:
     std::array<toad_script_value_view_t, 1> arguments{};
     std::array<toad_script_record_entry_view_t, 2> target_entries{};
     std::array<toad_script_record_entry_view_t, 2> current_target_entries{};
-    std::array<toad_script_record_entry_view_t, 22> event_entries{};
+    std::array<toad_script_record_entry_view_t, 23> event_entries{};
     std::array<toad_script_record_entry_view_t, 5> completion_entries{};
     // Own all backing storage until the synchronous host call returns.
     std::vector<std::array<toad_script_record_entry_view_t, 3>> clause_entries;
@@ -652,7 +652,7 @@ private:
       const ScriptCallContext &context, std::array<toad_script_value_view_t, 1> &arguments,
       std::size_t &argument_count, std::array<toad_script_record_entry_view_t, 2> &target_entries,
       std::array<toad_script_record_entry_view_t, 2> &current_target_entries,
-      std::array<toad_script_record_entry_view_t, 22> &event_entries,
+      std::array<toad_script_record_entry_view_t, 23> &event_entries,
       std::array<toad_script_record_entry_view_t, 5> &completion_entries,
       std::vector<std::array<toad_script_record_entry_view_t, 3>> &clause_entries,
       std::vector<toad_script_value_view_t> &clause_values,
@@ -778,6 +778,7 @@ private:
         record_entry("key", integer_value(context.event->key)),
         record_entry("native_scancode", integer_value(context.event->native_scancode)),
         record_entry("key_name", text_value(context.event->key_name)),
+        record_entry("shifted_key_name", text_value(context.event->shifted_key_name)),
         record_entry("repeat", bool_value(context.event->repeat)),
         record_entry("modifiers", integer_value(context.event->modifiers)),
         record_entry("text", text_value(context.event->text)),

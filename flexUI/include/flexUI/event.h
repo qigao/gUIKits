@@ -235,6 +235,7 @@ struct Event {
   // Native platform-local scan code, -1 when no native identity is supplied.
   int native_scancode = -1;
   std::string key_name;         // Layout-dependent native key identity, not text input.
+  std::string shifted_key_name; // Native Shift-only translation, when available.
   // KeyDown may be an initial press or an autorepeat. KeyUp never repeats.
   bool repeat = false;
   int mods = 0;                 // KeyMod 位标记
@@ -292,7 +293,8 @@ struct Event {
   }
 
   static Event key_down(KeyCode key, int mods = 0, bool repeat = false,
-                        int native_scancode = -1, std::string key_name = {}) {
+                        int native_scancode = -1, std::string key_name = {},
+                        std::string shifted_key_name = {}) {
     Event e;
     e.type = EventType::KeyDown;
     e.key = key;
@@ -300,17 +302,19 @@ struct Event {
     e.repeat = repeat;
     e.native_scancode = native_scancode;
     e.key_name = std::move(key_name);
+    e.shifted_key_name = std::move(shifted_key_name);
     return e;
   }
 
   static Event key_up(KeyCode key, int mods = 0, int native_scancode = -1,
-                      std::string key_name = {}) {
+                      std::string key_name = {}, std::string shifted_key_name = {}) {
     Event e;
     e.type = EventType::KeyUp;
     e.key = key;
     e.mods = mods;
     e.native_scancode = native_scancode;
     e.key_name = std::move(key_name);
+    e.shifted_key_name = std::move(shifted_key_name);
     return e;
   }
 
