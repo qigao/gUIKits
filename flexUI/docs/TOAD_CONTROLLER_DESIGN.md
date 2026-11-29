@@ -67,6 +67,12 @@ export 首次解析后保存 handle 与 arity metadata。FlexUI 根据 callback 
 missing export、错误 arity 或未知 handle 明确失败。结果容器在下一次 native 操作前重置，
 adapter 必须在此之前将需要的字符串、mutation 与 command 数据复制到宿主所有对象。
 
+键盘事件 record 直接传递已有 `key`、`modifiers`、`native_scancode`（合成事件为 -1）与
+`repeat`（布尔值；首次按下和释放为 false）。小键盘与左右修饰键保持独立身份，
+CapsLock/NumLock 保留在 modifier 位中。按键不合成 TextInput；IME 构字、提交文本仍为独立事件。
+不新增旧名称别名或另一套脚本输入接口。真实 XML 应用的 press/repeat/release 回归分别由
+Toad Interpreter/JIT 执行，纳入现有 Runtime conformance 的 Linux XML 作业。
+
 事件、帧与服务 completion 使用各自声明的 record；request ID、generation 等整数必须
 能表示为 Toad 的 `int64`。越界、无效字符串、非有限数值或不匹配字段类型均直接返回错误。
 

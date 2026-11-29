@@ -165,12 +165,18 @@ jobs:
 
       - name: Restore canonical published SDK prefixes
         shell: bash
+        env:
+          XML_RUNTIME: ${{ needs.changes.outputs.xml_runtime }}
         run: |
           set -euo pipefail
+          packages=(salts-base cmeta salts-utils)
+          if [[ "$XML_RUNTIME" == true ]]; then
+            packages+=(toad)
+          fi
           python .github/scripts/restore-flexui-tango-sdk.py \
             --sdk "$RUNNER_TEMP/stun-native-sdk" \
             --archives "$RUNNER_TEMP/stun-sdk-archives" \
-            --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils --export-env
+            --profile "$SDK_PROFILE" --packages "${packages[@]}" --export-env
 
       - name: Checkout canonical curl-only vcpkg infrastructure
         uses: actions/checkout@v4
@@ -342,8 +348,8 @@ jobs:
           cmake -S flexUI/tests/xml-runtime-standalone -B build/xml-runtime -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DENABLE_SANITIZER_ADDRESS=ON -DENABLE_SANITIZER_UNDEFINED=ON \
-            -DENABLE_SANITIZER_LEAK=OFF \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps;$STUN_VCPKG_PREFIX" \
+            -DENABLE_SANITIZER_LEAK=OFF -DFLEXUI_ENABLE_TOAD=ON \
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$TOAD_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps;$STUN_VCPKG_PREFIX" \
             "-DSTB_INCLUDE_DIRS=$STUN_VCPKG_PREFIX/include"
           cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
           ctest --test-dir build/xml-runtime --no-tests=error --verbose --output-on-failure \
