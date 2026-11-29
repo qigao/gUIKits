@@ -1316,7 +1316,10 @@ bool TextAreaWidget::handle_key_down(const Event& event, Element& elem) {
 
 bool TextAreaWidget::handle_text_input(const Event& event, Element& elem) {
   if (readonly_ || elem.has_state("readonly")) return false;
+  // Retire converted preedit before notifying observers of the committed text.
+  composition_text_.clear();
   insert_text(event.text);
+  elem.mark_paint_dirty();
   return true;
 }
 
