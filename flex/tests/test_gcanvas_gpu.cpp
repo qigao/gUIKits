@@ -478,6 +478,14 @@ void validate_text_quad_bounds(gcanvas::Context& context, flex::Renderer& render
                                gcanvas::Backend backend) {
   const auto saved = context.metrics();
   auto& font = context.get_default_font();
+  const auto glyph_count = font.get_characters().size();
+  const std::u32string absent = U"\U0010FFFF";
+  check_true(font.get_characters().find(absent.front()) == font.get_characters().end());
+  const auto missing = font.measure_dimensions(absent,18);
+  check_equal(missing.get_x(),0.0f);
+  check_true(font.fit_substring(absent,1024,18) == absent);
+  check_equal(font.get_characters().size(),glyph_count);
+  check_true(font.get_characters().find(absent.front()) == font.get_characters().end());
   const std::string text = "j W\nFlex";
   const auto transform = gcanvas::Transform::translation(3.25f,-1.5f);
   for (const float dpi : {1.0f,1.25f,2.0f}) {
@@ -500,6 +508,7 @@ void validate_text_quad_bounds(gcanvas::Context& context, flex::Renderer& render
     check_false(smaller.empty());
     const auto measure_after = context.measure_text(text);
     check_true(measure_before == measure_after);
+    check_equal(font.get_characters().size(),glyph_count);
     context.draw_text(10.25f,6.5f,text,transform);
     renderer.end_frame();
     const auto pixels = context.read_pixels();
