@@ -298,3 +298,17 @@ Historical GUI #191 remains failed: all 24 mixed command comparisons
 passed, but a later OpenGL test raised legacy texture sampler limit
 reached. The resource problem is still open (#412); retiring the workflow
 is not a renderer fix or a desktop qualification claim.
+
+
+### Runtime dependency restoration
+
+After the GUI workflow retirement, Runtime #1597 and #1598 failed both
+initial and retry attempts before compilation: Ubuntu package mirrors
+returned connection errors/HTTP 503 for stb and initially pugixml.
+Restore these two real dependencies from the same pinned curl-only
+vcpkg-cache infrastructure and reviewed ports used by the other native
+builds. Both existing CMake profiles consume the explicit installed
+prefix; stb is included from its installed include directory.
+No fallback package search or configure probe is added. Other tool and
+SDK setup is unchanged. This is a dependency-source correction, not a
+waiver of the Runtime acceptance gate.

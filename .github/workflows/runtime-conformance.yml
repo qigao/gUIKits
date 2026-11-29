@@ -233,12 +233,43 @@ jobs:
             --archives "$RUNNER_TEMP/stun-sdk-archives" \
             --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils --export-env
 
+      - name: Checkout canonical curl-only vcpkg infrastructure
+        uses: actions/checkout@v4
+        with:
+          repository: qigao/vcpkg-cache
+          ref: b1febdf10867f0e2cfcd3751bf83acaba3073280
+          path: .ci/vcpkg-infrastructure
+          persist-credentials: false
+
+      - name: Checkout reviewed vcpkg ports
+        uses: actions/checkout@v4
+        with:
+          repository: microsoft/vcpkg
+          ref: b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01
+          path: .ci/vcpkg-ports
+          persist-credentials: false
+
+      - name: Bootstrap canonical vcpkg through curl
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .ci/vcpkg-infrastructure/scripts/setup-vcpkg-curl-cache.py .ci/vcpkg-infrastructure
+
+      - name: Restore stb and pugixml from canonical vcpkg cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          "$VCPKG_ROOT/vcpkg" install --classic \
+            --overlay-ports="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports" \
+            --triplet x64-linux --host-triplet x64-linux stb pugixml
+          echo "STUN_VCPKG_PREFIX=$VCPKG_ROOT/installed/x64-linux" >> "$GITHUB_ENV"
+
       - name: Install parser prerequisites and build re2c master
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ninja-build nlohmann-json3-dev libfreetype-dev libstb-dev libpugixml-dev
+          sudo apt-get install -y --no-install-recommends ninja-build nlohmann-json3-dev libfreetype-dev
           bash .github/scripts/build-re2c-master.sh
 
       - uses: actions/setup-node@v4
@@ -331,7 +362,8 @@ jobs:
           cmake --build build/measurement-plutosvg --parallel 2
           cmake --install build/measurement-plutosvg
           cmake -S flex/tests/gcanvas-standalone -B build/measurement -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_PREFIX_PATH=$prefix" -DSTB_INCLUDE_DIRS=/usr/include/stb
+            -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_PREFIX_PATH=$prefix;$STUN_VCPKG_PREFIX" \
+            "-DSTB_INCLUDE_DIRS=$STUN_VCPKG_PREFIX/include"
           cmake --build build/measurement --parallel 2
           ctest --test-dir build/measurement --no-tests=error --verbose --output-on-failure
           git diff --exit-code
@@ -364,8 +396,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DENABLE_SANITIZER_ADDRESS=ON -DENABLE_SANITIZER_UNDEFINED=ON \
             -DENABLE_SANITIZER_LEAK=OFF \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps" \
-            -DSTB_INCLUDE_DIRS=/usr/include/stb
+            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps;$STUN_VCPKG_PREFIX" \
+            "-DSTB_INCLUDE_DIRS=$STUN_VCPKG_PREFIX/include"
           cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
           ctest --test-dir build/xml-runtime --no-tests=error --verbose --output-on-failure \
             --timeout 120 --output-junit build/xml-runtime/results.xml
