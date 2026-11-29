@@ -47,3 +47,52 @@ compares full/local whole-frame pixels and retained local pool at
 1x/1.25x/2x. No local native/GPU pass claimed. Real Editor auto-selection,
 broader paint bounds, multiple/nested local scopes, Android local Surface
 validation, backdrop and damage remain open.
+
+
+## P4i.4b — bounded analytic rounded fills and ordinary image quads
+
+Stacked on #456 exact HEAD `b4dc43c908752267f19b9c2ce03c8cf9c6b756d6`.
+This increment extends the same single-scope preflight, not a second
+paint tree, bounds cache, effect registry or rendering path.
+
+* Admit finite nonnegative analytic rounded-rect radius up to the smaller
+  dimension, solid fill only, no stroke or active primitive shadow/blur.
+  GL/GLES and Vulkan emit the same bounded quad as fill_rect; rounded
+  coverage is within that quad.
+* Admit ordinary raster image commands with positive finite dimensions and
+  exact translation. The Flex gCanvas adapter uses the renderer-owned default
+  image Material and the native ImageQuad with fixed vertices/UV. No texture
+  or font is loaded during proof. Custom tint Material still selects full;
+  arbitrary shaders may depend on framebuffer origin and are not equivalent.
+* ImageQuad composes scale into its transform before vertex mapping. Bound
+  untransformed coordinates, far edges and translation operands by eight
+  times the maximum absolute translated edge. The existing adapter admits
+  only physical edges within 65536; the scaled image operands are therefore
+  bounded within 524288 (up to binary32 rounding). This avoids catastrophic
+  cancellation invalidating the existing two-pixel physical guard. Extreme
+  cancellation, unsupported effects or geometry select the declared full
+  profile before admission, never after a GPU or allocation failure.
+* Keep the existing rectangle-only GPU fixture. Extend the existing Flex
+  GL/Vulkan GPU fixture with an overlapping rounded fill and a nonuniform
+  actual image, translated at fractional coordinates with alpha. Compare
+  all RGBA components (existing tolerance 2) at 1/1.25/2 DPI, assert visible
+  image contribution and actual retained local pixels. Extend the existing
+  RenderCommand fixture for rounded-only, image-only and mixed selections,
+  root/stack independence, custom tint, large cancellation, path/SVG and
+  out-of-profile radius. No new workflow or executable, no larger budget.
+  These are new test cases, not a native/GPU pass until exact-head CI.
+
+## Further proof sequence (not implemented)
+
+| Increment | Required authoritative proof |
+| --- | --- |
+| P4i.4c text | Use the exact resolved Font generation, glyph run, baseline, bearings, glyph atlas quads and raster padding from the native draw path. Do not use layout advance or nominal font size as ink bounds. Freeze the same run/metrics for admission and replay; no atlas mutation during read-only preflight. Cover combining marks, overhang, fallback, multiline and DPI. |
+| P4i.4d paths/gradients/strokes | Reuse native parsed path/tessellation, transformed coverage vertices and AA/stencil support. Bound Bezier extrema or conservative control hull; include actual cap/join/miter/dash geometry and sample fringe. Gradient geometry uses the real coverage path, not color-stop extent. No second SVG parser. |
+| P4i.4e shadows/primitive blur | Derive support from actual analytic quad or sampled offsets/spread/radius and union with source. Preserve inset vs outer, transparency and sampled source-over semantics; do not substitute Gaussian for existing shadow algorithms. Include clip-after-effect and offscreen input. |
+| P4i.4f mixed scopes | Admit multiple/nested bounded layers only after dependency/halo/liveness and peak in-flight allocation are proven with the existing IR and resource owner. Each scope has separate source/pass/read/write/composite regions. |
+| P4i.5 real application | Use the existing desktop editor with actual text, images, rounded controls and native effects, normal GUI screenshot and actual input; compare full vs auto-local across movement/scroll/resize and measure allocation/work pixels plus CPU/GPU separately. Android Surface replacement and device/context generation remain independent gates. |
+
+Backdrop/damage requires paint-order dependencies and old/new output/input
+regions; bounded source selection alone is not incremental whole-frame
+damage or evidence of speedup. Keep #412 OPEN until its remaining original
+gates are satisfied. No merge, SDK release or production budget changes.
