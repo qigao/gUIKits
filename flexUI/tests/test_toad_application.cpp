@@ -220,20 +220,28 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
         };
         func on_comp(event) {
           if(event.kind!="composition_update"){throw "composition kind";};
-          if(event.composition_text!="中文🙂"){throw "preedit text";};
+          if(event.composition_text!="中文🙂a"){throw "preedit text";};
           var clauses=event.composition_clauses;
           if(!is_list(clauses)){throw "composition clause type";};
           if(state==3){
             if(event.composition_caret!=6){throw "preedit caret";};
-            if(clauses.length()!=2){throw "clause count";};
+            if(clauses.length()!=4){throw "clause count";};
             var first=clauses[0];
             var second=clauses[1];
             if(first.begin!=0){throw "first begin";};
-            if(first.end!=6){throw "first end";};
+            if(first.end!=3){throw "first end";};
             if(first.attribute!="converted"){throw "first attribute";};
-            if(second.begin!=6){throw "second begin";};
-            if(second.end!=10){throw "second end";};
+            if(second.begin!=3){throw "second begin";};
+            if(second.end!=6){throw "second end";};
             if(second.attribute!="target_input"){throw "second attribute";};
+            var third=clauses[2];
+            var fourth=clauses[3];
+            if(third.begin!=6){throw "selected begin";};
+            if(third.end!=10){throw "selected end";};
+            if(third.attribute!="selected"){throw "selected attribute";};
+            if(fourth.begin!=10){throw "emphasized begin";};
+            if(fourth.end!=11){throw "emphasized end";};
+            if(fourth.attribute!="emphasized"){throw "emphasized attribute";};
             state=4;return null;
           };
           if(state!=4){throw "unexpected composition delivery";};
@@ -283,9 +291,10 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   // unconsumed script event record without changing bubbling semantics.
   box.set_focus(key);
   using Attr = flexUI::CompositionAttribute;
-  auto known = flexUI::Event::composition_update("中文🙂", 6,
-      {{0, 6, Attr::Converted}, {6, 10, Attr::TargetInput}});
-  auto unknown = flexUI::Event::composition_update("中文🙂");
+  auto known = flexUI::Event::composition_update("中文🙂a", 6,
+      {{0, 3, Attr::Converted}, {3, 6, Attr::TargetInput},
+       {6, 10, Attr::Selected}, {10, 11, Attr::Emphasized}});
+  auto unknown = flexUI::Event::composition_update("中文🙂a");
   const auto known_result = application.dispatch_event(known);
   if (!known_result)
     std::fprintf(stderr, "IME clause dispatch: %s; module: %s\n",

@@ -104,6 +104,8 @@ const char *composition_attribute_name(CompositionAttribute attribute) noexcept 
   case CompositionAttribute::TargetInput: return "target_input";
   case CompositionAttribute::InputError: return "input_error";
   case CompositionAttribute::FixedConverted: return "fixed_converted";
+  case CompositionAttribute::Selected: return "selected";
+  case CompositionAttribute::Emphasized: return "emphasized";
   }
   return nullptr;
 }

@@ -339,6 +339,8 @@ GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event 
       case Native::TargetInput: attribute = CompositionAttribute::TargetInput; break;
       case Native::InputError: attribute = CompositionAttribute::InputError; break;
       case Native::FixedConverted: attribute = CompositionAttribute::FixedConverted; break;
+      case Native::Selected: attribute = CompositionAttribute::Selected; break;
+      case Native::Emphasized: attribute = CompositionAttribute::Emphasized; break;
       default: return input_error(GCanvasInputErrorCode::InvalidText, "invalid composition attribute");
     }
     clauses.push_back({clause.begin, clause.end, attribute});

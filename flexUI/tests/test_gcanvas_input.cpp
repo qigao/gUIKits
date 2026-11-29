@@ -165,6 +165,11 @@ spec("gCanvas input normalizer validates text and viewport metrics") {
     check_equal(preedit.event->composition_clauses.size(), std::size_t{2});
     check_equal(preedit.event->composition_clauses[1].begin, std::size_t{6});
     check(preedit.event->composition_clauses[1].attribute == flexUI::CompositionAttribute::TargetInput);
+    const auto cocoa = normalizer.text({Kind::CompositionUpdate, 7, "中文🙂", 6,
+        {{0, 6, Attr::Emphasized}, {6, 10, Attr::Selected}}});
+    check(static_cast<bool>(cocoa));
+    check(cocoa.event->composition_clauses[0].attribute == flexUI::CompositionAttribute::Emphasized);
+    check(cocoa.event->composition_clauses[1].attribute == flexUI::CompositionAttribute::Selected);
     const auto split_clause = normalizer.text({Kind::CompositionUpdate, 7, "中文🙂", 0,
         {{0, 7, Attr::Converted}, {7, 10, Attr::TargetInput}}});
     check_false(static_cast<bool>(split_clause));

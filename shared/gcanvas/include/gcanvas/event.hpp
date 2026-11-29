@@ -227,7 +227,8 @@ namespace gcanvas
 
     enum class composition_attribute
     {
-        Unknown, Input, Converted, TargetConverted, TargetInput, InputError, FixedConverted
+        Unknown, Input, Converted, TargetConverted, TargetInput, InputError, FixedConverted,
+        Selected, Emphasized
     };
 
     // Half-open UTF-8 byte range in a single preedit snapshot.
