@@ -5,6 +5,15 @@
 namespace gcanvas::detail
 {
 
+// Shared, read-only lookup. Preserve the existing codepoint-zero fallback
+// and empty missing-positive glyph behavior; never insert a map entry.
+inline character lookup_glyph(const std::map<char32_t, character>& characters,
+                              char32_t token)
+{
+    const auto glyph = characters.find(token);
+    return glyph == characters.end() ? character{} : glyph->second;
+}
+
 // Authoritative placement used by native draw commands. Preserve the
 // existing codepoint lookup, top-of-line origin, bearing, newline and
 // advance semantics; this is not a new shaping or font fallback engine.
@@ -17,19 +26,9 @@ void visit_glyph_placements(const std::map<char32_t, character>& characters,
 {
     const float initial_x = x;
     const float scale = static_cast<float>(font_size) / LOADED_HEIGHT;
-    character fallback_character{};
-    const auto fallback = characters.find(0);
-    if (fallback != characters.end())
-        fallback_character = fallback->second;
-
     for (const char32_t token : text)
     {
-        character ch = fallback_character;
-        if (token > 0)
-        {
-            const auto glyph = characters.find(token);
-            ch = glyph == characters.end() ? character{} : glyph->second;
-        }
+        character ch = lookup_glyph(characters, token);
 
         if (token == '\n')
         {
