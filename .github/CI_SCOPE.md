@@ -210,8 +210,9 @@ and its existing policy/screenshot-oracle unit fixtures now execute **once**
 inside the already-running `Runtime change scope` job in
 `Stun runtime conformance`. No extra job or runner is created.
 This scope test is never counted as native runtime acceptance: real
-CMake/CTest/SDK coverage is supplied by the existing focused native jobs,
-`Stun native GUI screenshot E2E`, and relevant platform workflows.
+CMake/CTest/SDK coverage is supplied by the existing focused native jobs
+and relevant platform workflows. Desktop GL/Vulkan pixel and GUI evidence
+is now manual-only.
 
 ## Retired status-only workflow
 
@@ -255,11 +256,59 @@ synthetic status.
 ## Retire duplicate FlexUI Tango cross-platform headless qualification (2026-11-29)
 
 The standalone Windows/macOS FlexUI/Tango headless workflow is removed by
-request. The native Runtime Conformance and real GUI workflows remain the
-FlexUI integration gates; Tango Core retains its own platform matrix. This
+request. Native Runtime Conformance remains the automated FlexUI integration gate; Tango Core retains its own platform matrix. This
 intentionally removes the additional Windows/macOS FlexUI headless coverage,
 not the underlying XML, widget, Toad or Tango test sources. Keep local test
 profiles and the SDK restore helper used by other workflows. The read-only
 exact-HEAD policy and SDK release evidence list no longer require the
 retired workflow. Do not recreate it as a skipped or synthetic acceptance
 job. Historical CI records remain unchanged.
+
+
+## Single native XML/TUI sanitizer qualification (2026-11-29)
+
+Retire the second, independently built LSan-only XML/Streaming runtime
+CTest graph. The existing Linux Clang ASan/UBSan build still executes
+the complete native suite with `ASAN_OPTIONS=detect_leaks=1:halt_on_error=1`;
+no product test or leak detection is removed. TUI resource/latency evidence
+and artifacts now come from that one actual build, not a duplicated suite.
+The distinct LSan-only instrumentation run is intentionally no longer a gate.
+Historical run #1593 remains failed: its first 36/36 ASan/UBSan CTests
+passed, but the second LSan-only run missed the DSO cancellation terminal.
+The real test plugin discarded retryable terminal-post errors on its
+cancel-watch path; it now uses the same bounded-by-stop terminal publication
+loop as the other async operations for the documented queue-full/allocation
+statuses. The existing PluginHost test suite retains the scoped cancellation
+case and exercises a deterministic first-post QueueFull with a real owner
+cancellation lease. The historical log cannot establish which exact
+post status occurred in #1593. No new workflow, skipped CTest, timeout
+increase or sanitizer suppression.
+
+## Retire native desktop GUI screenshot workflow (2026-11-29)
+
+At the user's request delete `.github/workflows/gui-native-e2e.yml`,
+including its desktop OpenGL/Vulkan GPU test and screenshot/OCR runner.
+Remove its CI routing and SDK release evidence requirement, and stop
+running its Python harness self-tests in the generic CI-policy job.
+Keep native renderer tests, GUI build composition, harness and its unit
+tests for manual execution; no replacement workflow or synthetic status.
+The remaining Runtime, GLES, Android EGL, Android runtime and producer
+SDK gates do not establish equivalent desktop GL/Vulkan or GUI coverage.
+Historical GUI #191 remains failed: all 24 mixed command comparisons
+passed, but a later OpenGL test raised legacy texture sampler limit
+reached. The resource problem is still open (#412); retiring the workflow
+is not a renderer fix or a desktop qualification claim.
+
+
+### Runtime dependency restoration
+
+After the GUI workflow retirement, Runtime #1597 and #1598 failed both
+initial and retry attempts before compilation: Ubuntu package mirrors
+returned connection errors/HTTP 503 for stb and initially pugixml.
+Restore these two real dependencies from the same pinned curl-only
+vcpkg-cache infrastructure and reviewed ports used by the other native
+builds. Both existing CMake profiles consume the explicit installed
+prefix; stb is included from its installed include directory.
+No fallback package search or configure probe is added. Other tool and
+SDK setup is unchanged. This is a dependency-source correction, not a
+waiver of the Runtime acceptance gate.

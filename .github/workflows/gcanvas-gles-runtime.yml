@@ -94,7 +94,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            cmake ninja-build clang libfreetype-dev libstb-dev \
+            cmake ninja-build clang libfreetype-dev \
             libegl1-mesa-dev libgles2-mesa-dev xvfb xauth
 
       - name: Restore published native CMeta and Salts SDKs
@@ -128,13 +128,13 @@ jobs:
           set -euo pipefail
           python3 .ci/vcpkg-infrastructure/scripts/setup-vcpkg-curl-cache.py .ci/vcpkg-infrastructure
 
-      - name: Restore canonical shader runtime header packages
+      - name: Restore canonical GLES runtime header packages
         shell: bash
         run: |
           set -euo pipefail
           "$VCPKG_ROOT/vcpkg" install --classic \
             --overlay-ports="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports" \
-            --triplet x64-linux --host-triplet x64-linux nlohmann-json picosha2
+            --triplet x64-linux --host-triplet x64-linux nlohmann-json picosha2 stb
 
       - name: Configure GLES-only gCanvas
         shell: bash
@@ -145,7 +145,7 @@ jobs:
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$VCPKG_ROOT/installed/x64-linux" \
             -DGCANVAS_BUILD_SHADER_MODEL=ON -DGCANVAS_BUILD_SHADER_RUNTIME=ON \
-            -DSTB_INCLUDE_DIRS=/usr/include/stb \
+            "-DSTB_INCLUDE_DIRS=$VCPKG_ROOT/installed/x64-linux/include" \
             -DGCANVAS_BUILD_OPENGL=OFF \
             -DGCANVAS_BUILD_GLES=ON \
             -DGCANVAS_BUILD_VULKAN=OFF \

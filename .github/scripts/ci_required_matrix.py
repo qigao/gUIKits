@@ -9,7 +9,6 @@ import fnmatch
 from pathlib import Path
 
 WORKFLOWS = {
-    "gui-native-e2e.yml": ("GUI visible screenshot / Linux X11",),
     "gcanvas-android-egl.yml": ("android-egl-compile",),
     "gcanvas-android-runtime.yml": ("android-surface-lifecycle",),
     "gcanvas-gles-runtime.yml": ("gles-runtime",),

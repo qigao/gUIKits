@@ -81,14 +81,7 @@ def verify_labeled_workflow_isolation():
         if "types: [opened, synchronize, reopened, labeled]" not in source:
             continue
         guarded.append(path.name)
-        if path.name == "gui-native-e2e.yml":
-            # A single native screenshot job is already guarded; do not
-            # waste a second Ubuntu runner solely to satisfy this audit.
-            assert ("jobs:\n  screenshot:\n"
-                    "    name: GUI visible screenshot / Linux X11\n"
-                    + guard + "\n") in source, path.name
-        else:
-            assert "jobs:\n  changes:\n" + guard + "\n" in source, path.name
+        assert "jobs:\n  changes:\n" + guard + "\n" in source, path.name
         group = next(
             (line for line in source.splitlines() if line.startswith("  group: ")), ""
         )
@@ -105,7 +98,6 @@ def verify_labeled_workflow_isolation():
         "gcanvas-android-runtime.yml",
         "gcanvas-gles-runtime.yml",
         "graphlayout-native.yml",
-        "gui-native-e2e.yml",
         "runtime-conformance.yml",
     }, guarded
     assert master_push_and_dispatch.issubset(set(guarded)), guarded
@@ -267,16 +259,6 @@ def main():
     subprocess.run([
         sys.executable,
         str(Path(__file__).with_name("test_ci_required_matrix.py"))
-    ], check=True)
-    # Pure pixel-oracle unit tests only: NOT proof of native Stun GUI output.
-    # Do not add an Xvfb runner or mock UI under the parser contract.
-    subprocess.run([
-        sys.executable,
-        str(Path(__file__).with_name("test_gui_native_e2e.py"))
-    ], check=True)
-    subprocess.run([
-        sys.executable,
-        str(Path(__file__).with_name("test_gui_native_suite.py"))
     ], check=True)
     print("CI PR/master-push scope: all targeted and fail-open cases passed")
 
