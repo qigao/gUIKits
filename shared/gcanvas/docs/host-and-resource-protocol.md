@@ -286,8 +286,13 @@ attributes. Both editable widgets share one underline policy: thin input,
 thicker converted, emphasized target, error color. The existing text paint
 and caret paths remain unchanged; the underline metrics retain the existing
 single-line approximation, not full shaped glyph-boundary geometry. Clear
-all metadata on commit/end/focus loss. This slice carries clauses to the
-owned widget event; scripting clause-list serialization remains separate.
+all metadata on commit/end/focus loss. The controller snapshot owns the same
+clause ranges. For unconsumed events, Toad receives `composition_clauses` as
+an ordered array of records (`begin`, `end`, `attribute`) through its existing
+host ABI. Attributes use stable lowercase semantic names, not Windows constants.
+No metadata or a non-composition event produces an empty array. The backing
+record storage lives through the synchronous call; no borrowed native buffer
+escapes. Widget consumption and event propagation are unchanged.
 The native decoder regression uses real conversion code with captured-format
 UTF-16 metadata, not a claim of live CJK IME device qualification.
 Reference: https://learn.microsoft.com/en-us/windows/win32/intl/composition-string.
