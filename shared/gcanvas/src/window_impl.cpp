@@ -34,6 +34,9 @@
 #include "ime_win32.hpp"
 #elif defined(__APPLE__)
 #include "ime_macos.hpp"
+#elif defined(GCANVAS_HAS_X11_CAPTURE)
+#define GLFW_EXPOSE_NATIVE_X11
+#include <GLFW/glfw3native.h>
 #endif
 
 namespace gcanvas
@@ -41,6 +44,11 @@ namespace gcanvas
     namespace
     {
         std::uint32_t window_count = 0;
+#ifdef GCANVAS_HAS_X11_CAPTURE
+        // X11 has one active pointer grab per server. Only gCanvas owns this
+        // explicit grab on the GLFW connection, on the native owner thread.
+        WindowImpl* x11_capture_owner = nullptr;
+#endif
 
 #ifdef GCANVAS_HAS_OPENGL
         opengl::ProcAddress glfw_get_proc_address(void*, const char* name)
@@ -107,6 +115,14 @@ namespace gcanvas
         HWND native_window = glfwGetWin32Window(impl->_glfw_window);
         if (GetCapture() == native_window)
             ReleaseCapture();
+#elif defined(GCANVAS_HAS_X11_CAPTURE)
+        if (x11_capture_owner == impl)
+        {
+            x11_capture_owner = nullptr;
+            Display* display = glfwGetX11Display();
+            XUngrabPointer(display, CurrentTime);
+            XFlush(display);
+        }
 #else
         (void)impl;
 #endif
@@ -263,6 +279,7 @@ namespace gcanvas
         if (is_fullscreen() == fullscreen)
             return;
 
+        release_pointer_capture_on_window_loss(impl);
         if (fullscreen)
         {
             GLFWmonitor* monitor = glfwGetPrimaryMonitor();
@@ -327,6 +344,8 @@ namespace gcanvas
     {
 #ifdef _WIN32
         return true;
+#elif defined(GCANVAS_HAS_X11_CAPTURE)
+        return glfwGetPlatform() == GLFW_PLATFORM_X11;
 #else
         return false;
 #endif
@@ -337,6 +356,13 @@ namespace gcanvas
 #ifdef _WIN32
         const WindowImpl* impl = getImpl(this);
         return GetCapture() == glfwGetWin32Window(impl->_glfw_window);
+#elif defined(GCANVAS_HAS_X11_CAPTURE)
+        // A grab is automatically lost when its window becomes unviewable.
+        // Retire that lease; no X11 API can query another client's grab.
+        if (x11_capture_owner &&
+            !glfwGetWindowAttrib(x11_capture_owner->_glfw_window, GLFW_VISIBLE))
+            x11_capture_owner = nullptr;
+        return x11_capture_owner == getImpl(this);
 #else
         return false;
 #endif
@@ -362,6 +388,30 @@ namespace gcanvas
             if (GetCapture() == native_window)
                 throw std::runtime_error("failed to release Win32 pointer capture");
         }
+#elif defined(GCANVAS_HAS_X11_CAPTURE)
+        if (!supports_pointer_capture())
+            throw std::logic_error("native pointer capture is not supported on this platform");
+        auto* impl = getImpl(this);
+        const bool owns = has_pointer_capture();
+        if (!captured)
+        {
+            if (owns) release_pointer_capture_on_window_loss(impl);
+            return;
+        }
+        if (owns) return;
+        if (x11_capture_owner)
+            throw std::logic_error("another gCanvas window owns pointer capture");
+        if (!glfwGetWindowAttrib(impl->_glfw_window, GLFW_FOCUSED))
+            throw std::logic_error("X11 pointer capture requires a focused window");
+        // No cursor confinement (confine_to=None), no cursor replacement.
+        // Route pointer events to the grabbing window even outside its bounds.
+        const int status = XGrabPointer(glfwGetX11Display(), glfwGetX11Window(impl->_glfw_window),
+            False, ButtonPressMask | ButtonReleaseMask | PointerMotionMask |
+                EnterWindowMask | LeaveWindowMask,
+            GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+        if (status != GrabSuccess)
+            throw std::runtime_error("XGrabPointer failed: " + std::to_string(status));
+        x11_capture_owner = impl;
 #else
         (void)captured;
         throw std::logic_error("native pointer capture is not supported on this platform");
@@ -696,6 +746,7 @@ namespace gcanvas
     void Window::minimize()
     {
         WindowImpl* impl = getImpl(this);
+        release_pointer_capture_on_window_loss(impl);
         glfwIconifyWindow(impl->_glfw_window);
         impl->_native_callback_errors.rethrow_pending();
     }
@@ -717,6 +768,7 @@ namespace gcanvas
     void Window::close()
     {
         WindowImpl* impl = getImpl(this);
+        release_pointer_capture_on_window_loss(impl);
         glfwSetWindowShouldClose(impl->_glfw_window, GLFW_TRUE);
     }
 
@@ -1303,6 +1355,7 @@ namespace gcanvas
     void close_callback_impl(GLFWwindow* window)
     {
         WindowImpl* winImpl = (WindowImpl*)glfwGetWindowUserPointer(window);
+        release_pointer_capture_on_window_loss(winImpl);
         winImpl->_listeners->publish(close_event{});
     }
 

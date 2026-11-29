@@ -134,13 +134,16 @@ namespace gcanvas
         void set_fullscreen(bool fullscreen);
 
         /// Reports whether this platform provides native GUI pointer capture.
+        /// Win32 and X11 support this contract; Wayland and Cocoa do not.
         bool supports_pointer_capture() const noexcept;
 
         /// Reports whether this window currently owns native pointer capture.
         bool has_pointer_capture() const noexcept;
 
-        /// Acquires or releases native GUI pointer capture. Unsupported
-        /// platforms throw std::logic_error instead of changing cursor mode.
+        /// Acquires or releases native GUI pointer capture on the owner thread.
+        /// X11 requires a focused, viewable window and uses an unconstrained
+        /// native grab. Focus loss, minimize, close and fullscreen transitions
+        /// retire capture. Unsupported platforms reject instead of changing cursor mode.
         void set_pointer_capture(bool captured);
 
         /// Actual native text clipboard on the Window owner thread. Empty read
