@@ -484,6 +484,7 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
     if (!out) throw std::runtime_error("cannot write local image fixture");
   }
   const auto saved = context.metrics();
+  std::size_t total_mismatches = 0;
   for (const float dpi : {1.0f,1.25f,2.0f}) {
     const int lw = static_cast<int>(kCanvasWidth/dpi);
     const int lh = static_cast<int>(kCanvasHeight/dpi);
@@ -551,7 +552,10 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
                 << " count=" << mismatches << " max_delta=" << max_delta
                 << " diff_bbox=" << min_x << "," << min_y << "," << max_x << "," << max_y
                 << "\n";
-      check_equal(mismatches,std::size_t{0});
+      // TinyTest assertions terminate this spec on failure. Defer the
+      // mismatch assertion until all same-oracle isolation probes and DPI
+      // cases have actually executed; do not lose the original RED.
+      total_mismatches += mismatches;
       return mismatches == 0U;
     };
     const auto full = draw(false,*plan,true,true,0);
@@ -563,10 +567,12 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
     if (!mixed_ok) {
       // Same source region, filter, viewport size and resource profile:
       // isolate coverage of the two actual source primitives.
-      compare("rounded-only",draw(false,*plan,true,false,0),
-              draw(true,*plan,true,false,0),*plan);
-      compare("image-only",draw(false,*plan,false,true,0),
-              draw(true,*plan,false,true,0),*plan);
+      const auto rounded_full = draw(false,*plan,true,false,0);
+      const auto rounded_local = draw(true,*plan,true,false,0);
+      compare("rounded-only",rounded_full,rounded_local,*plan);
+      const auto image_full = draw(false,*plan,false,true,0);
+      const auto image_local = draw(true,*plan,false,true,0);
+      compare("image-only",image_full,image_local,*plan);
       // An enlarged source proof moves the allocation origin while keeping
       // the painted content exactly unchanged.
       const auto expanded = renderer.select_local_gaussian_layer(
@@ -593,6 +599,7 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
   }
   context.set_metrics(saved);
   std::filesystem::remove(image);
+  check_equal(total_mismatches,std::size_t{0});
 }
 #endif
 
