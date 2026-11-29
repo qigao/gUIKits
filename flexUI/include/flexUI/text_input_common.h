@@ -1,7 +1,9 @@
 #ifndef FLEXUI_TEXT_INPUT_COMMON_H
 #define FLEXUI_TEXT_INPUT_COMMON_H
 
+#include <flexUI/box.h>
 #include <flexUI/clipboard.h>
+#include <stdexcept>
 #include <flexUI/element.h>
 #include <flexUI/event.h>
 
@@ -51,12 +53,19 @@ inline bool update_cursor_blink(
   return true;
 }
 
-inline bool copy_selection_to_clipboard(const std::string& text) {
-  return !text.empty() && clipboard::write_text(text);
+inline const clipboard::Port& clipboard_for(const Element& elem) {
+  if (!elem.owner_box_) throw std::logic_error("clipboard requires an owned widget");
+  return elem.owner_box_->clipboard_port();
 }
 
-inline bool read_clipboard_text(std::string& text) {
-  text = clipboard::read_text();
+inline bool copy_selection_to_clipboard(const Element& elem, const std::string& text) {
+  if (text.empty()) return false;
+  clipboard_for(elem).write_text(text);
+  return true;
+}
+
+inline bool read_clipboard_text(const Element& elem, std::string& text) {
+  text = clipboard_for(elem).read_text();
   return !text.empty();
 }
 

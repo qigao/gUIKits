@@ -1269,6 +1269,11 @@ DesktopApplicationBuilder &DesktopApplicationBuilder::box_options(BoxOptions opt
   return *this;
 }
 
+DesktopApplicationBuilder &DesktopApplicationBuilder::clipboard_port(clipboard::Port port) {
+  impl_->config.box_options.clipboard = port;
+  return *this;
+}
+
 DesktopApplicationBuilder &DesktopApplicationBuilder::limits(DesktopApplicationLimits limits) {
   impl_->config.limits = std::move(limits);
   return *this;

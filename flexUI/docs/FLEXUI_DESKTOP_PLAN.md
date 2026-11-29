@@ -501,3 +501,8 @@ ctest --preset win-dev-user -R "<smallest-related-test-regex>" --output-on-failu
 - [ ] Toad 和 DLL ABI 均有 install-tree 外部 consumer 测试。
 - [ ] 性能、安全、资源上限、部署文件和许可证均有记录。
 
+
+
+### Shared native clipboard contract (#471)
+
+Delete the historical process-local clipboard fallback. `BoxOptions::clipboard` and `DesktopApplicationBuilder::clipboard_port` bind a borrowed, owner-thread host capability retained across reload. Unbound service fails explicitly; a successful empty read is not failure. `GCanvasWindowHost` binds the actual Window provider, not a second service or GUI. Win32 uses strict CF_UNICODETEXT with the owning HWND, bounded UTF conversion and native resource retirement. Non-Windows capability remains unavailable until real host adapters are implemented. InputWidget and TextAreaWidget copy before deleting on cut; paste changes only after a successful nonempty read. Existing widget round-trip tests now inject an explicit fixture and validate failure/empty preservation; native gCanvas GPU smoke validates actual Win32 Unicode/empty/limit clipboard operations. The old widget-only round trip was not proof of native clipboard support. No new workflow, fake production service or compatibility API. Source-only clients that build a Box directly must bind an actual port rather than receive a silent cache.

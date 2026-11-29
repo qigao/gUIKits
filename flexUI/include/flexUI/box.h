@@ -8,6 +8,7 @@
 #define FLEXUI_BOX_H
 
 #include "binding_runtime.h"
+#include "clipboard.h"
 #include "element.h"
 #include "event.h"
 #include "event_dispatcher.h"
@@ -110,6 +111,7 @@ struct BoxOptions {
   UtilityJitMode utility_jit = UtilityJitMode::BuiltIn;
   ThemeMode theme = ThemeMode::System;
   tailwind::UtilityJitOptions utility_limits{};
+  clipboard::Port clipboard{};
 
   static BoxOptions legacy_without_jit();
 };
@@ -129,6 +131,8 @@ public:
 
   Box(const Box &) = delete;
   Box &operator=(const Box &) = delete;
+
+  const clipboard::Port& clipboard_port() const noexcept { return clipboard_; }
 
   // CSS
   void load_css(const std::string &css);
@@ -351,6 +355,7 @@ private:
   std::size_t borrowed_tree_depth_ = 0;
 
   // 元素树
+  clipboard::Port clipboard_;
   Element *root_ = nullptr;
   std::vector<std::unique_ptr<Element>> elements_;
   std::vector<std::unique_ptr<Widget>> widgets_;

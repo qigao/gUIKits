@@ -607,6 +607,19 @@ int main(int argc, char** argv)
             return 23;
         }
 #ifdef _WIN32
+        // Actual owner-window clipboard, not an application-local mock.
+        if (!window->supports_clipboard()) throw std::runtime_error("Win32 clipboard unavailable");
+        const std::string clipboard_text = "gCanvas \xe4\xb8\xad\xf0\x9f\x98\x80";
+        window->write_clipboard_text(clipboard_text, 1024U);
+        if (window->read_clipboard_text(1024U) != clipboard_text)
+            throw std::runtime_error("native clipboard Unicode round trip failed");
+        bool bounded = false;
+        try { (void)window->read_clipboard_text(1U); }
+        catch (const std::length_error&) { bounded = true; }
+        if (!bounded) throw std::runtime_error("native clipboard read exceeded bound");
+        window->write_clipboard_text("", 1024U);
+        if (!window->read_clipboard_text(1024U).empty())
+            throw std::runtime_error("native clipboard empty read returned stale text");
         if (!window->supports_pointer_capture())
         {
             std::cerr << "Win32 window did not report native pointer capture support\n";
