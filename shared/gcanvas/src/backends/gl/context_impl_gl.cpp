@@ -12,6 +12,7 @@
 #include "../../resources.hpp"
 #include "../../layer_region_plan.hpp"
 #include "../../utf8.hpp"
+#include "../../text_glyph_layout.hpp"
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
 #include "../../shader_builtins.hpp"
 #include "../../gaussian_kernel.hpp"
@@ -643,42 +644,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             return;
         }
 
-        float initialX = x;
-        float scale = (float)_font_size / LOADED_HEIGHT;
-        const std::map<char32_t, character>& characters = _font->get_characters();
         auto* img = static_cast<ImageImplGl*>(&_font->get_image());
         ensure_legacy_sampler(*img);
-        character fallback_character{};
-        const auto fallback = characters.find(0);
-        if (fallback != characters.end())
-            fallback_character = fallback->second;
-
-        for (const char32_t token : text)
+        detail::visit_glyph_placements(
+            _font->get_characters(), _font->get_line_height(), _font_size, x, y, text,
+            [&](character ch, float xpos, float ypos, float width, float height)
         {
-            character ch = fallback_character;
-            if (token > 0)
-            {
-                const auto glyph = characters.find(token);
-                ch = glyph == characters.end() ? character{} : glyph->second;
-            }
-
-            if (token == '\n')
-            {
-                y += _font->get_line_height() * scale;
-                x = initialX;
-                continue;
-            }         
-
-            float xpos = x + ch.bearing.x() * scale;
-            float ypos = y + (LOADED_HEIGHT - ch.bearing.y()) * scale;
-
-            float width = ch.size.x() * scale;
-            float height = ch.size.y() * scale;
-            if (width <= 0.0f || height <= 0.0f)
-            {
-                x += ch.advance * scale;
-                continue;
-            }
             const ImageQuad quad = make_image_quad(xpos, ypos, width, height, transform);
 
             float originx = ch.origin.x() / img->get_width();
@@ -729,8 +700,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             });
             impl->queue_color_call();
 
-            x += ch.advance * scale;
-        }
+        });
     }
 
 
