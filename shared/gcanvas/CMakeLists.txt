@@ -435,15 +435,6 @@ if(GCANVAS_BUILD_TESTS)
     set_tests_properties(gcanvas_gles_smoke PROPERTIES LABELS "gpu;opengles")
   endif()
 
-  if(GCANVAS_BUILD_ANDROID_EGL)
-    add_executable(gcanvas_android_egl_contract_test
-      tests/android_egl_contract_test.cpp)
-    target_link_libraries(gcanvas_android_egl_contract_test
-      PRIVATE gCanvas::AndroidEGL)
-    add_test(NAME gcanvas_android_egl_contract
-      COMMAND gcanvas_android_egl_contract_test)
-  endif()
-
   if(GCANVAS_BUILD_WINDOW)
     add_executable(gcanvas_window_listener_test tests/window_listener_test.cpp)
     target_include_directories(

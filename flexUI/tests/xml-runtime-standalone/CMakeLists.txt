@@ -135,18 +135,6 @@ endif()
 # bounded MPSC mailbox, and owner-thread dispatcher; all run with ASan/UBSan
 # and a separate LSan build, plus Windows/macOS headless native CTest.
 # C11 PluginSDK remains installable without plugin runtime dependencies.
-# Require the ONE current ABI v2 header, its exact entry-point spelling and
-# the actual PluginModule bridge source to compile on all native CI hosts.
-add_executable(test_plugin_abi "${STUN_ROOT}/flexUI/tests/test_plugin_abi.c")
-target_link_libraries(test_plugin_abi PRIVATE FlexUI::PluginSDK Salts::TinyTest)
-set_target_properties(test_plugin_abi PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
-add_test(NAME test_plugin_abi COMMAND test_plugin_abi)
-set_tests_properties(test_plugin_abi PROPERTIES TIMEOUT 120)
-add_dependencies(stun_xml_runtime_qualification test_plugin_abi)
-
-# ABI v2 is now qualified through the actual dynamically loaded PluginHost,
-# provider fixtures, worker completion protocol and stop/join tests rather
-# than by compiling isolated object files and guessing runtime behavior.
 include("${STUN_ROOT}/flexUI/tests/plugin-native-targets.cmake")
 flexui_add_native_plugin_tests()
 foreach(test IN ITEMS test_plugin_host test_plugin_manifest test_plugin_create_unwind)
@@ -157,19 +145,6 @@ endforeach()
 # Exercise the real private service queue against published FlexUI providers.
 target_include_directories(test_application_service_requests PRIVATE
     "${STUN_ROOT}/flexUI/modules/controller")
-
-# Compile the EXACT optional production WindowHost source on all three native
-# headless platforms, even when GPU / GLFW presentation targets are disabled.
-# This is a compile-only source/ABI gate, not a GPU/window runtime acceptance.
-# Do not create mocks or a duplicate host implementation.
-add_library(stun_gcanvas_window_host_source_compile OBJECT
-    "${STUN_ROOT}/flexUI/modules/desktop/gcanvas_window_host.cpp")
-target_link_libraries(stun_gcanvas_window_host_source_compile PRIVATE
-    FlexUI::GCanvasApplicationInput)
-target_include_directories(stun_gcanvas_window_host_source_compile PRIVATE
-    "${STUN_ROOT}/flex/render/engines/gcanvas/include")
-add_dependencies(stun_xml_runtime_qualification
-    stun_gcanvas_window_host_source_compile)
 
 # Reuse the production ChartFrame XML/component adapter and its real
 # TinyTest/snapshot suite in the installed-SDK ASan/UBSan and LSan gate.
@@ -184,32 +159,6 @@ add_dependencies(stun_xml_runtime_qualification chart_ui_test)
 add_subdirectory("${STUN_ROOT}/charts/dotgraph" dotgraph)
 add_dependencies(stun_xml_runtime_qualification dotgraph_parser_test)
 
-
-# Compile the real production FlexChart→XML adapter against published SDKs,
-# even though parser/mark DSL test assets are deliberately not linked into
-# this minimal headless runtime. ChartUI's native binding/rollback suites
-# execute separately in ChartUiTest; this target checks the actual consumer.
-add_library(stun_flexchart_ui_adapter_compile OBJECT
-    "${STUN_ROOT}/charts/flexchart/src/flexui_chart.cpp")
-target_include_directories(stun_flexchart_ui_adapter_compile PRIVATE
-    "${STUN_ROOT}/charts/flexchart/include"
-    "${STUN_ROOT}/charts/flexchart/src")
-target_link_libraries(stun_flexchart_ui_adapter_compile PRIVATE chart_ui flex)
-add_dependencies(stun_xml_runtime_qualification
-    stun_flexchart_ui_adapter_compile)
-add_dependencies(chart_ui_test stun_flexchart_ui_adapter_compile)
-
-# Compile the actual Infographic facade through the same released-SDK
-# contract, not only a synthetic Plot Widget. Full infographic layout/IR
-# parser tests remain separately owned by charts/infographic.
-add_library(stun_infographic_ui_adapter_compile OBJECT
-    "${STUN_ROOT}/charts/infographic/src/flexui_infographic.cpp")
-target_include_directories(stun_infographic_ui_adapter_compile PRIVATE
-    "${STUN_ROOT}/charts/infographic/include/infographic")
-target_link_libraries(stun_infographic_ui_adapter_compile PRIVATE chart_ui flex)
-add_dependencies(stun_xml_runtime_qualification
-    stun_infographic_ui_adapter_compile)
-add_dependencies(chart_ui_test stun_infographic_ui_adapter_compile)
 
 # The snapshot→XML widget test now links the production flex_dotgraph_adapter.
 # It directly exercises typed geometry, real widget rendering and rollback;

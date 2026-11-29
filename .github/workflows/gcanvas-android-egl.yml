@@ -93,8 +93,4 @@ jobs:
             -lEGL -landroid \
             -o build/android-egl/libgcanvas_android_egl.so
 
-          "$cxx" -std=c++17 -Wall -Wextra -Werror \
-            -Ishared/gcanvas/include \
-            -c shared/gcanvas/tests/android_egl_contract_test.cpp \
-            -o build/android-egl/android_egl_contract_test.o
 

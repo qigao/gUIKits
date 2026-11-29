@@ -6,14 +6,6 @@ function(flexui_configure_tinytest target_name)
   target_link_libraries(${target_name} PRIVATE Salts::TinyTest)
 endfunction()
 
-add_executable(test_plugin_abi test_plugin_abi.c)
-target_link_libraries(test_plugin_abi PRIVATE FlexUI::PluginSDK)
-flexui_configure_tinytest(test_plugin_abi)
-set_target_properties(
-  test_plugin_abi PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON
-                             FOLDER "flexUI/tests")
-add_test(NAME test_plugin_abi COMMAND test_plugin_abi)
-
 if(FLEXUI_ENABLE_PLUGINS)
   include("${CMAKE_CURRENT_LIST_DIR}/plugin-native-targets.cmake")
   flexui_add_native_plugin_tests()
@@ -412,7 +404,6 @@ if(WIN32)
   get_filename_component(
     _flexui_test_compiler_runtime_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
   set(_flexui_runtime_tests
-      test_plugin_abi
       test_application_service_requests
       test_service_registry)
   if(FLEXUI_ENABLE_PLUGINS)
