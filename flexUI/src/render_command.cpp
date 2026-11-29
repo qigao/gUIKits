@@ -492,8 +492,98 @@ bool RenderCommandList::has_layers() const {
   });
 }
 
-void RenderCommandList::validate_layers(Renderer& renderer) const {
-  if (!has_layers()) return;
+namespace {
+
+// First proven capture subset: plain solid fill rectangles, exact translation
+// only, no stroke/shadow/primitive blur. All other content selects full
+// before admission. Parent/source clips are deliberately NOT used to shrink
+// source support, so a source outside the final clip can still contribute.
+std::optional<flex::LocalLayerSource> single_filter_source(
+    const std::vector<RenderCommand>& commands) {
+  struct State {
+    float x = 0, y = 0;
+    bool translation = true, shadow = false, blur = false;
+  };
+  State state;
+  std::vector<State> saves;
+  bool inside = false;
+  std::optional<flex::LocalLayerSource> source;
+  for (const auto& command : commands) {
+    if (std::holds_alternative<BeginLayerCommand>(command)) {
+      inside = true;
+      saves.push_back(state);
+    } else if (std::holds_alternative<EndLayerCommand>(command)) {
+      inside = false;
+      state = saves.back();
+      saves.pop_back();
+    } else if (std::holds_alternative<SaveCommand>(command)) {
+      saves.push_back(state);
+    } else if (std::holds_alternative<RestoreCommand>(command)) {
+      state = saves.back();
+      saves.pop_back();
+    } else if (const auto* t = std::get_if<SetTransformCommand>(&command)) {
+      const auto& m = t->transform.data;
+      state.translation = m[0] == 1.0f && m[1] == 0.0f && m[3] == 0.0f &&
+          m[4] == 1.0f && m[6] == 0.0f && m[7] == 0.0f && m[8] == 1.0f &&
+          std::isfinite(m[2]) && std::isfinite(m[5]);
+      state.x = m[2];
+      state.y = m[5];
+    } else if (const auto* t = std::get_if<TranslateCommand>(&command)) {
+      state.x += t->x;
+      state.y += t->y;
+      state.translation = state.translation && std::isfinite(state.x) && std::isfinite(state.y);
+    } else if (const auto* t = std::get_if<RotateCommand>(&command)) {
+      if (t->degrees != 0.0f) state.translation = false;
+    } else if (const auto* t = std::get_if<ScaleCommand>(&command)) {
+      if (t->x != 1.0f || t->y != 1.0f) state.translation = false;
+    } else if (std::holds_alternative<SetShadowCommand>(command)) {
+      state.shadow = true;
+    } else if (std::holds_alternative<ClearShadowCommand>(command)) {
+      state.shadow = false;
+    } else if (std::holds_alternative<SetBlurCommand>(command)) {
+      state.blur = true;
+    } else if (std::holds_alternative<ClearBlurCommand>(command)) {
+      state.blur = false;
+    } else if (!inside || std::holds_alternative<SetGlobalAlphaCommand>(command) ||
+               std::holds_alternative<ClipRectCommand>(command) ||
+               std::holds_alternative<ResetClipCommand>(command)) {
+      // Alpha/clip cannot expand support. Root draws do not enter capture.
+    } else if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
+      if (!state.translation || state.shadow || state.blur ||
+          rect->radius != 0.0f || rect->fill.type != Paint::Type::Solid ||
+          rect->stroke.type != Paint::Type::None ||
+          !std::isfinite(rect->width) || !std::isfinite(rect->height) ||
+          rect->width <= 0.0f || rect->height <= 0.0f)
+        return std::nullopt;
+      const flex::LocalLayerSource edges{rect->x + state.x, rect->y + state.y,
+          (rect->x + rect->width) + state.x, (rect->y + rect->height) + state.y};
+      // Limit the coordinate domain of this first proof. The adapter also
+      // checks the physical projection and outward raster rounding.
+      for (const float value : {edges.left, edges.top, edges.right, edges.bottom})
+        if (!std::isfinite(value) || std::fabs(value) > 65536.0f)
+          return std::nullopt;
+      if (!(edges.left < edges.right && edges.top < edges.bottom))
+        return std::nullopt;
+      if (!source) source = edges;
+      else {
+        source->left = (std::min)(source->left, edges.left);
+        source->top = (std::min)(source->top, edges.top);
+        source->right = (std::max)(source->right, edges.right);
+        source->bottom = (std::max)(source->bottom, edges.bottom);
+      }
+    } else {
+      // Text, paths, gradients, strokes, images (including custom tint
+      // materials) and other unproven coverage must never underestimate.
+      return std::nullopt;
+    }
+  }
+  return source;
+}
+
+} // namespace
+
+std::optional<flex::LocalLayerSelection> RenderCommandList::validate_layers(Renderer& renderer) const {
+  if (!has_layers()) return std::nullopt;
   const auto caps = renderer.capabilities();
   if (!caps.isolated_layers || caps.retained_mode)
     throw std::logic_error("isolated layer is not admitted by the replay renderer");
@@ -503,6 +593,7 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
 
   std::size_t saves = 0, count = 0, peak_depth = 0, filters = 0, variable_filters = 0;
   float max_logical_blur = 0.0f;
+  const BeginLayerCommand* only_layer = nullptr;
   std::vector<std::size_t> floors;
   for (std::size_t i = 1; i + 1 < commands_.size(); ++i) {
     const auto& command = commands_[i];
@@ -528,6 +619,7 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
         max_logical_blur = (std::max)(max_logical_blur, radius);
       }
       floors.push_back(saves);
+      only_layer = layer;
       ++count;
       peak_depth = (std::max)(peak_depth, floors.size());
     } else if (std::holds_alternative<EndLayerCommand>(command)) {
@@ -547,8 +639,18 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
   if (!floors.empty() || saves != 0)
     throw std::logic_error("unbalanced isolated layer frame");
   const auto& viewport = std::get<BeginFrameCommand>(commands_.front()).viewport;
+  if (caps.local_gaussian_layers && count == 1 && peak_depth == 1 &&
+      (filters == 1 || variable_filters == 1)) {
+    if (const auto source = single_filter_source(commands_)) {
+      const auto selection = renderer.select_local_gaussian_layer(
+          viewport.width, viewport.height, viewport.pixel_ratio, only_layer->opacity,
+          only_layer->gaussian5, only_layer->logical_blur_radius, *source);
+      if (selection) return selection;
+    }
+  }
   renderer.validate_layer_plan(viewport.width, viewport.height, viewport.pixel_ratio,
                                peak_depth, count, filters, variable_filters, max_logical_blur);
+  return std::nullopt;
 }
 
 void RenderCommandList::set_shadow(const flex::Shadow& shadow) {
@@ -738,7 +840,7 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
-  validate_layers(renderer);
+  const auto local_layer = validate_layers(renderer);
   validate_image_tints(renderer.capabilities());
   for (const auto& command : commands_) {
     std::visit(
@@ -749,7 +851,10 @@ void RenderCommandList::replay(Renderer& renderer) const {
             },
             [&](const EndFrameCommand&) { renderer.end_frame(); },
             [&](const BeginLayerCommand& cmd) {
-              if (cmd.logical_blur_radius != 0.0f)
+              if (local_layer)
+                renderer.begin_local_gaussian_layer(cmd.opacity, cmd.gaussian5,
+                                                    cmd.logical_blur_radius, *local_layer);
+              else if (cmd.logical_blur_radius != 0.0f)
                 renderer.begin_gaussian_layer(cmd.opacity, cmd.logical_blur_radius);
               else if (cmd.gaussian5) renderer.begin_gaussian_layer(cmd.opacity);
               else renderer.begin_layer(cmd.opacity);

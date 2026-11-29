@@ -9,6 +9,7 @@
 
 #include "flex/core/types.h"
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -33,6 +34,22 @@ struct RendererCapabilities {
     bool isolated_layers = false; // explicit immediate group composition
     bool gaussian_layers = false; // fixed physical-pixel Gaussian5 on a subtree
     bool variable_gaussian_layers = false; // bounded logical-radius Gaussian17
+    bool local_gaussian_layers = false; // explicitly selected physical tile
+};
+
+// Conservative post-transform logical support, not a layout rectangle.
+// Separate edges avoid narrowing a union to origin + rounded size.
+struct LocalLayerSource
+{
+    float left = 0, top = 0, right = 0, bottom = 0;
+};
+
+// Selected physical source and root extent, frozen for immediate replay.
+// The requested output is the entire root; parent clip stays independent.
+struct LocalLayerSelection
+{
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    int surface_width = 0, surface_height = 0;
 };
 
 inline bool valid_image_tint(const Color& multiplier) noexcept {
@@ -97,6 +114,15 @@ public:
     // Logical radius, admitted against the selected surface before replay.
     virtual void begin_gaussian_layer(float, float) {
         throw std::logic_error("renderer does not support variable Gaussian layers");
+    }
+    // Read-only selection for a complete, single-filter frame. Null means
+    // the explicit full-target profile was chosen, not a retry after failure.
+    virtual std::optional<LocalLayerSelection> select_local_gaussian_layer(
+        float, float, float, float, bool, float, const LocalLayerSource&) const {
+        return std::nullopt;
+    }
+    virtual void begin_local_gaussian_layer(float, bool, float, const LocalLayerSelection&) {
+        throw std::logic_error("renderer does not support local Gaussian layers");
     }
     virtual void end_layer() {
         throw std::logic_error("renderer does not support isolated layers");

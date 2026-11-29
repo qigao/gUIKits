@@ -93,6 +93,16 @@ private:
   void begin_gaussian_layer(float opacity, float radius) {
     flex_renderer_->begin_gaussian_layer(opacity, radius);
   }
+  std::optional<flex::LocalLayerSelection> select_local_gaussian_layer(
+      float width, float height, float pixel_ratio, float opacity, bool gaussian5,
+      float radius, const flex::LocalLayerSource& source) const {
+    return flex_renderer_->select_local_gaussian_layer(width,height,pixel_ratio,opacity,
+                                                        gaussian5,radius,source);
+  }
+  void begin_local_gaussian_layer(float opacity, bool gaussian5, float radius,
+                                 const flex::LocalLayerSelection& selection) {
+    flex_renderer_->begin_local_gaussian_layer(opacity,gaussian5,radius,selection);
+  }
   void end_layer() { flex_renderer_->end_layer(); }
   void set_shadow(const flex::Shadow& shadow) { flex_renderer_->set_shadow(shadow); }
   void clear_shadow() { flex_renderer_->clear_shadow(); }
