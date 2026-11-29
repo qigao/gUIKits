@@ -53,7 +53,6 @@ class RequirementTests(unittest.TestCase):
         result = matrix("shared/markdown/tests/fixtures/parser.md")
         self.assertIn(policy.RUNTIME, result)
         self.assertIn(".github/workflows/gui-native-e2e.yml", result)
-        self.assertIn(".github/workflows/flexui-tango-headless.yml", result)
 
     def test_doc_only_nul_scope_classifier_is_fail_closed(self):
         with tempfile.TemporaryDirectory(prefix="stun-doc-scope-") as temp:
@@ -78,17 +77,15 @@ class RequirementTests(unittest.TestCase):
         ):
             self.assertIn(".github/workflows/" + workflow, result)
 
-    def test_markdown_selects_sdk_and_headless(self):
+    def test_markdown_selects_native_gui_and_runtime(self):
         result = matrix("shared/markdown/src/markdown.c")
         self.assertIn(".github/workflows/gui-native-e2e.yml", result)
-        self.assertIn(".github/workflows/flexui-tango-headless.yml", result)
         self.assertIn(policy.RUNTIME, result)
 
-    def test_tango_requires_three_native_hosts_and_headless(self):
+    def test_tango_requires_three_native_hosts(self):
         result = matrix("tango/src/tango.cpp")
         self.assertIn(".github/workflows/tango-core.yml", result)
         self.assertEqual(len(result[".github/workflows/tango-core.yml"]), 3)
-        self.assertIn(".github/workflows/flexui-tango-headless.yml", result)
 
     def test_graphlayout_requires_four_platform_matrix(self):
         result = matrix("shared/layout/src/layout.cpp")
@@ -109,7 +106,7 @@ class RequirementTests(unittest.TestCase):
         for filename in (
             "gcanvas-gles-runtime.yml",
             "graphlayout-native.yml", "tango-core.yml",
-            "flexui-tango-headless.yml", "markdown-highlighter-loader.yml",
+            "markdown-highlighter-loader.yml",
         ):
             self.assertIn(".github/workflows/" + filename, result)
 

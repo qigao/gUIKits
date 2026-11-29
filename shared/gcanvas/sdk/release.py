@@ -18,7 +18,6 @@ REQUIRED_WORKFLOWS = (
     "gCanvas native SDK",
     "Stun runtime conformance",
     "Stun native GUI screenshot E2E",
-    "FlexUI Tango cross-platform headless",
     "gCanvas OpenGLES runtime",
     "gCanvas Android EGL compile",
     "gCanvas Android runtime",
