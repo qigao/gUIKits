@@ -268,9 +268,12 @@ Windows `/Z7` present with `/Zi` absent. This also triggers a second
 same-source-head CI run, whose Windows result must prove REAL restored
 compiler cache hits rather than treating the first save as a warm run.
 
-## UI Core C11 released-SDK native qualification
+## Historical UI Core C11 released-SDK qualification (retired)
 
-`.github/workflows/ui-core-c11.yml` now uses the existing SHA-256
+The following records describe the former workflow and monolithic SDK only.
+Neither is a current dependency or CI entry point.
+
+The former `.github/workflows/ui-core-c11.yml` used the existing SHA-256
 verified `setup-ccache` action for **20 original native C11 tests** on
 Windows x64/MSVC (Ninja generator, genuine Visual C compiler) and macOS
 ARM64/AppleClang (Ninja). Both generated `build.ninja` graphs must

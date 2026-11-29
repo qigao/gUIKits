@@ -110,9 +110,14 @@ public:
       if (!retiring && id != "sales::action")
         return {{flexUI::ScriptModuleErrorCode::RuntimeFailure,
                  "unexpected scoped plugin event target"}};
+      // Both scopes publish their own terminal records concurrently. Use the
+      // existing asynchronous operation for the sibling: a nonblocking
+      // mailbox claim can reject on producer contention even with free slots.
+      // A synchronous echo is allowed to reject that submit instead of
+      // guaranteeing completion; its single-publisher path is tested above.
       auto appended = output.commands.append(
           {retiring ? 501u : 502u, "test.echo/1",
-           retiring ? "cancel-watch" : "echo", "native-payload"});
+           retiring ? "cancel-watch" : "retry", "native-payload"});
       if (!appended)
         return {{flexUI::ScriptModuleErrorCode::ResourceLimitExceeded,
                  appended.error.message}};
@@ -516,6 +521,7 @@ suite("FlexUI PluginHost") {
       auto second = dispatcher.dispatcher->pump();
       check_true(static_cast<bool>(second));
       check_equal(second.submitted, std::size_t{1});
+      check_equal(second.failed, std::size_t{0});
       std::size_t suppressed = 0;
       std::size_t delivered = 0;
       for (int n = 0; n < 3000 && suppressed + delivered < 2; ++n) {
@@ -544,6 +550,8 @@ suite("FlexUI PluginHost") {
       check_equal(completions->size(), std::size_t{1});
       if (!completions->empty()) {
         check_equal(completions->front().script_request_id, std::uint64_t{502});
+        check_true(completions->front().status ==
+                   flexUI::ApplicationCompletionStatus::Succeeded);
         check_equal(completions->front().payload, std::string("native-payload"));
       }
       check_equal(app.service_statistics().suppressed_completions,

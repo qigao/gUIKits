@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import tarfile
 
-from contract import COMPONENTS, PROFILES
+from contract import COMPONENTS, PROFILES, freetype_identity
 
 
 def main():
@@ -49,6 +49,7 @@ def main():
         "vcpkg_scripts_revision": os.environ["VCPKG_SCRIPTS_REVISION"],
         "vcpkg_cache_revision": os.environ["VCPKG_CACHE_REVISION"],
         "components": COMPONENTS,
+        "freetype": freetype_identity(status, args.triplet),
         "shader_runtime": False,
         "build_configuration": "Release",
         "cxx_compiler": build_metadata["cxx_compiler"],

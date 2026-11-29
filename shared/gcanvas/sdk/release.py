@@ -10,7 +10,7 @@ import subprocess
 import tarfile
 
 
-from contract import COMPONENTS, PROFILES
+from contract import COMPONENTS, PROFILES, freetype_identity
 
 REQUIRED_WORKFLOWS = (
     "gCanvas native SDK",
@@ -93,6 +93,11 @@ def main():
                     "Invalid SDK provenance record")
             with package.extractfile(member) as stream:
                 provenance = json.load(stream)
+            member = package.getmember("vcpkg-status.txt")
+            require(member.isfile() and member.size <= 4 * 1024 * 1024,
+                    "Invalid installed dependency status record")
+            with package.extractfile(member) as stream:
+                freetype = freetype_identity(stream.read().decode("utf-8"), triplet)
         require(provenance["product"] == "gCanvas" and
                 provenance["version"] == args.version and
                 provenance["source_commit"] == args.head and
@@ -100,6 +105,7 @@ def main():
                 provenance["vcpkg_triplet"] == triplet and
                 provenance["build_configuration"] == "Release" and
                 provenance["components"] == COMPONENTS and
+                provenance["freetype"] == freetype and
                 provenance["shader_runtime"] is False,
                 f"SDK identity mismatch for {profile}")
         target = args.output / filename
@@ -131,6 +137,7 @@ def main():
         "Linux x64 Clang and macOS arm64 Apple Clang. "
         "Linux real GL pixels qualified; Windows/macOS hosted tests qualify native libraries and fonts, not GPU pixel parity. "
         "No ShaderRuntime, Vulkan, GLES, AndroidEGL, FlexUI or third-party binaries in these SDK archives. "
+        "FreeType 2.13.3#0; the manifest records its actual ABI. "
         "Select one compatible downstream dependency graph. Exact source, dependency and SHA256 records "
         "are in the attached manifest.\n", encoding="utf-8")
 

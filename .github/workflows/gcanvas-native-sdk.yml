@@ -88,7 +88,7 @@ jobs:
 
       - name: Restore canonical curl-only vcpkg toolchain
         id: vcpkg
-        uses: qigao/vcpkg-cache/.github/actions/setup-vcpkg-curl-cache@ec58174a83d92c8423feeb9d4aac05219bb03424
+        uses: qigao/vcpkg-cache/.github/actions/setup-vcpkg-curl-cache@ec58174a83d92c8423feeb9d4aac05219bb03424 # v0.1.9
         with:
           mode: read
           restore-packages: 'false'

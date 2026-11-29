@@ -69,19 +69,15 @@ establish Mermaid golden JSON conformance. The lightweight runner uses Ubuntu's
 re2c. The test-only `STUN_FLOWCHART_PARSER_ONLY` define removes only JSON
 serialization from the standalone smoke build; production retains it.
 
-The separate `golden` job inside the existing `Stun runtime conformance`
-workflow uses verified Salts.Native and SaltsUtils.Native NuGet archives,
-official GitHub Release SHA256SUMS, canonical Core SONAME aliases and the
-original 95-case Flowchart `test_parser.c` suite. It now builds and runs both
-the production JSON golden target and the lightweight native AST smoke in
-one isolated CMake build tree, **without** Mesa, Android emulation, the
-FlexUI renderer, or an alternate JSON provider. This eliminates a duplicate
-PR runner while preserving independent AST and JSON assertions.
-The `Flowchart native AST smoke` workflow is now a manual-only diagnostic
-entry point; its CMake harness works locally without the published SDK.
-
-The `golden` job is a conformance check on its own, not a replacement for
-complete released-SDK/FlexUI/Mesa integration on the final exact HEAD.
+The affected Flowchart lane in `Stun runtime conformance` restores only the
+pinned split SaltsBase, CMeta and SaltsUtils SDKs through
+`.github/scripts/restore-flexui-tango-sdk.py`, using separate prefixes and
+verified published archive SHA256 digests. The original production JSON golden
+and native AST smoke run in the same isolated CMake build tree with ASan/UBSan.
+No monolithic SDK resolver, NuGet extraction or reconstructed DSO alias remains.
+The manual AST diagnostic still compiles real parser sources without an SDK.
+These parser assertions do not substitute for the other affected native runtime
+and platform gates on the exact HEAD.
 
 The `ci-affected.sh` helper accepts a leading `!` to exclude specific
 parser-only paths from the expensive runtime gate. When `ci/full` is set,

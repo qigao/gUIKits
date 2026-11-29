@@ -68,7 +68,6 @@ jobs:
             'charts/mermaid/golden/flowchart/*' \
             'tools/lemon/*' '.github/scripts/ci-affected.sh' \
             '.github/scripts/build-re2c-master.sh' \
-            '.github/scripts/restore-flowchart-sdk.py' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
       - name: Detect typed animation changes
@@ -104,7 +103,7 @@ jobs:
             '.github/workflows/tango-core.yml' \
             'vendor/mir/*' 'vendor/miniblas/*' 'vendor/tinyfsm/*' \
             'tools/lemon/*' 'cmake/Sanitizers.cmake' \
-            '.github/scripts/restore-flowchart-sdk.py' '.github/scripts/ci-affected.sh' \
+            '.github/scripts/ci-affected.sh' \
             '.github/actions/setup-ccache/*' '.github/scripts/report-ccache.sh' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 

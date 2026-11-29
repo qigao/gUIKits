@@ -62,7 +62,7 @@ animation, numerical MIR, layout, and physics capabilities.
 
 ## Published native SDKs
 
-The current dependency graph uses these selected releases:
+The current dependency graph uses only these selected split SDK releases:
 
 | SDK | Release | Environment root |
 | --- | --- | --- |
@@ -80,7 +80,9 @@ The existing [SDK restore entry](.github/scripts/restore-flexui-tango-sdk.py)
 downloads the published archives with curl and verifies their pinned SHA256
 digests. Restore once into a fresh SDK destination, then reuse those roots
 for subsequent builds. Packages stay in separate prefixes so their exported
-dependency contracts remain authoritative.
+dependency contracts remain authoritative. The old monolithic Salts SDK and
+its release resolver/restore path are retired; no compatibility or fallback
+package is supported.
 
 Use Windows LLVM-MinGW or the host's Clang on Linux/macOS. Put the selected
 `clang`, `clang++`, CMake, Ninja, Python 3.12+, and curl on `PATH`.
