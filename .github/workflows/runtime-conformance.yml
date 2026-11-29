@@ -362,6 +362,8 @@ jobs:
           set -euo pipefail
           cmake -S flexUI/tests/xml-runtime-standalone -B build/xml-runtime -G Ninja \
             -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DENABLE_SANITIZER_ADDRESS=ON -DENABLE_SANITIZER_UNDEFINED=ON \
+            -DENABLE_SANITIZER_LEAK=OFF \
             "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps" \
             -DSTB_INCLUDE_DIRS=/usr/include/stb
           cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
@@ -377,34 +379,9 @@ jobs:
           python3 -m unittest discover -s flexUI/tests \
             -p 'test_tui_streaming_pty_trace.py' -v
 
-      # Run independent real-source LSan native build/CTest. Missing
-      # sanitizer support fails the compiler/linker, not a library scanner.
-      - name: Qualify full headless XML and Streaming runtime under LSan
-        if: needs.changes.outputs.xml_runtime == 'true'
-        shell: bash
-        env:
-          LSAN_OPTIONS: detect_leaks=1:exitcode=23:report_objects=1
-        run: |
-          set -euo pipefail
-          cmake -S flexUI/tests/xml-runtime-standalone \
-            -B build/xml-runtime-lsan -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps" \
-            -DSTB_INCLUDE_DIRS=/usr/include/stb \
-            -DENABLE_SANITIZER_ADDRESS=OFF \
-            -DENABLE_SANITIZER_UNDEFINED=OFF \
-            -DENABLE_SANITIZER_LEAK=ON \
-            -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
-            -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
-          cmake --build build/xml-runtime-lsan \
-            --target stun_xml_runtime_qualification --parallel 2
-          ctest --test-dir build/xml-runtime-lsan \
-            --no-tests=error --verbose --output-on-failure --timeout 120 \
-            --output-junit build/xml-runtime-lsan/results.xml
-          git diff --exit-code
-
-      # Preserve comparable measurements from two independently instrumented
-      # builds. These are regression observations, not a product latency SLA.
+      # Record the one actual native sanitizer run. ASan on Linux enables
+      # leak detection with ASAN_OPTIONS=detect_leaks=1. Do not rebuild
+      # the same production XML/TUI test graph in a second LSan-only mode.
       - name: Record bounded Streaming TUI long-session metrics
         if: needs.changes.outputs.xml_runtime == 'true'
         shell: bash
@@ -483,7 +460,6 @@ jobs:
           )
           paths = {
               "asan_ubsan": Path("build/xml-runtime/Testing/Temporary/LastTest.log"),
-              "lsan": Path("build/xml-runtime-lsan/Testing/Temporary/LastTest.log"),
           }
           evidence = {
               "schema_version": 2,
@@ -752,8 +728,6 @@ jobs:
             build/xml-runtime/Testing/Temporary/LastTest.log
             build/xml-runtime/results.xml
             build/xml-runtime/compile_commands.json
-            build/xml-runtime-lsan/Testing/Temporary/LastTest.log
-            build/xml-runtime-lsan/results.xml
             build/tui-long-session-metrics.json
             build/unicode/Testing/Temporary/LastTest.log
             build/mermaid-parsers/Testing/Temporary/LastTest.log

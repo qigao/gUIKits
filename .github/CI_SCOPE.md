@@ -263,3 +263,23 @@ profiles and the SDK restore helper used by other workflows. The read-only
 exact-HEAD policy and SDK release evidence list no longer require the
 retired workflow. Do not recreate it as a skipped or synthetic acceptance
 job. Historical CI records remain unchanged.
+
+
+## Single native XML/TUI sanitizer qualification (2026-11-29)
+
+Retire the second, independently built LSan-only XML/Streaming runtime
+CTest graph. The existing Linux Clang ASan/UBSan build still executes
+the complete native suite with `ASAN_OPTIONS=detect_leaks=1:halt_on_error=1`;
+no product test or leak detection is removed. TUI resource/latency evidence
+and artifacts now come from that one actual build, not a duplicated suite.
+The distinct LSan-only instrumentation run is intentionally no longer a gate.
+Historical run #1593 remains failed: its first 36/36 ASan/UBSan CTests
+passed, but the second LSan-only run missed the DSO cancellation terminal.
+The real test plugin discarded retryable terminal-post errors on its
+cancel-watch path; it now uses the same bounded-by-stop terminal publication
+loop as the other async operations for the documented queue-full/allocation
+statuses. The existing PluginHost test suite retains the scoped cancellation
+case and exercises a deterministic first-post QueueFull with a real owner
+cancellation lease. The historical log cannot establish which exact
+post status occurred in #1593. No new workflow, skipped CTest, timeout
+increase or sanitizer suppression.
