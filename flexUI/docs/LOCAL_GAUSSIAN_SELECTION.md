@@ -438,3 +438,42 @@ Actual color readback verifies correct table reuse; retain previous tests.
 Vulkan sampler lifetime is unchanged in this increment. The user retired
 the dedicated desktop GUI workflow; GLES and Android native evidence
 cannot establish a fresh desktop OpenGL/Vulkan mixed-frame pass.
+
+
+## P4i.4e.1 — automatic affine path and text proofs
+
+The retained four native workflows passed #466 at
+`4dd30cb6145746e96baff2e52b2f5b829220e5b8` (GLES #417,
+Android EGL #409, Android runtime #392, Runtime #1606).
+The actual GLES material/capacity/reuse pixel suite passed. CI cleanup
+#465 was squash merged to master at `04ea7ee1ad8caf09f0dbf58e4fc371d190339aea`.
+
+Replace the automatic local planner's scalar translation tracking with
+the exact Flex Transform. SetTransform captures the matrix; translate,
+rotate and scale postmultiply the same existing canonical matrices as
+the immediate gCanvas renderer. Remove the renderer's duplicate rotation
+builder. Save/restore and the layer floor retain the full state.
+The old translation-only admission remains for rectangles and ordinary
+images. Path and glyph proofs already come from actual device-space
+geometry, so admit finite affine transforms for those two prepared paint
+families. Non-affine matrices and unproven primitives still select the
+existing full-frame profile. No new parser, geometry model, compatibility
+alias, resource-budget increase or speculative retry. Retained-mode
+transform bookkeeping is not changed in this increment.
+
+Extend the existing RenderCommand fixture to verify a composed
+90-degree rotation, nonuniform scale, local-space translation, inherited
+alpha, and restoration to an analytic rectangle. The existing native
+renderer fixture replays frozen glyph/path proofs after actual
+rotate/scale/translate calls and retains the cumulative path budget and
+font alias assertions. The retained desktop GPU mixed command fixture
+also adds real shear/rotation/nonuniform scaling for paths and text at
+both origins and three DPI settings, with unchanged pixel tolerance and
+visibility assertions. The dedicated desktop workflow has been retired:
+this GPU test is for manual execution, not newly verified desktop
+coverage. No workflow or executable is added.
+
+General affine analytic primitives, SVG image paths, sampled shadows
+and primitive blur remain outside this increment. Exact-head native
+CI and manual desktop evidence are still required for their respective
+claims.

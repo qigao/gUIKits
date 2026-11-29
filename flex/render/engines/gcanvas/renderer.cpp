@@ -84,18 +84,6 @@ std::vector<::gcanvas::ColorStop> to_stops(const std::vector<ColorStop>& stops,
   throw std::logic_error("invalid Flex paint type");
 }
 
-Transform make_rotation_transform(float degrees) {
-  const float radians = deg_to_rad(degrees);
-  const float cosine = std::cos(radians);
-  const float sine = std::sin(radians);
-  Transform result;
-  result.data[0] = cosine;
-  result.data[1] = -sine;
-  result.data[3] = sine;
-  result.data[4] = cosine;
-  return result;
-}
-
 bool nearly_equal(float lhs, float rhs) {
   return std::fabs(lhs - rhs) <= kTransformEpsilon;
 }
@@ -300,7 +288,7 @@ public:
     if (!std::isfinite(degrees)) {
       throw std::invalid_argument("gCanvas renderer rotation must be finite");
     }
-    state_.transform = state_.transform * make_rotation_transform(degrees);
+    state_.transform = state_.transform * create_transform(0,0,degrees,1,1);
   }
 
   void scale(float sx, float sy) override {
