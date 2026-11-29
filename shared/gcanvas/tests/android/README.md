@@ -24,8 +24,9 @@ No gCanvas Context, shader program, font atlas, or test texture is recreated bet
 
 The lifecycle fixture has no AndroidX, third-party Java code, Gradle plugin
 or Maven dependency. Build the actual JNI target with NDK 28.2.13676358 and
-CMake 3.22.1, compile the Activity with JDK 17 and the API 35 android.jar,
-convert classes using D8, and create/sign a debuggable APK with SDK
+CMake 3.22.1, compile Java 8 bytecode with JDK 17 (`--release 8`) and the API 35
+android.jar on the classpath, then use D8 with that Android platform library
+to lower and desugar the Activity's lambdas, and create/sign a debuggable APK with SDK
 build-tools 36.0.0. All native libraries are packaged from the actual build,
 including the Salts shared target. No Gradle or alternate build path remains.
 

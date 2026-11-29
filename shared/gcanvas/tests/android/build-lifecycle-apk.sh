@@ -20,7 +20,10 @@ mkdir -p "$build/classes" "$build/apk/lib/x86_64" "$build/apk"
   "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=$build/apk/lib/x86_64"
 "$cmake" --build "$build/native" --target gcanvas_android_lifecycle_test --parallel 2
 
-javac -source 8 -target 8 -bootclasspath "$platform" \
+# javac needs the Java SE lambda bootstrap declarations. Android's
+# android.jar supplies platform APIs on the classpath; D8 lowers bytecode
+# against the Android API level and desugars the Activity's lambdas.
+javac --release 8 -classpath "$platform" \
   -d "$build/classes" \
   "$project/java/com/qigao/gcanvas/lifecycle/MainActivity.java"
 jar --create --file "$build/activity.jar" -C "$build/classes" .
