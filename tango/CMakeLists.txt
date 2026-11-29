@@ -51,11 +51,6 @@ target_include_directories(${TARGET_NAME} PUBLIC
 )
  
  
-# Examples
-if(NANOGUI_BUILD_EXAMPLES)
-  add_subdirectory(examples)
-endif()
-
 set_target_properties(${TARGET_NAME}  PROPERTIES FOLDER "tango")
 
 # Optional C++17 application consumer; never changes Tango's C11-only

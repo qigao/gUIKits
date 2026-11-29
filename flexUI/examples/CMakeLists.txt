@@ -35,21 +35,6 @@ if(FLEX_BUILD_BACKEND_D2D)
   set_target_properties(direct2d_demo PROPERTIES FOLDER flexUI/)
 endif()
 
-if(FLEX_BUILD_BACKEND_TUI)
-  add_executable(flexui_tui_demo tui_demo.cpp)
-  target_link_libraries(flexui_tui_demo PRIVATE flexUI flex flex_backend_tui tango)
-  target_include_directories(flexui_tui_demo PRIVATE ${CMAKE_SOURCE_DIR}/flex/include)
-  set_target_properties(flexui_tui_demo PROPERTIES FOLDER flexUI/)
-
-  # The Streaming consumer uses Tango's native UI-owner loop, not the
-  # historical dashboard's periodic polling loop.
-  find_package(Threads REQUIRED)
-  add_executable(flexui_tui_streaming_demo tui_streaming_demo.cpp)
-  target_link_libraries(flexui_tui_streaming_demo PRIVATE
-    flexUI flex_backend_tui tango Threads::Threads)
-  set_target_properties(flexui_tui_streaming_demo PROPERTIES FOLDER flexUI/)
-endif()
-
 if(FLEXUI_ENABLE_TOAD)
   add_executable(desktop_xml_toad_demo desktop_xml_toad_demo.cpp)
   target_link_libraries(desktop_xml_toad_demo

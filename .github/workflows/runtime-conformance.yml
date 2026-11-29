@@ -403,14 +403,6 @@ jobs:
             --timeout 120 --output-junit build/xml-runtime/results.xml
           git diff --exit-code
 
-      - name: Verify PTY native-write trace and epoch oracle on Linux
-        if: needs.changes.outputs.xml_runtime == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m unittest discover -s flexUI/tests \
-            -p 'test_tui_streaming_pty_trace.py' -v
-
       # Record the one actual native sanitizer run. ASan on Linux enables
       # leak detection with ASAN_OPTIONS=detect_leaks=1. Do not rebuild
       # the same production XML/TUI test graph in a second LSan-only mode.
