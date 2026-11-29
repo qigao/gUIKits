@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <iostream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -526,6 +527,14 @@ inline void verify_vulkan_capture_pixels()
         }, VulkanCaptureFixture::expect);
         fixture.canvas.reset();
     }
+    verify_local_effect_frames(
+        [&](ResourceLimits limits) -> Context& {
+            fixture.create(TargetAlphaMode::PremultipliedSourceOver, limits);
+            return *fixture.canvas;
+        },
+        [&] { fixture.canvas.reset(); },
+        [&](Context&) { return fixture.render(); }, false);
+    std::cout << "Vulkan external local effect-chain full-frame RGBA / halo / clip / budget PASS\n";
 #endif
     fixture.target.format = VK_FORMAT_R8G8B8A8_SRGB;
     bool rejected_format = false;

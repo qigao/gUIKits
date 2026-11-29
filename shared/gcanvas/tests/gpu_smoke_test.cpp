@@ -653,8 +653,52 @@ namespace
                     if (std::abs(static_cast<int>(channel) - expected) > 3)
                         throw std::runtime_error("managed Vulkan variable Gaussian impulse mismatch");
             }
+        // The two managed slots currently hold full-target pools. Replace
+        // them independently at completion, then alternate translated and
+        // resized local tiles without intermediate readback.
+        const auto& fixed = shader::gaussian5_asset();
+        for (int i = 0; i < 5; ++i)
+        {
+            const int x = 8+i, y = 9+i;
+            const LayerEffectStage chain[] = {
+                {LayerFilterAbi::Gaussian5, &fixed},
+                {LayerFilterAbi::Gaussian17, &asset, i+2, 1.0+i*.25}};
+            canvas.set_clear_color(color(0,0,0,0));
+            canvas.begin_local_effect_layer(1.0f, chain, 2U,
+                {x,y,x+1,y+1}, {0,0,width,height});
+            canvas.set_fill_color(color(255,255,255,255));
+            canvas.fill_rect(x,y,1,1);
+            canvas.end_layer();
+            canvas.draw_frame();
+            canvas.present_frame();
+        }
+        canvas.set_clear_color(color(0,0,0,0));
+        canvas.begin_local_effect_layer(1.0f, stages, 2U,
+            {10,10,11,11}, {0,0,width,height});
+        canvas.set_fill_color(color(255,255,255,255));
+        canvas.fill_rect(10,10,1,1);
+        canvas.end_layer();
+        canvas.draw_frame();
+        const auto local = canvas.read_pixels();
+        canvas.present_frame();
+        if (pixels.size() != local.size())
+            throw std::runtime_error("Managed Vulkan local readback extent mismatch");
+        for (std::size_t i = 0; i < local.size(); ++i)
+            if (std::abs(static_cast<int>(local[i])-static_cast<int>(pixels[i])) > 2)
+                throw std::runtime_error("Managed Vulkan local/full frame mismatch");
+        // Previous slot: source (12,13), mixed conservative halo 10,
+        // 21x21 Layer+Scratch. Current slot: source (10,10), halo 16,
+        // clipped at the true top/left surface, 27x27 Layer+Scratch.
+        const auto clamp_extent = [](int a, int b) { return (std::min)(a,b); };
+        const auto expected_pool = 2U * (static_cast<std::size_t>(clamp_extent(width-2,21)) *
+            static_cast<std::size_t>(clamp_extent(height-3,21)) +
+            static_cast<std::size_t>(clamp_extent(width,27)) *
+            static_cast<std::size_t>(clamp_extent(height,27)));
+        if (canvas.layer_limits().retained_local_pixels != expected_pool)
+            throw std::runtime_error("Managed Vulkan local slot pool extent mismatch");
         canvas.set_metrics(saved);
         std::cout << "Vulkan managed Gaussian17 effect-chain / frame-slot pixels PASS\n";
+        std::cout << "Vulkan managed local effect / mixed extent frame-slot pixels PASS\n";
     }
 #endif
 #endif

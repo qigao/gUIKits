@@ -53,3 +53,7 @@ Android runs the existing regression, not a new local Surface acceptance
 fixture in this increment. No general layout source-bound inference,
 nested local targets, arbitrary Material coordinates, Vulkan local target,
 FlexUI exposure, backdrop, damage or measured acceleration claimed.
+
+P4i.3c extends this same explicit one-scope profile to Vulkan, with
+per-completed-slot extent retirement and the shared native full/local fixture.
+See [LOCAL_LAYER_VULKAN.md](LOCAL_LAYER_VULKAN.md).

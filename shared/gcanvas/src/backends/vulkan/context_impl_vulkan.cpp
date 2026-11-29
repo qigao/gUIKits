@@ -970,14 +970,6 @@ namespace gcanvas
             (frame.layer_target_count + (frame.layer_filter_scratch.framebuffer ? 1U : 0U));
     }
 
-    bool ContextImplVulkan::has_retained_layer_scratch() const noexcept
-    {
-        for (const auto& frame : frameResources)
-            if (frame.layer_filter_scratch.framebuffer != VK_NULL_HANDLE)
-                return true;
-        return false;
-    }
-
     void ContextImplVulkan::begin_layer(float opacity)
     {
         begin_layer_impl(opacity, false, 1U);
@@ -1413,6 +1405,10 @@ namespace gcanvas
         {
             return;
         }
+#ifdef GCANVAS_ENABLE_SHADER_RUNTIME
+        if (!layer_boundaries_.empty())
+            throw std::logic_error("Cannot change presentation policy with a recorded Vulkan layer frame");
+#endif
         _vsync = enabled;
         if (!headless)
         {

@@ -225,7 +225,6 @@ namespace gcanvas
                                  const LayerPixelRect* requested);
         VkExtent2D layer_extent(const detail::LayerRegionPlan* local) const noexcept;
         static std::size_t retained_layer_pixels(const frame_resources& frame) noexcept;
-        bool has_retained_layer_scratch() const noexcept;
         static void release_layer_slot(frame_resources& frame) noexcept;
         void prepare_layer_filter_pipeline(std::size_t program_index);
         VkRenderPass layer_clear_pass_ = VK_NULL_HANDLE;
