@@ -1183,6 +1183,9 @@ bool InputWidget::handle_text_input(const Event& event, Element& elem) {
     return false;
   }
   if (textedit_) {
+    // A committed insertion replaces the previous preedit, but does not end
+    // the native composition session. A subsequent update starts fresh.
+    composition_text_.clear();
     textedit_->insert_text(event.text);
     text_input_common::finish_text_change(
         text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
