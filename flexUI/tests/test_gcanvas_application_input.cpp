@@ -7,9 +7,11 @@
 
 #include <tinytest.hpp>
 
+#include <algorithm>
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <variant>
 
 namespace {
 
@@ -223,7 +225,15 @@ spec("gCanvas application router gates text and owner-thread state") {
   }
 
   it("commits composed text once and discards late events after focus changes") {
-    auto built = build_input_application();
+    flexUI::DesktopApplicationBuilder builder(nullptr);
+    builder.xml_entry(R"xml(<ui name="Composition"><div id="root">
+      <button id="button" text="Run"/>
+      <input id="editor"/>
+      <textarea id="document"></textarea>
+    </div></ui>)xml")
+        .stylesheet("#editor { width: 160px; height: 32px; } "
+                    "#document { width: 160px; height: 64px; }");
+    auto built = builder.build();
     check(static_cast<bool>(built));
     if (!built) return;
     prepare_layout(*built.application);
@@ -240,10 +250,26 @@ spec("gCanvas application router gates text and owner-thread state") {
     input->get_caret_rect(*editor, caret_x, caret_y, caret_w, caret_h);
     check_within(target.caret_x, editor->absolute_x() + caret_x, 0.001);
     check_within(target.caret_y, editor->absolute_y() + caret_y + caret_h, 0.001);
+    const auto paints = [](flexUI::Element &element, const std::string &text) {
+      flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+      element.widget->emit_render_commands(element, commands);
+      return std::any_of(commands.commands().begin(), commands.commands().end(),
+                         [&](const flexUI::RenderCommand &command) {
+        const auto *draw = std::get_if<flexUI::DrawTextCommand>(&command);
+        return draw && draw->text == text;
+      });
+    };
     check(router.text({Kind::CompositionUpdate, 1, "zhong"}).processed);
     check_equal(input->text(), std::string{});
+    check(paints(*editor, "zhong"));
     check(router.text({Kind::Commit, 1, "中文🙂"}).processed);
+    check_false(paints(*editor, "zhong"));
+    check_equal(router.composition_target().composition_id, std::uint64_t{1});
+    check(router.text({Kind::CompositionUpdate, 1, "next"}).processed);
+    check(paints(*editor, "next"));
+    check_equal(input->text(), std::string("中文🙂"));
     check(router.text({Kind::CompositionEnd, 1, {}}).processed);
+    check_false(paints(*editor, "next"));
     check_equal(router.composition_target().composition_id, std::uint64_t{0});
     check_equal(input->text(), std::string("中文🙂"));
 
@@ -263,6 +289,22 @@ spec("gCanvas application router gates text and owner-thread state") {
     check(router.text({Kind::CompositionUpdate, 3, "cancel"}).processed);
     check(router.text({Kind::CompositionEnd, 3, {}}).processed);
     check_equal(input->text(), std::string("中文🙂"));
+
+    auto *document = box.get_by_id("document");
+    auto *textarea = static_cast<flexUI::TextAreaWidget *>(document->widget);
+    box.set_focus(document);
+    check(router.text({Kind::CompositionStart, 4, {}}).processed);
+    check(router.text({Kind::CompositionUpdate, 4, "wen"}).processed);
+    check(paints(*document, "wen"));
+    check(router.text({Kind::Commit, 4, "文"}).processed);
+    check_equal(textarea->text(), std::string("文"));
+    check_false(paints(*document, "wen"));
+    check_equal(router.composition_target().composition_id, std::uint64_t{4});
+    check(router.text({Kind::CompositionUpdate, 4, "fresh"}).processed);
+    check(paints(*document, "fresh"));
+    check(router.text({Kind::CompositionEnd, 4, {}}).processed);
+    check_false(paints(*document, "fresh"));
+    check_equal(textarea->text(), std::string("文"));
   }
 
   it("rejects a foreign thread before changing cached pointer state") {
