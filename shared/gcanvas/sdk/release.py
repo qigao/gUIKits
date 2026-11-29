@@ -17,7 +17,6 @@ PROFILES = {
 REQUIRED_WORKFLOWS = (
     "gCanvas native SDK",
     "Stun runtime conformance",
-    "Stun native GUI screenshot E2E",
     "gCanvas OpenGLES runtime",
     "gCanvas Android EGL compile",
     "gCanvas Android runtime",

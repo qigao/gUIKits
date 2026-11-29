@@ -73,7 +73,8 @@ Use the SDK package for the native host. Windows uses LLVM-MinGW and the SDK
 runtime directories on `PATH`; POSIX hosts need their SDK shared libraries on
 the loader path. Configure these native dependencies and runtime paths when
 running the standalone profile locally. The separate Windows/macOS FlexUI
-headless workflow was retired; the native Runtime and GUI gates remain.
+headless and desktop screenshot workflows were retired; native Runtime
+Conformance remains the automated integration gate.
 All three tests retain a 120-second CTest timeout.
 
 This profile excludes window/GPU/Mesa and does not qualify an installed editor
