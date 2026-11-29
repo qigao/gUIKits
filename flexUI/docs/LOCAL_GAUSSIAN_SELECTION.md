@@ -47,3 +47,46 @@ compares full/local whole-frame pixels and retained local pool at
 1x/1.25x/2x. No local native/GPU pass claimed. Real Editor auto-selection,
 broader paint bounds, multiple/nested local scopes, Android local Surface
 validation, backdrop and damage remain open.
+
+
+## P4i.4c.1 — shared native glyph geometry (independent preparation)
+
+Base #456 exact all-green HEAD `b4dc43c908752267f19b9c2ce03c8cf9c6b756d6`.
+The image expansion #457 still has a real full/local pixel failure.
+This branch deliberately does not depend on or replace that RED gate.
+
+The actual GL/GLES and Vulkan text paths previously duplicated glyph lookup,
+line advance, bearing, baseline offset, quad dimensions and cursor advance.
+Both now consume one allocation-free native glyph placement visitor. The
+same `make_image_quad` projects each ordinary glyph to root NDC; atlas UV,
+color/mask/shadow behavior and draw ordering remain unchanged. The visitor
+preserves the current missing positive codepoint behavior (empty glyph),
+explicit codepoint-zero fallback, and newline reset; it does not introduce
+new shaping, font fallback, bidi or HarfBuzz semantics.
+
+`Context::text_quad_bounds` consumes the same visitor and actual quad
+projection with an explicit context-owned Font, size, transform and
+published metrics. It returns root-space half-open physical bounds,
+outward-rounded with a two-pixel guard for the admitted extent domain
+(positive dimensions up to 32768), clipped to the root. It does not load
+or realize fonts, access/modify the atlas, change active font/size, enqueue
+commands, or derive coverage from advance/layout boxes. Empty means no
+intersecting quad bounds. Ordinary text only: sampled blur/shadow must
+extend support using the actual sample geometry separately.
+
+Existing core contract covers exact placement (negative bearings, empty
+advancing glyph, absent glyph, newline, explicit zero fallback) and
+no glyph map mutation. Existing Flex GPU suite checks every visible
+actual default-font pixel for multiline fractional-position text is
+contained at 1/1.25/2 DPI and verifies the query leaves measurement state
+unchanged. The existing native GL/GLES/Vulkan/Android suites remain the
+regression gate for draw behavior. No new CI or executable.
+
+This is not yet automatic text local admission, proof of full/local raster
+equivalence or a font-generation snapshot. In particular Font currently
+exposes mutable glyph metadata; Flex font resolution may lazily create
+resources. Next stage must guarantee the same resolved font, size,
+glyph data and metrics for proof and replay (freeze or an owner-thread
+immutable lifetime contract), and resolve #457's origin-dependent pixel
+failure before enabling text capture. No local GPU execution or
+performance claim. Keep #412 open.
