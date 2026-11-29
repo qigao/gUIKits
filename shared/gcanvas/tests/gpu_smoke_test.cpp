@@ -788,6 +788,46 @@ int main(int argc, char** argv)
             return 3;
         }
 
+        // Exercise the real native cursor provider on the existing Window.
+        // A standard cursor must be created on its first use, reused on
+        // subsequent calls and never replaced by an implicit default.
+        auto& cursor_owner = static_cast<gcanvas::WindowImpl&>(*window);
+        window->set_cursor(gcanvas::IBEAM_CURSOR);
+        const auto text_cursor = cursor_owner._default_cursors.at(gcanvas::IBEAM_CURSOR);
+        if (!text_cursor)
+            throw std::runtime_error("first standard cursor creation failed");
+        window->set_cursor(gcanvas::IBEAM_CURSOR);
+        if (cursor_owner._default_cursors.at(gcanvas::IBEAM_CURSOR) != text_cursor ||
+            cursor_owner._default_cursors.size() != 1U)
+            throw std::runtime_error("standard cursor was recreated");
+
+        // The old code always read 16x16 pixels even for smaller images.
+        gcanvas::Cursor custom{8, 12, 3, 5, std::vector<std::uint8_t>(8U * 12U * 4U, 255U)};
+        window->set_cursor(custom);
+        const auto previous = cursor_owner._custom_cursor;
+        if (!previous) throw std::runtime_error("custom native cursor creation failed");
+        custom.pixels.pop_back();
+        bool invalid_extent = false;
+        try { window->set_cursor(custom); }
+        catch (const std::invalid_argument&) { invalid_extent = true; }
+        if (!invalid_extent || cursor_owner._custom_cursor != previous)
+            throw std::runtime_error("invalid cursor image changed native ownership");
+        custom.pixels.push_back(255U);
+        custom.hot_x = 8;
+        bool invalid_hotspot = false;
+        try { window->set_cursor(custom); }
+        catch (const std::invalid_argument&) { invalid_hotspot = true; }
+        if (!invalid_hotspot || cursor_owner._custom_cursor != previous)
+            throw std::runtime_error("invalid cursor hotspot changed native ownership");
+        custom.hot_x = 2;
+        window->set_cursor(custom);
+        if (!cursor_owner._custom_cursor || cursor_owner._custom_cursor == previous)
+            throw std::runtime_error("replacement cursor did not replace its native handle");
+        window->set_cursor(gcanvas::ARROW_CURSOR);
+        if (cursor_owner._custom_cursor || !cursor_owner._default_cursors.at(gcanvas::ARROW_CURSOR) ||
+            cursor_owner._default_cursors.at(gcanvas::IBEAM_CURSOR) != text_cursor)
+            throw std::runtime_error("standard selection did not retire the custom cursor");
+
         // Frame submission is a single-use protocol. Repeated presentation and an empty frame
         // must remain no-ops instead of reusing an acquired image or consumed semaphore.
         canvas.present_frame();
