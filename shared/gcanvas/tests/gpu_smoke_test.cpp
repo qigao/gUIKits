@@ -2,6 +2,7 @@
 #include "native_window_callbacks.hpp"
 #include "window_impl.hpp"
 #include "material_pixel_cases.hpp"
+#include "coverage_pixel_cases.hpp"
 #if defined(GCANVAS_TEST_OPENGL)
 #include <glad/glad.h>
 #define GLFW_INCLUDE_NONE
@@ -583,6 +584,14 @@ int main(int argc, char** argv)
             std::cerr << "unknown backend: " << backend << '\n';
             return 2;
         }
+
+        // Use a separate actual context so the existing resource-limit cases
+        // retain their original texture budget.
+        {
+            auto coverage_window = gcanvas::Window::create(config);
+            gcanvas::test::verify_r8_coverage_pixels(coverage_window->create_context());
+        }
+        std::cout << backend << " R8 positioned coverage pixels PASS\n";
 
         auto window = gcanvas::Window::create(config);
         gcanvas::Context& canvas = window->create_context();

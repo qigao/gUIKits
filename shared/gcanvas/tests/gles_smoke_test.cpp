@@ -1,5 +1,6 @@
 #include "gcanvas/backends/opengles.hpp"
 #include "material_pixel_cases.hpp"
+#include "coverage_pixel_cases.hpp"
 
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -197,6 +198,12 @@ int main()
         std::cout << "GLES material pixel, ownership, cache and resource limits PASS\n";
 #endif
         canvas.reset();
+        {
+            auto coverage = gcanvas::opengles::create_context(create_info);
+            coverage->set_vsync(false);
+            gcanvas::test::verify_r8_coverage_pixels(*coverage);
+        }
+        std::cout << "GLES R8 positioned coverage pixels PASS\n";
         gcanvas::test::verify_capture_pixels([&](gcanvas::TargetAlphaMode mode,
                                                  gcanvas::test::CaptureExtent& extent,
                                                  const gcanvas::ResourceLimits& limits) {

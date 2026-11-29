@@ -17,10 +17,18 @@ namespace gcanvas
         NEAREST,
         LINEAR
     };
+    // Native keeps the backend's ordinary component interpretation. CoverageR8
+    // samples a one-channel byte image as straight white RGB with alpha = R.
+    enum class ImageChannelMapping
+    {
+        Native,
+        CoverageR8,
+    };
     struct ImageConfig
     {
         bool mipmaps = false;
         ImageFiltering imagefiltering = LINEAR;
+        ImageChannelMapping channel_mapping = ImageChannelMapping::Native;
     };
 
     class GCANVAS_API Image

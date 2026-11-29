@@ -5,16 +5,12 @@ on:
   pull_request:
     paths:
       - '.github/workflows/gcanvas-native-sdk.yml'
-      - 'shared/gcanvas/sdk/**'
-      - 'shared/gcanvas/CMakeLists.txt'
-      - 'shared/gcanvas/cmake/**'
+      - 'shared/gcanvas/**'
   push:
     branches: [master]
     paths:
       - '.github/workflows/gcanvas-native-sdk.yml'
-      - 'shared/gcanvas/sdk/**'
-      - 'shared/gcanvas/CMakeLists.txt'
-      - 'shared/gcanvas/cmake/**'
+      - 'shared/gcanvas/**'
   workflow_dispatch:
 
 permissions:

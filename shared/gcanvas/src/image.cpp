@@ -38,6 +38,17 @@ namespace gcanvas
         {
             throw std::invalid_argument("invalid gCanvas image dimensions or components");
         }
+        switch (_imageConfig.channel_mapping)
+        {
+        case ImageChannelMapping::Native:
+            break;
+        case ImageChannelMapping::CoverageR8:
+            if (_components != 1)
+                throw std::invalid_argument("gCanvas coverage requires one R8 channel");
+            break;
+        default:
+            throw std::invalid_argument("invalid gCanvas image channel mapping");
+        }
         const auto width = static_cast<std::size_t>(_width);
         const auto height = static_cast<std::size_t>(_height);
         const auto components = static_cast<std::size_t>(_components);
