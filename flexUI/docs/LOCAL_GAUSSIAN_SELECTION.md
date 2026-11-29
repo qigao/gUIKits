@@ -289,3 +289,30 @@ nontrivial paint signals, actual local retained pixels, and all RGBA
 components at the unchanged tolerance of 2. Combined exact-head native
 qualification is required; this does not imply path/stroke/shadow,
 multiple layer, damage/backdrop or performance qualification.
+
+
+### P4i.4c.4 physical scissor correction
+
+GUI #184 on `84cb42fdc57ebf4b28b70d55567430a666a473ab` passed the
+previous isolated source cases and all six new Vulkan mixed command
+comparisons (max channel delta 1). GL passed both 1x mixed comparisons
+but the independent red-source visibility assertion failed at 1.25x
+before the remaining comparisons could be reported. This exposed an
+existing root clip projection bug: GL converted top-left to bottom-left
+with the logical metrics height, not the physical framebuffer height.
+For the 160px root at 1.25x the error is 32 physical pixels.
+A full/local equality alone cannot detect a clip that is equally wrong
+in both executions.
+
+Replace both native rectangle clip projections with the shared
+Context::project_rect_mask, yielding a top-left physical half-open
+rectangle from the logical coordinates, published canvas offsets and
+DPI. GL alone converts to its native bottom-left Y with the actual
+framebuffer height. Vulkan consumes the same rectangle directly.
+Zero-area masks remain empty, and invalid projected coordinates fail
+before enqueue. The original mixed fixture and all visibility/pixel
+assertions are retained. Add an independent exact rectangle-coverage
+test at 1/1.25/2 DPI, nonzero offsets, and an empty clip on both native
+backends in the existing GPU executable. No new CI, test executable,
+pixel tolerance change or budget increase. The new HEAD must pass all
+existing native gates before mixed UI qualification is claimed.

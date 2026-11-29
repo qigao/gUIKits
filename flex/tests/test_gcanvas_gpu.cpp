@@ -823,6 +823,47 @@ void validate_text_quad_bounds(gcanvas::Context& context, flex::Renderer& render
   context.set_metrics(saved);
 }
 
+// A full-frame/local comparison alone can accept identically misplaced
+// clips. Check independently known physical edges, including DPI and offset.
+void validate_physical_rect_clip(gcanvas::Context& context, flex::Renderer& renderer,
+                                 gcanvas::Backend backend) {
+  const auto saved=context.metrics();
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw=static_cast<int>(kCanvasWidth/dpi);
+    const int lh=static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1,1,2.0f,3.0f,dpi});
+    renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),dpi);
+    renderer.clear({0,0,0,1});
+    renderer.clip_rect(6.0f,5.0f,16.0f,12.0f);
+    renderer.draw_rect(0,0,60,50,0,flex::Paint::solid(flex::Color{1,0,0,1}),
+                       flex::Paint::none(),0);
+    renderer.reset_clip();
+    // A zero-area clip must not leak a fractional pixel.
+    renderer.clip_rect(31.5f,8.5f,0,10);
+    renderer.draw_rect(25,0,30,30,0,flex::Paint::solid(flex::Color{0,1,0,1}),
+                       flex::Paint::none(),0);
+    renderer.reset_clip();
+    renderer.end_frame();
+    const auto pixels=context.read_pixels();
+    context.present_frame();
+    const int x0=static_cast<int>(std::floor(8*dpi));
+    const int y0=static_cast<int>(std::floor(8*dpi));
+    const int x1=static_cast<int>(std::ceil(24*dpi));
+    const int y1=static_cast<int>(std::ceil(20*dpi));
+    std::size_t errors=0;
+    for (int y=0;y<kCanvasHeight;++y) {
+      for (int x=0;x<kCanvasWidth;++x) {
+        const auto pixel=sample_pixel(pixels,backend,x,y);
+        const bool inside=x>=x0 && x<x1 && y>=y0 && y<y1;
+        if ((inside ? pixel.r<250 : pixel.r>2) || pixel.g>2 || pixel.b>2 || pixel.a<250)
+          ++errors;
+      }
+    }
+    check_equal(errors,std::size_t{0});
+  }
+  context.set_metrics(saved);
+}
+
 void validate_backend(gcanvas::Backend backend) {
   gcanvas::WindowConfig config{"Flex gCanvas GPU validation", kCanvasWidth,
                              kCanvasHeight};
@@ -851,6 +892,7 @@ void validate_backend(gcanvas::Backend backend) {
                                         static_cast<float>(kCanvasHeight), 1.0f),
                   std::invalid_argument);
   context.set_metrics(window_metrics);
+  validate_physical_rect_clip(context, *renderer, backend);
   validate_text_quad_bounds(context, *renderer, backend);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
   validate_image_tint(context, *renderer, backend);
