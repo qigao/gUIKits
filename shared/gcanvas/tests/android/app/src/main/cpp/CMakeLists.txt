@@ -58,11 +58,3 @@ target_link_libraries(gcanvas_android_lifecycle_test
     gCanvas::AndroidEGL
     android
     log)
-
-# Package the actual linked Salts shared runtime beside the JNI library.
-# Resolve its location from the same imported target used by CMeta, not from
-# a guessed library path or a second dependency copy.
-add_custom_command(TARGET gcanvas_android_lifecycle_test POST_BUILD
-  COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:Salts::Core>"
-    "$<TARGET_FILE_DIR:gcanvas_android_lifecycle_test>/libsalts.so"
-  VERBATIM)
