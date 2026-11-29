@@ -269,8 +269,10 @@ empty preedit is valid, committed text is nonempty and NUL-free.
 CompositionUpdate may additionally carry a known caret as a UTF-8 byte offset
 at a scalar boundary, including zero or the string end. No other event carries
 this field; absence is not a synthesized cursor position. The same owned
-FlexUI Event and controller snapshot preserve it; Toad's event record exposes
-`composition_caret` as the offset or -1 when absent. Input and TextArea draw
+FlexUI Event and controller snapshot preserve it; for unconsumed events,
+Toad's record exposes `composition_caret` as the offset or -1 when absent.
+Widget-consumed events do not invoke ordinary XML script bindings. An explicit
+post-widget observation contract is separate work. Input and TextArea draw
 the known caret and derive the native candidate anchor from the same widget
 geometry; commit, end and focus retirement clear the preedit caret. This uses
 the existing single-line preedit layout, not a new shaping or bidi engine.
