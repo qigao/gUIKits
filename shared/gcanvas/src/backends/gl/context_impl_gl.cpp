@@ -645,7 +645,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         }
 
         auto* img = static_cast<ImageImplGl*>(&_font->get_image());
-        ensure_legacy_sampler(*img);
+        const int sampler_index = frame_sampler(*img);
         detail::visit_glyph_placements(
             _font->get_characters(), _font->get_line_height(), _font_size, x, y, text,
             [&](character ch, float xpos, float ypos, float width, float height)
@@ -688,7 +688,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},    // vertices
                 {morphology_x.get_x(), morphology_x.get_y(),
                  morphology_y.get_x(), morphology_y.get_y()}, // morphology basis
-                (float)img->_sampler_index,                   // sampler_index
+                (float)sampler_index,                   // sampler_index
                 alpha_mask ? 3.0f : (ch.has_color ? 2.0f : 1.0f), // source or alpha mask
                 vec2(width, height),                          // resolution
                 {uv_minimum, uv_maximum},                     // uvs
@@ -730,12 +730,13 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         if (width == 0.0f || height == 0.0f)
             return;
         auto* img = static_cast<ImageImplGl*>(&image);
+        const int sampler_index = frame_sampler(*img);
 
         impl->storage.push_back({
             _fill_color,
             {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},
             {0, 0, 0, 0},
-            static_cast<float>(img->_sampler_index),
+            static_cast<float>(sampler_index),
             static_cast<float>(tint),
             quad.resolution,
             {vec2(0), vec2(1)},
@@ -978,7 +979,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         auto* img = static_cast<ImageImplGl*>(&image);
         const vec2 uv_minimum(0.0f);
         const vec2 uv_maximum(1.0f);
-        ensure_legacy_sampler(*img);
+        const int sampler_index = frame_sampler(*img);
         vec2 morphology_x{};
         vec2 morphology_y{};
         if (erosion_radius > 0.0f)
@@ -997,7 +998,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},
             {morphology_x.get_x(), morphology_x.get_y(),
              morphology_y.get_x(), morphology_y.get_y()},
-            static_cast<float>(img->_sampler_index),
+            static_cast<float>(sampler_index),
             3.0f,
             quad.resolution,
             {uv_minimum, uv_maximum},
@@ -1020,7 +1021,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         auto* img = static_cast<ImageImplGl*>(&image);
         const vec2 uv_minimum(0.0f);
         const vec2 uv_maximum(1.0f);
-        ensure_legacy_sampler(*img);
+        const int sampler_index = frame_sampler(*img);
         const vec2 inset_delta = inset_uv_delta(
             quad.top_left, quad.top_right, quad.bottom_left, _width, _height,
             sample_offset_x * impl->_metrics.scale_x * impl->_metrics.dpi_scale,
@@ -1044,7 +1045,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             {quad.top_left, quad.top_right, quad.bottom_left, quad.bottom_right},
             {morphology_x.get_x(), morphology_x.get_y(),
              morphology_y.get_x(), morphology_y.get_y()},
-            static_cast<float>(img->_sampler_index),
+            static_cast<float>(sampler_index),
             3.0f,
             quad.resolution,
             {uv_minimum, uv_maximum},
@@ -1097,7 +1098,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         ContextImplGl* impl = getImpl(this);
         validate_resource(image);
         auto* img = static_cast<ImageImplGl*>(&image);
-        ensure_legacy_sampler(*img);
+        const int sampler_index = frame_sampler(*img);
 
         x += impl->_metrics.offset_x;
         y += impl->_metrics.offset_y;
@@ -1127,7 +1128,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
              vec2(xf, yf + heightf) * 2.0f - vec2(1),                               //
              vec2(xf + widthf, yf + heightf) * 2.0f - vec2(1)},                     // vertices
             {nef, sef, nwf, swf},                                                   // border_radius
-            (float)img->_sampler_index,                                             // sampler_index
+            (float)sampler_index,                                             // sampler_index
             (float)tint,                                                            // use_tint
             vec2(width, height),                                                    // resolution
             {vec2(originx, originy), vec2(cropx, cropy)},                           // uvs
@@ -1589,10 +1590,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             impl->dirty = false;
         }
 
-        for (int i = 0; i < impl->images.size(); ++i)
-        {
-            impl->images[i]->bind(i);
-        }
+        for (std::size_t i = 0; i < impl->frame_images.size(); ++i)
+            impl->frame_images[i]->bind(static_cast<GLuint>(i));
 
         // std::cout << "------------- DRAW CALL START ------------- \n";
         bool convex_mask_active = false;
@@ -1626,8 +1625,8 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 glUseProgram(impl->shaderProgram);
                 glBindBufferBase(GL_UNIFORM_BUFFER, renderer_uniform_binding,
                                  impl->storageBuffer);
-                if (!impl->images.empty())
-                    impl->images.front()->bind(0);
+                if (!impl->frame_images.empty())
+                    impl->frame_images.front()->bind(0);
                 material_state_active = false;
             }
 #endif
@@ -2161,54 +2160,32 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         return own_font(std::move(owned));
     }
 
-    int ContextImplGl::ensure_legacy_sampler(ImageImplGl& image)
+    int ContextImplGl::frame_sampler(ImageImplGl& image)
     {
-        if (image._sampler_index >= 0)
-            return image._sampler_index;
-        if (images.size() >= static_cast<std::size_t>(texture_array_size))
-            throw std::length_error("OpenGL legacy texture sampler limit reached");
-        if (_host.make_current != nullptr)
-            _host.make_current(_host.user_data);
-        if (!image._uploaded)
-            image.upload();
-        const int index = static_cast<int>(images.size());
-        const std::string name = "textures[" + std::to_string(index) + "]";
-        images.push_back(&image);
-        image._sampler_index = index;
-        GLint previous_program = 0;
-        glGetIntegerv(GL_CURRENT_PROGRAM, &previous_program);
-        glUseProgram(shaderProgram);
-        glUniform1i(glGetUniformLocation(shaderProgram, name.c_str()), index);
-        glUseProgram(static_cast<GLuint>(previous_program));
+        // Sampler numbers describe queued uniforms, not Image ownership.
+        // Every image is uploaded on creation; only draws reserve a slot.
+        const auto found = std::find(frame_images.begin(), frame_images.end(), &image);
+        if (found != frame_images.end())
+            return static_cast<int>(found - frame_images.begin());
+        if (frame_images.size() == static_cast<std::size_t>(shader_texture_array_size))
+            throw std::length_error("OpenGL frame texture sampler limit reached");
+        const int index = static_cast<int>(frame_images.size());
+        frame_images.push_back(&image);
         return index;
     }
 
     void ContextImplGl::register_image(Image* image)
     {
-        auto& impl = static_cast<ImageImplGl&>(*image);
-#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         if (_host.make_current != nullptr)
             _host.make_current(_host.user_data);
-        if (!impl._uploaded)
-            impl.upload();
-#else
-        ensure_legacy_sampler(impl);
-#endif
+        static_cast<ImageImplGl&>(*image).upload();
     }
 
     void ContextImplGl::register_font(Font* font)
     {
-        auto* fiv = static_cast<FontImplGl*>(font);
-        if (!fiv->_uploaded)
-        {
-            auto* img = static_cast<ImageImplGl*>(&font->get_image());
-            if (images.size() >= static_cast<std::size_t>(texture_array_size))
-                throw std::length_error("OpenGL font sampler limit reached");
-            if (_host.make_current != nullptr)
-                _host.make_current(_host.user_data);
-            fiv->upload();
-            ensure_legacy_sampler(*img);
-        }
+        if (_host.make_current != nullptr)
+            _host.make_current(_host.user_data);
+        static_cast<FontImplGl&>(*font).upload();
     }
 
     void ContextImplGl::update_image(Image* image)
@@ -2236,12 +2213,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         impl->create_uniform_buffer();
 
 
+        impl->frame_images.reserve(shader_texture_array_size);
         glUseProgram(impl->shaderProgram);
-        for (int i = 0; i < impl->images.size(); ++i)
+        for (int i = 0; i < shader_texture_array_size; ++i)
         {
-            std::string sloc = "textures[" + std::to_string(i) + "]";
-            GLint loc = glGetUniformLocation(impl->shaderProgram, sloc.c_str());
-            glUniform1i(loc, i);
+            const std::string sloc = "textures[" + std::to_string(i) + "]";
+            glUniform1i(glGetUniformLocation(impl->shaderProgram, sloc.c_str()), i);
         }
     }
 
@@ -2256,7 +2233,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
         int sampler_index = -1;
         if (geometry.paint_image != nullptr)
-            sampler_index = ensure_legacy_sampler(
+            sampler_index = frame_sampler(
                 static_cast<ImageImplGl&>(*geometry.paint_image));
         else if (geometry.raster_paint.type() != Paint::Type::None)
         {
@@ -2264,12 +2241,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 geometry.raster_paint,
                 vec2(geometry.raster_minimum.x, geometry.raster_minimum.y),
                 vec2(geometry.raster_maximum.x, geometry.raster_maximum.y));
-            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
+            sampler_index = frame_sampler(static_cast<ImageImplGl&>(texture));
         }
         else if (!geometry.paint_pixels.empty())
         {
             Image& texture = acquire_path_paint_texture(geometry.paint_pixels);
-            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
+            sampler_index = frame_sampler(static_cast<ImageImplGl&>(texture));
         }
         const int first = static_cast<int>(impl->storage.size());
         for (const detail::MeshQuad& quad : geometry.mask_quads)
@@ -2324,7 +2301,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
 
         int sampler_index = -1;
         if (geometry.paint_image != nullptr)
-            sampler_index = ensure_legacy_sampler(
+            sampler_index = frame_sampler(
                 static_cast<ImageImplGl&>(*geometry.paint_image));
         else if (geometry.raster_paint.type() != Paint::Type::None)
         {
@@ -2332,12 +2309,12 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                 geometry.raster_paint,
                 vec2(geometry.raster_minimum.x, geometry.raster_minimum.y),
                 vec2(geometry.raster_maximum.x, geometry.raster_maximum.y));
-            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
+            sampler_index = frame_sampler(static_cast<ImageImplGl&>(texture));
         }
         else if (!geometry.paint_pixels.empty())
         {
             Image& texture = acquire_path_paint_texture(geometry.paint_pixels);
-            sampler_index = ensure_legacy_sampler(static_cast<ImageImplGl&>(texture));
+            sampler_index = frame_sampler(static_cast<ImageImplGl&>(texture));
         }
 
         const bool solid = sampler_index < 0;
@@ -2644,6 +2621,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         layer_filter_parameters_.clear();
 #endif
         storage.clear();
+        frame_images.clear();
         draw_call_indices.clear();
         path_draws.clear();
         path_erode_draws.clear();

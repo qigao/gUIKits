@@ -405,3 +405,36 @@ origins and all three DPIs. Existing renderer fixture tests cumulative
 quad exhaustion before native enqueue. No new workflow or executable,
 resource-limit increase, tolerance change or local execution claim.
 Exact-head qualification is required.
+
+
+## P4i.4d.3 — GL/GLES frame sampler ownership
+
+Historical GUI #189 and #191 completed all 24 mixed-command pixel
+comparisons within tolerance 2, but later GL scene rendering exhausted
+the ten-slot legacy texture sampler array. The original GL/GLES code
+stored the sampler index permanently on ImageImplGl and appended images
+for the Context lifetime. Font upload also reserved a permanent slot.
+That conflated owned texture lifetime with the binding capacity of one
+recorded draw queue: newly cached gradient textures could exhaust all
+samplers across frames, even when the next frame needed very few.
+
+Remove permanent sampler identity and the mutable duplicate slot cap.
+GL/GLES now use a non-owning frame_images table; recording a sampled
+draw resolves its slot, with reuse inside the same draw queue. Uploading
+an owned image or font does not consume a binding. Initialize the existing
+ten shader sampler uniforms once and bind actual frame textures before
+submission. Clear the frame table with the existing draw queue (including
+discard); resource ownership and texture cache lifetime remain unchanged.
+The exact ten-slot simultaneous recording bound remains enforced. No
+shader, resource-limit increase, extra resource cache or per-frame
+re-upload of already owned textures.
+
+Extend the existing shared material pixel case (GLES/Android/manual GL):
+use the twelve already-created images to fill all ten rounded-image
+samplers in one actual frame, reject the eleventh before enqueue and
+verify the rejected rectangle stays background. Then render two new
+bindings and a previously used image with an intervening material draw.
+Actual color readback verifies correct table reuse; retain previous tests.
+Vulkan sampler lifetime is unchanged in this increment. The user retired
+the dedicated desktop GUI workflow; GLES and Android native evidence
+cannot establish a fresh desktop OpenGL/Vulkan mixed-frame pass.

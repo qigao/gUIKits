@@ -373,6 +373,7 @@ private:
         begin(background_);
         set(Params{});
         std::vector<Sample> samples;
+        std::vector<Image*> distinct;
         Image* last = nullptr;
         for (int index = 0; index < 12; ++index)
         {
@@ -387,12 +388,45 @@ private:
             else
                 canvas_.draw_image(x, 2, 2, 6, image, *material_);
             samples.push_back({3 + index * 2, 5, value});
+            distinct.push_back(&image);
             last = &image;
         }
         canvas_.set_fill_color(color(255, 255, 255, 255));
         canvas_.draw_rounded_image(2, 12, 12, 12, *image_, 2.0f);
         samples.push_back({11, 21, source_pixel(3)});
         finish(samples, "twelve captured images and legacy sampler restoration");
+
+        if (canvas_.backend() != Backend::Vulkan)
+        {
+            // Rounded images use the ten-slot GL/GLES sampler array even
+            // when ordinary images use independent material bindings.
+            // Fill every slot in one real frame, reject the eleventh,
+            // then reuse the table for other owned images and an old image.
+            begin(background_);
+            canvas_.set_fill_color(color(255,255,255,255));
+            std::vector<Sample> frame;
+            for (int index = 0; index < 10; ++index)
+            {
+                const int x = 2 + index * 2;
+                canvas_.draw_rounded_image(static_cast<float>(x),2,2,6,
+                                          *distinct[index],.5f);
+                frame.push_back({x+1,5,samples[index].expected});
+            }
+            reject<std::length_error>([&] {
+                canvas_.draw_rounded_image(24,2,2,6,*distinct[10],.5f);
+            }, "eleventh live frame sampler");
+            frame.push_back({25,5,background_});
+            finish(frame,"ten live rounded-image samplers");
+
+            begin(background_);
+            canvas_.draw_rounded_image(2,2,6,6,*distinct[10],1.0f);
+            canvas_.draw_image(10,2,6,6,*image_,*material_);
+            canvas_.draw_rounded_image(18,2,6,6,*distinct[11],1.0f);
+            canvas_.draw_rounded_image(26,2,6,6,*distinct[0],1.0f);
+            finish({{5,5,samples[10].expected},{21,5,samples[11].expected},
+                    {29,5,samples[0].expected}},
+                   "sampler rebinding across frames and material draws");
+        }
 
         const Pixel updated{71, 153, 227, 255};
         last->update_data(updated.data(), updated.size());
