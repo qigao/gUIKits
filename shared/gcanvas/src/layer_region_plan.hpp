@@ -7,21 +7,7 @@
 namespace gcanvas::detail
 {
 
-// Physical surface-space half-open bounds, top-left origin. Only the
-// Surface rectangle defines the true sampling boundary. All other bounds
-// are explicit conservative promises about content or requested output.
-struct LayerPixelRect
-{
-    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-
-    constexpr bool valid() const noexcept { return x0 <= x1 && y0 <= y1; }
-    constexpr bool empty() const noexcept { return x0 == x1 || y0 == y1; }
-};
-
-constexpr bool operator==(LayerPixelRect a, LayerPixelRect b) noexcept
-{
-    return a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1;
-}
+using ::gcanvas::LayerPixelRect;
 
 constexpr int min_edge(int a, int b) noexcept { return a < b ? a : b; }
 constexpr int max_edge(int a, int b) noexcept { return a > b ? a : b; }

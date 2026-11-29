@@ -99,6 +99,11 @@ namespace gcanvas
         bool gaussian5 = false;
         bool gaussian17 = false; // explicit variable-weight associated filter
         std::size_t max_effect_stages = 0; // ordered separable stages per layer
+        // First local profile: one top-level local effect per frame.
+        bool local_effect_layers = false;
+        // Actual retained local RGBA8 + D24S8 target pixels (GL/GLES only),
+        // including scratch. Nominal payload, not driver allocation bytes.
+        std::size_t retained_local_pixels = 0;
     };
 
     class GCANVAS_API Context
@@ -410,6 +415,14 @@ namespace gcanvas
         // No stage-level opacity, backdrop read, fallback or arbitrary ABI.
         virtual void begin_effect_layer(float opacity, const LayerEffectStage* stages,
                                         std::size_t count);
+        // Explicit conservative physical source support and requested output.
+        // Caller promises source contains all nonzero captured paint; drawing
+        // is restricted to the required capture. The parent clip applies only
+        // to composition. No empty output, other layer in this frame, or
+        // custom image Material is admitted by the initial GL/GLES profile.
+        virtual void begin_local_effect_layer(float opacity, const LayerEffectStage* stages,
+                                              std::size_t count, LayerPixelRect source,
+                                              LayerPixelRect requested_output);
 #endif
         virtual void end_layer();
 

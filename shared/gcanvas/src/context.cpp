@@ -297,6 +297,12 @@ namespace gcanvas
     {
         throw std::logic_error("gCanvas backend does not support ordered layer effects");
     }
+
+    void Context::begin_local_effect_layer(float, const LayerEffectStage*, std::size_t,
+                                           LayerPixelRect, LayerPixelRect)
+    {
+        throw std::logic_error("gCanvas backend does not support local layer effects");
+    }
 #endif
 
     void Context::end_layer()

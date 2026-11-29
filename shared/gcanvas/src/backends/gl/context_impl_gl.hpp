@@ -2,6 +2,7 @@
 #define GCANVAS_GL_CONTEXT_HPP
 
 #include "gcanvas/context.hpp"
+#include "../../layer_region_plan.hpp"
 #include "gl_backend.hpp"
 #include "gl_api.hpp"
 
@@ -170,6 +171,7 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         GLuint layer_program_ = 0;
         GLint layer_source_location_ = -1;
         GLint layer_opacity_location_ = -1;
+        GLint layer_origin_location_ = -1;
         int layer_width_ = 0, layer_height_ = 0;
         int queued_layer_width_ = 0, queued_layer_height_ = 0;
         std::size_t layer_count_ = 0;
@@ -178,8 +180,15 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         std::size_t layer_work_units_ = 0;
         bool layer_needs_filter_ = false;
         layer_target layer_filter_scratch_{};
+        // A local frame has exactly one top-level scope; after end_layer
+        // the plan remains queued until submission. Pool dimensions are
+        // independent of the root surface extent.
+        std::optional<detail::LayerRegionPlan> local_layer_region_;
+        bool local_layer_pool_ = false;
         void begin_layer_impl(float opacity, bool filter, std::size_t added_work,
-                              std::size_t filter_index = 0);
+                              std::size_t filter_index = 0,
+                              const detail::LayerRegionPlan* local = nullptr);
+        void set_local_layer_scissor(LayerPixelRect area) const;
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
         // Exactly two admitted ABI slots: Gaussian5 and Gaussian17. Never
         // replace a pinned identity or grow a program cache with parameter changes.
@@ -198,6 +207,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
         // Indexed by recorded LAYER_BEGIN, retained through replay. Distinct
         // sibling/nested groups must never observe the last recorded weights.
         std::vector<layer_filter_parameters> layer_filter_parameters_;
+        void record_effect_layer(float opacity, const LayerEffectStage* stages,
+                                 std::size_t count, const LayerPixelRect* source,
+                                 const LayerPixelRect* requested);
         void prepare_layer_filter(std::size_t program_index);
         void execute_layer_filter(layer_target& source, const layer_filter_parameters& parameters);
 #endif
@@ -331,6 +343,11 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
             limits.gaussian5 = true;
             limits.gaussian17 = true;
             limits.max_effect_stages = kMaxLayerEffectStages;
+            limits.local_effect_layers = true;
+            if (local_layer_pool_)
+                limits.retained_local_pixels = static_cast<std::size_t>(layer_width_) *
+                    static_cast<std::size_t>(layer_height_) *
+                    (layer_target_count_ + (layer_filter_scratch_.framebuffer ? 1U : 0U));
 #endif
             return limits;
         }
@@ -341,6 +358,9 @@ namespace GCANVAS_GL_PROFILE_NAMESPACE
                                   int radius, double sigma) override;
         void begin_effect_layer(float opacity, const LayerEffectStage* stages,
                                 std::size_t count) override;
+        void begin_local_effect_layer(float opacity, const LayerEffectStage* stages,
+                                      std::size_t count, LayerPixelRect source,
+                                      LayerPixelRect requested_output) override;
 #endif
         void end_layer() override;
         void draw_frame() override;
