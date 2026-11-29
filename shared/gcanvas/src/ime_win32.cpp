@@ -4,6 +4,7 @@
 
 #include <imm.h>
 
+#include <algorithm>
 #include <exception>
 #include <stdexcept>
 #include <string>
@@ -86,6 +87,36 @@ namespace gcanvas::detail
             return text;
         }
 
+        template<class T>
+        std::vector<T> read_metadata(HIMC context, DWORD index, std::size_t max_count)
+        {
+            const LONG bytes = ImmGetCompositionStringW(context, index, nullptr, 0);
+            if (bytes == IMM_ERROR_NODATA || bytes == 0)
+                return {};
+            if (bytes < 0 || static_cast<std::size_t>(bytes) % sizeof(T) != 0 ||
+                static_cast<std::size_t>(bytes) / sizeof(T) > max_count)
+                throw std::runtime_error("invalid IMM metadata size");
+            std::vector<T> values(static_cast<std::size_t>(bytes) / sizeof(T));
+            if (ImmGetCompositionStringW(context, index, values.data(),
+                                         static_cast<DWORD>(bytes)) != bytes)
+                throw std::runtime_error("IMM metadata read failed");
+            return values;
+        }
+
+        composition_attribute decode_attribute(BYTE value)
+        {
+            switch (value)
+            {
+            case ATTR_INPUT: return composition_attribute::Input;
+            case ATTR_CONVERTED: return composition_attribute::Converted;
+            case ATTR_TARGET_CONVERTED: return composition_attribute::TargetConverted;
+            case ATTR_TARGET_NOTCONVERTED: return composition_attribute::TargetInput;
+            case ATTR_INPUT_ERROR: return composition_attribute::InputError;
+            case ATTR_FIXEDCONVERTED: return composition_attribute::FixedConverted;
+            default: throw std::invalid_argument("unknown IMM composition attribute");
+            }
+        }
+
         std::optional<std::size_t> read_caret(HIMC context, std::wstring_view preedit)
         {
             const LONG position = ImmGetCompositionStringW(context, GCS_CURSORPOS, nullptr, 0);
@@ -99,6 +130,71 @@ namespace gcanvas::detail
             // rejects a cursor splitting a surrogate pair.
             return to_utf8(preedit.substr(0, static_cast<std::size_t>(position))).size();
         }
+    }
+
+    std::vector<composition_clause> decode_imm_clauses(
+        std::wstring_view preedit, const std::vector<BYTE>& attributes,
+        const std::vector<DWORD>& boundaries)
+    {
+        if (!attributes.empty() && attributes.size() != preedit.size())
+            throw std::invalid_argument("IMM attributes do not match UTF-16 preedit");
+        if (!boundaries.empty() && (boundaries.front() != 0 ||
+            boundaries.back() != preedit.size() ||
+            boundaries.size() > maximum_composition_clauses + 1))
+            throw std::invalid_argument("invalid IMM clause boundaries");
+        if (preedit.empty())
+        {
+            if (boundaries.size() > 1)
+                throw std::invalid_argument("nonempty IMM clauses for empty preedit");
+            return {};
+        }
+        if (attributes.empty() && boundaries.empty())
+            return {};
+        if (!boundaries.empty() && boundaries.size() < 2)
+            throw std::invalid_argument("missing IMM clause end");
+
+        std::vector<composition_clause> result;
+        std::size_t byte_offset = 0;
+        const auto append = [&](std::size_t begin, std::size_t end) {
+            if (end <= begin || end > preedit.size())
+                throw std::invalid_argument("unordered IMM clause boundaries");
+            if (result.size() == maximum_composition_clauses)
+                throw std::length_error("IMM clause limit exceeded");
+            composition_attribute attribute = composition_attribute::Unknown;
+            if (!attributes.empty())
+            {
+                attribute = decode_attribute(attributes[begin]);
+                for (std::size_t i = begin + 1; i < end; ++i)
+                    if (attributes[i] != attributes[begin])
+                        throw std::invalid_argument("mixed IMM attributes within clause");
+            }
+            // Each disjoint slice is strictly converted, including surrogate
+            // pair boundaries. Total conversion work is linear in preedit size.
+            const auto size = to_utf8(preedit.substr(begin, end - begin)).size();
+            if (size > maximum_text_input_bytes - byte_offset)
+                throw std::length_error("IMM clause byte limit exceeded");
+            result.push_back({byte_offset, byte_offset + size, attribute});
+            byte_offset += size;
+        };
+        if (!boundaries.empty())
+        {
+            for (std::size_t i = 1; i < boundaries.size(); ++i)
+                append(boundaries[i - 1], boundaries[i]);
+        }
+        else
+        {
+            // Some IMEs provide attributes but not clause boundaries. The
+            // attribute runs are the supplied segmentation in that case.
+            std::size_t begin = 0;
+            while (begin < attributes.size())
+            {
+                std::size_t end = begin + 1;
+                while (end < attributes.size() && attributes[end] == attributes[begin]) ++end;
+                append(begin, end);
+                begin = end;
+            }
+        }
+        return result;
     }
 
     Win32Ime::Win32Ime(HWND window, WindowListenerState& listeners,
@@ -147,9 +243,10 @@ namespace gcanvas::detail
     }
 
     void Win32Ime::publish(text_input_kind kind, std::string_view text,
-                           std::optional<std::size_t> caret)
+                           std::optional<std::size_t> caret,
+                           std::vector<composition_clause> clauses)
     {
-        listeners_.publish(text_input_event{kind, active_, text, caret});
+        listeners_.publish(text_input_event{kind, active_, text, caret, std::move(clauses)});
     }
 
     void Win32Ime::begin()
@@ -180,8 +277,8 @@ namespace gcanvas::detail
         if (cancel_requested_)
             return;
         const bool has_result = (flags & GCS_RESULTSTR) != 0;
-        // A cursor-only notification still describes the current preedit.
-        const bool has_preedit = (flags & (GCS_COMPSTR | GCS_CURSORPOS)) != 0;
+        // Attribute-, clause- and cursor-only updates describe the same preedit.
+        const bool has_preedit = (flags & (GCS_COMPSTR | GCS_CURSORPOS | GCS_COMPATTR | GCS_COMPCLAUSE)) != 0;
         if (!has_result && !has_preedit)
         {
             // With no GCS flags the IME canceled its current preedit.
@@ -196,6 +293,7 @@ namespace gcanvas::detail
         std::string result;
         std::string preedit;
         std::optional<std::size_t> caret;
+        std::vector<composition_clause> clauses;
         if (has_result)
             result = to_utf8(read_composition(context.get(), GCS_RESULTSTR));
         if (has_preedit)
@@ -203,6 +301,10 @@ namespace gcanvas::detail
             const auto wide = read_composition(context.get(), GCS_COMPSTR);
             preedit = to_utf8(wide);
             caret = read_caret(context.get(), wide);
+            const auto attributes = read_metadata<BYTE>(context.get(), GCS_COMPATTR, wide.size());
+            const auto boundaries = read_metadata<DWORD>(context.get(), GCS_COMPCLAUSE,
+                                                        maximum_composition_clauses + 1);
+            clauses = decode_imm_clauses(wide, attributes, boundaries);
         }
         context.release();
 
@@ -211,7 +313,7 @@ namespace gcanvas::detail
         if (!result.empty())
             publish(text_input_kind::Commit, result);
         if (has_preedit)
-            publish(text_input_kind::CompositionUpdate, preedit, caret);
+            publish(text_input_kind::CompositionUpdate, preedit, caret, std::move(clauses));
     }
 
     void Win32Ime::ime_char(WPARAM value)

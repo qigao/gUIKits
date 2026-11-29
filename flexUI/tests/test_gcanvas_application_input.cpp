@@ -279,12 +279,25 @@ spec("gCanvas application router gates text and owner-thread state") {
     input->get_caret_rect(*editor, caret_x, caret_y, caret_w, caret_h);
     check(paints_caret(*editor, caret_x, caret_y, caret_w, caret_h));
     check_within(moved.caret_x, editor->absolute_x() + caret_x, 0.001);
-    check(router.text({Kind::CompositionUpdate, 1, "zhong", 0}).processed);
+    using Attr = gcanvas::composition_attribute;
+    const auto paints_target = [](flexUI::Element &element) {
+      flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+      element.widget->emit_render_commands(element, commands);
+      return std::any_of(commands.commands().begin(), commands.commands().end(),
+                         [](const flexUI::RenderCommand &command) {
+        const auto *draw = std::get_if<flexUI::DrawRectCommand>(&command);
+        return draw && draw->height == 3.0f && draw->width > 0.0f;
+      });
+    };
+    check(router.text({Kind::CompositionUpdate, 1, "zhong", 0,
+        {{0, 2, Attr::Input}, {2, 5, Attr::TargetConverted}}}).processed);
+    check(paints_target(*editor));
     check_within(router.composition_target().caret_x, target.caret_x, 0.001);
     check_equal(input->text(), std::string{});
     check(paints(*editor, "zhong"));
     check(router.text({Kind::Commit, 1, "中文🙂"}).processed);
     check_false(paints(*editor, "zhong"));
+    check_false(paints_target(*editor));
     check_equal(router.composition_target().composition_id, std::uint64_t{1});
     check(router.text({Kind::CompositionUpdate, 1, "next"}).processed);
     check(paints(*editor, "next"));
@@ -322,12 +335,15 @@ spec("gCanvas application router gates text and owner-thread state") {
     textarea->get_caret_rect(*document, caret_x, caret_y, caret_w, caret_h);
     check(paints_caret(*document, caret_x, caret_y, caret_w, caret_h));
     check_within(textarea_moved.caret_x, document->absolute_x() + caret_x, 0.001);
-    check(router.text({Kind::CompositionUpdate, 4, "wen", 0}).processed);
+    check(router.text({Kind::CompositionUpdate, 4, "wen", 0,
+        {{0, 1, Attr::Converted}, {1, 3, Attr::TargetInput}}}).processed);
+    check(paints_target(*document));
     check_within(router.composition_target().caret_x, textarea_origin.caret_x, 0.001);
     check(paints(*document, "wen"));
     check(router.text({Kind::Commit, 4, "文"}).processed);
     check_equal(textarea->text(), std::string("文"));
     check_false(paints(*document, "wen"));
+    check_false(paints_target(*document));
     check_equal(router.composition_target().composition_id, std::uint64_t{4});
     check(router.text({Kind::CompositionUpdate, 4, "fresh"}).processed);
     check(paints(*document, "fresh"));

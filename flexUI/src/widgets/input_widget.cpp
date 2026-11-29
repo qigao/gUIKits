@@ -798,7 +798,7 @@ bool InputWidget::handle_event(const Event& event, Element& elem) {
 
     case EventType::FocusOut:
       handled = text_input_common::handle_focus_out(
-          is_composing_, composition_text_, composition_caret_, cursor_blink_time_, cursor_visible_, elem);
+          is_composing_, composition_text_, composition_caret_, composition_clauses_, cursor_blink_time_, cursor_visible_, elem);
       break;
 
     case EventType::CompositionStart:
@@ -1060,8 +1060,10 @@ void InputWidget::render_composition(RenderCommandList& commands, const Element&
 
   draw_input_segmented_with_shadows(commands, composition_text_, x, y, style,
                                     metrics, text_color);
-  commands.draw_rect(x, underline_y, width, 1.0f, 0.0f, Paint::solid(text_color),
-                     Paint::none(), 0.0f);
+  text_input_common::draw_composition_underlines(commands, x, underline_y, width,
+      text_color, style->get_variable_color("--input-error", Color{0.8f, 0.15f, 0.15f, 1.0f}),
+      1.0f, composition_text_, composition_clauses_, effective_letter_spacing(style),
+      [&](const std::string& segment) { return measure_input_text_width(segment, style, metrics); });
   if (composition_caret_) render_cursor(commands, elem);
 }
 
@@ -1195,6 +1197,7 @@ bool InputWidget::handle_text_input(const Event& event, Element& elem) {
     // the native composition session. A subsequent update starts fresh.
     composition_text_.clear();
     composition_caret_.reset();
+    composition_clauses_.clear();
     textedit_->insert_text(event.text);
     text_input_common::finish_text_change(
         text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
@@ -1209,7 +1212,7 @@ bool InputWidget::handle_composition_start(const Event& event, Element& elem) {
   }
   (void)event;
   return text_input_common::handle_composition_start(
-      is_composing_, composition_text_, composition_caret_, elem);
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, elem);
 }
 
 bool InputWidget::handle_composition_update(const Event& event, Element& elem) {
@@ -1217,7 +1220,7 @@ bool InputWidget::handle_composition_update(const Event& event, Element& elem) {
     return false;
   }
   return text_input_common::handle_composition_update(
-      is_composing_, composition_text_, composition_caret_, event, elem);
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, event, elem);
 }
 
 bool InputWidget::handle_composition_end(const Event& event, Element& elem) {
@@ -1226,7 +1229,7 @@ bool InputWidget::handle_composition_end(const Event& event, Element& elem) {
   }
   (void)event;
   return text_input_common::handle_composition_end(
-      is_composing_, composition_text_, composition_caret_, elem);
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, elem);
 }
 
 bool InputWidget::handle_mouse_down(const Event& event, Element& elem) {

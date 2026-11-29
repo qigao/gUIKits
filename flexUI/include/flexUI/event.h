@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace flexUI {
 
@@ -20,6 +21,16 @@ class Element;
 // ============================================================================
 // 事件类型
 // ============================================================================
+
+enum class CompositionAttribute {
+  Unknown, Input, Converted, TargetConverted, TargetInput, InputError, FixedConverted
+};
+
+struct CompositionClause {
+  std::size_t begin;
+  std::size_t end;
+  CompositionAttribute attribute;
+};
 
 enum class EventType {
   // 鼠标事件
@@ -228,6 +239,7 @@ struct Event {
   std::string text;             // TextInput 事件的文本（UTF-8）
   std::string composition_text; // IME 构字文本
   std::optional<std::size_t> composition_caret; // UTF-8 byte offset, if known
+  std::vector<CompositionClause> composition_clauses;
 
   // 目标元素（事件路由后填充）
   Element *target = nullptr;
@@ -323,11 +335,13 @@ struct Event {
   }
 
   static Event composition_update(std::string text,
-                                  std::optional<std::size_t> caret = std::nullopt) {
+                                  std::optional<std::size_t> caret = std::nullopt,
+                                  std::vector<CompositionClause> clauses = {}) {
     Event e;
     e.type = EventType::CompositionUpdate;
     e.composition_text = std::move(text);
     e.composition_caret = caret;
+    e.composition_clauses = std::move(clauses);
     return e;
   }
 

@@ -82,6 +82,22 @@ namespace
 int main()
 {
     using Kind = gcanvas::text_input_kind;
+    using Attr = gcanvas::composition_attribute;
+    // Exercise the actual native decoder with BMP + supplementary Unicode.
+    const std::wstring preedit{static_cast<wchar_t>(0x4e2d),
+        static_cast<wchar_t>(0xd83d), static_cast<wchar_t>(0xde42)};
+    const auto clauses = gcanvas::detail::decode_imm_clauses(preedit,
+        {ATTR_CONVERTED, ATTR_TARGET_NOTCONVERTED, ATTR_TARGET_NOTCONVERTED}, {0, 1, 3});
+    if (clauses.size() != 2 || clauses[0].begin != 0 || clauses[0].end != 3 ||
+        clauses[0].attribute != Attr::Converted || clauses[1].begin != 3 ||
+        clauses[1].end != 7 || clauses[1].attribute != Attr::TargetInput)
+        return 10;
+    try {
+        gcanvas::detail::decode_imm_clauses(preedit, {}, {0, 2, 3});
+        return 11;
+    } catch (const std::runtime_error&) {
+        // A clause may not split a UTF-16 surrogate pair.
+    }
     NativeWindow window;
     NativeImmContext native_context(window.get());
     auto listeners = std::make_shared<gcanvas::detail::WindowListenerState>();

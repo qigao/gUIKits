@@ -150,7 +150,9 @@ spec("gCanvas input normalizer validates text and viewport metrics") {
     using Kind = gcanvas::text_input_kind;
     std::string text = "中文🙂";
     const auto committed = normalizer.text({Kind::Commit, 0, text});
-    const auto preedit = normalizer.text({Kind::CompositionUpdate, 7, text, 6});
+    using Attr = gcanvas::composition_attribute;
+    const auto preedit = normalizer.text({Kind::CompositionUpdate, 7, text, 6,
+        {{0, 6, Attr::Converted}, {6, 10, Attr::TargetInput}}});
     text.clear();
     check(static_cast<bool>(committed));
     check(committed.event->type == flexUI::EventType::TextInput);
@@ -160,6 +162,18 @@ spec("gCanvas input normalizer validates text and viewport metrics") {
     check_equal(preedit.event->composition_text, std::string("中文🙂"));
     check(preedit.event->composition_caret.has_value());
     check_equal(*preedit.event->composition_caret, std::size_t{6});
+    check_equal(preedit.event->composition_clauses.size(), std::size_t{2});
+    check_equal(preedit.event->composition_clauses[1].begin, std::size_t{6});
+    check(preedit.event->composition_clauses[1].attribute == flexUI::CompositionAttribute::TargetInput);
+    const auto split_clause = normalizer.text({Kind::CompositionUpdate, 7, "中文🙂", 0,
+        {{0, 7, Attr::Converted}, {7, 10, Attr::TargetInput}}});
+    check_false(static_cast<bool>(split_clause));
+    const auto gap = normalizer.text({Kind::CompositionUpdate, 7, "abc", 0,
+        {{0, 1, Attr::Converted}, {2, 3, Attr::Input}}});
+    check_false(static_cast<bool>(gap));
+    const auto incomplete = normalizer.text({Kind::CompositionUpdate, 7, "abc", 0,
+        {{0, 1, Attr::Input}}});
+    check_false(static_cast<bool>(incomplete));
     check_false(committed.event->composition_caret.has_value());
     const auto split = normalizer.text({Kind::CompositionUpdate, 7, "中文🙂", 7});
     check_false(static_cast<bool>(split));
