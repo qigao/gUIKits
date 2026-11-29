@@ -2875,6 +2875,9 @@ void main() {
         }
         if (_host.make_current != nullptr)
             _host.make_current(_host.user_data);
+        // Complete submitted work once, at context retirement, before releasing
+        // queued resource owners or deleting backend objects.
+        glFinish();
         clear_draw_queue();
         release_layer_target();
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
