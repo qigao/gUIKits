@@ -585,7 +585,7 @@ public:
     std::array<toad_script_value_view_t, 1> arguments{};
     std::array<toad_script_record_entry_view_t, 2> target_entries{};
     std::array<toad_script_record_entry_view_t, 2> current_target_entries{};
-    std::array<toad_script_record_entry_view_t, 17> event_entries{};
+    std::array<toad_script_record_entry_view_t, 19> event_entries{};
     std::array<toad_script_record_entry_view_t, 5> completion_entries{};
     std::size_t argument_count = 0;
     ScriptModuleError argument_error;
@@ -632,7 +632,7 @@ private:
       const ScriptCallContext &context, std::array<toad_script_value_view_t, 1> &arguments,
       std::size_t &argument_count, std::array<toad_script_record_entry_view_t, 2> &target_entries,
       std::array<toad_script_record_entry_view_t, 2> &current_target_entries,
-      std::array<toad_script_record_entry_view_t, 17> &event_entries,
+      std::array<toad_script_record_entry_view_t, 19> &event_entries,
       std::array<toad_script_record_entry_view_t, 5> &completion_entries,
       ScriptModuleError &error) {
     switch (context.callback) {
@@ -723,6 +723,8 @@ private:
         record_entry("delta_y", number_value(context.event->delta_y)),
         record_entry("button", integer_value(context.event->button)),
         record_entry("key", integer_value(context.event->key)),
+        record_entry("native_scancode", integer_value(context.event->native_scancode)),
+        record_entry("repeat", bool_value(context.event->repeat)),
         record_entry("modifiers", integer_value(context.event->modifiers)),
         record_entry("text", text_value(context.event->text)),
         record_entry("composition_text", text_value(context.event->composition_text)),

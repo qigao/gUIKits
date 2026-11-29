@@ -246,6 +246,8 @@ Enter and keypad Enter deliberately; holding a toggle key does not repeatedly
 toggle a control, and numeric zero is not an activation key. TextArea treats
 both Enter keys as a newline while retaining distinct event identities.
 Scan codes are platform-local, not portable hardware identities. Native
-key names are not committed text. Full native IME composition and the Toad
-record's repeat/scan-code fields remain separate work. Linux native
-clipboard protocol completion is tracked in #480.
+key names are not committed text. The existing Toad event record carries
+repeat and native_scancode directly from the C++ snapshot; its interpreter
+and JIT application regressions run in the existing XML runtime suite.
+Full native IME composition remains separate work. Linux native clipboard
+protocol completion is tracked in #480.

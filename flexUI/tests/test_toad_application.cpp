@@ -169,6 +169,68 @@ void run_application_lifecycle(flexUI::ToadExecutionMode mode) {
   check(application.shutdown());
 }
 
+void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
+  // Exercise the real routed application event, Toad record and UI mutation.
+  // The existing gCanvas input tests cover native -> FlexUI normalization.
+  flexUI::ToadControllerOptions options;
+  options.execution_mode = mode;
+  flexUI::DesktopApplicationBuilder builder(nullptr);
+  builder.xml_entry(R"xml(
+      <ui name="Keyboard" xmlns:on="urn:flexui:event">
+        <button id="key" text="Initial" on:key_down="on_key" on:key_up="on_key"/>
+      </ui>
+    )xml")
+      .script(R"toad(
+        state=0;
+        func on_key(event) {
+          if(event.key!=335){throw "keypad identity";};
+          if(event.native_scancode!=96){throw "native scan code";};
+          if(event.modifiers!=48){throw "lock modifiers";};
+          if(event.text!=""){throw "key synthesized text";};
+          if(state==0){
+            if(event.kind!="key_down"){throw "initial press kind";};
+            if(event.repeat){throw "initial press repeat";};
+            state=1;return null;
+          };
+          if(state==1){
+            if(event.kind!="key_down"){throw "repeat kind";};
+            if(!event.repeat){throw "repeat flag";};
+            state=2;return null;
+          };
+          if(state!=2){throw "unexpected key delivery";};
+          if(event.kind!="key_up"){throw "release kind";};
+          if(event.repeat){throw "release repeat";};
+          state=3;
+          return map {mutations:list(
+            map {type:"set_text",target:event.target,text:"Keyboard delivered"})};
+        };
+        export("on_key");
+      )toad", flexUI::make_toad_desktop_module_factory(options));
+  auto built = builder.build();
+  check(static_cast<bool>(built));
+  if (!built) return;
+  auto &application = *built.application;
+  auto &box = application.box();
+  auto *key = box.get_by_id("key");
+  box.set_viewport(320.0F, 200.0F);
+  box.update();
+  box.set_focus(key);
+  const int mods = static_cast<int>(flexUI::KeyMod::CapsLock) |
+                   static_cast<int>(flexUI::KeyMod::NumLock);
+  auto press = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, false, 96);
+  auto repeat = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, true, 96);
+  auto release = flexUI::Event::key_up(flexUI::KeyCode::KeypadEnter, mods, 96);
+  check(application.dispatch_event(press));
+  check_equal(key->text(), "Initial");
+  check(application.dispatch_event(repeat));
+  check_equal(key->text(), "Initial");
+  check(application.dispatch_event(release));
+  check_equal(key->text(), "Keyboard delivered");
+  check(application.controller()->state() == flexUI::ControllerState::Mounted);
+  check(application.request_close());
+  check(application.shutdown());
+}
+
 void run_unmount_failure(flexUI::ToadExecutionMode mode) {
   flexUI::ToadControllerOptions options;
   options.execution_mode = mode;
@@ -207,6 +269,14 @@ spec("FlexUI Toad desktop application composition") {
 
   it("applies typed effects and preserves application lifecycle with the JIT") {
     run_application_lifecycle(flexUI::ToadExecutionMode::Jit);
+  }
+
+  it("delivers press repeat and release records to the interpreter") {
+    run_keyboard_event_record(flexUI::ToadExecutionMode::Interpreter);
+  }
+
+  it("delivers press repeat and release records to the JIT") {
+    run_keyboard_event_record(flexUI::ToadExecutionMode::Jit);
   }
 
   it("reports a real interpreter unmount failure after completing shutdown") {
