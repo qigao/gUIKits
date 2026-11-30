@@ -72,6 +72,8 @@ adapter 必须在此之前将需要的字符串、mutation 与 command 数据复
 CapsLock/NumLock 保留在 modifier 位中。键盘事件的 `key_name` 为原生当前布局提供的 UTF-8 可打印键名，
 无名称时为空字符串，不等于 Shift 后字符或提交文本。`shifted_key_name` 为原生 Shift-only 布局转换，
 macOS 使用真实 NSEvent 同步作用域，X11 查询回调时当前 XKB 布局组；无可靠转换时为空字符串。
+`base_layout_key` 为标准 PC-101 物理键参考 Unicode 编码（字母为小写），
+不可映射、国际扩展键、小键盘及功能键为 0；与当前布局、Shift 映射、提交文本无关。
 按键不合成 TextInput；IME 构字、提交文本仍为独立事件。
 构字更新的 `composition_caret` 为构字 UTF-8 文本中的字节偏移；-1 表示原生输入没有提供位置。
 `composition_clauses` 是有序 record 列表，每项包含半开 UTF-8 字节范围 `begin` / `end`

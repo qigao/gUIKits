@@ -282,8 +282,24 @@ the native scan code with ShiftMask alone, and libxkbcommon converts the
 keysym to UTF-8. This is a live layout query, not a historical event-group
 snapshot. No XIM lookup, keyboard mutation, guessed uppercase mapping,
 or new event queue is used. Unmapped and nonprintable keys have an empty
-name. Windows and Wayland do not guess it. This does not implement
-base-layout identity or key/commit correlation. Linux native
+name. Windows and Wayland do not guess it. Win32 Shift translation
+remains blocked by #500: native SDK #80 proves the read-only ToUnicodeEx
+worker can still observe an existing dead key. Do not merge that provider
+or reset native keyboard state to manufacture a mapping.
+
+The PC-101 reference identity is separate from layout names and text.
+GLFW 3.4 defines physical key tokens using the standard US keyboard layout
+(https://www.glfw.org/docs/3.4/group__input.html). A single key_event
+base_layout_key() projection exposes its printable unshifted reference
+codepoint, as required by the Kitty keyboard protocol
+(https://sw.kovidgoyal.net/kitty/keyboard-protocol/). Letters are lowercase,
+punctuation/digits are unshifted, and zero denotes unknown, international,
+keypad or functional keys without a printable PC-101 reference. This
+projection neither queries native translation state nor assumes the
+current layout is US. FlexUI and Toad carry the numeric base_layout_key;
+synthetic events default to zero unless the caller supplies a reference.
+Kitty encoding policy belongs to the terminal, including when to emit
+alternate fields. Key/commit correlation remains open. Linux native
 IME and strict clipboard completion are tracked in vcpkg-cache #324/#325.
 
 ## Unified native text delivery

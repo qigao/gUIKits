@@ -193,6 +193,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
             if(state!=0 || saw_layout){throw "unexpected layout key";};
             if(event.key_name!="ф"){throw "native layout key name";};
             if(event.shifted_key_name!="Ф"){throw "native shifted layout name";};
+            if(event.base_layout_key!=97){throw "PC-101 reference identity";};
             if(event.text!=""){throw "layout name synthesized text";};
             saw_layout=true;return null;
           };
@@ -200,6 +201,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(event.key!=335){throw "keypad identity";};
           if(event.key_name!=""){throw "nonprintable key name";};
           if(event.shifted_key_name!=""){throw "nonprintable shifted key name";};
+          if(event.base_layout_key!=0){throw "keypad base identity";};
           if(event.native_scancode!=96){throw "native scan code";};
           if(event.modifiers!=48){throw "lock modifiers";};
           if(event.text!=""){throw "key synthesized text";};
@@ -278,7 +280,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   box.set_focus(key);
   const int mods = static_cast<int>(flexUI::KeyMod::CapsLock) |
                    static_cast<int>(flexUI::KeyMod::NumLock);
-  auto layout = flexUI::Event::key_down(flexUI::KeyCode::A, mods, false, 30, "ф", "Ф");
+  auto layout = flexUI::Event::key_down(flexUI::KeyCode::A, mods, false, 30, "ф", "Ф", 97);
   check(application.dispatch_event(layout));
   auto press = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, false, 96);
   auto repeat = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, true, 96);

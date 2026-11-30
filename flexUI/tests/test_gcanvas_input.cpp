@@ -129,6 +129,8 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check_equal(released.event->key_name, std::string("ф"));
     check_equal(pressed.event->shifted_key_name, std::string("Ф"));
     check_equal(released.event->shifted_key_name, std::string("Ф"));
+    check_equal(pressed.event->base_layout_key, std::uint32_t{97});
+    check_equal(released.event->base_layout_key, std::uint32_t{97});
     check(pressed.event->text.empty());
     check(released.event->text.empty());
 
@@ -139,6 +141,7 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check_equal(repeated.event->native_scancode, 30);
     check_equal(repeated.event->key_name, std::string("ф"));
     check_equal(repeated.event->shifted_key_name, std::string("Ф"));
+    check_equal(repeated.event->base_layout_key, std::uint32_t{97});
     check(repeated.event->text.empty());
     check_equal(repeated.event->mods,
                 static_cast<int>(flexUI::KeyMod::Alt) | static_cast<int>(flexUI::KeyMod::Super) |
@@ -152,6 +155,30 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check_false(unknown.event->repeat);
     check(unknown.event->key_name.empty());
     check(unknown.event->shifted_key_name.empty());
+    check_equal(unknown.event->base_layout_key, std::uint32_t{0});
+    const struct {
+      gcanvas::keyboard_key key;
+      std::uint32_t expected;
+    } reference_keys[] = {
+      {gcanvas::KEY_A, U'a'}, {gcanvas::KEY_Z, U'z'},
+      {gcanvas::KEY_0, U'0'}, {gcanvas::KEY_9, U'9'},
+      {gcanvas::KEY_SPACE, U' '}, {gcanvas::KEY_APOSTROPHE, U'\''},
+      {gcanvas::KEY_COMMA, U','}, {gcanvas::KEY_MINUS, U'-'},
+      {gcanvas::KEY_PERIOD, U'.'}, {gcanvas::KEY_SLASH, U'/'},
+      {gcanvas::KEY_SEMICOLON, U';'}, {gcanvas::KEY_EQUAL, U'='},
+      {gcanvas::KEY_LEFT_BRACKET, U'['}, {gcanvas::KEY_BACKSLASH, U'\\'},
+      {gcanvas::KEY_RIGHT_BRACKET, U']'}, {gcanvas::KEY_GRAVE_ACCENT, 96},
+      {gcanvas::KEY_WORLD_1, 0}, {gcanvas::KEY_WORLD_2, 0},
+      {gcanvas::KEY_KP_0, 0}, {gcanvas::KEY_KP_ENTER, 0},
+      {gcanvas::KEY_F1, 0}, {gcanvas::KEY_LEFT_SHIFT, 0}
+    };
+    for (const auto& entry : reference_keys) {
+      const auto result = normalizer.key({entry.key, 30, gcanvas::ACTION_PRESS, mods, {}});
+      check(static_cast<bool>(result));
+      check_equal(result.event->base_layout_key, entry.expected);
+      check(result.event->key_name.empty());
+      check(result.event->text.empty());
+    }
     const auto malformed_shifted = normalizer.key({gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "a", "\xc0\xaf"});
     check_false(static_cast<bool>(malformed_shifted));
     check(malformed_shifted.error.code == flexUI::GCanvasInputErrorCode::InvalidText);

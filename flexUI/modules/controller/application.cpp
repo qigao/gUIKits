@@ -148,6 +148,7 @@ private:
     snapshot.native_scancode = event.native_scancode;
     snapshot.key_name = event.key_name;
     snapshot.shifted_key_name = event.shifted_key_name;
+    snapshot.base_layout_key = event.base_layout_key;
     snapshot.repeat = event.repeat;
     snapshot.modifiers = event.mods;
     snapshot.text = event.text;

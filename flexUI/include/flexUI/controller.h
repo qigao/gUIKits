@@ -72,6 +72,7 @@ struct ScriptEventSnapshot {
   std::int32_t native_scancode = -1;
   std::string key_name;
   std::string shifted_key_name;
+  std::uint32_t base_layout_key = 0;
   bool repeat = false;
   std::int32_t modifiers = 0;
   std::string text;
