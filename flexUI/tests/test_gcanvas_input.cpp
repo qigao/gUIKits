@@ -108,11 +108,16 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     const auto mods = static_cast<gcanvas::keyboard_mod>(
         gcanvas::KEY_MOD_ALT | gcanvas::KEY_MOD_SUPER | gcanvas::KEY_MOD_CAPS_LOCK |
         gcanvas::KEY_MOD_NUM_LOCK);
-    gcanvas::key_event native{gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "ф", "Ф"};
+    gcanvas::key_event native{gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS, mods, "ф", "Ф", 41};
     const auto pressed = normalizer.key(native);
     native.action = gcanvas::ACTION_REPEAT;
+    native.key_input_id = 42;
     const auto repeated = normalizer.key(native);
     native.action = gcanvas::ACTION_RELEASE;
+    const auto invalid_release = normalizer.key(native);
+    check_false(static_cast<bool>(invalid_release));
+    check(invalid_release.error.code == flexUI::GCanvasInputErrorCode::InvalidTextPhase);
+    native.key_input_id = 0;
     const auto released = normalizer.key(native);
     native.key_name.clear();
     native.shifted_key_name.clear();
@@ -131,6 +136,9 @@ spec("gCanvas input normalizer maps buttons keys and modifiers") {
     check_equal(released.event->shifted_key_name, std::string("Ф"));
     check_equal(pressed.event->base_layout_key, std::uint32_t{97});
     check_equal(released.event->base_layout_key, std::uint32_t{97});
+    check_equal(pressed.event->key_input_id, std::uint64_t{41});
+    check_equal(released.event->key_input_id, std::uint64_t{0});
+    check_equal(repeated.event->key_input_id, std::uint64_t{42});
     check(pressed.event->text.empty());
     check(released.event->text.empty());
 
@@ -201,7 +209,13 @@ spec("gCanvas input normalizer validates text and viewport metrics") {
     flexUI::GCanvasInputNormalizer normalizer;
     using Kind = gcanvas::text_input_kind;
     std::string text = "中文🙂";
-    const auto committed = normalizer.text({Kind::Commit, 0, text});
+    const auto committed = normalizer.text({Kind::Commit, 0, text, std::nullopt, {}, 41});
+    const auto invalid_ime = normalizer.text({Kind::Commit, 7, text, std::nullopt, {}, 41});
+    const auto invalid_update = normalizer.text({Kind::CompositionUpdate, 7, text, 6, {}, 41});
+    check_false(static_cast<bool>(invalid_ime));
+    check_false(static_cast<bool>(invalid_update));
+    check(invalid_ime.error.code == flexUI::GCanvasInputErrorCode::InvalidTextPhase);
+    check(invalid_update.error.code == flexUI::GCanvasInputErrorCode::InvalidTextPhase);
     using Attr = gcanvas::composition_attribute;
     const auto preedit = normalizer.text({Kind::CompositionUpdate, 7, text, 6,
         {{0, 6, Attr::Converted}, {6, 10, Attr::TargetInput}}});
@@ -209,6 +223,7 @@ spec("gCanvas input normalizer validates text and viewport metrics") {
     check(static_cast<bool>(committed));
     check(committed.event->type == flexUI::EventType::TextInput);
     check_equal(committed.event->text, std::string("中文🙂"));
+    check_equal(committed.event->key_input_id, std::uint64_t{41});
     check(static_cast<bool>(preedit));
     check(preedit.event->type == flexUI::EventType::CompositionUpdate);
     check_equal(preedit.event->composition_text, std::string("中文🙂"));

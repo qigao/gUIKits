@@ -153,8 +153,24 @@ namespace gcanvas::detail
         std::uint64_t active = 0;
         std::uint64_t next = 1;
         bool cancelling = false;
-        // Borrowed only inside this view's original GLFW key selector.
-        NSEvent* key_event = nil;
+        // The exact native key and interpretation scopes are independent.
+        struct KeyScope
+        {
+            NSEvent* event;
+            std::uint64_t id;
+            bool saw_composition;
+        };
+        struct ScopeBinding
+        {
+            KeyScope*& slot;
+            KeyScope* previous;
+            ScopeBinding(KeyScope*& slot, KeyScope* scope) noexcept
+                : slot(slot), previous(std::exchange(slot, scope)) {}
+            ~ScopeBinding() { slot = previous; }
+        };
+        KeyScope* key_scope = nullptr;
+        KeyScope* interpreting_scope = nullptr;
+        std::uint64_t next_key_input = 1;
 
         Impl(GLFWwindow* window, WindowListenerState& ls, NativeCallbackErrorState& es)
             : view(nil), listeners(ls), errors(es)
@@ -201,9 +217,13 @@ namespace gcanvas::detail
 
         void publish(text_input_kind kind, std::uint64_t id, std::string_view text = {},
                      std::optional<std::size_t> caret = std::nullopt,
-                     std::vector<composition_clause> clauses = {})
+                     std::vector<composition_clause> clauses = {},
+                     std::uint64_t key_input_id = 0)
         {
-            listeners.publish(text_input_event{kind, id, text, caret, std::move(clauses)});
+            // Do not attribute application reentry during text publication.
+            ScopeBinding suspend(interpreting_scope, nullptr);
+            listeners.publish(text_input_event{kind, id, text, caret,
+                                               std::move(clauses), key_input_id});
         }
 
         std::uint64_t clear() noexcept
@@ -222,6 +242,7 @@ namespace gcanvas::detail
 
         void set_marked(id value, NSRange selected, NSRange replacement)
         {
+            if (key_scope) key_scope->saw_composition = true;
             NSAttributedString* inserted = attributed_text(value);
             if (selected.location == NSNotFound)
             {
@@ -267,18 +288,26 @@ namespace gcanvas::detail
             std::string text = utf8(inserted.string);
             if (!active)
             {
-                if (([NSApp currentEvent].modifierFlags & NSEventModifierFlagCommand) != 0)
+                NSEvent* event = interpreting_scope ? interpreting_scope->event : [NSApp currentEvent];
+                if ((event.modifierFlags & NSEventModifierFlagCommand) != 0)
                     return;
                 text = ordinary_text(text);
             }
+            else if (key_scope)
+                key_scope->saw_composition = true;
             const auto id = clear();
-            if (!text.empty()) publish(text_input_kind::Commit, id, text);
+            const auto associated_key = !id && interpreting_scope &&
+                !interpreting_scope->saw_composition && replacement.location == NSNotFound
+                ? interpreting_scope->id : 0;
+            if (!text.empty())
+                publish(text_input_kind::Commit, id, text, std::nullopt, {}, associated_key);
             if (id) publish(text_input_kind::CompositionEnd, id);
         }
 
         void unmark()
         {
             if (!active) return;
+            if (key_scope) key_scope->saw_composition = true;
             const auto text = utf8(marked.string);
             const auto id = clear();
             if (!text.empty()) publish(text_input_kind::Commit, id, text);
@@ -308,7 +337,7 @@ namespace gcanvas::detail
 
         std::string shifted_key_name(int scancode, bool released) const
         {
-            NSEvent* event = key_event;
+            NSEvent* event = key_scope ? key_scope->event : nil;
             if (!event || scancode != event.keyCode ||
                 event.type != (released ? NSEventTypeKeyUp : NSEventTypeKeyDown))
                 return {};
@@ -321,24 +350,47 @@ namespace gcanvas::detail
             return {};
         }
 
+        std::uint64_t begin_key_input(int scancode, bool released)
+        {
+            if (released || !key_scope || key_scope->event.type != NSEventTypeKeyDown ||
+                scancode != key_scope->event.keyCode)
+                return 0;
+            if (key_scope->id)
+                throw std::logic_error("Cocoa key scope already delivered a key");
+            if (!next_key_input)
+                throw std::overflow_error("Cocoa key input ID space exhausted");
+            return key_scope->id = next_key_input++;
+        }
+
         static void native_key(id self, SEL selector, NSEvent* event) noexcept
         {
             auto& owner = from(self);
             owner.callback([&] {
-                // Delegate to the existing GLFW view. Preserve scope across
-                // synchronous nesting; no new native event delivery.
-                NSEvent* previous = owner.key_event;
-                owner.key_event = event;
-                struct Restore
-                {
-                    Impl& owner;
-                    NSEvent* previous;
-                    ~Restore() { owner.key_event = previous; }
-                } restore{owner, previous};
+                KeyScope scope{event, 0, owner.active != 0};
+                ScopeBinding key(owner.key_scope, &scope);
+                ScopeBinding interpretation(owner.interpreting_scope, nullptr);
                 using KeyMethod = void (*)(id, SEL, NSEvent*);
                 auto method = reinterpret_cast<KeyMethod>(
                     class_getMethodImplementation(owner.original, selector));
                 method(self, selector, event);
+            });
+        }
+
+        static void native_interpret(id self, SEL selector, NSArray<NSEvent*>* events) noexcept
+        {
+            auto& owner = from(self);
+            owner.callback([&] {
+                auto* scope = owner.key_scope;
+                // GLFW keyDown: hands its exact NSEvent to the interpreter
+                // after the physical key callback. Never use a last-key guess.
+                const bool matched = scope && scope->id && events.count == 1 &&
+                    [events objectAtIndex:0] == scope->event &&
+                    scope->event.type == NSEventTypeKeyDown;
+                ScopeBinding binding(owner.interpreting_scope, matched ? scope : nullptr);
+                using InterpretMethod = void (*)(id, SEL, NSArray<NSEvent*>*);
+                auto method = reinterpret_cast<InterpretMethod>(
+                    class_getMethodImplementation(owner.original, selector));
+                method(self, selector, events);
             });
         }
 
@@ -435,6 +487,7 @@ namespace gcanvas::detail
                 {
                     add(@selector(keyDown:), reinterpret_cast<IMP>(native_key));
                     add(@selector(keyUp:), reinterpret_cast<IMP>(native_key));
+                    add(@selector(interpretKeyEvents:), reinterpret_cast<IMP>(native_interpret));
                     add(@selector(setMarkedText:selectedRange:replacementRange:), reinterpret_cast<IMP>(set_marked_text));
                     add(@selector(insertText:replacementRange:), reinterpret_cast<IMP>(insert_text));
                     add(@selector(unmarkText), reinterpret_cast<IMP>(unmark_text));
@@ -467,6 +520,10 @@ namespace gcanvas::detail
     std::string MacIme::shifted_key_name(int scancode, bool released) const
     {
         return impl_->shifted_key_name(scancode, released);
+    }
+    std::uint64_t MacIme::begin_key_input(int scancode, bool released)
+    {
+        return impl_->begin_key_input(scancode, released);
     }
     void MacIme::synchronize(std::uint64_t owner, double x, double y)
     {

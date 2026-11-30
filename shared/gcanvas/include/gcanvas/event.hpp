@@ -225,6 +225,8 @@ namespace gcanvas
         // Native Shift-only layout translation, empty when not provided.
         // This describes the key, not a committed character.
         std::string shifted_key_name{};
+        // Window-local native press/repeat scope ID; zero when unavailable.
+        std::uint64_t key_input_id = 0;
 
         // Reference character of this physical key on the standard US
         // PC-101 layout. GLFW 3.4 defines these tokens by physical position,
@@ -298,6 +300,8 @@ namespace gcanvas
         // Empty means no native segmentation metadata; otherwise a complete
         // ordered partition of the preedit, with Unknown for absent attributes.
         std::vector<composition_clause> composition_clauses{};
+        // Matching press/repeat ID for a standalone native commit only.
+        std::uint64_t key_input_id = 0;
     };
 
     /// Current application's ownership of one native composition and its

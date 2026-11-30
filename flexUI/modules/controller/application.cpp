@@ -149,6 +149,7 @@ private:
     snapshot.key_name = event.key_name;
     snapshot.shifted_key_name = event.shifted_key_name;
     snapshot.base_layout_key = event.base_layout_key;
+    snapshot.key_input_id = event.key_input_id;
     snapshot.repeat = event.repeat;
     snapshot.modifiers = event.mods;
     snapshot.text = event.text;

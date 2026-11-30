@@ -267,6 +267,9 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
     return input_error(GCanvasInputErrorCode::InvalidText, error.what());
   }
   if (native.action == gcanvas::ACTION_RELEASE) {
+    if (native.key_input_id)
+      return input_error(GCanvasInputErrorCode::InvalidTextPhase,
+                         "key release cannot carry a text association");
     return {Event::key_up(map_key(native.key), *modifiers, native.scancode,
                           native.key_name, native.shifted_key_name, native.base_layout_key()), {}};
   }
@@ -274,7 +277,7 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
     return {Event::key_down(map_key(native.key), *modifiers,
                             native.action == gcanvas::ACTION_REPEAT,
                             native.scancode, native.key_name, native.shifted_key_name,
-                            native.base_layout_key()), {}};
+                            native.base_layout_key(), native.key_input_id), {}};
   }
   return input_error(GCanvasInputErrorCode::UnsupportedAction,
                      "gCanvas key action must be press, repeat or release");
@@ -282,6 +285,10 @@ GCanvasInputResult GCanvasInputNormalizer::key(const gcanvas::key_event &native)
 
 GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event &native) const {
   using Kind = gcanvas::text_input_kind;
+  if (native.key_input_id && (native.kind != Kind::Commit || native.composition_id != 0)) {
+    return input_error(GCanvasInputErrorCode::InvalidTextPhase,
+                       "only standalone committed text may carry a key association");
+  }
   if ((native.composition_caret || !native.composition_clauses.empty()) &&
       native.kind != Kind::CompositionUpdate) {
     return input_error(GCanvasInputErrorCode::InvalidTextPhase,
@@ -364,7 +371,7 @@ GCanvasInputResult GCanvasInputNormalizer::text(const gcanvas::text_input_event 
   if (!clauses.empty() && end != owned.size()) {
     return input_error(GCanvasInputErrorCode::InvalidText, "incomplete composition clause partition");
   }
-  Event event = native.kind == Kind::Commit ? Event::text_input(std::move(owned))
+  Event event = native.kind == Kind::Commit ? Event::text_input(std::move(owned), native.key_input_id)
       : Event::composition_update(std::move(owned), native.composition_caret, std::move(clauses));
   return {std::move(event), {}};
 }

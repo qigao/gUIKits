@@ -180,7 +180,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
       <ui name="Keyboard" xmlns:on="urn:flexui:event">
         <div id="root">
           <button id="key" text="Initial" on:key_down="on_key" on:key_up="on_key"
-                  on:composition_update="on_comp"/>
+                  on:composition_update="on_comp" on:text_input="on_text"/>
           <input id="editor" on:composition_update="unexpected_consumed"/>
         </div>
       </ui>
@@ -188,16 +188,19 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
       .script(R"toad(
         state=0;
         saw_layout=false;
+        saw_commit=false;
         func on_key(event) {
           if(event.key==65){
             if(state!=0 || saw_layout){throw "unexpected layout key";};
             if(event.key_name!="ф"){throw "native layout key name";};
             if(event.shifted_key_name!="Ф"){throw "native shifted layout name";};
             if(event.base_layout_key!=97){throw "PC-101 reference identity";};
+            if(event.key_input_id!=123){throw "native key input ID";};
             if(event.text!=""){throw "layout name synthesized text";};
             saw_layout=true;return null;
           };
-          if(!saw_layout){throw "layout key not delivered";};
+          if(!saw_layout || !saw_commit){throw "layout key or associated commit not delivered";};
+          if(event.key_input_id!=0){throw "unassociated keypad ID";};
           if(event.key!=335){throw "keypad identity";};
           if(event.key_name!=""){throw "nonprintable key name";};
           if(event.shifted_key_name!=""){throw "nonprintable shifted key name";};
@@ -231,8 +234,17 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           return map {mutations:list(
             map {type:"set_text",target:event.target,text:"Keyboard delivered"})};
         };
+        func on_text(event) {
+          if(!saw_layout || saw_commit || state!=0){throw "unexpected associated commit";};
+          if(event.kind!="text_input"){throw "associated event kind";};
+          if(event.key_input_id!=123){throw "associated commit ID";};
+          if(event.text!="ф🙂"){throw "associated commit text";};
+          if(event.key_name!=""){throw "text has physical key name";};
+          saw_commit=true;return null;
+        };
         func on_comp(event) {
           if(event.kind!="composition_update"){throw "composition kind";};
+          if(event.key_input_id!=0){throw "composition has key association";};
           if(event.composition_text!="中文🙂a"){throw "preedit text";};
           var clauses=event.composition_clauses;
           if(!is_list(clauses)){throw "composition clause type";};
@@ -267,6 +279,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
         };
         export("on_key");
         export("on_comp");
+        export("on_text");
         export("unexpected_consumed");
       )toad", flexUI::make_toad_desktop_module_factory(options));
   auto built = builder.build();
@@ -280,8 +293,10 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   box.set_focus(key);
   const int mods = static_cast<int>(flexUI::KeyMod::CapsLock) |
                    static_cast<int>(flexUI::KeyMod::NumLock);
-  auto layout = flexUI::Event::key_down(flexUI::KeyCode::A, mods, false, 30, "ф", "Ф", 97);
+  auto layout = flexUI::Event::key_down(flexUI::KeyCode::A, mods, false, 30, "ф", "Ф", 97, 123);
   check(application.dispatch_event(layout));
+  auto associated = flexUI::Event::text_input("ф🙂", 123);
+  check(application.dispatch_event(associated));
   auto press = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, false, 96);
   auto repeat = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, true, 96);
   auto release = flexUI::Event::key_up(flexUI::KeyCode::KeypadEnter, mods, 96);

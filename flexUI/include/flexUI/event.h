@@ -238,6 +238,7 @@ struct Event {
   std::string key_name;         // Layout-dependent native key identity, not text input.
   std::string shifted_key_name; // Native Shift-only translation, when available.
   std::uint32_t base_layout_key = 0; // Standard PC-101 reference codepoint; zero if unavailable.
+  std::uint64_t key_input_id = 0; // Window-local native key/commit association.
   // KeyDown may be an initial press or an autorepeat. KeyUp never repeats.
   bool repeat = false;
   int mods = 0;                 // KeyMod 位标记
@@ -296,12 +297,14 @@ struct Event {
 
   static Event key_down(KeyCode key, int mods = 0, bool repeat = false,
                         int native_scancode = -1, std::string key_name = {},
-                        std::string shifted_key_name = {}, std::uint32_t base_layout_key = 0) {
+                        std::string shifted_key_name = {}, std::uint32_t base_layout_key = 0,
+                        std::uint64_t key_input_id = 0) {
     Event e;
     e.type = EventType::KeyDown;
     e.key = key;
     e.mods = mods;
     e.repeat = repeat;
+    e.key_input_id = key_input_id;
     e.native_scancode = native_scancode;
     e.key_name = std::move(key_name);
     e.shifted_key_name = std::move(shifted_key_name);
@@ -323,10 +326,11 @@ struct Event {
     return e;
   }
 
-  static Event text_input(std::string text) {
+  static Event text_input(std::string text, std::uint64_t key_input_id = 0) {
     Event e;
     e.type = EventType::TextInput;
     e.text = std::move(text);
+    e.key_input_id = key_input_id;
     return e;
   }
 

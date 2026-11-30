@@ -28,6 +28,7 @@ namespace
         std::string text;
         std::optional<std::size_t> caret;
         std::vector<gcanvas::composition_clause> clauses;
+        std::uint64_t key_input_id;
     };
     void require(bool condition, const char* message)
     {
@@ -61,7 +62,7 @@ namespace
         std::vector<Record> records;
         auto subscription = listeners->subscribe_text([&](gcanvas::text_input_event event) {
             records.push_back({event.kind, event.composition_id, std::string(event.text),
-                               event.composition_caret, std::move(event.composition_clauses)});
+                               event.composition_caret, std::move(event.composition_clauses), event.key_input_id});
         });
         const NSRange absent = NSMakeRange(NSNotFound, 0);
         {
@@ -157,6 +158,8 @@ namespace
             require(records.size() == 17 && records[15].kind == Kind::Commit && records[15].text == "新文🙂" &&
                     records[15].clauses.empty() && records[16].kind == Kind::CompositionEnd &&
                     records[16].clauses.empty(), "metadata leaked into commit or end");
+            for (const auto& record : records)
+                require(!record.key_input_id, "non-key or IME commit acquired a key association");
 
             // Invoke actual Cocoa key selectors on the existing GLFW view.
             // Use an independent native event translation as the oracle; the
@@ -166,12 +169,14 @@ namespace
                 gcanvas::detail::MacIme* ime;
                 std::vector<std::string> shifted;
                 std::vector<int> actions;
-            } probe{&ime, {}, {}};
+                std::vector<std::uint64_t> ids;
+            } probe{&ime, {}, {}, {}};
             glfwSetWindowUserPointer(first.get(), &probe);
             glfwSetKeyCallback(first.get(), [](GLFWwindow* window, int, int scan, int action, int) {
                 auto& p = *static_cast<KeyProbe*>(glfwGetWindowUserPointer(window));
                 p.shifted.push_back(p.ime->shifted_key_name(scan, action == GLFW_RELEASE));
                 p.actions.push_back(action);
+                p.ids.push_back(p.ime->begin_key_input(scan, action == GLFW_RELEASE));
             });
             const auto event_for = [&](NSEventType type) {
                 return [NSEvent keyEventWithType:type location:NSZeroPoint
@@ -200,6 +205,37 @@ namespace
             require(ime.shifted_key_name(0, false).empty() &&
                     ime.shifted_key_name(0, true).empty(),
                     "native key scope escaped its selector");
+            require(!ime.begin_key_input(0, false) && probe.ids.size() == 2 &&
+                    probe.ids[0] && !probe.ids[1], "release or retired scope acquired an ID");
+
+            const auto ordinary_for = [&](NSEventType type, BOOL repeat) {
+                return [NSEvent keyEventWithType:type location:NSZeroPoint
+                                  modifierFlags:0 timestamp:0 windowNumber:native.windowNumber
+                                        context:nil characters:@"a" charactersIgnoringModifiers:@"a"
+                                       isARepeat:repeat keyCode:0];
+            };
+            const auto before = records.size();
+            [view keyDown:ordinary_for(NSEventTypeKeyDown, NO)];
+            errors.rethrow_pending();
+            require(probe.ids.size() == 3 && probe.ids[2] > probe.ids[0] &&
+                    records.size() == before + 1 && records.back().kind == Kind::Commit &&
+                    records.back().id == 0 && records.back().text == "a" &&
+                    records.back().key_input_id == probe.ids[2],
+                    "native interpretation did not associate its actual commit");
+            [view keyDown:ordinary_for(NSEventTypeKeyDown, YES)];
+            errors.rethrow_pending();
+            require(probe.ids.size() == 4 && probe.ids[3] > probe.ids[2] &&
+                    probe.actions.back() == GLFW_REPEAT && records.size() == before + 2 &&
+                    records.back().key_input_id == probe.ids[3] && records.back().text == "a",
+                    "native repeat reused a key input ID");
+            [view keyUp:ordinary_for(NSEventTypeKeyUp, NO)];
+            errors.rethrow_pending();
+            require(probe.ids.size() == 5 && !probe.ids.back() &&
+                    records.size() == before + 2, "release changed text association");
+            [client insertText:@"outside" replacementRange:absent];
+            errors.rethrow_pending();
+            require(records.size() == before + 3 && records.back().text == "outside" &&
+                    !records.back().key_input_id, "standalone commit reused the previous key ID");
             glfwSetKeyCallback(first.get(), nullptr);
             glfwSetWindowUserPointer(first.get(), nullptr);
         }
