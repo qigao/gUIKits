@@ -135,8 +135,9 @@ namespace
         const UINT native_vk = MapVirtualKeyExW(0x1e, MAPVK_VSC_TO_VK_EX, international);
         const int native_shift = ToUnicodeEx(native_vk, 0x1e, shift_only, text, 16,
                                              1U << 2U, international);
-        if (ImmIsIME(international) || native_vk != 'A' ||
-            native_shift != 1 || text[0] != L'A')
+        // ImmIsIME may classify US International as IME even when this
+        // exact HKL has a valid printable map. Do not require a classification.
+        if (native_vk != 'A' || native_shift != 1 || text[0] != L'A')
         {
             std::fprintf(stderr, "native Shift control: HKL=%p IME=%d vk=%u count=%d first=U+%04X\n",
                 static_cast<void*>(international), static_cast<int>(ImmIsIME(international)),

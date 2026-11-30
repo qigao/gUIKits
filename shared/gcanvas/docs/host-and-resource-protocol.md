@@ -286,10 +286,12 @@ name. Windows builds a bounded Shift-only map for the current HKL
 on an isolated worker with its own non-input queue, using
 MapVirtualKeyExW and ToUnicodeEx's Windows 10 1607+ non-mutating flag.
 The GUI owner thread only reads the resulting snapshot; the worker
-never attaches to the GUI input queue. It binds the requested HKL
-only on its own thread (no KLF_SETFORPROCESS), verifies the active
-layout before translation, and is retired when the map is complete.
-Rebuild when HKL changes. Dead keys, IME HKLs and nonprintable/unmapped
+never attaches to the GUI input queue or activates a keyboard layout.
+The requested HKL is passed directly to MapVirtualKeyExW and ToUnicodeEx.
+Rebuild when HKL changes. ImmIsIME is not a printable-layout capability
+check: the US International HKL can be classified as IME and still
+return a valid Shift translation. Use the actual native result rather
+than rejecting the entire HKL. Dead keys and nonprintable/unmapped
 translations leave the field empty. A native Windows regression
 seeds an acute dead key in the GUI queue before the first query and
 checks that the original composition is still delivered, along with

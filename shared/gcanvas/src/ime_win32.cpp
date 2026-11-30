@@ -72,24 +72,14 @@ namespace gcanvas::detail
         // non-mutating ToUnicodeEx call can still observe an existing dead
         // key, so never query it on the native input queue. The worker has
         // its own queue, receives no keyboard messages and never attaches
-        // to the Window's input thread. Bind the target HKL only on the
-        // worker: never use KLF_SETFORPROCESS or switch the GUI locale.
+        // to the Window's input thread. Pass the HKL directly to the
+        // native mapping functions; do not activate another layout.
         using ShiftedKeyMap = std::array<std::string, 512>;
 
         ShiftedKeyMap build_shifted_key_map(HKL layout)
         {
             MSG message{};
             PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
-            // An explicit HKL parameter alone did not qualify translation
-            // on the previously unbound worker. Establish the actual thread
-            // layout before asking user32 for the mapping.
-            if (GetKeyboardLayout(0) != layout &&
-                !ActivateKeyboardLayout(layout, 0))
-                throw std::runtime_error("worker keyboard layout activation failed: " +
-                                         std::to_string(GetLastError()));
-            if (GetKeyboardLayout(0) != layout)
-                throw std::runtime_error("worker keyboard layout does not match requested HKL");
-
             ShiftedKeyMap names{};
             BYTE state[256]{};
             state[VK_SHIFT] = 0x80;
@@ -199,9 +189,9 @@ namespace gcanvas::detail
         if (!layout || scancode <= 0 || scancode >= 512)
             return {};
         // One current snapshot per owner thread, refreshed when the actual
-        // input locale changes. IME layouts need not expose a printable map.
-        if (ImmIsIME(layout))
-            return {};
+        // input locale changes. ImmIsIME is not a printable-map capability:
+        // Windows also reports it for working layouts such as US International.
+        // Use the actual native translation result for each key.
         struct Snapshot
         {
             HKL layout = nullptr;
