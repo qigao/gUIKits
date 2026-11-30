@@ -180,7 +180,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
       <ui name="Keyboard" xmlns:on="urn:flexui:event">
         <div id="root">
           <button id="key" text="Initial" on:key_down="on_key" on:key_up="on_key"
-                  on:composition_update="on_comp" on:text_input="on_text"/>
+                  on:composition_update="on_comp" on:text_input="on_text" on:key_input_complete="on_complete"/>
           <input id="editor" on:composition_update="unexpected_consumed"/>
         </div>
       </ui>
@@ -189,6 +189,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
         state=0;
         saw_layout=false;
         saw_commit=false;
+        saw_complete=false;
         func on_key(event) {
           if(event.key==65){
             if(state!=0 || saw_layout){throw "unexpected layout key";};
@@ -199,7 +200,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
             if(event.text!=""){throw "layout name synthesized text";};
             saw_layout=true;return null;
           };
-          if(!saw_layout || !saw_commit){throw "layout key or associated commit not delivered";};
+          if(!saw_layout || !saw_commit || !saw_complete){throw "layout key transaction incomplete";};
           if(event.key_input_id!=0){throw "unassociated keypad ID";};
           if(event.key!=335){throw "keypad identity";};
           if(event.key_name!=""){throw "nonprintable key name";};
@@ -242,6 +243,12 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(event.key_name!=""){throw "text has physical key name";};
           saw_commit=true;return null;
         };
+        func on_complete(event) {
+          if(!saw_commit || saw_complete || state!=0){throw "invalid key transaction order";};
+          if(event.kind!="key_input_complete" || event.key_input_id!=123){throw "completion identity";};
+          if(event.text!="" || event.composition_observed){throw "completion invented text or composition";};
+          saw_complete=true;return null;
+        };
         func on_comp(event) {
           if(event.kind!="composition_update"){throw "composition kind";};
           if(event.key_input_id!=0){throw "composition has key association";};
@@ -280,6 +287,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
         export("on_key");
         export("on_comp");
         export("on_text");
+        export("on_complete");
         export("unexpected_consumed");
       )toad", flexUI::make_toad_desktop_module_factory(options));
   auto built = builder.build();
@@ -297,6 +305,8 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
   check(application.dispatch_event(layout));
   auto associated = flexUI::Event::text_input("ф🙂", 123);
   check(application.dispatch_event(associated));
+  auto complete = flexUI::Event::key_input_complete(123, false);
+  check(application.dispatch_event(complete));
   auto press = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, false, 96);
   auto repeat = flexUI::Event::key_down(flexUI::KeyCode::KeypadEnter, mods, true, 96);
   auto release = flexUI::Event::key_up(flexUI::KeyCode::KeypadEnter, mods, 96);

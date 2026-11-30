@@ -310,10 +310,23 @@ range, carry the matching ID. Release, unscoped text and IME-session commits
 do not inherit it. No synthesized text or reordered key delivery. Nested
 scopes restore their previous owner, and text publication suspends native
 interpretation ownership. FlexUI and Toad retain the numeric ID; other
-providers leave it zero. This is native correlation evidence, not a widget
-focus authorization token or a finalized key+text packet. A terminal still
-needs a completed native-input transaction boundary before emitting Kitty
-associated-text packets; no timestamp/last-key heuristic.
+providers leave it zero. The same native
+keyDown: scope now emits one key_input_complete_event after the original
+GLFW selector returns successfully, even if there were no text commits.
+All associated commits precede completion; composition_observed reports
+marked-text activity, not a claim that the IME consumed the key. A native
+callback failure aborts completion and propagates through the owner pump;
+consumers discard pending transactions on that error. Completion is not
+another physical key event. The existing Window listener registry owns it.
+The FlexUI router keeps a bounded stack of synchronous key scopes with
+monotonic IDs, captures application generation and focus revision before
+dispatch, and checks the same owner for associated text and completion.
+Focus loss retires active scopes; changed focus/generation never receives
+their text or completion. Out-of-order, repeated or unknown IDs are errors.
+The same routed Event and Toad binding on:key_input_complete expose this
+boundary; widget/terminal consumers can assemble one packet and discard
+retired pending transactions on focus loss. Kitty encoding remains in
+the terminal. No timestamp/last-key heuristic.
 Linux native IME and strict clipboard completion are tracked in
 vcpkg-cache #324/#325.
 

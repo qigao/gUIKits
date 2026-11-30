@@ -225,6 +225,58 @@ spec("gCanvas application router gates text and owner-thread state") {
     check_equal(input->text(), std::string("x"));
   }
 
+  it("completes nested native key scopes and retires their original focus owner") {
+    auto built = build_input_application();
+    check(static_cast<bool>(built));
+    if (!built) return;
+    prepare_layout(*built.application);
+    auto &box = built.application->box();
+    auto *editor = box.get_by_id("editor");
+    auto *input = static_cast<flexUI::InputWidget *>(editor->widget);
+    box.set_focus(editor);
+    flexUI::GCanvasApplicationInputRouter router(*built.application);
+    using Kind = gcanvas::text_input_kind;
+    const auto press = [&](std::uint64_t id) {
+      return router.key({gcanvas::KEY_A, 30, gcanvas::ACTION_PRESS,
+                         static_cast<gcanvas::keyboard_mod>(0), "a", "A", id});
+    };
+    const auto commit = [&](std::uint64_t id, std::string_view text) {
+      return router.text({Kind::Commit, 0, text, std::nullopt, {}, id});
+    };
+    check(press(1).processed);
+    check(press(2).processed);
+    check_false(static_cast<bool>(router.key_input_complete({1, false})));
+    check(commit(2, "a").processed);
+    check(router.key_input_complete({2, false}).processed);
+    check(router.key_input_complete({1, false}).processed); // no text
+    check_equal(input->text(), std::string("a"));
+    check_false(static_cast<bool>(commit(2, "stale")));
+    check_false(static_cast<bool>(router.key_input_complete({2, false})));
+    check_false(static_cast<bool>(press(2)));
+
+    check(press(3).processed);
+    box.set_focus(box.get_by_id("button"));
+    box.set_focus(editor);
+    const auto retired_text = commit(3, "wrong owner");
+    check(static_cast<bool>(retired_text));
+    check_false(retired_text.processed);
+    const auto retired_end = router.key_input_complete({3, false});
+    check(static_cast<bool>(retired_end));
+    check_false(retired_end.processed);
+    check_equal(input->text(), std::string("a"));
+
+    check(press(4).processed);
+    check(router.focus({false}));
+    box.set_focus(editor);
+    check_false(commit(4, "wrong focus").processed);
+    check_false(router.key_input_complete({4, true}).processed);
+    check_equal(input->text(), std::string("a"));
+    check(press(5).processed);
+    check(commit(5, "b").processed);
+    check(router.key_input_complete({5, false}).processed);
+    check_equal(input->text(), std::string("ab"));
+  }
+
   it("commits composed text once and discards late events after focus changes") {
     flexUI::DesktopApplicationBuilder builder(nullptr);
     builder.xml_entry(R"xml(<ui name="Composition"><div id="root">

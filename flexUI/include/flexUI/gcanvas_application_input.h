@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace flexUI {
 
@@ -55,6 +56,7 @@ public:
 
   /// @return Application dispatch status, or a thread/normalization error.
   GCanvasApplicationInputResult key(const gcanvas::key_event &native);
+  GCanvasApplicationInputResult key_input_complete(const gcanvas::key_input_complete_event &native);
 
   /// @return Success with `processed == false` when focused text input is absent.
   GCanvasApplicationInputResult text(const gcanvas::text_input_event &native);
@@ -86,6 +88,17 @@ private:
     std::uint64_t focus_revision;
   };
   std::optional<CompositionOwner> composition_;
+  // Native synchronous scopes may nest. Their ownership is fixed at key
+  // dispatch, before application callbacks can change focus.
+  struct KeyInputOwner {
+    std::uint64_t id;
+    std::uint64_t application_generation;
+    std::uint64_t focus_revision;
+    bool retired;
+  };
+  std::vector<KeyInputOwner> key_inputs_;
+  std::uint64_t last_key_input_id_ = 0;
+  bool key_input_is_current(const KeyInputOwner &owner) const noexcept;
 };
 
 } // namespace flexUI

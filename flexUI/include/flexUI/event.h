@@ -47,6 +47,7 @@ enum class EventType {
   KeyDown,
   KeyUp,
   TextInput,
+  KeyInputComplete,
 
   // 焦点事件
   FocusIn,
@@ -239,6 +240,7 @@ struct Event {
   std::string shifted_key_name; // Native Shift-only translation, when available.
   std::uint32_t base_layout_key = 0; // Standard PC-101 reference codepoint; zero if unavailable.
   std::uint64_t key_input_id = 0; // Window-local native key/commit association.
+  bool composition_observed = false; // Meaningful only for KeyInputComplete.
   // KeyDown may be an initial press or an autorepeat. KeyUp never repeats.
   bool repeat = false;
   int mods = 0;                 // KeyMod 位标记
@@ -331,6 +333,14 @@ struct Event {
     e.type = EventType::TextInput;
     e.text = std::move(text);
     e.key_input_id = key_input_id;
+    return e;
+  }
+
+  static Event key_input_complete(std::uint64_t id, bool composition_observed) {
+    Event e;
+    e.type = EventType::KeyInputComplete;
+    e.key_input_id = id;
+    e.composition_observed = composition_observed;
     return e;
   }
 

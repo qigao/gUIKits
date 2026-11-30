@@ -77,7 +77,10 @@ macOS 使用真实 NSEvent 同步作用域，X11 查询回调时当前 XKB 布�
 按键不合成 TextInput；IME 构字、提交文本仍为独立事件。
 `key_input_id` 为 Window 内原生按下/重复与实际普通提交文本的关联 ID。
 目前仅 Cocoa 的同一原生解释作用域可提供，释放、IME 会话和未关联事件为 0；
-该 ID 不是焦点授权或完整的 Kitty 事务结束通知。
+原生 keyDown: 成功返回后通过 `key_input_complete` 通知事务结束，即使未提交文本也通知。
+`composition_observed` 仅表示该作用域观察到构字活动，不推断按键是否被 IME 消费。
+FlexUI 路由以原始 generation 和 focus revision 验证所有关联事件；焦点丢失则退役，
+不向新控件派发旧事务的文本或结束通知。终端组包及 Kitty 编码仍归 ClearTTY。
 构字更新的 `composition_caret` 为构字 UTF-8 文本中的字节偏移；-1 表示原生输入没有提供位置。
 `composition_clauses` 是有序 record 列表，每项包含半开 UTF-8 字节范围 `begin` / `end`
 和 `attribute`（`unknown`、`input`、`converted`、`target_converted`、`target_input`、

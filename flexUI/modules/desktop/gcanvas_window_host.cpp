@@ -17,7 +17,7 @@ namespace flexUI {
 namespace {
 
 constexpr double kMillisecondsPerSecond = 1000.0;
-constexpr std::size_t kNativeListenerCount = 8;
+constexpr std::size_t kNativeListenerCount = 9;
 
 void wake_gcanvas_event_loop(void *) noexcept {
   gcanvas::Window::trigger_events();
@@ -247,6 +247,10 @@ struct GCanvasWindowHost::Impl {
     subscriptions.emplace_back(window->subscribe_key_listener(
         [this](gcanvas::key_event event) {
           native_callback([&] { receive_input(input->key(event)); });
+        }));
+    subscriptions.emplace_back(window->subscribe_key_input_complete_listener(
+        [this](gcanvas::key_input_complete_event event) {
+          native_callback([&] { receive_input(input->key_input_complete(event)); });
         }));
     subscriptions.emplace_back(window->subscribe_text_listener(
         [this](gcanvas::text_input_event event) {

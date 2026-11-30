@@ -68,7 +68,49 @@ GCanvasApplicationInputResult GCanvasApplicationInputRouter::key(const gcanvas::
   if (!is_owner_thread()) {
     return wrong_thread_result();
   }
-  return dispatch(normalizer_.key(native));
+  auto normalized = normalizer_.key(native);
+  if (!normalized) {
+    return normalization_error(std::move(normalized.error));
+  }
+  if (native.key_input_id) {
+    if (native.key_input_id <= last_key_input_id_) {
+      return normalization_error({GCanvasInputErrorCode::InvalidTextPhase,
+                                  "native key input ID is not increasing"});
+    }
+    constexpr std::size_t maximum_key_input_depth = 64;
+    if (key_inputs_.size() == maximum_key_input_depth) {
+      return normalization_error({GCanvasInputErrorCode::TextCapacityExceeded,
+                                  "native key input nesting limit exceeded"});
+    }
+    key_inputs_.push_back({native.key_input_id, application_.generation(),
+                           application_.box().focus_revision(), false});
+    last_key_input_id_ = native.key_input_id;
+  }
+  return dispatch(std::move(normalized));
+}
+
+bool GCanvasApplicationInputRouter::key_input_is_current(const KeyInputOwner &owner) const noexcept {
+  return !owner.retired && owner.application_generation == application_.generation() &&
+         owner.focus_revision == application_.box().focus_revision();
+}
+
+GCanvasApplicationInputResult GCanvasApplicationInputRouter::key_input_complete(
+    const gcanvas::key_input_complete_event &native) {
+  if (!is_owner_thread()) {
+    return wrong_thread_result();
+  }
+  if (!native.key_input_id || key_inputs_.empty() ||
+      key_inputs_.back().id != native.key_input_id) {
+    return normalization_error({GCanvasInputErrorCode::InvalidTextPhase,
+                                "native key completion does not match active scope"});
+  }
+  const auto owner = key_inputs_.back();
+  key_inputs_.pop_back();
+  if (!key_input_is_current(owner) || !application_.box().focused_element()) {
+    return {}; // The original focus incarnation is gone; never notify its successor.
+  }
+  return dispatch({Event::key_input_complete(native.key_input_id,
+                                             native.composition_observed), {}});
 }
 
 GCanvasApplicationInputResult
@@ -83,6 +125,15 @@ GCanvasApplicationInputRouter::text(const gcanvas::text_input_event &native) {
   }
 
   auto &box = application_.box();
+  if (native.key_input_id) {
+    if (key_inputs_.empty() || key_inputs_.back().id != native.key_input_id) {
+      return normalization_error({GCanvasInputErrorCode::InvalidTextPhase,
+                                  "associated text does not match active key scope"});
+    }
+    if (!key_input_is_current(key_inputs_.back())) {
+      return {}; // A native commit cannot be moved to a different focus owner.
+    }
+  }
   const auto generation = application_.generation();
   const auto revision = box.focus_revision();
   // A preedit belongs to the original focus incarnation, not merely the
@@ -170,6 +221,7 @@ GCanvasApplicationInputRouter::focus(const gcanvas::focus_event &native) {
     return {false, {}};
   }
   composition_.reset();
+  for (auto &owner : key_inputs_) owner.retired = true;
   return {host::clear_focus_and_capture(&application_.box()), {}};
 }
 

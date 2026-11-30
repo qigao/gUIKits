@@ -74,6 +74,7 @@ struct ScriptEventSnapshot {
   std::string shifted_key_name;
   std::uint32_t base_layout_key = 0;
   std::uint64_t key_input_id = 0;
+  bool composition_observed = false;
   bool repeat = false;
   std::int32_t modifiers = 0;
   std::string text;
