@@ -12,7 +12,10 @@ CMake helper versions and Windows triplets. Both projects must select
 the pinned upstream registry commit `5ee006c0f6b08462a0b1fe6005939b4ec57100a5`
 with libpng 1.6.59#0, zlib 1.3.2#2 and FreeType 2.13.3#0. Do not downgrade
 libpng to the older 1.6.58 producer. APNG and tools features are not selected.
-Retain the original GLFW 3.4#1 pin. Exact installed ABI comparison and
+The manifest embeds the official upstream Git registry with both `reference`
+and `baseline` pinned to that commit. This separates port version resolution
+from the vcpkg-cache v0.1.9 scripts checkout, whose builtin version database
+lacks libpng 1.6.59. Retain the original GLFW 3.4#1 pin. Exact installed ABI comparison and
 real downstream linkage remain required before consumer migration.
 
 The native matrix is Windows x64 (LLVM-MinGW 20261020), Linux x64/ARM64 (host Clang),
