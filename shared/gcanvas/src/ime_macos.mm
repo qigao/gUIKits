@@ -373,6 +373,16 @@ namespace gcanvas::detail
                 auto method = reinterpret_cast<KeyMethod>(
                     class_getMethodImplementation(owner.original, selector));
                 method(self, selector, event);
+                // GLFW has returned from the complete native interpretation,
+                // including every insertText: callback. No successful end on
+                // a failed callback; the owner pump propagates the failure.
+                if (scope.id && !owner.errors.pending())
+                {
+                    ScopeBinding retire_key(owner.key_scope, nullptr);
+                    ScopeBinding retire_interpretation(owner.interpreting_scope, nullptr);
+                    owner.listeners.publish(key_input_complete_event{
+                        scope.id, scope.saw_composition});
+                }
             });
         }
 

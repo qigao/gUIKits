@@ -77,6 +77,8 @@ int main()
     listeners->add_mouse_move([&](gcanvas::mouse_move_event) { ++reset_calls; });
     listeners->add_mouse_button([&](gcanvas::mouse_button_event) { ++reset_calls; });
     listeners->add_key([&](gcanvas::key_event) { ++reset_calls; });
+    auto completion = listeners->subscribe_key_input_complete([&](gcanvas::key_input_complete_event) { ++reset_calls; });
+    listeners->add_key_input_complete([&](gcanvas::key_input_complete_event) { ++reset_calls; });
     listeners->add_text([&](gcanvas::text_input_event) { ++reset_calls; });
     listeners->add_scroll([&](gcanvas::scroll_event) { ++reset_calls; });
     listeners->add_focus([&](gcanvas::focus_event) { ++reset_calls; });
@@ -86,11 +88,12 @@ int main()
     listeners->publish(gcanvas::mouse_move_event{1.0, 1.0});
     listeners->publish(gcanvas::mouse_button_event{});
     listeners->publish(gcanvas::key_event{});
+    listeners->publish(gcanvas::key_input_complete_event{1, false});
     listeners->publish(gcanvas::text_input_event{});
     listeners->publish(gcanvas::scroll_event{});
     listeners->publish(gcanvas::focus_event{false});
     listeners->publish(gcanvas::close_event{});
-    if (reset_calls != 0 || earlier.active() || adding.active() || added_during_delivery.active())
+    if (reset_calls != 0 || completion.active() || earlier.active() || adding.active() || added_during_delivery.active())
         return 9;
 
     int reset_during_delivery_calls = 0;

@@ -60,6 +60,12 @@ namespace
         auto listeners = std::make_shared<gcanvas::detail::WindowListenerState>();
         gcanvas::detail::NativeCallbackErrorState errors;
         std::vector<Record> records;
+        struct Completion { gcanvas::key_input_complete_event event; std::size_t text_count; };
+        std::vector<Completion> completions;
+        auto completion_subscription = listeners->subscribe_key_input_complete(
+            [&](gcanvas::key_input_complete_event event) {
+                completions.push_back({event, records.size()});
+            });
         auto subscription = listeners->subscribe_text([&](gcanvas::text_input_event event) {
             records.push_back({event.kind, event.composition_id, std::string(event.text),
                                event.composition_caret, std::move(event.composition_clauses), event.key_input_id});
@@ -205,6 +211,9 @@ namespace
             require(ime.shifted_key_name(0, false).empty() &&
                     ime.shifted_key_name(0, true).empty(),
                     "native key scope escaped its selector");
+            require(completions.size() == 1 && completions[0].event.key_input_id == probe.ids[0] &&
+                    !completions[0].event.composition_observed,
+                    "command key without text did not complete exactly once");
             require(!ime.begin_key_input(0, false) && probe.ids.size() == 2 &&
                     probe.ids[0] && !probe.ids[1], "release or retired scope acquired an ID");
 
@@ -222,12 +231,18 @@ namespace
                     records.back().id == 0 && records.back().text == "a" &&
                     records.back().key_input_id == probe.ids[2],
                     "native interpretation did not associate its actual commit");
+            require(completions.size() == 2 && completions.back().event.key_input_id == probe.ids[2] &&
+                    completions.back().text_count == before + 1,
+                    "press completed before its commit or did not complete");
             [view keyDown:ordinary_for(NSEventTypeKeyDown, YES)];
             errors.rethrow_pending();
             require(probe.ids.size() == 4 && probe.ids[3] > probe.ids[2] &&
                     probe.actions.back() == GLFW_REPEAT && records.size() == before + 2 &&
                     records.back().key_input_id == probe.ids[3] && records.back().text == "a",
                     "native repeat reused a key input ID");
+            require(completions.size() == 3 && completions.back().event.key_input_id == probe.ids[3] &&
+                    completions.back().text_count == before + 2,
+                    "repeat completed before its commit or did not complete");
             [view keyUp:ordinary_for(NSEventTypeKeyUp, NO)];
             errors.rethrow_pending();
             require(probe.ids.size() == 5 && !probe.ids.back() &&
@@ -236,6 +251,7 @@ namespace
             errors.rethrow_pending();
             require(records.size() == before + 3 && records.back().text == "outside" &&
                     !records.back().key_input_id, "standalone commit reused the previous key ID");
+            require(completions.size() == 3, "release or standalone text completed a key scope");
             glfwSetKeyCallback(first.get(), nullptr);
             glfwSetWindowUserPointer(first.get(), nullptr);
         }
