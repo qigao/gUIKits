@@ -3,6 +3,7 @@
 #include "window_listener_state.hpp"
 #include <imm.h>
 
+#include <cstdio>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -72,12 +73,10 @@ namespace
 
     void verify_shifted_key_layout()
     {
-        // Use a real Windows layout with dead keys. Do not activate it for
-        // the application or synthesize input into the desktop.
+        // Exercise the real layout of this test's owner thread. ToUnicodeEx
+        // accepts a supplied HKL, but the pending composition must also be
+        // qualified on the active input locale. Never inject desktop input.
         const HKL original = GetKeyboardLayout(0);
-        const HKL international = LoadKeyboardLayoutW(L"00020409", KLF_NOTELLSHELL);
-        if (!international)
-            throw std::runtime_error("US International native keyboard layout unavailable");
         struct RestoreLayout
         {
             HKL original;
@@ -87,30 +86,76 @@ namespace
                     ActivateKeyboardLayout(original, 0);
             }
         } restore{original};
+        const auto activate = [](const wchar_t* id) {
+            const HKL layout = LoadKeyboardLayoutW(id, KLF_ACTIVATE | KLF_NOTELLSHELL);
+            if (!layout)
+                throw std::runtime_error("native test keyboard layout unavailable");
+            if (GetKeyboardLayout(0) != layout &&
+                !ActivateKeyboardLayout(layout, 0))
+                throw std::runtime_error("native test keyboard layout activation failed");
+            if (GetKeyboardLayout(0) != layout)
+                throw std::runtime_error("native test keyboard layout not active");
+            return layout;
+        };
+        const HKL international = activate(L"00020409");
 
         BYTE unmodified[256]{};
         wchar_t text[16]{};
-        // Seed a real acute dead key in this test's GUI input queue BEFORE
-        // generating the layout snapshot. The worker must neither see nor
-        // consume it.
-        if (ToUnicodeEx(VK_OEM_7, 0x28, unmodified, text, 16, 0, international) >= 0)
-            throw std::runtime_error("native US International acute dead key missing");
+        const auto seed_acute = [&] {
+            const int count = ToUnicodeEx(VK_OEM_7, 0x28, unmodified, text, 16, 0, international);
+            if (count >= 0)
+            {
+                std::fprintf(stderr, "acute seed: count=%d first=U+%04X\n", count,
+                             static_cast<unsigned int>(text[0]));
+                throw std::runtime_error("native US International acute dead key missing");
+            }
+        };
+        const auto require_acute_a = [&](const char* stage) {
+            const int count = ToUnicodeEx('A', 0x1e, unmodified, text, 16, 0, international);
+            if (count != 1 || text[0] != L'\x00e1')
+            {
+                std::fprintf(stderr, "%s: count=%d UTF-16=[%04X %04X] HKL=%p active=%p\n",
+                    stage, count, static_cast<unsigned int>(text[0]),
+                    static_cast<unsigned int>(text[1]), static_cast<void*>(international),
+                    static_cast<void*>(GetKeyboardLayout(0)));
+                throw std::runtime_error(stage);
+            }
+        };
+
+        // Establish the real native composition before involving gCanvas.
+        // If the baseline is not valid this is a failed native qualification,
+        // not permission to skip the isolation assertion.
+        seed_acute();
+        require_acute_a("native acute+A baseline failed");
+
+        // First snapshot construction must neither observe nor consume the
+        // already pending dead key in the owner thread's active layout.
+        seed_acute();
         const auto shifted = gcanvas::detail::win32_shifted_key_name(international, 0x1e);
-        const int combined = ToUnicodeEx('A', 0x1e, unmodified, text, 16, 0, international);
-        if (shifted != "A" || combined != 1 || text[0] != L'\x00e1')
-            throw std::runtime_error("isolated Shift query observed or consumed GUI dead key");
+        std::fprintf(stderr, "Shift+A isolated snapshot: '%s' (%zu UTF-8 bytes)\n",
+                     shifted.c_str(), shifted.size());
+        require_acute_a("GUI dead key changed during isolated layout query");
+        if (shifted != "A")
+            throw std::runtime_error("isolated Shift map observed or mistranslated pending dead key");
 
-        if (gcanvas::detail::win32_shifted_key_name(international, 0x02) != "!" ||
-            !gcanvas::detail::win32_shifted_key_name(international, 0x28).empty() ||
-            !gcanvas::detail::win32_shifted_key_name(international, 0x3b).empty() ||
+        const auto punctuation = gcanvas::detail::win32_shifted_key_name(international, 0x02);
+        const auto dead = gcanvas::detail::win32_shifted_key_name(international, 0x28);
+        const auto function = gcanvas::detail::win32_shifted_key_name(international, 0x3b);
+        if (punctuation != "!" || !dead.empty() || !function.empty() ||
             !gcanvas::detail::win32_shifted_key_name(international, -1).empty())
+        {
+            std::fprintf(stderr, "Shift names: punctuation='%s' dead='%s' function='%s'\n",
+                         punctuation.c_str(), dead.c_str(), function.c_str());
             throw std::runtime_error("native Shift-only punctuation/dead/function key mismatch");
+        }
 
-        const HKL us = LoadKeyboardLayoutW(L"00000409", KLF_NOTELLSHELL);
-        if (!us || us == international ||
-            gcanvas::detail::win32_shifted_key_name(us, 0x28) != "\"" ||
+        const HKL us = activate(L"00000409");
+        if (us == international ||
+            gcanvas::detail::win32_shifted_key_name(us, 0x28) != "\"")
+            throw std::runtime_error("native US layout snapshot not refreshed for HKL change");
+        if (activate(L"00020409") != international ||
             !gcanvas::detail::win32_shifted_key_name(international, 0x28).empty())
-            throw std::runtime_error("native layout snapshot not refreshed for HKL change");
+            throw std::runtime_error("native international layout snapshot not restored");
     }
 
     struct Record
