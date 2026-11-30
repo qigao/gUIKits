@@ -8,6 +8,7 @@
 #define FLEXUI_EVENT_H
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
