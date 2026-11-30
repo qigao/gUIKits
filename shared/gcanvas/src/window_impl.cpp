@@ -364,6 +364,11 @@ namespace gcanvas
         impl->_listeners->add_key(std::move(callback));
     }
 
+    void Window::add_key_input_complete_listener(std::function<void(key_input_complete_event)> callback)
+    {
+        getImpl(this)->_listeners->add_key_input_complete(std::move(callback));
+    }
+
     void Window::add_text_listener(std::function<void(text_input_event)> callback)
     {
         WindowImpl* impl = getImpl(this);
@@ -713,6 +718,12 @@ namespace gcanvas
         std::function<void(key_event)> callback)
     {
         return getImpl(this)->_listeners->subscribe_key(std::move(callback));
+    }
+
+    WindowListenerSubscription Window::subscribe_key_input_complete_listener(
+        std::function<void(key_input_complete_event)> callback)
+    {
+        return getImpl(this)->_listeners->subscribe_key_input_complete(std::move(callback));
     }
 
     WindowListenerSubscription Window::subscribe_text_listener(

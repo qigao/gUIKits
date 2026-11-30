@@ -54,6 +54,8 @@ std::optional<UiEventKind> to_ui_event_kind(EventType type) noexcept {
     return UiEventKind::KeyUp;
   case EventType::TextInput:
     return UiEventKind::TextInput;
+  case EventType::KeyInputComplete:
+    return UiEventKind::KeyInputComplete;
   case EventType::FocusIn:
     return UiEventKind::FocusIn;
   case EventType::FocusOut:
@@ -150,6 +152,7 @@ private:
     snapshot.shifted_key_name = event.shifted_key_name;
     snapshot.base_layout_key = event.base_layout_key;
     snapshot.key_input_id = event.key_input_id;
+    snapshot.composition_observed = event.composition_observed;
     snapshot.repeat = event.repeat;
     snapshot.modifiers = event.mods;
     snapshot.text = event.text;

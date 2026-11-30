@@ -257,6 +257,16 @@ namespace gcanvas
         }
     };
 
+    // A successfully completed native press/repeat scope. All associated
+    // commits precede this notification, including the zero-commit case.
+    // A callback failure aborts the scope and propagates through the pump.
+    struct GCANVAS_API key_input_complete_event
+    {
+        std::uint64_t key_input_id;
+        // Native marked-text activity was observed, not proof of consumption.
+        bool composition_observed;
+    };
+
     inline constexpr std::size_t maximum_text_input_bytes = 1024U * 1024U;
 
     inline constexpr std::size_t maximum_composition_clauses = 1024;

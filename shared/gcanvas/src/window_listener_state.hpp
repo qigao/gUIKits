@@ -145,6 +145,10 @@ namespace gcanvas::detail
         {
             _key.add_persistent(std::move(callback));
         }
+        void add_key_input_complete(std::function<void(key_input_complete_event)> callback)
+        {
+            _key_input_complete.add_persistent(std::move(callback));
+        }
         void add_text(std::function<void(text_input_event)> callback)
         {
             _text.add_persistent(std::move(callback));
@@ -180,6 +184,10 @@ namespace gcanvas::detail
         {
             return subscribe(_key, std::move(callback));
         }
+        WindowListenerSubscription subscribe_key_input_complete(std::function<void(key_input_complete_event)> callback)
+        {
+            return subscribe(_key_input_complete, std::move(callback));
+        }
         WindowListenerSubscription subscribe_text(std::function<void(text_input_event)> callback)
         {
             return subscribe(_text, std::move(callback));
@@ -213,6 +221,10 @@ namespace gcanvas::detail
         {
             _key.publish(event);
         }
+        void publish(key_input_complete_event event)
+        {
+            _key_input_complete.publish(event);
+        }
         void publish(text_input_event event)
         {
             _text.publish(event);
@@ -233,14 +245,14 @@ namespace gcanvas::detail
         bool remove(std::uint64_t id) noexcept
         {
             return _resize.remove(id) || _mouse_move.remove(id) || _mouse_button.remove(id) ||
-                   _key.remove(id) || _text.remove(id) || _scroll.remove(id) || _focus.remove(id) ||
+                   _key.remove(id) || _key_input_complete.remove(id) || _text.remove(id) || _scroll.remove(id) || _focus.remove(id) ||
                    _close.remove(id);
         }
 
         bool contains(std::uint64_t id) const noexcept
         {
             return _resize.contains(id) || _mouse_move.contains(id) || _mouse_button.contains(id) ||
-                   _key.contains(id) || _text.contains(id) || _scroll.contains(id) ||
+                   _key.contains(id) || _key_input_complete.contains(id) || _text.contains(id) || _scroll.contains(id) ||
                    _focus.contains(id) || _close.contains(id);
         }
 
@@ -250,6 +262,7 @@ namespace gcanvas::detail
             _mouse_move.reset();
             _mouse_button.reset();
             _key.reset();
+            _key_input_complete.reset();
             _text.reset();
             _scroll.reset();
             _focus.reset();
@@ -273,6 +286,7 @@ namespace gcanvas::detail
         WindowCallbackRegistry<mouse_move_event> _mouse_move;
         WindowCallbackRegistry<mouse_button_event> _mouse_button;
         WindowCallbackRegistry<key_event> _key;
+        WindowCallbackRegistry<key_input_complete_event> _key_input_complete;
         WindowCallbackRegistry<text_input_event> _text;
         WindowCallbackRegistry<scroll_event> _scroll;
         WindowCallbackRegistry<focus_event> _focus;

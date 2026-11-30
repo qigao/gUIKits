@@ -170,6 +170,7 @@ namespace gcanvas
         void add_mouse_move_listener(std::function<void(mouse_move_event)> callback);
         void add_mouse_click_listener(std::function<void(mouse_button_event)> callback);
         void add_key_listener(std::function<void(key_event)> callback);
+        void add_key_input_complete_listener(std::function<void(key_input_complete_event)> callback);
         void add_text_listener(std::function<void(text_input_event)> callback);
         void add_scroll_listener(std::function<void(scroll_event)> callback);
         void add_focus_listener(std::function<void(focus_event)> callback);
@@ -186,6 +187,8 @@ namespace gcanvas
         WindowListenerSubscription subscribe_mouse_click_listener(
             std::function<void(mouse_button_event)> callback);
         WindowListenerSubscription subscribe_key_listener(std::function<void(key_event)> callback);
+        WindowListenerSubscription subscribe_key_input_complete_listener(
+            std::function<void(key_input_complete_event)> callback);
         WindowListenerSubscription subscribe_text_listener(
             std::function<void(text_input_event)> callback);
         WindowListenerSubscription subscribe_scroll_listener(
