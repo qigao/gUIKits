@@ -127,6 +127,22 @@ namespace
         // not permission to skip the isolation assertion.
         seed_acute();
         require_acute_a("native acute+A baseline failed");
+        // Qualify the same native read-only Shift translation without an
+        // outstanding dead key, separately from the worker snapshot.
+        BYTE shift_only[256]{};
+        shift_only[VK_SHIFT] = 0x80;
+        shift_only[VK_LSHIFT] = 0x80;
+        const UINT native_vk = MapVirtualKeyExW(0x1e, MAPVK_VSC_TO_VK_EX, international);
+        const int native_shift = ToUnicodeEx(native_vk, 0x1e, shift_only, text, 16,
+                                             1U << 2U, international);
+        if (ImmIsIME(international) || native_vk != 'A' ||
+            native_shift != 1 || text[0] != L'A')
+        {
+            std::fprintf(stderr, "native Shift control: HKL=%p IME=%d vk=%u count=%d first=U+%04X\n",
+                static_cast<void*>(international), static_cast<int>(ImmIsIME(international)),
+                native_vk, native_shift, static_cast<unsigned int>(text[0]));
+            throw std::runtime_error("active native Shift+A control failed");
+        }
 
         // First snapshot construction must neither observe nor consume the
         // already pending dead key in the owner thread's active layout.
@@ -134,6 +150,8 @@ namespace
         const auto shifted = gcanvas::detail::win32_shifted_key_name(international, 0x1e);
         std::fprintf(stderr, "Shift+A isolated snapshot: '%s' (%zu UTF-8 bytes)\n",
                      shifted.c_str(), shifted.size());
+        if (GetKeyboardLayout(0) != international)
+            throw std::runtime_error("worker changed GUI keyboard layout");
         require_acute_a("GUI dead key changed during isolated layout query");
         if (shifted != "A")
             throw std::runtime_error("isolated Shift map observed or mistranslated pending dead key");
