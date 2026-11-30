@@ -75,6 +75,9 @@ macOS 使用真实 NSEvent 同步作用域，X11 查询回调时当前 XKB 布�
 `base_layout_key` 为标准 PC-101 物理键参考 Unicode 编码（字母为小写），
 不可映射、国际扩展键、小键盘及功能键为 0；与当前布局、Shift 映射、提交文本无关。
 按键不合成 TextInput；IME 构字、提交文本仍为独立事件。
+`key_input_id` 为 Window 内原生按下/重复与实际普通提交文本的关联 ID。
+目前仅 Cocoa 的同一原生解释作用域可提供，释放、IME 会话和未关联事件为 0；
+该 ID 不是焦点授权或完整的 Kitty 事务结束通知。
 构字更新的 `composition_caret` 为构字 UTF-8 文本中的字节偏移；-1 表示原生输入没有提供位置。
 `composition_clauses` 是有序 record 列表，每项包含半开 UTF-8 字节范围 `begin` / `end`
 和 `attribute`（`unknown`、`input`、`converted`、`target_converted`、`target_input`、

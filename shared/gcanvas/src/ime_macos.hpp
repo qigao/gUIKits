@@ -23,6 +23,7 @@ namespace gcanvas::detail
 
         std::uint64_t active_id() const noexcept;
         std::string shifted_key_name(int scancode, bool released) const;
+        std::uint64_t begin_key_input(int scancode, bool released);
         void synchronize(std::uint64_t owner, double x, double y);
 
     private:

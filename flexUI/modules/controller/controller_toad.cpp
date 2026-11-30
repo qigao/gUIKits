@@ -601,7 +601,7 @@ public:
     std::array<toad_script_value_view_t, 1> arguments{};
     std::array<toad_script_record_entry_view_t, 2> target_entries{};
     std::array<toad_script_record_entry_view_t, 2> current_target_entries{};
-    std::array<toad_script_record_entry_view_t, 24> event_entries{};
+    std::array<toad_script_record_entry_view_t, 25> event_entries{};
     std::array<toad_script_record_entry_view_t, 5> completion_entries{};
     // Own all backing storage until the synchronous host call returns.
     std::vector<std::array<toad_script_record_entry_view_t, 3>> clause_entries;
@@ -652,7 +652,7 @@ private:
       const ScriptCallContext &context, std::array<toad_script_value_view_t, 1> &arguments,
       std::size_t &argument_count, std::array<toad_script_record_entry_view_t, 2> &target_entries,
       std::array<toad_script_record_entry_view_t, 2> &current_target_entries,
-      std::array<toad_script_record_entry_view_t, 24> &event_entries,
+      std::array<toad_script_record_entry_view_t, 25> &event_entries,
       std::array<toad_script_record_entry_view_t, 5> &completion_entries,
       std::vector<std::array<toad_script_record_entry_view_t, 3>> &clause_entries,
       std::vector<toad_script_value_view_t> &clause_values,
@@ -721,6 +721,13 @@ private:
       return false;
     }
 
+    if (context.event->key_input_id >
+        static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)())) {
+      error = {ScriptModuleErrorCode::ResourceLimitExceeded,
+               "FlexUI key input ID exceeds Toad int64 range"};
+      return false;
+    }
+
     target_entries = {record_entry("id", text_value(context.event->target.id)),
                       record_entry("generation", integer_value(static_cast<std::int64_t>(
                                                      context.event->target.generation)))};
@@ -780,6 +787,7 @@ private:
         record_entry("key_name", text_value(context.event->key_name)),
         record_entry("shifted_key_name", text_value(context.event->shifted_key_name)),
         record_entry("base_layout_key", integer_value(context.event->base_layout_key)),
+        record_entry("key_input_id", integer_value(static_cast<std::int64_t>(context.event->key_input_id))),
         record_entry("repeat", bool_value(context.event->repeat)),
         record_entry("modifiers", integer_value(context.event->modifiers)),
         record_entry("text", text_value(context.event->text)),

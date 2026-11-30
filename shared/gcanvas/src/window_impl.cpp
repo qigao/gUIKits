@@ -1387,9 +1387,13 @@ namespace gcanvas
         // Copy before publishing to any listener (which may itself query GLFW).
         std::string key_name = native_name ? native_name : "";
         std::string shifted;
+        std::uint64_t key_input_id = 0;
 #ifdef __APPLE__
         if (winImpl->_ime)
+        {
             shifted = winImpl->_ime->shifted_key_name(scancode, action == GLFW_RELEASE);
+            key_input_id = winImpl->_ime->begin_key_input(scancode, action == GLFW_RELEASE);
+        }
 #elif defined(GCANVAS_HAS_X11)
         if (glfwGetPlatform() == GLFW_PLATFORM_X11)
             shifted = x11_shifted_key_name(scancode);
@@ -1402,7 +1406,7 @@ namespace gcanvas
 #endif
 
         winImpl->_listeners->publish(key_event{(keyboard_key)key, scancode, (input_action)action,
-                                               (keyboard_mod)mods, std::move(key_name), std::move(shifted)});
+                                               (keyboard_mod)mods, std::move(key_name), std::move(shifted), key_input_id});
     }
 
     void char_callback_impl(GLFWwindow* window, unsigned int codepoint)

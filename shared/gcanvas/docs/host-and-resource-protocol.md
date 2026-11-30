@@ -299,8 +299,23 @@ projection neither queries native translation state nor assumes the
 current layout is US. FlexUI and Toad carry the numeric base_layout_key;
 synthetic events default to zero unless the caller supplies a reference.
 Kitty encoding policy belongs to the terminal, including when to emit
-alternate fields. Key/commit correlation remains open. Linux native
-IME and strict clipboard completion are tracked in vcpkg-cache #324/#325.
+alternate fields.
+
+Cocoa now assigns a nonzero Window-local key_input_id to each physical
+press/repeat callback in the exact keyDown: scope. The same per-instance
+adapter scopes the inherited interpretKeyEvents: call only when its single
+NSEvent matches that physical callback. Actual standalone insertText:
+commits in that scope, without a marked-text session or explicit replacement
+range, carry the matching ID. Release, unscoped text and IME-session commits
+do not inherit it. No synthesized text or reordered key delivery. Nested
+scopes restore their previous owner, and text publication suspends native
+interpretation ownership. FlexUI and Toad retain the numeric ID; other
+providers leave it zero. This is native correlation evidence, not a widget
+focus authorization token or a finalized key+text packet. A terminal still
+needs a completed native-input transaction boundary before emitting Kitty
+associated-text packets; no timestamp/last-key heuristic.
+Linux native IME and strict clipboard completion are tracked in
+vcpkg-cache #324/#325.
 
 ## Unified native text delivery
 
