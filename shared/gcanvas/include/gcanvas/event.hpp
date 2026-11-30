@@ -225,6 +225,34 @@ namespace gcanvas
         // Native Shift-only layout translation, empty when not provided.
         // This describes the key, not a committed character.
         std::string shifted_key_name{};
+
+        // Reference character of this physical key on the standard US
+        // PC-101 layout. GLFW 3.4 defines these tokens by physical position,
+        // not the current keyboard layout. Zero means no printable PC-101
+        // identity; preserve keypad, international and functional tokens.
+        constexpr std::uint32_t base_layout_key() const noexcept
+        {
+            if (key >= KEY_A && key <= KEY_Z)
+                return static_cast<std::uint32_t>(key - KEY_A + U'a');
+            if (key >= KEY_0 && key <= KEY_9)
+                return static_cast<std::uint32_t>(key - KEY_0 + U'0');
+            switch (key)
+            {
+            case KEY_SPACE: return U' ';
+            case KEY_APOSTROPHE: return U'\'';
+            case KEY_COMMA: return U',';
+            case KEY_MINUS: return U'-';
+            case KEY_PERIOD: return U'.';
+            case KEY_SLASH: return U'/';
+            case KEY_SEMICOLON: return U';';
+            case KEY_EQUAL: return U'=';
+            case KEY_LEFT_BRACKET: return U'[';
+            case KEY_BACKSLASH: return U'\\';
+            case KEY_RIGHT_BRACKET: return U']';
+            case KEY_GRAVE_ACCENT: return U'`';
+            default: return 0;
+            }
+        }
     };
 
     inline constexpr std::size_t maximum_text_input_bytes = 1024U * 1024U;
