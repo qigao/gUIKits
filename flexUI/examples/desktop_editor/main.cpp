@@ -17,8 +17,8 @@
   #error FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME must name the editor asset directory
 #endif
 
-#ifndef FLEXUI_DESKTOP_EDITOR_PLUGIN_FILE_NAME
-  #error FLEXUI_DESKTOP_EDITOR_PLUGIN_FILE_NAME must name the document service plugin
+#ifndef FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH
+  #error FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH must locate the document service plugin
 #endif
 
 namespace {
@@ -240,7 +240,7 @@ int main(int argc, char **argv) {
     return fail("source loading", source_error);
   }
 
-  auto plugins = build_plugins(runtime_root / FLEXUI_DESKTOP_EDITOR_PLUGIN_FILE_NAME);
+  auto plugins = build_plugins(runtime_root / FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH);
   if (!plugins) {
     return fail(plugins.error.stage, plugins.error.message);
   }

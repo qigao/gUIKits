@@ -1,0 +1,2 @@
+# Mermaid golden inputs preserve literal multiline text.
+charts/mermaid/golden/**/*.mmd text eol=lf

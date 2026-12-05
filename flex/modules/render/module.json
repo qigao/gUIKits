@@ -1,0 +1,27 @@
+{
+  "targets": {
+    "flex_render": {
+      "kind": "static",
+      "public": {
+        "deps": ["flex_stb_sprintf"],
+        "includeDirs": [
+          "$root/flex/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "renderer_factory.cpp"
+        ]
+      }
+    },
+    "flex_stb_sprintf": {
+      "kind": "static",
+      "public": { "deps": ["gcanvas_stb"] },
+      "sources": {
+        "files": [
+          "stb_sprintf.cpp"
+        ]
+      }
+    }
+  }
+}

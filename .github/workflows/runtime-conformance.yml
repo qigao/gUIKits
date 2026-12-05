@@ -42,7 +42,8 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'charts/mermaid/flowchart/*' 'shared/layout/*' \
+            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'charts/mermaid/flowchart/*' 'charts/tests/layout/*' \
             'charts/mermaid/golden/flowchart/*' \
             'tools/lemon/*' '.github/scripts/ci-affected.sh' \
             '.github/scripts/build-re2c-master.sh' \
@@ -53,13 +54,14 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
+            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
             'flexUI/src/box.cpp' 'flexUI/src/render_manager.cpp' \
             'flexUI/src/transition.cpp' 'flexUI/src/style_property_registry.cpp' \
             'flexUI/src/style_property_impact.cpp' \
             'flexUI/include/*' 'flex/include/*' \
             'flexUI/tests/test_typed_animation.cpp' 'flexUI/tests/test_typed_transition.cpp' \
             'flexUI/tests/typed_value_test_support.h' 'flex/tests/cmeta_types_peer.cpp' \
-            'flexUI/tests/typed-animation-standalone/*' 'flexUI/CMakeLists.txt' \
+            'flexUI/tests/module.json' 'flexUI/module.json' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect headless text measurement changes
@@ -67,8 +69,12 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'shared/gcanvas/*' 'flex/render/engines/gcanvas/*' \
-            'flex/tests/test_gcanvas_renderer.cpp' 'flex/tests/gcanvas-standalone/*' \
+            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'flex/render/engines/gcanvas/*' \
+            'flex/tests/test_gcanvas_renderer.cpp' 'flex/tests/module.json' \
+            'flexUI/tests/test_gcanvas_window_host.cpp' 'flexUI/tests/module.json' \
+            'flexUI/src/gcanvas_window_host.cpp' 'flexUI/modules/desktop/*' \
+            'flexUI/examples/desktop_editor/*' \
             'flex/include/flex/core/renderer.h' 'flexUI/include/flexUI/renderer.h' \
             '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
@@ -77,13 +83,13 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'flexUI/*' 'flex/*' 'charts/ui/*' 'charts/dotgraph/*' 'shared/markdown/*' 'shared/gcanvas/*' \
+            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'flexUI/*' 'flex/*' 'charts/ui/*' 'charts/dotgraph/*' 'shared/markdown/*' \
             'tango/*' \
             '.github/workflows/tango-core.yml' \
             'vendor/mir/*' 'vendor/miniblas/*' 'vendor/tinyfsm/*' \
-            'tools/lemon/*' 'cmake/Sanitizers.cmake' \
+            'tools/lemon/*' \
             '.github/scripts/ci-affected.sh' \
-            '.github/actions/setup-ccache/*' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
       - name: Detect Unicode text policy changes
@@ -91,11 +97,12 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
+            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
             'flexUI/src/text_util.cpp' 'flexUI/include/flexUI/text_util.h' \
             'flexUI/src/text_layout.cpp' 'flexUI/src/widgets/input_widget.cpp' \
             'flexUI/src/widgets/textarea_widget.cpp' 'flexUI/tests/test_text_util_unicode.cpp' \
             'flexUI/tests/test_widget_contracts.cpp' 'flexUI/tests/test_text_layout_unicode.cpp' \
-            'flexUI/tests/unicode-standalone/*' 'flexUI/tests/CMakeLists.txt' \
+            'flexUI/tests/module.json' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect Mermaid parser changes
@@ -103,10 +110,11 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
+            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
             'flex/modules/expression/*' 'flex/modules/runtime/expr_c.cpp' \
             'flex/include/flex/core/expr_c.h' 'flex/include/flex/core/expr_mir.h' \
             'flex/include/flex/core/types.h' 'flex/tests/test_expr_c.c' \
-            'vendor/mir/*' 'cmake/Sanitizers.cmake' \
+            'vendor/mir/*' \
             'charts/mermaid/sankey/*' 'charts/mermaid/golden/sankey/*' \
             'charts/mermaid/block/*' 'charts/mermaid/golden/block/*' \
             'charts/mermaid/kanban/*' 'charts/mermaid/golden/kanban/*' \
@@ -121,7 +129,7 @@ jobs:
             'charts/mermaid/timeline/*' 'charts/mermaid/golden/timeline/*' \
             'charts/mermaid/classdiagram/*' 'charts/mermaid/golden/class/*' \
             'charts/mermaid/c4/*' 'charts/mermaid/golden/c4/*' \
-            'charts/mermaid/tests/expression-standalone/*' \
+            'charts/mermaid/*/module.json' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
   # Run the installed-SDK AST and exact JSON suite for every applicable
@@ -131,13 +139,12 @@ jobs:
     needs: [changes]
     if: needs.changes.outputs.golden == 'true' || needs.changes.outputs.animation == 'true' || needs.changes.outputs.measurement == 'true' || needs.changes.outputs.xml_runtime == 'true' || needs.changes.outputs.unicode == 'true' || needs.changes.outputs.expression == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       GITHUB_TOKEN: ${{ github.token }}
       GH_TOKEN: ${{ github.token }}
       SDK_PROFILE: linux-clang-x64
-      CC: clang
-      CXX: clang++
+      NANOGUI_VCPKG_INSTALLED_DIR: build/vcpkg-linux
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
@@ -147,75 +154,49 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
-      - name: Install per-profile native C/C++ compiler cache
-        uses: ./.github/actions/setup-ccache
-        with:
-          profile: runtime-linux
-          source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: ./.github/actions/setup-slate
+        with:
+          profile: linux-x64
 
       - name: Cache pinned published SDK archives
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/stun-sdk-archives
+          path: build/sdk-archives
           key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
 
       - name: Restore canonical published SDK prefixes
         shell: bash
-        env:
-          XML_RUNTIME: ${{ needs.changes.outputs.xml_runtime }}
         run: |
           set -euo pipefail
-          packages=(salts-base cmeta salts-utils)
-          if [[ "$XML_RUNTIME" == true ]]; then
-            packages+=(toad)
-          fi
-          python .github/scripts/restore-flexui-tango-sdk.py \
-            --sdk "$RUNNER_TEMP/stun-native-sdk" \
-            --archives "$RUNNER_TEMP/stun-sdk-archives" \
-            --profile "$SDK_PROFILE" --packages "${packages[@]}" --export-env
+          slate exec restore-gcanvas
+          slate exec restore-sdks -- --sdk "$RUNNER_TEMP/stun-native-sdk" \
+            --profile "$SDK_PROFILE" --packages salts-base cmeta salts-utils toad --export-env
 
-      - name: Checkout canonical curl-only vcpkg infrastructure
-        uses: actions/checkout@v4
+      - uses: qigao/vcpkg-cache/.github/actions/setup-vcpkg-curl-cache@ec58174a83d92c8423feeb9d4aac05219bb03424
         with:
-          repository: qigao/vcpkg-cache
-          ref: b1febdf10867f0e2cfcd3751bf83acaba3073280
-          path: .ci/vcpkg-infrastructure
-          persist-credentials: false
-
-      - name: Checkout reviewed vcpkg ports
-        uses: actions/checkout@v4
-        with:
-          repository: microsoft/vcpkg
-          ref: b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01
-          path: .ci/vcpkg-ports
-          persist-credentials: false
-
-      - name: Bootstrap canonical vcpkg through curl
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 .ci/vcpkg-infrastructure/scripts/setup-vcpkg-curl-cache.py .ci/vcpkg-infrastructure
-
-      - name: Restore stb and pugixml from canonical vcpkg cache
-        shell: bash
-        run: |
-          set -euo pipefail
-          "$VCPKG_ROOT/vcpkg" install --classic \
-            --overlay-ports="$GITHUB_WORKSPACE/.ci/vcpkg-ports/ports" \
-            --triplet x64-linux --host-triplet x64-linux stb pugixml
-          echo "STUN_VCPKG_PREFIX=$VCPKG_ROOT/installed/x64-linux" >> "$GITHUB_ENV"
-
-      - name: Install parser prerequisites and build re2c master
+          triplet: x64-linux
+          host-triplet: x64-linux
+          restore-packages: 'false'
+      - name: Install Linux build prerequisites
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends ninja-build nlohmann-json3-dev libfreetype-dev
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build pkgconf xorg-dev libgl1-mesa-dev libdrm-dev \
+            libxkbcommon-dev libwayland-dev wayland-protocols xvfb xauth libgl1-mesa-dri \
+            autoconf autoconf-archive automake libtool libltdl-dev python3-venv libclang-rt-dev
           bash .github/scripts/build-re2c-master.sh
+      - name: Cache pinned vcpkg dependencies
+        uses: actions/cache@v4
+        with:
+          path: build/vcpkg-linux
+          key: slate-linux-${{ hashFiles('vcpkg.json', 'slates/ports/**') }}
+      - name: Restore pinned vcpkg dependencies
+        run: slate exec restore-dependencies -- --triplet=x64-linux --host-triplet=x64-linux
 
       - uses: actions/setup-node@v4
         if: needs.changes.outputs.golden == 'true'
@@ -232,129 +213,59 @@ jobs:
           node migrate.mjs
           node generate-json-v2.mjs
 
-      - name: Build real Flowchart parser and JSON golden tests
+      - name: Run the Flowchart parser, JSON golden, and SVG checks
         if: needs.changes.outputs.golden == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S charts/mermaid/flowchart/tests/standalone \
-            -B build/flowchart-json-golden -G Ninja -DCMAKE_BUILD_TYPE=Debug \
-            -DSTUN_CI_JSON_GOLDEN=ON -DSTUN_CI_RENDERER_STYLE=ON -DSTUN_CI_SANITIZERS=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT" \
-            -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
-            -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
-          # Reuse one generator invocation and build tree for all focused checks.
-          cmake --build build/flowchart-json-golden \
-            --target stun_flowchart_ast_smoke stun_flowchart_json_golden stun_flowchart_json_failures stun_flowchart_linkstyle --parallel 2
-
-      - name: Execute production parser, JSON golden and headless SVG checks
-        if: needs.changes.outputs.golden == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          ctest --test-dir build/flowchart-json-golden \
-            -R '^stun_flowchart_(ast_smoke|json_golden|json_failures|linkstyle)$' \
-            --no-tests=error --verbose --output-on-failure --timeout 120
-          python3 charts/mermaid/flowchart/tests/verify_linkstyle_svg.py \
-            build/flowchart-json-golden/flowchart-linkstyle.svg
+          slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --label flowchart 2>&1 | tee build/flowchart.log
+          svg=build/runtime-conformance/flowchart-linkstyle.svg
+          python3 charts/mermaid/flowchart/tests/verify_linkstyle_svg.py "$svg"
           node charts/mermaid/flowchart/tests/oracle/verify-curves.mjs \
-            build/flowchart-json-golden/flowchart-linkstyle.svg.curves \
-            build/flowchart-json-golden/flowchart-linkstyle.svg.curves.legacy \
-            build/flowchart-json-golden/flowchart-linkstyle.svg.curves.professional
+            "$svg.curves" "$svg.curves.legacy" "$svg.curves.professional"
           git diff --exit-code
 
-      - name: Build existing animation and transition test suites
+      - name: Run typed animation and transition tests
         if: needs.changes.outputs.animation == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S flexUI/tests/typed-animation-standalone \
-            -B build/typed-animation -G Ninja -DCMAKE_BUILD_TYPE=Debug
-          cmake --build build/typed-animation --parallel 2
+          slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --label animation 2>&1 | tee build/typed-animation.log
 
-      - name: Run typed animation and transition regressions
-        if: needs.changes.outputs.animation == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          ctest --test-dir build/typed-animation --no-tests=error \
-            --verbose --output-on-failure --timeout 30
-          git diff --exit-code
-
-      - name: Checkout PlutoVG development source
-        if: needs.changes.outputs.measurement == 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: sammycage/plutovg
-          ref: main
-          path: .ci/measurement-plutovg
-          persist-credentials: false
-      - name: Checkout PlutoSVG development source
-        if: needs.changes.outputs.measurement == 'true'
-        uses: actions/checkout@v4
-        with:
-          repository: sammycage/plutosvg
-          ref: master
-          path: .ci/measurement-plutosvg
-          persist-credentials: false
-      - name: Build real SVG dependencies and headless renderer tests
+      - name: Run headless text and SVG measurement tests
         if: needs.changes.outputs.measurement == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          prefix="$RUNNER_TEMP/stun-measurement-deps"
-          git -C .ci/measurement-plutovg rev-parse HEAD
-          git -C .ci/measurement-plutosvg rev-parse HEAD
-          cmake -S .ci/measurement-plutovg -B build/measurement-plutovg -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$prefix" -DPLUTOVG_BUILD_EXAMPLES=OFF
-          cmake --build build/measurement-plutovg --parallel 2
-          cmake --install build/measurement-plutovg
-          cmake -S .ci/measurement-plutosvg -B build/measurement-plutosvg -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release "-DCMAKE_INSTALL_PREFIX=$prefix" \
-            "-Dplutovg_DIR=$prefix/lib/cmake/plutovg" -DPLUTOSVG_BUILD_EXAMPLES=OFF
-          cmake --build build/measurement-plutosvg --parallel 2
-          cmake --install build/measurement-plutosvg
-          cmake -S flex/tests/gcanvas-standalone -B build/measurement -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug "-DCMAKE_PREFIX_PATH=$prefix;$STUN_VCPKG_PREFIX" \
-            "-DSTB_INCLUDE_DIRS=$STUN_VCPKG_PREFIX/include"
-          cmake --build build/measurement --parallel 2
-          ctest --test-dir build/measurement --no-tests=error --verbose --output-on-failure
-          git diff --exit-code
+          slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --label measurement 2>&1 | tee build/measurement.log
 
-      - name: Restore pinned headless XML dependencies
-        if: needs.changes.outputs.xml_runtime == 'true'
-        id: xml_deps
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/stun-xml-runtime-deps
-          key: ${{ runner.os }}-${{ runner.arch }}-xml-runtime-clang-v2-${{ hashFiles('flexUI/tests/xml-runtime-deps/CMakeLists.txt') }}
-
-      - name: Build small upstream XML dependencies
-        if: needs.changes.outputs.xml_runtime == 'true' && steps.xml_deps.outputs.cache-hit != 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake -S flexUI/tests/xml-runtime-deps -B build/xml-deps -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_LIBDIR=lib \
-            "-DCMAKE_INSTALL_PREFIX=$RUNNER_TEMP/stun-xml-runtime-deps"
-          cmake --build build/xml-deps --parallel 2
-          cmake --install build/xml-deps
-
-      - name: Execute real XML registry and application load/reload regressions
+      - name: Run XML loading and Streaming TUI tests
         if: needs.changes.outputs.xml_runtime == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S flexUI/tests/xml-runtime-standalone -B build/xml-runtime -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DENABLE_SANITIZER_ADDRESS=ON -DENABLE_SANITIZER_UNDEFINED=ON \
-            -DENABLE_SANITIZER_LEAK=OFF -DFLEXUI_ENABLE_TOAD=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT;$CMETA_ROOT;$SALTS_UTILS_ROOT;$TOAD_ROOT;$RUNNER_TEMP/stun-xml-runtime-deps;$STUN_VCPKG_PREFIX" \
-            "-DSTB_INCLUDE_DIRS=$STUN_VCPKG_PREFIX/include"
-          cmake --build build/xml-runtime --target stun_xml_runtime_qualification --parallel 2
-          ctest --test-dir build/xml-runtime --no-tests=error --verbose --output-on-failure \
-            --timeout 120 --output-junit build/xml-runtime/results.xml
+          slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --label xml-runtime 2>&1 | tee build/xml-runtime.log
           git diff --exit-code
+
+      - name: Run the production desktop WindowHost and editor
+        if: needs.changes.outputs.xml_runtime == 'true' || needs.changes.outputs.measurement == 'true'
+        shell: bash
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GCANVAS_WINDOW_HOST_OPENGL_ONLY: '1'
+        run: |
+          set -euo pipefail
+          # Keep Mesa's Gallium state mapped for LeakSanitizer at process exit.
+          driver="$(find /usr/lib/x86_64-linux-gnu -maxdepth 1 -name 'libgallium-*.so' -print -quit)"
+          test -n "$driver"
+          xvfb-run -a env LD_PRELOAD="$driver" slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --filter test_gcanvas_window_host
+          xvfb-run -a env LD_PRELOAD="$driver" slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --filter test_flexui_desktop_editor_smoke
 
       # Record the one actual native sanitizer run. ASan on Linux enables
       # leak detection with ASAN_OPTIONS=detect_leaks=1. Do not rebuild
@@ -436,7 +347,7 @@ jobs:
               "anchor_preserved"
           )
           paths = {
-              "asan_ubsan": Path("build/xml-runtime/Testing/Temporary/LastTest.log"),
+              "asan_ubsan": Path("build/xml-runtime.log"),
           }
           evidence = {
               "schema_version": 2,
@@ -666,25 +577,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S flexUI/tests/unicode-standalone -B build/unicode -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
-            "-DSTB_INCLUDE_DIR=$STUN_VCPKG_PREFIX/include"
-          cmake --build build/unicode --parallel 2
-          ctest --test-dir build/unicode --no-tests=error --verbose --output-on-failure
-          git diff --exit-code
+          slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --label unicode 2>&1 | tee build/unicode.log
 
-      - name: Execute all direct Mermaid parser goldens against installed SDKs
+      - name: Run Mermaid parser goldens against the installed SDKs
         if: needs.changes.outputs.expression == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          cmake -S charts/mermaid/tests/expression-standalone -B build/mermaid-parsers -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug
-          cmake --build build/mermaid-parsers --target stun_parser_qualification --parallel 2
-          ctest --test-dir build/mermaid-parsers --no-tests=error --verbose --output-on-failure --timeout 120 \
-            --output-junit build/mermaid-parsers/results.xml
+          slate test --preset linux-asan --build-dir build/runtime-conformance \
+            --label parser 2>&1 | tee build/mermaid-parsers.log
           git diff --exit-code
-
 
       - name: Preserve exact-head SDK and test evidence
         if: always()
@@ -696,15 +599,13 @@ jobs:
           path: |
             ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
             ${{ runner.temp }}/stun-re2c-provenance.json
-            build/flowchart-json-golden/Testing/Temporary/LastTest.log
             ${{ runner.temp }}/flowchart-mermaid-oracle.json
-            build/typed-animation/Testing/Temporary/LastTest.log
-            build/measurement/Testing/Temporary/LastTest.log
-            build/xml-runtime/Testing/Temporary/LastTest.log
-            build/xml-runtime/results.xml
-            build/xml-runtime/compile_commands.json
+            build/flowchart.log
+            build/typed-animation.log
+            build/measurement.log
+            build/xml-runtime.log
             build/tui-long-session-metrics.json
-            build/unicode/Testing/Temporary/LastTest.log
-            build/mermaid-parsers/Testing/Temporary/LastTest.log
-            build/mermaid-parsers/results.xml
-            build/flowchart-json-golden/flowchart-linkstyle.svg*
+            build/unicode.log
+            build/mermaid-parsers.log
+            build/runtime-conformance/compile_commands.json
+            build/runtime-conformance/flowchart-linkstyle.svg*

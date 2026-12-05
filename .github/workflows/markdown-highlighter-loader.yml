@@ -8,11 +8,10 @@ on:
       - "flexUI/include/flexUI/syntax_highlighter.h"
       - "flexUI/tests/highlighter_loader_contract/**"
       - ".github/workflows/markdown-highlighter-loader.yml"
-      - ".github/actions/setup-ccache/**"
+      - ".github/actions/setup-slate/**"
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
@@ -26,10 +25,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15, windows-2025]
-    env:
-      CC: clang
-      CXX: clang++
+        include:
+          - os: ubuntu-24.04
+            profile: linux-x64
+          - os: macos-15
+            profile: macos-arm64
+          - os: windows-2025
+            profile: windows-x64
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,39 +39,23 @@ jobs:
           persist-credentials: false
       - name: Select LLVM-MinGW x64
         if: runner.os == 'Windows'
-        id: mingw
         uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@ec58174a83d92c8423feeb9d4aac05219bb03424 # v0.1.9
         with:
           version: '20261020'
           target: x64
           build-type: toolchain-only
-      - name: Set native Windows compiler
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          "CC=${{ steps.mingw.outputs.cc }}" >> $env:GITHUB_ENV
-          "CXX=${{ steps.mingw.outputs.cxx }}" >> $env:GITHUB_ENV
-      - name: Install verified native C11/C++ compiler cache
-        uses: ./.github/actions/setup-ccache
+      - uses: actions/setup-python@v5
         with:
-          profile: markdown-loader
-          source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Configure real C11 provider and C++17 loader tests
+          python-version: '3.12'
+      - uses: ./.github/actions/setup-slate
+        with:
+          profile: ${{ matrix.profile }}
+      - name: Test the C11 provider and C++17 loader
         shell: bash
         run: |
-          cmake -S flexUI/tests/highlighter_loader_contract \
-            -B build/highlighter-loader-contract -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
-            "-DCMAKE_C_COMPILER=$CC" "-DCMAKE_CXX_COMPILER=$CXX"
-      - name: Build C11 provider and C++17 loader
-        shell: bash
-        run: |
-          cmake --build build/highlighter-loader-contract --config Debug --parallel 2
-      - name: Execute extension, reload and concurrent lease tests
-        shell: bash
-        run: |
-          ctest --test-dir build/highlighter-loader-contract -C Debug \
-            --no-tests=error --output-on-failure --timeout 120 --verbose
+          set -euo pipefail
+          mkdir -p build
+          slate test --root flexUI/tests/highlighter_loader_contract 2>&1 | tee build/highlighter-loader.log
       - name: Preserve exact-head DSO evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -78,7 +64,7 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
           path: |
-            build/highlighter-loader-contract/Testing/Temporary/LastTest.log
+            build/highlighter-loader.log
 
   highlighter-tsan:
     name: Highlighter ownership / Linux TSan
@@ -88,29 +74,18 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Install verified TSan C11/C++ compiler cache
-        uses: ./.github/actions/setup-ccache
+      - uses: ./.github/actions/setup-slate
         with:
-          profile: markdown-loader-tsan
-          source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Configure C11 provider and C++17 loader with TSan
-        shell: bash
-        run: |
-          cmake -S flexUI/tests/highlighter_loader_contract \
-            -B build/highlighter-loader-tsan -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug \
-            -DSTUN_HIGHLIGHTER_TSAN=ON
-      - name: Build both sides with TSan
-        shell: bash
-        run: |
-          cmake --build build/highlighter-loader-tsan --parallel 2 --verbose
-      - name: Execute concurrent unload and replacement under TSan
+          profile: linux-x64
+      - name: Test the loader and provider with ThreadSanitizer
         shell: bash
         env:
           TSAN_OPTIONS: halt_on_error=1:exitcode=66:report_signal_unsafe=1:second_deadlock_stack=1
         run: |
-          ctest --test-dir build/highlighter-loader-tsan \
-            --no-tests=error --output-on-failure --timeout 120 --verbose
+          set -euo pipefail
+          mkdir -p build
+          slate test --root flexUI/tests/highlighter_loader_contract --preset tsan \
+            2>&1 | tee build/highlighter-loader-tsan.log
       - name: Preserve exact-head TSan evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -119,4 +94,4 @@ jobs:
           retention-days: 3
           if-no-files-found: warn
           path: |
-            build/highlighter-loader-tsan/Testing/Temporary/LastTest.log
+            build/highlighter-loader-tsan.log

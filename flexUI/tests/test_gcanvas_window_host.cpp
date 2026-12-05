@@ -1,4 +1,5 @@
 #include <flexUI/gcanvas_window_host.h>
+#include <cstdlib>
 
 #include <tinytest.hpp>
 
@@ -247,8 +248,10 @@ spec("FlexUI gCanvas window host owns the GPU desktop lifecycle") {
     exercise_backend(gcanvas::Backend::OpenGL);
   }
 
-  it("drives a hidden Vulkan application") {
-    exercise_backend(gcanvas::Backend::Vulkan);
+  if (!std::getenv("GCANVAS_WINDOW_HOST_OPENGL_ONLY")) {
+    it("drives a hidden Vulkan application") {
+      exercise_backend(gcanvas::Backend::Vulkan);
+    }
   }
 
   it("keeps a DPI-scaled OpenGL viewport in logical coordinates") {

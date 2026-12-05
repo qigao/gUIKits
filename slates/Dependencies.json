@@ -1,0 +1,60 @@
+{
+  "targets": {
+    "box2d": { "provider": { "root": "$vcpkg", "port": "box2d" } },
+    "cxxopts": { "provider": { "root": "$vcpkg", "port": "cxxopts" } },
+    "lexbor": {
+      "kind": "header_only",
+      "variants": [
+        {
+          "when": { "os": "linux" },
+          "public": {
+            "requiredIncludeDirs": ["$vcpkg/include"],
+            "libs": ["$vcpkgConfig/lib/liblexbor_static.a"]
+          }
+        },
+        {
+          "when": { "os": ["windows", "macos"] },
+          "public": { "deps": ["lexbor_package"] }
+        }
+      ]
+    },
+    "lexbor_package": {
+      "when": { "os": ["windows", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "lexbor" }
+    },
+    "mir_static": {
+      "provider": { "root": "$vcpkg", "port": "mir-jit" },
+      "variants": [
+        { "when": { "os": "linux" }, "private": { "libs": ["pthread", "dl", "m"] } }
+      ]
+    },
+    "nlohmann_json": { "provider": { "root": "$vcpkg", "port": "nlohmann-json" } },
+    "pugixml": { "provider": { "root": "$vcpkg", "port": "pugixml" } },
+    "sdl2": { "provider": { "root": "$vcpkg", "port": "sdl2" } },
+    "sdl2_main": {
+      "provider": { "root": "$root" },
+      "public": { "deps": ["sdl2"], "libs": ["$vcpkg/lib/libSDL2main.a"] }
+    },
+    "tree_sitter": { "provider": { "root": "$vcpkg", "port": "tree-sitter" } },
+    "tree_sitter_c": { "provider": { "root": "$vcpkg", "port": "tree-sitter-c" } },
+    "zlib": { "provider": { "root": "$vcpkg", "port": "zlib" } },
+    "zstd": { "provider": { "root": "$vcpkg", "port": "zstd" } },
+    "system_opengl": {
+      "kind": "header_only",
+      "variants": [
+        { "when": { "os": "windows" }, "public": { "libs": ["opengl32"] } },
+        { "when": { "os": "linux" }, "public": { "libs": ["GL"] } },
+        { "when": { "os": "macos" }, "public": { "linkFlags": ["-framework", "OpenGL"] } }
+      ]
+    },
+    "plutosvg": {
+      "provider": { "root": "$vcpkg", "port": "plutosvg", "static": true }
+    },
+    "canvas_svg": {
+      "kind": "static",
+      "sources": { "files": ["$root/build/dependencies/gcanvas-0.0.2/gcanvas/src/svg.cpp"] },
+      "public": { "deps": ["gcanvas_core"] },
+      "private": { "deps": ["plutosvg"] }
+    }
+  }
+}

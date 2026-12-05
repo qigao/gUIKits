@@ -112,39 +112,32 @@ flex/
 │   └── *.flex             # DSL examples
 ├── docs/
 │   └── dsl.md             # DSL reference
-└── CMakeLists.txt          # 构建配置
+└── module.json            # Slate 构建配置
 ```
 
 ## 🚀 快速开始
 
 ### 1. 编译项目
 
-```bash
-# 进入项目目录
-cd flex
+在仓库根目录恢复依赖后，使用 Slate 编译。
+[构建环境配置](../README.md#build-with-slate)
 
-# 创建构建目录
-mkdir build && cd build
-
-# 配置 CMake
-cmake ..
-
-# 编译
-cmake --build . --config Release
+```powershell
+slate build --preset release-mingw --target flex
 ```
 
 ### 2. 运行示例
 
-```bash
+```powershell
 # gCanvas GPU 示例（OpenGL/Vulkan 共用 Flex adapter）
-./bin/loading_animation_demo.exe opengl
-./bin/loading_animation_demo.exe vulkan
+slate run --preset release-mingw --target loading_animation_demo -- opengl
+slate run --preset release-mingw --target loading_animation_demo -- vulkan
 
 # OpenGL + GLFW 演示
-./bin/opengl_glfw_demo.exe
+slate run --preset release-mingw --target opengl_glfw_demo
 
 # Direct2D + HWND 演示（Windows）
-./bin/direct2d_hwnd_demo.exe
+slate run --preset release-mingw --target direct2d_hwnd_demo
 
 ```
 

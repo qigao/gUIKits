@@ -28,7 +28,7 @@
 
 ## Task 2: Migrate UI and application consumers
 
-- [ ] Convert FlexPlayer and FlexUI examples to XML + CSS + TBS.
+- [ ] Convert FlexUI examples to XML + CSS + TBS.
 - [ ] Convert FlexChart UI consumers or document an explicit native API replacement.
 - [ ] Keep golden semantic tests comparing legacy and XML compiled programs during migration.
 - [ ] Remove the legacy UI loader only after all application entry points default to XML.

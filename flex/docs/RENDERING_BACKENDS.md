@@ -17,7 +17,7 @@ Flex scene / Renderer contract
              `-- flex_render_engine_gcanvas (能力验证，不注册 backend)
 ```
 
-| 公开 backend | 枚举 | CMake target | 入口 | 内部实现 |
+| 公开 backend | 枚举 | Slate target | 入口 | 内部实现 |
 |---|---|---|---|---|
 | OpenGL | `RendererBackend::OpenGL` | `flex_backend_opengl` | `backends/opengl/init.h` | gCanvas；可显式选 NanoVG 做迁移回滚 |
 | Vulkan | `RendererBackend::Vulkan` | `flex_backend_vulkan` | `backends/vulkan/init.h` | gCanvas 原生 Vulkan command recording |
@@ -127,27 +127,13 @@ blur 不拥有跨帧 surface。`S <= max_blur_samples`（默认 25），单次 p
 
 构建与验证：
 
-```cmake
-option(FLEX_BUILD_RENDER_ENGINE_GCANVAS
-       "Build the internal gCanvas rendering engine" ON)
-option(FLEX_BUILD_GCANVAS_GPU_TESTS
-       "Build real OpenGL/Vulkan Flex-on-gCanvas pixel tests" OFF)
-set(FLEX_OPENGL_RENDER_ENGINE "gcanvas" CACHE STRING
-    "Flex OpenGL drawing engine: gcanvas or nanovg")
-option(FLEX_BUILD_RENDER_ENGINE_NANOVG
-       "Build the legacy NanoVG engine for migration parity tests" OFF)
-option(FLEX_BUILD_OPENGL_ENGINE_PARITY_TESTS
-       "Build same-context NanoVG/gCanvas OpenGL parity tests and benchmark" OFF)
+```powershell
+slate test --preset release-mingw --filter test_gcanvas_renderer
+slate test --preset release-mingw --filter test_gcanvas_gpu
+slate run --preset release-mingw --target benchmark_gcanvas_blur
 ```
 
-```bash
-cmake -S . -B build -DFLEX_BUILD_GCANVAS_GPU_TESTS=ON
-cmake --build build --target test_gcanvas_renderer test_gcanvas_gpu benchmark_gcanvas_blur
-ctest --test-dir build -R "^test_gcanvas_(renderer|gpu)$" --output-on-failure
-./build/bin/benchmark_gcanvas_blur
-```
-
-`benchmark_gcanvas_blur` 不注册为 CTest。它在隐藏的真实 OpenGL/Vulkan 窗口上预热后，
+`benchmark_gcanvas_blur` 通过 `slate run` 独立执行。它在隐藏的真实 OpenGL/Vulkan 窗口上预热后，
 分别测量 16 个图元的典型帧和 96 个图元的压力帧；每组三分之一为 arbitrary path，
 TinyTest 的主结果包含 Flex adapter、path 解析/tessellation、命令提交、GPU 执行与
 present/fence；附加 segment 输出把 `record`、`submit`、`present` 分开。OpenGL 的
@@ -158,8 +144,6 @@ acquire 和 queue submit，故 segment 只用于同一 backend、同一机器和
 仓库内的 GLFW meta_editor、flexUI visual/shadcn/markdown demos，以及 SDL OpenGL
 flexUI Designer 均已迁移到公开 `flex_backend_opengl`，用于验证外部窗口/context 生命周期。
 旧 SDL 软件画布 chart demos 不再进入默认构建；其 renderer-independent 核心与测试仍保留。
-FlexPlayer 还依赖仓库外 FFmpeg SDK 且需要原生 GPU 视频合成器，因此暂不进入顶层支持构建，
-避免把已退休的软件画布路径伪装成可用 fallback。
 
 ## Backend-neutral 创建
 
