@@ -322,6 +322,10 @@ NativeError compile_rule(const Token& token, const ThemeColors& colors,
     float value = 0.0f;
     error = opacity(utility.substr(8), value);
     rule.declaration = {Property::Opacity, value};
+  } else if (starts(utility, "group-opacity-")) {
+    float value = 0.0f;
+    error = opacity(utility.substr(std::string_view("group-opacity-").size()), value);
+    rule.declaration = {Property::GroupOpacity, value};
   } else if (starts(utility, "image-tint-strength-")) {
     float value = 0.0f;
     error = opacity(utility.substr(std::string_view("image-tint-strength-").size()), value);

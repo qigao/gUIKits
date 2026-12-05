@@ -2,6 +2,7 @@
 #undef group
 
 #include <flexUI/render_command.h>
+#include <flexUI/render_manager.h>
 #include <flexUI/renderer.h>
 #include <flexUI/element.h>
 #include <flexUI/box.h>
@@ -408,6 +409,109 @@ spec("RenderCommandList replays backend-neutral commands") {
     clear_inside.end_frame();
     check_throws_as(clear_inside.replay(renderer), std::logic_error);
     check_equal(backend.begin_frame_calls, before);
+  }
+
+  it("captures a mounted native subtree with typed group opacity and binding") {
+    RecordingRenderer backend;
+    backend.layer_capable = true;
+    Box box(&backend);
+    box.set_viewport(100, 80);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="NativeGroup">
+        <div id="root">
+          <div id="group" native-paint="group-opacity-50 hover:group-opacity-75">
+            <div id="red"/><div id="blue" native-paint="group-opacity-25"/>
+          </div>
+          <div id="sibling"/>
+        </div>
+      </ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto registry = WidgetRegistry::builtins();
+
+    RecordingRenderer unavailable;
+    Box rejected_box(&unavailable);
+    const auto denied = UiDocumentInstantiator::instantiate(rejected_box, *program.program, registry);
+    check_false(bool(denied));
+    check(denied.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+    check_null(rejected_box.root());
+    check_equal(rejected_box.owned_element_count(), std::size_t{0});
+
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    box.load_css(R"css(
+      #root { width: 100px; height: 80px; }
+      #group { width: 60px; height: 40px; background-color: #222222; }
+      #red { width: 30px; height: 15px; background-color: #ff0000; }
+      #blue { width: 30px; height: 15px; background-color: #0000ff; }
+      #sibling { width: 20px; height: 10px; background-color: #00ff00; }
+    )css");
+    auto* group_element = box.get_by_id("group");
+    auto* red = box.get_by_id("red");
+    check_not_null(group_element);
+    check_not_null(red);
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.5f, 0.0001f);
+    check_within(red->computed_style->group_opacity, 1.0f, 0.0001f);
+    check_within(group_element->computed_style->opacity, 1.0f, 0.0001f);
+    const auto width = group_element->width();
+    check_true(width > 0);
+
+    Renderer facade(&backend);
+    RenderManager manager(&facade);
+    const auto snapshot = [&] {
+      return manager.build_frame_commands({box.root(), {100, 80, 1}, {0,0,0,1}},
+                                          backend.capabilities());
+    };
+    const auto initial = snapshot();
+    std::vector<float> groups;
+    std::size_t depth = 0;
+    bool red_inside = false, blue_inside = false, sibling_outside = false;
+    for (const auto& command : initial.commands()) {
+      if (const auto* begin = std::get_if<BeginLayerCommand>(&command)) {
+        groups.push_back(begin->opacity); ++depth;
+      } else if (std::holds_alternative<EndLayerCommand>(command)) {
+        check_true(depth > 0); if (depth) --depth;
+      } else if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
+        if (rect->fill.type != Paint::Type::Solid) continue;
+        const auto c = rect->fill.color;
+        if (c.r == 1 && c.g == 0 && c.b == 0) red_inside |= depth == 1;
+        if (c.b == 1 && c.r == 0 && c.g == 0) blue_inside |= depth == 2;
+        if (c.g == 1 && c.r == 0 && c.b == 0) sibling_outside |= depth == 0;
+      } else if (const auto* alpha = std::get_if<SetGlobalAlphaCommand>(&command)) {
+        check_within(alpha->alpha, 1.0f, 0.0001f);
+      }
+    }
+    check_equal(groups.size(), std::size_t{2});
+    if (groups.size() == 2) {
+      check_within(groups[0], 0.5f, 0.0001f);
+      check_within(groups[1], 0.25f, 0.0001f);
+    }
+    check_true(red_inside && blue_inside && sibling_outside);
+    check_equal(depth, std::size_t{0});
+    group_element->set_hover(true);
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.75f, 0.0001f);
+    check_true(initial.signature() != snapshot().signature());
+    check_equal(group_element->width(), width);
+
+    auto& runtime = box.bindings();
+    runtime.inputs().set_number("amount", 0.375);
+    const auto binding = runtime.targets().bind_style_number(*group_element, "group-opacity", "amount");
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.375f, 0.0001f);
+    runtime.inputs().set_number("amount", 1.0);
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 1.0f, 0.0001f);
+    const auto identity = snapshot();
+    const auto layer_count = std::count_if(identity.commands().begin(), identity.commands().end(),
+        [](const auto& cmd) { return std::holds_alternative<BeginLayerCommand>(cmd); });
+    check_equal(layer_count, std::ptrdiff_t{1});
+    check_true(runtime.targets().unbind(binding.id));
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.75f, 0.0001f);
   }
 
   it("mounts a compiled XML native effect and reevaluates real Box hover") {
