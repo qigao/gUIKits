@@ -10,6 +10,24 @@
     "tests"
   ],
   "targets": {
+    "flexUI_jinja_xml": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_jinja_cmeta"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/ui_jinja_xml.cpp"
+        ]
+      }
+    },
     "flexUI": {
       "kind": "static",
       "public": {
