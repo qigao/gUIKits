@@ -38,3 +38,13 @@ runs:
         slate_bin="$PWD/$bundle/bin"
         if [[ "$SLATE_PROFILE" == windows-* ]]; then slate_bin=$(cygpath -w "$slate_bin"); fi
         echo "$slate_bin" >> "$GITHUB_PATH"
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v llvm-ar; then
+          brew list llvm >/dev/null 2>&1 || brew install llvm
+          mkdir -p "$RUNNER_TEMP/slate-archiver"
+          ln -sfn "$(brew --prefix llvm)/bin/llvm-ar" "$RUNNER_TEMP/slate-archiver/llvm-ar"
+          echo "$RUNNER_TEMP/slate-archiver" >> "$GITHUB_PATH"
+        fi

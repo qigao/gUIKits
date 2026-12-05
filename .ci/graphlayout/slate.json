@@ -42,7 +42,7 @@
       "arch": "arm64",
       "toolchains": [
         {
-          "id": "clang"
+          "id": "apple-clang"
         }
       ]
     }
@@ -61,6 +61,14 @@
         "${envPath:LLVM_MINGW_ROOT}/x86_64-w64-mingw32/bin/libunwind.dll",
         "${envPath:LLVM_MINGW_ROOT}/x86_64-w64-mingw32/bin/libwinpthread-1.dll"
       ]
+    },
+    "apple-clang": {
+      "driver": "clang",
+      "hostOs": "macos",
+      "cc": "clang",
+      "cxx": "clang++",
+      "ar": "llvm-ar",
+      "ld": "clang++"
     },
     "clang": {
       "driver": "clang",

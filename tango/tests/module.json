@@ -101,6 +101,7 @@
     },
     "tango_win32_input_test": {
       "kind": "executable",
+      "when": { "os": "windows" },
       "private": {
         "deps": [
           "tango"
