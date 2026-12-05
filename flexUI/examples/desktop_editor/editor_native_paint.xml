@@ -5,11 +5,19 @@
         <image id="preview" src="desktop_editor_assets/preview.ppm" focusable="false"
                native-paint="image-tint-strength-0 hover:image-tint-strength-100 image-tint-color-[#00ff00]"
                on:click="preview_clicked"/>
-        <label id="preview-caption">Hover to preview tint · click to change color</label>
+        <div id="layer-swatch">
+          <div id="layer-group" focusable="false"
+               native-paint="group-opacity-50 hover:group-opacity-75"
+               on:click="group_clicked">
+            <div id="layer-red"/>
+            <div id="layer-blue" native-paint="group-opacity-50"/>
+          </div>
+        </div>
+        <label id="preview-caption">Hover / click the tint or isolated group</label>
       </div>
       <button id="save" on:click="save_document">Save</button>
     </div>
     <textarea id="document">Build native desktop interfaces with XML, Native Tailwind, Toad, and gCanvas.</textarea>
-    <label id="runtime">OpenGL · Slang material · Toad JIT · native DLL service</label>
+    <label id="runtime">gCanvas · Slang material · isolated groups · Toad JIT</label>
   </main>
 </ui>
