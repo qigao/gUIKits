@@ -173,6 +173,7 @@ enum class UiEventKind {
   KeyDown,
   KeyUp,
   TextInput,
+  KeyInputComplete,
   FocusIn,
   FocusOut,
   CompositionStart,

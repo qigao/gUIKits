@@ -1,0 +1,196 @@
+{
+  "targets": {
+    "flexchart_image": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexchart_common",
+          "flexchart_core"
+        ],
+        "includeDirs": [
+          "include",
+          "$builddir/generated/charts/flexchart/marks/image"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "../../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/image_parser_wrapper.cpp",
+          "$builddir/generated/charts/flexchart/marks/image/image_lexer_gen.cpp",
+          "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.cpp",
+          "src/image_renderer.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "image_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/image_parser.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.y"
+          ]
+        },
+        {
+          "name": "image_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.c",
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.h"
+          ]
+        },
+        {
+          "name": "image_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/flexchart/marks/image/image_lexer_gen.c",
+            "$moduledir/src/image_lexer.re"
+          ],
+          "inputs": [
+            "src/image_lexer.re",
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_lexer_gen.c"
+          ]
+        },
+        {
+          "name": "image_lexer_gen_copy",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_lexer_gen.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_lexer_gen.cpp"
+          ]
+        },
+        {
+          "name": "image_parser_gen_copy",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/image/image_parser_gen.cpp"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexchart_image_parser_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexchart",
+          "flexchart_image",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_image_parser.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexChartImageParserTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "flexchart_image_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexchart",
+          "flexchart_image",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_image.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexChartImageTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    }
+  }
+}

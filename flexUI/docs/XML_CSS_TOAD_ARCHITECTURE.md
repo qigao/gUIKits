@@ -523,7 +523,7 @@ Flex DSL：用户不再编写 `.flex` 文档，MIR 也不负责 UI 结构或事�
 
 删除旧 DSL 的门槛：
 
-1. FlexUI、FlexPlayer、examples、FlexChart 与工具中的 `.flex` 消费者均已迁移或明确移除。
+1. FlexUI、examples、FlexChart 与工具中的 `.flex` 消费者均已迁移或明确移除。
 2. XML 对 UI tree、属性、事件、binding 和资源具备等价测试。
 3. CSS/native runtime 对仍需保留的 animation、curve、physics 行为具备回归测试。
 4. 安装树不再导出 `Flex::Compiler`、`Flex::DSL` 或 DSL headers。

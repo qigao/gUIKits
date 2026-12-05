@@ -6,19 +6,20 @@ on:
       - 'tango/**'
       - '.github/scripts/restore-flexui-tango-sdk.py'
       - '.github/workflows/tango-core.yml'
-      - '.github/actions/setup-ccache/**'
-      - '.github/scripts/report-ccache.sh'
+      - '.github/actions/setup-slate/**'
+      - '.ci/tango/**'
+      - 'slates/SaltsBase.json'
   push:
     branches: [master]
     paths:
       - 'tango/**'
       - '.github/scripts/restore-flexui-tango-sdk.py'
       - '.github/workflows/tango-core.yml'
-      - '.github/actions/setup-ccache/**'
-      - '.github/scripts/report-ccache.sh'
+      - '.github/actions/setup-slate/**'
+      - '.ci/tango/**'
+      - 'slates/SaltsBase.json'
 
 permissions:
-  actions: read
   contents: read
   packages: read
 
@@ -38,59 +39,34 @@ jobs:
         include:
           - os: ubuntu-24.04
             profile: linux-clang-x64
+            slate-profile: linux-x64
           - os: macos-latest
             profile: macos-clang-arm64
+            slate-profile: macos-arm64
           - os: windows-latest
             profile: windows-llvm-mingw-x64
+            slate-profile: windows-x64
     env:
       SDK_PROFILE: ${{ matrix.profile }}
-      CC: clang
-      CXX: clang++
     steps:
-      - name: Resolve immutable Actions run head
-        id: run_head
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          sha="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq '.head_sha')"
-          [[ "$sha" =~ ^[0-9a-fA-F]{40}$ && ! "$sha" =~ ^0+$ ]]
-          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
-          printf 'RunHead=%s\n' "$sha"
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.run_head.outputs.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Verify immutable Stun checkout
-        shell: bash
-        env:
-          EXPECTED_STUN_SHA: ${{ steps.run_head.outputs.sha }}
-        run: test "$(git rev-parse HEAD)" = "$EXPECTED_STUN_SHA"
-
       - name: Select LLVM-MinGW x64
         if: runner.os == 'Windows'
-        id: mingw
-        uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@b1febdf10867f0e2cfcd3751bf83acaba3073280
+        uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@ec58174a83d92c8423feeb9d4aac05219bb03424
         with:
+          version: '20261020'
           target: x64
-
-      - name: Use the selected LLVM-MinGW compilers
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          "CC=${{ steps.mingw.outputs.cc }}" >> $env:GITHUB_ENV
-          "CXX=${{ steps.mingw.outputs.cxx }}" >> $env:GITHUB_ENV
-
-      - name: Install and restore verified ccache compiler outputs
-        uses: ./.github/actions/setup-ccache
-        with:
-          profile: tango-core
-          source_sha: ${{ steps.run_head.outputs.sha }}
+          build-type: toolchain-only
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: ./.github/actions/setup-slate
+        with:
+          profile: ${{ matrix.slate-profile }}
 
       - name: Cache pinned published SDK archives
         uses: actions/cache@v4
@@ -107,96 +83,36 @@ jobs:
             --archives "$RUNNER_TEMP/stun-sdk-archives" \
             --profile "$SDK_PROFILE" --packages salts-base --export-env
 
-      - name: Configure Tango standalone
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake -S tango -B build/tango -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
-            -DTANGO_BUILD_CPP_INTEROP_TESTS=ON \
-            -DCMAKE_MAP_IMPORTED_CONFIG_DEBUG=Release \
-            "-DCMAKE_C_COMPILER=$CC" "-DCMAKE_CXX_COMPILER=$CXX" \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT"
-
-      - name: Build Tango and real static-link test
-        shell: bash
-        run: cmake --build build/tango --config Debug --parallel 2
-      - name: Run core regressions
-        shell: bash
-        run: ctest --test-dir build/tango -C Debug --no-tests=error --output-on-failure
-
-      - name: Configure ASan/UBSan async mailbox
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake -S tango -B build/tango-sanitizers -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT" \
-            "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer" \
-            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined" \
-            -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
-            -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
-
-      - name: Build ASan/UBSan async mailbox
-        if: runner.os == 'Linux'
-        shell: bash
-        run: cmake --build build/tango-sanitizers --config Debug --parallel 2
-
-      - name: Run ASan/UBSan regressions
-        if: runner.os == 'Linux'
+      - name: Build and run native Tango tests
         shell: bash
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: |
           set -euo pipefail
-          ctest --test-dir build/tango-sanitizers -C Debug --output-on-failure
+          preset=native
+          if [[ "$RUNNER_OS" == Linux ]]; then preset=asan; fi
+          mkdir -p build
+          slate test --root .ci/tango --preset "$preset" 2>&1 | tee build/tango-tests.log
 
-      - name: Configure TSan async mailbox
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          cmake -S tango -B build/tango-tsan -G Ninja \
-            -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON \
-            "-DCMAKE_PREFIX_PATH=$SALTS_BASE_ROOT" \
-            "-DCMAKE_C_FLAGS=-fsanitize=thread -fno-omit-frame-pointer -g" \
-            "-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=thread" \
-            -DCMAKE_FIND_USE_PACKAGE_REGISTRY=OFF \
-            -DCMAKE_FIND_USE_SYSTEM_PACKAGE_REGISTRY=OFF
-
-      - name: Build TSan async mailbox
-        if: runner.os == 'Linux'
-        shell: bash
-        run: cmake --build build/tango-tsan --config Debug --parallel 2
-
-      - name: Run TSan async mailbox regression
+      - name: Run the async mailbox with ThreadSanitizer
         if: runner.os == 'Linux'
         shell: bash
         env:
           TSAN_OPTIONS: halt_on_error=1
         run: |
           set -euo pipefail
-          ctest --test-dir build/tango-tsan -C Debug \
-            -R '^tango_async_queue_test' --output-on-failure
-      # Compiler-cache proof is distinct from successful SDK restore and
-      # from TSan/ASan/UBSan completion. A cold cache may have zero hits;
-      # zero cacheable C/C++ compilations fails the CI job.
-      - name: Require actual C11 and C++ compiler cache statistics
-        shell: bash
-        run: bash .github/scripts/report-ccache.sh tango-core
+          slate test --root .ci/tango --preset tsan --filter tango_async_queue_test \
+            2>&1 | tee build/tango-tsan.log
 
-      - name: Preserve exact-head Tango and compiler-cache evidence
+      - name: Preserve exact-head Tango evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tango-native-${{ runner.os }}-${{ runner.arch }}-${{ steps.run_head.outputs.sha }}
+          name: tango-native-${{ runner.os }}-${{ runner.arch }}-${{ github.event.pull_request.head.sha || github.sha }}
           retention-days: 3
           if-no-files-found: warn
           path: |
             ${{ runner.temp }}/stun-native-sdk/sdk-provenance.json
-            ${{ runner.temp }}/stun-ccache-stats-tango-core.tsv
-            build/tango/Testing/Temporary/LastTest.log
-            build/tango-sanitizers/Testing/Temporary/LastTest.log
-            build/tango-tsan/Testing/Temporary/LastTest.log
+            build/tango-tests.log
+            build/tango-tsan.log

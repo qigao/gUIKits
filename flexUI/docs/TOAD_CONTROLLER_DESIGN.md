@@ -67,6 +67,29 @@ export 首次解析后保存 handle 与 arity metadata。FlexUI 根据 callback 
 missing export、错误 arity 或未知 handle 明确失败。结果容器在下一次 native 操作前重置，
 adapter 必须在此之前将需要的字符串、mutation 与 command 数据复制到宿主所有对象。
 
+键盘事件 record 直接传递已有 `key`、`modifiers`、`native_scancode`（合成事件为 -1）与
+`repeat`（布尔值；首次按下和释放为 false）。小键盘与左右修饰键保持独立身份，
+CapsLock/NumLock 保留在 modifier 位中。键盘事件的 `key_name` 为原生当前布局提供的 UTF-8 可打印键名，
+无名称时为空字符串，不等于 Shift 后字符或提交文本。`shifted_key_name` 为原生 Shift-only 布局转换，
+macOS 使用真实 NSEvent 同步作用域，X11 查询回调时当前 XKB 布局组；无可靠转换时为空字符串。
+`base_layout_key` 为标准 PC-101 物理键参考 Unicode 编码（字母为小写），
+不可映射、国际扩展键、小键盘及功能键为 0；与当前布局、Shift 映射、提交文本无关。
+按键不合成 TextInput；IME 构字、提交文本仍为独立事件。
+`key_input_id` 为 Window 内原生按下/重复与实际普通提交文本的关联 ID。
+目前仅 Cocoa 的同一原生解释作用域可提供，释放、IME 会话和未关联事件为 0；
+原生 keyDown: 成功返回后通过 `key_input_complete` 通知事务结束，即使未提交文本也通知。
+`composition_observed` 仅表示该作用域观察到构字活动，不推断按键是否被 IME 消费。
+FlexUI 路由以原始 generation 和 focus revision 验证所有关联事件；焦点丢失则退役，
+不向新控件派发旧事务的文本或结束通知。终端组包及 Kitty 编码仍归 ClearTTY。
+构字更新的 `composition_caret` 为构字 UTF-8 文本中的字节偏移；-1 表示原生输入没有提供位置。
+`composition_clauses` 是有序 record 列表，每项包含半开 UTF-8 字节范围 `begin` / `end`
+和 `attribute`（`unknown`、`input`、`converted`、`target_converted`、`target_input`、
+`input_error`、`fixed_converted`、`selected`、`emphasized`）。后两种仅表示原生选区或强调样式，
+不推断转换状态。无原生子句数据或非构字事件时为真正的空列表。
+沿用既有未被控件消费的事件通知契约，不增加旁路观察接口。
+不新增旧名称别名或另一套脚本输入接口。真实 XML 应用的 press/repeat/release 回归分别由
+Toad Interpreter/JIT 执行，纳入现有 Runtime conformance 的 Linux XML 作业。
+
 事件、帧与服务 completion 使用各自声明的 record；request ID、generation 等整数必须
 能表示为 Toad 的 `int64`。越界、无效字符串、非有限数值或不匹配字段类型均直接返回错误。
 

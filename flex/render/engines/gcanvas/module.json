@@ -1,0 +1,28 @@
+{
+  "targets": {
+    "flex_render_engine_gcanvas": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flex_render",
+          "gcanvas_core",
+          "canvas_svg",
+          "gcanvas_opengl"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "renderer.cpp"
+        ]
+      },
+      "private": {
+        "defines": {
+          "FLEX_GCANVAS_HAS_OPENGL": "1"
+        }
+      }
+    }
+  }
+}

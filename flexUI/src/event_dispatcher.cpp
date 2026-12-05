@@ -399,7 +399,8 @@ void EventDispatcher::dispatch(Event &event, Element *root) {
   }
   // 键盘事件路由到焦点元素
   else if (event.type == EventType::KeyDown || event.type == EventType::KeyUp ||
-           event.type == EventType::TextInput || event.type == EventType::CompositionStart ||
+           event.type == EventType::TextInput || event.type == EventType::KeyInputComplete ||
+           event.type == EventType::CompositionStart ||
            event.type == EventType::CompositionUpdate || event.type == EventType::CompositionEnd) {
     target = focused_;
   }
@@ -530,6 +531,7 @@ void EventDispatcher::notify_framework_event(const Event &event, Element *target
 void EventDispatcher::set_focus(Element *elem) {
   if (focused_ == elem)
     return;
+  ++focus_revision_;
 
   // Focus callbacks may synchronously run the application while the target
   // and its ancestors are still borrowed but not yet stored in focused_.

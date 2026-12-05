@@ -1,0 +1,97 @@
+{
+  "targets": {
+    "flexUI_controller": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI",
+          "flexUI_services"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_core"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "application.cpp",
+          "application_command.cpp",
+          "application_completion.cpp",
+          "application_service_requests.cpp",
+          "application_service_dispatcher.cpp",
+          "application_host_bridge.cpp",
+          "controller.cpp",
+          "mutation.cpp",
+          "box_mutation_host.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexUI_controller_toad": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI_controller"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_toad_script"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1",
+          "TOAD_SCRIPT_USE_SHARED": null
+        }
+      },
+      "sources": {
+        "files": [
+          "application_toad.cpp",
+          "controller_toad.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

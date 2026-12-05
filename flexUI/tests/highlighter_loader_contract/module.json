@@ -1,0 +1,31 @@
+{
+  "targets": {
+    "ts-lang-contract": {
+      "kind": "shared",
+      "outputPrefix": "",
+      "sources": { "files": ["plugin_contract.c"] },
+      "private": { "includeDirs": ["../../include"] }
+    },
+    "test_highlighter_loader_contract": {
+      "kind": "executable",
+      "sources": {
+        "files": [
+          "test_loader_contract.cpp",
+          "../../src/highlighters/ts_plugin_loader.cpp",
+          "../../src/highlighters/treesitter_highlighter.cpp",
+          "../../src/syntax_highlighter.cpp"
+        ]
+      },
+      "private": { "includeDirs": ["../../include"] },
+      "variants": [
+        { "when": { "os": "linux" }, "private": { "libs": ["pthread", "dl"] } },
+        { "when": { "config": "tsan" }, "private": { "linkFlags": ["-no-pie"] } }
+      ],
+      "test": {
+        "name": "highlighter_loader_platform_and_concurrency",
+        "args": ["${artifact:ts-lang-contract}"],
+        "timeout": 120
+      }
+    }
+  }
+}

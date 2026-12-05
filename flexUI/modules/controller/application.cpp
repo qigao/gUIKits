@@ -54,6 +54,8 @@ std::optional<UiEventKind> to_ui_event_kind(EventType type) noexcept {
     return UiEventKind::KeyUp;
   case EventType::TextInput:
     return UiEventKind::TextInput;
+  case EventType::KeyInputComplete:
+    return UiEventKind::KeyInputComplete;
   case EventType::FocusIn:
     return UiEventKind::FocusIn;
   case EventType::FocusOut:
@@ -145,9 +147,18 @@ private:
     snapshot.delta_y = event.delta_y;
     snapshot.button = static_cast<std::int32_t>(event.button);
     snapshot.key = static_cast<std::int32_t>(event.key);
+    snapshot.native_scancode = event.native_scancode;
+    snapshot.key_name = event.key_name;
+    snapshot.shifted_key_name = event.shifted_key_name;
+    snapshot.base_layout_key = event.base_layout_key;
+    snapshot.key_input_id = event.key_input_id;
+    snapshot.composition_observed = event.composition_observed;
+    snapshot.repeat = event.repeat;
     snapshot.modifiers = event.mods;
     snapshot.text = event.text;
     snapshot.composition_text = event.composition_text;
+    snapshot.composition_caret = event.composition_caret;
+    snapshot.composition_clauses = event.composition_clauses;
     snapshot.timestamp_ms = event.timestamp_ms;
     snapshot.handled = event.handled;
     snapshot.propagate = event.propagate;
@@ -1266,6 +1277,11 @@ DesktopApplicationBuilder &DesktopApplicationBuilder::renderer(flex::Renderer *r
 
 DesktopApplicationBuilder &DesktopApplicationBuilder::box_options(BoxOptions options) {
   impl_->config.box_options = std::move(options);
+  return *this;
+}
+
+DesktopApplicationBuilder &DesktopApplicationBuilder::clipboard_port(clipboard::Port port) {
+  impl_->config.box_options.clipboard = port;
   return *this;
 }
 

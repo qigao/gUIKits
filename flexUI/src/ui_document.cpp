@@ -362,6 +362,7 @@ static constexpr std::pair<std::string_view, UiEventKind> kUiEvents[] = {
     {"key_down", UiEventKind::KeyDown},
     {"key_up", UiEventKind::KeyUp},
     {"text_input", UiEventKind::TextInput},
+    {"key_input_complete", UiEventKind::KeyInputComplete},
     {"focus_in", UiEventKind::FocusIn},
     {"focus_out", UiEventKind::FocusOut},
     {"composition_start", UiEventKind::CompositionStart},

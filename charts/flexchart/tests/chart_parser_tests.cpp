@@ -1,4 +1,5 @@
-#include "tinytest.h"
+#include "tinytest.hpp"
+#include <string_view>
 #include <cmath>
 #include <string>
 #include "flexchart/flexchart.h"
@@ -54,7 +55,7 @@ spec("flexchart_parser") {
                 &program, error);
 
             check_false(success);
-            check_string_contains(error, "unexpected character '@'");
+            check(std::string_view(error).find("unexpected character '@'") != std::string_view::npos);
         }
     }
 
@@ -256,7 +257,7 @@ spec("flexchart_parser") {
 
         it("should support descending ranges") {
             auto records = generate_expr_records("t * 2", {{"t", {3, 0, -1}}});
-            check_size_eq(records.size(), 4);
+            check_equal(records.size(), 4);
             check(std::fabs((get_double_val(records.front().get("t"))) - (3.0)) <= (0.001));
             check(std::fabs((get_double_val(records.back().get("t"))) - (0.0)) <= (0.001));
         }
