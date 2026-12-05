@@ -73,6 +73,7 @@
         ]
       },
       "private": {
+        "deps": ["native_threads"],
         "includeDirs": [
           "$builddir/generated/charts/ui",
           "$root/vendor/tinyfsm",
