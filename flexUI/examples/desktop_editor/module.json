@@ -6,6 +6,7 @@
         "deps": [
           "flexUI_gcanvas_plugin_window_host",
           "flexUI_controller_toad",
+          "chart_ui",
           "sdk_salts_core"
         ],
         "includeDirs": [

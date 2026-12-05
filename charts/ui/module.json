@@ -64,7 +64,9 @@
       "public": {
         "deps": [
           "flexUI",
-          "flex"
+          "flex",
+          "graph_orthogonal",
+          "graph_port_bindings"
         ],
         "includeDirs": [
           "include"
@@ -85,7 +87,9 @@
           "src/chart_frame.cpp",
           "src/infographic_frame.cpp",
           "src/dotgraph_frame.cpp",
-          "src/flex_node_plot_widget.cpp"
+          "src/flex_node_plot_widget.cpp",
+          "src/graph_canvas_widget.cpp",
+          "src/graph_edit_document.cpp"
         ]
       },
       "variants": [
