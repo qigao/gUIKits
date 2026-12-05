@@ -1,0 +1,196 @@
+{
+  "targets": {
+    "flexchart_arc": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexchart_common",
+          "flexchart_core"
+        ],
+        "includeDirs": [
+          "include",
+          "$builddir/generated/charts/flexchart/marks/arc"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "../../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/arc_parser_wrapper.cpp",
+          "$builddir/generated/charts/flexchart/marks/arc/arc_lexer_gen.cpp",
+          "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.cpp",
+          "src/arc_renderer.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "arc_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/arc_parser.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.y"
+          ]
+        },
+        {
+          "name": "arc_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.c",
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.h"
+          ]
+        },
+        {
+          "name": "arc_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/flexchart/marks/arc/arc_lexer_gen.c",
+            "$moduledir/src/arc_lexer.re"
+          ],
+          "inputs": [
+            "src/arc_lexer.re",
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_lexer_gen.c"
+          ]
+        },
+        {
+          "name": "arc_lexer_gen_copy",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_lexer_gen.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_lexer_gen.cpp"
+          ]
+        },
+        {
+          "name": "arc_parser_gen_copy",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/arc/arc_parser_gen.cpp"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexchart_arc_parser_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexchart",
+          "flexchart_arc",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_arc_parser.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexChartArcParserTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "flexchart_arc_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexchart",
+          "flexchart_arc",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_arc.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexChartArcTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    }
+  }
+}

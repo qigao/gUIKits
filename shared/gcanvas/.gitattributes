@@ -1,4 +1,0 @@
-# Generated shader assets are compared byte-for-byte with compiler manifests.
-include/gcanvas/generated/*.hpp text eol=lf
-src/shaders/generated/*.hpp text eol=lf
-src/shaders/generated/*.inc text eol=lf

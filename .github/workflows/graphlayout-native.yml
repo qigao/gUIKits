@@ -1,99 +1,63 @@
 name: GraphLayout native algorithm qualification
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
     paths:
-      - 'shared/layout/**'
-      - 'charts/dotgraph/**'
-      - 'charts/mermaid/flowchart/**'
-      - 'charts/mermaid/mindmap/**'
-      - 'charts/infographic/**'
-      - 'vendor/CMakeLists.txt'
-      - 'vendor/cola/**'
+      - 'charts/**'
+      - 'slate.json'
+      - 'tools/slate/restore_gcanvas.py'
+      - '.ci/graphlayout/**'
+      - '.github/actions/setup-slate/**'
       - '.github/workflows/graphlayout-native.yml'
-      - '.github/actions/setup-ccache/**'
   push:
     branches: [master]
     paths:
-      - 'shared/layout/**'
-      - 'charts/dotgraph/**'
-      - 'charts/mermaid/flowchart/**'
-      - 'charts/mermaid/mindmap/**'
-      - 'charts/infographic/**'
-      - 'vendor/CMakeLists.txt'
-      - 'vendor/cola/**'
+      - 'charts/**'
+      - 'slate.json'
+      - 'tools/slate/restore_gcanvas.py'
+      - '.ci/graphlayout/**'
+      - '.github/actions/setup-slate/**'
       - '.github/workflows/graphlayout-native.yml'
-      - '.github/actions/setup-ccache/**'
   workflow_dispatch:
 
 permissions:
-  actions: read
   contents: read
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'workflow_dispatch' || (github.event.action == 'labeled' && github.event.label.name != 'ci/full')) && github.run_id || 'qualification' }}
-  cancel-in-progress: true
 
 jobs:
   graphlayout:
-    if: github.event.action != 'labeled' || github.event.label.name == 'ci/full'
     name: ${{ matrix.os }} / ${{ matrix.toolchain }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-24.04
             toolchain: clang
+            profile: linux-x64
           - os: macos-15
             toolchain: appleclang
+            profile: macos-arm64
           - os: windows-2025
             toolchain: llvm-mingw
-    runs-on: ${{ matrix.os }}
-    env:
-      CC: clang
-      CXX: clang++
+            profile: windows-x64
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - name: Select LLVM-MinGW x64
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/setup-slate
+        with:
+          profile: ${{ matrix.profile }}
+      - uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@ec58174a83d92c8423feeb9d4aac05219bb03424
         if: runner.os == 'Windows'
-        id: mingw
-        uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@ec58174a83d92c8423feeb9d4aac05219bb03424 # v0.1.9
         with:
           version: '20261020'
           target: x64
           build-type: toolchain-only
-      - name: Set native Windows compiler
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          "CC=${{ steps.mingw.outputs.cc }}" >> $env:GITHUB_ENV
-          "CXX=${{ steps.mingw.outputs.cxx }}" >> $env:GITHUB_ENV
-      - name: Install pinned ccache C/C++ compiler launcher
-        uses: ./.github/actions/setup-ccache
-        with:
-          profile: graphlayout-${{ matrix.toolchain }}
-          source_sha: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Configure production GraphLayout
+      - name: Verify GraphLayout and chart adapters
         shell: bash
         run: |
-          cmake -S shared/layout -B build/graphlayout -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
-            "-DCMAKE_CXX_COMPILER=$CXX"
-      - name: Build real independent GraphLayout libraries and tests
-        shell: bash
-        run: cmake --build build/graphlayout --config Release --parallel 2
-      - name: Run GraphLayout algorithm qualification
-        shell: bash
-        run: ctest --test-dir build/graphlayout -C Release --no-tests=error --output-on-failure
-      - name: Archive exact-head GraphLayout test evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: graphlayout-${{ matrix.toolchain }}-${{ github.event.pull_request.head.sha || github.sha }}
-          retention-days: 3
-          if-no-files-found: warn
-          path: |
-            build/graphlayout/Testing/Temporary/LastTest.log
+          slate exec restore-gcanvas
+          slate test --root .ci/graphlayout

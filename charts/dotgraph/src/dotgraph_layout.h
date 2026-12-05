@@ -2,8 +2,8 @@
 
 #include "dotgraph/dotgraph_ast.h"
 #include "dotgraph/dotgraph_ports.h"
-#include "stun/graphlayout/graph.h"
-#include "stun/graphlayout/orthogonal.h"
+#include "graphlayout/graph.h"
+#include "graphlayout/orthogonal.h"
 
 #include <cstddef>
 #include <string>
@@ -15,7 +15,7 @@ namespace dotgraph {
 // DOT-specific graph semantics and rank direction. The solver remains shared.
 // Caller measures widths/heights and retains ownership of AST nodes.
 // The returned placement preserves the caller's ordered node indices.
-stun::graphlayout::Layout place_dot_nodes(
+graphlayout::Layout place_dot_nodes(
     const DotGraphDiagram* diagram,
     const std::vector<DotGraphNode*>& nodes,
     const std::unordered_map<std::string, std::size_t>& index_of,
@@ -26,10 +26,10 @@ stun::graphlayout::Layout place_dot_nodes(
 // Caller supplies actual measured local node port locations; named endpoints
 // with no matching measured port reject explicitly. Both native Orthogonal
 // and Polyline route with exactly the same validated resolved port geometry.
-stun::graphlayout::Routes route_dot_edges(
+graphlayout::Routes route_dot_edges(
     const DotGraphDiagram* diagram,
     const std::unordered_map<std::string, std::size_t>& index_of,
-    const stun::graphlayout::Layout& placement,
+    const graphlayout::Layout& placement,
     const std::vector<MeasuredDotPort>& measured_ports = {});
 
 } // namespace dotgraph

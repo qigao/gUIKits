@@ -96,14 +96,13 @@ See `examples/demo.cpp` and `examples/full_editor_app.cpp` for a complete refere
 
 ## Building
 
-```bash
-cmake -B build
-cmake --build build
+Restore the project's dependencies and run from the repository root.
+[Slate build setup](../README.md#build-with-slate)
 
-# Run examples
-./build/sdk_minimal_demo      # Minimal SDK usage
-./build/line_tool_demo        # Custom tool example
-./build/meta_editor_demo      # Full editor with all panels
+```powershell
+slate run --preset release-mingw --target sdk_minimal_demo
+slate run --preset release-mingw --target cad_editor_demo
+slate run --preset release-mingw --target svg_editor_demo
 ```
 
 ## Controls

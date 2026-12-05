@@ -1,0 +1,152 @@
+{
+  "targets": {
+    "tango_async_queue_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "tango",
+          "sdk_salts_core"
+        ],
+        "includeDirs": [
+          "../src"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tango_async_queue_test.c"
+        ]
+      },
+      "test": {
+        "name": "tango_async_queue_test",
+        "labels": [
+          "tango"
+        ]
+      }
+    },
+    "tango_core_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "tango"
+        ],
+        "includeDirs": [
+          "../src"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tango_core_test.c"
+        ]
+      },
+      "test": {
+        "name": "tango_core_test",
+        "labels": [
+          "tango"
+        ]
+      }
+    },
+    "tango_stream_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "tango"
+        ],
+        "includeDirs": [
+          "../src"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tango_stream_test.c"
+        ]
+      },
+      "test": {
+        "name": "tango_stream_test",
+        "labels": [
+          "tango"
+        ]
+      }
+    },
+    "tango_transcript_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "tango",
+          "sdk_salts_core"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tango_transcript_test.c"
+        ]
+      },
+      "test": {
+        "name": "tango_transcript_test",
+        "labels": [
+          "tango"
+        ]
+      }
+    },
+    "tango_win32_input_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "tango"
+        ],
+        "includeDirs": [
+          "../src"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tango_win32_input_test.c"
+        ]
+      },
+      "test": {
+        "name": "tango_win32_input_test",
+        "labels": [
+          "tango"
+        ]
+      }
+    },
+    "tango_cpp_owner_bridge_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "tango",
+          "native_threads"
+        ],
+        "includeDirs": [
+          "../src"
+        ]
+      },
+      "sources": {
+        "files": [
+          "tango_cpp_owner_bridge_test.cpp"
+        ]
+      },
+      "test": {
+        "name": "tango_cpp_owner_bridge_test",
+        "labels": [
+          "tango"
+        ],
+        "timeout": 120
+      }
+    }
+  }
+}

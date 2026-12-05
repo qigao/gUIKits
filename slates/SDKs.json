@@ -1,0 +1,141 @@
+{
+  "include": [
+    "SaltsBase.json"
+  ],
+  "targets": {
+    "sdk_cmeta": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:CMETA_ROOT}/include"
+        ],
+        "deps": [
+          "sdk_salts_core"
+        ],
+        "libs": [
+          "${envPath:CMETA_ROOT}/lib/libcmeta_cmeta.a"
+        ]
+      }
+    },
+    "sdk_cmeta_plugin": {
+      "provider": { "root": "$root" },
+      "public": {
+        "deps": [
+          "sdk_cmeta_plugin_abi"
+        ],
+        "libs": [
+          "${envPath:CMETA_ROOT}/lib/libcmeta_plugin.a"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_core"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "libs": [
+              "dl"
+            ]
+          }
+        }
+      ]
+    },
+    "sdk_cmeta_plugin_abi": {
+      "kind": "header_only",
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:CMETA_ROOT}/include"
+        ],
+        "deps": [
+          "sdk_cmeta"
+        ]
+      }
+    },
+    "sdk_salts_mustache": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_UTILS_ROOT}/include",
+          "${envPath:SALTS_UTILS_ROOT}/include/mustache"
+        ],
+        "deps": [
+          "sdk_salts_core"
+        ],
+        "libs": [
+          "${envPath:SALTS_UTILS_ROOT}/lib/libmustache.a"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_json_parser",
+          "sdk_salts_xml_parser"
+        ]
+      }
+    },
+    "sdk_toad_script": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:TOAD_ROOT}/include"
+        ],
+        "defines": {
+          "TOAD_SCRIPT_USE_SHARED": null
+        },
+        "deps": [
+          "sdk_salts_core",
+          "sdk_cmeta_plugin"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "runtimeBins": [
+            "${envPath:TOAD_ROOT}/bin/libtoad_script.dll",
+            "${envPath:SALTS_UTILS_ROOT}/bin/libdata_bind.dll"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:TOAD_ROOT}/lib/libtoad_script.dll.a"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "runtimeBins": [
+            "${envPath:TOAD_ROOT}/lib/libtoad_script.so",
+            "${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.so"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:TOAD_ROOT}/lib/libtoad_script.so",
+              "${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.so"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "runtimeBins": [
+            "${envPath:TOAD_ROOT}/lib/libtoad_script.dylib",
+            "${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.dylib"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:TOAD_ROOT}/lib/libtoad_script.dylib"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

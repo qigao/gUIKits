@@ -1,9 +1,9 @@
 #include "dotgraph_layout.h"
-#include "stun/graphlayout/layered.h"
-#include "stun/graphlayout/polyline.h"
-#include "stun/graphlayout/polyline_nudging.h"
-#include "stun/graphlayout/nudging.h"
-#include "stun/graphlayout/port_bindings.h"
+#include "graphlayout/layered.h"
+#include "graphlayout/polyline.h"
+#include "graphlayout/polyline_nudging.h"
+#include "graphlayout/nudging.h"
+#include "graphlayout/port_bindings.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -12,7 +12,7 @@
 
 namespace dotgraph {
 
-stun::graphlayout::Layout place_dot_nodes(
+graphlayout::Layout place_dot_nodes(
     const DotGraphDiagram* diagram,
     const std::vector<DotGraphNode*>& nodes,
     const std::unordered_map<std::string, std::size_t>& index_of,
@@ -22,7 +22,7 @@ stun::graphlayout::Layout place_dot_nodes(
     if (!diagram || nodes.size() != widths.size() || nodes.size() != heights.size())
         throw std::invalid_argument("dotgraph: mismatched graph placement inputs");
 
-    stun::graphlayout::Graph graph;
+    graphlayout::Graph graph;
     graph.nodes.reserve(nodes.size());
     for (std::size_t i = 0; i < nodes.size(); ++i) {
         if (!nodes[i] || !nodes[i]->id)
@@ -37,27 +37,27 @@ stun::graphlayout::Layout place_dot_nodes(
         graph.edges.push_back({source->second, target->second});
     }
 
-    stun::graphlayout::Options options;
+    graphlayout::Options options;
     options.node_gap = node_gap;
     options.layer_gap = layer_gap;
     switch (diagram->rankdir) {
-    case DG_RANKDIR_TB: options.direction = stun::graphlayout::Direction::TopToBottom; break;
-    case DG_RANKDIR_BT: options.direction = stun::graphlayout::Direction::BottomToTop; break;
-    case DG_RANKDIR_LR: options.direction = stun::graphlayout::Direction::LeftToRight; break;
-    case DG_RANKDIR_RL: options.direction = stun::graphlayout::Direction::RightToLeft; break;
+    case DG_RANKDIR_TB: options.direction = graphlayout::Direction::TopToBottom; break;
+    case DG_RANKDIR_BT: options.direction = graphlayout::Direction::BottomToTop; break;
+    case DG_RANKDIR_LR: options.direction = graphlayout::Direction::LeftToRight; break;
+    case DG_RANKDIR_RL: options.direction = graphlayout::Direction::RightToLeft; break;
     default: throw std::invalid_argument("graphlayout: unsupported DOT rank direction");
     }
-    stun::graphlayout::Layout placement;
-    const auto result = stun::graphlayout::layout_layered(graph, placement, options);
+    graphlayout::Layout placement;
+    const auto result = graphlayout::layout_layered(graph, placement, options);
     if (!result) throw std::invalid_argument("graphlayout: " + result.message);
     return placement;
 }
 
 
 namespace {
-stun::graphlayout::Port dot_port(std::size_t node, DotGraphCompass compass,
+graphlayout::Port dot_port(std::size_t node, DotGraphCompass compass,
                                 DotGraphCompass fallback) {
-    using stun::graphlayout::Side;
+    using graphlayout::Side;
     const auto selected = compass == DG_COMPASS_NONE ? fallback : compass;
     switch (selected) {
     case DG_COMPASS_N: return {node, Side::North, 0.5};
@@ -74,8 +74,8 @@ stun::graphlayout::Port dot_port(std::size_t node, DotGraphCompass compass,
     }
 }
 
-stun::graphlayout::Side measured_side(DotGraphCompass side) {
-    using stun::graphlayout::Side;
+graphlayout::Side measured_side(DotGraphCompass side) {
+    using graphlayout::Side;
     switch (side) {
     case DG_COMPASS_N: return Side::North;
     case DG_COMPASS_E: return Side::East;
@@ -86,9 +86,9 @@ stun::graphlayout::Side measured_side(DotGraphCompass side) {
     }
 }
 
-bool named_compass_matches(const stun::graphlayout::Port& port,
+bool named_compass_matches(const graphlayout::Port& port,
                            DotGraphCompass compass) {
-    using stun::graphlayout::Side;
+    using graphlayout::Side;
     constexpr double epsilon = 1e-12;
     switch (compass) {
     case DG_COMPASS_NONE: return true;
@@ -113,11 +113,11 @@ bool named_compass_matches(const stun::graphlayout::Port& port,
     }
 }
 
-stun::graphlayout::Port resolve_dot_port(
+graphlayout::Port resolve_dot_port(
     std::size_t node, const char* name, DotGraphCompass compass,
-    DotGraphCompass fallback, const stun::graphlayout::NamedPortBindings& bindings) {
+    DotGraphCompass fallback, const graphlayout::NamedPortBindings& bindings) {
     if (!name || !name[0]) return dot_port(node, compass, fallback);
-    const auto* bound = stun::graphlayout::find_named_port(bindings, node, name);
+    const auto* bound = graphlayout::find_named_port(bindings, node, name);
     if (!bound)
         throw std::invalid_argument("graphlayout: DOT named port '" + std::string(name) +
                                     "' has no measured boundary geometry");
@@ -127,12 +127,12 @@ stun::graphlayout::Port resolve_dot_port(
 }
 }
 
-stun::graphlayout::Routes route_dot_edges(
+graphlayout::Routes route_dot_edges(
     const DotGraphDiagram* diagram,
     const std::unordered_map<std::string, std::size_t>& index_of,
-    const stun::graphlayout::Layout& placement,
+    const graphlayout::Layout& placement,
     const std::vector<MeasuredDotPort>& measured_ports) {
-    using namespace stun::graphlayout;
+    using namespace graphlayout;
     if (!diagram) throw std::invalid_argument("graphlayout: null DOT diagram");
     if (diagram->routing_mode != DG_ROUTE_ORTHOGONAL &&
         diagram->routing_mode != DG_ROUTE_POLYLINE)
