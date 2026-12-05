@@ -19,7 +19,8 @@
       },
       "sources": {
         "files": [
-          "main.cpp"
+          "main.cpp",
+          "native_timeline_widget.cpp"
         ]
       },
       "variants": [
