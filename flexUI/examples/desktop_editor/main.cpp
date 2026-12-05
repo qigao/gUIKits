@@ -429,8 +429,8 @@ int main(int argc, char **argv) {
   initial_graph.nodes = {{"beta", 440.0, 36.0, 120.0, 72.0, false},
                          {"alpha", 55.0, 36.0, 125.0, 72.0, false}};
   initial_graph.ports = {
-      {"sink", "beta", stun::graphlayout::Side::West, 0.0, 36.0, false},
-      {"source", "alpha", stun::graphlayout::Side::East, 125.0, 36.0, true}};
+      {"sink", "beta", graphlayout::Side::West, 0.0, 36.0, false},
+      {"source", "alpha", graphlayout::Side::East, 125.0, 36.0, true}};
   if (const auto status = graph_model->initialize(std::move(initial_graph)); !status) {
     return fail("graph source", status.message);
   }
