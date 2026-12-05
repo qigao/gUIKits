@@ -58,6 +58,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host-triplet=qigao-x64-windows-llvm-mingw
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $env:PKG_CONFIG -or -not (Test-Path -LiteralPath $env:PKG_CONFIG -PathType Leaf)) {
+            throw 'The vcpkg setup action did not provide pkgconf'
+          }
+          $pkgDir = Split-Path -Parent $env:PKG_CONFIG
+          if ((Split-Path -Leaf $env:PKG_CONFIG) -ne 'pkgconf.exe') {
+            Copy-Item -LiteralPath $env:PKG_CONFIG -Destination (Join-Path $pkgDir 'pkgconf.exe')
+          }
+          $installed = (Resolve-Path -LiteralPath $env:NANOGUI_VCPKG_INSTALLED_DIR).Path
+          $env:PATH = "$pkgDir;$installed/qigao-x64-windows-llvm-mingw/bin;$env:PATH"
           slate build --preset release-mingw
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($suite in @('charts', 'tango', 'tools')) {
