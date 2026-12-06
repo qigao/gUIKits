@@ -463,6 +463,7 @@ bool TextAreaWidget::remove_edit_observer(TextValueObserverId id) {
 }
 
 void TextAreaWidget::notify_edit_observers() {
+  detail::TextEditNotificationScope notification(edit_notification_depth_);
   const auto observers = edit_observers_;
   for (const auto& entry : observers) {
     if (entry.second) {

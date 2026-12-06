@@ -133,6 +133,7 @@ public:
   void set_change_callback(ChangeCallback callback) { change_callback_ = callback; }
 
 private:
+  friend class Box;
   void notify_edit_observers();
   void build_semantic_tree() override;
   void sync_host_semantics() override;
@@ -176,6 +177,7 @@ private:
   ChangeCallback change_callback_;
   std::vector<std::pair<TextValueObserverId, EditObserver>> edit_observers_;
   TextValueObserverId next_edit_observer_id_ = 1;
+  std::size_t edit_notification_depth_ = 0;
   bool is_dragging_ = false;
   int drag_anchor_ = 0;
 

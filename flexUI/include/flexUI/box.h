@@ -60,6 +60,10 @@ struct BoxSubtreeBorrowSnapshot {
   bool active_pointer_descendant = false;
   bool captured_descendant = false;
   bool local_interaction_state = false;
+  // Counts cover built-in editable widgets. Custom editable hosts are opaque.
+  std::size_t widget_edit_observers = 0;
+  bool widget_edit_notification_active = false;
+  bool widget_edit_observers_unknown = false;
 
   explicit operator bool() const noexcept {
     return error == BoxSubtreeBorrowErrorCode::None;

@@ -372,22 +372,71 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
 
     flexUI::UiBindingId field_id = 0;
     bool unbound_during_edit = false;
+    bool active_during_edit = false;
     const auto witness = input->add_edit_observer([&](const std::string&) {
       unbound_during_edit = runtime.targets().unbind(field_id);
+      const auto active = box.inspect_subtree_borrowers(field);
+      active_during_edit = active && active.widget_edit_notification_active &&
+                           active.widget_edit_observers == 1;
     });
     const auto bound = runtime.targets().bind_value(*field, "field");
     const auto sibling_binding = runtime.targets().bind_value(*sibling, "sibling");
     check(bound && sibling_binding);
     field_id = bound.id;
+    const auto before = box.inspect_subtree_borrowers(field);
+    check(static_cast<bool>(before));
+    check_equal(before.widget_edit_observers, std::size_t{2});
+    check_false(before.widget_edit_notification_active);
 
     check(input->handle_event(flexUI::Event::text_input("!"), *field));
     check(unbound_during_edit);
+    check(active_during_edit);
     check_equal(runtime.inputs().string("field"), "original");
     check(input->remove_edit_observer(witness));
+    const auto after = box.inspect_subtree_borrowers(field);
+    check(static_cast<bool>(after));
+    check_equal(after.widget_edit_observers, std::size_t{0});
+    check_false(after.widget_edit_notification_active);
 
     check(textarea->handle_event(flexUI::Event::text_input("?"), *sibling));
     check_equal(runtime.inputs().string("sibling"), textarea->text());
     check(runtime.targets().unbind(sibling_binding.id));
+
+    bool textarea_active = false;
+    const auto throwing_observer = textarea->add_edit_observer(
+        [&](const std::string&) {
+          const auto snapshot = box.inspect_subtree_borrowers(sibling);
+          textarea_active = snapshot && snapshot.widget_edit_notification_active;
+          throw std::logic_error("observer stopped the notification");
+        });
+    check_throws_as(textarea->handle_event(flexUI::Event::text_input("?"), *sibling),
+                    std::logic_error);
+    check(textarea_active);
+    check_false(box.inspect_subtree_borrowers(sibling).widget_edit_notification_active);
+    check(textarea->remove_edit_observer(throwing_observer));
+  }
+
+  it("reports opaque editable widgets and rejects a mismatched widget host") {
+    struct CustomInputWidget : flexUI::InputWidget {};
+
+    flexUI::Box box(nullptr);
+    auto* root = box.create("div", "root");
+    auto* field = box.create_widget<CustomInputWidget>("input", "extension");
+    auto* sibling = box.create_widget<flexUI::InputWidget>("input", "sibling");
+    root->append(field);
+    root->append(sibling);
+    box.set_root(root);
+
+    const auto extension = box.inspect_subtree_borrowers(field);
+    check(static_cast<bool>(extension));
+    check(extension.widget_edit_observers_unknown);
+    check_false(box.inspect_subtree_borrowers(sibling).widget_edit_observers_unknown);
+
+    auto* original = field->widget;
+    field->widget = sibling->widget;
+    const auto invalid = box.inspect_subtree_borrowers(field);
+    field->widget = original;
+    check(invalid.error == flexUI::BoxSubtreeBorrowErrorCode::InconsistentTree);
   }
 
   it("removes the observer from a rejected duplicate value binding") {
