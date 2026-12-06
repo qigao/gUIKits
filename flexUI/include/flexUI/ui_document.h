@@ -16,6 +16,7 @@ namespace flexUI {
 class Box;
 class Element;
 class WidgetRegistry;
+namespace tailwind { class NativeProgram; }
 
 using UiDocumentValue = std::variant<float, std::string, bool>;
 
@@ -66,6 +67,9 @@ struct UiNodeDefinition {
   /// Internal lookup key used by registered native widget factories.
   /// Never becomes an Element ID, class, attribute or slot.
   std::string native_widget_key;
+  // Compiler-owned immutable native paint program; rebuilt from the authored
+  // property by compile_ui_definition (never trusted from caller input).
+  std::shared_ptr<const tailwind::NativeProgram> native_paint;
 };
 
 struct UiDocumentDefinition {
@@ -92,6 +96,8 @@ struct UiDocumentLimits {
   /// Applies when producing a CompiledUiProgram; legacy parse results do not
   /// own resources.
   std::size_t max_resources = 4096;
+  // Aggregate retained native paint programs in the compiled document.
+  std::size_t max_native_paint_bytes = 8U * 1024U * 1024U;
 };
 
 enum class UiDocumentErrorCode {
@@ -136,6 +142,8 @@ enum class UiDocumentErrorCode {
   InvalidComponentScope,
   MissingComponentHost,
   UnsupportedComponentResources,
+  InvalidNativePaint,
+  UnsupportedNativePaintTarget,
 };
 
 struct UiDocumentError {
@@ -165,6 +173,7 @@ enum class UiEventKind {
   KeyDown,
   KeyUp,
   TextInput,
+  KeyInputComplete,
   FocusIn,
   FocusOut,
   CompositionStart,
@@ -352,6 +361,16 @@ struct UiScopedInputAlias {
   std::string application_name;
 };
 
+/// One compile-time caller fill for a named <slot name="..."/> outlet inside
+/// a precompiled component source. This is a single-root, static M2 slice:
+/// children keep caller-local data/event references, and no Slot Widget or
+/// runtime template engine exists. Multiple-root/default/optional slots and
+/// imported XML modules remain separately gated in #16.
+struct UiScopedSlotFill {
+  std::string name;
+  std::shared_ptr<const CompiledUiProgram> program;
+};
+
 struct UiScopedComponent {
   std::string scope;
   /// ID of an existing structural host in the application's BASE document.
@@ -361,6 +380,11 @@ struct UiScopedComponent {
   /// Optional static aliases; existing three-field aggregate callers keep
   /// shared global input source semantics without an extra owner.
   std::vector<UiScopedInputAlias> input_aliases = {};
+  /// Optional named compile-time slot fills. The template must declare each
+  /// outlet exactly once. Every outlet requires one caller-provided program.
+  /// IDs and binding/event inputs in fills retain caller lexical meaning;
+  /// component-private nodes continue using scope::id and input aliases.
+  std::vector<UiScopedSlotFill> slot_fills = {};
 };
 
 /// Build a single immutable UI program from an XML application and statically

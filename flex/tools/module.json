@@ -1,0 +1,38 @@
+{
+  "targets": {
+    "flex-compiler": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_binary",
+          "flex",
+          "cxxopts"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "flex-compiler.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

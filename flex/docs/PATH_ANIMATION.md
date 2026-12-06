@@ -279,8 +279,7 @@ into caller-owned `AnimValue` storage.
 Use the repository benchmark instead of fixed machine-dependent FPS claims:
 
 ```powershell
-cmake --build --preset win-release-user --target benchmark_motion_path
-.\build\Msvc-Release\bin\benchmark_motion_path.exe
+slate run --preset release-mingw --target benchmark_motion_path
 ```
 
 The benchmark covers editable and compiled Catmull-Rom/cubic Bezier sampling,

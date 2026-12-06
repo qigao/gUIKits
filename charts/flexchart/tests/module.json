@@ -1,0 +1,47 @@
+{
+  "targets": {
+    "flexchart_parser_tests": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexchart",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "../compiler",
+          "../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "chart_parser_tests.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexChartParserTests",
+        "labels": [
+          "charts"
+        ]
+      }
+    }
+  }
+}

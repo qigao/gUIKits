@@ -580,7 +580,7 @@ BoxOptions BoxOptions::legacy_without_jit() {
 }
 
 Box::Box(flex::Renderer* renderer, BoxOptions options)
-    : theme_mode_(options.theme),
+    : clipboard_(options.clipboard), theme_mode_(options.theme),
       bindings_([this]() {
         dirty_style_ = true;
         dirty_layout_ = true;
@@ -1850,17 +1850,26 @@ void Box::update_time(float delta_ms) {
       explicit TreeBorrowScope(std::size_t &value) noexcept : depth(value) { ++depth; }
       ~TreeBorrowScope() { --depth; }
     } guard(borrowed_tree_depth_);
+    const float previous_time_ms = time_ms_;
     time_ms_ += delta_ms;
-    transitions_.update(time_ms_);
-    animations_.update(time_ms_);
     for (size_t i = 0; i < active_widgets_.size(); ++i) {
       auto* elem = active_widgets_[i];
-      if (elem && !is_visible_in_tree(elem)) continue;
-      if (elem && elem->widget && elem->widget->needs_frame_update(*elem))
+      if (elem && !is_visible_in_tree(elem)) {
+        continue;
+      }
+      if (elem && elem->widget && elem->widget->needs_frame_update(*elem)) {
         elem->widget->update(delta_ms, *elem);
+      }
     }
-    if (transitions_.has_any_active() || animations_.has_any_active(time_ms_))
-      mark_visible_active_effects_dirty(root_, transitions_, animations_, time_ms_);
+    // Request the last frame using activity at the beginning of this tick,
+    // before pruning. Otherwise crossing a track's end can leave the previous
+    // intermediate pixels on screen forever, even though the model is final.
+    // Delayed or newly started tracks are active at the prior sample as well.
+    if (transitions_.has_any_active() || animations_.has_any_active(previous_time_ms)) {
+      mark_visible_active_effects_dirty(root_, transitions_, animations_, previous_time_ms);
+    }
+    transitions_.update(time_ms_);
+    animations_.update(time_ms_);
   }
   refresh_dynamic_widget_parts();
 }

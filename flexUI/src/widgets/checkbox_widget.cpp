@@ -228,7 +228,9 @@ bool CheckboxWidget::handle_event(const Event& event, Element& elem) {
             break;
 
         case EventType::KeyDown:
-            if (event.key == KeyCode::Enter || event.key == KeyCode::Num0) {
+            if (event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter ||
+                event.key == KeyCode::Space) {
+                if (event.repeat) return true;
                 set_checked(!checked_);
 
                 elem.mark_paint_dirty();

@@ -16,6 +16,7 @@
 #include <flex/runtime/renderer.h>
 
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -142,9 +143,34 @@ private:
   flex::Bounds viewport_{0.0f, 0.0f, 320.0f, 200.0f};
 };
 
+// Explicit test double, not a production fallback. A fixture owns it
+// before the Box and destroys it after all widget borrows end.
+struct TestClipboard {
+  std::string text;
+  bool fail_write = false;
+  bool fail_read = false;
+  static std::string read(void* context, std::size_t maximum) {
+    auto& owner = *static_cast<TestClipboard*>(context);
+    if (owner.fail_read) throw std::runtime_error("test native read failure");
+    if (owner.text.size() > maximum) throw std::length_error("test clipboard bound");
+    return owner.text;
+  }
+  static void write(void* context, std::string_view value, std::size_t) {
+    auto& owner = *static_cast<TestClipboard*>(context);
+    if (owner.fail_write) throw std::runtime_error("test native write failure");
+    owner.text.assign(value);
+  }
+  BoxOptions options() {
+    BoxOptions result;
+    result.clipboard = {this, &read, &write};
+    return result;
+  }
+};
+
 template <typename WidgetT>
 struct WidgetHarness {
-  Box box{nullptr};
+  TestClipboard clipboard;
+  Box box{nullptr, clipboard.options()};
   Element* root = nullptr;
   Element* elem = nullptr;
   WidgetT* widget = nullptr;
@@ -782,7 +808,51 @@ spec("Box exposes backend-neutral font registration") {
   }
 }
 
+template <typename WidgetT>
+void require_clipboard_failure_preserves_text(WidgetHarness<WidgetT>& harness) {
+  std::vector<std::string> changes;
+  harness.widget->set_change_callback(
+      [&](const std::string& value) { changes.push_back(value); });
+  check(harness.widget->handle_event(Event::text_input("original"), *harness.elem));
+  check(harness.widget->handle_event(ctrl_key(KeyCode::A), *harness.elem));
+  harness.clipboard.text = "old";
+  harness.clipboard.fail_write = true;
+  bool rejected = false;
+  try {
+    harness.widget->handle_event(ctrl_key(KeyCode::X), *harness.elem);
+  } catch (const std::runtime_error&) { rejected = true; }
+  check(rejected);
+  check(harness.widget->text() == "original");
+  check(harness.clipboard.text == "old");
+  check(changes.size() == 1);
+  harness.clipboard.fail_write = false;
+  harness.clipboard.fail_read = true;
+  rejected = false;
+  try {
+    harness.widget->handle_event(ctrl_key(KeyCode::V), *harness.elem);
+  } catch (const std::runtime_error&) { rejected = true; }
+  check(rejected);
+  check(harness.widget->text() == "original");
+  check(changes.size() == 1);
+  harness.clipboard.fail_read = false;
+  harness.clipboard.text.clear();
+  check(harness.widget->handle_event(ctrl_key(KeyCode::V), *harness.elem));
+  check(harness.widget->text() == "original");
+  check(changes.size() == 1);
+  check(harness.widget->handle_event(ctrl_key(KeyCode::X), *harness.elem));
+  check(harness.widget->text().empty());
+  check(harness.clipboard.text == "original");
+}
+
 spec("InputWidget and TextAreaWidget share the clipboard round-trip contract") {
+  it("preserves InputWidget text and selection on clipboard failure or empty paste") {
+    WidgetHarness<InputWidget> harness("input", kInputCss);
+    require_clipboard_failure_preserves_text(harness);
+  }
+  it("preserves TextAreaWidget text and selection on clipboard failure or empty paste") {
+    WidgetHarness<TextAreaWidget> harness("div", kTextAreaCss);
+    require_clipboard_failure_preserves_text(harness);
+  }
   it("InputWidget") {
     WidgetHarness<InputWidget> harness("input", kInputCss);
     check(harness.widget->wants_text_input());

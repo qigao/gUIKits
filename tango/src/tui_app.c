@@ -7,7 +7,7 @@
 #include "tui_app_internal.h"
 #include "tui_async_wait_internal.h"
 
-#include <salts/thread.h>
+#include <threads/threads.h>
 #include <stdlib.h>
 
 #ifndef _WIN32
