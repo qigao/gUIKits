@@ -2,6 +2,9 @@
 #undef group
 #include "test_support.h"
 
+#include <functional>
+#include <stdexcept>
+
 #include <flexUI/box.h>
 #include <flexUI/render_command.h>
 #include <flexUI/render_manager.h>
@@ -182,7 +185,10 @@ public:
     translations.clear();
   }
 
-  void end_frame() override { ++end_frame_calls; }
+  void end_frame() override {
+    ++end_frame_calls;
+    if (on_end_frame) on_end_frame();
+  }
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
 
   void save() override { save_stack_.push_back({tx_, ty_}); }
@@ -339,6 +345,7 @@ public:
   std::vector<float> blur_radii;
   int begin_frame_calls = 0;
   int end_frame_calls = 0;
+  std::function<void()> on_end_frame;
   int clear_calls = 0;
   int clear_blur_calls = 0;
   int clear_shadow_calls = 0;
@@ -398,6 +405,43 @@ const DrawRectCall* find_stroke_rect(const RecordingRenderer& backend) {
 }
 
 } // namespace
+
+spec("Box paint requests during rendering") {
+  it("renders a second frame for a request raised during the first frame") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    box.set_root(box.create("div", "root"));
+    box.set_viewport(320.0f, 200.0f);
+    backend.on_end_frame = [&box] { box.notify_dirty_paint(); };
+
+    box.update();
+    check_equal(backend.begin_frame_calls, 1);
+    check_true(box.is_dirty());
+
+    backend.on_end_frame = {};
+    box.update();
+    check_equal(backend.begin_frame_calls, 2);
+    check_false(box.is_dirty());
+    box.update();
+    check_equal(backend.begin_frame_calls, 2);
+  }
+
+  it("retains pending paint when finishing the backend frame fails") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    box.set_root(box.create("div", "root"));
+    box.set_viewport(320.0f, 200.0f);
+    backend.on_end_frame = [] { throw std::runtime_error("backend frame failed"); };
+
+    check_throws_as(box.update(), std::runtime_error);
+    check_true(box.is_dirty());
+
+    backend.on_end_frame = {};
+    box.update();
+    check_equal(backend.begin_frame_calls, 2);
+    check_false(box.is_dirty());
+  }
+}
 
 spec("RenderManager owns backend frame lifecycle") {
   it("renders a laid out tree inside one backend frame") {
