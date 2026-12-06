@@ -2,9 +2,13 @@
 
 #include <graphlayout/orthogonal.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <future>
+#include <memory>
 #include <optional>
+#include <thread>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -85,7 +89,14 @@ struct GraphRouteUpdateStats {
   std::size_t incident_invalidated = 0;
   std::size_t obstacle_invalidated = 0;
   bool full_rebuild = false;
+  // Counts reflect the actual sorted-interval segment index, not GPU draws.
+  std::size_t indexed_segments = 0; // Size of NEW committed route index.
+  std::size_t queried_segments = 0; // Size of OLD index used by the query.
+  std::size_t segment_candidates = 0;
+  std::size_t index_queries = 0;
 };
+
+class GraphRouteWorker;
 
 // One owner-thread edit session. M1a reuses previously validated paths only
 // after conservative swept-obstacle invalidation and independent complete-graph
@@ -93,6 +104,7 @@ struct GraphRouteUpdateStats {
 // GraphLayout engine is introduced.
 class GraphEditDocument {
 public:
+  class PreparedMove;
   GraphEditStatus initialize(GraphEditSnapshot initial);
   const GraphEditSnapshot &snapshot() const noexcept { return committed_; }
   const GraphRouteUpdateStats &last_route_update() const noexcept {
@@ -110,10 +122,27 @@ public:
                           std::string edge_id);
   GraphEditStatus undo();
   GraphEditStatus redo();
+
+  // Optional M1b owner-thread acceptance of geometry prepared from an
+  // immutable worker snapshot. This is independent from the synchronous
+  // editor's default gesture path.
+  GraphEditStatus accept_prepared_move(PreparedMove &&prepared,
+                                       std::uint64_t current_mount_generation);
   std::size_t undo_count() const noexcept { return undo_.size(); }
   std::size_t redo_count() const noexcept { return redo_.size(); }
 
 private:
+  friend class GraphRouteWorker;
+  const std::thread::id owner_thread_ = std::this_thread::get_id();
+  struct DocumentToken {};
+  struct DocumentIdentity {
+    DocumentIdentity() = default;
+    // A copied document starts with its own worker identity.
+    DocumentIdentity(const DocumentIdentity &) : DocumentIdentity() {}
+    const std::shared_ptr<const DocumentToken> token =
+        std::make_shared<DocumentToken>();
+  };
+  DocumentIdentity identity_;
   struct MovePreview {
     std::string id;
     double original_x = 0.0;
@@ -122,17 +151,88 @@ private:
     double y = 0.0;
   };
 
+  // M1b keeps one *committed-revision-owned* sorted interval index. It is
+  // rebuilt from already-validated route geometry before any snapshot
+  // publication, so an old revision can never supply a new route's index.
+  // The prefix maximum permits binary search to skip all segments ending
+  // strictly left of a swept obstacle.
+  struct IndexedRouteSegment {
+    std::string edge_id;
+    double left = 0.0, right = 0.0, top = 0.0, bottom = 0.0;
+    double prefix_max_right = 0.0;
+  };
+
+public:
+  // An opaque result created only by GraphRouteWorker. No application code
+  // may forge route buffers or rewrite the version/mount preconditions.
+  class PreparedMove {
+  public:
+    PreparedMove() = default;
+    const GraphEditStatus &status() const noexcept { return status_; }
+    std::uint64_t baseline_revision() const noexcept {
+      return expected_revision_;
+    }
+  private:
+    friend class GraphEditDocument;
+    friend class GraphRouteWorker;
+    GraphEditSnapshot next_;
+    GraphRouteUpdateStats stats_;
+    std::vector<IndexedRouteSegment> index_;
+    GraphEditStatus status_{GraphEditError::Conflict, "empty worker result"};
+    std::shared_ptr<std::atomic_bool> cancelled_;
+    std::shared_ptr<const DocumentToken> document_token_;
+    std::uint64_t expected_revision_ = 0;
+    std::uint64_t expected_document_revision_ = 0;
+    std::uint64_t expected_geometry_revision_ = 0;
+    std::uint64_t mount_generation_ = 0;
+  };
+
+private:
+  static GraphEditStatus build_route_index(
+      const GraphEditSnapshot &snapshot,
+      std::vector<IndexedRouteSegment> &index);
   static GraphEditStatus validate_and_route(
       GraphEditSnapshot &next, const GraphEditSnapshot *previous,
+      const std::vector<IndexedRouteSegment> *previous_index,
       GraphRouteUpdateStats &stats);
   GraphEditStatus publish(GraphEditSnapshot candidate);
 
   GraphEditSnapshot committed_;
   GraphRouteUpdateStats route_stats_;
+  std::vector<IndexedRouteSegment> route_segments_;
+  std::uint64_t route_index_revision_ = 0;
   std::optional<MovePreview> move_;
   std::vector<GraphEditSnapshot> undo_;
   std::vector<GraphEditSnapshot> redo_;
   static constexpr std::size_t kMaxHistory = 64;
+};
+
+// A single-flight, opt-in worker. It copies GraphEditSnapshot and the
+// revision-owned segment index while on the document's UI owner thread.
+// The worker never reads a GraphEditDocument, Box, Element or GPU handle.
+// Cancellation is cooperative before/after the bounded native A* call;
+// it cannot preempt an in-progress native GraphOrthogonal search.
+class GraphRouteWorker {
+public:
+  GraphRouteWorker() = default;
+  ~GraphRouteWorker();
+  GraphRouteWorker(const GraphRouteWorker &) = delete;
+  GraphRouteWorker &operator=(const GraphRouteWorker &) = delete;
+
+  GraphEditStatus submit_move(const GraphEditDocument &owner,
+                              std::string node_id, double dx, double dy,
+                              std::uint64_t mount_generation);
+  // Nonblocking. A ready result must still pass owner revision+generation
+  // validation. A canceled job cannot be published.
+  std::optional<GraphEditDocument::PreparedMove> poll();
+  void cancel() noexcept;
+  // Explicit join, also performed on destruction; no detached threads.
+  void wait() noexcept;
+  bool pending() const noexcept { return future_.valid(); }
+
+private:
+  std::future<GraphEditDocument::PreparedMove> future_;
+  std::shared_ptr<std::atomic_bool> cancellation_;
 };
 
 } // namespace charts::ui

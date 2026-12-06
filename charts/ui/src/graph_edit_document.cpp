@@ -3,7 +3,9 @@
 #include <graphlayout/port_bindings.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <exception>
 #include <limits>
 #include <map>
 #include <set>
@@ -65,24 +67,6 @@ SweptObstacle swept_clearance(const GraphEditNode &old_node,
                    new_node.y + new_node.height) + clearance};
 }
 
-bool route_touches_swept_obstacle(const GraphEditRoute &route,
-                                 const SweptObstacle &region) noexcept {
-  // Earlier committed paths were certified orthogonal; a malformed cache
-  // has to be recomputed rather than trusted.
-  if (route.points.size() < 2) return true;
-  for (std::size_t i = 1; i < route.points.size(); ++i) {
-    const auto a = route.points[i - 1], b = route.points[i];
-    if (!std::isfinite(a.x) || !std::isfinite(a.y) ||
-        !std::isfinite(b.x) || !std::isfinite(b.y) ||
-        (a.x != b.x && a.y != b.y)) return true;
-    if (std::max(a.x, b.x) >= region.left &&
-        std::min(a.x, b.x) <= region.right &&
-        std::max(a.y, b.y) >= region.top &&
-        std::min(a.y, b.y) <= region.bottom) return true;
-  }
-  return false;
-}
-
 bool same_route_schema(const GraphEditSnapshot &a,
                        const GraphEditSnapshot &b) noexcept {
   // Dynamic node/port insertion and dimension/port changes are NOT M1a.
@@ -114,8 +98,53 @@ GraphEditError routing_error(gl::RouteError error) {
 
 } // namespace
 
+GraphEditStatus GraphEditDocument::build_route_index(
+    const GraphEditSnapshot &snapshot,
+    std::vector<IndexedRouteSegment> &index) {
+  // Fail closed above a fixed bend budget instead of unbounded allocations.
+  // This does NOT increase the native GraphOrthogonal 256/1024 caps.
+  constexpr std::size_t kMaximumSegments = 131072;
+  index.clear();
+  for (const auto &route : snapshot.routes) {
+    if (route.points.size() < 2)
+      return reject(GraphEditError::InternalInvariant,
+                    "indexed committed route is empty");
+    for (std::size_t j = 1; j < route.points.size(); ++j) {
+      const auto a = route.points[j - 1], b = route.points[j];
+      if (!std::isfinite(a.x) || !std::isfinite(a.y) ||
+          !std::isfinite(b.x) || !std::isfinite(b.y) ||
+          (a.x != b.x && a.y != b.y) ||
+          (a.x == b.x && a.y == b.y)) {
+        return reject(GraphEditError::InternalInvariant,
+                      "invalid indexed orthogonal segment");
+      }
+      if (index.size() == kMaximumSegments)
+        return reject(GraphEditError::CapacityExceeded,
+                      "bounded route segment index exceeded capacity");
+      index.push_back({route.edge_id, std::min(a.x, b.x),
+                       std::max(a.x, b.x), std::min(a.y, b.y),
+                       std::max(a.y, b.y), 0.0});
+    }
+  }
+  std::sort(index.begin(), index.end(),
+            [](const IndexedRouteSegment &a, const IndexedRouteSegment &b) {
+              if (a.left != b.left) return a.left < b.left;
+              if (a.right != b.right) return a.right < b.right;
+              if (a.top != b.top) return a.top < b.top;
+              if (a.bottom != b.bottom) return a.bottom < b.bottom;
+              return a.edge_id < b.edge_id;
+            });
+  double maximum = -std::numeric_limits<double>::infinity();
+  for (auto &segment : index) {
+    maximum = std::max(maximum, segment.right);
+    segment.prefix_max_right = maximum;
+  }
+  return {};
+}
+
 GraphEditStatus GraphEditDocument::validate_and_route(
     GraphEditSnapshot &next, const GraphEditSnapshot *previous,
+    const std::vector<IndexedRouteSegment> *previous_index,
     GraphRouteUpdateStats &stats) {
   stats = {};
   // The existing geometric router's bounds remain hard constraints, even if
@@ -206,19 +235,21 @@ GraphEditStatus GraphEditDocument::validate_and_route(
 
   stats.total_routes = next.edges.size();
   const bool reuse_allowed =
-      previous && previous->revision != 0 && same_route_schema(*previous, next) &&
+      previous && previous_index && previous->revision != 0 &&
+      same_route_schema(*previous, next) &&
       previous->routes.size() == previous->edges.size();
   stats.full_rebuild = !reuse_allowed;
 
-  // M1a: retain the original validated committed routes only if endpoints
-  // and every swept obstacle dependency are unchanged. A deterministic
-  // bounded segment scan is preferable to a premature parallel spatial
-  // index. Route geometry never leaves the document owner thread.
+  // The immutable previous-revision index narrows swept-obstacle tests by
+  // x using prefix maximum-right bounds, followed by inclusive y overlap.
+  // All cached and newly routed paths still receive full postcondition checks.
   std::set<std::string> moved_nodes;
   std::vector<SweptObstacle> swept_obstacles;
   std::map<std::string, const GraphEditEdge *> old_edges;
   std::map<std::string, const GraphEditRoute *> old_routes;
+  std::set<std::string> swept_dirty_edges;
   if (reuse_allowed) {
+    stats.queried_segments = previous_index->size();
     for (std::size_t i = 0; i < next.nodes.size(); ++i) {
       const auto &before = previous->nodes[i], &after = next.nodes[i];
       if (before.x == after.x && before.y == after.y) continue;
@@ -228,6 +259,25 @@ GraphEditStatus GraphEditDocument::validate_and_route(
     for (const auto &edge : previous->edges) old_edges.emplace(edge.id, &edge);
     for (const auto &route : previous->routes)
       old_routes.emplace(route.edge_id, &route);
+    for (const auto &region : swept_obstacles) {
+      ++stats.index_queries;
+      const auto upper = std::upper_bound(
+          previous_index->begin(), previous_index->end(), region.right,
+          [](double right, const IndexedRouteSegment &seg) {
+            return right < seg.left;
+          });
+      const auto lower = std::lower_bound(
+          previous_index->begin(), upper, region.left,
+          [](const IndexedRouteSegment &seg, double left) {
+            return seg.prefix_max_right < left;
+          });
+      for (auto it = lower; it != upper; ++it) {
+        ++stats.segment_candidates;
+        if (it->right >= region.left &&
+            it->bottom >= region.top && it->top <= region.bottom)
+          swept_dirty_edges.insert(it->edge_id);
+      }
+    }
   }
 
   std::vector<std::size_t> dirty_indices;
@@ -254,15 +304,8 @@ GraphEditStatus GraphEditDocument::validate_and_route(
       if (!incident) prior_route = route->second;
     }
 
-    bool obstructed = false;
-    if (prior_route) {
-      for (const auto &region : swept_obstacles) {
-        if (route_touches_swept_obstacle(*prior_route, region)) {
-          obstructed = true;
-          break;
-        }
-      }
-    }
+    const bool obstructed = prior_route &&
+                            swept_dirty_edges.count(edge.id) != 0;
     if (incident || obstructed) {
       dirty_indices.push_back(i);
       dirty_requests.push_back(requests[i]);
@@ -314,13 +357,24 @@ GraphEditStatus GraphEditDocument::validate_and_route(
 
 GraphEditStatus GraphEditDocument::initialize(GraphEditSnapshot initial) {
   if (move_) return reject(GraphEditError::Busy, "cannot replace an active edit");
+  // Replacement MUST consume a new revision. Reusing revision 1 could let a
+  // worker from an earlier document incarnation pass a stale acceptance gate.
+  if (committed_.revision == std::numeric_limits<std::uint64_t>::max())
+    return reject(GraphEditError::CapacityExceeded, "graph revision exhausted");
+  const auto next_revision = committed_.revision + 1;
   GraphRouteUpdateStats prepared_stats;
-  const auto status = validate_and_route(initial, nullptr, prepared_stats);
+  const auto status = validate_and_route(initial, nullptr, nullptr, prepared_stats);
   if (!status) return status;
-  set_committed_revisions(initial, 1);
+  std::vector<IndexedRouteSegment> index;
+  const auto indexed = build_route_index(initial, index);
+  if (!indexed) return indexed;
+  set_committed_revisions(initial, next_revision);
   prepared_stats.committed_revision = initial.revision;
+  prepared_stats.indexed_segments = index.size();
   committed_ = std::move(initial);
   route_stats_ = prepared_stats;
+  route_segments_.swap(index);
+  route_index_revision_ = committed_.revision;
   undo_.clear();
   redo_.clear();
   return {};
@@ -364,8 +418,13 @@ GraphEditStatus GraphEditDocument::publish(GraphEditSnapshot candidate) {
     return reject(GraphEditError::CapacityExceeded, "graph revision exhausted");
   }
   GraphRouteUpdateStats prepared_stats;
-  const auto status = validate_and_route(candidate, &committed_, prepared_stats);
+  const auto *index =
+      route_index_revision_ == committed_.revision ? &route_segments_ : nullptr;
+  const auto status = validate_and_route(candidate, &committed_, index, prepared_stats);
   if (!status) return status;
+  std::vector<IndexedRouteSegment> next_index;
+  const auto indexed = build_route_index(candidate, next_index);
+  if (!indexed) return indexed;
   // All potentially failing validation runs before replacing the committed
   // document. History is bounded and stores complete validated snapshots.
   undo_.push_back(committed_);
@@ -373,8 +432,11 @@ GraphEditStatus GraphEditDocument::publish(GraphEditSnapshot candidate) {
   redo_.clear();
   set_committed_revisions(candidate, committed_.revision + 1);
   prepared_stats.committed_revision = candidate.revision;
+  prepared_stats.indexed_segments = next_index.size();
   committed_ = std::move(candidate);
   route_stats_ = prepared_stats;
+  route_segments_.swap(next_index);
+  route_index_revision_ = committed_.revision;
   return {};
 }
 
@@ -412,6 +474,9 @@ GraphEditStatus GraphEditDocument::undo() {
   if (committed_.revision == std::numeric_limits<std::uint64_t>::max()) {
     return reject(GraphEditError::CapacityExceeded, "graph revision exhausted");
   }
+  std::vector<IndexedRouteSegment> restored_index;
+  const auto indexed = build_route_index(undo_.back(), restored_index);
+  if (!indexed) return indexed;
   redo_.push_back(committed_);
   if (redo_.size() > kMaxHistory) redo_.erase(redo_.begin());
   auto previous = std::move(undo_.back());
@@ -420,6 +485,9 @@ GraphEditStatus GraphEditDocument::undo() {
   committed_ = std::move(previous);
   route_stats_ = {committed_.revision, committed_.routes.size(),
                   0, committed_.routes.size(), 0, 0, false};
+  route_segments_.swap(restored_index);
+  route_index_revision_ = committed_.revision;
+  route_stats_.indexed_segments = route_segments_.size();
   return {};
 }
 
@@ -429,6 +497,9 @@ GraphEditStatus GraphEditDocument::redo() {
   if (committed_.revision == std::numeric_limits<std::uint64_t>::max()) {
     return reject(GraphEditError::CapacityExceeded, "graph revision exhausted");
   }
+  std::vector<IndexedRouteSegment> restored_index;
+  const auto indexed = build_route_index(redo_.back(), restored_index);
+  if (!indexed) return indexed;
   undo_.push_back(committed_);
   if (undo_.size() > kMaxHistory) undo_.erase(undo_.begin());
   auto next = std::move(redo_.back());
@@ -437,7 +508,171 @@ GraphEditStatus GraphEditDocument::redo() {
   committed_ = std::move(next);
   route_stats_ = {committed_.revision, committed_.routes.size(),
                   0, committed_.routes.size(), 0, 0, false};
+  route_segments_.swap(restored_index);
+  route_index_revision_ = committed_.revision;
+  route_stats_.indexed_segments = route_segments_.size();
   return {};
+}
+
+
+GraphEditStatus GraphEditDocument::accept_prepared_move(
+    PreparedMove &&prepared, std::uint64_t current_mount_generation) {
+  // Only the original document owner may publish the worker's geometry.
+  if (std::this_thread::get_id() != owner_thread_)
+    return reject(GraphEditError::Conflict, "wrong graph document owner thread");
+  if (move_) return reject(GraphEditError::Busy, "owner gesture still active");
+  if (prepared.cancelled_ &&
+      prepared.cancelled_->load(std::memory_order_acquire))
+    return reject(GraphEditError::Conflict, "worker operation was canceled");
+  if (!prepared.status_) return prepared.status_;
+  if (prepared.document_token_ != identity_.token)
+    return reject(GraphEditError::Conflict, "worker result belongs to a different document");
+  if (prepared.mount_generation_ == 0 ||
+      current_mount_generation != prepared.mount_generation_)
+    return reject(GraphEditError::Conflict, "graph widget mount generation changed");
+  if (prepared.expected_revision_ != committed_.revision ||
+      prepared.expected_document_revision_ != committed_.document_revision ||
+      prepared.expected_geometry_revision_ != committed_.geometry_revision)
+    return reject(GraphEditError::Conflict, "stale graph snapshot revision");
+  if (committed_.revision == std::numeric_limits<std::uint64_t>::max())
+    return reject(GraphEditError::CapacityExceeded, "graph revision exhausted");
+
+  // The only possible success candidate came from the sealed, in-tree
+  // GraphRouteWorker and passed the full GraphOrthogonal postcondition
+  // before it left the worker. No caller can rewrite the private buffers.
+  undo_.push_back(committed_);
+  if (undo_.size() > kMaxHistory) undo_.erase(undo_.begin());
+  redo_.clear();
+  set_committed_revisions(prepared.next_, committed_.revision + 1);
+  prepared.stats_.committed_revision = prepared.next_.revision;
+  prepared.stats_.indexed_segments = prepared.index_.size();
+  committed_ = std::move(prepared.next_);
+  route_stats_ = prepared.stats_;
+  route_segments_.swap(prepared.index_);
+  route_index_revision_ = committed_.revision;
+  return {};
+}
+
+GraphRouteWorker::~GraphRouteWorker() {
+  cancel();
+  wait(); // Join bounded native GraphOrthogonal; never detach a worker.
+}
+
+GraphEditStatus GraphRouteWorker::submit_move(
+    const GraphEditDocument &owner, std::string node_id,
+    double dx, double dy, std::uint64_t mount_generation) {
+  if (future_.valid())
+    return reject(GraphEditError::Busy, "worker already has an outstanding task");
+  if (std::this_thread::get_id() != owner.owner_thread_)
+    return reject(GraphEditError::Conflict, "submit from a non-owner thread");
+  if (owner.has_preview())
+    return reject(GraphEditError::Busy, "synchronous graph gesture is active");
+  if (owner.committed_.revision == 0 ||
+      owner.route_index_revision_ != owner.committed_.revision ||
+      mount_generation == 0)
+    return reject(GraphEditError::Conflict, "missing stable graph or widget generation");
+  if (!std::isfinite(dx) || !std::isfinite(dy) ||
+      std::abs(dx) > 1.0e6 || std::abs(dy) > 1.0e6)
+    return reject(GraphEditError::InvalidGeometry, "invalid worker move displacement");
+
+  // Replacing a finished task revokes any result that was polled but not
+  // yet published by the document owner. A stale handoff never remains
+  // acceptable merely because the future was already consumed.
+  if (cancellation_) cancellation_->store(true, std::memory_order_release);
+
+  // These are the ONLY values captured by the worker. It cannot reach the
+  // live document, a Box subtree, Widget, Element or render resource.
+  GraphEditSnapshot baseline = owner.committed_;
+  auto old_index = owner.route_segments_;
+  auto flag = std::make_shared<std::atomic_bool>(false);
+  try {
+    future_ = std::async(
+        std::launch::async,
+        [baseline = std::move(baseline), old_index = std::move(old_index),
+         flag, document_token = owner.identity_.token, id = std::move(node_id),
+         dx, dy, mount_generation]() mutable {
+          GraphEditDocument::PreparedMove result;
+          result.cancelled_ = flag;
+          result.document_token_ = std::move(document_token);
+          result.expected_revision_ = baseline.revision;
+          result.expected_document_revision_ = baseline.document_revision;
+          result.expected_geometry_revision_ = baseline.geometry_revision;
+          result.mount_generation_ = mount_generation;
+          const auto cancelled = [&]() {
+            if (!flag->load(std::memory_order_acquire)) return false;
+            result.status_ = reject(GraphEditError::Conflict,
+                                    "worker operation was canceled");
+            return true;
+          };
+          if (cancelled()) return result;
+
+          result.next_ = baseline;
+          bool found = false;
+          for (auto &node : result.next_.nodes) {
+            if (node.id != id) continue;
+            found = true;
+            if (node.locked) {
+              result.status_ = reject(GraphEditError::LockedNode,
+                                      "worker move target is locked");
+              return result;
+            }
+            node.x += dx;
+            node.y += dy;
+            break;
+          }
+          if (!found) {
+            result.status_ = reject(GraphEditError::MissingNode,
+                                    "worker move target is missing");
+            return result;
+          }
+          // This step may run bounded A* in the one, existing GraphLayout
+          // engine. No preemption inside that engine is claimed.
+          result.status_ = GraphEditDocument::validate_and_route(
+              result.next_, &baseline, &old_index, result.stats_);
+          if (!result.status_ || cancelled()) return result;
+          result.status_ = GraphEditDocument::build_route_index(
+              result.next_, result.index_);
+          if (cancelled()) return result;
+          return result;
+        });
+    cancellation_ = std::move(flag);
+  } catch (const std::exception &error) {
+    return reject(GraphEditError::InternalInvariant,
+                  std::string("failed to launch graph worker: ") + error.what());
+  }
+  return {};
+}
+
+std::optional<GraphEditDocument::PreparedMove> GraphRouteWorker::poll() {
+  if (!future_.valid() ||
+      future_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+    return std::nullopt;
+  GraphEditDocument::PreparedMove completed;
+  try {
+    completed = future_.get();
+  } catch (const std::exception &error) {
+    completed.status_ = reject(GraphEditError::InternalInvariant,
+                               std::string("graph worker failed: ") + error.what());
+  } catch (...) {
+    completed.status_ = reject(GraphEditError::InternalInvariant,
+                               "graph worker failed with unknown exception");
+  }
+  completed.cancelled_ = cancellation_;
+  if (cancellation_ &&
+      cancellation_->load(std::memory_order_acquire))
+    completed.status_ = reject(GraphEditError::Conflict,
+                               "graph worker canceled before result publication");
+  // Keep the cancellation token until the next submission or worker
+  // retirement. Even AFTER poll(), cancel() must revoke the prepared result.
+  return std::optional<GraphEditDocument::PreparedMove>{std::move(completed)};
+}
+
+void GraphRouteWorker::cancel() noexcept {
+  if (cancellation_) cancellation_->store(true, std::memory_order_release);
+}
+
+void GraphRouteWorker::wait() noexcept {
+  if (future_.valid()) future_.wait();
 }
 
 } // namespace charts::ui
