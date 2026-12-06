@@ -503,8 +503,9 @@ std::optional<flex::LocalLayerSource> single_filter_source(
     const std::vector<RenderCommand>& commands, PreparePaint&& prepare_paint,
     std::vector<std::pair<std::size_t,flex::LocalPaintProof>>& prepared) {
   struct State {
-    float x = 0, y = 0, alpha = 1.0f;
-    bool translation = true, shadow = false, blur = false;
+    Transform transform;
+    float alpha = 1.0f;
+    bool shadow = false, blur = false;
   };
   State state;
   std::vector<State> saves;
@@ -525,20 +526,13 @@ std::optional<flex::LocalLayerSource> single_filter_source(
       state = saves.back();
       saves.pop_back();
     } else if (const auto* t = std::get_if<SetTransformCommand>(&command)) {
-      const auto& m = t->transform.data;
-      state.translation = m[0] == 1.0f && m[1] == 0.0f && m[3] == 0.0f &&
-          m[4] == 1.0f && m[6] == 0.0f && m[7] == 0.0f && m[8] == 1.0f &&
-          std::isfinite(m[2]) && std::isfinite(m[5]);
-      state.x = m[2];
-      state.y = m[5];
+      state.transform = t->transform;
     } else if (const auto* t = std::get_if<TranslateCommand>(&command)) {
-      state.x += t->x;
-      state.y += t->y;
-      state.translation = state.translation && std::isfinite(state.x) && std::isfinite(state.y);
+      state.transform = state.transform * flex::make_translation(t->x,t->y);
     } else if (const auto* t = std::get_if<RotateCommand>(&command)) {
-      if (t->degrees != 0.0f) state.translation = false;
+      state.transform = state.transform * flex::create_transform(0,0,t->degrees,1,1);
     } else if (const auto* t = std::get_if<ScaleCommand>(&command)) {
-      if (t->x != 1.0f || t->y != 1.0f) state.translation = false;
+      state.transform = state.transform * flex::make_scale(t->x,t->y);
     } else if (std::holds_alternative<SetShadowCommand>(command)) {
       state.shadow = true;
     } else if (std::holds_alternative<ClearShadowCommand>(command)) {
@@ -558,18 +552,29 @@ std::optional<flex::LocalLayerSource> single_filter_source(
                std::holds_alternative<ResetClipCommand>(command)) {
       // Alpha/clip cannot expand support. Root draws do not enter capture.
     } else {
-      if (!state.translation || state.shadow || state.blur) return std::nullopt;
+      const auto& m = state.transform.data;
+      if (state.shadow || state.blur ||
+          m[6] != 0.0f || m[7] != 0.0f || m[8] != 1.0f ||
+          !std::all_of(m,m+9,[](float v){return std::isfinite(v);}))
+        return std::nullopt;
       flex::LocalLayerSource edges;
       float image_operands[6]{};
       bool image_quad = false;
       if (std::holds_alternative<DrawTextCommand>(command) ||
           std::holds_alternative<FillPathCommand>(command) ||
           std::holds_alternative<StrokePathCommand>(command)) {
-        auto proof = prepare_paint(command,flex::make_translation(state.x,state.y),state.alpha);
+        // The native path mesh and glyph quads are already prepared in
+        // device space, so their proof is valid for an exact affine matrix.
+        auto proof = prepare_paint(command,state.transform,state.alpha);
         if (!proof || !proof->replay) return std::nullopt;
         edges = proof->source;
         prepared.emplace_back(index,std::move(*proof));
       } else {
+        // Until these primitives expose their actual native coverage, keep
+        // the existing translation-only analytic proof. An affine paint
+        // inside a saved scope does not invalidate a later restored rect.
+        if (!flex::is_translation_only(state.transform)) return std::nullopt;
+        const float offset_x=flex::tx(state.transform), offset_y=flex::ty(state.transform);
         float x, y, width, height;
         if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
           // The native analytic rounded rectangle emits the same bounded
@@ -595,12 +600,12 @@ std::optional<flex::LocalLayerSource> single_filter_source(
             width <= 0.0f || height <= 0.0f)
           return std::nullopt;
         const float right = x + width, bottom = y + height;
-        edges = {x + state.x, y + state.y,
-            right + state.x, bottom + state.y};
+        edges = {x + offset_x, y + offset_y,
+            right + offset_x, bottom + offset_y};
         if (image_quad) {
           image_operands[0]=x; image_operands[1]=y;
           image_operands[2]=right; image_operands[3]=bottom;
-          image_operands[4]=state.x; image_operands[5]=state.y;
+          image_operands[4]=offset_x; image_operands[5]=offset_y;
         }
       }
       // One common validation and union for all admitted paint sources.

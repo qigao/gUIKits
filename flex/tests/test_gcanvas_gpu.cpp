@@ -680,7 +680,8 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
     const int lw=static_cast<int>(kCanvasWidth/dpi);
     const int lh=static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1,1,0,0,dpi});
-    for (const bool with_path : {false,true}) {
+    for (const int mode : {0,1,2}) {
+    const bool with_path=mode!=0, affine=mode==2;
     for (const float shift : {0.0f,11.5f}) {
       // The root marker and parent clip are not part of the isolated source.
       const auto root = [&](auto& target) {
@@ -701,11 +702,27 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
         target.restore();
         target.save();
         target.translate(3.25f,-1.5f);
+        if (affine) {
+          target.translate(64,24);
+          target.rotate(-7);
+          target.scale(.95f,1.05f);
+          target.translate(-64,-24);
+        }
         target.draw_text("j W\nFlex",46.25f,9.5f,"sans-serif",15,false,flex::Color::White);
         target.restore();
         if (with_path) {
           target.save();
           target.set_global_alpha(.65f);
+          if (affine) {
+            // Set an actual shear, including the inherited shift, then
+            // compose rotate/nonuniform scale/translate in local space.
+            auto m=flex::make_translation(shift+30,52);
+            m.data[1]=.125f;
+            target.set_transform(m);
+            target.rotate(11);
+            target.scale(.95f,1.05f);
+            target.translate(-30,-52);
+          }
           flex::LinearGradient gradient(.20f,.44f,.40f,.61f);
           gradient.add_stop(0.0f,flex::Color{1,0,1,1});
           gradient.add_stop(1.0f,flex::Color{1,0,.4f,1});
@@ -771,7 +788,8 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
       check_true(limits.retained_local_pixels<
           2U*static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
       std::cerr<<"mixed command GPU "<<(backend==gcanvas::Backend::OpenGL?"GL":"Vulkan")
-               <<" dpi="<<dpi<<" shift="<<shift<<" path="<<with_path<<" count="<<mismatch
+               <<" dpi="<<dpi<<" shift="<<shift<<" path="<<with_path
+               <<" affine="<<affine<<" count="<<mismatch
                <<" max_delta="<<max_delta<<" retained="<<limits.retained_local_pixels<<"\n";
       total_mismatches+=mismatch;
     }

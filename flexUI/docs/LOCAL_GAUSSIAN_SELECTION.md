@@ -84,3 +84,10 @@ checks that the renderer state still matches.
 One frame-plan budget charges retained quad storage and the paint quad.
 The budget is checked before render submission. Reaching the limit
 leaves the frame pending for the caller to handle.
+
+## Affine text and path replay
+
+Prepared paths and glyphs use the same finite affine transform during
+preflight and drawing. The proof comes from the gCanvas device geometry.
+Simple analytic rectangles and images still require exact translation for
+local capture.
