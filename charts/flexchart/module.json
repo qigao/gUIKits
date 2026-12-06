@@ -1,0 +1,122 @@
+{
+  "targets": {
+    "flexchart": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexchart_core",
+          "flexchart_bar",
+          "flexchart_line",
+          "flexchart_arc",
+          "flexchart_area",
+          "flexchart_point",
+          "flexchart_rect",
+          "flexchart_rule",
+          "flexchart_tick",
+          "flexchart_text",
+          "flexchart_pie",
+          "flexchart_radar",
+          "flexchart_boxplot",
+          "flexchart_errorbar",
+          "flexchart_trail",
+          "flexchart_errorband",
+          "flexchart_geoshape",
+          "flexchart_image"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/flex_chart.cpp",
+          "src/chart_component.cpp",
+          "src/chart_parser_dispatch.cpp",
+          "src/flexui_chart.cpp",
+          "src/mark_renderer_registry.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexchart_all_marks": {
+      "kind": "header_only",
+      "public": {
+        "deps": [
+          "flexchart",
+          "flexchart_bar",
+          "flexchart_line",
+          "flexchart_arc",
+          "flexchart_area",
+          "flexchart_point",
+          "flexchart_rect",
+          "flexchart_rule",
+          "flexchart_tick",
+          "flexchart_text",
+          "flexchart_pie",
+          "flexchart_radar",
+          "flexchart_boxplot",
+          "flexchart_errorbar",
+          "flexchart_trail",
+          "flexchart_errorband",
+          "flexchart_geoshape",
+          "flexchart_image"
+        ]
+      }
+    },
+    "flexchart_core": {
+      "kind": "static",
+      "sources": {
+        "files": [
+          "src/chart_component_helpers.cpp"
+        ]
+      },
+      "public": {
+        "deps": [
+          "flex",
+          "chart_ui",
+          "sdk_salts_core"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "src"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

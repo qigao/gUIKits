@@ -998,10 +998,9 @@ bool UiBindingRuntime::update() {
               binding.element->set_custom_property(
                   target.name, format_number(result, target.suffix));
             } else if constexpr (std::is_same_v<T, StyleNumberTarget>) {
-              const float scalar = static_cast<float>(result);
-              if (!std::isfinite(scalar) || !target.property ||
+              if (!target.property ||
                   !binding.element->set_registered_style_number(
-                      *target.property, scalar)) {
+                      *target.property, result)) {
                 throw std::runtime_error(
                     "UI style binding produced an invalid numeric value");
               }

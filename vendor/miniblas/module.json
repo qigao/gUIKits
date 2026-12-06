@@ -1,0 +1,18 @@
+{
+  "targets": {
+    "miniblas_linalg": {
+      "kind": "static",
+      "public": {
+        "includeDirs": [
+          "."
+        ]
+      },
+      "sources": {
+        "files": [
+          "miniblas.c",
+          "linalg.c"
+        ]
+      }
+    }
+  }
+}

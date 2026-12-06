@@ -1,0 +1,23 @@
+{
+  "targets": {
+    "flex_expression": {
+      "kind": "static",
+      "private": {
+        "deps": [
+          "mir_static"
+        ]
+      },
+      "public": {
+        "includeDirs": [
+          "$root/flex/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "expr_mir.cpp",
+          "expr_c.cpp"
+        ]
+      }
+    }
+  }
+}

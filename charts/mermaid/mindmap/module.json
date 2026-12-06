@@ -1,0 +1,116 @@
+{
+  "targets": {
+    "mindmap": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "sdk_salts_json_parser",
+          "flex_expression"
+        ],
+        "includeDirs": [
+          "include",
+          "$builddir/generated/charts/mermaid/mindmap"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/mindmap_parser_wrapper.c",
+          "$builddir/generated/charts/mermaid/mindmap/mindmap_lexer_gen.c",
+          "$builddir/generated/charts/mermaid/mindmap/mindmap_parser_gen.c"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "mindmap_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/mindmap_parser.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_parser_gen.y"
+          ]
+        },
+        {
+          "name": "mindmap_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_parser_gen.c",
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_parser_gen.h"
+          ]
+        },
+        {
+          "name": "mindmap_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_lexer_gen.c",
+            "$moduledir/src/mindmap_lexer.re"
+          ],
+          "inputs": [
+            "src/mindmap_lexer.re",
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/mindmap/mindmap_lexer_gen.c"
+          ]
+        }
+      ],
+      "private": {
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      }
+    },
+    "mindmap_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "mindmap",
+          "sdk_salts_tiny_test"
+        ],
+        "defines": {
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/mindmap\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_parser.c"
+        ]
+      },
+      "test": {
+        "name": "mindmap_test",
+        "labels": [
+          "charts",
+          "parser"
+        ],
+        "timeout": 120
+      }
+    },
+    "stun_mermaid_mindmap_layout": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "graph_tidy_tree"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/mindmap_layout.cpp"
+        ]
+      }
+    }
+  }
+}

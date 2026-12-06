@@ -1,0 +1,90 @@
+save_target = null;
+save_in_flight = false;
+
+func save_document(event) {
+  if (save_in_flight) {
+    return null;
+  };
+  save_in_flight = true;
+  save_target = event.target;
+  return map {
+    mutations: list(
+      map {type: "set_text", target: event.target, text: "Saving..."}
+    ),
+    commands: list(
+      map {
+        request_id: 1,
+        capability: "document.save/1",
+        operation: "save",
+        payload: "Saved by native document service"
+      }
+    )
+  };
+};
+
+func on_service_completion(value) {
+  if (save_target == null) {
+    throw "save completion without a target";
+  };
+  if (!save_in_flight) {
+    throw "save completion without an active request";
+  };
+  if (value.request_id != 1) {
+    throw "unexpected document request id";
+  };
+  save_in_flight = false;
+  if (value.status != "succeeded") {
+    return map {
+      mutations: list(
+        map {type: "set_text", target: save_target, text: value.error_message}
+      )
+    };
+  };
+  return map {
+    mutations: list(
+      map {type: "set_text", target: save_target, text: value.payload}
+    )
+  };
+};
+
+export("save_document");
+export("on_service_completion");
+
+preview_red = false;
+func preview_clicked(event) {
+  preview_red = !preview_red;
+  if (preview_red) {
+    return map {mutations: list(
+      map {type: "set_style_number", target: event.target,
+           property: "image-tint-strength", value: 1},
+      map {type: "set_style_color", target: event.target,
+           property: "image-tint-color", r: 1, g: 0, b: 0, a: 1}
+    )};
+  };
+  return map {mutations: list(
+    map {type: "set_style_number", target: event.target,
+         property: "image-tint-strength", value: 1},
+    map {type: "set_style_color", target: event.target,
+         property: "image-tint-color", r: 0, g: 1, b: 0, a: 1}
+  )};
+};
+export("preview_clicked");
+
+
+// The controller writes the event's routed group, never an individual child.
+// The typed override persists after hover leaves the subtree.
+group_dim = false;
+func group_clicked(event) {
+  group_dim = !group_dim;
+  if (group_dim) {
+    return map {mutations: list(
+      map {type: "set_style_number", target: event.current_target,
+           property: "group-opacity", value: 0.25}
+    )};
+  };
+  return map {mutations: list(
+    map {type: "set_style_number", target: event.current_target,
+         property: "group-opacity", value: 0.75}
+  )};
+};
+export("group_clicked");

@@ -44,6 +44,27 @@ def button_frame(x=713, y=25, width=136, height=36):
 
 
 class GuiPixelTests(unittest.TestCase):
+    def test_native_preview_oracle_requires_an_interior_color_on_the_right_path(self):
+        self.assertAlmostEqual(gui.preview_fraction((128, 255, 128),
+                                                   gui.PREVIEW_WHITE, gui.PREVIEW_GREEN),
+                               127 / 255)
+        self.assertAlmostEqual(gui.preview_fraction((128, 127, 0),
+                                                   gui.PREVIEW_GREEN, gui.PREVIEW_RED),
+                               128 / 255)
+        for rgb in ((255, 255, 255), (0, 255, 0), (128, 100, 128), (128, 255, 0)):
+            self.assertIsNone(gui.preview_fraction(rgb, gui.PREVIEW_WHITE, gui.PREVIEW_GREEN))
+        self.assertIsNone(gui.preview_fraction((128, 127, 0),
+                                              gui.PREVIEW_RED, gui.PREVIEW_RED))
+
+    def test_native_preview_requires_spatially_uniform_pixels(self):
+        frame = Frame(default=(0, 255, 0))
+        self.assertEqual(gui.preview_rgb(frame), gui.PREVIEW_GREEN)
+        frame.pixels[(72, 42)] = (255, 255, 255)
+        with self.assertRaises(gui.VisualFailure):
+            gui.preview_rgb(frame)
+        with self.assertRaises(gui.VisualFailure):
+            gui.preview_rgb(Frame(width=40, height=40))
+
     def test_actual_css_blue_is_detected(self):
         self.assertEqual(gui.detect_button(button_frame()),
                          (713, 25, 849, 61))

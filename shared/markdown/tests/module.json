@@ -1,0 +1,77 @@
+{
+  "targets": {
+    "stun_markdown_adapter_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "stun_ui_core"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "markdown_adapter_test.c"
+        ]
+      },
+      "test": {
+        "name": "stun_markdown_adapter_test",
+        "labels": [
+          "shared",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "stun_markdown_tango_candidate_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "stun_ui_core",
+          "tango"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "markdown_tango_candidate_test.c"
+        ]
+      },
+      "test": {
+        "name": "stun_markdown_tango_candidate_test",
+        "labels": [
+          "shared",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "stun_ui_core_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "stun_ui_core"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "ui_core_test.c"
+        ]
+      },
+      "test": {
+        "name": "stun_ui_core_test",
+        "labels": [
+          "shared",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    }
+  }
+}
