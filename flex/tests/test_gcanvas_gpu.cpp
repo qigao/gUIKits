@@ -693,10 +693,24 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
       const auto child = [&](auto& target) {
         target.save();
         target.translate(shift,0);
+        target.save();
+        if (affine) {
+          target.translate(26,20);
+          target.rotate(11);
+          target.scale(.95f,1.05f);
+          target.translate(-26,-20);
+        }
         target.draw_rect(20,15,12,10,3,flex::Paint::solid(flex::Color{1,0,0,1}),
                          flex::Paint::none(),0);
+        target.restore();
         target.save();
         target.translate(3.5f,-2.25f);
+        if (affine) {
+          target.translate(32,26);
+          target.rotate(-9);
+          target.scale(1.05f,.95f);
+          target.translate(-32,-26);
+        }
         target.set_global_alpha(.6f);
         target.draw_image(image,24.75f,21.5f,16,9.5f);
         target.restore();

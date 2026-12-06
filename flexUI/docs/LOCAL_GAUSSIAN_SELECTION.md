@@ -91,3 +91,7 @@ Prepared paths and glyphs use the same finite affine transform during
 preflight and drawing. The proof comes from the gCanvas device geometry.
 Simple analytic rectangles and images still require exact translation for
 local capture.
+
+## Affine rectangles and images
+
+Local preflight uses the same native quad projection as ordinary image and analytic rectangle draws. Other finite affine rectangle fills reuse the prepared path mesh and its frame budget.

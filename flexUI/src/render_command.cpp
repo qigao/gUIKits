@@ -557,75 +557,18 @@ std::optional<flex::LocalLayerSource> single_filter_source(
           m[6] != 0.0f || m[7] != 0.0f || m[8] != 1.0f ||
           !std::all_of(m,m+9,[](float v){return std::isfinite(v);}))
         return std::nullopt;
-      flex::LocalLayerSource edges;
-      float image_operands[6]{};
-      bool image_quad = false;
-      if (std::holds_alternative<DrawTextCommand>(command) ||
-          std::holds_alternative<FillPathCommand>(command) ||
-          std::holds_alternative<StrokePathCommand>(command)) {
-        // The native path mesh and glyph quads are already prepared in
-        // device space, so their proof is valid for an exact affine matrix.
-        auto proof = prepare_paint(command,state.transform,state.alpha);
-        if (!proof || !proof->replay) return std::nullopt;
-        edges = proof->source;
-        prepared.emplace_back(index,std::move(*proof));
-      } else {
-        // Until these primitives expose their actual native coverage, keep
-        // the existing translation-only analytic proof. An affine paint
-        // inside a saved scope does not invalidate a later restored rect.
-        if (!flex::is_translation_only(state.transform)) return std::nullopt;
-        const float offset_x=flex::tx(state.transform), offset_y=flex::ty(state.transform);
-        float x, y, width, height;
-        if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
-          // The native analytic rounded rectangle emits the same bounded
-          // quad as fill_rect; the corner shader only reduces its coverage.
-          if (!std::isfinite(rect->radius) || rect->radius < 0.0f ||
-              rect->radius > (std::min)(rect->width, rect->height) ||
-              rect->fill.type != Paint::Type::Solid ||
-              rect->stroke.type != Paint::Type::None)
-            return std::nullopt;
-          x = rect->x; y = rect->y; width = rect->width; height = rect->height;
-        } else if (const auto* image = std::get_if<DrawImageCommand>(&command)) {
-          // Only renderer-owned default image Material is origin-independent.
-          // No image loading or material realization during preflight.
-          if (image->src.empty() || image->tint)
-            return std::nullopt;
-          x = image->x; y = image->y; width = image->width; height = image->height;
-          image_quad = true;
-        } else {
-          // Other shape gradients/strokes, SVG and unproven coverage.
-          return std::nullopt;
-        }
-        if (!std::isfinite(width) || !std::isfinite(height) ||
-            width <= 0.0f || height <= 0.0f)
-          return std::nullopt;
-        const float right = x + width, bottom = y + height;
-        edges = {x + offset_x, y + offset_y,
-            right + offset_x, bottom + offset_y};
-        if (image_quad) {
-          image_operands[0]=x; image_operands[1]=y;
-          image_operands[2]=right; image_operands[3]=bottom;
-          image_operands[4]=offset_x; image_operands[5]=offset_y;
-        }
-      }
+      auto proof=prepare_paint(command,state.transform,state.alpha);
+      if (!proof || !proof->replay) return std::nullopt;
+      const auto edges=proof->source;
+      prepared.emplace_back(index,std::move(*proof));
       // One common validation and union for all admitted paint sources.
       // The adapter also bounds physical projection and outward rounding.
-      float max_edge = 0.0f;
       for (const float value : {edges.left, edges.top, edges.right, edges.bottom}) {
         if (!std::isfinite(value) || std::fabs(value) > 65536.0f)
           return std::nullopt;
-        max_edge = (std::max)(max_edge,std::fabs(value));
       }
       if (!(edges.left < edges.right && edges.top < edges.bottom))
         return std::nullopt;
-      // ImageQuad multiplies scale into the transform before mapping the
-      // vertices. Bound operands, not only the translated sum, preserving
-      // the qualified two-physical-pixel guard under cancellation.
-      if (image_quad) {
-        for (const float value : image_operands)
-          if (!std::isfinite(value) || std::fabs(value) > 8.0f * max_edge)
-            return std::nullopt;
-      }
       if (!source) source = edges;
       else {
         source->left = (std::min)(source->left, edges.left);
@@ -713,9 +656,19 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
       if (const auto* fill=std::get_if<FillPathCommand>(&command))
         return renderer.prepare_local_path(fill->d,fill->paint,0.0f,transform,
                                            alpha,remaining_quads);
-      const auto& stroke=std::get<StrokePathCommand>(command);
-      return renderer.prepare_local_path(stroke.d,stroke.paint,stroke.width,transform,
-                                         alpha,remaining_quads);
+      if (const auto* stroke=std::get_if<StrokePathCommand>(&command))
+        return renderer.prepare_local_path(stroke->d,stroke->paint,stroke->width,transform,
+                                           alpha,remaining_quads);
+      if (const auto* rect=std::get_if<DrawRectCommand>(&command))
+        return renderer.prepare_local_rect(rect->x,rect->y,rect->width,rect->height,
+                                           rect->radius,rect->fill,rect->stroke,rect->stroke_width,
+                                           transform,alpha,remaining_quads);
+      if (const auto* image=std::get_if<DrawImageCommand>(&command)) {
+        if (image->tint) return std::nullopt;
+        return renderer.prepare_local_image(image->src,image->x,image->y,image->width,
+                                             image->height,transform,alpha);
+      }
+      return std::nullopt;
     };
     if (const auto source = single_filter_source(commands_,prepare,plan.prepared)) {
       plan.selection = renderer.select_local_gaussian_layer(
