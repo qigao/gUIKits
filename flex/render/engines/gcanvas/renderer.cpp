@@ -96,6 +96,18 @@ bool axis_aligned(const Transform& transform) {
          nearly_equal(transform.data[8], 1.0f);
 }
 
+bool has_uniform_scale(const Transform& transform) {
+  return axis_aligned(transform) &&
+         nearly_equal(std::fabs(transform.data[0]),std::fabs(transform.data[4]));
+}
+
+::gcanvas::Path rectangle_path(float x,float y,float w,float h,float radius) {
+  ::gcanvas::Path path;
+  if (radius>0.0f) path.rounded_rect(x,y,w,h,radius);
+  else path.rect(x,y,w,h);
+  return path;
+}
+
 float cross(const Vec2& first, const Vec2& second, const Vec2& point) {
   return (second.x - first.x) * (point.y - first.y) -
          (second.y - first.y) * (point.x - first.x);
@@ -412,22 +424,16 @@ public:
       float width, float height, float pixel_ratio, float opacity, bool gaussian5,
       float radius, const LocalLayerSource& source) const override {
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-    // A borrowed surface's actual dimensions and metrics are already
-    // published. Owned resize is deliberately outside this first profile.
-    if (owned_context_ || !capabilities().local_gaussian_layers)
-      return std::nullopt;
-    const auto& m = context_.metrics();
+    const auto projection=local_projection();
+    if (!projection) return std::nullopt;
+    const auto& m=projection->metrics;
     if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(pixel_ratio) ||
-        width <= 0 || height <= 0 || pixel_ratio <= 0 ||
-        !nearly_equal(width, static_cast<float>(m.width)) ||
-        !nearly_equal(height, static_cast<float>(m.height)))
+        width<=0 || height<=0 || pixel_ratio<=0 ||
+        !nearly_equal(width,static_cast<float>(m.width)) ||
+        !nearly_equal(height,static_cast<float>(m.height)))
       throw std::invalid_argument("Local effect frame must match borrowed logical metrics");
-    const int w = context_.get_width(), h = context_.get_height();
-    const float scale = m.scale_x * m.dpi_scale;
-    if (m.offset_x != 0.0f || m.offset_y != 0.0f || m.scale_x != m.scale_y ||
-        !std::isfinite(scale) || scale <= 0 || w <= 0 || h <= 0 ||
-        w > 32768 || h > 32768)
-      return std::nullopt;
+    const int w=projection->w,h=projection->h;
+    const float scale=projection->scale;
     const double left = static_cast<double>(source.left) * scale;
     const double top = static_cast<double>(source.top) * scale;
     const double right = static_cast<double>(source.right) * scale;
@@ -626,23 +632,16 @@ public:
       throw std::invalid_argument("gCanvas rectangle radius must be finite and non-negative");
     }
     const bool analytic_outer = has_shadow() && !state_.shadow.inset &&
-                                axis_aligned(state_.transform) && has_uniform_scale();
+                                axis_aligned(state_.transform) && has_uniform_scale(state_.transform);
     if (analytic_outer) {
       draw_rect_shadow(x, y, w, h, radius, fill, stroke, stroke_width);
     }
-    if (requires_path(fill, false) || requires_path(stroke, true) ||
-        !axis_aligned(state_.transform) || !has_uniform_scale() ||
-        has_blur() ||
+    if (rectangle_requires_path(fill,stroke,state_.transform) || has_blur() ||
         (has_shadow() && state_.shadow.inset && fill.type == Paint::Type::None)) {
-      ::gcanvas::Path path;
-      if (radius > 0.0f) {
-        path.rounded_rect(x, y, w, h, radius);
-      } else {
-        path.rect(x, y, w, h);
-      }
+      const auto path=rectangle_path(x,y,w,h,radius);
       if (state_.shadow.inset &&
           (fill.type == Paint::Type::None || !axis_aligned(state_.transform) ||
-           !has_uniform_scale())) {
+           !has_uniform_scale(state_.transform))) {
         validate_sampled_shadow();
       }
       if (has_shadow() && !state_.shadow.inset && !analytic_outer) {
@@ -657,7 +656,7 @@ public:
       }
       if (state_.shadow.inset) {
         if (fill.type != Paint::Type::None && axis_aligned(state_.transform) &&
-            has_uniform_scale()) {
+            has_uniform_scale(state_.transform)) {
           draw_rect_shadow(x, y, w, h, radius, fill, stroke, stroke_width);
         } else {
           draw_sampled_path_inset_shadow(
@@ -666,7 +665,7 @@ public:
       }
       return;
     }
-    const Bounds bounds = transformed_rect(x, y, w, h);
+    const Bounds bounds = transformed_rect(x,y,w,h,state_.transform);
     const float scale = stroke_scale();
     const float transformed_radius = (std::max)(0.0f, radius * scale);
 
@@ -699,19 +698,19 @@ public:
       throw std::invalid_argument("gCanvas circle radius must be non-negative");
     }
     const bool analytic_outer = has_shadow() && !state_.shadow.inset &&
-                                axis_aligned(state_.transform) && has_uniform_scale();
+                                axis_aligned(state_.transform) && has_uniform_scale(state_.transform);
     if (analytic_outer) {
       draw_circle_shadow(cx, cy, radius, fill, stroke, stroke_width);
     }
     if (requires_path(fill, false) || requires_path(stroke, true) ||
-        !axis_aligned(state_.transform) || !has_uniform_scale() ||
+        !axis_aligned(state_.transform) || !has_uniform_scale(state_.transform) ||
         has_blur() ||
         (has_shadow() && state_.shadow.inset && fill.type == Paint::Type::None)) {
       ::gcanvas::Path path;
       path.ellipse(cx, cy, radius, radius);
       if (state_.shadow.inset &&
           (fill.type == Paint::Type::None || !axis_aligned(state_.transform) ||
-           !has_uniform_scale())) {
+           !has_uniform_scale(state_.transform))) {
         validate_sampled_shadow();
       }
       if (has_shadow() && !state_.shadow.inset && !analytic_outer) {
@@ -726,7 +725,7 @@ public:
       }
       if (state_.shadow.inset) {
         if (fill.type != Paint::Type::None && axis_aligned(state_.transform) &&
-            has_uniform_scale()) {
+            has_uniform_scale(state_.transform)) {
           draw_circle_shadow(cx, cy, radius, fill, stroke, stroke_width);
         } else {
           draw_sampled_path_inset_shadow(
@@ -861,14 +860,8 @@ public:
       const Color& color) const override {
     // The existing automatic local profile uses a borrowed uniform surface.
     // Query its published metrics and the same registered face as draw_text.
-    const auto metrics = context_.metrics();
-    const int w = context_.get_width(), h = context_.get_height();
-    const float scale = metrics.scale_x * metrics.dpi_scale;
-    if (owned_context_ || !capabilities().local_gaussian_layers ||
-        metrics.offset_x != 0 || metrics.offset_y != 0 ||
-        metrics.scale_x != metrics.scale_y || !std::isfinite(scale) || scale <= 0 ||
-        w <= 0 || h <= 0 || w > 32768 || h > 32768)
-      return std::nullopt;
+    const auto projection=local_projection();
+    if (!projection) return std::nullopt;
     if (!std::isfinite(font_size) || font_size <= 0)
       throw std::invalid_argument("gCanvas font size must be positive");
     if (static_cast<double>(font_size) > static_cast<double>((std::numeric_limits<int>::max)()))
@@ -879,20 +872,9 @@ public:
     const auto physical = context_.text_quad_bounds(text,*face,size,x,y,
                                                     to_transform(transform));
     if (physical.empty()) return std::nullopt;
-    return LocalPaintProof{logical_source(physical,scale),
-      [this,face,size,text,x,y,transform,metrics,w,h,color](Renderer& target) {
-        if (&target != this)
-          throw std::logic_error("Text proof belongs to another renderer");
-        auto& renderer = static_cast<GCanvasRenderer&>(target);
-        renderer.require_frame();
-        const auto& now = renderer.context_.metrics();
-        if (renderer.state_.transform != transform || renderer.has_shadow() || renderer.has_blur() ||
-            renderer.context_.get_width()!=w || renderer.context_.get_height()!=h ||
-            now.width!=metrics.width || now.height!=metrics.height ||
-            now.scale_x!=metrics.scale_x || now.scale_y!=metrics.scale_y ||
-            now.offset_x!=metrics.offset_x || now.offset_y!=metrics.offset_y ||
-            now.dpi_scale!=metrics.dpi_scale)
-          throw std::logic_error("Prepared text transform, effects or surface changed before replay");
+    return LocalPaintProof{logical_source(physical,projection->scale),
+      [this,face,size,text,x,y,transform,projection=*projection,color](Renderer& target) {
+        auto& renderer = require_local_replay(target,transform,projection);
         // The resolved Context-owned face remains alive after alias removal.
         // Geometry/placement and bytes are identical to the proof.
         renderer.context_.set_font(*face);
@@ -910,28 +892,49 @@ public:
       const std::string& data, const Paint& paint, float width,
       const Transform& transform, float alpha,
       std::size_t& remaining_quads) const override {
-    const auto metrics=context_.metrics();
-    const float scale=metrics.scale_x*metrics.dpi_scale;
-    if (owned_context_ || !capabilities().local_gaussian_layers ||
-        metrics.offset_x!=0 || metrics.offset_y!=0 || metrics.scale_x!=metrics.scale_y ||
-        !std::isfinite(scale) || scale<=0 ||
-        context_.get_width()<=0 || context_.get_height()<=0 ||
-        context_.get_width()>32768 || context_.get_height()>32768)
+    const auto projection=local_projection();
+    if (!projection || paint.type==Paint::Type::None || data.empty()) return std::nullopt;
+    return prepare_path_proof(::gcanvas::Path::from_svg(data),paint,width,
+                              transform,alpha,remaining_quads,*projection);
+  }
+
+  std::optional<LocalPaintProof> prepare_local_rect(
+      float x,float y,float w,float h,float radius,const Paint& fill,const Paint& stroke,
+      float stroke_width,const Transform& transform,float alpha,
+      std::size_t& remaining_quads) const override {
+    const auto projection=local_projection();
+    if (!projection || fill.type!=Paint::Type::Solid || stroke.type!=Paint::Type::None ||
+        !std::isfinite(radius) || radius<0 || radius>(std::min)(w,h) ||
+        !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
       return std::nullopt;
-    if (paint.type==Paint::Type::None || data.empty()) return std::nullopt;
-    const auto path=::gcanvas::Path::from_svg(data);
-    const auto prepared=context_.prepare_path(path,to_paint(paint,alpha),width,
-                                              to_transform(transform),remaining_quads);
-    if (prepared.bounds().empty()) return std::nullopt;
-    return LocalPaintProof{logical_source(prepared.bounds(),scale),
-      [this,prepared,transform,alpha](Renderer& target) {
-        if (&target!=this) throw std::logic_error("Path proof belongs to another renderer");
-        auto& renderer=static_cast<GCanvasRenderer&>(target);
-        renderer.require_frame();
-        if (renderer.state_.transform!=transform || renderer.state_.alpha!=alpha ||
-            renderer.has_shadow() || renderer.has_blur())
-          throw std::logic_error("Prepared path state changed before replay");
-        renderer.context_.submit_prepared_path(prepared);
+    if (rectangle_requires_path(fill,stroke,transform))
+      return prepare_path_proof(rectangle_path(x,y,w,h,radius),fill,0,
+                                transform,alpha,remaining_quads,*projection);
+    const auto bounds=transformed_rect(x,y,w,h,transform);
+    const auto physical=context_.rect_quad_bounds(bounds.x,bounds.y,bounds.width,bounds.height);
+    if (physical.empty()) return std::nullopt;
+    return LocalPaintProof{logical_source(physical,projection->scale),
+      [this,x,y,w,h,radius,fill,stroke,stroke_width,transform,alpha,projection=*projection](Renderer& target) {
+        auto& renderer=require_local_replay(target,transform,projection);
+        if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared rectangle alpha changed");
+        renderer.draw_rect(x,y,w,h,radius,fill,stroke,stroke_width);
+      }};
+  }
+
+  std::optional<LocalPaintProof> prepare_local_image(
+      const std::string& src,float x,float y,float w,float h,
+      const Transform& transform,float alpha) const override {
+    const auto projection=local_projection();
+    if (!projection || src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
+      return std::nullopt;
+    const auto physical=context_.image_quad_bounds(x,y,w,h,to_transform(transform));
+    if (physical.empty()) return std::nullopt;
+    // Default image geometry is independent of decoded image pixels.
+    return LocalPaintProof{logical_source(physical,projection->scale),
+      [this,src,x,y,w,h,transform,alpha,projection=*projection](Renderer& target) {
+        auto& renderer=require_local_replay(target,transform,projection);
+        if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared image alpha changed");
+        renderer.draw_image(src,x,y,w,h);
       }};
   }
 
@@ -1158,6 +1161,57 @@ public:
   }
 
 private:
+  struct LocalProjection {
+    ::gcanvas::CanvasMetrics metrics;
+    int w,h;
+    float scale;
+  };
+
+  std::optional<LocalProjection> local_projection() const {
+    const auto m=context_.metrics();
+    const int w=context_.get_width(),h=context_.get_height();
+    const float scale=m.scale_x*m.dpi_scale;
+    if (owned_context_ || !capabilities().local_gaussian_layers ||
+        m.offset_x!=0 || m.offset_y!=0 || m.scale_x!=m.scale_y ||
+        !std::isfinite(scale) || scale<=0 || w<=0 || h<=0 || w>32768 || h>32768)
+      return std::nullopt;
+    return LocalProjection{m,w,h,scale};
+  }
+
+  GCanvasRenderer& require_local_replay(Renderer& target,const Transform& transform,
+                                       const LocalProjection& projection) const {
+    if (&target!=this) throw std::logic_error("Paint proof belongs to another renderer");
+    auto& renderer=static_cast<GCanvasRenderer&>(target);
+    renderer.require_frame();
+    const auto& m=projection.metrics;
+    const auto& now=renderer.context_.metrics();
+    if (renderer.state_.transform!=transform || renderer.has_shadow() || renderer.has_blur() ||
+        renderer.context_.get_width()!=projection.w || renderer.context_.get_height()!=projection.h ||
+        now.width!=m.width || now.height!=m.height || now.scale_x!=m.scale_x ||
+        now.scale_y!=m.scale_y || now.offset_x!=m.offset_x || now.offset_y!=m.offset_y ||
+        now.dpi_scale!=m.dpi_scale)
+      throw std::logic_error("Prepared paint state or surface changed");
+    return renderer;
+  }
+
+  std::optional<LocalPaintProof> prepare_path_proof(
+      const ::gcanvas::Path& path,const Paint& paint,float width,const Transform& transform,
+      float alpha,std::size_t& remaining_quads,const LocalProjection& projection) const {
+    const auto prepared=context_.prepare_path(path,to_paint(paint,alpha),width,
+                                              to_transform(transform),remaining_quads);
+    if (prepared.bounds().empty()) return std::nullopt;
+    return LocalPaintProof{logical_source(prepared.bounds(),projection.scale),
+      [this,prepared,transform,alpha](Renderer& target) {
+        if (&target!=this) throw std::logic_error("Path proof belongs to another renderer");
+        auto& renderer=static_cast<GCanvasRenderer&>(target);
+        renderer.require_frame();
+        if (renderer.state_.transform!=transform || renderer.state_.alpha!=alpha ||
+            renderer.has_shadow() || renderer.has_blur())
+          throw std::logic_error("Prepared path state changed before replay");
+        renderer.context_.submit_prepared_path(prepared);
+      }};
+  }
+
   static LocalLayerSource logical_source(::gcanvas::LayerPixelRect physical,float scale) {
     // Outward logical conversion preserves the native physical proof;
     // the common final selector applies its usual outward physical guard.
@@ -1197,10 +1251,11 @@ private:
     }
   }
 
-  Bounds transformed_rect(float x, float y, float width, float height) const {
-    require_axis_aligned(state_.transform);
-    const Vec2 first = state_.transform * Vec2{x, y};
-    const Vec2 second = state_.transform * Vec2{x + width, y + height};
+  static Bounds transformed_rect(float x,float y,float width,float height,
+                                 const Transform& transform) {
+    require_axis_aligned(transform);
+    const Vec2 first = transform * Vec2{x,y};
+    const Vec2 second = transform * Vec2{x+width,y+height};
     return Bounds{(std::min)(first.x, second.x), (std::min)(first.y, second.y),
                   std::fabs(second.x - first.x), std::fabs(second.y - first.y)};
   }
@@ -1232,13 +1287,13 @@ private:
                       std::fabs(state_.transform.data[4]));
   }
 
-  bool has_uniform_scale() const {
-    return axis_aligned(state_.transform) &&
-           nearly_equal(std::fabs(state_.transform.data[0]),
-                        std::fabs(state_.transform.data[4]));
+  static bool rectangle_requires_path(const Paint& fill,const Paint& stroke,
+                                      const Transform& transform) {
+    return requires_path(fill,false) || requires_path(stroke,true) ||
+           !has_uniform_scale(transform);
   }
 
-  bool requires_path(const Paint& paint, bool) const {
+  static bool requires_path(const Paint& paint, bool) {
     if (paint.type == Paint::Type::None) {
       return false;
     }
@@ -1295,7 +1350,7 @@ private:
   }
 
   float shadow_scale() const {
-    if (!has_uniform_scale()) {
+    if (!has_uniform_scale(state_.transform)) {
       unsupported("primitive shadows with rotated, sheared, or non-uniform transforms");
     }
     return std::fabs(state_.transform.data[0]);
@@ -1381,7 +1436,7 @@ private:
       return;
     }
     const float scale = shadow_scale();
-    const Bounds bounds = transformed_rect(x, y, width, height);
+    const Bounds bounds = transformed_rect(x,y,width,height,state_.transform);
     const Vec2 offset = transformed_shadow_offset();
     if (state_.shadow.inset) {
       if (fill.type == Paint::Type::None) {

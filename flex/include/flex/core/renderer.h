@@ -180,6 +180,14 @@ public:
         return std::nullopt;
     }
 
+    // Actual native primitive coverage without image loading or GPU recording.
+    virtual std::optional<LocalPaintProof> prepare_local_rect(
+        float, float, float, float, float, const Paint&, const Paint&, float,
+        const Transform&, float, std::size_t&) const { return std::nullopt; }
+    virtual std::optional<LocalPaintProof> prepare_local_image(
+        const std::string&, float, float, float, float,
+        const Transform&, float) const { return std::nullopt; }
+
     // Explicit optional real-metrics capability. Returning false means this
     // backend does not provide text measurement; out_metrics remains unchanged.
     virtual bool measure_text(const std::string& text,

@@ -249,6 +249,37 @@ public:
       else renderer.fill_path(data,paint);
     }};
   }
+  std::optional<flex::LocalPaintProof> prepare_local_rect(
+      float x,float y,float w,float h,float radius,const flex::Paint& fill,
+      const flex::Paint& stroke,float stroke_width,const flex::Transform& transform,
+      float,std::size_t&) const override {
+    if ((!prove_affine_primitives && !flex::is_translation_only(transform)) ||
+        fill.type!=flex::Paint::Type::Solid || stroke.type!=flex::Paint::Type::None ||
+        !std::isfinite(radius) || radius<0 || radius>(std::min)(w,h) ||
+        !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
+      return std::nullopt;
+    return flex::LocalPaintProof{proof_rect(transform,x,y,w,h),
+      [this,x,y,w,h,radius,fill,stroke,stroke_width](flex::Renderer& target) {
+        if (&target!=this) throw std::logic_error("wrong rectangle proof owner");
+        auto& renderer=static_cast<RecordingRenderer&>(target);
+        ++renderer.prepared_rect_draws;
+        renderer.draw_rect(x,y,w,h,radius,fill,stroke,stroke_width);
+      }};
+  }
+  std::optional<flex::LocalPaintProof> prepare_local_image(
+      const std::string& src,float x,float y,float w,float h,
+      const flex::Transform& transform,float) const override {
+    if ((!prove_affine_primitives && !flex::is_translation_only(transform)) ||
+        src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
+      return std::nullopt;
+    return flex::LocalPaintProof{proof_rect(transform,x,y,w,h),
+      [this,src,x,y,w,h](flex::Renderer& target) {
+        if (&target!=this) throw std::logic_error("wrong image proof owner");
+        auto& renderer=static_cast<RecordingRenderer&>(target);
+        ++renderer.prepared_image_draws;
+        renderer.draw_image(src,x,y,w,h);
+      }};
+  }
   void draw_image(const std::string& src, float x, float y, float width,
                   float height) override {
     images.push_back({src, x + tx_, y + ty_, width, height});
@@ -347,7 +378,8 @@ public:
   bool gaussian_capable = false;
   bool variable_gaussian_capable = false;
   bool local_capable = false, choose_local = true, deny_local = false;
-  bool prove_text = false, prove_path = false;
+  bool prove_text = false, prove_path = false, prove_affine_primitives = false;
+  int prepared_rect_draws = 0, prepared_image_draws = 0;
   mutable int text_proofs = 0;
   int prepared_text_draws = 0, prepared_path_draws = 0;
   mutable std::vector<flex::Transform> proof_transforms;
@@ -668,9 +700,11 @@ spec("RenderCommandList replays backend-neutral commands") {
       if (kind == 3)
         list.draw_image_tinted("tint.ppm",2,3,8,6,Color{1,0,0,1});
       if (kind == 4) {
-        // Small translated output does not prove the scaled image operands.
-        list.set_transform(flex::make_translation(-100000000.0f,0));
-        list.draw_image("cancellation.ppm",100000000.0f,2,16,9);
+        // Perspective is not admitted by the affine renderer.
+        auto m=flex::make_translation(10,20);
+        m.data[6]=.25f;
+        list.set_transform(m);
+        list.draw_image("perspective.ppm",1,2,16,9);
       }
       if (kind == 5)
         list.fill_path("M 0 0 L 8 0 L 8 8 Z",Paint::solid(Color{1,1,1,1}));
@@ -766,8 +800,10 @@ spec("RenderCommandList replays backend-neutral commands") {
       list.set_global_alpha(.5f);
       list.fill_path("M0 0 L4 0 L4 4 L0 4 Z",Paint::solid(Color{1,0,0,1}));
       list.draw_text("glyph",0,0,"ui",12,false,Color{1,1,1,1});
-      if (transformed_rect)
+      if (transformed_rect) {
         list.draw_rect(0,0,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
+        list.draw_image("affine.ppm",1,16,4,4);
+      }
       list.restore();
       list.draw_rect(0,0,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
       list.end_layer();
@@ -795,11 +831,24 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_true(approx_eq(source.bottom,50));
     check_equal(backend.prepared_path_draws,1);
     check_equal(backend.prepared_text_draws,1);
-    // Unproven affine analytic geometry still selects full before replay.
+    // Renderer capability, not a speculative planner formula, decides.
     make(true).replay(renderer);
     check_equal(backend.local_begins.size(),std::size_t{1});
     check_equal(backend.prepared_path_draws,1);
     check_equal(backend.prepared_text_draws,1);
+    backend.prove_affine_primitives=true;
+    make(true).replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{2});
+    check_equal(backend.prepared_path_draws,2);
+    check_equal(backend.prepared_text_draws,2);
+    check_equal(backend.prepared_rect_draws,3);
+    check_equal(backend.prepared_image_draws,1);
+    const auto mixed=backend.local_sources.back();
+    // Image (1,16)..(5,20) maps to (18,28)..(20,36).
+    check_true(approx_eq(mixed.left,18));
+    check_true(approx_eq(mixed.top,20));
+    check_true(approx_eq(mixed.right,34));
+    check_true(approx_eq(mixed.bottom,50));
   }
 
   it("preflights and snapshots variable group blur") {
