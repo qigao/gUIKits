@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -24,5 +25,22 @@ class TextValueWidget {
   virtual TextValueObserverId add_edit_observer(EditObserver observer) = 0;
   virtual bool remove_edit_observer(TextValueObserverId id) = 0;
 };
+
+namespace detail {
+
+class TextEditNotificationScope {
+ public:
+  explicit TextEditNotificationScope(std::size_t& depth) noexcept : depth_(depth) {
+    ++depth_;
+  }
+  ~TextEditNotificationScope() { --depth_; }
+  TextEditNotificationScope(const TextEditNotificationScope&) = delete;
+  TextEditNotificationScope& operator=(const TextEditNotificationScope&) = delete;
+
+ private:
+  std::size_t& depth_;
+};
+
+}  // namespace detail
 
 }  // namespace flexUI

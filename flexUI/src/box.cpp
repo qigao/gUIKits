@@ -9,6 +9,8 @@
 #include <flexUI/view_pipeline.h>
 #include <flexUI/tailwindcss.h>
 #include <flexUI/detail/css_typed_value.h>
+#include <flexUI/widgets/input_widget.h>
+#include <flexUI/widgets/textarea_widget.h>
 #include <flex/core/cmeta_types.h>
 #include "default_style_assets.h"
 #include <flex/bridge/renderer.h>
@@ -20,6 +22,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string_view>
+#include <typeinfo>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -1228,6 +1231,35 @@ Box::inspect_subtree_borrowers(const Element *subtree_root) const noexcept {
         pending.push_back(owner->second);
       }
     }
+    std::size_t owned_widget_hosts = 0;
+    for (const auto& widget : widgets_) {
+      const auto* host = widget->host_element_;
+      if (visited.count(host) == 0) continue;
+      if (host->widget != widget.get()) {
+        result.error = BoxSubtreeBorrowErrorCode::InconsistentTree;
+        return result;
+      }
+      ++owned_widget_hosts;
+      // External editable widgets and subclasses can own observer storage
+      // outside these two built-in implementations.
+      const auto& widget_type = typeid(*host->widget);
+      if (widget_type == typeid(InputWidget)) {
+        const auto& input = static_cast<const InputWidget&>(*widget);
+        result.widget_edit_observers += input.edit_observers_.size();
+        result.widget_edit_notification_active |= input.edit_notification_depth_ != 0;
+      } else if (widget_type == typeid(TextAreaWidget)) {
+        const auto& text = static_cast<const TextAreaWidget&>(*widget);
+        result.widget_edit_observers += text.edit_observers_.size();
+        result.widget_edit_notification_active |= text.edit_notification_depth_ != 0;
+      } else if (dynamic_cast<const TextValueWidget*>(widget.get())) {
+        result.widget_edit_observers_unknown = true;
+      }
+    }
+    if (owned_widget_hosts != result.widget_hosts) {
+      result.error = BoxSubtreeBorrowErrorCode::InconsistentTree;
+      return result;
+    }
+
     result.focused_descendant =
         visited.count(events_.focused_element()) != 0;
     result.hovered_descendant =
