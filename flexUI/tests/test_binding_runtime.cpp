@@ -391,6 +391,34 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
 }
 
 spec("UiBindingRuntime projects numeric values through StylePropertyRegistry") {
+  it("rejects bounded numbers before narrowing and retains the previous override") {
+    flexUI::Box box(nullptr);
+    auto* root = box.create("img", "preview");
+    box.set_root(root);
+    const auto* property = flexUI::find_registered_style_property("image-tint-strength");
+    check_not_null(property);
+    check_true(root->set_registered_style_number(*property, 0.25));
+    check_false(root->set_registered_style_number(*property, std::nextafter(1.0, 2.0)));
+    check_false(root->set_registered_style_number(*property, std::nextafter(0.0, -1.0)));
+    check_false(root->set_registered_style_number(*property, (std::numeric_limits<double>::max)()));
+    check_within(*root->registered_style_number(property->id), 0.25f, 0.0001f);
+
+    auto& runtime = box.bindings();
+    runtime.inputs().set_number("strength", 0.5);
+    const auto binding = runtime.targets().bind_style_number(*root, "image-tint-strength", "strength");
+    check_true(runtime.update());
+    check_within(*root->registered_style_number(property->id), 0.5f, 0.0001f);
+    runtime.inputs().set_number("strength", std::nextafter(1.0, 2.0));
+    check_throws_as(runtime.update(), std::runtime_error);
+    check_within(*root->registered_style_number(property->id), 0.5f, 0.0001f);
+    runtime.inputs().set_number("strength", 0.75);
+    check_true(runtime.update());
+    check_within(*root->registered_style_number(property->id), 0.75f, 0.0001f);
+    check_true(runtime.targets().unbind(binding.id));
+    check_within(*root->registered_style_number(property->id), 0.25f, 0.0001f);
+  }
+
+
   it("applies and restores a descriptor-owned style override") {
     flexUI::Box box(nullptr);
     auto* root = box.create("div", "root");

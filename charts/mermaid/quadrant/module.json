@@ -1,0 +1,102 @@
+{
+  "targets": {
+    "quadrant": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "sdk_salts_json_parser",
+          "flex_expression"
+        ],
+        "includeDirs": [
+          "include",
+          "$builddir/generated/charts/mermaid/quadrant"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/quadrant_parser_wrapper.c",
+          "src/quadrant_ast.c",
+          "$builddir/generated/charts/mermaid/quadrant/quadrant_lexer_gen.c",
+          "$builddir/generated/charts/mermaid/quadrant/quadrant_parser_gen.c"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "quadrant_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/quadrant_parser.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_parser_gen.y"
+          ]
+        },
+        {
+          "name": "quadrant_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_parser_gen.c",
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_parser_gen.h"
+          ]
+        },
+        {
+          "name": "quadrant_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_lexer_gen.c",
+            "$moduledir/src/quadrant_lexer.re"
+          ],
+          "inputs": [
+            "src/quadrant_lexer.re",
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/quadrant/quadrant_lexer_gen.c"
+          ]
+        }
+      ],
+      "private": {
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      }
+    },
+    "quadrant_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "quadrant",
+          "sdk_salts_tiny_test",
+          "sdk_salts_json_parser"
+        ],
+        "defines": {
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/quadrant\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_parser.c"
+        ]
+      },
+      "test": {
+        "name": "quadrant_test",
+        "labels": [
+          "charts",
+          "parser"
+        ],
+        "timeout": 120
+      }
+    }
+  }
+}

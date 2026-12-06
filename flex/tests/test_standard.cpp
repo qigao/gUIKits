@@ -30,6 +30,7 @@
 #include "tinytest.hpp"
 #include "test_render_trace.h"
 #include "tui.h"
+#include "tui_terminal_internal.h"
 
 #include <array>
 #include <cstdint>
@@ -350,6 +351,10 @@ TuiTerminalGuard make_tui_terminal() {
     if (!guard.term) {
         return guard;
     }
+    // Exercise the cell buffer without requiring a console for output.
+    guard.term->platform_enter = [](tui_terminal_t*) { return true; };
+    guard.term->platform_leave = [](tui_terminal_t*) { return true; };
+    guard.term->write_output = [](tui_terminal_t*, const char*, size_t) { return true; };
     bool initialized = tui_terminal_init(guard.term);
     check(initialized);
     if (!initialized) {

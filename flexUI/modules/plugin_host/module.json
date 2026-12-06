@@ -1,0 +1,91 @@
+{
+  "targets": {
+    "flexUI_plugin_host": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI_plugin_sdk",
+          "flexUI_services"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_core",
+          "sdk_salts_toml_parser"
+        ],
+        "includeDirs": [
+          ".",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "native_plugin_library.cpp",
+          "plugin_dependency_resolver.cpp",
+          "plugin_host.cpp",
+          "plugin_manifest.cpp",
+          "plugin_module.cpp"
+        ]
+      },
+      "install": {
+        "headers": [
+          { "from": "${envPath:SALTS_BASE_ROOT}/lib/libtoml_parser.a", "to": "lib" }
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          },
+          "install": {
+            "headers": [
+              { "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a", "to": "lib" }
+            ]
+          }
+        },
+        {
+          "when": { "os": "linux" },
+          "private": { "libs": ["dl"] },
+          "install": {
+            "headers": [
+              { "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so", "to": "lib" }
+            ]
+          }
+        },
+        {
+          "when": { "os": "macos" },
+          "install": {
+            "headers": [
+              { "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib", "to": "lib" }
+            ]
+          }
+        }
+      ]
+    },
+    "flexUI_plugin_sdk": {
+      "kind": "header_only",
+      "public": {
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "install": {
+        "headers": [
+          { "from": "$root/flexUI/include", "to": "include" }
+        ]
+      }
+    }
+  }
+}

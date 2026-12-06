@@ -58,6 +58,8 @@ struct PreparedElementState {
   std::optional<std::string> text;
   std::optional<std::unordered_map<RegisteredStylePropertyId, float>>
       style_numbers;
+  std::optional<std::unordered_map<RegisteredStylePropertyId, Color>>
+      style_colors;
   std::uint32_t style_impact = detail::STYLE_IMPACT_NONE;
 };
 
@@ -191,6 +193,11 @@ public:
       }
       if (state.style_numbers) {
         element.registered_style_numbers_.swap(*state.style_numbers);
+      }
+      if (state.style_colors) {
+        element.registered_style_colors_.swap(*state.style_colors);
+      }
+      if (state.style_numbers || state.style_colors) {
         element.mark_dirty(flex::DirtyFlags::Content);
         box_.notify_dirty_style();
         detail::mark_style_impact(element, state.style_impact);
@@ -398,17 +405,50 @@ MutationPrepareResult BoxMutationHost::prepare(
                     "registered style property is not numeric: " +
                         value.property);
               }
-              const float scalar = static_cast<float>(value.value);
-              if (!std::isfinite(scalar)) {
+              const double bound =
+                  static_cast<double>((std::numeric_limits<float>::max)());
+              if (!std::isfinite(value.value) || value.value < -bound ||
+                  value.value > bound) {
                 return prepare_error(
                     MutationErrorCode::InvalidNumber, index,
                     "style property number is outside float range");
+              }
+              float scalar = 0.0f;
+              if (!detail::style_property_number_from_double(
+                      *property, value.value, scalar)) {
+                return prepare_error(MutationErrorCode::InvalidValue, index,
+                                     "style property is outside its declared domain: " +
+                                         value.property);
               }
               if (!state.style_numbers) {
                 state.style_numbers =
                     state.element->registered_style_numbers_;
               }
               (*state.style_numbers)[property->id] = scalar;
+              state.style_impact |= property->impact;
+            } else if constexpr (std::is_same_v<T, SetStyleColorMutation>) {
+              const auto* property = find_registered_style_property(value.property);
+              if (!property) {
+                return prepare_error(MutationErrorCode::InvalidName, index,
+                                     "unknown registered style property: " + value.property);
+              }
+              if (!property->write ||
+                  !detail::style_property_accepts_type(*property, &flex::cmeta_type_color) ||
+                  property->domain != detail::StylePropertyDomain::UnitInterval) {
+                return prepare_error(MutationErrorCode::InvalidType, index,
+                                     "registered style property is not admitted as normalized RGBA: " +
+                                         value.property);
+              }
+              Color color{};
+              if (!detail::style_property_color_from_doubles(
+                      *property, value.r, value.g, value.b, value.a, color)) {
+                return prepare_error(MutationErrorCode::InvalidValue, index,
+                                     "style color is outside its declared domain: " + value.property);
+              }
+              if (!state.style_colors) {
+                state.style_colors = state.element->registered_style_colors_;
+              }
+              (*state.style_colors)[property->id] = color;
               state.style_impact |= property->impact;
             }
             return std::nullopt;

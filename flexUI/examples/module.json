@@ -1,0 +1,243 @@
+{
+  "targets": {
+    "desktop_xml_toad_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller_toad"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "desktop_xml_toad_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "direct2d_demo": {
+      "kind": "executable",
+      "when": {
+        "os": "windows"
+      },
+      "private": {
+        "deps": [
+          "flexUI",
+          "flex_backend_d2d"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1",
+          "WINVER": "0x0A00"
+        }
+      },
+      "sources": {
+        "files": [
+          "direct2d_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "markdown_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "flex_backend_opengl",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "system_opengl"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "markdown_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "opengl_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "flex_backend_opengl",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "system_opengl"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "opengl_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "shadcn_ir_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "flex_backend_opengl",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "system_opengl"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "shadcn_ir_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "visual_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "flex_backend_opengl",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "nlohmann_json",
+          "system_opengl"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "visual_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

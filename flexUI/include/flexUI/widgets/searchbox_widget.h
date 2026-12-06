@@ -190,7 +190,8 @@ public:
                 elem.mark_paint_dirty();
                 return true;
             }
-            if (event.key == KeyCode::Enter && hover_index_ >= 0) {
+            if ((event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter) &&
+                hover_index_ >= 0) {
                 select_suggestion(hover_index_, elem);
                 return true;
             }
