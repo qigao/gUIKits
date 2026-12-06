@@ -1,0 +1,21 @@
+{
+  "targets": {
+    "flex_animation": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flex_expression"
+        ],
+        "includeDirs": [
+          "$root/flex/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "numeric_expression.cpp",
+          "playback.cpp"
+        ]
+      }
+    }
+  }
+}

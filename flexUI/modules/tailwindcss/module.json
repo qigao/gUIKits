@@ -1,0 +1,46 @@
+{
+  "targets": {
+    "flexUI_tailwind_native": {
+      "kind": "static",
+      "public": {
+        "includeDirs": [
+          "$root/flexUI/include",
+          "$root/flex/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "native_compiler.cpp"
+        ]
+      },
+      "install": {
+        "headers": [
+          { "from": "$root/flexUI/include", "to": "include" },
+          { "from": "$root/flex/include", "to": "include" }
+        ]
+      }
+    },
+    "flexUI_tailwindcss": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "nlohmann_json"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "compiler.cpp",
+          "utility_jit.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$vcpkg/include"
+        ]
+      }
+    }
+  }
+}

@@ -8,6 +8,7 @@
 #define FLEXUI_EVENT_DISPATCHER_H
 
 #include "event.h"
+#include <cstdint>
 #include <functional>
 #include <utility>
 #include <vector>
@@ -38,6 +39,7 @@ public:
   // 焦点管理
   void set_focus(Element *elem);
   Element *focused_element() const { return focused_; }
+  std::uint64_t focus_revision() const noexcept { return focus_revision_; }
 
   // 鼠标捕获
   void set_capture(Element *elem) { capturing_ = elem; }
@@ -79,6 +81,7 @@ private:
   Element *hovered_ = nullptr;
   Element *active_ = nullptr;
   Element *focused_ = nullptr;
+  std::uint64_t focus_revision_ = 0;
   Element *capturing_ = nullptr;
   bool prefers_focus_visible_ = false;
   std::size_t dispatch_depth_ = 0;

@@ -3,6 +3,10 @@
 #include "flexUI/application.h"
 #include "flexUI/gcanvas_input.h"
 
+#include <cstdint>
+#include <optional>
+#include <vector>
+
 namespace flexUI {
 
 enum class GCanvasApplicationInputErrorCode {
@@ -32,8 +36,8 @@ struct GCanvasApplicationInputResult {
 /// The application is borrowed and must outlive this router. Every operation
 /// must run on the thread that built the application. A wrong-thread call is
 /// rejected before native input normalization, so it cannot change cached
-/// pointer state. Successful character input may report `processed == false`
-/// when no editable widget owns focus.
+/// pointer state. Text input may report `processed == false` if no editable
+/// widget owns focus or the native composition's owner has been retired.
 class GCanvasApplicationInputRouter final {
 public:
   /// @param application Borrowed application and owner-thread authority.
@@ -52,9 +56,14 @@ public:
 
   /// @return Application dispatch status, or a thread/normalization error.
   GCanvasApplicationInputResult key(const gcanvas::key_event &native);
+  GCanvasApplicationInputResult key_input_complete(const gcanvas::key_input_complete_event &native);
 
   /// @return Success with `processed == false` when focused text input is absent.
-  GCanvasApplicationInputResult character(const gcanvas::char_event &native);
+  GCanvasApplicationInputResult text(const gcanvas::text_input_event &native);
+
+  /// Current composition owner and caret, or ID zero for a retired/no owner.
+  /// Queried after dispatch and after layout, on the application owner thread.
+  gcanvas::text_input_target composition_target() const;
 
   /// @return Application dispatch status, or a thread/normalization error.
   GCanvasApplicationInputResult scroll(const gcanvas::scroll_event &native);
@@ -69,9 +78,27 @@ public:
 private:
   GCanvasApplicationInputResult dispatch(GCanvasInputResult normalized);
   bool is_owner_thread() const noexcept;
+  bool composition_is_current() const noexcept;
 
   DesktopApplication &application_;
   GCanvasInputNormalizer normalizer_;
+  struct CompositionOwner {
+    std::uint64_t id;
+    std::uint64_t application_generation;
+    std::uint64_t focus_revision;
+  };
+  std::optional<CompositionOwner> composition_;
+  // Native synchronous scopes may nest. Their ownership is fixed at key
+  // dispatch, before application callbacks can change focus.
+  struct KeyInputOwner {
+    std::uint64_t id;
+    std::uint64_t application_generation;
+    std::uint64_t focus_revision;
+    bool retired;
+  };
+  std::vector<KeyInputOwner> key_inputs_;
+  std::uint64_t last_key_input_id_ = 0;
+  bool key_input_is_current(const KeyInputOwner &owner) const noexcept;
 };
 
 } // namespace flexUI

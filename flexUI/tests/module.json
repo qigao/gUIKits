@@ -1,0 +1,2488 @@
+{
+  "targets": {
+    "test_ui_jinja_xml": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_jinja_xml",
+          "sdk_salts_jinja_cmeta",
+          "sdk_salts_tiny_test"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_ui_jinja_xml.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_ui_jinja_xml",
+        "labels": [
+          "xml-runtime"
+        ]
+      }
+    },
+    "flexui_test_plugin_bad_abi": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "flexui_test_plugin_bad_abi_EXPORTS": null
+        }
+      },
+      "sources": {
+        "files": [
+          "plugin_test_bad_abi.c"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_consumer": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEXUI_TEST_PLUGIN_ID": "\"test.consumer\"",
+          "FLEXUI_TEST_PLUGIN_SERVICE": "\"test.consumer/1\"",
+          "flexui_test_plugin_consumer_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_echo.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_create_unwind": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "flexui_test_plugin_create_unwind_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_create_unwind.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_echo": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "flexui_test_plugin_echo_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_echo.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_fail_create": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEXUI_TEST_FAIL_CREATE": "1",
+          "FLEXUI_TEST_PLUGIN_ID": "\"test.fail-create\"",
+          "FLEXUI_TEST_PLUGIN_SERVICE": "\"test.fail-create/1\"",
+          "flexui_test_plugin_fail_create_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_echo.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_fail_start": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEXUI_TEST_FAIL_START": "1",
+          "flexui_test_plugin_fail_start_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_echo.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_fail_stop": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEXUI_TEST_FAIL_STOP_ONCE": "1",
+          "FLEXUI_TEST_PLUGIN_ID": "\"test.fail-stop\"",
+          "FLEXUI_TEST_PLUGIN_SERVICE": "\"test.fail-stop/1\"",
+          "flexui_test_plugin_fail_stop_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_echo.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_missing_entry": {
+      "kind": "shared",
+      "sources": {
+        "files": [
+          "plugin_test_missing_entry.c"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$root/flexUI/include",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "flexui_test_plugin_missing_entry_EXPORTS": null
+        }
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_provider": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEXUI_TEST_PLUGIN_ID": "\"test.provider\"",
+          "FLEXUI_TEST_PLUGIN_SERVICE": "\"test.provider/1\"",
+          "flexui_test_plugin_provider_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_echo.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_test_plugin_static_crt": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEXUI_TEST_PLUGIN_ID": "\"test.static-crt\"",
+          "FLEXUI_TEST_PLUGIN_SERVICE": "\"test.static-crt/1\"",
+          "flexui_test_plugin_static_crt_EXPORTS": null
+        },
+        "flags": [
+          "-fvisibility-inlines-hidden"
+        ]
+      },
+      "sources": {
+        "files": [
+          "plugin_test_echo.cpp"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "test_application_command": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_application_command.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_application_command",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_application_completion": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_application_completion.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_application_completion",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_application_service_dispatcher": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_application_service_dispatcher.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_application_service_dispatcher",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_application_service_requests": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../modules/controller",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_application_service_requests.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_application_service_requests",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_binding_runtime": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_binding_runtime.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_binding_runtime",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_box_mutation_host": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_box_mutation_host.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_box_mutation_host",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_css_semantic_value": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_css_semantic_value.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_css_semantic_value",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_css_typed_apply": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_css_typed_apply.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_css_typed_apply",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_css_typed_ir": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_css_typed_ir.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_css_typed_ir",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_desktop_application": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_desktop_application.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_desktop_application",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_desktop_editor_controller": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller_toad",
+          "sdk_salts_core",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "FLEXUI_EDITOR_CONTROLLER_PATH": "\"$root/flexUI/tests/../examples/desktop_editor/editor.toad\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_desktop_editor_controller.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_desktop_editor_controller",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_event_dispatcher": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_event_dispatcher.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_event_dispatcher",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_gcanvas_application_input": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_gcanvas_application_input",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_application_input.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_gcanvas_application_input",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_gcanvas_input": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_gcanvas_input",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_input.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_gcanvas_input",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_gcanvas_plugin_window_host": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_gcanvas_plugin_window_host",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_plugin_window_host.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null,
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_echo.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_echo.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_echo.dylib\""
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_gcanvas_plugin_window_host",
+        "labels": [
+          "flexui"
+        ]
+      },
+      "runtimeDeps": [
+        "flexui_test_plugin_echo"
+      ]
+    },
+    "test_gcanvas_window_host": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_gcanvas_window_host",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_window_host.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_gcanvas_window_host",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_host_bridge": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_host_bridge.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_host_bridge",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_keyed_repeater": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_keyed_repeater.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_keyed_repeater",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_markdown_widget": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_markdown_widget.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_markdown_widget",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_plugin_create_unwind": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_plugin_host",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/flexUI/modules/plugin_host",
+          "$vcpkg/include"
+        ],
+        "defines": {}
+      },
+      "sources": {
+        "files": [
+          "test_plugin_create_unwind.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_plugin_create_unwind",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      },
+      "runtimeDeps": [
+        "flexui_test_plugin_create_unwind"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_CREATE_UNWIND_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_create_unwind.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_CREATE_UNWIND_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_create_unwind.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_CREATE_UNWIND_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_create_unwind.dylib\""
+            }
+          }
+        }
+      ]
+    },
+    "test_plugin_host": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_plugin_host",
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_plugin_host.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null,
+              "FLEXUI_TEST_BAD_ABI_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_bad_abi.dll\"",
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_echo.dll\"",
+              "FLEXUI_TEST_FAIL_CREATE_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_fail_create.dll\"",
+              "FLEXUI_TEST_FAIL_START_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_fail_start.dll\"",
+              "FLEXUI_TEST_FAIL_STOP_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_fail_stop.dll\"",
+              "FLEXUI_TEST_MISSING_ENTRY_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_missing_entry.dll\"",
+              "FLEXUI_TEST_STATIC_CRT_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_static_crt.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_BAD_ABI_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_bad_abi.so\"",
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_echo.so\"",
+              "FLEXUI_TEST_FAIL_CREATE_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_fail_create.so\"",
+              "FLEXUI_TEST_FAIL_START_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_fail_start.so\"",
+              "FLEXUI_TEST_FAIL_STOP_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_fail_stop.so\"",
+              "FLEXUI_TEST_MISSING_ENTRY_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_missing_entry.so\"",
+              "FLEXUI_TEST_STATIC_CRT_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_static_crt.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_BAD_ABI_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_bad_abi.dylib\"",
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_echo.dylib\"",
+              "FLEXUI_TEST_FAIL_CREATE_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_fail_create.dylib\"",
+              "FLEXUI_TEST_FAIL_START_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_fail_start.dylib\"",
+              "FLEXUI_TEST_FAIL_STOP_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_fail_stop.dylib\"",
+              "FLEXUI_TEST_MISSING_ENTRY_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_missing_entry.dylib\"",
+              "FLEXUI_TEST_STATIC_CRT_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_static_crt.dylib\""
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_plugin_host",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      },
+      "runtimeDeps": [
+        "flexui_test_plugin_bad_abi",
+        "flexui_test_plugin_echo",
+        "flexui_test_plugin_fail_create",
+        "flexui_test_plugin_fail_start",
+        "flexui_test_plugin_fail_stop",
+        "flexui_test_plugin_missing_entry",
+        "flexui_test_plugin_static_crt"
+      ]
+    },
+    "test_plugin_manifest": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_plugin_host",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/flexUI/modules/plugin_host",
+          "$vcpkg/include"
+        ],
+        "defines": {}
+      },
+      "sources": {
+        "files": [
+          "test_plugin_manifest.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_plugin_manifest",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      },
+      "runtimeDeps": [
+        "flexui_test_plugin_consumer",
+        "flexui_test_plugin_echo",
+        "flexui_test_plugin_provider"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_CONSUMER_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_consumer.dll\"",
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_echo.dll\"",
+              "FLEXUI_TEST_PROVIDER_PLUGIN": "\"$builddir/bin/libflexui_test_plugin_provider.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_CONSUMER_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_consumer.so\"",
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_echo.so\"",
+              "FLEXUI_TEST_PROVIDER_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_provider.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_TEST_CONSUMER_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_consumer.dylib\"",
+              "FLEXUI_TEST_ECHO_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_echo.dylib\"",
+              "FLEXUI_TEST_PROVIDER_PLUGIN": "\"$builddir/lib/libflexui_test_plugin_provider.dylib\""
+            }
+          }
+        }
+      ]
+    },
+    "test_render_command": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_render_command.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_render_command",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_render_semantics": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_render_semantics.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_render_semantics",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_script_controller": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_script_controller.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_script_controller",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_service_registry": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_services",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_service_registry.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_service_registry",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_shadcn_conformance": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "nlohmann_json",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "FLEXUI_TEST_SOURCE_DIR": "\"$root/flexUI/tests\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_shadcn_conformance.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_shadcn_conformance",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_shadcn_ir_fixtures": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "nlohmann_json",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "FLEXUI_PROJECT_SOURCE_DIR": "\"$root/.\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_shadcn_ir_fixtures.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_shadcn_ir_fixtures",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_style_engine": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_style_engine.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_style_engine",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_style_property_registry": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_style_property_registry.cpp",
+          "$root/flex/tests/cmeta_types_peer.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_style_property_registry",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_tailwind_native": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_tailwind_native",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_tailwind_native.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_tailwind_native",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_tailwind_native_style": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_tailwind_native_style.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_tailwind_native_style",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_tailwindcss_module": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_tailwindcss",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_tailwindcss_module.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_tailwindcss_module",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_text_layout_unicode": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_text_layout_unicode.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_text_layout_unicode",
+        "labels": [
+          "flexui",
+          "unicode"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_text_util_unicode": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_text_util_unicode.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_text_util_unicode",
+        "labels": [
+          "flexui",
+          "unicode"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_toad_application": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller_toad",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_toad_application.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_toad_application",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_toad_controller": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller_toad",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_toad_controller.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_toad_controller",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_ts_highlighter_dso_lifetime": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_highlighter_dso_lifetime.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null,
+              "TS_LANG_C_PATH": "\"$builddir/bin/ts-lang-c.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "TS_LANG_C_PATH": "\"$builddir/lib/ts-lang-c.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "TS_LANG_C_PATH": "\"$builddir/lib/ts-lang-c.dylib\""
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_ts_highlighter_dso_lifetime",
+        "labels": [
+          "flexui"
+        ]
+      },
+      "runtimeDeps": [
+        "ts-lang-c"
+      ]
+    },
+    "test_typed_animation": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_typed_animation.cpp",
+          "$root/flex/tests/cmeta_types_peer.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_typed_animation",
+        "labels": [
+          "flexui",
+          "animation"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_typed_transition": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_typed_transition.cpp",
+          "$root/flex/tests/cmeta_types_peer.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_typed_transition",
+        "labels": [
+          "flexui",
+          "animation"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_ui_content_models": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_ui_content_models.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_ui_content_models",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_ui_document": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_ui_document.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_ui_document",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_ui_handle": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_ui_handle.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_ui_handle",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_ui_mutation": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_controller",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_ui_mutation.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_ui_mutation",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_ui_xml": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_ui_xml.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_ui_xml",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_unicode_boundaries": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_unicode_boundaries.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_unicode_boundaries",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_utility_jit": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "nlohmann_json",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_utility_jit.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_utility_jit",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_widget_contracts": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_widget_contracts.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_widget_contracts",
+        "labels": [
+          "flexui"
+        ]
+      }
+    },
+    "test_widget_registry": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_widget_registry.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_widget_registry",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "utility_jit_benchmark": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI"
+        ],
+        "includeDirs": [
+          "../include",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "utility_jit_benchmark.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "test_ui_xml_admission": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "sdk_salts_tiny_test"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_ui_xml_admission.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_ui_xml_admission",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "test_flexui_tango_stream": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "flex_backend_tui",
+          "tango",
+          "sdk_salts_tiny_test",
+          "native_threads"
+        ],
+        "includeDirs": [
+          "$root/tango/src"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_flexui_tango_stream.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_flexui_tango_stream",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    }
+  }
+}
