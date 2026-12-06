@@ -302,9 +302,18 @@ public:
   AnimationManager &animations() { return animations_; }
 
   // 脏标记通知
-  void notify_dirty_style() { dirty_style_ = true; }
-  void notify_dirty_layout() { dirty_layout_ = true; }
-  void notify_dirty_paint() { dirty_paint_ = true; }
+  void notify_dirty_style() {
+    dirty_style_ = true;
+    ++style_request_revision_;
+  }
+  void notify_dirty_layout() {
+    dirty_layout_ = true;
+    ++layout_request_revision_;
+  }
+  void notify_dirty_paint() {
+    dirty_paint_ = true;
+    ++paint_request_revision_;
+  }
   bool style_state_affects_selectors(Symbol state) const;
 
   // Widget 注册
@@ -402,6 +411,9 @@ private:
   bool dirty_style_ = true;
   bool dirty_layout_ = true;
   bool dirty_paint_ = true;
+  std::uint64_t style_request_revision_ = 0;
+  std::uint64_t layout_request_revision_ = 0;
+  std::uint64_t paint_request_revision_ = 0;
   std::unordered_set<std::uintptr_t> styled_elements_;
   std::unordered_map<const Element *, float> container_widths_;
 
