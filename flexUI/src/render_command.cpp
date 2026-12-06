@@ -494,12 +494,14 @@ bool RenderCommandList::has_layers() const {
 
 namespace {
 
-// First proven capture subset: plain solid fill rectangles, exact translation
-// only, no stroke/shadow/primitive blur. All other content selects full
-// before admission. Parent/source clips are deliberately NOT used to shrink
-// source support, so a source outside the final clip can still contribute.
+// Bounded source proof uses real recorded paints, never layout boxes.
+// Text contributes the renderer's actual glyph coverage and an immutable
+// replay closure for this command index. Unproven content chooses full
+// before admission. Clips never shrink source support.
+template <typename PrepareText>
 std::optional<flex::LocalLayerSource> single_filter_source(
-    const std::vector<RenderCommand>& commands) {
+    const std::vector<RenderCommand>& commands, PrepareText&& prepare_text,
+    std::vector<std::pair<std::size_t,flex::LocalTextProof>>& prepared) {
   struct State {
     float x = 0, y = 0;
     bool translation = true, shadow = false, blur = false;
@@ -508,7 +510,8 @@ std::optional<flex::LocalLayerSource> single_filter_source(
   std::vector<State> saves;
   bool inside = false;
   std::optional<flex::LocalLayerSource> source;
-  for (const auto& command : commands) {
+  for (std::size_t index=0; index<commands.size(); ++index) {
+    const auto& command = commands[index];
     if (std::holds_alternative<BeginLayerCommand>(command)) {
       inside = true;
       saves.push_back(state);
@@ -548,17 +551,27 @@ std::optional<flex::LocalLayerSource> single_filter_source(
                std::holds_alternative<ClipRectCommand>(command) ||
                std::holds_alternative<ResetClipCommand>(command)) {
       // Alpha/clip cannot expand support. Root draws do not enter capture.
-    } else if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
-      if (!state.translation || state.shadow || state.blur ||
-          rect->radius != 0.0f || rect->fill.type != Paint::Type::Solid ||
-          rect->stroke.type != Paint::Type::None ||
-          !std::isfinite(rect->width) || !std::isfinite(rect->height) ||
-          rect->width <= 0.0f || rect->height <= 0.0f)
+    } else {
+      if (!state.translation || state.shadow || state.blur) return std::nullopt;
+      flex::LocalLayerSource edges;
+      if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
+        if (rect->radius != 0.0f || rect->fill.type != Paint::Type::Solid ||
+            rect->stroke.type != Paint::Type::None ||
+            !std::isfinite(rect->width) || !std::isfinite(rect->height) ||
+            rect->width <= 0.0f || rect->height <= 0.0f)
+          return std::nullopt;
+        edges = {rect->x + state.x, rect->y + state.y,
+                 (rect->x + rect->width) + state.x, (rect->y + rect->height) + state.y};
+      } else if (const auto* text = std::get_if<DrawTextCommand>(&command)) {
+        auto proof = prepare_text(*text,flex::make_translation(state.x,state.y));
+        if (!proof || !proof->replay) return std::nullopt;
+        edges = proof->source;
+        prepared.emplace_back(index,std::move(*proof));
+      } else {
+        // Paths, gradients, strokes, images and other unproven coverage.
         return std::nullopt;
-      const flex::LocalLayerSource edges{rect->x + state.x, rect->y + state.y,
-          (rect->x + rect->width) + state.x, (rect->y + rect->height) + state.y};
-      // Limit the coordinate domain of this first proof. The adapter also
-      // checks the physical projection and outward raster rounding.
+      }
+      // The adapter also checks physical projection and raster rounding.
       for (const float value : {edges.left, edges.top, edges.right, edges.bottom})
         if (!std::isfinite(value) || std::fabs(value) > 65536.0f)
           return std::nullopt;
@@ -571,10 +584,6 @@ std::optional<flex::LocalLayerSource> single_filter_source(
         source->right = (std::max)(source->right, edges.right);
         source->bottom = (std::max)(source->bottom, edges.bottom);
       }
-    } else {
-      // Text, paths, gradients, strokes, images (including custom tint
-      // materials) and other unproven coverage must never underestimate.
-      return std::nullopt;
     }
   }
   return source;
@@ -583,7 +592,11 @@ std::optional<flex::LocalLayerSource> single_filter_source(
 } // namespace
 
 std::optional<flex::LocalLayerSelection> RenderCommandList::validate_layers(Renderer& renderer) const {
-  if (!has_layers()) return std::nullopt;
+  return prepare_layers(renderer).selection;
+}
+
+RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& renderer) const {
+  if (!has_layers()) return {};
   const auto caps = renderer.capabilities();
   if (!caps.isolated_layers || caps.retained_mode)
     throw std::logic_error("isolated layer is not admitted by the replay renderer");
@@ -641,16 +654,21 @@ std::optional<flex::LocalLayerSelection> RenderCommandList::validate_layers(Rend
   const auto& viewport = std::get<BeginFrameCommand>(commands_.front()).viewport;
   if (caps.local_gaussian_layers && count == 1 && peak_depth == 1 &&
       (filters == 1 || variable_filters == 1)) {
-    if (const auto source = single_filter_source(commands_)) {
-      const auto selection = renderer.select_local_gaussian_layer(
+    LayerReplayPlan plan;
+    const auto prepare = [&](const DrawTextCommand& text,const flex::Transform& transform) {
+      return renderer.prepare_local_text(text.text,text.x,text.y,text.font,
+                                         text.size,text.bold,transform);
+    };
+    if (const auto source = single_filter_source(commands_,prepare,plan.text)) {
+      plan.selection = renderer.select_local_gaussian_layer(
           viewport.width, viewport.height, viewport.pixel_ratio, only_layer->opacity,
           only_layer->gaussian5, only_layer->logical_blur_radius, *source);
-      if (selection) return selection;
+      if (plan.selection) return plan;
     }
   }
   renderer.validate_layer_plan(viewport.width, viewport.height, viewport.pixel_ratio,
                                peak_depth, count, filters, variable_filters, max_logical_blur);
-  return std::nullopt;
+  return {};
 }
 
 void RenderCommandList::set_shadow(const flex::Shadow& shadow) {
@@ -840,9 +858,12 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
-  const auto local_layer = validate_layers(renderer);
+  const auto plan = prepare_layers(renderer);
+  const auto& local_layer = plan.selection;
   validate_image_tints(renderer.capabilities());
-  for (const auto& command : commands_) {
+  std::size_t text_cursor = 0;
+  for (std::size_t index=0; index<commands_.size(); ++index) {
+    const auto& command = commands_[index];
     std::visit(
         Overloaded{
             [&](const BeginFrameCommand& cmd) {
@@ -906,8 +927,12 @@ void RenderCommandList::replay(Renderer& renderer) const {
                                     cmd.fill, cmd.stroke, cmd.stroke_width);
             },
             [&](const DrawTextCommand& cmd) {
-              renderer.draw_text(cmd.text, cmd.x, cmd.y, cmd.font, cmd.size,
-                                 cmd.bold, cmd.color);
+              if (text_cursor < plan.text.size() && plan.text[text_cursor].first == index) {
+                renderer.replay_local_text(plan.text[text_cursor++].second,cmd.color);
+              } else {
+                renderer.draw_text(cmd.text, cmd.x, cmd.y, cmd.font, cmd.size,
+                                   cmd.bold, cmd.color);
+              }
             },
             [&](const DrawImageCommand& cmd) {
               if (cmd.tint) {

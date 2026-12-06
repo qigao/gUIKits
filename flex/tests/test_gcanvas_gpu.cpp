@@ -470,6 +470,60 @@ void validate_local_gaussian_selection(gcanvas::Context& context, flex::Renderer
   }
   context.set_metrics(saved);
 }
+
+void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& renderer) {
+  const auto saved = context.metrics();
+  const std::string text = "j W\nFlex";
+  const auto transform = flex::make_translation(3.25f,-1.5f);
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw = static_cast<int>(kCanvasWidth/dpi);
+    const int lh = static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
+    const auto proof = renderer.prepare_local_text(text,10.25f,6.5f,
+                                                   "sans-serif",18,false,transform);
+    check_true(proof.has_value());
+    if (!proof) continue;
+    const flex::LocalLayerSource source{
+      (std::min)(proof->source.left,10.0f),(std::min)(proof->source.top,10.0f),
+      (std::max)(proof->source.right,24.0f),(std::max)(proof->source.bottom,23.0f)};
+    const auto plan = renderer.select_local_gaussian_layer(lw,lh,1,.75f,false,2.0f,source);
+    check_true(plan.has_value());
+    if (!plan) continue;
+    const auto draw = [&](bool local) {
+      renderer.begin_frame(lw,lh,1);
+      renderer.clear({0,0,0,1});
+      if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,*plan);
+      else renderer.begin_gaussian_layer(.75f,2.0f);
+      renderer.draw_rect(10,10,14,13,0,flex::Paint::solid(flex::Color{1,0,0,1}),
+                         flex::Paint::none(),0);
+      renderer.set_transform(transform);
+      if (local) proof->replay(renderer,flex::Color::White);
+      else renderer.draw_text(text,10.25f,6.5f,"sans-serif",18,false,flex::Color::White);
+      renderer.end_layer();
+      renderer.end_frame();
+      auto pixels=context.read_pixels();
+      context.present_frame();
+      return pixels;
+    };
+    const auto full=draw(false);
+    const auto local=draw(true);
+    check_equal(full.size(),local.size());
+    if (full.size()==local.size()) {
+      std::size_t mismatch=0, glyph_signal=0;
+      for (std::size_t i=0;i<full.size();++i) {
+        if (std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]))>2) ++mismatch;
+        // The solid red source contributes no green: ensure visible text.
+        if (i%4==1 && full[i]>2) ++glyph_signal;
+      }
+      check_true(glyph_signal>0U);
+      check_equal(mismatch,std::size_t{0});
+    }
+    const auto limits=context.layer_limits();
+    check_true(limits.retained_local_pixels>0U);
+    check_true(limits.retained_local_pixels<2U*static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
+  }
+  context.set_metrics(saved);
+}
 #endif
 
 void validate_backend(gcanvas::Backend backend) {
@@ -506,6 +560,7 @@ void validate_backend(gcanvas::Backend backend) {
   validate_gaussian_layers(context, *renderer, backend);
   validate_variable_gaussian_layers(context, *renderer, backend);
   validate_local_gaussian_selection(context, *renderer);
+  validate_prepared_local_text(context, *renderer);
 #endif
 
   auto definition = flex::Definition::load(standard_scene_source());

@@ -9,6 +9,7 @@
 
 #include "flex/core/types.h"
 #include <cstddef>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -50,6 +51,16 @@ struct LocalLayerSelection
 {
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     int surface_width = 0, surface_height = 0;
+};
+
+class Renderer;
+
+// Ephemeral read-only proof plus the exact backend-owned text replay.
+// Consumed synchronously on the same renderer before the immediate frame
+// ends; not a retained command, reusable font handle or glyph cache.
+struct LocalTextProof {
+    LocalLayerSource source;
+    std::function<void(Renderer&, const Color&)> replay;
 };
 
 inline bool valid_image_tint(const Color& multiplier) noexcept {
@@ -151,6 +162,15 @@ public:
     virtual void draw_text(const std::string& text, float x, float y,
                           const std::string& font_family, float font_size,
                           bool bold, const Color& color) = 0;
+
+    // A backend may prove ordinary text coverage and freeze the resolved
+    // font, placement and surface metrics without loading or queuing paint.
+    // Null means this text is not admitted to the local profile.
+    virtual std::optional<LocalTextProof> prepare_local_text(
+        const std::string&, float, float, const std::string&, float, bool,
+        const Transform&) const {
+        return std::nullopt;
+    }
 
     // Explicit optional real-metrics capability. Returning false means this
     // backend does not provide text measurement; out_metrics remains unchanged.
