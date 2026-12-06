@@ -3,6 +3,8 @@
 #include <flexUI/box.h>
 #include <flexUI/element.h>
 #include <flexUI/widget_registry.h>
+#include <flexUI/widgets/image_widget.h>
+#include <flexUI/tailwind_native.h>
 
 #include <flex/dsl/flex_parser.h>
 #include <flex/core/expr_mir.h>
@@ -35,7 +37,7 @@ UiDocumentError make_error(UiDocumentErrorCode code, std::string message, int li
 }
 
 bool is_string_property(const std::string &name) {
-  return name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
+  return name == "native-paint" || name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
          name == "text" || name == "content" || name == "slot" ||
          name.rfind("var.", 0) == 0 || name.rfind("on.", 0) == 0 ||
          name.rfind("bind.", 0) == 0;
@@ -266,6 +268,75 @@ UiDocumentError validate_definition_node(const UiNodeDefinition &node,
   return {};
 }
 
+// Mounted native effect profile: image tint and isolated subtree opacity,
+// unconditional or hover. Compile once before publication and charge
+// immutable rule memory across the tree.
+bool native_paint_has_image_tint(const tailwind::NativeProgram& program) {
+  using Id = detail::StylePropertyId;
+  return std::any_of(program.rules().begin(), program.rules().end(),
+                     [](const auto& rule) {
+    return rule.declaration.property == Id::ImageTintStrength ||
+           rule.declaration.property == Id::ImageTintColor;
+  });
+}
+
+bool native_paint_has_group(const tailwind::NativeProgram& program) {
+  return std::any_of(program.rules().begin(), program.rules().end(),
+                     [](const auto& rule) {
+    return rule.declaration.property == detail::StylePropertyId::GroupOpacity;
+  });
+}
+
+UiDocumentError lower_native_paint(UiNodeDefinition &node,
+                                   const UiDocumentLimits &limits,
+                                   std::size_t &retained) {
+  node.native_paint.reset();
+  const auto found = node.properties.find("native-paint");
+  if (found != node.properties.end()) {
+    const auto span = node.property_spans.find("native-paint");
+    const auto location = span == node.property_spans.end() ? node.source : span->second;
+    const auto invalid = [&](std::string message) {
+      return make_error(UiDocumentErrorCode::InvalidNativePaint,
+                        std::move(message), location.line, location.column);
+    };
+    const auto *source = std::get_if<std::string>(&found->second);
+    if (!source) return invalid("native-paint requires a class string");
+    auto compiled = tailwind::compile_native_class_list(*source);
+    if (!compiled) {
+      return invalid("native-paint: " + compiled.diagnostic.message +
+                     " (decoded attribute byte " +
+                     std::to_string(compiled.diagnostic.source.offset) + ")");
+    }
+    if (compiled.program->rules().empty()) {
+      return invalid("native-paint requires at least one supported effect declaration");
+    }
+    for (const auto &rule : compiled.program->rules()) {
+      using Id = detail::StylePropertyId;
+      const auto property = rule.declaration.property;
+      const bool tint = property == Id::ImageTintStrength || property == Id::ImageTintColor;
+      if ((!tint && property != Id::GroupOpacity) ||
+          (rule.condition.required & ~tailwind::NativeHover) != 0u) {
+        return invalid("mounted native-paint admits image tint, group opacity and hover");
+      }
+      if (tint && node.tag != "image")
+        return invalid("image tint is admitted only on image widgets");
+    }
+    const auto bytes = compiled.program->retained_bytes();
+    if (retained > limits.max_native_paint_bytes ||
+        bytes > limits.max_native_paint_bytes - retained) {
+      return make_error(UiDocumentErrorCode::ResourceLimitExceeded,
+                        "compiled native paint exceeds document retained budget",
+                        location.line, location.column);
+    }
+    retained += bytes;
+    node.native_paint = std::move(compiled.program);
+  }
+  for (auto &child : node.children) {
+    if (auto error = lower_native_paint(child, limits, retained)) return error;
+  }
+  return {};
+}
+
 UiNodeDefinition copy_node(const AstNode &source) {
   UiNodeDefinition target;
   target.tag = source.type;
@@ -291,6 +362,7 @@ static constexpr std::pair<std::string_view, UiEventKind> kUiEvents[] = {
     {"key_down", UiEventKind::KeyDown},
     {"key_up", UiEventKind::KeyUp},
     {"text_input", UiEventKind::TextInput},
+    {"key_input_complete", UiEventKind::KeyInputComplete},
     {"focus_in", UiEventKind::FocusIn},
     {"focus_out", UiEventKind::FocusOut},
     {"composition_start", UiEventKind::CompositionStart},
@@ -626,7 +698,8 @@ std::string scoped_id(std::string_view local, const UiMountOptions &options) {
 }
 
 UiDocumentError validate_target(Box &box, const UiDocumentDefinition &definition,
-                                const UiMountOptions &options) {
+                                const UiMountOptions &options,
+                                bool compiled_with_registry) {
   if (options.mode == UiMountMode::Root && box.root()) {
     return make_error(UiDocumentErrorCode::BoxAlreadyHasRoot,
                       "UI document requires a Box without an installed root");
@@ -641,6 +714,25 @@ UiDocumentError validate_target(Box &box, const UiDocumentDefinition &definition
       return make_error(UiDocumentErrorCode::ElementIdConflict,
                         "Box already contains element id: " +
                             scoped_id(node->id, options));
+    }
+    if (node->properties.count("native-paint") || node->native_paint) {
+      if (!compiled_with_registry || !node->native_paint) {
+        return make_error(UiDocumentErrorCode::InvalidNativePaint,
+                          "native-paint requires a compiled program and WidgetRegistry");
+      }
+      // Admission is independent of the currently sampled amount. A hover
+      // rule or identity baseline may later become a nonidentity draw.
+      const auto caps = box.renderer_capabilities();
+      if (native_paint_has_image_tint(*node->native_paint) &&
+          (!caps.raster_images || !caps.image_tint || caps.retained_mode)) {
+        return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                          "renderer does not admit immediate raster image tint");
+      }
+      if (native_paint_has_group(*node->native_paint) &&
+          (!caps.isolated_layers || caps.retained_mode)) {
+        return make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                          "renderer does not admit isolated subtree opacity");
+      }
     }
     for (const auto &[name, value] : node->properties) {
       if (name != "utility" && name != "utilities") {
@@ -672,6 +764,7 @@ struct DetachedTree {
     std::unique_ptr<Widget> widget;
   };
   std::vector<DetachedWidget> widgets;
+  std::vector<std::pair<Element*, std::shared_ptr<const tailwind::NativeProgram>>> native_paint;
 };
 
 void apply_native_presentation(Element &element,
@@ -769,7 +862,7 @@ void apply_properties(Element &element, const UiNodeDefinition &definition,
   }
 
   for (const auto &[name, value] : definition.properties) {
-    if (name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
+    if (name == "native-paint" || name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
         name == "text" || name == "content" || name == "slot" ||
         name == "layout_width" || name == "layout_height" ||
         name == "focusable" || name == "tab_index") {
@@ -816,6 +909,15 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
     widget = std::move(created.widget);
   }
 
+  if (definition.native_paint && native_paint_has_image_tint(*definition.native_paint)) {
+    auto* image = dynamic_cast<ImageWidget*>(widget.get());
+    if (!image || !image->has_raster_source()) {
+      build_error = make_error(UiDocumentErrorCode::UnsupportedNativePaintTarget,
+                              "native-paint requires a raster ImageWidget source",
+                              definition.source.line, definition.source.column);
+      return nullptr;
+    }
+  }
   auto element = std::make_unique<Element>();
   element->set_tag(definition.tag);
   if (!definition.id.empty()) {
@@ -828,6 +930,9 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
   apply_properties(*element, definition, include_event_attributes);
 
   Element *raw = element.get();
+  if (definition.native_paint) {
+    tree.native_paint.emplace_back(raw, definition.native_paint);
+  }
   if (!definition.id.empty()) {
     tree.elements_by_id.emplace(definition.id, raw);
   }
@@ -1083,6 +1188,10 @@ UiDocumentCompileResult compile_ui_definition(
     return result;
   }
 
+  std::size_t native_bytes = 0;
+  result.error = lower_native_paint(definition.root, limits, native_bytes);
+  if (result.error) return result;
+
   auto impl = std::make_unique<CompiledUiProgram::Impl>();
   impl->definition =
       std::make_shared<const UiDocumentDefinition>(std::move(definition));
@@ -1254,14 +1363,95 @@ UiDocumentCompileResult compile_scoped_ui_components(
           "ownership contract");
       return result;
     }
-    const auto added = count_nodes(instance.program->definition().root);
-    if (added > limits.max_nodes - used_nodes) {
+    // Count the exact candidate after replacing compile-only outlets,
+    // before copying any caller content. All quotas remain fail-closed.
+    const auto template_nodes = count_nodes(instance.program->definition().root);
+    if (template_nodes > limits.max_nodes - used_nodes) {
       result.error = make_error(
           UiDocumentErrorCode::NodeLimitExceeded,
           "combined scoped XML components exceed application node budget");
       return result;
     }
-    used_nodes += added;
+    std::unordered_map<std::string, const CompiledUiProgram *> named_fills;
+    const auto valid_slot_name = [&limits](const std::string &name) {
+      if (name.empty() || name.size() > limits.max_string_bytes) return false;
+      const auto initial = [](char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+      };
+      if (!initial(name.front())) return false;
+      return std::all_of(name.begin() + 1, name.end(), [&](char c) {
+        return initial(c) || (c >= '0' && c <= '9') || c == '-';
+      });
+    };
+    std::unordered_set<std::string> declared_outlets;
+    std::vector<const UiNodeDefinition *> template_nodes_to_visit{
+        &instance.program->definition().root};
+    while (!template_nodes_to_visit.empty()) {
+      const auto *node = template_nodes_to_visit.back();
+      template_nodes_to_visit.pop_back();
+      if (node->tag == "slot") {
+        const auto at = node->properties.find("name");
+        const auto *name = at == node->properties.end()
+                               ? nullptr : std::get_if<std::string>(&at->second);
+        if (node == &instance.program->definition().root ||
+            !node->id.empty() || !node->children.empty() ||
+            !node->native_widget_key.empty() || node->properties.size() != 1 ||
+            !name || !valid_slot_name(*name)) {
+          result.error = make_error(UiDocumentErrorCode::InvalidNode,
+                                    "component slot outlet needs only a valid name",
+                                    node->source.line, node->source.column);
+          return result;
+        }
+        if (!declared_outlets.emplace(*name).second) {
+          result.error = make_error(UiDocumentErrorCode::DuplicateSlot,
+                                    "duplicate component slot outlet: " + *name,
+                                    node->source.line, node->source.column);
+          return result;
+        }
+      }
+      for (const auto &child : node->children)
+        template_nodes_to_visit.push_back(&child);
+    }
+    // Each declared outlet removes one compile-only node; its one caller
+    // root takes its place, keeping exact expanded node-budget accounting.
+    std::size_t staged_nodes = template_nodes - declared_outlets.size();
+    if (instance.slot_fills.size() > limits.max_nodes) {
+      result.error = make_error(UiDocumentErrorCode::NodeLimitExceeded,
+                                "too many scoped slot fills");
+      return result;
+    }
+    for (const auto &fill : instance.slot_fills) {
+      if (!valid_slot_name(fill.name) || !fill.program ||
+          !named_fills.emplace(fill.name, fill.program.get()).second) {
+        result.error = make_error(UiDocumentErrorCode::DuplicateSlot,
+                                  "slot fills need unique valid names and one compiled root");
+        return result;
+      }
+      if (!fill.program->resources().empty()) {
+        result.error = make_error(UiDocumentErrorCode::UnsupportedComponentResources,
+                                  "caller slot resources require an explicit resource owner");
+        return result;
+      }
+      const auto nodes = count_nodes(fill.program->definition().root);
+      if (nodes > limits.max_nodes - used_nodes - staged_nodes) {
+        result.error = make_error(UiDocumentErrorCode::NodeLimitExceeded,
+                                  "scoped slot fills exceed combined XML node budget");
+        return result;
+      }
+      staged_nodes += nodes;
+    }
+    if (declared_outlets.size() != named_fills.size()) {
+      result.error = make_error(UiDocumentErrorCode::MissingSlot,
+                                "caller fills must match the declared slot set");
+      return result;
+    }
+    for (const auto &name : declared_outlets) {
+      if (named_fills.find(name) == named_fills.end()) {
+        result.error = make_error(UiDocumentErrorCode::MissingSlot,
+                                  "component slot is missing its caller fill: " + name);
+        return result;
+      }
+    }
     // Host lookup occurs on the new private candidate for each insertion.
     // Only base_hosts are allowed so a child component cannot attach to a
     // prior component or depend on insertion order.
@@ -1450,6 +1640,78 @@ UiDocumentCompileResult compile_scoped_ui_components(
       }
       for (auto &child : node->children) nodes.push_back(&child);
     }
+    // Replace compile-only <slot name="..."/> outlets in the PRIVATE
+    // candidate AFTER the template's ID/IDREF and input aliases are scoped.
+    // Caller-filled XML therefore preserves its own binding and handler
+    // expressions: a child authored by the caller never borrows the
+    // component's lexical data scope. Each slot currently accepts exactly
+    // one immutable caller root; wider cardinality belongs to the next gate.
+    std::unordered_set<std::string> placed_fills;
+    std::vector<UiNodeDefinition *> outlets{&subtree};
+    while (!outlets.empty()) {
+      UiNodeDefinition *node = outlets.back();
+      outlets.pop_back();
+      if (node->tag == "slot") {
+        const auto name = node->properties.find("name");
+        const auto *slot_name = name != node->properties.end()
+                                    ? std::get_if<std::string>(&name->second)
+                                    : nullptr;
+        if (node == &subtree || !node->id.empty() || !node->children.empty() ||
+            !node->native_widget_key.empty() || node->properties.size() != 1 ||
+            !slot_name || !valid_slot_name(*slot_name)) {
+          result.error = make_error(
+              UiDocumentErrorCode::InvalidNode,
+              "component slot must be a nametag-only, childless non-root outlet",
+              node->source.line, node->source.column);
+          return result;
+        }
+        if (!placed_fills.emplace(*slot_name).second) {
+          result.error = make_error(UiDocumentErrorCode::DuplicateSlot,
+                                    "duplicate component slot outlet: " + *slot_name,
+                                    node->source.line, node->source.column);
+          return result;
+        }
+        const auto fill = named_fills.find(*slot_name);
+        if (fill == named_fills.end()) {
+          result.error = make_error(UiDocumentErrorCode::MissingSlot,
+                                    "missing caller fill for component slot: " + *slot_name,
+                                    node->source.line, node->source.column);
+          return result;
+        }
+        *node = fill->second->definition().root;
+        // No nested compile-only outlet or private native factory key may
+        // escape through caller content: final Registry preflight sees only
+        // genuine Elements and Widgets.
+        std::vector<const UiNodeDefinition *> filled{node};
+        while (!filled.empty()) {
+          const UiNodeDefinition *child = filled.back();
+          filled.pop_back();
+          if (child->tag == "slot" || !child->native_widget_key.empty()) {
+            result.error = make_error(
+                UiDocumentErrorCode::InvalidComponentScope,
+                "caller slot content cannot contain another slot or native factory key",
+                child->source.line, child->source.column);
+            return result;
+          }
+          for (const auto &nested : child->children) filled.push_back(&nested);
+        }
+        continue;
+      }
+      for (auto &child : node->children) outlets.push_back(&child);
+    }
+    if (placed_fills.size() != named_fills.size()) {
+      result.error = make_error(UiDocumentErrorCode::MissingSlot,
+                                "caller slot fill does not match a declared component outlet");
+      return result;
+    }
+    const auto added = count_nodes(subtree);
+    if (added > limits.max_nodes - used_nodes) {
+      result.error = make_error(UiDocumentErrorCode::NodeLimitExceeded,
+                                "expanded scoped XML exceeds the combined node budget");
+      return result;
+    }
+    used_nodes += added;
+
     // Capture exact structural owner provenance BEFORE transferring the
     // component root to the merged document. Root ordinals resolve even an
     // anonymous component root. Parent indices resolve every other anonymous
@@ -1615,7 +1877,7 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
       }
     }
   }
-  result.error = validate_target(box, definition, options);
+  result.error = validate_target(box, definition, options, program && registry);
   if (result.error) return result;
 
   DetachedTree detached;
@@ -1644,6 +1906,9 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
     if (build_error) {
       result.error = std::move(build_error);
       return result;
+    }
+    for (auto& [element, paint] : detached.native_paint) {
+      element->native_paint_ = std::move(paint);
     }
     if (program) {
       for (const auto &event_binding : program->impl_->event_bindings) {

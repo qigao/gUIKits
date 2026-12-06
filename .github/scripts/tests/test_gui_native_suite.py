@@ -417,7 +417,7 @@ class IsolationTests(unittest.TestCase):
         assets = root / "desktop_editor_assets"
         assets.mkdir()
         (assets / "editor.xml").write_text('<button id="save">Save</button>\n', encoding="utf-8")
-        (assets / "editor.tbs").write_text('map {text: value.payload}\n', encoding="utf-8")
+        (assets / "editor.toad").write_text('map {text: value.payload}\n', encoding="utf-8")
         (assets / "editor.css").write_text(
             '#title { width: 680px; }\n#save { color: white; }\n', encoding="utf-8")
         return exe
@@ -443,7 +443,7 @@ class IsolationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             exe = self.create_files(root / "original")
-            asset = exe.parent / "desktop_editor_assets" / "editor.tbs"
+            asset = exe.parent / "desktop_editor_assets" / "editor.toad"
             asset.write_text('text: value.payload\ntext: value.payload\n', encoding="utf-8")
             with self.assertRaisesRegex(suite.SuiteFailure, "exactly one"):
                 suite.prepare_negative(exe, root / "negative", suite.SCENARIOS[0],

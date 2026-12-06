@@ -1,0 +1,224 @@
+{
+  "targets": {
+    "component_binding_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "system_opengl",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "component_binding_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "direct2d_hwnd_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "system_opengl",
+          "flex_backend_d2d",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "direct2d_hwnd_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "loading_animation_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "system_opengl",
+          "flex_render_engine_gcanvas",
+          "gcanvas_window",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEX_EXAMPLE_DIR": "\"$root/flex/examples\"",
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "loading_animation_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "flex_loading_animation_gcanvas_opengl",
+        "labels": [
+          "flex",
+          "app",
+          "gpu",
+          "opengl"
+        ],
+        "args": [
+          "opengl",
+          "--smoke"
+        ]
+      }
+    },
+    "opengl_glfw_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "system_opengl",
+          "flex_backend_opengl",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "opengl_glfw_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "runtime_system_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "system_opengl",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "runtime_system_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "check_flex_loading_animation_gcanvas_vulkan": {
+      "kind": "header_only",
+      "test": {
+        "name": "flex_loading_animation_gcanvas_vulkan",
+        "labels": [
+          "flex",
+          "app",
+          "gpu",
+          "vulkan"
+        ],
+        "args": [
+          "vulkan",
+          "--smoke"
+        ],
+        "program": "${artifact:loading_animation_demo}"
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@
  */
 
 #include "flex/core/asset.h"
+#include <algorithm>
 #include <iostream>
 
 namespace flex {

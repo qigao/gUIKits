@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stun/graphlayout/orthogonal.h>
+#include <graphlayout/orthogonal.h>
 
 #include <atomic>
 #include <cstddef>
@@ -29,7 +29,7 @@ struct GraphEditNode {
 struct GraphEditPort {
   std::string id;
   std::string node_id;
-  stun::graphlayout::Side side = stun::graphlayout::Side::Auto;
+  graphlayout::Side side = graphlayout::Side::Auto;
   double local_x = 0.0;
   double local_y = 0.0;
   bool output = false;
@@ -43,7 +43,7 @@ struct GraphEditEdge {
 
 struct GraphEditRoute {
   std::string edge_id;
-  std::vector<stun::graphlayout::Point> points;
+  std::vector<graphlayout::Point> points;
 };
 
 // Compound identity belongs to one logical document. Views use only the
@@ -52,7 +52,7 @@ struct GraphEditRoute {
 struct GraphEditGroupProxyPort {
   std::string id;               // Stable, globally unique visible proxy port.
   std::string original_port_id; // Preserved endpoint of the logical edge.
-  stun::graphlayout::Side side = stun::graphlayout::Side::Auto;
+  graphlayout::Side side = graphlayout::Side::Auto;
   double local_x = 0.0;
   double local_y = 0.0;
 };
@@ -219,6 +219,15 @@ public:
 private:
   friend class GraphRouteWorker;
   const std::thread::id owner_thread_ = std::this_thread::get_id();
+  struct DocumentToken {};
+  struct DocumentIdentity {
+    DocumentIdentity() = default;
+    // A copied document starts with its own worker identity.
+    DocumentIdentity(const DocumentIdentity &) : DocumentIdentity() {}
+    const std::shared_ptr<const DocumentToken> token =
+        std::make_shared<DocumentToken>();
+  };
+  DocumentIdentity identity_;
   struct MovePreview {
     std::string id;
     double original_x = 0.0;
@@ -259,6 +268,7 @@ public:
     std::vector<IndexedRouteSegment> index_y_;
     GraphEditStatus status_{GraphEditError::Conflict, "empty worker result"};
     std::shared_ptr<std::atomic_bool> cancelled_;
+    std::shared_ptr<const DocumentToken> document_token_;
     std::uint64_t expected_revision_ = 0;
     std::uint64_t expected_document_revision_ = 0;
     std::uint64_t expected_geometry_revision_ = 0;
