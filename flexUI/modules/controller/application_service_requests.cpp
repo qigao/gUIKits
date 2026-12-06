@@ -25,12 +25,15 @@ struct RequestSlot {
   RequestSlotState state = RequestSlotState::Free;
   ApplicationRequestToken token;
   std::uint64_t script_request_id = 0;
-  std::string origin_scope;
   std::shared_ptr<ApplicationServiceCancellationLease> cancellation;
   bool suppress_completion = false;
   std::string capability;
   std::string operation;
   std::string payload;
+
+  bool has_origin(std::string_view scope) const noexcept {
+    return cancellation && cancellation->scope_key().name() == scope;
+  }
 };
 
 static_assert(std::is_nothrow_move_assignable_v<std::string>);
@@ -64,6 +67,7 @@ struct ApplicationServiceRequestQueue::Impl {
   std::thread::id owner_thread;
   std::shared_ptr<const ApplicationServiceRegistry> registry;
   ApplicationCapabilityManifest manifest;
+  const std::shared_ptr<const void> scope_identity = std::make_shared<const char>(0);
   std::uint64_t generation = 0;
   std::uint64_t next_token_id = 1;
   ApplicationServiceRequestState state = ApplicationServiceRequestState::Accepting;
@@ -107,7 +111,6 @@ struct ApplicationServiceRequestQueue::Impl {
   static void clear_slot(RequestSlot &slot) noexcept {
     if (slot.cancellation) slot.cancellation->retire();
     slot.cancellation.reset();
-    release_string(slot.origin_scope);
     release_string(slot.capability);
     release_string(slot.operation);
     release_string(slot.payload);
@@ -300,10 +303,7 @@ ApplicationServiceRequestQueue::reserve(const ApplicationCommandBatch &batch) {
 
     std::vector<ApplicationServiceRequest> requests;
     requests.reserve(count);
-    // Stage every provenance allocation before publishing ANY live slot.
-    std::vector<std::string> scoped_owners;
-    scoped_owners.reserve(count);
-    // Every fallible lease allocation occurs before any slot is published.
+    // Stage each owning scope key and lease before publishing any live slot.
     std::vector<std::shared_ptr<ApplicationServiceCancellationLease>> cancel_leases;
     cancel_leases.reserve(count);
     std::vector<ReservationKey> reservation;
@@ -316,9 +316,10 @@ ApplicationServiceRequestQueue::reserve(const ApplicationCommandBatch &batch) {
                           command.capability,
                           command.operation,
                           command.payload});
-      scoped_owners.emplace_back(batch.origin_scope());
       cancel_leases.emplace_back(new ApplicationServiceCancellationLease(
-          {token_id, impl_->generation}));
+          {token_id, impl_->generation},
+          ApplicationServiceScopeKey(impl_->scope_identity, impl_->generation,
+                                     batch.origin_scope())));
       reservation.emplace_back(free_indices[index], token_id);
     }
 
@@ -329,7 +330,6 @@ ApplicationServiceRequestQueue::reserve(const ApplicationCommandBatch &batch) {
       slot.state = RequestSlotState::Reserved;
       slot.token = request.token;
       slot.script_request_id = request.script_request_id;
-      slot.origin_scope = std::move(scoped_owners[index]);
       slot.cancellation = std::move(cancel_leases[index]);
       slot.capability = std::move(request.capability);
       slot.operation = std::move(request.operation);
@@ -540,7 +540,7 @@ ApplicationServiceScopeLeases ApplicationServiceRequestQueue::inspect_scope_leas
   }
   leases.quiesced = impl_->is_quiesced(scope);
   for (const auto &slot : impl_->slots) {
-    if (std::string_view(slot.origin_scope) != scope) continue;
+    if (!slot.has_origin(scope)) continue;
     switch (slot.state) {
     case RequestSlotState::Reserved: ++leases.reserved; break;
     case RequestSlotState::Published: ++leases.published; break;
@@ -549,6 +549,22 @@ ApplicationServiceScopeLeases ApplicationServiceRequestQueue::inspect_scope_leas
     }
   }
   return leases;
+}
+
+ApplicationServiceScopeJoinResult ApplicationServiceRequestQueue::join_scoped_resources(
+    std::string_view scope, std::chrono::milliseconds timeout) const {
+  const auto leases = inspect_scope_leases(scope);
+  if (!leases || !leases.quiesced || leases.total() != 0) {
+    return {0, {ApplicationServiceRegistryErrorCode::InvalidState, {}, {},
+                "scoped endpoint join requires a quiesced and drained owner queue"}};
+  }
+  try {
+    const ApplicationServiceScopeKey key(impl_->scope_identity, impl_->generation, scope);
+    return impl_->registry->join_scoped_resources(key, impl_->manifest, timeout);
+  } catch (const std::bad_alloc &) {
+    return {0, {ApplicationServiceRegistryErrorCode::AllocationFailed, {}, {},
+                "scoped endpoint join allocation failed"}};
+  }
 }
 
 ApplicationServiceScopeQuiesceResult ApplicationServiceRequestQueue::quiesce_scope_requests(
@@ -587,7 +603,7 @@ ApplicationServiceScopeQuiesceResult ApplicationServiceRequestQueue::quiesce_sco
   // their identity. Reject without changing routes, queue or admission gate.
   for (const auto &slot : impl_->slots) {
     if (slot.state == RequestSlotState::Reserved &&
-        std::string_view(slot.origin_scope) == scope) {
+        slot.has_origin(scope)) {
       result.error = service_fail(ApplicationServiceErrorCode::InvalidState,
                                   "scope still has a prepared command reservation");
       return result;
@@ -597,7 +613,7 @@ ApplicationServiceScopeQuiesceResult ApplicationServiceRequestQueue::quiesce_sco
   // Fail before any staged scope publication on a corrupted lease invariant.
   for (const auto &slot : impl_->slots) {
     if (slot.state == RequestSlotState::InFlight &&
-        std::string_view(slot.origin_scope) == scope &&
+        slot.has_origin(scope) &&
         (!slot.cancellation ||
          slot.cancellation->token().id != slot.token.id ||
          slot.cancellation->token().generation != slot.token.generation)) {
@@ -642,7 +658,7 @@ ApplicationServiceScopeQuiesceResult ApplicationServiceRequestQueue::quiesce_sco
 
   for (auto &slot : impl_->slots) {
     if (slot.state == RequestSlotState::InFlight &&
-        std::string_view(slot.origin_scope) == scope) {
+        slot.has_origin(scope)) {
       slot.suppress_completion = true;
       // This sets a cooperative stop signal only. Do NOT claim worker
       // termination, release the queue token, or synthesize a completion.
@@ -657,7 +673,7 @@ ApplicationServiceScopeQuiesceResult ApplicationServiceRequestQueue::quiesce_sco
     const auto read_index = (impl_->published_head + n) % impl_->limits.capacity;
     const auto slot_index = impl_->published_indices[read_index];
     auto &slot = impl_->slots[slot_index];
-    if (std::string_view(slot.origin_scope) == scope) {
+    if (slot.has_origin(scope)) {
       Impl::clear_slot(slot);
       --impl_->stats.current_pending;
       ++impl_->stats.cancelled;

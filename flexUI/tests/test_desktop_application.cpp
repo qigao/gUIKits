@@ -1,6 +1,7 @@
 #include <flexUI/application.h>
 #include <flexUI/style_property.h>
 #include <flexUI/application_host_bridge.h>
+#include <flexUI/application_service_dispatcher.h>
 #include <flexUI/render_command.h>
 #include <flexUI/widgets/button_widget.h>
 #include <flexUI/widgets/input_widget.h>
@@ -9,6 +10,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -33,6 +35,37 @@ public:
       flexUI::IApplicationServiceCompletionSink &) override {
     return {};
   }
+};
+
+class ScopedStorageEndpoint final : public flexUI::IApplicationServiceScopedEndpoint {
+public:
+  flexUI::ApplicationServiceSubmitResult try_submit(
+      const flexUI::ApplicationServiceRequest &request,
+      flexUI::IApplicationServiceCompletionSink &sink) override {
+    retained.push_back(request.cancellation);
+    flexUI::ApplicationCompletion completion;
+    completion.token = request.token;
+    if (!sink.try_post(completion)) {
+      retained.pop_back();
+      return {{flexUI::ApplicationServiceSubmitErrorCode::Rejected, "terminal post failed"}};
+    }
+    return {};
+  }
+
+  flexUI::ApplicationEndpointScopeJoinCode join_scoped_resources(
+      const flexUI::ApplicationServiceScopeKey &scope,
+      std::chrono::milliseconds) override {
+    joins.push_back(scope);
+    if (on_join) on_join();
+    for (const auto &lease : retained) {
+      if (lease->scope_key() == scope) return flexUI::ApplicationEndpointScopeJoinCode::Busy;
+    }
+    return flexUI::ApplicationEndpointScopeJoinCode::Joined;
+  }
+
+  std::vector<std::shared_ptr<const flexUI::ApplicationServiceCancellationLease>> retained;
+  std::vector<flexUI::ApplicationServiceScopeKey> joins;
+  std::function<void()> on_join;
 };
 
 std::shared_ptr<TestStorageEndpoint> configure_storage_service(
@@ -437,6 +470,133 @@ spec("FlexUI desktop scoped service quiescence facade") {
     if (!new_request) return;
     check_equal(new_request.request->script_request_id, std::uint64_t{74});
     check_equal(new_request.request->token.generation, generation + 1);
+  }
+}
+
+spec("FlexUI scoped native service resource join") {
+  it("joins only the exact owner and generation after terminal completion") {
+    using namespace std::chrono_literals;
+    using flexUI::ApplicationServiceRegistryErrorCode;
+    using flexUI::DesktopApplicationErrorCode;
+    auto endpoint = std::make_shared<ScopedStorageEndpoint>();
+    flexUI::ApplicationServiceRegistryBuilder services;
+    check(services.register_service({"storage/1", {{"write", 1024}}}, endpoint));
+    check(services.register_service({"storage/2", {{"write", 1024}}}, endpoint));
+    check(services.register_service({"legacy/1", {{"write", 1024}}},
+                                    std::make_shared<TestStorageEndpoint>()));
+    auto registry = services.build();
+    check(registry);
+    if (!registry) return;
+
+    const std::string root =
+        "<ui name=\"Join\"><main id=\"root\"><section id=\"host\"/></main></ui>";
+    const auto build_app = [&] {
+      auto probe = std::make_shared<ModuleProbe>();
+      probe->emit_service_command = true;
+      flexUI::DesktopApplicationBuilder builder(nullptr);
+      return builder.xml_entry(root)
+          .scoped_xml_component(
+              "sale", "host",
+              "<ui name=\"Sale\" xmlns:on=\"urn:flexui:event\">"
+              "<button id=\"action\" on:key_down=\"save_document\">Save</button></ui>")
+          .script("service-completion-controller", fake_factory(probe))
+          .services(registry.registry, {{"storage/1", "storage/2"}, {"storage/1"}})
+          .build();
+    };
+    auto first = build_app();
+    auto second = build_app();
+    check(first && second);
+    if (!first || !second) return;
+    auto &app = *first.application;
+    auto &peer = *second.application;
+    const auto enqueue_service = [](flexUI::DesktopApplication &owner) {
+      auto *button = owner.box().get_by_id("sale::action");
+      auto dispatcher = flexUI::ApplicationServiceDispatcher::create(owner);
+      if (button == nullptr || !dispatcher) return false;
+      owner.box().set_focus(button);
+      auto key = flexUI::Event::key_down(flexUI::KeyCode::A);
+      return owner.dispatch_event(key) && dispatcher.dispatcher->pump();
+    };
+
+    check(enqueue_service(app));
+    check(enqueue_service(peer));
+    check_equal(endpoint->retained.size(), std::size_t{2});
+    if (endpoint->retained.size() != 2) return;
+    const auto first_key = endpoint->retained[0]->scope_key();
+    const auto second_key = endpoint->retained[1]->scope_key();
+    check_equal(first_key.name(), std::string_view("sale"));
+    check_equal(second_key.name(), first_key.name());
+    check_equal(first_key.generation(), app.generation());
+    check_equal(first_key.generation(), second_key.generation());
+    check_false(first_key == second_key);
+    check(app.retire_scoped_event_handlers("sale"));
+    check(app.quiesce_retired_scoped_service_requests("sale"));
+    check(app.join_scoped_service_resources("sale", 0ms).error.code ==
+          DesktopApplicationErrorCode::InvalidState);
+    check(endpoint->joins.empty());
+    check(app.try_dispatch_service_completion().status ==
+          flexUI::ApplicationServicePollStatus::Suppressed);
+    check(app.inspect_scoped_service_drain("sale").queue_drained());
+    check(endpoint->retained[0]->retired());
+    check(app.join_scoped_service_resources("sale", 0ms).error.registry_error.code ==
+          ApplicationServiceRegistryErrorCode::EndpointJoinBusy);
+
+    endpoint->retained.erase(endpoint->retained.begin());
+    auto joined = app.join_scoped_service_resources("sale", 0ms);
+    check(joined);
+    check_equal(joined.generation, app.generation());
+    check_equal(joined.joined_endpoints, std::size_t{1});
+    check_equal(endpoint->joins.size(), std::size_t{2});
+    if (endpoint->joins.size() != 2) return;
+    check(endpoint->joins[0] == first_key);
+    check(endpoint->joins[1] == first_key);
+    check_not_null(app.box().get_by_id("sale::action"));
+    check_false(endpoint->retained.front()->retired());
+    check(peer.retire_scoped_event_handlers("sale"));
+    check(peer.quiesce_retired_scoped_service_requests("sale"));
+    check(peer.try_dispatch_service_completion().status ==
+          flexUI::ApplicationServicePollStatus::Suppressed);
+    check(peer.join_scoped_service_resources("sale", 0ms).error.registry_error.code ==
+          ApplicationServiceRegistryErrorCode::EndpointJoinBusy);
+    check(endpoint->joins.back() == second_key);
+
+    const auto before_reload = app.generation();
+    endpoint->on_join = [&] {
+      check(app.join_scoped_service_resources("sale", 0ms).error.code ==
+            DesktopApplicationErrorCode::InvalidState);
+      check(app.reload({root, "", "service-completion-controller", "fresh-scope"}));
+    };
+    auto stale = app.join_scoped_service_resources("sale", 0ms);
+    endpoint->on_join = {};
+    check(stale.error.code == DesktopApplicationErrorCode::InvalidState);
+    check_equal(stale.generation, std::uint64_t{0});
+    check_equal(app.generation(), before_reload + 1);
+    check(enqueue_service(app));
+    check_equal(endpoint->retained.size(), std::size_t{2});
+    if (endpoint->retained.size() != 2) return;
+    const auto &fresh_key = endpoint->retained.back()->scope_key();
+    check_equal(fresh_key.name(), first_key.name());
+    check_equal(fresh_key.generation(), app.generation());
+    check_false(fresh_key == first_key);
+  }
+
+  it("requires proof from every authorized endpoint") {
+    flexUI::DesktopApplicationBuilder builder(nullptr);
+    builder.xml_entry("<ui name=\"Join\"><main id=\"host\"/></ui>")
+        .scoped_xml_component("sale", "host", "<ui name=\"Sale\"><div id=\"label\"/></ui>");
+    static_cast<void>(configure_storage_service(builder));
+    auto built = builder.build();
+    check(built);
+    if (!built) return;
+    auto &app = *built.application;
+    check(app.retire_scoped_event_handlers("sale"));
+    check(app.quiesce_retired_scoped_service_requests("sale"));
+    check(app.inspect_scoped_service_drain("sale").queue_drained());
+    const auto refused = app.join_scoped_service_resources("sale", std::chrono::milliseconds{0});
+    check(refused.error.registry_error.code ==
+          flexUI::ApplicationServiceRegistryErrorCode::EndpointJoinUnsupported);
+    check_equal(refused.generation, std::uint64_t{0});
+    check_equal(refused.error.registry_error.capability, std::string("storage/1"));
   }
 }
 

@@ -402,6 +402,66 @@ ApplicationServiceRegistry::resolve(const ApplicationServiceRequest &request,
   return {service->endpoint, {}};
 }
 
+ApplicationServiceScopeJoinResult ApplicationServiceRegistry::join_scoped_resources(
+    const ApplicationServiceScopeKey &scope, const ApplicationCapabilityManifest &manifest,
+    std::chrono::milliseconds timeout) const {
+  using Clock = std::chrono::steady_clock;
+  using Milliseconds = std::chrono::milliseconds;
+  const auto start = Clock::now();
+  if (timeout < Milliseconds::zero()) {
+    return {0, registry_error(ApplicationServiceRegistryErrorCode::InvalidRequest,
+                              "scoped endpoint join timeout must be nonnegative")};
+  }
+
+  // Every registered endpoint reachable through the manifest needs to provide
+  // proof. Check the full set before invoking any of them, and join aliases once.
+  std::vector<std::pair<const ServiceEntry *, IApplicationServiceScopedEndpoint *>> endpoints;
+  endpoints.reserve(manifest.allowed.size());
+  for (const auto &capability : manifest.allowed) {
+    const auto *service = find_service(impl_->entries, capability);
+    if (service == nullptr) continue;
+    auto *endpoint = dynamic_cast<IApplicationServiceScopedEndpoint *>(service->endpoint.get());
+    if (endpoint == nullptr) {
+      return {0, registry_error(ApplicationServiceRegistryErrorCode::EndpointJoinUnsupported,
+                                "service endpoint has no scoped resource join", capability)};
+    }
+    const auto already_added = std::any_of(
+        endpoints.begin(), endpoints.end(),
+        [endpoint](const auto &entry) { return entry.second == endpoint; });
+    if (!already_added) endpoints.emplace_back(service, endpoint);
+  }
+
+  for (const auto &[service, endpoint] : endpoints) {
+    auto remaining = timeout;
+    if (timeout != Milliseconds::max()) {
+      const auto elapsed = std::chrono::duration_cast<Milliseconds>(Clock::now() - start);
+      remaining = timeout > elapsed ? timeout - elapsed : Milliseconds::zero();
+    }
+    auto outcome = ApplicationEndpointScopeJoinCode::Failed;
+    try {
+      outcome = endpoint->join_scoped_resources(scope, remaining);
+    } catch (...) {
+      return {0, registry_error(ApplicationServiceRegistryErrorCode::EndpointJoinFailed,
+                                "scoped resource join threw an exception",
+                                service->descriptor.capability)};
+    }
+    if (outcome == ApplicationEndpointScopeJoinCode::Joined) continue;
+    const auto &capability = service->descriptor.capability;
+    switch (outcome) {
+    case ApplicationEndpointScopeJoinCode::Busy:
+      return {0, registry_error(ApplicationServiceRegistryErrorCode::EndpointJoinBusy,
+                                "service endpoint still owns scoped resources", capability)};
+    case ApplicationEndpointScopeJoinCode::Unsupported:
+      return {0, registry_error(ApplicationServiceRegistryErrorCode::EndpointJoinUnsupported,
+                                "service endpoint cannot join resources for this scope", capability)};
+    default:
+      return {0, registry_error(ApplicationServiceRegistryErrorCode::EndpointJoinFailed,
+                                "service endpoint failed to join scoped resources", capability)};
+    }
+  }
+  return {endpoints.size(), {}};
+}
+
 bool ApplicationServiceRegistry::contains(std::string_view capability) const noexcept {
   return find_service(impl_->entries, capability) != nullptr;
 }

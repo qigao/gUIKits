@@ -8,6 +8,7 @@
 #include "flexUI/widget_registry.h"
 #include "flexUI/ui_xml.h"
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -180,6 +181,15 @@ struct DesktopApplicationScopedServiceDrainSnapshot {
     return !static_cast<bool>(error) && event_routes_retired &&
            admission_quiesced && pending() == 0;
   }
+};
+
+/// Native endpoint release proof for one compiled origin and generation.
+struct DesktopApplicationScopedResourceJoinResult {
+  std::uint64_t generation = 0;
+  std::size_t joined_endpoints = 0;
+  DesktopApplicationError error;
+
+  explicit operator bool() const noexcept { return !static_cast<bool>(error); }
 };
 
 /// A bounded, owner-thread-only validation of compiler-attributed nodes against
@@ -384,6 +394,14 @@ public:
   /// No endpoint callbacks or completion mailbox consumption occur here.
   DesktopApplicationScopedServiceDrainSnapshot
   inspect_scoped_service_drain(std::string_view scope) const;
+
+  /// After the scoped queue drains, call all authorized native endpoints to
+  /// prove resource release for that exact scope and generation. The timeout
+  /// budget is shared. Zero requests a nonblocking check, max is unbounded.
+  /// This proof covers endpoint resources only. C plugin ABI v2 endpoints
+  /// currently report EndpointJoinUnsupported.
+  DesktopApplicationScopedResourceJoinResult join_scoped_service_resources(
+      std::string_view scope, std::chrono::milliseconds timeout);
 
 private:
   struct Impl;
