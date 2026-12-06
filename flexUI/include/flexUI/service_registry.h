@@ -4,6 +4,7 @@
 #include "flexUI/application_completion.h"
 #include "flexUI/application_service.h"
 
+#include <chrono>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -45,6 +46,27 @@ public:
   virtual ApplicationServiceSubmitResult
   try_submit(const ApplicationServiceRequest &request,
              IApplicationServiceCompletionSink &completion_sink) = 0;
+};
+
+enum class ApplicationEndpointScopeJoinCode {
+  Joined,
+  Busy,
+  Unsupported,
+  Failed,
+};
+
+/// Optional contract for a native endpoint that tracks retained service work
+/// by the full scope key on each request's cancellation lease.
+class IApplicationServiceScopedEndpoint : public IApplicationServiceEndpoint {
+public:
+  /// Called by the application owner after that scope's queue has drained.
+  /// Return Joined only after workers, callbacks and resources for the exact
+  /// key are released. The operation must be repeatable and leave work for
+  /// other keys alone. Zero timeout requests a nonblocking attempt.
+  /// Shared endpoints must synchronize calls from different application owners.
+  virtual ApplicationEndpointScopeJoinCode
+  join_scoped_resources(const ApplicationServiceScopeKey &scope,
+                        std::chrono::milliseconds timeout) = 0;
 };
 
 struct ApplicationServiceOperationDescriptor {
@@ -101,6 +123,9 @@ enum class ApplicationServiceRegistryErrorCode {
   WrongThread,
   AllocationFailed,
   InternalInvariant,
+  EndpointJoinBusy,
+  EndpointJoinUnsupported,
+  EndpointJoinFailed,
 };
 
 struct ApplicationServiceRegistryError {
@@ -115,6 +140,13 @@ struct ApplicationServiceRegistryError {
 };
 
 struct ApplicationServiceRegistryResult {
+  ApplicationServiceRegistryError error;
+
+  explicit operator bool() const noexcept { return !static_cast<bool>(error); }
+};
+
+struct ApplicationServiceScopeJoinResult {
+  std::size_t joined_endpoints = 0;
   ApplicationServiceRegistryError error;
 
   explicit operator bool() const noexcept { return !static_cast<bool>(error); }
@@ -182,6 +214,11 @@ public:
 
 private:
   friend class ApplicationServiceRegistryBuilder;
+  friend class ApplicationServiceRequestQueue;
+  ApplicationServiceScopeJoinResult
+  join_scoped_resources(const ApplicationServiceScopeKey &scope,
+                        const ApplicationCapabilityManifest &manifest,
+                        std::chrono::milliseconds timeout) const;
   struct Impl;
   explicit ApplicationServiceRegistry(std::unique_ptr<Impl> impl);
   std::unique_ptr<Impl> impl_;

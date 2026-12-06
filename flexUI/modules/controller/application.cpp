@@ -541,6 +541,7 @@ struct DesktopApplication::Impl {
   std::unique_ptr<PublishedApplicationState> active;
   std::thread::id owner_thread;
   DesktopApplicationState state = DesktopApplicationState::Ready;
+  bool joining_scoped_resources = false;
 
   // Both reload and full component recomposition use one atomic generation
   // publication contract. This is called only by the application UI Owner
@@ -1324,6 +1325,61 @@ DesktopApplication::inspect_scoped_service_drain(std::string_view scope) const {
   result.published = leases.published;
   result.in_flight = leases.in_flight;
   return result;
+}
+
+DesktopApplicationScopedResourceJoinResult DesktopApplication::join_scoped_service_resources(
+    std::string_view scope, std::chrono::milliseconds timeout) {
+  const auto fail_result = [](DesktopApplicationErrorCode code, std::string message) {
+    return DesktopApplicationScopedResourceJoinResult{
+        0, 0, fail(code, DesktopApplicationStage::ServiceRequests, std::move(message))};
+  };
+  if (!is_owner_thread()) {
+    return fail_result(DesktopApplicationErrorCode::WrongThread,
+                       "scoped resource join requires the application owner thread");
+  }
+  if (timeout < std::chrono::milliseconds::zero()) {
+    return fail_result(DesktopApplicationErrorCode::InvalidConfiguration,
+                       "scoped resource join timeout must be nonnegative");
+  }
+  if (impl_->joining_scoped_resources) {
+    return fail_result(DesktopApplicationErrorCode::InvalidState,
+                       "scoped resource join rejects reentrant calls");
+  }
+  auto drain = inspect_scoped_service_drain(scope);
+  if (!drain) return {0, 0, std::move(drain.error)};
+  if (!drain.queue_drained()) {
+    return fail_result(DesktopApplicationErrorCode::InvalidState,
+                       "scoped resource join requires a retired and drained service queue");
+  }
+
+  struct JoinGuard {
+    bool &active;
+    ~JoinGuard() { active = false; }
+  };
+  impl_->joining_scoped_resources = true;
+  const JoinGuard guard{impl_->joining_scoped_resources};
+  const auto before_generation = generation();
+  try {
+    // A provider may synchronously reload the application, invalidating an
+    // input view into the old generation and the old admission proof.
+    const std::string owned_scope(scope);
+    auto joined = impl_->service_requests->join_scoped_resources(owned_scope, timeout);
+    if (!joined) {
+      auto error = fail(DesktopApplicationErrorCode::ServiceRegistryFailed,
+                        DesktopApplicationStage::ServiceRegistry, joined.error.message);
+      error.registry_error = std::move(joined.error);
+      return {0, 0, std::move(error)};
+    }
+    if (generation() != before_generation ||
+        !inspect_scoped_service_drain(owned_scope).queue_drained()) {
+      return fail_result(DesktopApplicationErrorCode::InvalidState,
+                         "scope changed while joining service resources");
+    }
+    return {before_generation, joined.joined_endpoints, {}};
+  } catch (const std::bad_alloc &) {
+    return fail_result(DesktopApplicationErrorCode::ServiceRequestFailed,
+                       "scoped resource join allocation failed");
+  }
 }
 
 DesktopApplicationBuilder::DesktopApplicationBuilder(flex::Renderer *renderer)
