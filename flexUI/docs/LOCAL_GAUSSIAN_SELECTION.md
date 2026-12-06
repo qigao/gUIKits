@@ -1,0 +1,49 @@
+# P4i.4a — conservative FlexUI local Gaussian selection
+
+Advances #412/#407/#17 on #455 HEAD `9e0a4e75f6a2e0f9b409f1b15490fbec00454af4`.
+Parent exact-head GUI and Headless qualification remains a separate gate
+until verified.
+
+The complete immediate RenderCommand frame chooses a rendering profile
+before begin_frame, not after a native failure. The first automatic local
+profile requires exactly one nonempty Gaussian5 or Gaussian17 layer, a
+backend that explicitly admits local selection, and a proven source bound.
+Compute the union of recorded plain solid fill rectangles in logical
+surface space, using the actual translation state and save/restore/layer
+stack, including cached/appended command fragments. Root draws are not
+captured. Parent and source clip are not used to shrink this bound. This
+preserves halo contributions from source paint outside the final clip.
+Unproven geometry (text, arbitrary paths, images/tints, strokes, rounded
+rects, gradients, shadow/primitive blur, nontranslation transforms) or
+multiple/nested scopes explicitly selects the existing full-frame profile
+before any budget admission; no exception-driven fallback. No layout
+rectangle is treated as a paint bound.
+
+The gCanvas adapter initially selects only a borrowed, already-published
+surface with uniform positive scale, zero surface offset and bounded
+coordinate/extent domain. Convert logical support with the actual
+surface metrics, outward rounding and a two-physical-pixel guard for
+binary32 rectangle normalization/raster coverage. Request the whole root
+output; do not crop to viewport layout or parent clip. Use the same native
+Gaussian parameter conversion and asset as replay. Native read-only
+Context::select_local_effect_layer consumes the existing IR/region planner,
+checks strict reductions in both target pixels and work (including
+replacement clears), and calls the same factored recording admission
+as actual begin_local_effect_layer. Invalid or over-budget selected local
+plans reject before begin_frame. A non-profitable/empty tile is an
+explicit full-profile selection, not a resource failure retry. Neither
+selection nor preflight allocates GPU resources or pins assets. Submission
+still validates backend dimensions, resources and ownership.
+
+The selected physical source and root extent are returned from preflight
+and used directly by the only BeginLayer replay; gCanvas reuses its
+existing scope/state restore. Owned resize surfaces remain full profile.
+No new CSS/native property, shader registry, workflow, executable,
+or production budget increase. Test existing RecordingRenderer with
+translated/save-restored source union, root/clip independence, explicit
+full choices and denied preflight; existing GL/GLES/Vulkan capture
+fixtures check read-only exact and one-below budget, and Flex GPU fixture
+compares full/local whole-frame pixels and retained local pool at
+1x/1.25x/2x. No local native/GPU pass claimed. Real Editor auto-selection,
+broader paint bounds, multiple/nested local scopes, Android local Surface
+validation, backdrop and damage remain open.

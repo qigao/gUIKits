@@ -114,6 +114,19 @@ public:
         count + 2 * filters + 36 * variable_filters > (variable_gaussian_capable ? 40U : 5U))
       throw std::length_error("layer budget");
   }
+  std::optional<flex::LocalLayerSelection> select_local_gaussian_layer(
+      float, float, float, float, bool, float, const flex::LocalLayerSource& source) const override {
+    local_sources.push_back(source);
+    if (deny_local) throw std::length_error("local budget");
+    if (!choose_local) return std::nullopt;
+    return flex::LocalLayerSelection{1,2,30,40,100,80};
+  }
+  void begin_local_gaussian_layer(float opacity, bool, float radius,
+                                 const flex::LocalLayerSelection& selection) override {
+    local_begins.push_back(selection);
+    variable_blurs.push_back(radius);
+    layer_events.push_back(opacity);
+  }
   void begin_layer(float opacity) override { layer_events.push_back(opacity); }
   void begin_gaussian_layer(float opacity) override {
     layer_events.push_back(opacity);
@@ -228,6 +241,7 @@ public:
     caps.isolated_layers = layer_capable;
     caps.gaussian_layers = gaussian_capable;
     caps.variable_gaussian_layers = variable_gaussian_capable;
+    caps.local_gaussian_layers = local_capable;
     return caps;
   }
 
@@ -293,6 +307,9 @@ public:
   bool layer_capable = false;
   bool gaussian_capable = false;
   bool variable_gaussian_capable = false;
+  bool local_capable = false, choose_local = true, deny_local = false;
+  mutable std::vector<flex::LocalLayerSource> local_sources;
+  std::vector<flex::LocalLayerSelection> local_begins;
   std::vector<float> variable_blurs;
   std::size_t gaussian_begins = 0;
   std::vector<float> layer_events;
@@ -464,6 +481,63 @@ spec("RenderCommandList replays backend-neutral commands") {
     over.end_frame();
     check_throws_as(over.replay(renderer), std::length_error);
     check_equal(backend.begin_frame_calls, before);
+  }
+
+  it("selects a local Gaussian only from proven captured rectangle bounds") {
+    RecordingRenderer backend;
+    backend.layer_capable = backend.variable_gaussian_capable = backend.local_capable = true;
+    Renderer renderer(&backend);
+    const auto make = [&](int kind) {
+      RenderCommandList list(renderer.capabilities());
+      list.begin_frame({100,80,1});
+      list.draw_rect(0,0,100,80,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
+      list.set_transform(flex::make_translation(10,20));
+      list.clip_rect(70,70,2,2); // parent clip does not bound the source
+      list.begin_layer(.75f, false, 2.0f);
+      list.save();
+      list.translate(3,4);
+      list.draw_rect(1,2,5,6,0,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
+      list.restore();
+      list.draw_rect(-2,-3,4,5,0,Paint::solid(Color{0,0,1,1}),Paint::none(),0);
+      if (kind == 1) list.draw_text("unbounded glyph",0,0,"",12,false,Color{1,1,1,1});
+      if (kind == 2) {
+        list.scale(2,2);
+        list.draw_rect(1,1,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
+      }
+      if (kind == 3)
+        list.draw_rect(1,1,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::solid(Color{1,0,0,1}),2);
+      list.end_layer();
+      if (kind == 4) { list.begin_layer(1.0f); list.end_layer(); }
+      list.end_frame();
+      return list;
+    };
+    auto frame = make(0);
+    const auto selected = frame.validate_layers(renderer);
+    check_true(selected.has_value());
+    check_equal(backend.local_sources.size(),std::size_t{1});
+    const auto source = backend.local_sources.back();
+    check_equal(source.left,8.0f);
+    check_equal(source.top,17.0f);
+    check_equal(source.right,19.0f);
+    check_equal(source.bottom,32.0f);
+    check_equal(backend.begin_frame_calls,0);
+    frame.replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.local_begins.back().x1,30);
+    const auto before = backend.local_sources.size();
+    for (int kind=1; kind<=4; ++kind) {
+      auto full = make(kind);
+      check_false(full.validate_layers(renderer).has_value());
+    }
+    check_equal(backend.local_sources.size(),before);
+    backend.choose_local = false;
+    check_false(frame.validate_layers(renderer).has_value());
+    backend.choose_local = true;
+    backend.deny_local = true;
+    const auto frames = backend.begin_frame_calls;
+    check_throws_as(frame.replay(renderer),std::length_error);
+    check_equal(backend.begin_frame_calls,frames);
+    check_equal(backend.local_begins.size(),std::size_t{1});
   }
 
   it("preflights and snapshots variable group blur") {

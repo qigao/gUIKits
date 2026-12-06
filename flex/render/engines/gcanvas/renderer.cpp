@@ -420,6 +420,80 @@ public:
       throw std::length_error("isolated layer aggregate/work pixel budget exceeded");
   }
 
+  std::optional<LocalLayerSelection> select_local_gaussian_layer(
+      float width, float height, float pixel_ratio, float opacity, bool gaussian5,
+      float radius, const LocalLayerSource& source) const override {
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    // A borrowed surface's actual dimensions and metrics are already
+    // published. Owned resize is deliberately outside this first profile.
+    if (owned_context_ || !capabilities().local_gaussian_layers)
+      return std::nullopt;
+    const auto& m = context_.metrics();
+    if (!std::isfinite(width) || !std::isfinite(height) || !std::isfinite(pixel_ratio) ||
+        width <= 0 || height <= 0 || pixel_ratio <= 0 ||
+        !nearly_equal(width, static_cast<float>(m.width)) ||
+        !nearly_equal(height, static_cast<float>(m.height)))
+      throw std::invalid_argument("Local effect frame must match borrowed logical metrics");
+    const int w = context_.get_width(), h = context_.get_height();
+    const float scale = m.scale_x * m.dpi_scale;
+    if (m.offset_x != 0.0f || m.offset_y != 0.0f || m.scale_x != m.scale_y ||
+        !std::isfinite(scale) || scale <= 0 || w <= 0 || h <= 0 ||
+        w > 32768 || h > 32768)
+      return std::nullopt;
+    const double left = static_cast<double>(source.left) * scale;
+    const double top = static_cast<double>(source.top) * scale;
+    const double right = static_cast<double>(source.right) * scale;
+    const double bottom = static_cast<double>(source.bottom) * scale;
+    for (const auto v : {left,top,right,bottom})
+      if (!std::isfinite(v) || std::fabs(v) > 65536.0) return std::nullopt;
+    if (!(left < right && top < bottom)) return std::nullopt;
+    // Outward rounding plus two physical guard pixels bounds binary32
+    // rectangle normalization and raster edge coverage in this domain.
+    const ::gcanvas::LayerPixelRect physical{
+        static_cast<int>(std::floor(left))-2, static_cast<int>(std::floor(top))-2,
+        static_cast<int>(std::ceil(right))+2, static_cast<int>(std::ceil(bottom))+2};
+    const auto stage = gaussian_stage(gaussian5, radius, pixel_ratio);
+    if (!context_.select_local_effect_layer(opacity, &stage, 1U, physical, {0,0,w,h}))
+      return std::nullopt;
+    return LocalLayerSelection{physical.x0,physical.y0,physical.x1,physical.y1,w,h};
+#else
+    static_cast<void>(width); static_cast<void>(height); static_cast<void>(pixel_ratio);
+    static_cast<void>(opacity); static_cast<void>(gaussian5); static_cast<void>(radius);
+    static_cast<void>(source);
+    return std::nullopt;
+#endif
+  }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  ::gcanvas::LayerEffectStage gaussian_stage(bool gaussian5, float radius, float pixel_ratio) const {
+    if (gaussian5 && radius == 0.0f)
+      return {::gcanvas::LayerFilterAbi::Gaussian5, &::gcanvas::shader::gaussian5_asset()};
+    if (!gaussian5 && radius > 0.0f) {
+      const auto p = physical_gaussian(radius, pixel_ratio);
+      return {::gcanvas::LayerFilterAbi::Gaussian17, &::gcanvas::shader::gaussian17_asset(),
+              p.radius, p.sigma};
+    }
+    throw std::invalid_argument("Local effect requires exactly one Gaussian filter");
+  }
+#endif
+
+  void begin_local_gaussian_layer(float opacity, bool gaussian5, float radius,
+                                 const LocalLayerSelection& selection) override {
+    require_frame();
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+    if (!capabilities().local_gaussian_layers ||
+        selection.surface_width != context_.get_width() ||
+        selection.surface_height != context_.get_height())
+      throw std::logic_error("Selected local effect surface changed before replay");
+    const auto stage = gaussian_stage(gaussian5,radius,context_.metrics().dpi_scale);
+    begin_layer_scope(opacity, false, {0,0.0}, &selection, &stage);
+#else
+    static_cast<void>(opacity); static_cast<void>(gaussian5);
+    static_cast<void>(radius); static_cast<void>(selection);
+    unsupported("local Gaussian layers");
+#endif
+  }
+
   void begin_layer(float opacity) override {
     begin_layer_scope(opacity, false);
   }
@@ -439,7 +513,12 @@ public:
   }
 
   void begin_layer_scope(float opacity, bool gaussian,
-                         PhysicalGaussian variable = {0, 0.0}) {
+                         PhysicalGaussian variable = {0, 0.0}
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+                         , const LocalLayerSelection* selection = nullptr,
+                         const ::gcanvas::LayerEffectStage* stage = nullptr
+#endif
+                         ) {
     require_frame();
     if (!capabilities().isolated_layers)
       unsupported("isolated layers");
@@ -449,7 +528,11 @@ public:
     state_stack_.reserve(state_stack_.size() + 1U);
     layer_floors_.reserve(layer_floors_.size() + 1U);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-    if (variable.radius != 0)
+    if (selection)
+      context_.begin_local_effect_layer(opacity, stage, 1U,
+          {selection->x0,selection->y0,selection->x1,selection->y1},
+          {0,0,selection->surface_width,selection->surface_height});
+    else if (variable.radius != 0)
       context_.begin_gaussian_layer(opacity, ::gcanvas::shader::gaussian17_asset(),
                                     variable.radius, variable.sigma);
     else if (gaussian)
@@ -943,6 +1026,7 @@ public:
     caps.image_tint = true;
     caps.gaussian_layers = caps.isolated_layers && limits.gaussian5;
     caps.variable_gaussian_layers = caps.isolated_layers && limits.gaussian17;
+    caps.local_gaussian_layers = caps.isolated_layers && limits.local_effect_layers && !owned_context_;
 #endif
     return caps;
   }

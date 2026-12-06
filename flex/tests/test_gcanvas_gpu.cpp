@@ -427,6 +427,49 @@ void validate_variable_gaussian_layers(gcanvas::Context& context, flex::Renderer
                   std::invalid_argument);
   context.set_metrics(saved);
 }
+
+void validate_local_gaussian_selection(gcanvas::Context& context, flex::Renderer& renderer) {
+  const auto saved = context.metrics();
+  // Borrowed metrics override the Flex pixel_ratio. Compare the entire
+  // framebuffer, then verify actual local allocation rather than a hint.
+  for (const float dpi : {1.0f, 1.25f, 2.0f}) {
+    const int lw = static_cast<int>(kCanvasWidth/dpi);
+    const int lh = static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
+    const flex::LocalLayerSource source{20,15,32,25};
+    const auto plan = renderer.select_local_gaussian_layer(
+        static_cast<float>(lw),static_cast<float>(lh),1,0.75f,false,2.0f,source);
+    check_true(plan.has_value());
+    if (!plan) continue;
+    const auto draw = [&](bool local) {
+      renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),1);
+      renderer.clear({0,0,0,1});
+      if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,*plan);
+      else renderer.begin_gaussian_layer(.75f,2.0f);
+      renderer.draw_rect(20,15,12,10,0,flex::Paint::solid(flex::Color{1,0,0,1}),
+                         flex::Paint::none(),0);
+      renderer.end_layer();
+      renderer.end_frame();
+      auto pixels = context.read_pixels();
+      context.present_frame();
+      return pixels;
+    };
+    const auto full = draw(false);
+    const auto local = draw(true);
+    check_equal(full.size(),local.size());
+    if (full.size() == local.size()) {
+      std::size_t mismatches = 0;
+      for (std::size_t i=0;i<full.size();++i)
+        if (std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]))>2) ++mismatches;
+      check_equal(mismatches,std::size_t{0});
+    }
+    const auto limits = context.layer_limits();
+    check_true(limits.retained_local_pixels > 0U);
+    check_true(limits.retained_local_pixels <
+        2U * static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
+  }
+  context.set_metrics(saved);
+}
 #endif
 
 void validate_backend(gcanvas::Backend backend) {
@@ -462,6 +505,7 @@ void validate_backend(gcanvas::Backend backend) {
   validate_isolated_layers(context, *renderer, backend);
   validate_gaussian_layers(context, *renderer, backend);
   validate_variable_gaussian_layers(context, *renderer, backend);
+  validate_local_gaussian_selection(context, *renderer);
 #endif
 
   auto definition = flex::Definition::load(standard_scene_source());

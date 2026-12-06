@@ -205,7 +205,9 @@ public:
   // Validation includes appended/cached command fragments and runs before
   // any backend frame or retained-cache mutation.
   bool has_layers() const;
-  void validate_layers(Renderer& renderer) const;
+  // A nonempty return freezes the selected physical local source for the
+  // only layer. All other frames use the existing full-target profile.
+  std::optional<flex::LocalLayerSelection> validate_layers(Renderer& renderer) const;
   void set_shadow(const flex::Shadow& shadow);
   void clear_shadow();
   void set_blur(const flex::BlurFilter& blur);
