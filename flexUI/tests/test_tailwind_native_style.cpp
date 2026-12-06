@@ -23,6 +23,7 @@ static_assert(static_cast<std::uint16_t>(StylePropertyId::ImageTintStrength) == 
 static_assert(static_cast<std::uint16_t>(StylePropertyId::ImageTintColor) == 26);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::GroupOpacity) == 27);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::GroupGaussian5) == 28);
+static_assert(static_cast<std::uint16_t>(StylePropertyId::GroupBlur) == 29);
 
 namespace {
 
@@ -73,6 +74,25 @@ suite("Native Tailwind canonical style bridge") {
         check_equal(candidate.group_gaussian5, 1.0f);
         check_false(bool(write_native_declaration({StylePropertyId::GroupGaussian5, 0.5f}, candidate)));
         check_equal(candidate.group_gaussian5, 1.0f);
+    }
+
+    it("validates logical group blur before narrowing and preserves typed values") {
+        const auto* property = style_property_descriptor(StylePropertyId::GroupBlur);
+        check_not_null(property);
+        if (!property) return;
+        float value = -1.0f;
+        check_true(style_property_number_from_double(*property, 2.5, value));
+        check_equal(value, 2.5f);
+        for (const double invalid : {-0.1, 8.000000000000002, 9.0, 1e-90}) {
+            check_false(style_property_number_from_double(*property, invalid, value));
+            check_equal(value, 2.5f);
+        }
+        ComputedStyle candidate = base_style();
+        check_true(bool(write_native_declaration({StylePropertyId::GroupBlur, 4.0f}, candidate)));
+        check_equal(candidate.group_blur, 4.0f);
+        check_false(bool(write_native_declaration({StylePropertyId::GroupBlur, 9.0f}, candidate)));
+        check_equal(candidate.group_blur, 4.0f);
+        check_false(bool(write_native_declaration({StylePropertyId::Opacity, 4.0f}, candidate)));
     }
 
     it("keeps isolated opacity non-inherited and distinct from ordinary paint opacity") {

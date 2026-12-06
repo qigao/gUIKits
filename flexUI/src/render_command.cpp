@@ -464,14 +464,19 @@ void RenderCommandList::set_global_alpha(float alpha) {
   add(SetGlobalAlphaCommand{alpha});
 }
 
-void RenderCommandList::begin_layer(float opacity, bool gaussian5) {
+void RenderCommandList::begin_layer(float opacity, bool gaussian5, float logical_blur_radius) {
+  if (!std::isfinite(logical_blur_radius) || logical_blur_radius < 0.0f ||
+      logical_blur_radius > 8.0f || (gaussian5 && logical_blur_radius != 0.0f))
+    throw std::invalid_argument("invalid or conflicting isolated blur radius");
+  if (logical_blur_radius != 0.0f && !capabilities_.variable_gaussian_layers)
+    throw std::logic_error("variable group blur is not admitted by this renderer");
   if (gaussian5 && !capabilities_.gaussian_layers)
     throw std::logic_error("Gaussian5 layer is not admitted by this renderer");
   if (!capabilities_.isolated_layers || capabilities_.retained_mode)
     throw std::logic_error("isolated layer is not admitted by this renderer");
   if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
     throw std::invalid_argument("isolated layer opacity must be finite and normalized");
-  add(BeginLayerCommand{opacity, gaussian5});
+  add(BeginLayerCommand{opacity, gaussian5, logical_blur_radius});
 }
 
 void RenderCommandList::end_layer() {
@@ -496,7 +501,8 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
       !std::holds_alternative<EndFrameCommand>(commands_.back()))
     throw std::logic_error("isolated layers require a complete immediate frame");
 
-  std::size_t saves = 0, count = 0, peak_depth = 0, filters = 0;
+  std::size_t saves = 0, count = 0, peak_depth = 0, filters = 0, variable_filters = 0;
+  float max_logical_blur = 0.0f;
   std::vector<std::size_t> floors;
   for (std::size_t i = 1; i + 1 < commands_.size(); ++i) {
     const auto& command = commands_[i];
@@ -510,6 +516,16 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
         if (!caps.gaussian_layers)
           throw std::logic_error("Gaussian5 layer is not admitted by the replay renderer");
         ++filters;
+      }
+      const float radius = layer->logical_blur_radius;
+      if (!std::isfinite(radius) || radius < 0.0f || radius > 8.0f ||
+          (layer->gaussian5 && radius != 0.0f))
+        throw std::invalid_argument("invalid isolated blur snapshot");
+      if (radius != 0.0f) {
+        if (!caps.variable_gaussian_layers)
+          throw std::logic_error("variable group blur is not admitted by the replay renderer");
+        ++variable_filters;
+        max_logical_blur = (std::max)(max_logical_blur, radius);
       }
       floors.push_back(saves);
       ++count;
@@ -532,7 +548,7 @@ void RenderCommandList::validate_layers(Renderer& renderer) const {
     throw std::logic_error("unbalanced isolated layer frame");
   const auto& viewport = std::get<BeginFrameCommand>(commands_.front()).viewport;
   renderer.validate_layer_plan(viewport.width, viewport.height, viewport.pixel_ratio,
-                               peak_depth, count, filters);
+                               peak_depth, count, filters, variable_filters, max_logical_blur);
 }
 
 void RenderCommandList::set_shadow(const flex::Shadow& shadow) {
@@ -733,7 +749,9 @@ void RenderCommandList::replay(Renderer& renderer) const {
             },
             [&](const EndFrameCommand&) { renderer.end_frame(); },
             [&](const BeginLayerCommand& cmd) {
-              if (cmd.gaussian5) renderer.begin_gaussian_layer(cmd.opacity);
+              if (cmd.logical_blur_radius != 0.0f)
+                renderer.begin_gaussian_layer(cmd.opacity, cmd.logical_blur_radius);
+              else if (cmd.gaussian5) renderer.begin_gaussian_layer(cmd.opacity);
               else renderer.begin_layer(cmd.opacity);
             },
             [&](const EndLayerCommand&) { renderer.end_layer(); },
@@ -1193,6 +1211,7 @@ uint64_t RenderCommandList::signature() const {
             [&](const BeginLayerCommand& layer) {
               hash_float(hash, layer.opacity);
               hash_float(hash, layer.gaussian5 ? 1.0f : 0.0f);
+              hash_float(hash, layer.logical_blur_radius);
             },
             [&](const EndLayerCommand&) {},
             [&](const ClearCommand& cmd) { hash_color(hash, cmd.color); },

@@ -1966,6 +1966,7 @@ void RenderManager::render_element(Element* elem,
   float opacity = style->opacity;
   float group_opacity = style->group_opacity;
   const float gaussian = style->group_gaussian5;
+  float group_blur = style->group_blur;
   Color border_color = style->border_color;
   bool border_color_effect_active = false;
   float outline_width = style->outline_width;
@@ -2012,6 +2013,11 @@ void RenderManager::render_element(Element* elem,
               detail::style_property_descriptor(detail::StylePropertyId::GroupOpacity)) {
         group_opacity = transitions.get_float(
             element_id, *group_property, group_opacity, current_time);
+      }
+      if (const auto* blur_property =
+              detail::style_property_descriptor(detail::StylePropertyId::GroupBlur)) {
+        group_blur = transitions.get_float(
+            element_id, *blur_property, group_blur, current_time);
       }
       const Color before_border_color = border_color;
       border_color = get_transition_color(
@@ -2086,6 +2092,9 @@ void RenderManager::render_element(Element* elem,
       group_opacity = get_animation_float(
           animations, element_id, detail::StylePropertyId::GroupOpacity,
           group_opacity, current_time);
+      group_blur = get_animation_float(
+          animations, element_id, detail::StylePropertyId::GroupBlur,
+          group_blur, current_time);
       const Color before_border_color = border_color;
       border_color = get_animation_color(
           animations, element_id, detail::StylePropertyId::BorderColor,
@@ -2196,8 +2205,11 @@ void RenderManager::render_element(Element* elem,
     throw std::invalid_argument("invalid native subtree group opacity");
   if (gaussian != 0.0f && gaussian != 1.0f)
     throw std::invalid_argument("invalid native Gaussian5 switch");
-  const bool isolate = group_opacity != 1.0f || gaussian == 1.0f;
-  if (isolate) frame_commands.begin_layer(group_opacity, gaussian == 1.0f);
+  if (!std::isfinite(group_blur) || group_blur < 0.0f || group_blur > 8.0f ||
+      (gaussian == 1.0f && group_blur != 0.0f))
+    throw std::invalid_argument("invalid or conflicting native group blur");
+  const bool isolate = group_opacity != 1.0f || gaussian == 1.0f || group_blur != 0.0f;
+  if (isolate) frame_commands.begin_layer(group_opacity, gaussian == 1.0f, group_blur);
   frame_commands.save();
 
   // Transform
