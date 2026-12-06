@@ -4,9 +4,9 @@
       <label id="title">FlexUI Desktop Editor</label>
       <button id="save" on:click="save_document">Save</button>
     </div>
-    <textarea id="document">Build native desktop interfaces with XML, CSS, TurboScript, and gCanvas.</textarea>
+    <textarea id="document">Build native desktop interfaces with XML, CSS, Toad, and gCanvas.</textarea>
     <native-graph id="graph" focusable="true" />
     <native-timeline id="timeline" />
-    <label id="runtime">OpenGL · TurboScript JIT · native DLL service</label>
+    <label id="runtime">OpenGL · Toad JIT · native DLL service</label>
   </main>
 </ui>

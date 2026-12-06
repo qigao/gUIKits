@@ -1,0 +1,153 @@
+{
+  "targets": {
+    "chart_ui": {
+      "kind": "static",
+      "preTasks": [
+        {
+          "name": "embed_chart_xml",
+          "tool": "embed-template",
+          "inputs": [
+            "src/chart_frame_xml.inc.in",
+            "assets/chart_frame.ui.xml",
+            "assets/chart_legend_item.ui.xml",
+            "$root/tools/slate/embed_template.py"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/ui/chart_frame_xml.inc"
+          ],
+          "args": [
+            "$moduledir/src/chart_frame_xml.inc.in",
+            "$builddir/generated/charts/ui/chart_frame_xml.inc",
+            "CHART_FRAME_XML_SOURCE",
+            "$moduledir/assets/chart_frame.ui.xml",
+            "CHART_LEGEND_ITEM_XML_SOURCE",
+            "$moduledir/assets/chart_legend_item.ui.xml"
+          ]
+        },
+        {
+          "name": "embed_infographic_xml",
+          "tool": "embed-template",
+          "inputs": [
+            "src/infographic_frame_xml.inc.in",
+            "assets/infographic_frame.ui.xml",
+            "$root/tools/slate/embed_template.py"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/ui/infographic_frame_xml.inc"
+          ],
+          "args": [
+            "$moduledir/src/infographic_frame_xml.inc.in",
+            "$builddir/generated/charts/ui/infographic_frame_xml.inc",
+            "INFOGRAPHIC_FRAME_XML_SOURCE",
+            "$moduledir/assets/infographic_frame.ui.xml"
+          ]
+        },
+        {
+          "name": "embed_dotgraph_xml",
+          "tool": "embed-template",
+          "inputs": [
+            "src/dotgraph_frame_xml.inc.in",
+            "assets/dotgraph_frame.ui.xml",
+            "$root/tools/slate/embed_template.py"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/ui/dotgraph_frame_xml.inc"
+          ],
+          "args": [
+            "$moduledir/src/dotgraph_frame_xml.inc.in",
+            "$builddir/generated/charts/ui/dotgraph_frame_xml.inc",
+            "DOTGRAPH_FRAME_XML_SOURCE",
+            "$moduledir/assets/dotgraph_frame.ui.xml"
+          ]
+        }
+      ],
+      "public": {
+        "deps": [
+          "flexUI",
+          "flex",
+          "graph_orthogonal",
+          "graph_port_bindings"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "private": {
+        "deps": ["native_threads"],
+        "includeDirs": [
+          "$builddir/generated/charts/ui",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/chart_frame.cpp",
+          "src/infographic_frame.cpp",
+          "src/dotgraph_frame.cpp",
+          "src/flex_node_plot_widget.cpp",
+          "src/graph_canvas_widget.cpp",
+          "src/graph_edit_document.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "chart_ui_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "chart_ui",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/chart_frame_tests.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "ChartUiTest",
+        "labels": [
+          "charts",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    }
+  }
+}

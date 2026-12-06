@@ -4,6 +4,7 @@
 #include <flexUI/application_service_dispatcher.h>
 #include <flexUI/controller.h>
 #include <flexUI/ui_xml.h>
+#include "../modules/controller/application_service_requests.hpp"
 
 #include <chrono>
 #include <condition_variable>
@@ -109,9 +110,14 @@ public:
       if (!retiring && id != "sales::action")
         return {{flexUI::ScriptModuleErrorCode::RuntimeFailure,
                  "unexpected scoped plugin event target"}};
+      // Both scopes publish their own terminal records concurrently. Use the
+      // existing asynchronous operation for the sibling: a nonblocking
+      // mailbox claim can reject on producer contention even with free slots.
+      // A synchronous echo is allowed to reject that submit instead of
+      // guaranteeing completion; its single-publisher path is tested above.
       auto appended = output.commands.append(
           {retiring ? 501u : 502u, "test.echo/1",
-           retiring ? "cancel-watch" : "echo", "native-payload"});
+           retiring ? "cancel-watch" : "retry", "native-payload"});
       if (!appended)
         return {{flexUI::ScriptModuleErrorCode::ResourceLimitExceeded,
                  appended.error.message}};
@@ -392,6 +398,43 @@ suite("FlexUI PluginHost") {
   }
 
   group("ABI v2 cooperative cancellation") {
+    it("keeps the cancelled terminal record when the sink is temporarily full") {
+      // A real owner queue creates/signals the exact lease; the existing
+      // sink rejects its first publication deterministically. No extra
+      // timing assumption or synthetic cancellation record.
+      RecordingSink sink(true);
+      auto built = build_echo_host();
+      check_true(static_cast<bool>(built));
+      auto created = flexUI::ApplicationServiceRequestQueue::create(
+          1, {}, built.registry, {{"test.echo/1"}, {"test.echo/1"}});
+      check_true(static_cast<bool>(created));
+      flexUI::ApplicationCommandBatch batch;
+      check_true(static_cast<bool>(batch.append(
+          {501u, "test.echo/1", "cancel-watch", "native-payload"})));
+      flexUI::ApplicationCommandEngine engine(*created.queue);
+      auto reserved = engine.reserve(batch);
+      check_true(static_cast<bool>(reserved));
+      reserved.prepared->publish();
+      auto received = created.queue->try_receive_request();
+      check_true(static_cast<bool>(received));
+      const auto &value = *received.request;
+      auto endpoint = resolve(built, value);
+      check_true(static_cast<bool>(endpoint));
+      check_true(static_cast<bool>(endpoint.endpoint->try_submit(value, sink)));
+      check_true(static_cast<bool>(created.queue->close()));
+      const bool terminal = sink.wait_for_count(1, std::chrono::seconds(1));
+      // Join before asserting failure so the sink outlives all DSO callbacks.
+      const auto stopped = built.host->stop(std::chrono::seconds(2));
+      check_true(static_cast<bool>(stopped));
+      check_true(terminal);
+      check_equal(sink.attempts(), std::size_t{2});
+      const auto completion = sink.first();
+      check_equal(completion.token.id, value.token.id);
+      check_equal(completion.token.generation, value.token.generation);
+      check_true(completion.status == flexUI::ApplicationCompletionStatus::Cancelled);
+      check_equal(built.host->statistics().completion_retries, std::uint64_t{1});
+    }
+
     it("real DSO worker observes exact scoped token then publishes terminal") {
       auto host = build_echo_host();
       check_true(static_cast<bool>(host));
@@ -478,6 +521,7 @@ suite("FlexUI PluginHost") {
       auto second = dispatcher.dispatcher->pump();
       check_true(static_cast<bool>(second));
       check_equal(second.submitted, std::size_t{1});
+      check_equal(second.failed, std::size_t{0});
       std::size_t suppressed = 0;
       std::size_t delivered = 0;
       for (int n = 0; n < 3000 && suppressed + delivered < 2; ++n) {
@@ -506,6 +550,8 @@ suite("FlexUI PluginHost") {
       check_equal(completions->size(), std::size_t{1});
       if (!completions->empty()) {
         check_equal(completions->front().script_request_id, std::uint64_t{502});
+        check_true(completions->front().status ==
+                   flexUI::ApplicationCompletionStatus::Succeeded);
         check_equal(completions->front().payload, std::string("native-payload"));
       }
       check_equal(app.service_statistics().suppressed_completions,

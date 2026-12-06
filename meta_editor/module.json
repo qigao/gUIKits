@@ -1,0 +1,211 @@
+{
+  "targets": {
+    "cad_editor_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "meta_editor"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "examples/cad_editor_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "meta_editor": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flex",
+          "flex_backend_opengl",
+          "flexUI",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "system_opengl",
+          "nlohmann_json"
+        ],
+        "includeDirs": [
+          "include",
+          "../flexUI/include"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/core/editor.cpp",
+          "src/core/page.cpp",
+          "src/canvas.cpp",
+          "src/selection_manager.cpp",
+          "src/tool_manager.cpp",
+          "src/command.cpp",
+          "src/exporter.cpp",
+          "src/serializer.cpp",
+          "src/snap_helper.cpp",
+          "src/connector.cpp",
+          "src/svg_importer.cpp",
+          "src/tools/select_tool.cpp",
+          "src/tools/path_edit_tool.cpp",
+          "src/tools/text_edit_tool.cpp",
+          "src/tools/pen_tool.cpp",
+          "src/tools/shape_tool.cpp",
+          "src/tools/text_tool.cpp",
+          "src/tools/line_tool.cpp",
+          "src/tools/connector_tool.cpp",
+          "src/tools/freehand_tool.cpp",
+          "src/tools/sticky_note_tool.cpp",
+          "src/tools/hand_tool.cpp",
+          "src/tools/eraser_tool.cpp",
+          "src/tools/frame_tool.cpp",
+          "src/tools/image_tool.cpp",
+          "src/tools/laser_tool.cpp",
+          "src/view/context_toolbar.cpp",
+          "src/view/zoom_panel.cpp",
+          "src/view/navigator_panel.cpp",
+          "src/view/shape_collection_panel.cpp",
+          "src/view/tool_panel.cpp",
+          "src/view/properties_panel.cpp",
+          "src/view/layers_panel.cpp",
+          "src/view/align_panel.cpp",
+          "src/view/shortcut_overlay.cpp",
+          "src/view/line_style_panel.cpp",
+          "src/view/export_panel.cpp",
+          "src/view/template_panel.cpp",
+          "src/view/shortcut_panel.cpp",
+          "src/view/context_menu.cpp",
+          "src/view/history_panel.cpp",
+          "src/view/widget_panel.cpp",
+          "src/view/top_bar.cpp",
+          "src/view/bottom_bar.cpp",
+          "src/view/panel_layout.cpp",
+          "src/view/cad_toolbox.cpp",
+          "src/view/cad_top_bar.cpp",
+          "src/view/cad_bottom_bar.cpp",
+          "src/view/icon_system.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "sdk_minimal_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "meta_editor"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "examples/sdk_minimal.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "svg_editor_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "meta_editor"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GLFW_DLL": null,
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "examples/svg_editor_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32",
+              "comdlg32"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

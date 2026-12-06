@@ -3,7 +3,7 @@
 #define STUN_UI_CORE_H
 
 #include <cmeta/object.h>
-#include <salts/markdown.h>
+#include <markdown.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -72,16 +72,15 @@ stun_ui_status stun_ui_rect_view_validate(
  * no layout casts, no second parser and no Stun-owned parser allocations.
  * The numeric Stun enum spellings are retained for existing consumers.
  */
-typedef salts_md_block_kind stun_ui_block_kind;
-typedef salts_md_block stun_ui_block;
-typedef salts_md_document_view stun_ui_document_view;
-typedef salts_md_document_visit_fn salts_md_visit_fn;
-typedef salts_md_list_semantics stun_ui_list_semantics;
-typedef salts_md_table_alignment stun_ui_table_alignment;
-typedef salts_md_line_break_origin stun_ui_line_break_origin;
-typedef salts_md_line_break_semantics stun_ui_line_break_semantics;
-typedef salts_md_block_metadata stun_ui_block_metadata;
-typedef salts_md_rich_document_view stun_ui_rich_document_view;
+typedef md_block_kind stun_ui_block_kind;
+typedef md_block stun_ui_block;
+typedef md_document_view stun_ui_document_view;
+typedef md_list_semantics stun_ui_list_semantics;
+typedef md_table_alignment stun_ui_table_alignment;
+typedef md_line_break_origin stun_ui_line_break_origin;
+typedef md_line_break_semantics stun_ui_line_break_semantics;
+typedef md_block_metadata stun_ui_block_metadata;
+typedef md_rich_document_view stun_ui_rich_document_view;
 #define STUN_UI_PARENT_NONE SALTS_MD_PARENT_NONE
 #define STUN_UI_BLOCK_DOCUMENT SALTS_MD_BLOCK_DOCUMENT
 #define STUN_UI_BLOCK_PARAGRAPH SALTS_MD_BLOCK_PARAGRAPH
