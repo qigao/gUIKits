@@ -66,6 +66,7 @@ public:
   void set_change_callback(ChangeCallback cb) { on_change_ = std::move(cb); }
 
 private:
+  friend class Box;
   void sync_host_semantics() override;
   void render_tabs(RenderCommandList& commands, const Element& elem);
   void render_indicator(RenderCommandList& commands, const Element& elem);

@@ -72,6 +72,10 @@ struct BoxSubtreeBorrowSnapshot {
   // These callbacks can capture an element in any scope.
   std::size_t outside_native_click_callbacks = 0;
   std::size_t box_event_callbacks = 0;
+  // Page associations held by Tabs outside the inspected subtree.
+  std::size_t outside_tab_page_borrows = 0;
+  // Change callbacks on those Tabs can independently capture an element.
+  std::size_t outside_tab_change_callbacks = 0;
 
   explicit operator bool() const noexcept {
     return error == BoxSubtreeBorrowErrorCode::None;

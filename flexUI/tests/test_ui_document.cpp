@@ -1,5 +1,6 @@
 #include <flexUI.h>
 #include <flexUI/widgets/label_widget.h>
+#include <flexUI/widgets/tabs_widget.h>
 #include <flexUI/widget.h>
 #include <flexUI/keyed_repeater.h>
 
@@ -2607,5 +2608,61 @@ spec("FlexUI scoped borrower inspection reports opaque native callbacks") {
     check_equal(cleared.outside_native_click_callbacks, std::size_t{0});
     check_equal(cleared.box_event_callbacks, std::size_t{0});
     check_equal(invocations, 0);
+  }
+}
+
+spec("FlexUI scoped borrower inspection reports outside Tabs associations") {
+  it("keeps cross-subtree pages and opaque callbacks visible independently") {
+    flexUI::Box box(nullptr);
+    auto* root = box.create("main", "root");
+    auto* target = box.create("section", "sale");
+    auto* page = box.create("div", "sale::page");
+    auto* detached_page = box.create("div", "sale::detached-page");
+    auto* local_page = box.create("div", "sale::local-page");
+    auto* other_page = box.create("div", "sales::page");
+    auto* local = box.create_widget<flexUI::TabsWidget>("tabs", "sale::tabs");
+    auto* sibling = box.create_widget<flexUI::TabsWidget>("tabs", "sales::tabs");
+    auto* detached = box.create_widget<flexUI::TabsWidget>("tabs", "detached");
+    target->append(page);
+    target->append(detached_page);
+    target->append(local_page);
+    target->append(local);
+    root->append(target);
+    root->append(other_page);
+    root->append(sibling);
+    box.set_root(root);
+
+    auto& local_tabs = static_cast<flexUI::TabsWidget&>(*local->widget);
+    auto& sibling_tabs = static_cast<flexUI::TabsWidget&>(*sibling->widget);
+    auto& detached_tabs = static_cast<flexUI::TabsWidget&>(*detached->widget);
+    const auto handle = box.handle_for(*page);
+    local_tabs.add_tab("Local", "local", local_page);
+    sibling_tabs.add_tab("Target page", "target", page);
+    sibling_tabs.add_tab("Sibling page", "other", other_page);
+    detached_tabs.add_tab("Target page", "detached", detached_page);
+    int calls = 0;
+    const auto count_call = [&](int, const std::string&) { ++calls; };
+    sibling_tabs.set_change_callback(count_call);
+    local_tabs.set_change_callback(count_call);
+
+    const auto borrowed = box.inspect_subtree_borrowers(target);
+    check(borrowed);
+    check_equal(borrowed.outside_tab_page_borrows, std::size_t{2});
+    check_equal(borrowed.outside_tab_change_callbacks, std::size_t{1});
+
+    sibling_tabs.remove_tab("target");
+    detached_tabs.clear_tabs();
+    const auto pages_released = box.inspect_subtree_borrowers(target);
+    check(pages_released);
+    check_equal(pages_released.outside_tab_page_borrows, std::size_t{0});
+    check_equal(pages_released.outside_tab_change_callbacks, std::size_t{1});
+
+    sibling_tabs.set_change_callback({});
+    const auto callback_released = box.inspect_subtree_borrowers(target);
+    check(callback_released);
+    check_equal(callback_released.outside_tab_change_callbacks, std::size_t{0});
+    check_equal(calls, 0);
+    check_equal(box.resolve_handle(handle), page);
+    check_equal(sibling_tabs.get_tab_page("other"), other_page);
   }
 }
