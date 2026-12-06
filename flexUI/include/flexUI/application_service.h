@@ -26,6 +26,10 @@ public:
   bool requested() const noexcept {
     return requested_.load(std::memory_order_acquire);
   }
+  // The owner queue has consumed or discarded the exact request.
+  bool retired() const noexcept {
+    return retired_.load(std::memory_order_acquire);
+  }
 
 private:
   explicit ApplicationServiceCancellationLease(ApplicationRequestToken token) noexcept
@@ -33,8 +37,12 @@ private:
   void request_cancel() noexcept {
     requested_.store(true, std::memory_order_release);
   }
+  void retire() noexcept {
+    retired_.store(true, std::memory_order_release);
+  }
   ApplicationRequestToken token_;
   std::atomic<bool> requested_{false};
+  std::atomic<bool> retired_{false};
   friend class ApplicationServiceRequestQueue;
 };
 

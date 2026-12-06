@@ -398,6 +398,40 @@ suite("FlexUI PluginHost") {
   }
 
   group("ABI v2 cooperative cancellation") {
+    it("rejects a retained request after the owner queue consumes its completion") {
+      RecordingSink sink;
+      auto built = build_echo_host();
+      check_true(static_cast<bool>(built));
+      auto created = flexUI::ApplicationServiceRequestQueue::create(
+          1, {}, built.registry, {{"test.echo/1"}, {"test.echo/1"}});
+      check_true(static_cast<bool>(created));
+      flexUI::ApplicationCommandBatch batch;
+      check_true(static_cast<bool>(batch.append(
+          {700u, "test.echo/1", "echo", "retained request"})));
+      flexUI::ApplicationCommandEngine engine(*created.queue);
+      auto reserved = engine.reserve(batch);
+      check_true(static_cast<bool>(reserved));
+      reserved.prepared->publish();
+      auto received = created.queue->try_receive_request();
+      check_true(static_cast<bool>(received));
+      const auto& value = *received.request;
+      auto resolved = resolve(built, value);
+      check_true(static_cast<bool>(resolved));
+      auto mismatched = value;
+      ++mismatched.token.id;
+      const auto denied = resolved.endpoint->try_submit(mismatched, sink);
+      check(denied.error.code == flexUI::ApplicationServiceSubmitErrorCode::InvalidRequest);
+
+      check_true(static_cast<bool>(resolved.endpoint->try_submit(value, sink)));
+      check_true(sink.wait_for_count(1, std::chrono::seconds(1)));
+      auto completed = created.queue->resolve_completion(sink.first());
+      check(completed.status == flexUI::ApplicationServicePollStatus::Ready);
+      check_false(value.cancellation->requested());
+      check_true(value.cancellation->retired());
+      const auto reused = resolved.endpoint->try_submit(value, sink);
+      check(reused.error.code == flexUI::ApplicationServiceSubmitErrorCode::InvalidRequest);
+      check_equal(built.host->statistics().submitted, std::uint64_t{1});
+    }
     it("keeps the cancelled terminal record when the sink is temporarily full") {
       // A real owner queue creates/signals the exact lease; the existing
       // sink rejects its first publication deterministically. No extra

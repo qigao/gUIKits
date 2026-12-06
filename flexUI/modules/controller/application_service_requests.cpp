@@ -49,18 +49,6 @@ void release_string(std::string &value) noexcept {
   value.swap(empty);
 }
 
-void clear_slot(RequestSlot &slot) noexcept {
-  slot.cancellation.reset();
-  release_string(slot.origin_scope);
-  release_string(slot.capability);
-  release_string(slot.operation);
-  release_string(slot.payload);
-  slot.token = {};
-  slot.script_request_id = 0;
-  slot.suppress_completion = false;
-  slot.state = RequestSlotState::Free;
-}
-
 } // namespace
 
 struct ApplicationServiceRequestQueue::Impl {
@@ -116,6 +104,19 @@ struct ApplicationServiceRequestQueue::Impl {
     stats.peak_pending = std::max(stats.peak_pending, stats.current_pending);
   }
 
+  static void clear_slot(RequestSlot &slot) noexcept {
+    if (slot.cancellation) slot.cancellation->retire();
+    slot.cancellation.reset();
+    release_string(slot.origin_scope);
+    release_string(slot.capability);
+    release_string(slot.operation);
+    release_string(slot.payload);
+    slot.token = {};
+    slot.script_request_id = 0;
+    slot.suppress_completion = false;
+    slot.state = RequestSlotState::Free;
+  }
+
   std::size_t cancel_all() noexcept {
     const auto cancelled = stats.current_pending;
     for (auto &slot : slots) {
@@ -162,7 +163,9 @@ private:
 ApplicationServiceRequestQueue::ApplicationServiceRequestQueue(std::unique_ptr<Impl> impl)
     : impl_(std::move(impl)) {}
 
-ApplicationServiceRequestQueue::~ApplicationServiceRequestQueue() = default;
+ApplicationServiceRequestQueue::~ApplicationServiceRequestQueue() {
+  impl_->cancel_all();
+}
 
 ApplicationServiceRequestQueueCreateResult
 ApplicationServiceRequestQueue::create(std::uint64_t initial_generation,
@@ -405,7 +408,7 @@ void ApplicationServiceRequestQueue::discard_reservation(
     }
     auto &slot = impl_->slots[index];
     if (slot.state == RequestSlotState::Reserved && slot.token.id == token_id) {
-      clear_slot(slot);
+      Impl::clear_slot(slot);
       --impl_->stats.current_pending;
       ++impl_->stats.discarded;
     }
@@ -496,7 +499,7 @@ ApplicationServiceRequestQueue::resolve_completion(ApplicationCompletion complet
   // is distinct from Empty: callers must keep draining already-woken mailboxes
   // so later, unrelated completions are not stranded.
   if (found->suppress_completion) {
-    clear_slot(*found);
+    Impl::clear_slot(*found);
     --impl_->stats.current_pending;
     ++impl_->stats.completed;
     ++impl_->stats.suppressed_completions;
@@ -509,7 +512,7 @@ ApplicationServiceRequestQueue::resolve_completion(ApplicationCompletion complet
   resolved.payload = std::move(completion.payload);
   resolved.error_code = std::move(completion.error_code);
   resolved.error_message = std::move(completion.error_message);
-  clear_slot(*found);
+  Impl::clear_slot(*found);
   --impl_->stats.current_pending;
   ++impl_->stats.completed;
   return {ApplicationServicePollStatus::Ready,
@@ -655,7 +658,7 @@ ApplicationServiceScopeQuiesceResult ApplicationServiceRequestQueue::quiesce_sco
     const auto slot_index = impl_->published_indices[read_index];
     auto &slot = impl_->slots[slot_index];
     if (std::string_view(slot.origin_scope) == scope) {
-      clear_slot(slot);
+      Impl::clear_slot(slot);
       --impl_->stats.current_pending;
       ++impl_->stats.cancelled;
       ++result.cancelled_published;
