@@ -203,7 +203,9 @@ bool RadioWidget::handle_event(const Event& event, Element& elem) {
             break;
 
         case EventType::KeyDown:
-            if (event.key == KeyCode::Enter || event.key == KeyCode::Num0) {
+            if (event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter ||
+                event.key == KeyCode::Space) {
+                if (event.repeat) return true;
                 if (!checked_) {
                     set_checked(true);
                     elem.mark_paint_dirty();

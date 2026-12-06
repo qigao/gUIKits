@@ -1,7 +1,7 @@
 #include "flexchart/bar/bar_parser.h"
 #include "chart_component_internal.h"
 #include "flexchart/mark_renderer_registry.h"
-#include <tlog.h>
+#include <core/tlog.h>
 #include <algorithm>
 #include <cstdio>
 

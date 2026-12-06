@@ -13,7 +13,7 @@
 #include <sstream>
 #include <algorithm>
 #include <stdexcept>
-#include <tlog.h>
+#include <core/tlog.h>
 
 namespace flex {
 namespace chart {

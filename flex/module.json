@@ -1,0 +1,19 @@
+{
+  "modules": [
+    "backends/d2d",
+    "backends/opengl",
+    "backends/tui",
+    "backends/vulkan",
+    "binary",
+    "examples",
+    "modules/animation",
+    "modules/dsl",
+    "modules/engine",
+    "modules/expression",
+    "modules/render",
+    "modules/runtime",
+    "render/engines/gcanvas",
+    "tests",
+    "tools"
+  ]
+}

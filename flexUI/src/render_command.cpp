@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
 
 namespace flexUI {
 
@@ -463,6 +464,70 @@ void RenderCommandList::set_global_alpha(float alpha) {
   add(SetGlobalAlphaCommand{alpha});
 }
 
+void RenderCommandList::begin_layer(float opacity) {
+  if (!capabilities_.isolated_layers || capabilities_.retained_mode)
+    throw std::logic_error("isolated layer is not admitted by this renderer");
+  if (!std::isfinite(opacity) || opacity < 0.0f || opacity > 1.0f)
+    throw std::invalid_argument("isolated layer opacity must be finite and normalized");
+  add(BeginLayerCommand{opacity});
+}
+
+void RenderCommandList::end_layer() {
+  if (!capabilities_.isolated_layers || capabilities_.retained_mode)
+    throw std::logic_error("isolated layer is not admitted by this renderer");
+  add(EndLayerCommand{});
+}
+
+bool RenderCommandList::has_layers() const {
+  return std::any_of(commands_.begin(), commands_.end(), [](const auto& command) {
+    return std::holds_alternative<BeginLayerCommand>(command) ||
+           std::holds_alternative<EndLayerCommand>(command);
+  });
+}
+
+void RenderCommandList::validate_layers(Renderer& renderer) const {
+  if (!has_layers()) return;
+  const auto caps = renderer.capabilities();
+  if (!caps.isolated_layers || caps.retained_mode)
+    throw std::logic_error("isolated layer is not admitted by the replay renderer");
+  if (!std::holds_alternative<BeginFrameCommand>(commands_.front()) ||
+      !std::holds_alternative<EndFrameCommand>(commands_.back()))
+    throw std::logic_error("isolated layers require a complete immediate frame");
+
+  std::size_t saves = 0, count = 0, peak_depth = 0;
+  std::vector<std::size_t> floors;
+  for (std::size_t i = 1; i + 1 < commands_.size(); ++i) {
+    const auto& command = commands_[i];
+    if (std::holds_alternative<BeginFrameCommand>(command) ||
+        std::holds_alternative<EndFrameCommand>(command))
+      throw std::logic_error("multiple frame boundaries in isolated layer plan");
+    if (const auto* layer = std::get_if<BeginLayerCommand>(&command)) {
+      if (!std::isfinite(layer->opacity) || layer->opacity < 0.0f || layer->opacity > 1.0f)
+        throw std::invalid_argument("invalid isolated layer opacity snapshot");
+      floors.push_back(saves);
+      ++count;
+      peak_depth = (std::max)(peak_depth, floors.size());
+    } else if (std::holds_alternative<EndLayerCommand>(command)) {
+      if (floors.empty() || saves != floors.back())
+        throw std::logic_error("unbalanced isolated layer or child save scope");
+      floors.pop_back();
+    } else if (std::holds_alternative<SaveCommand>(command)) {
+      ++saves;
+    } else if (std::holds_alternative<RestoreCommand>(command)) {
+      if (saves == 0 || (!floors.empty() && saves == floors.back()))
+        throw std::logic_error("restore crosses isolated layer boundary");
+      --saves;
+    } else if (std::holds_alternative<ClearCommand>(command) && !floors.empty()) {
+      throw std::logic_error("root clear inside isolated layer");
+    }
+  }
+  if (!floors.empty() || saves != 0)
+    throw std::logic_error("unbalanced isolated layer frame");
+  const auto& viewport = std::get<BeginFrameCommand>(commands_.front()).viewport;
+  renderer.validate_layer_plan(viewport.width, viewport.height, viewport.pixel_ratio,
+                               peak_depth, count);
+}
+
 void RenderCommandList::set_shadow(const flex::Shadow& shadow) {
   add(SetShadowCommand{shadow});
 }
@@ -571,6 +636,68 @@ void RenderCommandList::draw_image(std::string src, float x, float y,
   add(DrawImageCommand{std::move(src), x, y, width, height});
 }
 
+void RenderCommandList::draw_image_tinted(std::string src, float x, float y,
+                                           float width, float height,
+                                           const Color& multiplier) {
+  if (!capabilities_.raster_images || !capabilities_.image_tint ||
+      capabilities_.retained_mode) {
+    throw std::logic_error("raster image tint is not admitted by this renderer");
+  }
+  if (!flex::valid_image_tint(multiplier)) {
+    throw std::invalid_argument("image tint multiplier must be finite normalized RGBA");
+  }
+  if (src.empty() || width <= 0.0f || height <= 0.0f) return;
+  add(DrawImageCommand{std::move(src), x, y, width, height, multiplier});
+}
+
+void RenderCommandList::validate_image_tints(
+    const flex::RendererCapabilities& capabilities) const {
+  if (std::none_of(commands_.begin(), commands_.end(), [](const auto& command) {
+        const auto* image = std::get_if<DrawImageCommand>(&command);
+        return image && image->tint.has_value();
+      })) return;
+  if (!capabilities.raster_images || !capabilities.image_tint ||
+      capabilities.retained_mode) {
+    throw std::logic_error("raster image tint is not admitted by this renderer");
+  }
+  struct EffectState { bool shadow = false; bool blur = false; };
+  EffectState state;
+  std::vector<EffectState> stack;
+  for (const auto& command : commands_) {
+    std::visit(Overloaded{
+      [&](const BeginFrameCommand&) { state = {}; stack.clear(); },
+      [&](const BeginLayerCommand&) { stack.push_back(state); },
+      [&](const EndLayerCommand&) {
+        if (stack.empty()) throw std::logic_error("unbalanced effect layer end");
+        state = stack.back();
+        stack.pop_back();
+      },
+      [&](const SaveCommand&) { stack.push_back(state); },
+      [&](const RestoreCommand&) {
+        if (stack.empty()) throw std::logic_error("unbalanced effect command restore");
+        state = stack.back();
+        stack.pop_back();
+      },
+      [&](const SetShadowCommand& cmd) {
+        state.shadow = !cmd.shadow.is_none() && cmd.shadow.color.a > 0.0f;
+      },
+      [&](const ClearShadowCommand&) { state.shadow = false; },
+      [&](const SetBlurCommand& cmd) { state.blur = !cmd.blur.is_none(); },
+      [&](const ClearBlurCommand&) { state.blur = false; },
+      [&](const DrawImageCommand& cmd) {
+        if (!cmd.tint) return;
+        if (!flex::valid_image_tint(*cmd.tint)) {
+          throw std::invalid_argument("invalid raster image tint snapshot");
+        }
+        if (state.shadow || state.blur) {
+          throw std::logic_error("image tint with sampled shadow or blur requires an effect graph");
+        }
+      },
+      [&](const auto&) {}
+    }, command);
+  }
+}
+
 void RenderCommandList::draw_svg(std::string src, float x, float y, float width,
                                  float height) {
   if (src.empty() || width <= 0.0f || height <= 0.0f) {
@@ -588,6 +715,8 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
+  validate_layers(renderer);
+  validate_image_tints(renderer.capabilities());
   for (const auto& command : commands_) {
     std::visit(
         Overloaded{
@@ -596,6 +725,8 @@ void RenderCommandList::replay(Renderer& renderer) const {
                                    cmd.viewport.pixel_ratio);
             },
             [&](const EndFrameCommand&) { renderer.end_frame(); },
+            [&](const BeginLayerCommand& cmd) { renderer.begin_layer(cmd.opacity); },
+            [&](const EndLayerCommand&) { renderer.end_layer(); },
             [&](const ClearCommand& cmd) { renderer.clear(cmd.color); },
             [&](const SaveCommand&) { renderer.save(); },
             [&](const RestoreCommand&) { renderer.restore(); },
@@ -646,7 +777,12 @@ void RenderCommandList::replay(Renderer& renderer) const {
                                  cmd.bold, cmd.color);
             },
             [&](const DrawImageCommand& cmd) {
-              renderer.draw_image(cmd.src, cmd.x, cmd.y, cmd.width, cmd.height);
+              if (cmd.tint) {
+                renderer.draw_image_tinted(cmd.src, cmd.x, cmd.y, cmd.width,
+                                           cmd.height, *cmd.tint);
+              } else {
+                renderer.draw_image(cmd.src, cmd.x, cmd.y, cmd.width, cmd.height);
+              }
             },
             [&](const DrawSvgCommand& cmd) {
               renderer.draw_svg(cmd.src, cmd.x, cmd.y, cmd.width, cmd.height);
@@ -672,6 +808,11 @@ void RenderCommandCache::clear(Renderer& renderer) {
 
 void RenderCommandList::replay_retained(Renderer& renderer,
                                         RenderCommandCache& cache) const {
+  if (has_layers())
+    throw std::logic_error("retained replay does not support isolated layers");
+  auto caps = renderer.capabilities();
+  caps.retained_mode = true;
+  validate_image_tints(caps);
   renderer.set_retained_mode(true);
   if (!renderer.supports_retained_mode()) {
     renderer.set_retained_mode(false);
@@ -767,6 +908,12 @@ void RenderCommandList::replay_retained(Renderer& renderer,
               state.stack.clear();
             },
             [&](const EndFrameCommand&) { renderer.end_frame(); },
+            [&](const BeginLayerCommand&) {
+              throw std::logic_error("isolated layer in retained replay");
+            },
+            [&](const EndLayerCommand&) {
+              throw std::logic_error("isolated layer in retained replay");
+            },
             [&](const ClearCommand& cmd) { renderer.clear(cmd.color); },
             [&](const SaveCommand&) {
               renderer.save();
@@ -1033,6 +1180,8 @@ uint64_t RenderCommandList::signature() const {
               hash_float(hash, cmd.viewport.pixel_ratio);
             },
             [&](const EndFrameCommand&) {},
+            [&](const BeginLayerCommand& layer) { hash_float(hash, layer.opacity); },
+            [&](const EndLayerCommand&) {},
             [&](const ClearCommand& cmd) { hash_color(hash, cmd.color); },
             [&](const SaveCommand&) {},
             [&](const RestoreCommand&) {},
@@ -1121,6 +1270,8 @@ uint64_t RenderCommandList::signature() const {
               hash_float(hash, cmd.y);
               hash_float(hash, cmd.width);
               hash_float(hash, cmd.height);
+              hash_bool(hash, cmd.tint.has_value());
+              if (cmd.tint) hash_color(hash, *cmd.tint);
             },
             [&](const DrawSvgCommand& cmd) {
               hash_string(hash, cmd.src);
