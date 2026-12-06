@@ -496,17 +496,28 @@ spec("FlexUI scoped live Box topology preflight") {
     check_false(baseline.captured_descendant);
     check_false(baseline.native_event_dispatching);
     check_false(baseline.layout_or_widget_traversal_active);
+    const auto scoped = app.inspect_scoped_component_borrowers("eventless");
+    check(static_cast<bool>(scoped));
+    check_equal(scoped.borrowers.mounted_elements, baseline.mounted_elements);
+    check_equal(scoped.borrowers.widget_hosts, baseline.widget_hosts);
+    const auto missing = app.inspect_scoped_component_borrowers("missing");
+    check(missing.error.code == flexUI::DesktopApplicationErrorCode::InvalidConfiguration);
     const auto invalid_root =
         app.box().inspect_subtree_borrowers(app.box().root());
     check(invalid_root.error == flexUI::BoxSubtreeBorrowErrorCode::InvalidRoot);
     flexUI::BoxSubtreeBorrowErrorCode foreign_error =
         flexUI::BoxSubtreeBorrowErrorCode::None;
+    flexUI::DesktopApplicationErrorCode foreign_scope_error =
+        flexUI::DesktopApplicationErrorCode::None;
     std::thread foreign([&] {
       foreign_error =
           app.box().inspect_subtree_borrowers(root_element).error;
+      foreign_scope_error =
+          app.inspect_scoped_component_borrowers("eventless").error.code;
     });
     foreign.join();
     check(foreign_error == flexUI::BoxSubtreeBorrowErrorCode::WrongThread);
+    check(foreign_scope_error == flexUI::DesktopApplicationErrorCode::WrongThread);
 
     app.box().set_focus(action);
     auto focused = app.box().inspect_subtree_borrowers(root_element);
@@ -534,6 +545,22 @@ spec("FlexUI scoped live Box topology preflight") {
     check(static_cast<bool>(cleared));
     check_false(cleared.focused_descendant);
     check_false(cleared.captured_descendant);
+
+    auto *parent = action->parent_elem();
+    auto *owned_leaf = dynamic_cast<flexUI::Element *>(parent->children().back());
+    check_not_null(owned_leaf);
+    if (!owned_leaf) return;
+    flexUI::Element unowned;
+    unowned.set_tag("span");
+    check(parent->remove(owned_leaf));
+    check_equal(parent->append(&unowned), &unowned);
+    const auto unowned_borrowers = app.box().inspect_subtree_borrowers(root_element);
+    const auto unowned_scope = app.inspect_scoped_component_borrowers("eventless");
+    check(parent->remove(&unowned));
+    check_equal(parent->append(owned_leaf), owned_leaf);
+    check(unowned_borrowers.error == flexUI::BoxSubtreeBorrowErrorCode::InconsistentTree);
+    check(unowned_scope.error.code == flexUI::DesktopApplicationErrorCode::InvalidState);
+    check(static_cast<bool>(app.inspect_scoped_component_borrowers("eventless")));
 
     check(app.reload({root, "", "", "refreshed-eventless"}));
     const auto refreshed = app.inspect_scoped_component_topology("eventless");
