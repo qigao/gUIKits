@@ -62,8 +62,8 @@ animation, numerical MIR, layout, and physics capabilities.
 ## Build with Slate
 
 The native build uses Slate, Ninja, and one vcpkg installation per compiler
-ABI. Slate restores gCanvas and GraphLayout from the same 0.0.2 source
-release and builds them with the selected toolchain. [gCanvas 0.0.2](https://github.com/qigao/gCanvas/releases/tag/v0.0.2)
+ABI. Slate restores gCanvas and GraphLayout from the same 0.0.3 source
+release and builds them with the selected toolchain. [gCanvas 0.0.3](https://github.com/qigao/gCanvas/releases/tag/v0.0.3)
 
 ### Windows x64
 
@@ -119,7 +119,7 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 
 The existing SDK restore command verifies the published archive digests and
 keeps each SDK in a separate prefix. The root `vcpkg.json` pins FreeType,
-libpng, zlib, and GLFW to the versions selected by gCanvas 0.0.2.
+libpng, zlib, and GLFW to the versions selected by gCanvas 0.0.3.
 
 | SDK | Version | Environment root |
 | --- | --- | --- |

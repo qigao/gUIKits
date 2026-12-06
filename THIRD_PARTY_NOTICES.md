@@ -31,4 +31,4 @@ is enabled. They are not linked into gCanvas's canvas backends or Android runtim
 | SPIRV-Tools | [vcpkg 1.4.309.0](https://github.com/microsoft/vcpkg/blob/b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01/ports/spirv-tools/vcpkg.json) | Apache-2.0 | Native SPIR-V validation. |
 | PicoSHA2 | [vcpkg 1.0.1](https://github.com/microsoft/vcpkg/blob/b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01/ports/picosha2/vcpkg.json) | MIT | Compiler-only SHA256 content and toolchain identities. |
 
-The build restores gCanvas and GraphLayout 0.0.2 from their standalone source release. [Distribution notices](https://github.com/qigao/gCanvas/blob/v0.0.2/THIRD_PARTY_NOTICES.md)
+The build restores gCanvas and GraphLayout 0.0.3 from their standalone source release. [Distribution notices](https://github.com/qigao/gCanvas/blob/v0.0.3/THIRD_PARTY_NOTICES.md)
