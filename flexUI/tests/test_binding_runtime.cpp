@@ -355,6 +355,59 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
     check_equal(runtime.inputs().string("name"), "External");
   }
 
+  it("skips copied value callbacks after an earlier observer unbinds them") {
+    flexUI::Box box(nullptr);
+    auto* root = box.create("div", "root");
+    auto* field = box.create_widget<flexUI::InputWidget>("input", "field");
+    auto* sibling =
+        box.create_widget<flexUI::TextAreaWidget>("textarea", "sibling");
+    root->append(field);
+    root->append(sibling);
+    box.set_root(root);
+    auto* input = static_cast<flexUI::InputWidget*>(field->widget);
+    auto* textarea = static_cast<flexUI::TextAreaWidget*>(sibling->widget);
+    auto& runtime = box.bindings();
+    runtime.inputs().set_string("field", "original");
+    runtime.inputs().set_string("sibling", "separate");
+
+    flexUI::UiBindingId field_id = 0;
+    bool unbound_during_edit = false;
+    const auto witness = input->add_edit_observer([&](const std::string&) {
+      unbound_during_edit = runtime.targets().unbind(field_id);
+    });
+    const auto bound = runtime.targets().bind_value(*field, "field");
+    const auto sibling_binding = runtime.targets().bind_value(*sibling, "sibling");
+    check(bound && sibling_binding);
+    field_id = bound.id;
+
+    check(input->handle_event(flexUI::Event::text_input("!"), *field));
+    check(unbound_during_edit);
+    check_equal(runtime.inputs().string("field"), "original");
+    check(input->remove_edit_observer(witness));
+
+    check(textarea->handle_event(flexUI::Event::text_input("?"), *sibling));
+    check_equal(runtime.inputs().string("sibling"), textarea->text());
+    check(runtime.targets().unbind(sibling_binding.id));
+  }
+
+  it("removes the observer from a rejected duplicate value binding") {
+    flexUI::Box box(nullptr);
+    auto* field = box.create_widget<flexUI::InputWidget>("input", "field");
+    box.set_root(field);
+    auto* input = static_cast<flexUI::InputWidget*>(field->widget);
+    auto& runtime = box.bindings();
+    runtime.inputs().set_string("active", "first");
+    runtime.inputs().set_string("rejected", "original");
+    check(runtime.targets().bind_value(*field, "active"));
+    check_throws_as(runtime.targets().bind_value(*field, "rejected"),
+                    std::invalid_argument);
+
+    check(input->handle_event(flexUI::Event::text_input("!"), *field));
+    check_equal(runtime.inputs().string("active"), input->text());
+    check_equal(runtime.inputs().string("rejected"), "original");
+    check_equal(runtime.stats().binding_count, std::size_t{1});
+  }
+
   it("rejects invalid input lifetimes values and binding definitions") {
     flexUI::Box box(nullptr);
     auto* root = box.create("div", "root");
