@@ -240,7 +240,9 @@ bool ButtonWidget::emit_part_render_commands(
                                     : resolved_text_color(host);
             commands.save();
             commands.set_transform(transform);
-            commands.stroke_path(path, Paint::solid(color), 2.0f);
+            if (commands.capabilities().path_drawing) {
+              commands.stroke_path(path, Paint::solid(color), 2.0f);
+            }
             commands.restore();
         }
         return true;
@@ -571,6 +573,7 @@ bool ButtonWidget::render_cache_matches(const Element& elem,
     const float render_scale = caps.scaling ? current_scale_ : 1.0f;
     return cached_text_ == display_text &&
            cached_scaling_capability_ == caps.scaling &&
+           cached_path_drawing_ == caps.path_drawing &&
            cached_hover_state_ == elem.has_state("hover") &&
            cached_active_state_ == elem.has_state("active") &&
            cached_focus_state_ == elem.has_state("focus") &&
@@ -611,6 +614,7 @@ void ButtonWidget::update_render_cache_key(const Element& elem,
     const std::string& elem_text = elem.text();
     cached_text_ = !elem_text.empty() ? elem_text : text_;
     cached_scaling_capability_ = caps.scaling;
+    cached_path_drawing_ = caps.path_drawing;
     cached_hover_state_ = elem.has_state("hover");
     cached_active_state_ = elem.has_state("active");
     cached_focus_state_ = elem.has_state("focus");
@@ -742,7 +746,9 @@ void ButtonWidget::emit_render_commands(const Element& elem, RenderCommandList& 
 
         commands.save();
         commands.set_transform(local_transform);
-        commands.stroke_path(path, Paint::solid(spinner_color), 2.0f);
+        if (commands.capabilities().path_drawing) {
+          commands.stroke_path(path, Paint::solid(spinner_color), 2.0f);
+        }
         commands.restore();
     }
 

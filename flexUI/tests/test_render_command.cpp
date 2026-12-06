@@ -9,6 +9,7 @@
 #include <flexUI/ui_xml.h>
 #include <flexUI/widget_registry.h>
 #include <flexUI/widgets/image_widget.h>
+#include <flexUI/widgets/table_widget.h>
 #include <stdexcept>
 #include <limits>
 
@@ -351,6 +352,11 @@ public:
     caps.shadow = effects_capable;
     caps.blur = effects_capable;
     caps.image_tint = tint_capable;
+    caps.path_drawing = extended_draws_capable;
+    caps.raster_images = extended_draws_capable;
+    caps.svg_images = extended_draws_capable;
+    caps.rotation = extended_draws_capable;
+    caps.scaling = extended_draws_capable;
     caps.isolated_layers = layer_capable;
     caps.gaussian_layers = gaussian_capable;
     caps.variable_gaussian_layers = variable_gaussian_capable;
@@ -416,6 +422,7 @@ public:
   }
 
   bool retained_capable = false;
+  bool extended_draws_capable = true;
   bool effects_capable = true;
   bool tint_capable = false;
   bool layer_capable = false;
@@ -590,6 +597,10 @@ spec("RenderCommandList replays backend-neutral commands") {
     --too_small.max_payload_bytes;
     check_throws_as(frame.validate_snapshot(RenderValidationScope::CompleteFrame, too_small),
                     std::length_error);
+    check_throws_as(frame.replay(renderer, too_small), std::length_error);
+    check_throws_as(frame.replay_retained(renderer, cache, too_small), std::length_error);
+    check_equal(backend.begin_frame_calls, 0);
+    check_false(backend.supports_retained_mode());
     too_small = limits;
     --too_small.max_string_bytes;
     check_throws_as(frame.validate_snapshot(RenderValidationScope::CompleteFrame, too_small),
@@ -658,6 +669,84 @@ spec("RenderCommandList replays backend-neutral commands") {
     backend.rects.clear();
     changed.replay(renderer);
     check_equal(backend.rects.size(), std::size_t{2});
+  }
+
+  it("rebuilds cached table decorations when path support changes") {
+    RecordingRenderer backend;
+    Renderer renderer(&backend);
+    Box box(nullptr);
+    auto* host = box.create_widget<flexUI::TableWidget>("table", "table");
+    box.set_root(host);
+    host->set_layout_bounds(0, 0, 150, 100);
+    auto* table = static_cast<flexUI::TableWidget*>(host->widget);
+    table->add_column("Column");
+    table->add_row({"Value"});
+
+    const auto render = [&] {
+      RenderCommandList commands(renderer.capabilities());
+      commands.begin_frame({150, 100, 1});
+      table->emit_render_commands(*host, commands);
+      commands.end_frame();
+      backend.stroke_paths.clear();
+      backend.texts.clear();
+      commands.replay(renderer);
+    };
+
+    render();
+    check(!backend.stroke_paths.empty());
+    backend.extended_draws_capable = false;
+    render();
+    check(backend.stroke_paths.empty());
+    check(!backend.texts.empty());
+    backend.extended_draws_capable = true;
+    render();
+    check(!backend.stroke_paths.empty());
+  }
+
+  it("rejects unsupported explicit draws against the live renderer before clearing") {
+    RecordingRenderer backend;
+    backend.retained_capable = true;
+    Renderer renderer(&backend);
+    RenderCommandCache cache;
+
+    // A frame recorded for one backend can be replayed on another.
+    const auto recording_caps = renderer.capabilities();
+    backend.extended_draws_capable = false;
+    const auto solid = Paint::solid({1, 1, 1, 1});
+    const std::vector<RenderCommand> unsupported{
+        FillPathCommand{"M0,0 L0,1 L1,1 Z", solid},
+        StrokePathCommand{"M0,0 L0,1", solid, 1},
+        DrawImageCommand{"image.png", 0, 0, 1, 1},
+        DrawSvgCommand{"image.svg", 0, 0, 1, 1},
+        DrawSvgDataCommand{"<svg/>", 0, 0, 1, 1},
+        RotateCommand{10},
+        ScaleCommand{2, 1},
+        SetTransformCommand{flex::make_scale(2, 1)},
+    };
+    for (const auto& command : unsupported) {
+      RenderCommandList frame(recording_caps);
+      frame.begin_frame({32, 32, 1});
+      frame.clear({0, 0, 0, 1});
+      frame.append({command});
+      frame.end_frame();
+      check_throws_as(frame.replay(renderer), std::logic_error);
+      check_throws_as(frame.replay_retained(renderer, cache), std::logic_error);
+    }
+    check_equal(backend.begin_frame_calls, 0);
+    check_equal(backend.clear_calls, 0);
+    check_false(backend.supports_retained_mode());
+    check(cache.empty());
+
+    RenderCommandList compatible(recording_caps);
+    compatible.begin_frame({32, 32, 1});
+    compatible.set_transform(flex::make_translation(2, 3));
+    compatible.append({DrawImageCommand{"image.png", 0, 0, 0, 1},
+                       StrokePathCommand{"M0,0 L1,1", solid, 0}});
+    compatible.end_frame();
+    compatible.replay(renderer);
+    check_equal(backend.begin_frame_calls, 1);
+    check(backend.images.empty());
+    check(backend.stroke_paths.empty());
   }
 
   it("rejects invalid recorded geometry and paint before backend mutation") {

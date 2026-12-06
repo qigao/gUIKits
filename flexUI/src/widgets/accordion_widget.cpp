@@ -233,7 +233,9 @@ void AccordionWidget::render_section(RenderCommandList& commands, const Element&
   // Border line
   char path[128];
   stbsp_snprintf(path, sizeof(path), "M 0 %.4g L %.4g %.4g", y + header_height, elem.width(), y + header_height);
-  commands.stroke_path(path, Paint::solid(border_color), 1);
+  if (commands.capabilities().path_drawing) {
+    commands.stroke_path(path, Paint::solid(border_color), 1);
+  }
 
   render_arrow(commands, 16, y + header_height / 2, section.expanded);
 
@@ -266,7 +268,9 @@ void AccordionWidget::render_arrow(RenderCommandList& commands, float x, float y
              x - 2, y - 4, x + 3, y, x - 2, y + 4);
   }
 
-  commands.stroke_path(path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}), 2);
+  if (commands.capabilities().path_drawing) {
+    commands.stroke_path(path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}), 2);
+  }
 }
 
 bool AccordionWidget::handle_event(const Event& event, Element& elem) {

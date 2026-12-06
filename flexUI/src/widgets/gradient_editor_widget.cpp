@@ -233,7 +233,9 @@ void GradientEditorWidget::render_stops(RenderCommandList& commands, const Eleme
         std::string triangle = "M " + std::to_string(x) + " " + std::to_string(stop_y - 2) +
                               " L " + std::to_string(x - 5) + " " + std::to_string(stop_y + 6) +
                               " L " + std::to_string(x + 5) + " " + std::to_string(stop_y + 6) + " Z";
-        commands.fill_path(triangle, Paint::solid(Color{0.3f, 0.3f, 0.3f, 1.0f}));
+        if (commands.capabilities().path_drawing) {
+          commands.fill_path(triangle, Paint::solid(Color{0.3f, 0.3f, 0.3f, 1.0f}));
+        }
 
         // Stop color circle
         Color stop_color{stops[i].color.r, stops[i].color.g, stops[i].color.b, stops[i].color.a};

@@ -52,7 +52,9 @@ void DividerWidget::emit_render_commands(const Element& elem, RenderCommandList&
       // Simple horizontal line
       char path[128];
       stbsp_snprintf(path, sizeof(path), "M 0 %.4g L %.4g %.4g", y, elem.width(), y);
-      commands.stroke_path(path, stroke, thickness);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path, stroke, thickness);
+      }
     } else {
       // Line with gap for label
       float gap = 8.0f;
@@ -67,13 +69,17 @@ void DividerWidget::emit_render_commands(const Element& elem, RenderCommandList&
       char path1[128];
       stbsp_snprintf(path1, sizeof(path1), "M 0 %.4g L %.4g %.4g",
                y, center - label_width / 2 - gap, y);
-      commands.stroke_path(path1, stroke, thickness);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path1, stroke, thickness);
+      }
 
       // Right segment
       char path2[128];
       stbsp_snprintf(path2, sizeof(path2), "M %.4g %.4g L %.4g %.4g",
                center + label_width / 2 + gap, y, elem.width(), y);
-      commands.stroke_path(path2, stroke, thickness);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path2, stroke, thickness);
+      }
       // Render label
       if (style) {
         const auto text_block = layout_text_block(
@@ -87,7 +93,9 @@ void DividerWidget::emit_render_commands(const Element& elem, RenderCommandList&
     float x = elem.width() / 2;
     char path[128];
     stbsp_snprintf(path, sizeof(path), "M %.4g 0 L %.4g %.4g", x, x, elem.height());
-    commands.stroke_path(path, stroke, thickness);
+    if (commands.capabilities().path_drawing) {
+      commands.stroke_path(path, stroke, thickness);
+    }
   }
 
   // Dash pattern support belongs in the backend-neutral stroke command.

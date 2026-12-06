@@ -93,8 +93,9 @@ void TableWidget::set_selected_row(int row) {
   }
 }
 
-bool TableWidget::render_cache_matches(const Element& elem) const {
-  if (!render_cache_valid_ || cached_revision_ != render_revision_ ||
+bool TableWidget::render_cache_matches(const Element& elem, bool path_drawing) const {
+  if (!render_cache_valid_ || cached_path_drawing_ != path_drawing ||
+      cached_revision_ != render_revision_ ||
       cached_width_ != elem.width() || cached_height_ != elem.height() ||
       cached_scroll_x_ != scroll_x_ || cached_scroll_y_ != scroll_y_ ||
       cached_selected_row_ != selected_row_ || cached_hover_row_ != hover_row_) {
@@ -151,10 +152,11 @@ bool TableWidget::render_cache_matches(const Element& elem) const {
          cached_text_overflow_ == style->get_variable(Symbol("--text-overflow"), "");
 }
 
-void TableWidget::update_render_cache_key(const Element& elem) {
+void TableWidget::update_render_cache_key(const Element& elem, bool path_drawing) {
   render_cache_valid_ = true;
   dirty_ = false;
   cached_revision_ = render_revision_;
+  cached_path_drawing_ = path_drawing;
   cached_width_ = elem.width();
   cached_height_ = elem.height();
   cached_scroll_x_ = scroll_x_;
@@ -196,7 +198,8 @@ void TableWidget::update_render_cache_key(const Element& elem) {
 }
 
 void TableWidget::emit_render_commands(const Element& elem, RenderCommandList& commands) {
-  if (render_cache_matches(elem)) {
+  const bool path_drawing = commands.capabilities().path_drawing;
+  if (render_cache_matches(elem, path_drawing)) {
     commands.append(render_cache_);
     return;
   }
@@ -222,7 +225,7 @@ void TableWidget::emit_render_commands(const Element& elem, RenderCommandList& c
   render_rows(rebuilt, elem);
 
   render_cache_ = rebuilt.commands();
-  update_render_cache_key(elem);
+  update_render_cache_key(elem, path_drawing);
   commands.append(render_cache_);
 }
 
@@ -266,7 +269,9 @@ void TableWidget::render_header(RenderCommandList& commands, const Element& elem
       // Column divider (interactive zone hint)
       char path[64];
       stbsp_snprintf(path, sizeof(path), "M %.4g 12 L %.4g %.4g", x + col.width, x + col.width, header_height_ - 12);
-      commands.stroke_path(path, Paint::solid(divider_color), 1);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path, Paint::solid(divider_color), 1);
+      }
     }
     x += col.width;
   }
@@ -274,7 +279,9 @@ void TableWidget::render_header(RenderCommandList& commands, const Element& elem
   // Header bottom border
   char bottom_path[64];
   stbsp_snprintf(bottom_path, sizeof(bottom_path), "M 0 %.4g L %.4g %.4g", header_height_, elem.width(), header_height_);
-  commands.stroke_path(bottom_path, Paint::solid(divider_color), 1);
+  if (commands.capabilities().path_drawing) {
+    commands.stroke_path(bottom_path, Paint::solid(divider_color), 1);
+  }
   commands.restore();
 }
 
@@ -335,7 +342,9 @@ void TableWidget::render_rows(RenderCommandList& commands, const Element& elem) 
     if (i < static_cast<int>(rows_.size()) - 1) {
         char path[64];
         stbsp_snprintf(path, sizeof(path), "M 0 %.4g L %.4g %.4g", y + row_height_, elem.width(), y + row_height_);
-        commands.stroke_path(path, Paint::solid(divider_color), 1);
+        if (commands.capabilities().path_drawing) {
+          commands.stroke_path(path, Paint::solid(divider_color), 1);
+        }
     }
   }
 

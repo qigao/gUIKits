@@ -9,6 +9,7 @@
 #include <backends/tui/transcript_height_index.h>
 #include <flexUI/box.h>
 #include <flexUI/element.h>
+#include <flexUI/widgets/divider_widget.h>
 #include <flexUI/widgets/markdown_widget.h>
 #include <flexUI/stream_scroll_follow.h>
 #include <tui.h>
@@ -233,6 +234,28 @@ void multi_stream_view(const void* context, tui_buffer_t*) {
 }
 
 } // namespace
+
+spec("FlexUI decorative paths use the Tango capability profile") {
+    it("renders a divider label on the actual cell buffer without path support") {
+        std::unique_ptr<tui_buffer_t, decltype(&tui_buffer_destroy)> buffer(
+            tui_buffer_create(40, 8), &tui_buffer_destroy);
+        check(buffer != nullptr);
+        auto renderer = flex::tui_backend::create_buffer_renderer(buffer.get());
+        check(renderer != nullptr);
+        check_false(renderer->capabilities().path_drawing);
+
+        flexUI::Box box(renderer.get());
+        auto* divider = box.create_widget<flexUI::DividerWidget>("divider", "divider");
+        auto* widget = static_cast<flexUI::DividerWidget*>(divider->widget);
+        widget->set_label("A\xE4\xB8\xAD" "B");
+        box.set_root(divider);
+        box.set_viewport(320, 128);
+        box.load_css("#divider { width: 320px; height: 64px; color: white; }");
+        box.update();
+
+        check(contains_visible_cells(buffer.get()));
+    }
+}
 
 spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
     it("clips scrolling TUI text before writing header/footer cells") {

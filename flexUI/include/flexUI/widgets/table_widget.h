@@ -54,8 +54,8 @@ public:
 private:
   void render_header(RenderCommandList& commands, const Element& elem);
   void render_rows(RenderCommandList& commands, const Element& elem);
-  bool render_cache_matches(const Element& elem) const;
-  void update_render_cache_key(const Element& elem);
+  bool render_cache_matches(const Element& elem, bool path_drawing) const;
+  void update_render_cache_key(const Element& elem, bool path_drawing);
   void invalidate_render_cache();
 
   std::vector<Column> columns_;
@@ -74,6 +74,7 @@ private:
   SelectCallback on_select_;
 
   bool render_cache_valid_ = false;
+  bool cached_path_drawing_ = false;
   uint64_t render_revision_ = 0;
   uint64_t cached_revision_ = 0;
   float cached_width_ = 0.0f;
