@@ -1,6 +1,6 @@
 {
   "libraries": [
-    "../../build/dependencies/gcanvas-0.0.2/layout/module.json",
+    "../../build/dependencies/gcanvas-0.0.3/layout/module.json",
     "../../charts/tests/layout/module.json"
   ],
   "defaultPreset": "layout",

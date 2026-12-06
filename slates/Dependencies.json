@@ -52,7 +52,7 @@
     },
     "canvas_svg": {
       "kind": "static",
-      "sources": { "files": ["$root/build/dependencies/gcanvas-0.0.2/gcanvas/src/svg.cpp"] },
+      "sources": { "files": ["$root/build/dependencies/gcanvas-0.0.3/gcanvas/src/svg.cpp"] },
       "public": { "deps": ["gcanvas_core"] },
       "private": { "deps": ["plutosvg"] }
     }

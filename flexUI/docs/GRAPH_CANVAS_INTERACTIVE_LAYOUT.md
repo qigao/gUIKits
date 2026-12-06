@@ -47,7 +47,7 @@ frequently breaks visual continuity.
 | `topology.h`, `topology_edits.h` | conservative signed crossing audit, optional explicit bend edits | not a universal drag gate: self-loops, ambiguous/shared paths and compound obstacles are not universally supported |
 | `charts/dotgraph/src/dotgraph_layout.cpp`, `flexui_dotgraph_snapshot.cpp` | parsed DOT → GraphLayout → immutable Box-owned visual snapshot | not a mutable editor; do **not** mutate/render the parser AST as editor state |
 
-NanoGUI consumes GraphLayout from the [gCanvas v0.0.2 source release](https://github.com/qigao/gCanvas/releases/tag/v0.0.2).
+NanoGUI consumes GraphLayout from the [gCanvas v0.0.3 source release](https://github.com/qigao/gCanvas/releases/tag/v0.0.3).
 Algorithm work remains tracked by #161.
 No forced `Stun::GraphLayout` monolith or solver/provider selector.
 
