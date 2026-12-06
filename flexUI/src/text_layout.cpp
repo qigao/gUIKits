@@ -1,7 +1,7 @@
 #include <flexUI/text_layout.h>
 #include <flexUI/render_command.h>
 #include <flexUI/text_util.h>
-#include <salts_unicode.h>
+#include <unicode.h>
 
 #include <algorithm>
 #include <cctype>
@@ -109,10 +109,10 @@ float approximate_ascii_advance(const ComputedStyle* style, char ch,
 
 bool grapheme_has_hard_line_break(vstr cluster) {
   size_t cursor = 0u;
-  salts_unicode_scalar scalar{};
+  unicode_scalar scalar{};
   while (cursor < cluster.len) {
-    const salts_unicode_status status =
-        salts_unicode_utf8_next(cluster, &cursor, &scalar);
+    const unicode_status status =
+        unicode_utf8_next(cluster, &cursor, &scalar);
     if (status != SALTS_UNICODE_OK) {
       throw std::runtime_error("Salts::Unicode failed to scan a grapheme");
     }
@@ -125,11 +125,11 @@ bool grapheme_has_hard_line_break(vstr cluster) {
 
 bool grapheme_is_unicode_whitespace(vstr cluster) {
   size_t cursor = 0u;
-  salts_unicode_scalar scalar{};
+  unicode_scalar scalar{};
   bool saw_scalar = false;
   while (cursor < cluster.len) {
-    const salts_unicode_status status =
-        salts_unicode_utf8_next(cluster, &cursor, &scalar);
+    const unicode_status status =
+        unicode_utf8_next(cluster, &cursor, &scalar);
     if (status != SALTS_UNICODE_OK) {
       throw std::runtime_error("Salts::Unicode failed to scan a grapheme");
     }
@@ -149,8 +149,8 @@ size_t count_letter_spacing_gaps(const std::string& text) {
   const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
-    const salts_unicode_status status =
-        salts_unicode_grapheme_next(input, &cursor, &cluster);
+    const unicode_status status =
+        unicode_grapheme_next(input, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("FlexUI text contains invalid UTF-8");
     }
@@ -182,8 +182,8 @@ size_t count_word_spacing_gaps(const std::string& text) {
   const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
-    const salts_unicode_status status =
-        salts_unicode_grapheme_next(input, &cursor, &cluster);
+    const unicode_status status =
+        unicode_grapheme_next(input, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("FlexUI text contains invalid UTF-8");
     }
@@ -238,8 +238,8 @@ std::vector<size_t> unicode_grapheme_boundaries(const std::string& text) {
   const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
-    const salts_unicode_status status =
-        salts_unicode_grapheme_next(input, &cursor, &cluster);
+    const unicode_status status =
+        unicode_grapheme_next(input, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("FlexUI text contains invalid UTF-8");
     }
@@ -256,13 +256,13 @@ std::vector<size_t> unicode_line_break_boundaries(const std::string& text) {
   std::vector<size_t> boundaries;
   size_t cursor = 0u;
   size_t break_offset = 0u;
-  salts_unicode_line_break_opportunity opportunity =
+  unicode_line_break_opportunity opportunity =
       SALTS_UNICODE_LINE_BREAK_ALLOWED;
   const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
     const size_t before = cursor;
-    const salts_unicode_status status = salts_unicode_line_break_next(
+    const unicode_status status = unicode_line_break_next(
         input, &cursor, &break_offset, &opportunity);
     if (status == SALTS_UNICODE_END) {
       break;
@@ -411,8 +411,8 @@ std::string truncate_grapheme_prefix_to_width(const ComputedStyle* style,
   const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
-    const salts_unicode_status status =
-        salts_unicode_grapheme_next(input, &cursor, &cluster);
+    const unicode_status status =
+        unicode_grapheme_next(input, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("FlexUI text contains invalid UTF-8");
     }
@@ -696,7 +696,7 @@ Direction resolve_text_direction_for_content(const ComputedStyle* style,
   }
 
   uint8_t paragraph_level = 0u;
-  const salts_unicode_status status = salts_unicode_bidi_paragraph_level(
+  const unicode_status status = unicode_bidi_paragraph_level(
       vstr_from_buf(text.data(), text.size()), &paragraph_level);
   if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
     throw std::invalid_argument("FlexUI text contains invalid UTF-8");
@@ -758,8 +758,8 @@ float approximate_text_width(const ComputedStyle* style, const std::string& text
   vstr cluster{};
   const vstr input = vstr_from_buf(transformed.data(), transformed.size());
   while (cursor < transformed.size()) {
-    const salts_unicode_status status =
-        salts_unicode_grapheme_next(input, &cursor, &cluster);
+    const unicode_status status =
+        unicode_grapheme_next(input, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("FlexUI text contains invalid UTF-8");
     }
@@ -772,9 +772,9 @@ float approximate_text_width(const ComputedStyle* style, const std::string& text
     }
 
     size_t scalar_cursor = 0u;
-    salts_unicode_scalar first{};
-    const salts_unicode_status scalar_status =
-        salts_unicode_utf8_next(cluster, &scalar_cursor, &first);
+    unicode_scalar first{};
+    const unicode_status scalar_status =
+        unicode_utf8_next(cluster, &scalar_cursor, &first);
     if (scalar_status != SALTS_UNICODE_OK) {
       throw std::runtime_error(
           "Salts::Unicode failed to inspect approximate-width grapheme");
@@ -885,8 +885,8 @@ float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle*
 
           while (cluster_cursor < segment.text.size()) {
             const size_t cluster_start = cluster_cursor;
-            const salts_unicode_status status =
-                salts_unicode_grapheme_next(segment_view, &cluster_cursor, &cluster);
+            const unicode_status status =
+                unicode_grapheme_next(segment_view, &cluster_cursor, &cluster);
             if (status != SALTS_UNICODE_OK) {
               throw std::runtime_error(
                   "Salts::Unicode failed to segment emitted text");

@@ -2,7 +2,15 @@
 #undef group
 
 #include <flexUI/render_command.h>
+#include <flexUI/render_manager.h>
 #include <flexUI/renderer.h>
+#include <flexUI/element.h>
+#include <flexUI/box.h>
+#include <flexUI/ui_xml.h>
+#include <flexUI/widget_registry.h>
+#include <flexUI/widgets/image_widget.h>
+#include <stdexcept>
+#include <limits>
 
 #include <algorithm>
 #include <cmath>
@@ -94,6 +102,13 @@ public:
   }
 
   void end_frame() override { ++end_frame_calls; }
+  void validate_layer_plan(float, float, float, std::size_t depth,
+                           std::size_t count) const override {
+    if (!layer_capable) throw std::logic_error("no layer support");
+    if (depth > 2 || count > 3) throw std::length_error("layer budget");
+  }
+  void begin_layer(float opacity) override { layer_events.push_back(opacity); }
+  void end_layer() override { layer_events.push_back(-1.0f); }
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
   void set_retained_insertion_anchor(flex::PaintHandle before) override {
     insertion_anchors.push_back(before);
@@ -171,6 +186,12 @@ public:
                   float height) override {
     images.push_back({src, x + tx_, y + ty_, width, height});
   }
+  void draw_image_tinted(const std::string& src, float x, float y,
+                         float width, float height,
+                         const flex::Color& multiplier) override {
+    images.push_back({src, x + tx_, y + ty_, width, height});
+    image_tints.push_back(multiplier);
+  }
   void draw_svg(const std::string& src, float x, float y, float width,
                 float height) override {
     svgs.push_back({src, x + tx_, y + ty_, width, height});
@@ -188,6 +209,8 @@ public:
   flex::RendererCapabilities capabilities() const override {
     flex::RendererCapabilities caps;
     caps.retained_mode = retained_capable;
+    caps.image_tint = tint_capable;
+    caps.isolated_layers = layer_capable;
     return caps;
   }
 
@@ -249,6 +272,10 @@ public:
   }
 
   bool retained_capable = false;
+  bool tint_capable = false;
+  bool layer_capable = false;
+  std::vector<float> layer_events;
+  std::vector<flex::Color> image_tints;
   int begin_frame_calls = 0;
   int clear_calls = 0;
   int end_frame_calls = 0;
@@ -306,6 +333,380 @@ void require_color(const flex::Color& color, float r, float g, float b,
 } // namespace
 
 spec("RenderCommandList replays backend-neutral commands") {
+  it("preflights isolated layers and preserves explicit nested command order") {
+    RecordingRenderer backend;
+    backend.layer_capable = true;
+    backend.tint_capable = true;
+    Renderer renderer(&backend);
+    const auto caps = renderer.capabilities();
+
+    const auto make_frame = [&](float opacity) {
+      RenderCommandList frame(caps);
+      frame.begin_frame({100, 80, 1});
+      frame.clear({0, 0, 0, 1});
+      frame.save();
+      frame.begin_layer(opacity);
+      frame.begin_layer(0.25f);
+      frame.draw_rect(2, 2, 10, 10, 0, Paint::solid(Color{1, 0, 0, 1}),
+                      Paint::none(), 0);
+      frame.end_layer();
+      frame.end_layer();
+      frame.restore();
+      frame.end_frame();
+      return frame;
+    };
+    auto frame = make_frame(0.5f);
+    check_true(frame.has_layers());
+    check_true(frame.signature() != make_frame(0.75f).signature());
+    frame.replay(renderer);
+    check_equal(backend.layer_events.size(), std::size_t(4));
+    check_equal(backend.layer_events[0], 0.5f);
+    check_equal(backend.layer_events[1], 0.25f);
+    check_equal(backend.layer_events[2], -1.0f);
+    check_equal(backend.layer_events[3], -1.0f);
+
+    RecordingRenderer denied;
+    Renderer unsupported(&denied);
+    check_throws_as(frame.replay(unsupported), std::logic_error);
+    check_equal(denied.begin_frame_calls, 0);
+    RenderCommandCache cache;
+    check_throws_as(frame.replay_retained(renderer, cache), std::logic_error);
+    check_true(cache.empty());
+    const int before = backend.begin_frame_calls;
+
+    RenderCommandList fragment(caps);
+    fragment.begin_layer(0.5f);
+    fragment.end_layer();
+    check_throws_as(fragment.replay(renderer), std::logic_error);
+
+    RenderCommandList bad(caps);
+    bad.begin_frame({100, 80, 1});
+    bad.begin_layer(0.5f);
+    bad.restore();
+    bad.end_layer();
+    bad.end_frame();
+    check_throws_as(bad.replay(renderer), std::logic_error);
+
+    RenderCommandList deep(caps);
+    deep.begin_frame({100, 80, 1});
+    for (int i = 0; i < 3; ++i) deep.begin_layer(0.5f);
+    for (int i = 0; i < 3; ++i) deep.end_layer();
+    deep.end_frame();
+    check_throws_as(deep.replay(renderer), std::length_error);
+
+    RenderCommandList invalid(caps);
+    invalid.begin_frame({100, 80, 1});
+    invalid.append(std::vector<RenderCommand>{
+        BeginLayerCommand{std::numeric_limits<float>::quiet_NaN()}, EndLayerCommand{}});
+    invalid.end_frame();
+    check_throws_as(invalid.replay(renderer), std::invalid_argument);
+
+    RenderCommandList clear_inside(caps);
+    clear_inside.begin_frame({100, 80, 1});
+    clear_inside.begin_layer(1);
+    clear_inside.clear({0, 0, 0, 1});
+    clear_inside.end_layer();
+    clear_inside.end_frame();
+    check_throws_as(clear_inside.replay(renderer), std::logic_error);
+    check_equal(backend.begin_frame_calls, before);
+  }
+
+  it("captures a mounted native subtree with typed group opacity and binding") {
+    RecordingRenderer backend;
+    backend.layer_capable = true;
+    Box box(&backend);
+    box.set_viewport(100, 80);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="NativeGroup">
+        <div id="root">
+          <div id="group" native-paint="group-opacity-50 hover:group-opacity-75">
+            <div id="red"/><div id="blue" native-paint="group-opacity-25"/>
+          </div>
+          <div id="sibling"/>
+        </div>
+      </ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto registry = WidgetRegistry::builtins();
+
+    RecordingRenderer unavailable;
+    Box rejected_box(&unavailable);
+    const auto denied = UiDocumentInstantiator::instantiate(rejected_box, *program.program, registry);
+    check_false(bool(denied));
+    check(denied.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+    check_null(rejected_box.root());
+    check_equal(rejected_box.owned_element_count(), std::size_t{0});
+
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    box.load_css(R"css(
+      #root { width: 100px; height: 80px; }
+      #group { width: 60px; height: 40px; background-color: #222222; }
+      #red { width: 30px; height: 15px; background-color: #ff0000; }
+      #blue { width: 30px; height: 15px; background-color: #0000ff; }
+      #sibling { width: 20px; height: 10px; background-color: #00ff00; }
+    )css");
+    auto* group_element = box.get_by_id("group");
+    auto* red = box.get_by_id("red");
+    check_not_null(group_element);
+    check_not_null(red);
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.5f, 0.0001f);
+    check_within(red->computed_style->group_opacity, 1.0f, 0.0001f);
+    check_within(group_element->computed_style->opacity, 1.0f, 0.0001f);
+    const auto width = group_element->width();
+    check_true(width > 0);
+
+    Renderer facade(&backend);
+    RenderManager manager(&facade);
+    const auto snapshot = [&] {
+      return manager.build_frame_commands({box.root(), {100, 80, 1}, {0,0,0,1}},
+                                          backend.capabilities());
+    };
+    const auto initial = snapshot();
+    std::vector<float> groups;
+    std::size_t depth = 0;
+    bool red_inside = false, blue_inside = false, sibling_outside = false;
+    for (const auto& command : initial.commands()) {
+      if (const auto* begin = std::get_if<BeginLayerCommand>(&command)) {
+        groups.push_back(begin->opacity); ++depth;
+      } else if (std::holds_alternative<EndLayerCommand>(command)) {
+        check_true(depth > 0); if (depth) --depth;
+      } else if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
+        if (rect->fill.type != Paint::Type::Solid) continue;
+        const auto c = rect->fill.color;
+        if (c.r == 1 && c.g == 0 && c.b == 0) red_inside |= depth == 1;
+        if (c.b == 1 && c.r == 0 && c.g == 0) blue_inside |= depth == 2;
+        if (c.g == 1 && c.r == 0 && c.b == 0) sibling_outside |= depth == 0;
+      } else if (const auto* alpha = std::get_if<SetGlobalAlphaCommand>(&command)) {
+        check_within(alpha->alpha, 1.0f, 0.0001f);
+      }
+    }
+    check_equal(groups.size(), std::size_t{2});
+    if (groups.size() == 2) {
+      check_within(groups[0], 0.5f, 0.0001f);
+      check_within(groups[1], 0.25f, 0.0001f);
+    }
+    check_true(red_inside && blue_inside && sibling_outside);
+    check_equal(depth, std::size_t{0});
+    group_element->set_hover(true);
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.75f, 0.0001f);
+    check_true(initial.signature() != snapshot().signature());
+    check_equal(group_element->width(), width);
+
+    auto& runtime = box.bindings();
+    runtime.inputs().set_number("amount", 0.375);
+    const auto binding = runtime.targets().bind_style_number(*group_element, "group-opacity", "amount");
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.375f, 0.0001f);
+    runtime.inputs().set_number("amount", 1.0);
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 1.0f, 0.0001f);
+    const auto identity = snapshot();
+    const auto layer_count = std::count_if(identity.commands().begin(), identity.commands().end(),
+        [](const auto& cmd) { return std::holds_alternative<BeginLayerCommand>(cmd); });
+    check_equal(layer_count, std::ptrdiff_t{1});
+    check_true(runtime.targets().unbind(binding.id));
+    box.update();
+    check_within(group_element->computed_style->group_opacity, 0.75f, 0.0001f);
+  }
+
+  it("mounts a compiled XML native effect and reevaluates real Box hover") {
+    RecordingRenderer backend;
+    backend.tint_capable = true;
+    Box box(&backend);
+    box.set_viewport(100.0f, 80.0f);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="NativeImage"><image id="preview" src="fixture.png"
+          native-paint="image-tint-strength-50 hover:image-tint-strength-100 image-tint-color-[#00ff00]"/></ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto registry = WidgetRegistry::builtins();
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    auto* preview = box.get_by_id("preview");
+    check_not_null(preview);
+    check_not_null(preview->native_paint_program());
+    check_null(preview->attribute("native-paint"));
+    box.load_css("#preview { width: 32px; height: 16px; }");
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.5f, 0.0001f);
+    check_false(backend.image_tints.empty());
+    require_color(backend.image_tints.back(), 0.5f, 1.0f, 0.5f, 1.0f);
+    const auto width = preview->width();
+    const auto height = preview->height();
+
+    preview->set_hover(true);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 1.0f, 0.0001f);
+    require_color(backend.image_tints.back(), 0.0f, 1.0f, 0.0f, 1.0f);
+    check_equal(preview->width(), width);
+    check_equal(preview->height(), height);
+
+    auto media = box.media_environment();
+    media.hover_available = false;
+    box.set_media_environment(media);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.5f, 0.0001f);
+    require_color(backend.image_tints.back(), 0.5f, 1.0f, 0.5f, 1.0f);
+
+    media.hover_available = true;
+    box.set_media_environment(media);
+    preview->set_hover(false);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.5f, 0.0001f);
+
+    // Existing typed overrides have precedence over immutable native rules.
+    const auto* strength = find_registered_style_property("image-tint-strength");
+    check_true(preview->set_registered_style_number(*strength, 0.25));
+    preview->set_hover(true);
+    box.update();
+    check_within(preview->computed_style->image_tint_strength, 0.25f, 0.0001f);
+    require_color(backend.image_tints.back(), 0.75f, 1.0f, 0.75f, 1.0f);
+  }
+
+  it("submits the exact final tint when a time step crosses transition completion") {
+    RecordingRenderer backend;
+    backend.tint_capable = true;
+    Box box(&backend);
+    box.set_viewport(100, 80);
+    const auto compiled = compile_ui_xml(R"xml(
+      <ui name="Transition"><image id="preview" src="fixture.png"
+          native-paint="image-tint-strength-25 hover:image-tint-strength-100 image-tint-color-[#00ff00]"/></ui>
+    )xml");
+    check_true(bool(compiled));
+    if (!compiled) return;
+    const auto registry = WidgetRegistry::builtins();
+    const auto mounted = UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check_true(bool(mounted));
+    if (!mounted) return;
+    box.load_css("#preview { width: 32px; height: 16px; transition: image-tint-strength 100ms linear; }");
+    auto* image = box.get_by_id("preview");
+    box.update();
+    check_false(backend.image_tints.empty());
+    require_color(backend.image_tints.back(), 0.75f, 1.0f, 0.75f);
+    image->set_hover(true);
+    box.update();
+    box.update_time(50.0f);
+    box.update();
+    require_color(backend.image_tints.back(), 0.375f, 1.0f, 0.375f);
+    const auto before = backend.image_tints.size();
+    // No event, style change or another active track requests this frame.
+    box.update_time(75.0f);
+    box.update();
+    check_greater(backend.image_tints.size(), before);
+    require_color(backend.image_tints.back(), 0.0f, 1.0f, 0.0f);
+    check_false(box.transitions().has_any_active());
+
+    image->set_hover(false);
+    box.update();
+    box.update_time(50.0f);
+    box.update();
+    require_color(backend.image_tints.back(), 0.375f, 1.0f, 0.375f);
+    const auto reverse_before = backend.image_tints.size();
+    box.update_time(75.0f);
+    box.update();
+    check_greater(backend.image_tints.size(), reverse_before);
+    require_color(backend.image_tints.back(), 0.75f, 1.0f, 0.75f);
+  }
+
+  it("rejects native XML effect sources and capabilities before publication") {
+    const auto registry = WidgetRegistry::builtins();
+    for (const auto* src : {"fixture.SVG", ""}) {
+      RecordingRenderer backend;
+      backend.tint_capable = true;
+      Box box(&backend);
+      const std::string xml = std::string("<ui name=\"Bad\"><image id=\"preview\" src=\"") +
+          src + "\" native-paint=\"image-tint-strength-0\"/></ui>";
+      const auto program = compile_ui_xml(xml);
+      check_true(bool(program));
+      if (!program) return;
+      const auto result = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+      check_false(bool(result));
+      check(result.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+      check_null(box.root());
+      check_null(box.get_by_id("preview"));
+      check_equal(box.owned_element_count(), std::size_t{0});
+      check_equal(backend.begin_frame_calls, 0);
+    }
+
+    RecordingRenderer backend;
+    Box box(&backend);
+    const auto program = compile_ui_xml(R"xml(
+      <ui name="Denied"><image id="preview" src="fixture.png"
+      native-paint="image-tint-strength-0 hover:image-tint-strength-100"/></ui>
+    )xml");
+    check_true(bool(program));
+    if (!program) return;
+    const auto denied = UiDocumentInstantiator::instantiate(box, *program.program, registry);
+    check_false(bool(denied));
+    check(denied.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+    check_null(box.root());
+    check_equal(box.owned_element_count(), std::size_t{0});
+  }
+
+
+  it("snapshots native ImageWidget tint and rejects unsupported replay") {
+    RecordingRenderer backend;
+    backend.tint_capable = true;
+    Renderer renderer(&backend);
+    Element element;
+    element.set_layout_bounds(0.0f, 0.0f, 32.0f, 16.0f);
+    ImageWidget image("fixture.png");
+    auto& style = *element.computed_style;
+    style.image_tint_strength = 0.5f;
+    style.image_tint_color = {1.0f, 0.0f, 0.0f, 0.5f};
+    RenderCommandList first(renderer.capabilities());
+    first.begin_frame({100.0f, 100.0f, 1.0f});
+    image.emit_render_commands(element, first);
+    first.end_frame();
+    style.image_tint_color = {0.0f, 1.0f, 0.0f, 1.0f};
+    RenderCommandList second(renderer.capabilities());
+    second.begin_frame({100.0f, 100.0f, 1.0f});
+    image.emit_render_commands(element, second);
+    second.end_frame();
+    check(first.signature() != second.signature());
+    first.replay(renderer);
+    second.replay(renderer);
+    check_equal(backend.image_tints.size(), std::size_t(2));
+    require_color(backend.image_tints[0], 1.0f, 0.5f, 0.5f, 0.75f);
+    require_color(backend.image_tints[1], 0.5f, 1.0f, 0.5f, 1.0f);
+
+    RecordingRenderer unsupported;
+    Renderer rejected(&unsupported);
+    check_throws_as(first.replay(rejected), std::logic_error);
+    check_equal(unsupported.begin_frame_calls, 0);
+    RenderCommandList denied(rejected.capabilities());
+    check_throws_as(image.emit_render_commands(element, denied), std::logic_error);
+    check_true(denied.commands().empty());
+
+    RenderCommandCache cache;
+    check_throws_as(first.replay_retained(renderer, cache), std::logic_error);
+    check_true(cache.empty());
+    check_throws_as(second.draw_image_tinted("fixture.png", 0, 0, 1, 1,
+        (Color{0, 0, std::numeric_limits<float>::quiet_NaN(), 1})), std::invalid_argument);
+
+    RenderCommandList incompatible(renderer.capabilities());
+    incompatible.begin_frame({100.0f, 100.0f, 1.0f});
+    incompatible.set_blur(flex::BlurFilter(2.0f));
+    image.emit_render_commands(element, incompatible);
+    incompatible.end_frame();
+    const int before = backend.begin_frame_calls;
+    check_throws_as(incompatible.replay(renderer), std::logic_error);
+    check_equal(backend.begin_frame_calls, before);
+
+    ImageWidget svg("fixture.svg");
+    RenderCommandList svg_commands(renderer.capabilities());
+    check_throws_as(svg.emit_render_commands(element, svg_commands), std::logic_error);
+    check_true(svg_commands.commands().empty());
+  }
+
+
   it("forwards frame state and primitive commands to the renderer") {
     RecordingRenderer backend;
     Renderer renderer(&backend);

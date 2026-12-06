@@ -1,0 +1,174 @@
+{
+  "modules": [
+    "examples",
+    "examples/desktop_editor",
+    "modules/controller",
+    "modules/desktop",
+    "modules/plugin_host",
+    "modules/services",
+    "modules/tailwindcss",
+    "tests"
+  ],
+  "targets": {
+    "flexUI_jinja_xml": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_jinja_cmeta"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/ui_jinja_xml.cpp"
+        ]
+      }
+    },
+    "flexUI": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "lexbor",
+          "flex_runtime",
+          "flex_render",
+          "flex_animation",
+          "flexUI_tailwindcss",
+          "flexUI_tailwind_native",
+          "sdk_salts_core",
+          "sdk_cmeta",
+          "nlohmann_json"
+        ],
+        "includeDirs": [
+          "include",
+          "$builddir/generated/flexUI",
+          "$root/tools/tree-sitter/plugins",
+          "$root/vendor/tinyfsm/"
+        ]
+      },
+      "private": {
+        "deps": [
+          "flex_compiler",
+          "sdk_salts_unicode",
+          "tree_sitter",
+          "pugixml",
+          "stun_ui_core"
+        ],
+        "includeDirs": [
+          "src",
+          "modules/tailwindcss",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "$builddir/generated/flexUI/generated/default_style_assets.cpp",
+          "src/box.cpp",
+          "src/binding_runtime.cpp",
+          "src/ui_document.cpp",
+          "src/ui_xml.cpp",
+          "src/ui_xml_admission.cpp",
+          "src/widget_registry.cpp",
+          "src/keyed_repeater.cpp",
+          "src/view_pipeline.cpp",
+          "src/element.cpp",
+          "src/widget.cpp",
+          "src/computed_style.cpp",
+          "src/style_engine.cpp",
+          "src/style_property_registry.cpp",
+          "src/tailwind_style_apply.cpp",
+          "src/style_property_impact.cpp",
+          "src/css_semantic_value.cpp",
+          "src/css_typed_value.cpp",
+          "src/clipboard.cpp",
+          "src/textedit.cpp",
+          "src/transition.cpp",
+          "src/text_util.cpp",
+          "src/text_layout.cpp",
+          "src/event_dispatcher.cpp",
+          "src/layout_manager.cpp",
+          "src/render_manager.cpp",
+          "src/render_command.cpp",
+          "src/shadcn_ir.cpp",
+          "src/syntax_highlighter.cpp",
+          "src/highlighters/treesitter_highlighter.cpp",
+          "src/highlighters/ts_plugin_loader.cpp",
+          "src/widgets/input_widget.cpp",
+          "src/widgets/button_widget.cpp",
+          "src/widgets/label_widget.cpp",
+          "src/widgets/checkbox_widget.cpp",
+          "src/widgets/slider_widget.cpp",
+          "src/widgets/progressbar_widget.cpp",
+          "src/widgets/radio_widget.cpp",
+          "src/widgets/textarea_widget.cpp",
+          "src/widgets/select_widget.cpp",
+          "src/widgets/switch_widget.cpp",
+          "src/widgets/tooltip_widget.cpp",
+          "src/widgets/modal_widget.cpp",
+          "src/widgets/tabs_widget.cpp",
+          "src/widgets/image_widget.cpp",
+          "src/widgets/badge_widget.cpp",
+          "src/widgets/spinner_widget.cpp",
+          "src/widgets/divider_widget.cpp",
+          "src/widgets/toast_widget.cpp",
+          "src/widgets/dropdown_widget.cpp",
+          "src/widgets/accordion_widget.cpp",
+          "src/widgets/calendar_widget.cpp",
+          "src/widgets/table_widget.cpp",
+          "src/widgets/tree_widget.cpp",
+          "src/widgets/colorpicker_widget.cpp",
+          "src/widgets/group_button_widget.cpp",
+          "src/widgets/toggle_group_widget.cpp",
+          "src/widgets/avatar_widget.cpp",
+          "src/widgets/card_widget.cpp",
+          "src/widgets/breadcrumb_widget.cpp",
+          "src/widgets/pagination_widget.cpp",
+          "src/widgets/stepper_widget.cpp",
+          "src/widgets/gradient_editor_widget.cpp",
+          "src/widgets/markdown_widget.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "embed_styles",
+          "tool": "embed-flexui-assets",
+          "args": [
+            "$root/flexUI/src/default_style_assets.cpp.in",
+            "$root/tools/shadcn-ir/schema/utility_whitelist.json",
+            "$root/flexUI/assets/default_theme.css",
+            "$builddir/generated/flexUI/generated/default_style_assets.cpp"
+          ],
+          "inputs": [
+            "$root/flexUI/src/default_style_assets.cpp.in",
+            "$root/tools/shadcn-ir/schema/utility_whitelist.json",
+            "$root/flexUI/assets/default_theme.css",
+            "$root/tools/slate/embed_flexui_assets.py"
+          ],
+          "outputs": [
+            "$builddir/generated/flexUI/generated/default_style_assets.cpp"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

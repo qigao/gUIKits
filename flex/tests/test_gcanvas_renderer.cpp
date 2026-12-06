@@ -1,12 +1,16 @@
 #include "flex/render/engines/gcanvas.h"
 
 #include <gcanvas/context.hpp>
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include <gcanvas/shader.hpp>
+#endif
 #include <tinytest.hpp>
 
 #include <stdexcept>
 #include <string>
 #include <memory>
 #include <limits>
+#include <map>
 #include <vector>
 
 namespace {
@@ -46,13 +50,8 @@ public:
 
 class RecordingFont final : public gcanvas::Font {
 public:
-  explicit RecordingFont(std::string source) : source_(std::move(source)) {
-    _line_height = 64.0f;
-    gcanvas::character glyph{};
-    glyph.advance = source_.find("bold") != std::string::npos ? 20 : 10;
-    _characters[0] = glyph;
-    _characters[U'H'] = glyph;
-  }
+  explicit RecordingFont(std::string source)
+      : Font(64.0f, make_glyphs(source)), source_(std::move(source)) {}
   const std::string& source() const noexcept { return source_; }
 
 protected:
@@ -62,6 +61,12 @@ protected:
   }
 
 private:
+  static std::map<char32_t, gcanvas::character> make_glyphs(const std::string& source) {
+    gcanvas::character glyph{};
+    glyph.advance = source.find("bold") != std::string::npos ? 20 : 10;
+    return {{0, glyph}, {U'H', glyph}};
+  }
+
   std::string source_;
 };
 
@@ -72,6 +77,23 @@ public:
       : Context(gcanvas::CanvasMetrics{width, height}, limits) {}
 
   gcanvas::Backend backend() const noexcept override { return gcanvas::Backend::OpenGL; }
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  gcanvas::Shader& create_shader(const gcanvas::ShaderAsset&) override {
+    throw std::logic_error("recording context has no native shader backend");
+  }
+  gcanvas::Material& create_material(gcanvas::Shader&) override {
+    throw std::logic_error("recording context has no native shader backend");
+  }
+  gcanvas::ShaderRuntimeStats shader_runtime_stats() const override { return {}; }
+  void draw_image(float, float, float, float, gcanvas::Image&, gcanvas::Material&,
+                  const gcanvas::Transform&) override {
+    throw std::logic_error("recording context does not execute shader materials");
+  }
+  void draw_image(float, float, float, float, gcanvas::Image&, gcanvas::Material&,
+                  float, float, float, float, const gcanvas::Transform&) override {
+    throw std::logic_error("recording context does not execute shader materials");
+  }
+#endif
   int font_size() const noexcept { return _font_size; }
   std::string selected_font_source() const {
     return _font ? static_cast<RecordingFont*>(_font)->source() : std::string{};

@@ -1,0 +1,77 @@
+name: Slate desktop build
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    env:
+      NANOGUI_VCPKG_INSTALLED_DIR: build/vcpkg-mingw
+      SALTS_BASE_ROOT: build/sdk/windows-llvm-mingw-x64/salts-base
+      CMETA_ROOT: build/sdk/windows-llvm-mingw-x64/cmeta
+      SALTS_UTILS_ROOT: build/sdk/windows-llvm-mingw-x64/salts-utils
+      TOAD_ROOT: build/sdk/windows-llvm-mingw-x64/toad/windows-x64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: ./.github/actions/setup-slate
+        with:
+          profile: windows-x64
+      - uses: qigao/vcpkg-cache/.github/actions/setup-llvm-mingw@ec58174a83d92c8423feeb9d4aac05219bb03424
+        id: compiler
+        with:
+          version: '20261020'
+          target: x64
+          build-type: toolchain-only
+      - uses: qigao/vcpkg-cache/.github/actions/setup-re2c-tools@ec58174a83d92c8423feeb9d4aac05219bb03424
+      - uses: qigao/vcpkg-cache/.github/actions/setup-vcpkg-curl-cache@ec58174a83d92c8423feeb9d4aac05219bb03424
+        with:
+          triplet: qigao-x64-windows-llvm-mingw
+          host-triplet: qigao-x64-windows-llvm-mingw
+          restore-packages: 'false'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build/sdk-archives
+            build/vcpkg-mingw
+          key: slate-win-20261020-${{ hashFiles('vcpkg.json', 'slates/ports/**', '.github/scripts/restore-flexui-tango-sdk.py') }}
+      - name: Build and test the native targets
+        shell: pwsh
+        env:
+          LLVM_MINGW_ROOT: ${{ steps.compiler.outputs.root }}
+        run: |
+          slate exec restore-gcanvas
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          slate exec restore-sdks -- --sdk build/sdk/windows-llvm-mingw-x64 --profile windows-llvm-mingw-x64 --packages salts-base cmeta salts-utils toad
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host-triplet=qigao-x64-windows-llvm-mingw
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not $env:PKG_CONFIG -or -not (Test-Path -LiteralPath $env:PKG_CONFIG -PathType Leaf)) {
+            throw 'The vcpkg setup action did not provide pkgconf'
+          }
+          $pkgDir = Split-Path -Parent $env:PKG_CONFIG
+          if ((Split-Path -Leaf $env:PKG_CONFIG) -ne 'pkgconf.exe') {
+            Copy-Item -LiteralPath $env:PKG_CONFIG -Destination (Join-Path $pkgDir 'pkgconf.exe')
+          }
+          $installed = (Resolve-Path -LiteralPath $env:NANOGUI_VCPKG_INSTALLED_DIR).Path
+          $env:PATH = "$pkgDir;$installed/qigao-x64-windows-llvm-mingw/bin;$env:PATH"
+          slate build --preset release-mingw
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($suite in @('charts', 'tango', 'tools')) {
+            slate test --preset release-mingw --label $suite
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          slate test --preset release-mingw --filter test_gcanvas_renderer
+          exit $LASTEXITCODE

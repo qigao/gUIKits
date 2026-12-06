@@ -2,9 +2,15 @@
 #include "flex/render/engines/gcanvas.h"
 
 #include <gcanvas/window.hpp>
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include <gcanvas/shader.hpp>
+#include <fstream>
+#include <filesystem>
+#endif
 #include <tinytest.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -220,6 +226,122 @@ std::vector<std::uint8_t> render_scene(gcanvas::Context& context, flex::Renderer
   return pixels;
 }
 
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+void validate_image_tint(gcanvas::Context& context, flex::Renderer& renderer,
+                         gcanvas::Backend backend) {
+  const std::string source = "flex-gcanvas-image-tint-white.ppm";
+  {
+    std::ofstream out(source, std::ios::binary | std::ios::trunc);
+    out << "P6\n2 2\n255\n";
+    const unsigned char white[12] = {
+        255,255,255,255,255,255,255,255,255,255,255,255};
+    out.write(reinterpret_cast<const char*>(white), sizeof(white));
+    if (!out) throw std::runtime_error("cannot write image tint test fixture");
+  }
+  check_true(renderer.capabilities().image_tint);
+  // Establish the ordinary image baseline using an actual draw on both
+  // backends: GL realizes its default material at initialization, whereas
+  // Vulkan realizes it on first use. Count only the *additional* effect
+  // resources below, without weakening the exact +1 or steady-state checks.
+  renderer.begin_frame(static_cast<float>(kCanvasWidth),
+                       static_cast<float>(kCanvasHeight), 1.0f);
+  renderer.clear({0,0,0,1});
+  renderer.draw_image(source, 70, 10, 20, 20);
+  renderer.end_frame();
+  const auto baseline_pixels = context.read_pixels();
+  context.present_frame();
+  const auto baseline_white = sample_pixel(baseline_pixels, backend, 80, 20);
+  check_true(baseline_white.r >= 247 && baseline_white.g >= 247 &&
+             baseline_white.b >= 247);
+  const auto initial = context.shader_runtime_stats();
+  auto draw = [&] {
+    renderer.begin_frame(static_cast<float>(kCanvasWidth),
+                         static_cast<float>(kCanvasHeight), 1.0f);
+    renderer.clear({0,0,0,1});
+    renderer.draw_image_tinted(source, 10, 10, 20, 20, {1,0,0,1});
+    renderer.save();
+    renderer.set_global_alpha(0.5f);
+    renderer.clip_rect(40, 10, 10, 20);
+    renderer.draw_image_tinted(source, 40, 10, 20, 20, {0,1,0,0.5f});
+    renderer.restore();
+    renderer.draw_image(source, 70, 10, 20, 20);
+    renderer.end_frame();
+    auto pixels = context.read_pixels();
+    context.present_frame();
+    return pixels;
+  };
+  auto pixels = draw();
+  const auto red = sample_pixel(pixels, backend, 20, 20);
+  const auto green = sample_pixel(pixels, backend, 45, 20);
+  const auto white = sample_pixel(pixels, backend, 80, 20);
+  check_true(red.r >= 247 && red.g <= 8 && red.b <= 8);
+  check_true(green.g >= 58 && green.g <= 70 && green.r <= 8 && green.b <= 8);
+  check_true(is_background(sample_pixel(pixels, backend, 55, 20)));
+  check_true(white.r >= 247 && white.g >= 247 && white.b >= 247);
+  const auto first = context.shader_runtime_stats();
+  check_equal(first.materials, initial.materials + 1U);
+  check_equal(first.shaders, initial.shaders + 1U);
+  pixels = draw();
+  const auto second = context.shader_runtime_stats();
+  check_equal(second.materials, first.materials);
+  check_equal(second.shaders, first.shaders);
+  check_equal(second.programs_created, first.programs_created);
+  check_equal(second.pipelines_created, first.pipelines_created);
+  check_true(sample_pixel(pixels, backend, 20, 20).r >= 247);
+  std::filesystem::remove(source);
+}
+#endif
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+void validate_isolated_layers(gcanvas::Context& context, flex::Renderer& renderer,
+                              gcanvas::Backend backend) {
+  using flex::Color;
+  using flex::Paint;
+  check_true(renderer.capabilities().isolated_layers);
+  renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 2, 3);
+  check_throws_as(renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 17, 17),
+                  std::length_error);
+  renderer.begin_frame(kCanvasWidth, kCanvasHeight, 1);
+  renderer.clear({0, 0, 0, 1});
+  const auto rect = [&](float x, float y, float w, float h, Color color) {
+    renderer.draw_rect(x, y, w, h, 0, Paint::solid(color), Paint::none(), 0);
+  };
+  renderer.save();
+  renderer.clip_rect(0, 0, 40, 40);
+  renderer.begin_layer(0.5f);
+  rect(2, 2, 24, 24, {1, 0, 0, 0.5f});
+  renderer.begin_layer(0.5f);
+  check_throws_as(renderer.restore(), std::logic_error);
+  renderer.clip_rect(0, 0, 50, 20);
+  rect(14, 2, 36, 24, {0, 0, 1, 1});
+  renderer.translate(70, 0); // child transform cannot leak into its parent
+  renderer.end_layer();
+  rect(28, 22, 10, 10, {0, 1, 0, 1});
+  renderer.end_layer();
+  rect(34, 4, 14, 8, {1, 1, 0, 1}); // parent clip remains active
+  renderer.restore();
+  renderer.begin_layer(0.25f);
+  rect(2, 50, 10, 10, {1, 1, 1, 1});
+  renderer.end_layer();
+  renderer.end_frame();
+  const auto pixels = context.read_pixels();
+  context.present_frame();
+  const auto expect = [&](int x, int y, int r, int g, int b) {
+    const auto p = sample_pixel(pixels, backend, x, y);
+    check_true(std::abs(static_cast<int>(p.r) - r) <= 3 &&
+               std::abs(static_cast<int>(p.g) - g) <= 3 &&
+               std::abs(static_cast<int>(p.b) - b) <= 3 && p.a >= 250);
+  };
+  expect(8, 8, 64, 0, 0);
+  expect(20, 8, 32, 0, 64);
+  expect(30, 8, 0, 0, 64);
+  expect(30, 27, 0, 128, 0);
+  expect(37, 8, 255, 255, 0);
+  expect(45, 8, 0, 0, 0);
+  expect(8, 55, 64, 64, 64);
+}
+#endif
+
 void validate_backend(gcanvas::Backend backend) {
   gcanvas::WindowConfig config{"Flex gCanvas GPU validation", kCanvasWidth,
                              kCanvasHeight};
@@ -248,6 +370,10 @@ void validate_backend(gcanvas::Backend backend) {
                                         static_cast<float>(kCanvasHeight), 1.0f),
                   std::invalid_argument);
   context.set_metrics(window_metrics);
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  validate_image_tint(context, *renderer, backend);
+  validate_isolated_layers(context, *renderer, backend);
+#endif
 
   auto definition = flex::Definition::load(standard_scene_source());
   check_true(definition != nullptr);

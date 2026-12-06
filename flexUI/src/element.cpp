@@ -439,9 +439,10 @@ const std::string* Element::custom_property(const std::string& name) const {
 }
 
 bool Element::set_registered_style_number(
-    const RegisteredStyleProperty& property, float value) {
-  if (!property.write || !std::isfinite(value) ||
-      !detail::style_property_accepts_type(property, &cmeta_type_float)) {
+    const RegisteredStyleProperty& property, double source) {
+  float value = 0.0f;
+  if (!property.write ||
+      !detail::style_property_number_from_double(property, source, value)) {
     return false;
   }
   const auto found = registered_style_numbers_.find(property.id);
@@ -493,6 +494,13 @@ void Element::set_state(Symbol state, bool active) {
     return;
   }
 
+  if (native_paint_ && state == Symbol("hover")) {
+    // The admitted native effect is paint-only and non-inherited. Reuse
+    // Box's existing style computation without invalidating layout.
+    mark_dirty(flex::DirtyFlags::Content);
+    if (owner_box_) owner_box_->notify_dirty_style();
+    mark_paint_dirty();
+  }
   if (widget && widget->state_affects_paint(state)) {
     mark_paint_dirty();
   }

@@ -42,6 +42,17 @@ struct SetStyleNumberMutation {
   double value = 0.0;
 };
 
+// Normalized RGBA is decoded as source-precision numbers. The host admits
+// only registered Color descriptors whose declared domain is UnitInterval.
+struct SetStyleColorMutation {
+  UiHandle target;
+  std::string property;
+  double r = 0.0;
+  double g = 0.0;
+  double b = 0.0;
+  double a = 1.0;
+};
+
 struct SetBindingInputNumberMutation {
   std::string name;
   double value = 0.0;
@@ -62,7 +73,8 @@ using UiMutation =
                  RemoveAttributeMutation, SetClassesMutation,
                  SetUtilitiesMutation, SetStyleNumberMutation,
                  SetBindingInputNumberMutation,
-                 SetBindingInputBoolMutation, SetBindingInputStringMutation>;
+                 SetBindingInputBoolMutation, SetBindingInputStringMutation,
+                 SetStyleColorMutation>;
 
 struct MutationLimits {
   static constexpr std::size_t kDefaultMaxMutations = 256;

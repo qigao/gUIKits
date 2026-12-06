@@ -1,4 +1,4 @@
-#include "tinytest.h"
+#include "tinytest.hpp"
 #include "flexchart/errorband/errorband_parser.h"
 #include <string>
 
@@ -16,12 +16,12 @@ spec("flexchart_errorband_parser") {
             std::string error;
             auto chart = flex::chart::errorband_chart_parse_ast(input, error);
             check(chart != nullptr);
-            check_str_eq(chart->title.c_str(), "Error Band");
-            check_str_eq(chart->width.c_str(), "600");
-            check_str_eq(chart->height.c_str(), "400");
+            check_equal(chart->title.c_str(), "Error Band");
+            check_equal(chart->width.c_str(), "600");
+            check_equal(chart->height.c_str(), "400");
             check(chart->marks.size() == 1);
             auto& mark = chart->marks[0];
-            check_str_eq(mark->type.c_str(), "errorband");
+            check_equal(mark->type.c_str(), "errorband");
             check(mark->encodings.size() >= 2);
             // Find x and y encodings
             std::string x_field, y_field;
@@ -29,8 +29,8 @@ spec("flexchart_errorband_parser") {
                 if (enc->channel == "x") x_field = enc->field;
                 if (enc->channel == "y") y_field = enc->field;
             }
-            check_str_eq(x_field.c_str(), "x_val");
-            check_str_eq(y_field.c_str(), "y_val");
+            check_equal(x_field.c_str(), "x_val");
+            check_equal(y_field.c_str(), "y_val");
         }
 
         it("should parse errorband chart with all fields") {
@@ -49,7 +49,7 @@ spec("flexchart_errorband_parser") {
             std::string error;
             auto chart = flex::chart::errorband_chart_parse_ast(input, error);
             check(chart != nullptr);
-            check_str_eq(chart->title.c_str(), "Measurements");
+            check_equal(chart->title.c_str(), "Measurements");
             check(!chart->datasets.empty());
             check(!chart->datasets[0]->inline_values.empty());
             auto& mark = chart->marks[0];
@@ -59,8 +59,8 @@ spec("flexchart_errorband_parser") {
                 if (enc->channel == "y-error") yerr_field = enc->field;
                 if (enc->channel == "color") color_field = enc->field;
             }
-            check_str_eq(yerr_field.c_str(), "y_error");
-            check_str_eq(color_field.c_str(), "color");
+            check_equal(yerr_field.c_str(), "y_error");
+            check_equal(color_field.c_str(), "color");
         }
 
         it("should parse encoding block") {
@@ -94,7 +94,7 @@ spec("flexchart_errorband_parser") {
             check(chart != nullptr);
             auto& mark = chart->marks[0];
             check(std::get<double>(mark->styles["opacity"]) > 0.49);
-            check_str_eq(std::get<std::string>(mark->styles["interpolate"]).c_str(), "monotone");
+            check_equal(std::get<std::string>(mark->styles["interpolate"]).c_str(), "monotone");
         }
 
         it("should parse expr and range") {
@@ -107,7 +107,7 @@ spec("flexchart_errorband_parser") {
             auto chart = flex::chart::errorband_chart_parse_ast(input, error);
             check(chart != nullptr);
             auto& mark = chart->marks[0];
-            check_str_eq(mark->expr.c_str(), "sin(x) * 100");
+            check_equal(mark->expr.c_str(), "sin(x) * 100");
             check(mark->ranges.count("x") > 0);
             auto& r = mark->ranges["x"];
             check(r.size() == 3);
@@ -126,7 +126,7 @@ spec("flexchart_errorband_parser") {
             auto chart = flex::chart::errorband_chart_parse_ast(input, error);
             check(chart != nullptr);
             check(!chart->datasets.empty());
-            check_str_eq(chart->datasets[0]->source.c_str(), "measurements.json");
+            check_equal(chart->datasets[0]->source.c_str(), "measurements.json");
         }
 
         it("should return nullptr on invalid input") {

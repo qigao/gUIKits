@@ -19,6 +19,7 @@
 #include "widget.h"
 #include <flex/runtime/group.h>
 #include <algorithm>
+#include <memory>
 #include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
@@ -33,6 +34,8 @@ class Box;
 class BoxMutationHost;
 class BoxPreparedMutation;
 class RenderCommandList;
+class UiDocumentInstantiator;
+namespace tailwind { class NativeProgram; }
 
 enum class ElementOwnership {
   Application,
@@ -136,13 +139,21 @@ public:
     return custom_properties_;
   }
   bool set_registered_style_number(const RegisteredStyleProperty& property,
-                                   float value);
+                                   double source);
   bool remove_registered_style_number(RegisteredStylePropertyId property);
   const float* registered_style_number(
       RegisteredStylePropertyId property) const noexcept;
   const std::unordered_map<RegisteredStylePropertyId, float>&
   registered_style_numbers() const noexcept {
     return registered_style_numbers_;
+  }
+  const std::unordered_map<RegisteredStylePropertyId, Color>&
+  registered_style_colors() const noexcept {
+    return registered_style_colors_;
+  }
+
+  const tailwind::NativeProgram* native_paint_program() const noexcept {
+    return native_paint_.get();
   }
 
   // ========== 伪状态操作 ==========
@@ -525,6 +536,7 @@ private:
   friend class Box;
   friend class BoxMutationHost;
   friend class BoxPreparedMutation;
+  friend class UiDocumentInstantiator;
   friend class Widget;
 
   using flex::Group::add;
@@ -556,6 +568,8 @@ private:
   std::unordered_map<Symbol, std::string, SymbolHash> custom_properties_;
   std::unordered_map<RegisteredStylePropertyId, float>
       registered_style_numbers_;
+  std::unordered_map<RegisteredStylePropertyId, Color> registered_style_colors_;
+  std::shared_ptr<const tailwind::NativeProgram> native_paint_;
   std::unordered_set<Symbol, SymbolHash> pseudo_states_;
   std::string text_content_;
   ClickCallback onclick_;

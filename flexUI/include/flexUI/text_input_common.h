@@ -1,10 +1,15 @@
 #ifndef FLEXUI_TEXT_INPUT_COMMON_H
 #define FLEXUI_TEXT_INPUT_COMMON_H
 
+#include <flexUI/box.h>
 #include <flexUI/clipboard.h>
+#include <stdexcept>
 #include <flexUI/element.h>
 #include <flexUI/event.h>
+#include <flexUI/render_command.h>
 
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -51,12 +56,19 @@ inline bool update_cursor_blink(
   return true;
 }
 
-inline bool copy_selection_to_clipboard(const std::string& text) {
-  return !text.empty() && clipboard::write_text(text);
+inline const clipboard::Port& clipboard_for(const Element& elem) {
+  if (!elem.owner_box_) throw std::logic_error("clipboard requires an owned widget");
+  return elem.owner_box_->clipboard_port();
 }
 
-inline bool read_clipboard_text(std::string& text) {
-  text = clipboard::read_text();
+inline bool copy_selection_to_clipboard(const Element& elem, const std::string& text) {
+  if (text.empty()) return false;
+  clipboard_for(elem).write_text(text);
+  return true;
+}
+
+inline bool read_clipboard_text(const Element& elem, std::string& text) {
+  text = clipboard_for(elem).read_text();
   return !text.empty();
 }
 
@@ -403,30 +415,75 @@ inline void finish_drag_selection(
   controller.collapse_if_empty();
 }
 
-inline void clear_composition_state(bool& is_composing, std::string& composition_text) {
+// One drawing policy for both editable widgets. Measure each disjoint clause
+// using the existing text metric policy; do not split or redraw the text.
+template<class Measure>
+inline void draw_composition_underlines(RenderCommandList& commands, float x, float y,
+    float width, const Color& color, const Color& error_color, float plain_height,
+    const std::string& text, const std::vector<CompositionClause>& clauses,
+    float letter_spacing, Measure measure) {
+  if (clauses.empty()) {
+    commands.draw_rect(x, y, width, plain_height, 0, Paint::solid(color), Paint::none(), 0);
+    return;
+  }
+  for (std::size_t i = 0; i < clauses.size(); ++i) {
+    const auto& clause = clauses[i];
+    const float advance = measure(text.substr(clause.begin, clause.end - clause.begin)) +
+        (i + 1 < clauses.size() ? letter_spacing : 0.0f);
+    const bool target = clause.attribute == CompositionAttribute::TargetConverted ||
+                        clause.attribute == CompositionAttribute::TargetInput ||
+                        clause.attribute == CompositionAttribute::Selected ||
+                        clause.attribute == CompositionAttribute::Emphasized;
+    const bool converted = clause.attribute == CompositionAttribute::Converted ||
+                           clause.attribute == CompositionAttribute::FixedConverted;
+    const bool error = clause.attribute == CompositionAttribute::InputError;
+    const float height = target ? 3.0f : (converted || error ? 2.0f : 1.0f);
+    // A narrow break preserves adjacent clause boundaries visually.
+    const float gap = i + 1 < clauses.size() && advance > 2.0f ? 1.0f : 0.0f;
+    commands.draw_rect(x, y, advance - gap, height, 0,
+                       Paint::solid(error ? error_color : color), Paint::none(), 0);
+    x += advance;
+  }
+}
+
+inline void clear_composition_state(bool& is_composing, std::string& composition_text,
+                                    std::optional<std::size_t>& composition_caret,
+                                    std::vector<CompositionClause>& composition_clauses) {
   is_composing = false;
   composition_text.clear();
+  composition_caret.reset();
+  composition_clauses.clear();
 }
 
 inline bool handle_composition_start(
-    bool& is_composing, std::string& composition_text, Element& elem) {
+    bool& is_composing, std::string& composition_text,
+    std::optional<std::size_t>& composition_caret,
+    std::vector<CompositionClause>& composition_clauses, Element& elem) {
   is_composing = true;
   composition_text.clear();
+  composition_caret.reset();
+  composition_clauses.clear();
   elem.mark_paint_dirty();
   return true;
 }
 
 inline bool handle_composition_update(
-    bool& is_composing, std::string& composition_text, const std::string& text, Element& elem) {
+    bool& is_composing, std::string& composition_text,
+    std::optional<std::size_t>& composition_caret,
+    std::vector<CompositionClause>& composition_clauses, const Event& event, Element& elem) {
   is_composing = true;
-  composition_text = text;
+  composition_text = event.composition_text;
+  composition_caret = event.composition_caret;
+  composition_clauses = event.composition_clauses;
   elem.mark_paint_dirty();
   return true;
 }
 
 inline bool handle_composition_end(
-    bool& is_composing, std::string& composition_text, Element& elem) {
-  clear_composition_state(is_composing, composition_text);
+    bool& is_composing, std::string& composition_text,
+    std::optional<std::size_t>& composition_caret,
+    std::vector<CompositionClause>& composition_clauses, Element& elem) {
+  clear_composition_state(is_composing, composition_text, composition_caret, composition_clauses);
   elem.mark_paint_dirty();
   return true;
 }
@@ -434,10 +491,12 @@ inline bool handle_composition_end(
 inline bool handle_focus_out(
     bool& is_composing,
     std::string& composition_text,
+    std::optional<std::size_t>& composition_caret,
+    std::vector<CompositionClause>& composition_clauses,
     float& cursor_blink_time,
     bool& cursor_visible,
     Element& elem) {
-  clear_composition_state(is_composing, composition_text);
+  clear_composition_state(is_composing, composition_text, composition_caret, composition_clauses);
   cursor_blink_time = 0.0f;
   cursor_visible = false;
   elem.mark_paint_dirty();

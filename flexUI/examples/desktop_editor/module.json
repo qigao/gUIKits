@@ -1,0 +1,316 @@
+{
+  "targets": {
+    "flexui_desktop_editor": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_gcanvas_plugin_window_host",
+          "flexUI_controller_toad",
+          "chart_ui",
+          "sdk_salts_core"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME": "\"desktop_editor_assets\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "main.cpp",
+          "native_timeline_widget.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null,
+              "FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"libflexui_document_service.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"../lib/libflexui_document_service.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"../lib/libflexui_document_service.dylib\""
+            }
+          }
+        }
+      ],
+      "runtimeDeps": [
+        "flexui_document_service"
+      ],
+      "preTasks": [
+        {
+          "name": "stage_editor_xml",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor.xml"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor.xml"
+          ]
+        },
+        {
+          "name": "stage_editor_native_paint",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor_native_paint.xml"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor_native_paint.xml"
+          ]
+        },
+        {
+          "name": "stage_editor_css",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor.css"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor.css"
+          ]
+        },
+        {
+          "name": "stage_editor",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor.toad"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor.toad"
+          ]
+        },
+        {
+          "name": "stage_preview",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "preview.ppm"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/preview.ppm"
+          ]
+        }
+      ],
+      "install": {
+        "assets": [
+          {
+            "from": "editor.xml",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "editor_native_paint.xml",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "editor.css",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "editor.toad",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "preview.ppm",
+            "to": "bin/desktop_editor_assets"
+          }
+        ]
+      }
+    },
+    "flexui_document_service": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "flexUI_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "FLEXUI_PLUGIN_BUILD": null,
+          "flexui_document_service_EXPORTS": null
+        }
+      },
+      "sources": {
+        "files": [
+          "document_service.c"
+        ]
+      },
+      "outputPrefix": "lib"
+    },
+    "flexui_desktop_editor_smoke_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_async_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_async",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-async"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_group_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_group",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-group"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_hierarchy_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_hierarchy",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-hierarchy"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_semantic_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_semantic",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-semantic"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_topology_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_topology",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-topology"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_delete_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_delete",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-delete"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_ungroup_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_ungroup",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-ungroup"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    },
+    "flexui_desktop_editor_smoke_selection_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_selection",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-selection"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
+    }
+  }
+}
