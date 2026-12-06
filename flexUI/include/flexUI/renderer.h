@@ -141,9 +141,10 @@ private:
   
   std::optional<flex::LocalPaintProof> prepare_local_text(
       const std::string& text, float x, float y, const std::string& font,
-      float size, bool bold, const flex::Transform& transform,const flex::Color& color) const {
+      float size, bool bold, const flex::Transform& transform,const flex::Color& color,
+      float alpha,const flex::Shadow& shadow,const flex::BlurFilter& blur) const {
     return flex_renderer_->prepare_local_text(text,x,y,font.empty() ? "Arial" : font,
-                                               size,bold,transform,color);
+                                               size,bold,transform,color,alpha,shadow,blur);
   }
   std::size_t local_path_quad_budget() const {
     return flex_renderer_->local_path_quad_budget();
@@ -175,8 +176,9 @@ private:
   }
   std::optional<flex::LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
-      const std::optional<flex::Color>& tint,const flex::Transform& transform,float alpha) const {
-    return flex_renderer_->prepare_local_image(src,x,y,w,h,tint,transform,alpha);
+      const std::optional<flex::Color>& tint,const flex::Transform& transform,float alpha,
+      const flex::Shadow& shadow,const flex::BlurFilter& blur) const {
+    return flex_renderer_->prepare_local_image(src,x,y,w,h,tint,transform,alpha,shadow,blur);
   }
   void replay_local_paint(const flex::LocalPaintProof& proof) {
     proof.replay(*flex_renderer_);

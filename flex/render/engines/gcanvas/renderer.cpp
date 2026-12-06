@@ -801,8 +801,8 @@ public:
     if (inset_shadow) {
       if (fill.type != Paint::Type::None && axis_aligned(state_.transform)) {
         const Vec2 center = state_.transform * Vec2{cx, cy};
-        const Vec2 offset = transformed_shadow_offset();
-        const float scale = shadow_effect_scale();
+        const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
+        const float scale = shadow_effect_scale(state_.transform);
         context_.set_fill_color(to_color(state_.shadow.color, state_.alpha));
         context_.draw_ellipse_inset_shadow(
             center.x, center.y, rx * std::fabs(state_.transform.data[0]),
@@ -828,40 +828,15 @@ public:
     if (static_cast<double>(font_size) > static_cast<double>((std::numeric_limits<int>::max)())) {
       throw std::length_error("gCanvas font size exceeds the context limit");
     }
-    validate_sampled_shadow();
-    ::gcanvas::Font* font = resolve_font(font_family, bold);
-    if (font != nullptr) {
-      context_.set_font(*font);
-    } else {
-      context_.use_default_font();
-    }
-    context_.set_font_size((std::max)(1, static_cast<int>(std::lround(font_size))));
-    if (has_shadow() && !state_.shadow.inset) {
-      prepare_sampled_shadow();
-      context_.draw_text_shadow(x, y, text, state_.shadow.blur * shadow_effect_scale(),
-                                sampled_shadow_spread(), shadow_transform());
-    }
-    context_.set_fill_color(to_color(color, state_.alpha));
-    if (has_blur()) {
-      context_.draw_text_blur(x, y, text, transformed_blur_radius(),
-                              to_transform(state_.transform));
-    } else {
-      context_.draw_text(x, y, text, to_transform(state_.transform));
-    }
-    if (has_shadow() && state_.shadow.inset) {
-      prepare_sampled_shadow();
-      const Vec2 offset = transformed_shadow_offset();
-      context_.draw_text_inset_shadow(
-          x, y, text, offset.x, offset.y,
-          state_.shadow.blur * shadow_effect_scale(), sampled_shadow_spread(),
-          to_transform(state_.transform));
-    }
+    auto* face=resolve_font(font_family,bold);
+    if (!face) face=&context_.get_default_font();
+    draw_text_with_face(text,x,y,*face,(std::max)(1,static_cast<int>(std::lround(font_size))),color);
   }
 
   std::optional<LocalPaintProof> prepare_local_text(
       const std::string& text, float x, float y, const std::string& font_family,
       float font_size, bool bold, const Transform& transform,
-      const Color& color) const override {
+      const Color& color,float alpha,const Shadow& shadow,const BlurFilter& blur) const override {
     // The existing automatic local profile uses a borrowed uniform surface.
     // Query its published metrics and the same registered face as draw_text.
     const auto projection=local_projection();
@@ -873,18 +848,16 @@ public:
     auto* face = resolve_font(font_family, bold);
     if (!face) face = &context_.get_default_font();
     const int size = (std::max)(1,static_cast<int>(std::lround(font_size)));
-    const auto physical = context_.text_quad_bounds(text,*face,size,x,y,
-                                                    to_transform(transform));
+    const auto physical=sampled_quad_bounds(transform,alpha,shadow,blur,color,
+        [&](const ::gcanvas::Transform& sample) {
+          return context_.text_quad_bounds(text,*face,size,x,y,sample);
+        });
     if (physical.empty()) return std::nullopt;
     return LocalPaintProof{logical_source(physical,projection->scale),
-      [this,face,size,text,x,y,transform,projection=*projection,color](Renderer& target) {
-        auto& renderer = require_local_replay(target,transform,projection);
-        // The resolved Context-owned face remains alive after alias removal.
-        // Geometry/placement and bytes are identical to the proof.
-        renderer.context_.set_font(*face);
-        renderer.context_.set_font_size(size);
-        renderer.context_.set_fill_color(to_color(color,renderer.state_.alpha));
-        renderer.context_.draw_text(x,y,text,to_transform(transform));
+      [this,face,size,text,x,y,transform,projection=*projection,color,alpha,shadow,blur](Renderer& target) {
+        auto& renderer=require_local_replay(target,transform,projection,alpha,shadow,blur);
+        // Keep the resolved Context-owned face even after an alias change.
+        renderer.draw_text_with_face(text,x,y,*face,size,color);
       }};
   }
 
@@ -925,8 +898,7 @@ public:
     if (physical.empty()) return std::nullopt;
     return LocalPaintProof{logical_source(physical,projection->scale),
       [this,x,y,w,h,radius,fill,stroke,stroke_width,transform,alpha,projection=*projection](Renderer& target) {
-        auto& renderer=require_local_replay(target,transform,projection);
-        if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared rectangle alpha changed");
+        auto& renderer=require_local_replay(target,transform,projection,alpha,Shadow{},BlurFilter{});
         renderer.draw_rect(x,y,w,h,radius,fill,stroke,stroke_width);
       }};
   }
@@ -951,8 +923,7 @@ public:
     if (physical.empty()) return std::nullopt;
     return LocalPaintProof{logical_source(physical,projection->scale),
       [this,cx,cy,rx,ry,fill,stroke,width,transform,alpha,projection=*projection](Renderer& target) {
-        auto& renderer=require_local_replay(target,transform,projection);
-        if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared round shape alpha changed");
+        auto& renderer=require_local_replay(target,transform,projection,alpha,Shadow{},BlurFilter{});
         if (ry) renderer.draw_ellipse(cx,cy,rx,*ry,fill,stroke,width);
         else renderer.draw_circle(cx,cy,rx,fill,stroke,width);
       }};
@@ -970,19 +941,23 @@ public:
 
   std::optional<LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
-      const std::optional<Color>& tint,const Transform& transform,float alpha) const override {
+      const std::optional<Color>& tint,const Transform& transform,float alpha,
+      const Shadow& shadow,const BlurFilter& blur) const override {
     const auto projection=local_projection();
     if (!projection || src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0 ||
-        (tint && (!capabilities().image_tint || !valid_image_tint(*tint))))
+        (tint && (!capabilities().image_tint || !valid_image_tint(*tint) ||
+                  shadow_active(shadow) || !blur.is_none())))
       return std::nullopt;
-    const auto physical=context_.image_quad_bounds(x,y,w,h,to_transform(transform));
+    const auto physical=sampled_quad_bounds(transform,alpha,shadow,blur,Color::White,
+        [&](const ::gcanvas::Transform& sample) {
+          return context_.image_quad_bounds(x,y,w,h,sample);
+        });
     if (physical.empty()) return std::nullopt;
     // Both default and the fixed color-matrix tint Material emit the same
     // image quad. Arbitrary custom Material geometry is not admitted.
     return LocalPaintProof{logical_source(physical,projection->scale),
-      [this,src,x,y,w,h,tint,transform,alpha,projection=*projection](Renderer& target) {
-        auto& renderer=require_local_replay(target,transform,projection);
-        if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared image alpha changed");
+      [this,src,x,y,w,h,tint,transform,alpha,shadow,blur,projection=*projection](Renderer& target) {
+        auto& renderer=require_local_replay(target,transform,projection,alpha,shadow,blur);
         if (tint) renderer.draw_image_tinted(src,x,y,w,h,*tint);
         else renderer.draw_image(src,x,y,w,h);
       }};
@@ -1040,13 +1015,13 @@ public:
     if (has_shadow() && !state_.shadow.inset) {
       prepare_sampled_shadow();
       context_.draw_image_shadow(x, y, width, height, *found->second,
-                                 state_.shadow.blur * shadow_effect_scale(),
+                                 state_.shadow.blur * shadow_effect_scale(state_.transform),
                                  sampled_shadow_spread(), shadow_transform());
     }
     context_.set_fill_color(to_color(Color::White, state_.alpha));
     if (has_blur()) {
       context_.draw_image_blur(x, y, width, height, *found->second,
-                               transformed_blur_radius(),
+                               transformed_blur_radius(state_.transform,state_.blur),
                                to_transform(state_.transform));
     } else {
       context_.draw_image(x, y, width, height, *found->second,
@@ -1054,10 +1029,10 @@ public:
     }
     if (has_shadow() && state_.shadow.inset) {
       prepare_sampled_shadow();
-      const Vec2 offset = transformed_shadow_offset();
+      const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
       context_.draw_image_inset_shadow(
           x, y, width, height, *found->second, offset.x, offset.y,
-          state_.shadow.blur * shadow_effect_scale(), sampled_shadow_spread(),
+          state_.shadow.blur * shadow_effect_scale(state_.transform), sampled_shadow_spread(),
           to_transform(state_.transform));
     }
   }
@@ -1229,13 +1204,19 @@ private:
   }
 
   GCanvasRenderer& require_local_replay(Renderer& target,const Transform& transform,
-                                       const LocalProjection& projection) const {
+                                       const LocalProjection& projection,float alpha,
+                                       const Shadow& shadow,const BlurFilter& blur) const {
     if (&target!=this) throw std::logic_error("Paint proof belongs to another renderer");
     auto& renderer=static_cast<GCanvasRenderer&>(target);
     renderer.require_frame();
     const auto& m=projection.metrics;
     const auto& now=renderer.context_.metrics();
-    if (renderer.state_.transform!=transform || renderer.has_shadow() || renderer.has_blur() ||
+    const auto& state=renderer.state_;
+    const auto& actual=state.shadow;
+    if (state.transform!=transform || state.alpha!=alpha || state.blur.radius!=blur.radius ||
+        actual.offset_x!=shadow.offset_x || actual.offset_y!=shadow.offset_y ||
+        actual.blur!=shadow.blur || actual.spread!=shadow.spread ||
+        !(actual.color==shadow.color) || actual.inset!=shadow.inset ||
         renderer.context_.get_width()!=projection.w || renderer.context_.get_height()!=projection.h ||
         now.width!=m.width || now.height!=m.height || now.scale_x!=m.scale_x ||
         now.scale_y!=m.scale_y || now.offset_x!=m.offset_x || now.offset_y!=m.offset_y ||
@@ -1377,21 +1358,69 @@ private:
     return true;
   }
 
+  static bool shadow_active(const Shadow& shadow) {
+    return !shadow.is_none() && shadow.color.a>0.0f;
+  }
+
   bool has_shadow() const {
-    return !state_.shadow.is_none() && state_.shadow.color.a > 0.0f;
+    return shadow_active(state_.shadow);
   }
 
   bool has_blur() const {
     return !state_.blur.is_none();
   }
 
-  float transformed_blur_radius() const {
-    const float radius = state_.blur.radius * shadow_effect_scale();
+  static float transformed_blur_radius(const Transform& transform,const BlurFilter& blur) {
+    const float radius = blur.radius * shadow_effect_scale(transform);
     if (!std::isfinite(radius)) {
       throw std::invalid_argument(
           "gCanvas transformed blur radius must remain finite");
     }
     return radius;
+  }
+
+  void draw_text_with_face(const std::string& text,float x,float y,::gcanvas::Font& face,
+                           int size,const Color& color) {
+    validate_sampled_shadow();
+    context_.set_font(face);
+    context_.set_font_size(size);
+    if (has_shadow() && !state_.shadow.inset) {
+      prepare_sampled_shadow();
+      context_.draw_text_shadow(x, y, text, state_.shadow.blur * shadow_effect_scale(state_.transform),
+                                sampled_shadow_spread(), shadow_transform());
+    }
+    context_.set_fill_color(to_color(color, state_.alpha));
+    if (has_blur()) {
+      context_.draw_text_blur(x, y, text, transformed_blur_radius(state_.transform,state_.blur),
+                              to_transform(state_.transform));
+    } else {
+      context_.draw_text(x, y, text, to_transform(state_.transform));
+    }
+    if (has_shadow() && state_.shadow.inset) {
+      prepare_sampled_shadow();
+      const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
+      context_.draw_text_inset_shadow(
+          x, y, text, offset.x, offset.y,
+          state_.shadow.blur * shadow_effect_scale(state_.transform), sampled_shadow_spread(),
+          to_transform(state_.transform));
+    }
+  }
+
+  ::gcanvas::LayerPixelRect sampled_quad_bounds(
+      const Transform& transform,float alpha,const Shadow& shadow,const BlurFilter& blur,
+      const Color& color,
+      const std::function<::gcanvas::LayerPixelRect(const ::gcanvas::Transform&)>& bounds) const {
+    std::optional<::gcanvas::Context::SampledQuadShadow> native_shadow;
+    if (shadow_active(shadow)) {
+      const float scale=shadow_effect_scale(transform);
+      const auto offset=transformed_shadow_offset(transform,shadow);
+      native_shadow=::gcanvas::Context::SampledQuadShadow{
+          offset.x,offset.y,shadow.blur*scale,shadow.spread*scale,
+          to_color(shadow.color,alpha).af(),shadow.inset};
+    }
+    return context_.sampled_quad_bounds(to_transform(transform),
+        blur.is_none()?0.0f:transformed_blur_radius(transform,blur),
+        to_color(color,alpha).af(),native_shadow,bounds);
   }
 
   void draw_path_content(const ::gcanvas::Path& path, const Paint& paint,
@@ -1400,7 +1429,7 @@ private:
     const ::gcanvas::Transform transform = to_transform(state_.transform);
     if (has_blur()) {
       context_.draw_path_blur(path, source, line_width,
-                              transformed_blur_radius(), transform);
+                              transformed_blur_radius(state_.transform,state_.blur), transform);
     } else if (line_width > 0.0f) {
       context_.stroke_path(path, source, line_width, transform);
     } else {
@@ -1415,9 +1444,9 @@ private:
     return std::fabs(state_.transform.data[0]);
   }
 
-  float shadow_effect_scale() const {
-    const float x_scale = std::hypot(state_.transform.data[0], state_.transform.data[3]);
-    const float y_scale = std::hypot(state_.transform.data[1], state_.transform.data[4]);
+  static float shadow_effect_scale(const Transform& transform) {
+    const float x_scale = std::hypot(transform.data[0], transform.data[3]);
+    const float y_scale = std::hypot(transform.data[1], transform.data[4]);
     const float scale = (std::max)(x_scale, y_scale);
     if (!std::isfinite(scale)) {
       throw std::invalid_argument("gCanvas shadow transform scale must be finite");
@@ -1425,23 +1454,21 @@ private:
     return scale;
   }
 
-  Vec2 transformed_shadow_offset() const {
-    return Vec2{state_.transform.data[0] * state_.shadow.offset_x +
-                    state_.transform.data[1] * state_.shadow.offset_y,
-                state_.transform.data[3] * state_.shadow.offset_x +
-                    state_.transform.data[4] * state_.shadow.offset_y};
+  static Vec2 transformed_shadow_offset(const Transform& transform,const Shadow& shadow) {
+    return Vec2{transform.data[0]*shadow.offset_x+transform.data[1]*shadow.offset_y,
+                transform.data[3]*shadow.offset_x+transform.data[4]*shadow.offset_y};
   }
 
   float sampled_shadow_spread() const {
-    return state_.shadow.spread * shadow_effect_scale();
+    return state_.shadow.spread * shadow_effect_scale(state_.transform);
   }
 
   void validate_sampled_shadow() const {
     if (has_shadow()) {
-      const float scale = shadow_effect_scale();
+      const float scale = shadow_effect_scale(state_.transform);
       const float blur = state_.shadow.blur * scale;
       const float spread = state_.shadow.spread * scale;
-      const Vec2 offset = transformed_shadow_offset();
+      const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
       if (!std::isfinite(blur) || !std::isfinite(spread) ||
           !std::isfinite(offset.x) || !std::isfinite(offset.y)) {
         throw std::invalid_argument("gCanvas transformed shadow values must remain finite");
@@ -1451,7 +1478,7 @@ private:
 
   ::gcanvas::Transform shadow_transform() const {
     ::gcanvas::Transform transform = to_transform(state_.transform);
-    const Vec2 offset = transformed_shadow_offset();
+    const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
     transform.e += offset.x;
     transform.f += offset.y;
     return transform;
@@ -1466,7 +1493,7 @@ private:
       return;
     }
     prepare_sampled_shadow();
-    context_.draw_path_shadow(path, line_width, state_.shadow.blur * shadow_effect_scale(),
+    context_.draw_path_shadow(path, line_width, state_.shadow.blur * shadow_effect_scale(state_.transform),
                               sampled_shadow_spread(), shadow_transform());
   }
 
@@ -1475,10 +1502,10 @@ private:
       return;
     }
     prepare_sampled_shadow();
-    const Vec2 offset = transformed_shadow_offset();
+    const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
     context_.draw_path_inset_shadow(
         path, line_width, offset.x, offset.y,
-        state_.shadow.blur * shadow_effect_scale(), sampled_shadow_spread(),
+        state_.shadow.blur * shadow_effect_scale(state_.transform), sampled_shadow_spread(),
         to_transform(state_.transform));
   }
 
@@ -1496,7 +1523,7 @@ private:
     }
     const float scale = shadow_scale();
     const Bounds bounds = transformed_rect(x,y,width,height,state_.transform);
-    const Vec2 offset = transformed_shadow_offset();
+    const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
     if (state_.shadow.inset) {
       if (fill.type == Paint::Type::None) {
         unsupported("inset shadows for stroke-only rectangles");
@@ -1545,7 +1572,7 @@ private:
     }
     const float scale = shadow_scale();
     const Vec2 center = state_.transform * Vec2{cx, cy};
-    const Vec2 offset = transformed_shadow_offset();
+    const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
     if (state_.shadow.inset) {
       if (fill.type == Paint::Type::None) {
         unsupported("inset shadows for stroke-only circles");
@@ -1676,13 +1703,13 @@ private:
     if (has_shadow() && !state_.shadow.inset) {
       prepare_sampled_shadow();
       context_.draw_image_shadow(x, y, draw_width, draw_height, *found->second,
-                                 state_.shadow.blur * shadow_effect_scale(),
+                                 state_.shadow.blur * shadow_effect_scale(state_.transform),
                                  sampled_shadow_spread(), shadow_transform());
     }
     context_.set_fill_color(to_color(Color::White, state_.alpha));
     if (has_blur()) {
       context_.draw_image_blur(x, y, draw_width, draw_height, *found->second,
-                               transformed_blur_radius(),
+                               transformed_blur_radius(state_.transform,state_.blur),
                                to_transform(state_.transform));
     } else {
       context_.draw_image(x, y, draw_width, draw_height, *found->second,
@@ -1690,10 +1717,10 @@ private:
     }
     if (has_shadow() && state_.shadow.inset) {
       prepare_sampled_shadow();
-      const Vec2 offset = transformed_shadow_offset();
+      const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
       context_.draw_image_inset_shadow(
           x, y, draw_width, draw_height, *found->second, offset.x, offset.y,
-          state_.shadow.blur * shadow_effect_scale(), sampled_shadow_spread(),
+          state_.shadow.blur * shadow_effect_scale(state_.transform), sampled_shadow_spread(),
           to_transform(state_.transform));
     }
   }
