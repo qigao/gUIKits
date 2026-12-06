@@ -53,9 +53,11 @@ public:
   void render_overlays(Element* root);
 
 private:
+  class VisualDirtyRecording;
   void render_element(Element* elem, const flex::Transform& parent_transform,
                       const flex::RendererCapabilities& capabilities,
-                      const flex::Bounds& viewport, RenderCommandList& commands);
+                      const flex::Bounds& viewport, RenderCommandList& commands,
+                      VisualDirtyRecording& visual_dirty);
   void render_overlays(Element* root,
                        const flex::RendererCapabilities& capabilities,
                        RenderCommandList& commands);
