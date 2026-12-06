@@ -905,6 +905,7 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
+  validate_snapshot();
   const auto caps = renderer.capabilities();
   validate_shadow_and_blur(caps);
   const auto plan = prepare_layers(renderer);
@@ -1015,6 +1016,7 @@ void RenderCommandCache::clear(Renderer& renderer) {
 
 void RenderCommandList::replay_retained(Renderer& renderer,
                                         RenderCommandCache& cache) const {
+  validate_snapshot();
   if (has_layers())
     throw std::logic_error("retained replay does not support isolated layers");
   auto caps = renderer.capabilities();
