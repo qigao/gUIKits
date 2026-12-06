@@ -40,6 +40,48 @@ bool nearly_equal(float lhs, float rhs) {
   return std::fabs(lhs - rhs) <= 0.001f;
 }
 
+// Replay accepts raw commands through append(). Use the same visibility rules
+// as the recording helpers once the complete snapshot has been validated.
+bool is_empty_draw(const RenderCommand& command) {
+  return std::visit(Overloaded{
+      [](const FillPathCommand& c) {
+        return c.d.empty() || !is_visible_paint(c.paint);
+      },
+      [](const StrokePathCommand& c) {
+        return c.d.empty() || !is_visible_stroke(c.paint, c.width);
+      },
+      [](const DrawRectCommand& c) {
+        return c.width <= 0.0f || c.height <= 0.0f ||
+               (!is_visible_paint(c.fill) && !is_visible_stroke(c.stroke, c.stroke_width));
+      },
+      [](const DrawLineCommand& c) {
+        return !is_visible_stroke(c.paint, c.width) ||
+               (nearly_zero(c.x2 - c.x1) && nearly_zero(c.y2 - c.y1));
+      },
+      [](const DrawCircleCommand& c) {
+        return c.radius <= 0.0f ||
+               (!is_visible_paint(c.fill) && !is_visible_stroke(c.stroke, c.stroke_width));
+      },
+      [](const DrawEllipseCommand& c) {
+        return c.radius_x <= 0.0f || c.radius_y <= 0.0f ||
+               (!is_visible_paint(c.fill) && !is_visible_stroke(c.stroke, c.stroke_width));
+      },
+      [](const DrawTextCommand& c) {
+        return c.text.empty() || c.size <= 0.0f || c.color.a <= 0.0f;
+      },
+      [](const DrawImageCommand& c) {
+        return c.src.empty() || c.width <= 0.0f || c.height <= 0.0f;
+      },
+      [](const DrawSvgCommand& c) {
+        return c.src.empty() || c.width <= 0.0f || c.height <= 0.0f;
+      },
+      [](const DrawSvgDataCommand& c) {
+        return c.data.empty() || c.width <= 0.0f || c.height <= 0.0f;
+      },
+      [](const auto&) { return false; }
+  }, command);
+}
+
 bool transforms_equal(const Transform& lhs, const Transform& rhs) {
   for (int i = 0; i < 9; ++i) {
     if (lhs.data[i] != rhs.data[i]) {
@@ -303,6 +345,7 @@ build_retained_plan(const std::vector<RenderCommand>& commands) {
   RetainedReplayState state;
   for (size_t i = 0; i < commands.size(); ++i) {
     const auto& command = commands[i];
+    if (is_empty_draw(command)) continue;
     std::visit(
         Overloaded{
             [&](const FillPathCommand& cmd) {
@@ -549,7 +592,7 @@ std::optional<flex::LocalLayerSource> single_filter_source(
       // Same inherited save/layer alpha base as the immediate renderer.
       const float base = saves.empty() ? 1.0f : saves.back().alpha;
       state.alpha = (std::max)(0.0f,(std::min)(1.0f,base*alpha->alpha));
-    } else if (!inside ||
+    } else if (!inside || is_empty_draw(command) ||
                std::holds_alternative<ClipRectCommand>(command) ||
                std::holds_alternative<ResetClipCommand>(command)) {
       // Alpha/clip cannot expand support. Root draws do not enter capture.
@@ -918,6 +961,7 @@ void RenderCommandList::replay(Renderer& renderer) const {
       continue;
     }
     const auto& command = commands_[index];
+    if (is_empty_draw(command)) continue;
     std::visit(
         Overloaded{
             [&](const BeginFrameCommand& cmd) {
@@ -1094,7 +1138,7 @@ void RenderCommandList::replay_retained(Renderer& renderer,
     flex::PaintHandle anchor = nullptr;
     for (size_t next = index + 1; next < cache.entries_.size(); ++next) {
       const auto& entry = cache.entries_[next];
-      if (entry.retained && entry.handle) {
+      if (plan[next].cacheable && entry.retained && entry.handle) {
         anchor = entry.handle;
         break;
       }
@@ -1105,6 +1149,7 @@ void RenderCommandList::replay_retained(Renderer& renderer,
   RetainedReplayState state;
   for (size_t i = 0; i < commands_.size(); ++i) {
     const auto& command = commands_[i];
+    if (is_empty_draw(command)) continue;
     const auto& planned = plan[i];
 
     std::visit(
