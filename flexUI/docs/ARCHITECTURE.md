@@ -1,6 +1,8 @@
 # flexUI 架构
 
-flexUI 的目标是用 CSS 描述界面状态，再把同一棵 Element 树投射到不同渲染后端。
+flexUI 使用同一棵 Element 树描述并绘制界面。当前样式包括 CSS/Utility JIT 和原生
+Tailwind 绘制属性。后续迁移见[原生样式与后端效果设计](TAILWIND_NATIVE_BACKENDS_DESIGN.md)
+及 [XML 组件模块 Schema 提案](XML_COMPONENT_MODULE_SCHEMA_DESIGN.md)。
 当前分层只保留一个主事实源：Element 树和它的 computed style。
 
 ## 分层

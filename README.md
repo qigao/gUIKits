@@ -4,19 +4,19 @@ Stun is a native C/C++ UI and charting stack built around **FlexUI**, **Flex**,
 and **gCanvas**. Current applications use XML, the existing CSS/Tailwind utility
 catalog, and Toad controllers without requiring a browser runtime.
 
-Native typed Tailwind and Slang Shader/Material integration are planned in
+FlexUI supports typed Native Tailwind paint and gCanvas Shader/Material
+replay in the desktop editor, including image tint, group opacity, and
+Gaussian blur. The broader authoring and effect contracts are tracked in
 [#17](https://github.com/qigao/stun/issues/17) and
-[#414](https://github.com/qigao/stun/issues/414). The current SDK migration
-provides the Toad controller foundation; it does not implement those render
-or authoring changes.
+[#414](https://github.com/qigao/stun/issues/414).
 
 ## Application authoring and ownership
 
 - **XML** describes UI structure and static properties; FlexUI compiles it into an
   immutable `CompiledUiProgram` before instantiation.
-- **CSS** currently owns the style cascade and animation declarations. The
-  current utility catalog generates CSS into that same cascade. The planned
-  Native Tailwind compiler will produce typed native properties directly.
+- **Styles** use the existing CSS cascade and utility catalog, with a
+  Native Tailwind path for typed paint utilities. Both feed the same Element
+  tree and render pipeline.
 - **Toad** controllers receive typed event snapshots and request bounded
   UI mutations and service commands. The architecture keeps Element pointers,
   renderer access, and GPU resources in the native host.
@@ -27,21 +27,23 @@ or authoring changes.
 - **gCanvas** owns canvas/window/GPU drawing resources and consumes rendering
   commands; application semantics remain in FlexUI.
 
-These ownership rules are the design contract. Current scope matters:
+The current implementation and remaining work follow these ownership rules.
 
 | Area | Current implementation | Remaining work |
 | --- | --- | --- |
 | Unicode/text | Strict scalar scanning, emoji property/presentation separation, grapheme-based approximate layout, and XML UTF-8 admission | Real shaping/measurement integration, editable grapheme geometry, complete application boundary coverage ([#15](https://github.com/qigao/stun/issues/15)) |
 | XML | Registered content preflight, anonymous nodes, natural text, strict UTF-8 admission, and real headless load/reload regressions | Complete property/event/binding schemas, stable internal identity, precise decoded-text source maps, and ordered mixed content ([#16](https://github.com/qigao/stun/issues/16)) |
-| CSS/Tailwind | Catalog-based utility compilation into the existing StyleEngine cascade | Native typed Tailwind compilation and backend effect contracts ([#17](https://github.com/qigao/stun/issues/17)) |
+| CSS/Tailwind | Catalog-based CSS utilities and Native Tailwind typed paint | Native layout, general style migration, and broader effect admission ([#17](https://github.com/qigao/stun/issues/17)) |
 | Desktop delivery | Native application/controller code using the current Toad Host ABI v1 | SDK/runtime qualification ([#411](https://github.com/qigao/stun/issues/411)), supported installed distributions/platforms, and physical-GPU qualification ([#31](https://github.com/qigao/stun/issues/31)) |
-| Programmable effects | Existing gCanvas drawing paths and backend shaders | Slang assets, shared Shader/Material parameters, and offscreen composition ([#414](https://github.com/qigao/stun/issues/414)) |
+| Programmable effects | Released gCanvas shader assets, Shader/Material image tint, and isolated Gaussian layers | Broader backend effect coverage and resource contracts ([#414](https://github.com/qigao/stun/issues/414)) |
 
 See the [architecture](flexUI/docs/ARCHITECTURE.md),
 [XML/CSS/Toad decision](flexUI/docs/XML_CSS_TOAD_ARCHITECTURE.md),
 [desktop design](flexUI/docs/FLEXUI_DESKTOP_DESIGN.md),
 [controller design](flexUI/docs/TOAD_CONTROLLER_DESIGN.md), and
 [current utility JIT design](flexUI/docs/TAILWIND_JIT_DEFAULT_DESIGN.md).
+The migration proposals cover [Native Tailwind and backend effects](flexUI/docs/TAILWIND_NATIVE_BACKENDS_DESIGN.md)
+and the [XML component module schema](flexUI/docs/XML_COMPONENT_MODULE_SCHEMA_DESIGN.md).
 The application umbrella is [#1](https://github.com/qigao/stun/issues/1).
 
 ## Major modules
