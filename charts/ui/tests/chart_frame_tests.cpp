@@ -1001,6 +1001,32 @@ spec("GraphCanvas M1b immutable native graph worker and revision gate") {
     check_equal(node_by_id(model, "blocker")->y, 30.0);
   }
 
+  it("rejects a result from another document with matching revisions") {
+    GraphEditDocument model;
+    check_true(static_cast<bool>(model.initialize(example())));
+    GraphEditDocument other;
+    check_true(static_cast<bool>(other.initialize(example())));
+    GraphEditDocument copy = model;
+    constexpr std::uint64_t mount = 17;
+    charts::ui::GraphRouteWorker worker;
+    check_true(static_cast<bool>(worker.submit_move(model, "alpha", 32.0, 14.0, mount)));
+    worker.wait();
+    auto ready = worker.poll();
+    check_true(static_cast<bool>(ready));
+    if (!ready) return;
+    check_true(static_cast<bool>(ready->status()));
+    for (auto *target : {&other, &copy}) {
+      check_equal(target->snapshot().revision, model.snapshot().revision);
+      const auto rejected = target->accept_prepared_move(std::move(*ready), mount);
+      check(rejected.error == GraphEditError::Conflict);
+      if (rejected) return;
+      check_equal(node_by_id(*target, "alpha")->x, 55.0);
+      check_equal(target->undo_count(), 0U);
+    }
+    check_true(static_cast<bool>(model.accept_prepared_move(std::move(*ready), mount)));
+    check_equal(node_by_id(model, "alpha")->x, 87.0);
+  }
+
   it("rejects a completed but STALE result after another owner commit") {
     GraphEditDocument model;
     check_true(static_cast<bool>(model.initialize(example())));

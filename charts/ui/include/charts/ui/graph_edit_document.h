@@ -134,6 +134,15 @@ public:
 private:
   friend class GraphRouteWorker;
   const std::thread::id owner_thread_ = std::this_thread::get_id();
+  struct DocumentToken {};
+  struct DocumentIdentity {
+    DocumentIdentity() = default;
+    // A copied document starts with its own worker identity.
+    DocumentIdentity(const DocumentIdentity &) : DocumentIdentity() {}
+    const std::shared_ptr<const DocumentToken> token =
+        std::make_shared<DocumentToken>();
+  };
+  DocumentIdentity identity_;
   struct MovePreview {
     std::string id;
     double original_x = 0.0;
@@ -171,6 +180,7 @@ public:
     std::vector<IndexedRouteSegment> index_;
     GraphEditStatus status_{GraphEditError::Conflict, "empty worker result"};
     std::shared_ptr<std::atomic_bool> cancelled_;
+    std::shared_ptr<const DocumentToken> document_token_;
     std::uint64_t expected_revision_ = 0;
     std::uint64_t expected_document_revision_ = 0;
     std::uint64_t expected_geometry_revision_ = 0;

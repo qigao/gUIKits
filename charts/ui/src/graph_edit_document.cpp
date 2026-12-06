@@ -525,6 +525,8 @@ GraphEditStatus GraphEditDocument::accept_prepared_move(
       prepared.cancelled_->load(std::memory_order_acquire))
     return reject(GraphEditError::Conflict, "worker operation was canceled");
   if (!prepared.status_) return prepared.status_;
+  if (prepared.document_token_ != identity_.token)
+    return reject(GraphEditError::Conflict, "worker result belongs to a different document");
   if (prepared.mount_generation_ == 0 ||
       current_mount_generation != prepared.mount_generation_)
     return reject(GraphEditError::Conflict, "graph widget mount generation changed");
@@ -587,9 +589,11 @@ GraphEditStatus GraphRouteWorker::submit_move(
     future_ = std::async(
         std::launch::async,
         [baseline = std::move(baseline), old_index = std::move(old_index),
-         flag, id = std::move(node_id), dx, dy, mount_generation]() mutable {
+         flag, document_token = owner.identity_.token, id = std::move(node_id),
+         dx, dy, mount_generation]() mutable {
           GraphEditDocument::PreparedMove result;
           result.cancelled_ = flag;
+          result.document_token_ = std::move(document_token);
           result.expected_revision_ = baseline.revision;
           result.expected_document_revision_ = baseline.document_revision;
           result.expected_geometry_revision_ = baseline.geometry_revision;
