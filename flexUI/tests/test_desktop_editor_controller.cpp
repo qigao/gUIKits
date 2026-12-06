@@ -118,6 +118,37 @@ void check_text_mutation(const flexUI::ScriptCallResult &result, const std::stri
 } // namespace
 
 spec("FlexUI desktop editor Toad controller") {
+  it("toggles the Gaussian5 switch on the routed group") {
+    auto controller = load_controller();
+    check_not_null(controller.module.get());
+    if (!controller.module) return;
+    const auto resolved = controller.module->resolve_export(
+        "gaussian_clicked", flexUI::ScriptCallbackKind::Event);
+    check_true(bool(resolved));
+    check_true(resolved.handle.has_value());
+    if (!resolved || !resolved.handle) return;
+    flexUI::ScriptEventSnapshot event;
+    event.event = flexUI::UiEventKind::Click;
+    event.target = {"gaussian-blue", 24};
+    event.current_target = {"gaussian-group", 23};
+    flexUI::ScriptCallContext context;
+    context.callback = flexUI::ScriptCallbackKind::Event;
+    context.event = &event;
+    for (double expected : {0.0, 1.0, 0.0}) {
+      const auto result = controller.module->call(*resolved.handle, context);
+      check_true(bool(result));
+      check_true(result.commands.empty());
+      check_equal(result.mutations.size(), std::size_t{1});
+      if (!result || result.mutations.size() != 1) return;
+      const auto& mutation = std::get<flexUI::SetStyleNumberMutation>(
+          result.mutations.mutations().front());
+      check_equal(mutation.target.id, std::string("gaussian-group"));
+      check_equal(mutation.target.generation, std::uint64_t{23});
+      check_equal(mutation.property, std::string("group-gaussian5"));
+      check_equal(mutation.value, expected);
+    }
+  }
+
   it("toggles the routed group, not the child hit target") {
     auto controller = load_controller();
     check_not_null(controller.module.get());

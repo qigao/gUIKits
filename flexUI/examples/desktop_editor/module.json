@@ -379,6 +379,32 @@
         "args": ["--exe", "${artifact:flexui_desktop_editor}"],
         "timeout": 45
       }
+    },
+    "flexui_desktop_editor_smoke_native_paint_opengl_test": {
+      "kind": "header_only",
+      "when": { "os": "linux" },
+      "runtimeDeps": ["flexui_desktop_editor"],
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_native_paint_opengl",
+        "labels": ["flexui", "integration", "gpu", "toad", "plugin"],
+        "tool": "test-native-paint",
+        "args": ["--exe", "${artifact:flexui_desktop_editor}", "--backend", "opengl",
+                 "--out", "$builddir/native-paint-opengl", "--timeout", "40"],
+        "timeout": 55
+      }
+    },
+    "flexui_desktop_editor_smoke_native_paint_vulkan_test": {
+      "kind": "header_only",
+      "when": { "os": "linux", "config": "vulkan" },
+      "runtimeDeps": ["flexui_desktop_editor"],
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_native_paint_vulkan",
+        "labels": ["flexui", "integration", "gpu", "toad", "plugin"],
+        "tool": "test-native-paint",
+        "args": ["--exe", "${artifact:flexui_desktop_editor}", "--backend", "vulkan",
+                 "--out", "$builddir/native-paint-vulkan", "--timeout", "40"],
+        "timeout": 55
+      }
     }
   }
 }

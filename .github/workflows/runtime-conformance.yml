@@ -188,6 +188,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             ninja-build pkgconf xorg-dev libgl1-mesa-dev libdrm-dev \
             libxkbcommon-dev libwayland-dev wayland-protocols xvfb xauth libgl1-mesa-dri \
+            mesa-vulkan-drivers python3-pil \
             autoconf autoconf-archive automake libtool libltdl-dev python3-venv libclang-rt-dev python3-xlib
           bash .github/scripts/build-re2c-master.sh
       - name: Cache pinned vcpkg dependencies
@@ -603,6 +604,8 @@ jobs:
             ${{ runner.temp }}/flowchart-mermaid-oracle.json
             build/flowchart.log
             build/typed-animation.log
+            build/runtime-conformance/native-paint-opengl/
+            build/runtime-conformance/native-paint-vulkan/
             build/measurement.log
             build/xml-runtime.log
             build/tui-long-session-metrics.json

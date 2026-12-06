@@ -88,6 +88,11 @@
       "args": ["$root/.github/scripts/gcanvas_x11_capture_e2e.py"],
       "description": "Check outside-window GraphCanvas release on X11 with python-xlib"
     },
+    "test-native-paint": {
+      "program": "python3",
+      "args": ["$root/.github/scripts/gui_native_e2e.py", "--native-paint"],
+      "description": "Check native desktop editor paint against the X11 pixel oracles"
+    },
     "restore-gcanvas": {
       "program": "python",
       "args": [

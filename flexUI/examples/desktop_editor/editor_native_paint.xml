@@ -13,11 +13,20 @@
             <div id="layer-blue" native-paint="group-opacity-50"/>
           </div>
         </div>
-        <label id="preview-caption">Hover / click the tint or isolated group</label>
+        <div id="gaussian-swatch">
+          <div id="gaussian-group" focusable="false"
+               native-paint="group-opacity-75 group-gaussian5-off hover:group-gaussian5-on"
+               on:click="gaussian_clicked">
+            <div id="gaussian-red"/>
+            <div id="gaussian-blue" native-paint="group-opacity-50"/>
+            <div id="gaussian-impulse"/>
+          </div>
+        </div>
+        <label id="preview-caption">Tint · Group · Gaussian5</label>
       </div>
       <button id="save" on:click="save_document">Save</button>
     </div>
     <textarea id="document">Build native desktop interfaces with XML, Native Tailwind, Toad, and gCanvas.</textarea>
-    <label id="runtime">gCanvas · Slang material · isolated groups · Toad JIT</label>
+    <label id="runtime">gCanvas · Slang material · isolated groups · Gaussian5 · Toad JIT</label>
   </main>
 </ui>
