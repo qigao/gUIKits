@@ -192,6 +192,23 @@
         ],
         "program": "${artifact:flexui_desktop_editor}"
       }
+    },
+    "flexui_desktop_editor_smoke_group_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_group",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-group"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
     }
   }
 }
