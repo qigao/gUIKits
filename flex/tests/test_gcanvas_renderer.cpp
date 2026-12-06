@@ -592,18 +592,24 @@ suite("Flex gCanvas renderer") {
     auto budget=renderer->local_path_quad_budget();
     const auto initial=budget;
     const auto solid=flex::Paint::solid(flex::Color::White);
-    const auto none=flex::Paint::none();
     const auto affine=flex::create_transform(32,12,20,1.2f,.8f);
     const auto axis=flex::create_transform(4,5,0,2,2);
-    const auto rect=renderer->prepare_local_rect(2,3,8,6,1,solid,none,0,
+    flex::LinearGradient gradient(.0f,.0f,.16f,.0f);
+    gradient.add_stop(0.0f,flex::Color::Red);
+    gradient.add_stop(1.0f,flex::Color::Blue);
+    const auto rect=renderer->prepare_local_rect(2,3,8,6,1,flex::Paint(gradient),solid,2,
                                                   affine,.5f,budget);
     check_true(rect.has_value());
     check_true(budget<initial);
     const auto retained=budget;
-    const auto analytic=renderer->prepare_local_rect(2,3,8,6,1,solid,none,0,
+    const auto analytic=renderer->prepare_local_rect(2,3,8,6,1,solid,solid,1,
                                                        axis,.5f,budget);
     const auto image=renderer->prepare_local_image("native-proof.ppm",1,2,8,6,
-                                                   affine,.5f);
+                                                   std::nullopt,affine,.5f);
+    const auto tinted=renderer->prepare_local_image("native-proof.ppm",1,2,8,6,
+                                                    flex::Color{.5f,.8f,1,.6f},affine,.5f);
+    check_true(tinted.has_value());
+    check_equal(canvas.created_images,0);
     check_true(analytic.has_value());
     check_true(image.has_value());
     check_equal(budget,retained);
@@ -615,12 +621,14 @@ suite("Flex gCanvas renderer") {
     renderer->set_transform(affine);
     rect->replay(*renderer);
     image->replay(*renderer);
-    check_equal(canvas.paths,1);
+    check_equal(canvas.paths,2);
     check_equal(canvas.images,1);
     check_true(canvas.rects.empty());
     renderer->set_transform(axis);
     analytic->replay(*renderer);
-    check_equal(canvas.rects.size(),std::size_t{1});
+    check_equal(canvas.rects.size(),std::size_t{2});
+    check_false(canvas.rects.front().stroke);
+    check_true(canvas.rects.back().stroke);
     check_equal(canvas.rects.front().x,8.0f);
     check_equal(canvas.rects.front().y,11.0f);
     check_equal(canvas.rects.front().width,16.0f);

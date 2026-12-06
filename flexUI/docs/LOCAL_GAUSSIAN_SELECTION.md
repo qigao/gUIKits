@@ -95,3 +95,7 @@ local capture.
 ## Affine rectangles and images
 
 Local preflight uses the same native quad projection as ordinary image and analytic rectangle draws. Other finite affine rectangle fills reuse the prepared path mesh and its frame budget.
+
+## Styled rectangles and tinted images
+
+Gradient fills and stroke meshes retain their ordinary paint order and share the prepared path budget. Fixed image tint uses the same native image quad and material as replay.

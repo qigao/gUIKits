@@ -894,7 +894,11 @@ public:
       std::size_t& remaining_quads) const override {
     const auto projection=local_projection();
     if (!projection || paint.type==Paint::Type::None || data.empty()) return std::nullopt;
-    return prepare_path_proof(::gcanvas::Path::from_svg(data),paint,width,
+    if (!std::isfinite(width) || width<0)
+      throw std::invalid_argument("Prepared path width must be finite and non-negative");
+    return prepare_path_proof(::gcanvas::Path::from_svg(data),
+                              width==0 ? paint : Paint::none(),
+                              width>0 ? paint : Paint::none(),width,
                               transform,alpha,remaining_quads,*projection);
   }
 
@@ -903,12 +907,14 @@ public:
       float stroke_width,const Transform& transform,float alpha,
       std::size_t& remaining_quads) const override {
     const auto projection=local_projection();
-    if (!projection || fill.type!=Paint::Type::Solid || stroke.type!=Paint::Type::None ||
+    if (!projection ||
+        (fill.type==Paint::Type::None && (stroke.type==Paint::Type::None || stroke_width<=0)) ||
+        !std::isfinite(stroke_width) ||
         !std::isfinite(radius) || radius<0 || radius>(std::min)(w,h) ||
         !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
       return std::nullopt;
     if (rectangle_requires_path(fill,stroke,transform))
-      return prepare_path_proof(rectangle_path(x,y,w,h,radius),fill,0,
+      return prepare_path_proof(rectangle_path(x,y,w,h,radius),fill,stroke,stroke_width,
                                 transform,alpha,remaining_quads,*projection);
     const auto bounds=transformed_rect(x,y,w,h,transform);
     const auto physical=context_.rect_quad_bounds(bounds.x,bounds.y,bounds.width,bounds.height);
@@ -923,18 +929,21 @@ public:
 
   std::optional<LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
-      const Transform& transform,float alpha) const override {
+      const std::optional<Color>& tint,const Transform& transform,float alpha) const override {
     const auto projection=local_projection();
-    if (!projection || src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
+    if (!projection || src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0 ||
+        (tint && (!capabilities().image_tint || !valid_image_tint(*tint))))
       return std::nullopt;
     const auto physical=context_.image_quad_bounds(x,y,w,h,to_transform(transform));
     if (physical.empty()) return std::nullopt;
-    // Default image geometry is independent of decoded image pixels.
+    // Both default and the fixed color-matrix tint Material emit the same
+    // image quad. Arbitrary custom Material geometry is not admitted.
     return LocalPaintProof{logical_source(physical,projection->scale),
-      [this,src,x,y,w,h,transform,alpha,projection=*projection](Renderer& target) {
+      [this,src,x,y,w,h,tint,transform,alpha,projection=*projection](Renderer& target) {
         auto& renderer=require_local_replay(target,transform,projection);
         if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared image alpha changed");
-        renderer.draw_image(src,x,y,w,h);
+        if (tint) renderer.draw_image_tinted(src,x,y,w,h,*tint);
+        else renderer.draw_image(src,x,y,w,h);
       }};
   }
 
@@ -1195,20 +1204,36 @@ private:
   }
 
   std::optional<LocalPaintProof> prepare_path_proof(
-      const ::gcanvas::Path& path,const Paint& paint,float width,const Transform& transform,
-      float alpha,std::size_t& remaining_quads,const LocalProjection& projection) const {
-    const auto prepared=context_.prepare_path(path,to_paint(paint,alpha),width,
-                                              to_transform(transform),remaining_quads);
-    if (prepared.bounds().empty()) return std::nullopt;
-    return LocalPaintProof{logical_source(prepared.bounds(),projection.scale),
-      [this,prepared,transform,alpha](Renderer& target) {
+      const ::gcanvas::Path& path,const Paint& fill,const Paint& stroke,float width,
+      const Transform& transform,float alpha,std::size_t& remaining_quads,
+      const LocalProjection& projection) const {
+    using Prepared = ::gcanvas::Context::PreparedPath;
+    std::optional<Prepared> filled,outlined;
+    ::gcanvas::LayerPixelRect physical{};
+    const auto prepare=[&](const Paint& paint,float line_width,std::optional<Prepared>& target) {
+      target=context_.prepare_path(path,to_paint(paint,alpha),line_width,
+                                   to_transform(transform),remaining_quads);
+      const auto b=target->bounds();
+      if (b.empty()) return;
+      if (physical.empty()) physical=b;
+      else physical={(std::min)(physical.x0,b.x0),(std::min)(physical.y0,b.y0),
+                     (std::max)(physical.x1,b.x1),(std::max)(physical.y1,b.y1)};
+    };
+    if (fill.type!=Paint::Type::None) prepare(fill,0.0f,filled);
+    if (stroke.type!=Paint::Type::None && width>0) prepare(stroke,width,outlined);
+    if (physical.empty()) return std::nullopt;
+    // Preserve two real stencil/paint operations and their order, not a
+    // single expanded approximate mesh. Both charge the same plan budget.
+    return LocalPaintProof{logical_source(physical,projection.scale),
+      [this,filled,outlined,transform,alpha](Renderer& target) {
         if (&target!=this) throw std::logic_error("Path proof belongs to another renderer");
         auto& renderer=static_cast<GCanvasRenderer&>(target);
         renderer.require_frame();
         if (renderer.state_.transform!=transform || renderer.state_.alpha!=alpha ||
             renderer.has_shadow() || renderer.has_blur())
           throw std::logic_error("Prepared path state changed before replay");
-        renderer.context_.submit_prepared_path(prepared);
+        if (filled) renderer.context_.submit_prepared_path(*filled);
+        if (outlined) renderer.context_.submit_prepared_path(*outlined);
       }};
   }
 

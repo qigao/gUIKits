@@ -663,11 +663,9 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
         return renderer.prepare_local_rect(rect->x,rect->y,rect->width,rect->height,
                                            rect->radius,rect->fill,rect->stroke,rect->stroke_width,
                                            transform,alpha,remaining_quads);
-      if (const auto* image=std::get_if<DrawImageCommand>(&command)) {
-        if (image->tint) return std::nullopt;
+      if (const auto* image=std::get_if<DrawImageCommand>(&command))
         return renderer.prepare_local_image(image->src,image->x,image->y,image->width,
-                                             image->height,transform,alpha);
-      }
+                                             image->height,image->tint,transform,alpha);
       return std::nullopt;
     };
     if (const auto source = single_filter_source(commands_,prepare,plan.prepared)) {

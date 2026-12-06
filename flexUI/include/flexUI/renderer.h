@@ -162,8 +162,8 @@ private:
   }
   std::optional<flex::LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
-      const flex::Transform& transform,float alpha) const {
-    return flex_renderer_->prepare_local_image(src,x,y,w,h,transform,alpha);
+      const std::optional<flex::Color>& tint,const flex::Transform& transform,float alpha) const {
+    return flex_renderer_->prepare_local_image(src,x,y,w,h,tint,transform,alpha);
   }
   void replay_local_paint(const flex::LocalPaintProof& proof) {
     proof.replay(*flex_renderer_);
