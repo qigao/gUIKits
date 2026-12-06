@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assert one Markdown grammar owner: imported SaltsUtils, no Stun fallback."""
+"""Assert one Markdown grammar owner: imported SaltsBase, no Stun fallback."""
 from pathlib import Path
 import re
 
@@ -25,7 +25,7 @@ def main() -> None:
         require(not (ROOT / "shared/markdown/src" / name).exists(),
                 "duplicate Markdown source: " + name)
     require(not (ROOT / "tools/md/test/spec.txt").exists(),
-            "original CommonMark spec corpus must belong to SaltsUtils")
+            "original CommonMark spec corpus must belong to SaltsBase")
     allowed = {
         "CMakeLists.txt", "ui_core_test.c", "markdown_adapter_test.c",
         "markdown_tango_candidate_test.c", "verify_single_markdown_parser.py",
@@ -40,19 +40,19 @@ def main() -> None:
     require("src/markdown_c11.c" not in lib and
             "src/markdown_html.c" not in lib,
             "Stun Markdown grammar/renderer reintroduced")
-    require("salts_md_parse(" in adapter and
-            "salts_md_get_document_view(" in adapter,
+    require(re.search(r"\bmd_parse\s*\(", adapter) is not None and
+            re.search(r"\bmd_get_document_view\s*\(", adapter) is not None,
             "public Stun C API must forward into canonical parser")
-    require("salts_md_parse(" not in ui and
-            "stun_md_parse(" not in ui, "UI runtime must not parse Markdown")
-    require("#include <salts/markdown.h>" in header,
+    require(re.search(r"\b(?:md_parse|stun_md_parse)\s*\(", ui) is None,
+            "UI runtime must not parse Markdown")
+    require("#include <markdown.h>" in header,
             "Markdown types must alias canonical RichDoc types")
     require("stun_md_parse(" in widget and
             "stun_md_document_destroy" in widget and
             "stun_md_document_view" in widget,
             "real MarkdownWidget not using Stun forwarding entrypoint")
-    require("find_package(SaltsUtils CONFIG REQUIRED" in read("CMakeLists.txt"),
-            "Stun must have exactly one installed SaltsUtils dependency")
+    require("find_package(SaltsBase CONFIG REQUIRED" in read("CMakeLists.txt"),
+            "Stun must use the installed SaltsBase dependency")
     require("stun_markdown_adapter_test" in tests and
             "stun_markdown_tango_candidate_test" in tests,
             "Stun real consumer tests missing")
@@ -64,7 +64,7 @@ def main() -> None:
                 continue
             require(not re.search(r"\bmd::parse\s*\(",f.read_text(encoding="utf-8-sig")),
                     "deprecated C++ grammar: " + str(f))
-    print("PASS: Stun uses one imported SaltsUtils Markdown frontend")
+    print("PASS: Stun uses one imported SaltsBase Markdown frontend")
 
 if __name__ == "__main__":
     main()

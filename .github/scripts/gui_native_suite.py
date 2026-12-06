@@ -2,7 +2,7 @@
 """Qualify the real Desktop Editor and require four visible application failures.
 
 All five cases use the same native executable and document-service plugin.
-Only isolated copies of XML/CSS/TurboScript assets receive the deliberate defects.
+Only isolated copies of XML/CSS/Toad assets receive the deliberate defects.
 """
 from __future__ import annotations
 
@@ -21,13 +21,13 @@ from types import SimpleNamespace
 import gui_native_e2e as gui
 
 
-ASSETS = ("editor.xml", "editor.css", "editor.tbs")
+ASSETS = ("editor.xml", "editor.css", "editor.toad")
 PLUGIN = "libflexui_document_service.so"
 INITIAL_LABEL = "Save"
 # The real service response starts with these words; the rest may be ellipsized.
 COMPLETION_LABEL = "Saved by"
 SCENARIOS = (
-    {"name": "negative-pending", "asset": "editor.tbs",
+    {"name": "negative-pending", "asset": "editor.toad",
      "old": "text: value.payload", "new": 'text: "Saving..."',
      "failure_code": "completion_not_reached", "observed_label": "Saving",
      "observation": "after_ocr_observed", "forbidden_label": "Saved", "mouse": True},
@@ -40,7 +40,7 @@ SCENARIOS = (
      "failure_code": "layout_mismatch", "observed_label": "Save",
      "observation": "initial_ocr_observed", "forbidden_label": "Saved", "mouse": False,
      "layout_offset": [-80, 0, -80, 0]},
-    {"name": "negative-not-saved", "asset": "editor.tbs",
+    {"name": "negative-not-saved", "asset": "editor.toad",
      "old": "text: value.payload", "new": 'text: "NOT SAVED"',
      "failure_code": "completion_not_reached", "observed_label": "NOT SAVED",
      "observation": "after_ocr_observed", "forbidden_label": COMPLETION_LABEL, "mouse": True},

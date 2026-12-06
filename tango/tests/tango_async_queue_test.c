@@ -13,7 +13,7 @@
 #endif
 
 
-#include <salts/thread.h>
+#include <threads/threads.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -148,7 +148,7 @@ static int test_concurrent_producers_and_owner_affinity(void) {
     const tui_async_queue_config_t config = {
         TEST_TOTAL_EVENTS, sizeof(producer_payload_t)};
     tui_async_queue_t *queue = tui_async_queue_create(&config);
-    cmeta_thread_t threads[TEST_PRODUCERS] = {0};
+    sync_thread_t threads[TEST_PRODUCERS] = {0};
     producer_context_t contexts[TEST_PRODUCERS];
     bool seen[TEST_PRODUCERS][TEST_EVENTS_PER_PRODUCER] = {{false}};
     uint32_t last_ordinal[TEST_PRODUCERS] = {0};
@@ -164,11 +164,11 @@ static int test_concurrent_producers_and_owner_affinity(void) {
         contexts[i].count = TEST_EVENTS_PER_PRODUCER;
         contexts[i].status = TUI_ASYNC_INVALID_ARGUMENT;
         contexts[i].pop_status = TUI_ASYNC_OK;
-        CHECK(cmeta_thread_create(&threads[i], producer_entry,
+        CHECK(sync_thread_create(&threads[i], producer_entry,
                                   &contexts[i]) == 0);
     }
     for (uint32_t i = 0; i < TEST_PRODUCERS; ++i) {
-        CHECK(cmeta_thread_join(&threads[i]) == 0);
+        CHECK(sync_thread_join(&threads[i]) == 0);
         CHECK(contexts[i].status == TUI_ASYNC_OK);
         CHECK(contexts[i].pop_status == TUI_ASYNC_NOT_OWNER);
     }
@@ -213,7 +213,7 @@ typedef struct delayed_post {
 
 static void delayed_post_worker(void *arg) {
     delayed_post_t *ctx = (delayed_post_t *)arg;
-    cmeta_sleep_ms(ctx->delay_ms);
+    sleep_ms(ctx->delay_ms);
     const uint32_t payload = 0x12345678u;
     ctx->result = tui_async_queue_post(ctx->queue, TEST_EVENT_TEXT, 4u,
                                        &payload, sizeof(payload), NULL);
@@ -221,7 +221,7 @@ static void delayed_post_worker(void *arg) {
 
 static void delayed_close_worker(void *arg) {
     delayed_post_t *ctx = (delayed_post_t *)arg;
-    cmeta_sleep_ms(ctx->delay_ms);
+    sleep_ms(ctx->delay_ms);
     ctx->result = tui_async_queue_close(ctx->queue);
 }
 
@@ -230,16 +230,16 @@ static int test_real_kernel_wake_and_close(void) {
     tui_async_queue_t *queue = tui_async_queue_create(&config);
     tui_async_event_t event = {0};
     uint32_t payload = 0u;
-    cmeta_thread_t thread = NULL;
+    sync_thread_t thread = NULL;
     delayed_post_t producer = {queue, 5u, TUI_ASYNC_INVALID_ARGUMENT};
     CHECK(queue != NULL);
     CHECK(tui_async_wait_io(queue, NO_INPUT_HANDLE, 0) ==
           TUI_ASYNC_WAIT_TIMEOUT);
 
-    CHECK(cmeta_thread_create(&thread, delayed_post_worker, &producer) == 0);
+    CHECK(sync_thread_create(&thread, delayed_post_worker, &producer) == 0);
     CHECK(tui_async_wait_io(queue, NO_INPUT_HANDLE, 1000) ==
           TUI_ASYNC_WAIT_MESSAGE);
-    CHECK(cmeta_thread_join(&thread) == 0);
+    CHECK(sync_thread_join(&thread) == 0);
     CHECK(producer.result == TUI_ASYNC_OK);
     CHECK(tui_async_queue_try_pop(queue, &event, &payload, sizeof(payload)) ==
           TUI_ASYNC_OK);
@@ -247,8 +247,8 @@ static int test_real_kernel_wake_and_close(void) {
 
     /* Producer commits while the owner has not yet entered kernel wait. */
     producer.delay_ms = 0u;
-    CHECK(cmeta_thread_create(&thread, delayed_post_worker, &producer) == 0);
-    CHECK(cmeta_thread_join(&thread) == 0);
+    CHECK(sync_thread_create(&thread, delayed_post_worker, &producer) == 0);
+    CHECK(sync_thread_join(&thread) == 0);
     CHECK(tui_async_wait_io(queue, NO_INPUT_HANDLE, 0) ==
           TUI_ASYNC_WAIT_MESSAGE);
     CHECK(tui_async_queue_try_pop(queue, &event, &payload, sizeof(payload)) ==
@@ -256,10 +256,10 @@ static int test_real_kernel_wake_and_close(void) {
 
     /* A closing producer must also wake a completely idle owner. */
     delayed_post_t closer = {queue, 5u, TUI_ASYNC_INVALID_ARGUMENT};
-    CHECK(cmeta_thread_create(&thread, delayed_close_worker, &closer) == 0);
+    CHECK(sync_thread_create(&thread, delayed_close_worker, &closer) == 0);
     CHECK(tui_async_wait_io(queue, NO_INPUT_HANDLE, 1000) ==
           TUI_ASYNC_WAIT_MESSAGE);
-    CHECK(cmeta_thread_join(&thread) == 0);
+    CHECK(sync_thread_join(&thread) == 0);
     CHECK(closer.result == TUI_ASYNC_OK);
     CHECK(tui_async_queue_post(queue, TEST_EVENT_TEXT, 4u,
                                &payload, sizeof(payload), NULL) ==
@@ -305,7 +305,7 @@ typedef struct signal_wake_writer {
 
 static void signal_wake_write_worker(void *arg) {
     signal_wake_writer_t *ctx = (signal_wake_writer_t *)arg;
-    cmeta_sleep_ms(10u);
+    sleep_ms(10u);
     /* POSIX raise() delivers to this worker thread, not the UI Owner. */
     ctx->result = raise(SIGWINCH);
 }
@@ -327,11 +327,11 @@ static int test_signal_safe_idle_owner_resize_wake(void) {
           TUI_ASYNC_WAIT_TIMEOUT);
 
     signal_wake_writer_t ctx = {-1};
-    cmeta_thread_t thread = NULL;
-    CHECK(cmeta_thread_create(&thread, signal_wake_write_worker, &ctx) == 0);
+    sync_thread_t thread = NULL;
+    CHECK(sync_thread_create(&thread, signal_wake_write_worker, &ctx) == 0);
     CHECK(tui_async_wait_io(queue, NO_INPUT_HANDLE, 1000) ==
           TUI_ASYNC_WAIT_INTERRUPTED);
-    CHECK(cmeta_thread_join(&thread) == 0);
+    CHECK(sync_thread_join(&thread) == 0);
     CHECK(ctx.result == 0);
     CHECK(tui_terminal_consume_resize_pending());
     CHECK(!tui_terminal_consume_resize_pending());
@@ -483,7 +483,7 @@ static void racing_post_worker(void *arg) {
         else if (status == TUI_ASYNC_CLOSED) ++ctx->closed;
         else if (status == TUI_ASYNC_FULL) ++ctx->full;
         else ctx->invalid = true;
-        if ((n % 11u) == 0u) cmeta_thread_yield();
+        if ((n % 11u) == 0u) sync_thread_yield();
     }
 }
 
@@ -491,17 +491,17 @@ static int test_concurrent_close_preserves_admission(void) {
     const tui_async_queue_config_t config = {64u, sizeof(uint32_t)};
     tui_async_queue_t *queue = tui_async_queue_create(&config);
     CHECK(queue != NULL);
-    cmeta_thread_t threads[4] = {0};
+    sync_thread_t threads[4] = {0};
     racing_producer_t producers[4] = {{0}};
     for (size_t i = 0u; i < 4u; ++i) {
         producers[i].queue = queue;
-        CHECK(cmeta_thread_create(&threads[i], racing_post_worker,
+        CHECK(sync_thread_create(&threads[i], racing_post_worker,
                                   &producers[i]) == 0);
     }
-    cmeta_thread_yield();
+    sync_thread_yield();
     CHECK(tui_async_queue_close(queue) == TUI_ASYNC_OK);
     for (size_t i = 0u; i < 4u; ++i) {
-        CHECK(cmeta_thread_join(&threads[i]) == 0);
+        CHECK(sync_thread_join(&threads[i]) == 0);
     }
     size_t accepted = 0u, closed = 0u, full = 0u;
     for (size_t i = 0u; i < 4u; ++i) {

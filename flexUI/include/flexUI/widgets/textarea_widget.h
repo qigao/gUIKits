@@ -8,11 +8,14 @@
 #define FLEXUI_TEXTAREA_WIDGET_H
 
 #include "../widget.h"
+#include "../event.h"
 #include "../text_value_widget.h"
 #include "../render_command.h"
 #include "../group.h"
 #include "../shapes.h"
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <functional>
 #include <utility>
@@ -149,9 +152,9 @@ private:
   bool handle_composition_update(const Event& event, Element& elem);
   bool handle_composition_end(const Event& event, Element& elem);
 
-  bool copy_selection_to_clipboard() const;
-  bool cut_selection_to_clipboard();
-  bool paste_from_clipboard();
+  bool copy_selection_to_clipboard(const Element& elem) const;
+  bool cut_selection_to_clipboard(const Element& elem);
+  bool paste_from_clipboard(const Element& elem);
 
   void insert_text(const std::string& str);
   void delete_selection();
@@ -198,6 +201,8 @@ private:
 
   bool is_composing_ = false;
   std::string composition_text_;
+  std::optional<std::size_t> composition_caret_;
+  std::vector<CompositionClause> composition_clauses_;
 
   Element* viewport_ = nullptr;
   Element* selection_layer_ = nullptr;

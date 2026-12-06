@@ -1,0 +1,27 @@
+{
+  "targets": {
+    "flexUI_services": {
+      "kind": "static",
+      "public": {
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "service_registry.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$vcpkg/include"
+        ]
+      },
+      "install": {
+        "headers": [
+          { "from": "$root/flexUI/include", "to": "include" }
+        ]
+      }
+    }
+  }
+}

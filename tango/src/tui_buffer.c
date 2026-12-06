@@ -3,7 +3,7 @@
  */
 
 #include "tui.h"
-#include <salts_unicode.h>
+#include <unicode.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -43,9 +43,9 @@ static int classify_grapheme(vstr cluster, uint32_t* first_scalar) {
     bool wide = false;
 
     while (cursor < cluster.len) {
-        salts_unicode_scalar scalar;
-        const salts_unicode_status status =
-            salts_unicode_utf8_next(cluster, &cursor, &scalar);
+        unicode_scalar scalar;
+        const unicode_status status =
+            unicode_utf8_next(cluster, &cursor, &scalar);
         if (status != SALTS_UNICODE_OK) return -1;
         if (!have_first) {
             if (first_scalar) *first_scalar = scalar.value;
@@ -57,8 +57,8 @@ static int classify_grapheme(vstr cluster, uint32_t* first_scalar) {
             continue;
         }
 
-        salts_unicode_grapheme_break break_class;
-        if (salts_unicode_grapheme_break_class(scalar.value, &break_class) !=
+        unicode_grapheme_break break_class;
+        if (unicode_grapheme_break_class(scalar.value, &break_class) !=
             SALTS_UNICODE_OK) return -1;
         if (break_class != SALTS_UNICODE_GRAPHEME_EXTEND &&
             break_class != SALTS_UNICODE_GRAPHEME_ZWJ &&
@@ -73,8 +73,8 @@ static int classify_grapheme(vstr cluster, uint32_t* first_scalar) {
         wide = wide ||
             (scalar.properties & SALTS_UNICODE_PROPERTY_EMOJI_PRESENTATION) != 0u;
 
-        salts_unicode_line_break line_class;
-        if (salts_unicode_line_break_class(scalar.value, &line_class) !=
+        unicode_line_break line_class;
+        if (unicode_line_break_class(scalar.value, &line_class) !=
             SALTS_UNICODE_OK) return -1;
         wide = wide || line_class == SALTS_UNICODE_LINE_BREAK_ID ||
             line_class == SALTS_UNICODE_LINE_BREAK_CJ ||
@@ -130,7 +130,7 @@ static bool normalize_leading_cell(tui_cell_t* cell) {
                                          cell->grapheme_len);
         size_t cursor = 0u;
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
                 SALTS_UNICODE_OK ||
             cursor != input.len || cluster.len != input.len) return false;
         width = classify_grapheme(cluster, &first);
@@ -154,7 +154,7 @@ int tui_grapheme_width(const char* utf8, size_t len) {
     const vstr input = vstr_from_buf(utf8, len);
     size_t cursor = 0u;
     vstr cluster;
-    if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+    if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK ||
         cursor != len || cluster.len != len) return -1;
     return classify_grapheme(cluster, NULL);
@@ -316,7 +316,7 @@ bool tui_buffer_set_grapheme(tui_buffer_t* buf, int x, int y,
     const vstr input = vstr_from_buf(utf8, len);
     size_t cursor = 0u;
     vstr cluster;
-    if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+    if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK ||
         cursor != len || cluster.len != len) return false;
 
@@ -344,7 +344,7 @@ bool tui_buffer_text(tui_buffer_t* buf, int x, int y, const char* str,
     /* Validate the complete input and owned-cell bounds before publishing any
      * part of it.  Horizontal clipping is a successful drawing operation. */
     while (cursor < input.len) {
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
                 SALTS_UNICODE_OK ||
             cluster.len > TUI_CELL_GRAPHEME_CAPACITY ||
             classify_grapheme(cluster, NULL) < 0) return false;
@@ -352,7 +352,7 @@ bool tui_buffer_text(tui_buffer_t* buf, int x, int y, const char* str,
 
     cursor = 0u;
     while (cursor < input.len && x < buf->width) {
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return false;
         const int width = classify_grapheme(cluster, NULL);
         if (width == 0) continue;

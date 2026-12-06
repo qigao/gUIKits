@@ -479,7 +479,7 @@ spec("Infographic native Plot uses the same atomic XML component pipeline") {
 // entry point; TinyTest embeds main() in each translation unit.
 namespace {
 
-namespace gl = stun::graphlayout;
+namespace gl = graphlayout;
 using charts::ui::GraphEditDocument;
 using charts::ui::GraphEditError;
 using charts::ui::GraphEditSnapshot;
@@ -1007,6 +1007,32 @@ spec("GraphCanvas M1b immutable native graph worker and revision gate") {
     check_equal(node_by_id(model, "blocker")->y, 30.0);
   }
 
+  it("rejects a result from another document with matching revisions") {
+    GraphEditDocument model;
+    check_true(static_cast<bool>(model.initialize(example())));
+    GraphEditDocument other;
+    check_true(static_cast<bool>(other.initialize(example())));
+    GraphEditDocument copy = model;
+    constexpr std::uint64_t mount = 17;
+    charts::ui::GraphRouteWorker worker;
+    check_true(static_cast<bool>(worker.submit_move(model, "alpha", 32.0, 14.0, mount)));
+    worker.wait();
+    auto ready = worker.poll();
+    check_true(static_cast<bool>(ready));
+    if (!ready) return;
+    check_true(static_cast<bool>(ready->status()));
+    for (auto *target : {&other, &copy}) {
+      check_equal(target->snapshot().revision, model.snapshot().revision);
+      const auto rejected = target->accept_prepared_move(std::move(*ready), mount);
+      check(rejected.error == GraphEditError::Conflict);
+      if (rejected) return;
+      check_equal(node_by_id(*target, "alpha")->x, 55.0);
+      check_equal(target->undo_count(), 0U);
+    }
+    check_true(static_cast<bool>(model.accept_prepared_move(std::move(*ready), mount)));
+    check_equal(node_by_id(model, "alpha")->x, 87.0);
+  }
+
   it("rejects a completed but STALE result after another owner commit") {
     GraphEditDocument model;
     check_true(static_cast<bool>(model.initialize(example())));
@@ -1229,11 +1255,19 @@ spec("GraphCanvas M1c optional mounted async owner-frame causality") {
     box.dispatch_event(escape);
     check_true(escape.handled);
     check_equal(*graph->attribute("data-routing"), "canceled");
-    for (int i = 0; i < 256; ++i) {
+    // New gestures are accepted only after a frame drains the canceled job.
+    for (int i = 0; i < 256 && !box.capturing_element(); ++i) {
       box.update_time(1.0f);
-      std::this_thread::sleep_for(std::chrono::milliseconds(1));
-      if (*graph->attribute("data-routing") == "canceled") break;
+      auto restart = flexUI::Event::mouse_down(110, 70);
+      box.dispatch_event(restart);
+      if (!box.capturing_element())
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
+    check_true(box.capturing_element() == graph);
+    auto release = flexUI::Event::mouse_up(110, 70);
+    box.dispatch_event(release);
+    check_null(box.capturing_element());
+    check_equal(*graph->attribute("data-routing"), "canceled");
     check_equal(model->snapshot().revision, old_revision + 1);
     check_equal(node_by_id(*model, "alpha")->x, 87.0);
     check_equal(model->undo_count(), 1U);
