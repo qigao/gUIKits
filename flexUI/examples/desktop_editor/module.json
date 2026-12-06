@@ -365,6 +365,20 @@
         ],
         "program": "${artifact:flexui_desktop_editor}"
       }
+    },
+    "flexui_desktop_editor_smoke_x11_input_test": {
+      "kind": "header_only",
+      "when": {
+        "os": "linux"
+      },
+      "runtimeDeps": ["flexui_desktop_editor"],
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_x11_input",
+        "labels": ["flexui", "integration", "gpu", "toad", "plugin"],
+        "tool": "test-x11-input",
+        "args": ["--exe", "${artifact:flexui_desktop_editor}"],
+        "timeout": 45
+      }
     }
   }
 }

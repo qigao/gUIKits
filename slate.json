@@ -83,6 +83,11 @@
     }
   },
   "tools": {
+    "test-x11-input": {
+      "program": "python3",
+      "args": ["$root/.github/scripts/gcanvas_x11_capture_e2e.py"],
+      "description": "Check outside-window GraphCanvas release on X11 with python-xlib"
+    },
     "restore-gcanvas": {
       "program": "python",
       "args": [
