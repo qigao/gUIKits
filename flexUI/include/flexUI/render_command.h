@@ -243,7 +243,8 @@ public:
                   float height);
   void draw_image_tinted(std::string src, float x, float y, float width,
                          float height, const Color& multiplier);
-  // Bounds the recorded snapshot. A fragment can borrow the calling frame's state.
+  // Checks recorded structure, payload limits, and backend-independent values.
+  // A fragment can borrow the calling frame's state.
   void validate_snapshot(
       RenderValidationScope scope = RenderValidationScope::Commands,
       const RenderValidationLimits& limits = {}) const;

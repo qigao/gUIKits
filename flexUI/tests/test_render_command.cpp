@@ -620,6 +620,105 @@ spec("RenderCommandList replays backend-neutral commands") {
     check(cache.empty());
   }
 
+  it("skips empty raw draws and removes their retained handles without reordering visible draws") {
+    RecordingRenderer backend;
+    backend.retained_capable = true;
+    Renderer renderer(&backend);
+    RenderCommandCache cache;
+    const auto color = Paint::solid({1, 1, 1, 1});
+
+    const auto make_frame = [&](float middle_width, const Paint& first) {
+      RenderCommandList commands(renderer.capabilities());
+      commands.begin_frame({32, 32, 1});
+      commands.append({
+          DrawRectCommand{1, 0, 4, 4, 0, first, Paint::none(), 0},
+          DrawRectCommand{6, 0, middle_width, 4, 0, color, Paint::none(), 0},
+          DrawRectCommand{11, 0, 4, 4, 0, color, Paint::none(), 0},
+      });
+      commands.end_frame();
+      return commands;
+    };
+
+    make_frame(4, color).replay_retained(renderer, cache);
+    check_equal(backend.pushed_handles.size(), std::size_t{3});
+    const auto first = backend.pushed_handles[0];
+    const auto middle = backend.pushed_handles[1];
+    const auto last = backend.pushed_handles[2];
+
+    backend.insertion_anchors.clear();
+    const auto changed = make_frame(0, Paint::solid({1, 0, 0, 1}));
+    changed.replay_retained(renderer, cache);
+    check_equal(backend.removed_handles.size(), std::size_t{2});
+    check_equal(backend.removed_handles[0], middle);
+    check_equal(backend.removed_handles[1], first);
+    check_equal(backend.pushed_handles.size(), std::size_t{4});
+    check_equal(backend.insertion_anchors.size(), std::size_t{1});
+    check_equal(backend.insertion_anchors.front(), last);
+
+    backend.rects.clear();
+    changed.replay(renderer);
+    check_equal(backend.rects.size(), std::size_t{2});
+  }
+
+  it("rejects invalid recorded geometry and paint before backend mutation") {
+    RecordingRenderer backend;
+    backend.retained_capable = true;
+    Renderer renderer(&backend);
+    RenderCommandCache cache;
+    const float invalid = std::numeric_limits<float>::quiet_NaN();
+    const float largest = std::numeric_limits<float>::max();
+    const auto solid = Paint::solid({1, 1, 1, 1});
+    flex::LinearGradient gradient;
+    gradient.add_stop(invalid, {1, 1, 1, 1});
+    auto projective = flex::make_identity();
+    projective.data[6] = 0.5f;
+
+    const std::vector<RenderCommand> rejected{
+        ClearCommand{{1, 1, 1, invalid}},
+        SetTransformCommand{projective},
+        ScaleCommand{1, invalid},
+        ClipRectCommand{0, 0, -1, 1},
+        FillPathCommand{"M0,0 L0,1", Paint(gradient)},
+        StrokePathCommand{"M0,0 L0,1", solid, invalid},
+        DrawRectCommand{largest, 0, largest, 1, 0, solid, Paint::none(), 0},
+        DrawLineCommand{-largest, 0, largest, 0, solid, 1},
+        DrawCircleCommand{0, 0, -1, solid, Paint::none(), 0},
+        DrawEllipseCommand{0, 0, 1, invalid, solid, Paint::none(), 0},
+        DrawTextCommand{"text", 0, 0, "font", -1, false, {1, 1, 1, 1}},
+        DrawImageCommand{"image", 0, 0, 1, invalid},
+        DrawSvgCommand{"image.svg", 0, 0, -1, 1},
+        DrawSvgDataCommand{"<svg/>", 0, 0, invalid, 1},
+    };
+    for (const auto& command : rejected) {
+      RenderCommandList frame(renderer.capabilities());
+      frame.begin_frame({32, 32, 1});
+      frame.clear({0, 0, 0, 1});
+      frame.append({command});
+      frame.end_frame();
+      check_throws_as(frame.replay(renderer), std::invalid_argument);
+      check_throws_as(frame.replay_retained(renderer, cache), std::invalid_argument);
+    }
+
+    RenderCommandList viewport(renderer.capabilities());
+    viewport.begin_frame({largest, 32, 2});
+    viewport.end_frame();
+    check_throws_as(viewport.replay(renderer), std::invalid_argument);
+    check_equal(backend.begin_frame_calls, 0);
+    check_equal(backend.clear_calls, 0);
+    check_false(backend.supports_retained_mode());
+    check(cache.empty());
+
+    RenderCommandList accepted(renderer.capabilities());
+    accepted.begin_frame({32, 32, 1});
+    accepted.scale(-1, 1);
+    // The backend keeps its own conventions for empty gradients and finite colors.
+    accepted.draw_rect(-2, 0, 8, 8, 0, Paint(flex::LinearGradient{}),
+                       Paint::none(), 0);
+    accepted.end_frame();
+    accepted.replay(renderer);
+    check_equal(backend.begin_frame_calls, 1);
+  }
+
   it("rejects invalid or unsupported shadow and blur before replay mutates the backend") {
     RecordingRenderer backend;
     Renderer renderer(&backend);

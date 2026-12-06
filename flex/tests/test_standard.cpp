@@ -35,6 +35,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -981,6 +982,18 @@ void check_tui_renderer_capabilities() {
     check(!caps.scaling);
     check(!caps.shadow);
     check(!caps.blur);
+
+    renderer->begin_frame(128.0f, 64.0f, 1.0f);
+    renderer->set_shadow(Shadow::drop(1, 2, 3, {0, 0, 0, 0}));
+    renderer->set_blur(BlurFilter{0});
+    check_throws_as(renderer->set_shadow(Shadow::drop(1, 2, 3, {0, 0, 0, 1})),
+                    std::logic_error);
+    check_throws_as(renderer->set_blur(BlurFilter{2}), std::logic_error);
+    check_throws_as(renderer->set_blur(BlurFilter{-1}), std::invalid_argument);
+    auto malformed = Shadow{};
+    malformed.spread = std::numeric_limits<float>::quiet_NaN();
+    check_throws_as(renderer->set_shadow(malformed), std::invalid_argument);
+    renderer->end_frame();
 }
 
 #if defined(FLEX_HAS_OPENGL) && defined(_WIN32)
