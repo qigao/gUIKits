@@ -1216,6 +1216,12 @@ Box::inspect_subtree_borrowers(const Element *subtree_root) const noexcept {
         return result;
       }
       ++result.mounted_elements;
+      if (element->is_widget_owned()) ++result.widget_owned_parts;
+      const auto address = reinterpret_cast<std::uintptr_t>(element);
+      if (transitions_.retains_element(address)) ++result.retained_transition_elements;
+      if (animations_.retains_element(address)) ++result.retained_animation_elements;
+      result.styled_element_cache_entries += styled_elements_.count(address);
+      result.container_width_cache_entries += container_widths_.count(element);
       if (element->widget) ++result.widget_hosts;
       if (bindings_.has_binding_target(element)) ++result.binding_targets;
       if (element->click_callback()) ++result.native_click_callbacks;

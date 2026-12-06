@@ -554,6 +554,12 @@ bool TransitionManager::has_active(std::uintptr_t element_id,
     return false;
 }
 
+bool TransitionManager::retains_element(std::uintptr_t element_id) const noexcept {
+    const auto it = transitions_.lower_bound(
+        {element_id, detail::StylePropertyId::Unknown});
+    return it != transitions_.end() && it->first.first == element_id;
+}
+
 std::uint32_t TransitionManager::active_impact(
     std::uintptr_t element_id, float current_time_ms) const noexcept {
     std::uint32_t impact = detail::STYLE_IMPACT_NONE;
@@ -796,6 +802,12 @@ bool AnimationManager::has_active(std::uintptr_t element_id,
         }
     }
     return false;
+}
+
+bool AnimationManager::retains_element(std::uintptr_t element_id) const noexcept {
+    const auto it = typed_animations_.lower_bound(
+        {element_id, detail::StylePropertyId::Unknown});
+    return it != typed_animations_.end() && it->first.first == element_id;
 }
 
 std::uint32_t AnimationManager::active_impact(
