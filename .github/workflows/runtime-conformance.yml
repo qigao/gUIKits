@@ -188,7 +188,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             ninja-build pkgconf xorg-dev libgl1-mesa-dev libdrm-dev \
             libxkbcommon-dev libwayland-dev wayland-protocols xvfb xauth libgl1-mesa-dri \
-            autoconf autoconf-archive automake libtool libltdl-dev python3-venv libclang-rt-dev
+            autoconf autoconf-archive automake libtool libltdl-dev python3-venv libclang-rt-dev python3-xlib
           bash .github/scripts/build-re2c-master.sh
       - name: Cache pinned vcpkg dependencies
         uses: actions/cache@v4
@@ -255,6 +255,7 @@ jobs:
         if: needs.changes.outputs.xml_runtime == 'true' || needs.changes.outputs.measurement == 'true'
         shell: bash
         env:
+          PYTHONPATH: /usr/lib/python3/dist-packages
           LIBGL_ALWAYS_SOFTWARE: '1'
           GCANVAS_WINDOW_HOST_OPENGL_ONLY: '1'
         run: |
