@@ -9,9 +9,9 @@
 
 namespace mermaid::mindmap {
 namespace {
-using stun::graphlayout::TidyTreeError;
-using stun::graphlayout::TidyTreeStatus;
-using stun::graphlayout::TreeNoParent;
+using graphlayout::TidyTreeError;
+using graphlayout::TidyTreeStatus;
+using graphlayout::TreeNoParent;
 
 TidyTreeStatus error(TidyTreeError kind, const char* reason) {
     return {kind, reason};
@@ -35,7 +35,7 @@ TidyTreeStatus siblings(const MindmapNode* first,
 
 TidyTreeStatus layout_mindmap(const MindmapDiagram& diagram,
                                const MeasureNode& measure, Layout& out,
-                               const stun::graphlayout::TidyTreeOptions& options) {
+                               const graphlayout::TidyTreeOptions& options) {
     out = {};
     if (!measure)
         return error(TidyTreeError::InvalidOptions, "Mindmap requires node measurement");
@@ -50,7 +50,7 @@ TidyTreeStatus layout_mindmap(const MindmapDiagram& diagram,
     for (auto it=roots.rbegin(); it!=roots.rend(); ++it)
         pending.push_back({*it, TreeNoParent});
 
-    stun::graphlayout::Tree forest;
+    graphlayout::Tree forest;
     std::vector<const MindmapNode*> nodes;
     std::unordered_set<const MindmapNode*> visited;
     visited.reserve(options.max_nodes);
@@ -79,8 +79,8 @@ TidyTreeStatus layout_mindmap(const MindmapDiagram& diagram,
         for (auto it=children.rbegin();it!=children.rend();++it)
             pending.push_back({*it,index});
     }
-    stun::graphlayout::TidyTreeLayout result;
-    status=stun::graphlayout::layout_tidy_tree(forest,result,options);
+    graphlayout::TidyTreeLayout result;
+    status=graphlayout::layout_tidy_tree(forest,result,options);
     if (!status) return status;
     out.nodes=std::move(nodes);
     out.geometry=std::move(result);

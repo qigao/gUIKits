@@ -1,4 +1,6 @@
-#include "tinytest.h"
+#include "tinytest.hpp"
+#include <cmath>
+#include <string_view>
 
 #include <flex.h>
 #include <flexinfographic.h>
@@ -29,10 +31,10 @@ data
 )");
 
         check_true(result.success);
-        check_size_eq(result.infographic->items.size(), 2);
-        check_size_eq(result.infographic->items[0]->children.size(), 1);
-        check_size_eq(result.infographic->items[0]->children[0]->children.size(), 1);
-        check_string_eq(result.infographic->items[0]->children[0]->children[0]->label,
+        check_equal(result.infographic->items.size(), 2);
+        check_equal(result.infographic->items[0]->children.size(), 1);
+        check_equal(result.infographic->items[0]->children[0]->children.size(), 1);
+        check_equal(result.infographic->items[0]->children[0]->children[0]->label,
                         "Nested");
     }
 
@@ -40,13 +42,13 @@ data
         FlexInfographic api;
         auto unknown = api.parse("infographic not-a-template\ndata\n  items\n    - label X\n");
         check_false(unknown.success);
-        check_string_contains(unknown.get_error(), "Unknown infographic template");
+        check(std::string_view(unknown.get_error()).find("Unknown infographic template") != std::string_view::npos);
 
         auto invalid_number = api.parse(
             "infographic list-grid-badge-card\ndata\n  items\n"
             "    - label X\n      value 1 +\n");
         check_false(invalid_number.success);
-        check_string_contains(invalid_number.get_error(), "Invalid numeric expression");
+        check(std::string_view(invalid_number.get_error()).find("Invalid numeric expression") != std::string_view::npos);
     }
 
     it("builds the registered component from public props") {
@@ -58,8 +60,8 @@ data
         props["height"] = 480.0f;
         auto node = flex::create_component_instance("Infographic", props);
         check_not_null(node.get());
-        check_float_eq(node->layout_width(), 720.0f, 0.001f);
-        check_float_eq(node->layout_height(), 480.0f, 0.001f);
+        check(std::abs(node->layout_width() - 720.0f) <= 0.001f);
+        check(std::abs(node->layout_height() - 480.0f) <= 0.001f);
     }
 
     it("builds a Box-owned utility styled interactive infographic") {
@@ -80,7 +82,7 @@ data
         auto result = create_flexui_infographic(
             box, *parsed.infographic, options);
         check_true(static_cast<bool>(result));
-        check_string_eq(result.error, "");
+        check_equal(result.error, "");
         box.set_root(result.root);
         box.set_viewport(options.width, options.height);
         box.update();

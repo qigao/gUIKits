@@ -3,7 +3,7 @@
 #include "tui_app_internal.h"
 #include "tui_terminal_internal.h"
 
-#include <salts/thread.h>
+#include <threads/threads.h>
 
 #include <stdio.h>
 #include <stdint.h>
@@ -255,9 +255,9 @@ static int test_invalid_packet_owner_and_newline_tail(void) {
     CHECK(stream != NULL);
     stream_wrong_owner_t wrong = {0};
     wrong.stream = stream;
-    cmeta_thread_t thread = NULL;
-    CHECK(cmeta_thread_create(&thread, stream_wrong_owner_worker, &wrong) == 0);
-    CHECK(cmeta_thread_join(&thread) == 0);
+    sync_thread_t thread = NULL;
+    CHECK(sync_thread_create(&thread, stream_wrong_owner_worker, &wrong) == 0);
+    CHECK(sync_thread_join(&thread) == 0);
     CHECK(wrong.apply_status == TUI_STREAM_NOT_OWNER);
     CHECK(wrong.snapshot_status == TUI_STREAM_NOT_OWNER);
     CHECK(wrong.destroy_status == TUI_STREAM_NOT_OWNER);

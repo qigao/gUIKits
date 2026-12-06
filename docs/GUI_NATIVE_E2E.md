@@ -1,5 +1,7 @@
 # Real native GUI E2E — M0 X11 screenshot/interaction harness
 
+**Manual-only since 2026-11-29.** The dedicated GitHub Actions workflow was retired by request. This document retains the real native test harness and its historical qualification criteria for local execution. The remaining CI workflows do not replace desktop OpenGL/Vulkan pixel or screenshot evidence.
+
 This is a **real-window screenshot oracle**, not an HTTP service, mocked
 renderer, in-process UI test or remote OCR implementation. Tracking:
 [GUI E2E Issue #330](https://github.com/qigao/stun/issues/330).
@@ -8,7 +10,7 @@ Python code: .github/scripts/gui_native_e2e.py.
 ## Actual application target
 
 Build the existing flexui_desktop_editor target from the normal Stun
-CMake tree with real gCanvas OpenGL window, TurboScript and PluginHost.
+CMake tree with real gCanvas OpenGL window, Toad and PluginHost.
 The launcher starts that **built native executable with no flags**
 and waits for a visible X11 window titled "FlexUI Desktop Editor". It then
 moves that production window so its client origin is at screen `(127, 83)`
@@ -17,7 +19,7 @@ The existing --smoke mode has an invisible window and is **not**
 valid screenshot/visual E2E evidence.
 
 The C++ example defines a 928x608 client window. Its deployed CSS gives
-Save a blue background (#2563eb, hover #3b82f6). TurboScript changes
+Save a blue background (#2563eb, hover #3b82f6). Toad changes
 text from Save to Saving... and ultimately the document-service result.
 The initial Save label is centered. The long service result stays on one
 line with an ellipsis, so completion text cannot cover the document.
@@ -134,8 +136,7 @@ a full-screen golden or qualification of other DPI/viewport settings.
 ## Evidence boundaries
 
 - test_gui_native_e2e.py tests color, placement and frame-change logic
-  with deterministic frames **without a GUI**. These run in the
-  existing Public Dependency parser job without new runner.
+  with deterministic frames **without a GUI**. Run these locally.
   A green unit test is NOT a successful native GUI E2E.
 - The same test file also runs native X11 coordinate/capture/mouse
   regressions when STUN_GUI_X11_TESTS=1. These create an off-origin X11
@@ -144,35 +145,33 @@ a full-screen golden or qualification of other DPI/viewport settings.
   application suite now also requires nonzero placement and preserves the
   raw root captures for all five actual application scenarios.
 - `test_gui_native_suite.py` rejects missing or forged placement/pointer
-  records and inconsistent desktop/client image pairs. Pillow-dependent
-  image regressions may skip in the public parser job without Pillow;
-  the real GUI job requires Pillow, runs both complete regression files under
-  Xvfb, and validates the actual production screenshots in the subsequent suite.
+  records and inconsistent desktop/client image pairs. Use Pillow and Xvfb
+  to run both complete regression files locally before the real GUI suite.
 - A local Xvfb/Tk window validated the X11 screenshot/XTest transport:
   a responding test button passed, while an inert one failed.
   This is a harness self-test only, not a Stun renderer result.
-- The real flexui_desktop_editor must still be built and executed on
-  a GUI-capable CI runner to qualify #330 M0. There is no mock-window
-  fallback, hidden --smoke substitution, or remote-OCR-only pass.
+- The real flexui_desktop_editor must be built and executed in
+  a GUI-capable environment to establish fresh #330 M0 evidence. There is
+  no mock-window fallback, hidden --smoke substitution or OCR-only pass.
 - Pin DPI, fonts and driver when introducing native visual goldens;
   do not assume identical pixels across Linux/macOS/Windows.
-  Retain actual screenshots and diffs as bounded-lifetime CI artifacts.
+  Retain actual screenshots and diffs with the manually executed evidence.
 - Keyboard focus traversal/activation and visible-window resize remain
   separate follow-up scenarios; native key routing or hidden-window tests
   alone do not qualify those real GUI interactions.
 
 ## Real application negative cases
 
-The CI entry point is `.github/scripts/gui_native_suite.py`. It runs the
+The manual suite entry point is `.github/scripts/gui_native_suite.py`. It runs the
 successful application first, then four isolated asset variants, sequentially
 on the same display and runner:
 
 | Scenario | Isolated asset change | Required visible failure |
 | --- | --- | --- |
 | Initial label | Change the Save button label to `Broken` in copied XML | A rendered blue button with OCR `Broken`; the driver rejects the initial state before clicking |
-| Pending completion | Change the successful completion's displayed text to `Saving...` in copied TurboScript | Initial `Save`, a real click and changed pixels, then OCR `Saving`; the driver rejects the missing `Saved` completion |
+| Pending completion | Change the successful completion's displayed text to `Saving...` in copied Toad | Initial `Save`, a real click and changed pixels, then OCR `Saving`; the driver rejects the missing `Saved` completion |
 | Misplaced control | Change the copied title width from 680px to 600px | Actual `Save` text and the same button size, but a detected position 80px too far left; the driver rejects the layout before clicking |
-| Negated completion | Change the successful completion's displayed text to `NOT SAVED` in copied TurboScript | Initial `Save`, a real click and changed pixels, then readable `NOT SAVED`; the driver rejects completion even though the label contains the word `Saved` (case-insensitive) |
+| Negated completion | Change the successful completion's displayed text to `NOT SAVED` in copied Toad | Initial `Save`, a real click and changed pixels, then readable `NOT SAVED`; the driver rejects completion even though the label contains the word `Saved` (case-insensitive) |
 
 The negated fixture uses uppercase letters to make the short label clearer
 to offline OCR at the fixed native font size. Its whole phrase must still be
@@ -209,32 +208,15 @@ that reach those actions, and verified desktop/client screenshot pairs.
 It reports PASS only after the positive and all four real
 negative cases qualify; it never rewrites failed driver evidence as success.
 
-## M1 native GUI build / actual-screen CI
+## M1 native GUI build — historical CI qualification
 
-The path-scoped workflow .github/workflows/gui-native-e2e.yml now targets
-the real production flexui_desktop_editor through the minimal
-.github/scripts/gui_runtime CMake composition (same repository-owned
-production sources). It downloads SHA256-verified published native SDK
-archives via curl, restores a pinned vcpkg compiler/dependency baseline,
-uses verified ccache, builds the real OpenGL/GLFW GUI, then runs the
-Python screenshot/XTest/OCR suite above under Mesa llvmpipe/Xvfb.
-The restored vcpkg cache is exported in the installing shell. Completed
-dependency builds and compiler results are retained even when a later
-GUI qualification fails, without changing that failure into success.
-
-The exact job name is "GUI visible screenshot / Linux X11", selected
-by the trusted exact-head acceptance matrix for changes to the desktop
-editor, the script or GUI build workflow. A CI success requires that
-the actual window opened, rendered blue Save, reacted to mouse input,
-was positioned at the nonzero screen origin with verified root captures,
-displayed the `Saved by` completion prefix and closed correctly, and that all four wrong
-visible states were rejected for their expected reason. Native source/UI
-tests are not replaced.
-
-The workflow is intentionally one Linux GPU-software window runner,
-not a Windows/macOS matrix and not a new HTTP provider. Initial rollout
-is strict: if the installed TurboScript/gCanvas dependencies or real
-GUI are unavailable, the job must fail and remain Draft rather than
-substitute hidden --smoke, fake Tk pixels or static XML assertions.
-Screenshot artifacts are retained for 3 days; negative cases must
-retain the failure reason even when the app failed to open a window.
+The retired workflow built the production flexui_desktop_editor using
+.github/scripts/gui_runtime, pinned SDKs and dependencies, ccache,
+Mesa llvmpipe and Xvfb. It also executed native OpenGL/Vulkan tests
+including test_gcanvas_gpu. Its historical job name was
+"GUI visible screenshot / Linux X11". The build composition, GPU test
+sources and screenshot harness remain available for manual native testing.
+This is no longer an automatic or release-required workflow. Historical
+failures and their underlying defects are not changed by retirement.
+Negative cases must retain the failure reason even when the app failed to
+open a window. Historical CI screenshot artifacts had a three-day retention.

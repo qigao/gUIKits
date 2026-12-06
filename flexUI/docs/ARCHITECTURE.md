@@ -47,7 +47,7 @@ flexUI 的目标是用 CSS 描述界面状态，再把同一棵 Element 树投�
    属性读写、compound write preflight、typed transition/animation 的准入与查询共享这一规则。
    非法布局不会覆盖已有轨道。轨道借用 property/type metadata，直至移除；复制值不延长这些
    metadata 的生命周期。公开这些头文件的 target 显式
-   PUBLIC 链接 `Salts::CMeta`。
+   PUBLIC 链接 `CMeta::CMeta`。
    描述符只提供类型信息；`AnimValue`、`TransitionValue` 继续拥有值存储，FlexUI 继续拥有 CSS
    解析、插值与 dirty impact。元数据不授予对象构造、写入、销毁或模块保留权限。
 

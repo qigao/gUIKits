@@ -1,6 +1,6 @@
 #include "tui_transcript.h"
 
-#include <salts/thread.h>
+#include <threads/threads.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -22,7 +22,7 @@ struct tui_transcript {
 };
 
 static bool transcript_owner(const tui_transcript_t *t) {
-    return t && t->owner_thread == cmeta_thread_current_token();
+    return t && t->owner_thread == sync_thread_current_token();
 }
 
 static size_t transcript_find(const tui_transcript_t *t, uint64_t id) {
@@ -47,7 +47,7 @@ tui_transcript_t *tui_transcript_create(size_t max_messages,
         free(t);
         return NULL;
     }
-    t->owner_thread = cmeta_thread_current_token();
+    t->owner_thread = sync_thread_current_token();
     t->capacity = max_messages;
     t->text_capacity = text_capacity;
     t->max_chunk_bytes = max_chunk_bytes;

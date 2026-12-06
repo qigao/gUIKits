@@ -289,7 +289,7 @@ private:
     void route_edges_native(
         const DotGraphDiagram* diagram, LayoutSnapshot& snapshot,
         const std::unordered_map<std::string, size_t>& index_of,
-        const stun::graphlayout::Layout& placement,
+        const graphlayout::Layout& placement,
         const std::vector<MeasuredDotPort>& measured_ports) {
         const auto routes = route_dot_edges(diagram, index_of, placement, measured_ports);
         GeometryEval edge_geo;
