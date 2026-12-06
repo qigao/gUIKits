@@ -268,16 +268,18 @@ public:
   }
   std::optional<flex::LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
-      const flex::Transform& transform,float) const override {
+      const std::optional<flex::Color>& tint,const flex::Transform& transform,float) const override {
     if ((!prove_affine_primitives && !flex::is_translation_only(transform)) ||
+        (tint && (!prove_tint || !flex::valid_image_tint(*tint))) ||
         src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
       return std::nullopt;
     return flex::LocalPaintProof{proof_rect(transform,x,y,w,h),
-      [this,src,x,y,w,h](flex::Renderer& target) {
+      [this,src,x,y,w,h,tint](flex::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong image proof owner");
         auto& renderer=static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_image_draws;
-        renderer.draw_image(src,x,y,w,h);
+        if (tint) renderer.draw_image_tinted(src,x,y,w,h,*tint);
+        else renderer.draw_image(src,x,y,w,h);
       }};
   }
   void draw_image(const std::string& src, float x, float y, float width,
@@ -379,6 +381,7 @@ public:
   bool variable_gaussian_capable = false;
   bool local_capable = false, choose_local = true, deny_local = false;
   bool prove_text = false, prove_path = false, prove_affine_primitives = false;
+  bool prove_tint = false;
   int prepared_rect_draws = 0, prepared_image_draws = 0;
   mutable int text_proofs = 0;
   int prepared_text_draws = 0, prepared_path_draws = 0;
@@ -780,6 +783,13 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.local_begins.size(),std::size_t{1});
     check_equal(backend.text_proofs,2);
     check_equal(backend.prepared_text_draws,1);
+    backend.prove_tint=true;
+    make(true).replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{2});
+    check_equal(backend.prepared_image_draws,3);
+    check_equal(backend.prepared_text_draws,2);
+    check_equal(backend.image_tints.back().r,1.0f);
+    check_equal(backend.image_tints.back().g,0.0f);
   }
 
   it("passes the composed affine matrix to prepared paints and restores analytic bounds") {

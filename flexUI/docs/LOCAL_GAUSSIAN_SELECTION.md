@@ -66,7 +66,7 @@ Context keeps the original face alive.
 
 The same command-source union now covers analytic rounded fills, ordinary
 raster quads, and frozen text proofs inside one Gaussian layer. The
-gCanvas 0.0.7 SDK aligns cropped allocations with the root pixel grid to
+gCanvas 0.0.9 SDK aligns cropped allocations with the root pixel grid to
 preserve rounded-edge coverage on OpenGL and Vulkan. Storage and clear
 work are charged for the aligned tile.
 
@@ -95,3 +95,7 @@ local capture.
 ## Affine rectangles and images
 
 Local preflight uses the same native quad projection as ordinary image and analytic rectangle draws. Other finite affine rectangle fills reuse the prepared path mesh and its frame budget.
+
+## Styled rectangles and tinted images
+
+Gradient fills and stroke meshes retain their ordinary paint order and share the prepared path budget. Fixed image tint uses the same native image quad and material as replay.
