@@ -140,7 +140,9 @@ void TooltipWidget::render_arrow(RenderCommandList& commands, const Element& ele
       break;
   }
 
-  commands.fill_path(path, Paint::solid(final_color));
+  if (commands.capabilities().path_drawing) {
+    commands.fill_path(path, Paint::solid(final_color));
+  }
 }
 
 void TooltipWidget::render_text(RenderCommandList& commands, const Element& elem) {

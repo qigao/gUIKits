@@ -189,7 +189,9 @@ void DropdownWidget::render_arrow(RenderCommandList& commands, const Element& el
              cx + arrow_size / 2, cy - 2);
   }
 
-  commands.stroke_path(path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}), 2);
+  if (commands.capabilities().path_drawing) {
+    commands.stroke_path(path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}), 2);
+  }
 }
 
 void DropdownWidget::render_dropdown(RenderCommandList& commands, const Element& elem) {
@@ -258,7 +260,9 @@ void DropdownWidget::render_dropdown(RenderCommandList& commands, const Element&
                cx - 4, cy,
                cx - 1, cy + 3,
                cx + 4, cy - 3);
-      commands.stroke_path(check_path, Paint::solid(Color{0.23f, 0.51f, 0.96f, 1.0f}), 2);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(check_path, Paint::solid(Color{0.23f, 0.51f, 0.96f, 1.0f}), 2);
+      }
     }
 
     Color item_text_color = options_[i].disabled ? Color{0.71f, 0.71f, 0.71f, 1.0f} : text_color;

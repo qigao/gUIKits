@@ -86,7 +86,9 @@ void SpinnerWidget::render_ring(RenderCommandList& commands, const Element& elem
 
   commands.draw_circle(cx, cy, radius, Paint::none(), Paint::solid(track),
                        stroke_width);
-  commands.stroke_path(path, Paint::solid(color), stroke_width);
+  if (commands.capabilities().path_drawing) {
+    commands.stroke_path(path, Paint::solid(color), stroke_width);
+  }
 }
 
 void SpinnerWidget::render_dots(RenderCommandList& commands, const Element& elem) {

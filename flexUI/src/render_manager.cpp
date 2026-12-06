@@ -1874,9 +1874,8 @@ void RenderManager::render_frame(const RenderFrame& frame) {
   frame_signature.append(frame_commands);
   frame_signature.append(frame_end);
   frame_signature.validate_snapshot(RenderValidationScope::CompleteFrame);
-  frame_signature.validate_shadow_and_blur(caps);
+  frame_signature.validate_backend_commands(caps);
   frame_signature.validate_layers(*renderer_);
-  frame_signature.validate_image_tints(caps);
   const bool isolated = frame_signature.has_layers();
 
   const bool force_repaint = renderer_->requires_surface_recreation();

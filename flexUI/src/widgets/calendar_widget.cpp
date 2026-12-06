@@ -210,8 +210,12 @@ void CalendarWidget::render_header(RenderCommandList& commands, const Element& e
            nx - 6, header_h / 2 + 6,
            nx, header_h / 2);
 
-  commands.fill_path(prev_path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}));
-  commands.fill_path(next_path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}));
+  if (commands.capabilities().path_drawing) {
+    commands.fill_path(prev_path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}));
+  }
+  if (commands.capabilities().path_drawing) {
+    commands.fill_path(next_path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}));
+  }
 
   std::string month_year = format_view_label();
   if (style) {

@@ -151,6 +151,7 @@ private:
 
     bool render_cache_valid_ = false;
     bool cached_scaling_capability_ = false;
+    bool cached_path_drawing_ = false;
     bool cached_hover_state_ = false;
     bool cached_active_state_ = false;
     bool cached_focus_state_ = false;

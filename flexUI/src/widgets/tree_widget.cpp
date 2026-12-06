@@ -253,7 +253,9 @@ void TreeWidget::render_node(RenderCommandList& commands, const Element& elem, T
         stbsp_snprintf(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
                  ax - 2, ay - 4, ax + 3, ay, ax - 2, ay + 4);
       }
-      commands.stroke_path(path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}), 1.5f);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}), 1.5f);
+      }
     }
     if (style) {
       const auto text_block = layout_text_block(

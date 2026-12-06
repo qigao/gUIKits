@@ -176,7 +176,9 @@ void ToastWidget::render_icon(RenderCommandList& commands, const Element& elem) 
       // Checkmark
       stbsp_snprintf(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
                cx - 6, cy, cx - 2, cy + 4, cx + 6, cy - 4);
-      commands.stroke_path(path, Paint::solid(icon_color), 2);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path, Paint::solid(icon_color), 2);
+      }
       break;
 
     case Type::Error:
@@ -184,14 +186,18 @@ void ToastWidget::render_icon(RenderCommandList& commands, const Element& elem) 
       stbsp_snprintf(path, sizeof(path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
                cx - 5, cy - 5, cx + 5, cy + 5,
                cx + 5, cy - 5, cx - 5, cy + 5);
-      commands.stroke_path(path, Paint::solid(icon_color), 2);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path, Paint::solid(icon_color), 2);
+      }
       break;
 
     case Type::Warning:
       // Triangle
       stbsp_snprintf(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
                cx, cy - 7, cx + 8, cy + 6, cx - 8, cy + 6);
-      commands.stroke_path(path, Paint::solid(icon_color), 1.5f);
+      if (commands.capabilities().path_drawing) {
+        commands.stroke_path(path, Paint::solid(icon_color), 1.5f);
+      }
       break;
 
     case Type::Info:
@@ -242,7 +248,9 @@ void ToastWidget::render_close_button(RenderCommandList& commands, const Element
   stbsp_snprintf(path, sizeof(path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
            cx - 4, cy - 4, cx + 4, cy + 4,
            cx + 4, cy - 4, cx - 4, cy + 4);
-  commands.stroke_path(path, Paint::solid(close_color), 1.5f);
+  if (commands.capabilities().path_drawing) {
+    commands.stroke_path(path, Paint::solid(close_color), 1.5f);
+  }
 }
 
 bool ToastWidget::handle_event(const Event& event, Element& elem) {

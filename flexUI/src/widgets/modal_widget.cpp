@@ -219,7 +219,9 @@ void ModalWidget::render_header(RenderCommandList& commands, const Element& elem
     stbsp_snprintf(close_path, sizeof(close_path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
              x - 6, y - 6, x + 6, y + 6,
              x + 6, y - 6, x - 6, y + 6);
-    commands.stroke_path(close_path, Paint::solid(close_color), 2);
+    if (commands.capabilities().path_drawing) {
+      commands.stroke_path(close_path, Paint::solid(close_color), 2);
+    }
   }
 
   // Divider
@@ -227,7 +229,9 @@ void ModalWidget::render_header(RenderCommandList& commands, const Element& elem
   stbsp_snprintf(path, sizeof(path), "M %.4g %.4g L %.4g %.4g",
            dialog_x, dialog_y + header_height,
            dialog_x + dialog_w, dialog_y + header_height);
-  commands.stroke_path(path, Paint::solid(Color{0.90f, 0.91f, 0.92f, opacity_}), 1);
+  if (commands.capabilities().path_drawing) {
+    commands.stroke_path(path, Paint::solid(Color{0.90f, 0.91f, 0.92f, opacity_}), 1);
+  }
 }
 
 bool ModalWidget::handle_event(const Event& event, Element& elem) {

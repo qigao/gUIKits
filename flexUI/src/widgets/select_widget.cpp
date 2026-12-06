@@ -275,7 +275,9 @@ void SelectWidget::render_arrow(RenderCommandList& commands, const Element& elem
              arrow_x + arrow_size, arrow_y - arrow_size / 2);
   }
 
-  commands.fill_path(path, Paint::solid(arrow_color));
+  if (commands.capabilities().path_drawing) {
+    commands.fill_path(path, Paint::solid(arrow_color));
+  }
 }
 
 void SelectWidget::render_dropdown(RenderCommandList& commands, const Element& elem) {

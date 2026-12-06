@@ -862,6 +862,50 @@ void RenderCommandList::draw_image_tinted(std::string src, float x, float y,
   add(DrawImageCommand{std::move(src), x, y, width, height, multiplier});
 }
 
+void RenderCommandList::validate_backend_commands(
+    const flex::RendererCapabilities& caps) const {
+  validate_shadow_and_blur(caps);
+  validate_image_tints(caps);
+  if (caps.path_drawing && caps.raster_images && caps.svg_images &&
+      caps.rotation && caps.scaling) {
+    return;
+  }
+  for (const auto& command : commands_) {
+    const auto* transform = std::get_if<SetTransformCommand>(&command);
+    if (transform && !caps.rotation && !caps.scaling) {
+      const auto& matrix = transform->transform.data;
+      if (matrix[0] != 1.0f || matrix[1] != 0.0f ||
+          matrix[3] != 0.0f || matrix[4] != 1.0f) {
+        throw std::logic_error("renderer supports only translation in this transform domain");
+      }
+    }
+    const auto* rotation = std::get_if<RotateCommand>(&command);
+    if (rotation && rotation->degrees != 0.0f && !caps.rotation) {
+      throw std::logic_error("rotation is not supported by the replay renderer");
+    }
+    const auto* scale = std::get_if<ScaleCommand>(&command);
+    if (scale && (scale->x != 1.0f || scale->y != 1.0f) && !caps.scaling) {
+      throw std::logic_error("scaling is not supported by the replay renderer");
+    }
+    if (!caps.path_drawing &&
+        (std::holds_alternative<FillPathCommand>(command) ||
+         std::holds_alternative<StrokePathCommand>(command)) &&
+        !is_empty_draw(command)) {
+      throw std::logic_error("path drawing is not supported by the replay renderer");
+    }
+    if (!caps.raster_images && std::holds_alternative<DrawImageCommand>(command) &&
+        !is_empty_draw(command)) {
+      throw std::logic_error("raster images are not supported by the replay renderer");
+    }
+    if (!caps.svg_images &&
+        (std::holds_alternative<DrawSvgCommand>(command) ||
+         std::holds_alternative<DrawSvgDataCommand>(command)) &&
+        !is_empty_draw(command)) {
+      throw std::logic_error("SVG images are not supported by the replay renderer");
+    }
+  }
+}
+
 void RenderCommandList::validate_shadow_and_blur(
     const flex::RendererCapabilities& caps) const {
   for (const auto& command : commands_) {
@@ -948,12 +992,16 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
-  validate_snapshot();
+  replay(renderer, {});
+}
+
+void RenderCommandList::replay(Renderer& renderer,
+                               const RenderValidationLimits& limits) const {
+  validate_snapshot(RenderValidationScope::Commands, limits);
   const auto caps = renderer.capabilities();
-  validate_shadow_and_blur(caps);
+  validate_backend_commands(caps);
   const auto plan = prepare_layers(renderer);
   const auto& local_layer = plan.selection;
-  validate_image_tints(caps);
   std::size_t prepared_cursor = 0;
   for (std::size_t index=0; index<commands_.size(); ++index) {
     if (prepared_cursor<plan.prepared.size() && plan.prepared[prepared_cursor].first==index) {
@@ -1060,17 +1108,22 @@ void RenderCommandCache::clear(Renderer& renderer) {
 
 void RenderCommandList::replay_retained(Renderer& renderer,
                                         RenderCommandCache& cache) const {
-  validate_snapshot();
+  replay_retained(renderer, cache, {});
+}
+
+void RenderCommandList::replay_retained(Renderer& renderer,
+                                        RenderCommandCache& cache,
+                                        const RenderValidationLimits& limits) const {
+  validate_snapshot(RenderValidationScope::Commands, limits);
   if (has_layers())
     throw std::logic_error("retained replay does not support isolated layers");
   auto caps = renderer.capabilities();
   caps.retained_mode = true;
-  validate_shadow_and_blur(caps);
-  validate_image_tints(caps);
+  validate_backend_commands(caps);
   renderer.set_retained_mode(true);
   if (!renderer.supports_retained_mode()) {
     renderer.set_retained_mode(false);
-    replay(renderer);
+    replay(renderer, limits);
     return;
   }
 

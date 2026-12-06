@@ -106,6 +106,9 @@ Tailwind 绘制属性。后续迁移见[原生样式与后端效果设计](TAILW
 - `RenderCommandList` 只承载已解析的低层绘制与状态命令，例如 frame、transform、
   clip、path、rect、line、circle、ellipse、text、image、svg、shadow 和 blur；CSS 选择器、动画采样、
   布局判定和 backend capability 分支仍属于上层语义。
+- 完整帧在清屏和修改 retained cache 前校验命令结构、数值、payload 限额与当前后端能力。
+  内置控件根据能力决定是否生成可选装饰，并以相关能力作为命令缓存键。直接提交的非空
+  path、图像与显式变换命令需要通过后端准入。失败时恢复录制清除的存活元素 Visual 标记。
 - 共享文本布局只生成命令：调用方使用 `emit_segmented_text_line` 和 `emit_text_block`
   写入 `RenderCommandList`，不再通过 Renderer 直绘包装函数绕过命令层。
 - 当前迁移采用增量方式：frame lifecycle、元素 transform/opacity/overflow clip、

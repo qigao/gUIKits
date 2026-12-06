@@ -248,6 +248,7 @@ public:
   void validate_snapshot(
       RenderValidationScope scope = RenderValidationScope::Commands,
       const RenderValidationLimits& limits = {}) const;
+  void validate_backend_commands(const flex::RendererCapabilities& capabilities) const;
   void validate_shadow_and_blur(const flex::RendererCapabilities& capabilities) const;
   void validate_image_tints(const flex::RendererCapabilities& capabilities) const;
   void draw_svg(std::string src, float x, float y, float width, float height);
@@ -255,7 +256,10 @@ public:
                      float height);
 
   void replay(Renderer& renderer) const;
+  void replay(Renderer& renderer, const RenderValidationLimits& limits) const;
   void replay_retained(Renderer& renderer, RenderCommandCache& cache) const;
+  void replay_retained(Renderer& renderer, RenderCommandCache& cache,
+                       const RenderValidationLimits& limits) const;
   uint64_t signature() const;
   void reset();
   void reserve(size_t capacity);
