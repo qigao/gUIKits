@@ -584,7 +584,7 @@ Box::Box(flex::Renderer* renderer, BoxOptions options)
       bindings_([this]() {
         dirty_style_ = true;
         dirty_layout_ = true;
-        dirty_paint_ = true;
+        notify_dirty_paint();
       }) {
   if (renderer) {
     renderer_ = std::make_unique<Renderer>(renderer);
@@ -811,8 +811,12 @@ RenderFrame Box::make_render_frame() const {
 }
 
 void Box::run_render_stage() {
+  // Recording and backend callbacks can request another frame while this one submits.
+  const auto submitted_revision = paint_request_revision_;
   render_mgr_->render_frame(make_render_frame());
-  dirty_paint_ = false;
+  if (paint_request_revision_ == submitted_revision) {
+    dirty_paint_ = false;
+  }
 }
 
 void Box::load_css(const std::string& css) {
