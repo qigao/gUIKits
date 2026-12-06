@@ -495,15 +495,15 @@ bool RenderCommandList::has_layers() const {
 namespace {
 
 // Bounded source proof uses real recorded paints, never layout boxes.
-// Text contributes the renderer's actual glyph coverage and an immutable
-// replay closure for this command index. Unproven content chooses full
-// before admission. Clips never shrink source support.
-template <typename PrepareText>
+// Text and path contribute the actual renderer-owned immutable paint
+// proof at this command index. Unproven content chooses full before
+// admission. Clips never shrink source support.
+template <typename PreparePaint>
 std::optional<flex::LocalLayerSource> single_filter_source(
-    const std::vector<RenderCommand>& commands, PrepareText&& prepare_text,
-    std::vector<std::pair<std::size_t,flex::LocalTextProof>>& prepared) {
+    const std::vector<RenderCommand>& commands, PreparePaint&& prepare_paint,
+    std::vector<std::pair<std::size_t,flex::LocalPaintProof>>& prepared) {
   struct State {
-    float x = 0, y = 0;
+    float x = 0, y = 0, alpha = 1.0f;
     bool translation = true, shadow = false, blur = false;
   };
   State state;
@@ -547,7 +547,13 @@ std::optional<flex::LocalLayerSource> single_filter_source(
       state.blur = true;
     } else if (std::holds_alternative<ClearBlurCommand>(command)) {
       state.blur = false;
-    } else if (!inside || std::holds_alternative<SetGlobalAlphaCommand>(command) ||
+    } else if (const auto* alpha = std::get_if<SetGlobalAlphaCommand>(&command)) {
+      if (!std::isfinite(alpha->alpha))
+        throw std::invalid_argument("Local layer alpha must be finite");
+      // Same inherited save/layer alpha base as the immediate renderer.
+      const float base = saves.empty() ? 1.0f : saves.back().alpha;
+      state.alpha = (std::max)(0.0f,(std::min)(1.0f,base*alpha->alpha));
+    } else if (!inside ||
                std::holds_alternative<ClipRectCommand>(command) ||
                std::holds_alternative<ResetClipCommand>(command)) {
       // Alpha/clip cannot expand support. Root draws do not enter capture.
@@ -556,8 +562,10 @@ std::optional<flex::LocalLayerSource> single_filter_source(
       flex::LocalLayerSource edges;
       float image_operands[6]{};
       bool image_quad = false;
-      if (const auto* text = std::get_if<DrawTextCommand>(&command)) {
-        auto proof = prepare_text(*text,flex::make_translation(state.x,state.y));
+      if (std::holds_alternative<DrawTextCommand>(command) ||
+          std::holds_alternative<FillPathCommand>(command) ||
+          std::holds_alternative<StrokePathCommand>(command)) {
+        auto proof = prepare_paint(command,flex::make_translation(state.x,state.y),state.alpha);
         if (!proof || !proof->replay) return std::nullopt;
         edges = proof->source;
         prepared.emplace_back(index,std::move(*proof));
@@ -580,7 +588,7 @@ std::optional<flex::LocalLayerSource> single_filter_source(
           x = image->x; y = image->y; width = image->width; height = image->height;
           image_quad = true;
         } else {
-          // Paths, gradients, strokes, SVG and other unproven coverage.
+          // Other shape gradients/strokes, SVG and unproven coverage.
           return std::nullopt;
         }
         if (!std::isfinite(width) || !std::isfinite(height) ||
@@ -691,11 +699,20 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
   if (caps.local_gaussian_layers && count == 1 && peak_depth == 1 &&
       (filters == 1 || variable_filters == 1)) {
     LayerReplayPlan plan;
-    const auto prepare = [&](const DrawTextCommand& text,const flex::Transform& transform) {
-      return renderer.prepare_local_text(text.text,text.x,text.y,text.font,
-                                         text.size,text.bold,transform);
+    std::size_t remaining_quads=renderer.local_path_quad_budget();
+    const auto prepare = [&](const RenderCommand& command,const flex::Transform& transform,
+                             float alpha) -> std::optional<flex::LocalPaintProof> {
+      if (const auto* text = std::get_if<DrawTextCommand>(&command))
+        return renderer.prepare_local_text(text->text,text->x,text->y,text->font,
+                                           text->size,text->bold,transform,text->color);
+      if (const auto* fill=std::get_if<FillPathCommand>(&command))
+        return renderer.prepare_local_path(fill->d,fill->paint,0.0f,transform,
+                                           alpha,remaining_quads);
+      const auto& stroke=std::get<StrokePathCommand>(command);
+      return renderer.prepare_local_path(stroke.d,stroke.paint,stroke.width,transform,
+                                         alpha,remaining_quads);
     };
-    if (const auto source = single_filter_source(commands_,prepare,plan.text)) {
+    if (const auto source = single_filter_source(commands_,prepare,plan.prepared)) {
       plan.selection = renderer.select_local_gaussian_layer(
           viewport.width, viewport.height, viewport.pixel_ratio, only_layer->opacity,
           only_layer->gaussian5, only_layer->logical_blur_radius, *source);
@@ -897,8 +914,12 @@ void RenderCommandList::replay(Renderer& renderer) const {
   const auto plan = prepare_layers(renderer);
   const auto& local_layer = plan.selection;
   validate_image_tints(renderer.capabilities());
-  std::size_t text_cursor = 0;
+  std::size_t prepared_cursor = 0;
   for (std::size_t index=0; index<commands_.size(); ++index) {
+    if (prepared_cursor<plan.prepared.size() && plan.prepared[prepared_cursor].first==index) {
+      renderer.replay_local_paint(plan.prepared[prepared_cursor++].second);
+      continue;
+    }
     const auto& command = commands_[index];
     std::visit(
         Overloaded{
@@ -963,12 +984,8 @@ void RenderCommandList::replay(Renderer& renderer) const {
                                     cmd.fill, cmd.stroke, cmd.stroke_width);
             },
             [&](const DrawTextCommand& cmd) {
-              if (text_cursor < plan.text.size() && plan.text[text_cursor].first == index) {
-                renderer.replay_local_text(plan.text[text_cursor++].second,cmd.color);
-              } else {
-                renderer.draw_text(cmd.text, cmd.x, cmd.y, cmd.font, cmd.size,
-                                   cmd.bold, cmd.color);
-              }
+              renderer.draw_text(cmd.text, cmd.x, cmd.y, cmd.font, cmd.size,
+                                 cmd.bold, cmd.color);
             },
             [&](const DrawImageCommand& cmd) {
               if (cmd.tint) {

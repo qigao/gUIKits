@@ -13,7 +13,7 @@ surface space, using the actual translation state and save/restore/layer
 stack, including cached/appended command fragments. Root draws are not
 captured. Parent and source clip are not used to shrink this bound. This
 preserves halo contributions from source paint outside the final clip.
-Unproven geometry (arbitrary paths, custom image tint, strokes,
+Unproven geometry (custom image tint, strokes,
 gradients, shadow/primitive blur, nontranslation transforms) or
 multiple/nested scopes explicitly selects the existing full-frame profile
 before any budget admission; no exception-driven fallback. No layout
@@ -73,3 +73,14 @@ work are charged for the aligned tile.
 The existing GPU test runs actual FlexUI RenderCommandList preflight and
 replay for mixed scenes at 1×, 1.25×, and 2×. It compares the whole frame
 to ordinary rendering and checks that local target allocations are used.
+
+## Prepared SVG paths
+
+The local source decision can include SVG path fills and round strokes.
+Preflight captures the prepared mesh, immutable paint, current transform,
+and inherited alpha. The selected replay uses the prepared resource and
+checks that the renderer state still matches.
+
+One frame-plan budget charges retained quad storage and the paint quad.
+The budget is checked before render submission. Reaching the limit
+leaves the frame pending for the caller to handle.

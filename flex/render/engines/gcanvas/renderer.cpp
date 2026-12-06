@@ -867,9 +867,10 @@ public:
     }
   }
 
-  std::optional<LocalTextProof> prepare_local_text(
+  std::optional<LocalPaintProof> prepare_local_text(
       const std::string& text, float x, float y, const std::string& font_family,
-      float font_size, bool bold, const Transform& transform) const override {
+      float font_size, bool bold, const Transform& transform,
+      const Color& color) const override {
     // The existing automatic local profile uses a borrowed uniform surface.
     // Query its published metrics and the same registered face as draw_text.
     const auto metrics = context_.metrics();
@@ -890,17 +891,8 @@ public:
     const auto physical = context_.text_quad_bounds(text,*face,size,x,y,
                                                     to_transform(transform));
     if (physical.empty()) return std::nullopt;
-    // Return a conservative logical interval to the existing mixed-source
-    // union. Outward conversion plus the existing final physical guard
-    // cannot shrink the native guarded pixel rectangle.
-    const auto outward = [scale](int p, float direction) {
-      return std::nextafter(static_cast<float>(static_cast<double>(p)/scale),direction);
-    };
-    const float inf = std::numeric_limits<float>::infinity();
-    LocalLayerSource source{outward(physical.x0,-inf),outward(physical.y0,-inf),
-                            outward(physical.x1,inf),outward(physical.y1,inf)};
-    return LocalTextProof{source,
-      [this,face,size,text,x,y,transform,metrics,w,h](Renderer& target,const Color& color) {
+    return LocalPaintProof{logical_source(physical,scale),
+      [this,face,size,text,x,y,transform,metrics,w,h,color](Renderer& target) {
         if (&target != this)
           throw std::logic_error("Text proof belongs to another renderer");
         auto& renderer = static_cast<GCanvasRenderer&>(target);
@@ -919,6 +911,39 @@ public:
         renderer.context_.set_font_size(size);
         renderer.context_.set_fill_color(to_color(color,renderer.state_.alpha));
         renderer.context_.draw_text(x,y,text,to_transform(transform));
+      }};
+  }
+
+  std::size_t local_path_quad_budget() const override {
+    return capabilities().local_gaussian_layers ? context_.prepared_path_quad_budget() : 0U;
+  }
+
+  std::optional<LocalPaintProof> prepare_local_path(
+      const std::string& data, const Paint& paint, float width,
+      const Transform& transform, float alpha,
+      std::size_t& remaining_quads) const override {
+    const auto metrics=context_.metrics();
+    const float scale=metrics.scale_x*metrics.dpi_scale;
+    if (owned_context_ || !capabilities().local_gaussian_layers ||
+        metrics.offset_x!=0 || metrics.offset_y!=0 || metrics.scale_x!=metrics.scale_y ||
+        !std::isfinite(scale) || scale<=0 ||
+        context_.get_width()<=0 || context_.get_height()<=0 ||
+        context_.get_width()>32768 || context_.get_height()>32768)
+      return std::nullopt;
+    if (paint.type==Paint::Type::None || data.empty()) return std::nullopt;
+    const auto path=::gcanvas::Path::from_svg(data);
+    const auto prepared=context_.prepare_path(path,to_paint(paint,alpha),width,
+                                              to_transform(transform),remaining_quads);
+    if (prepared.bounds().empty()) return std::nullopt;
+    return LocalPaintProof{logical_source(prepared.bounds(),scale),
+      [this,prepared,transform,alpha](Renderer& target) {
+        if (&target!=this) throw std::logic_error("Path proof belongs to another renderer");
+        auto& renderer=static_cast<GCanvasRenderer&>(target);
+        renderer.require_frame();
+        if (renderer.state_.transform!=transform || renderer.state_.alpha!=alpha ||
+            renderer.has_shadow() || renderer.has_blur())
+          throw std::logic_error("Prepared path state changed before replay");
+        renderer.context_.submit_prepared_path(prepared);
       }};
   }
 
@@ -1145,6 +1170,17 @@ public:
   }
 
 private:
+  static LocalLayerSource logical_source(::gcanvas::LayerPixelRect physical,float scale) {
+    // Outward logical conversion preserves the native physical proof;
+    // the common final selector applies its usual outward physical guard.
+    const auto outward=[scale](int p,float direction) {
+      return std::nextafter(static_cast<float>(static_cast<double>(p)/scale),direction);
+    };
+    const float inf=std::numeric_limits<float>::infinity();
+    return {outward(physical.x0,-inf),outward(physical.y0,-inf),
+            outward(physical.x1,inf),outward(physical.y1,inf)};
+  }
+
   struct State {
     Transform transform;
     float alpha = 1.0f;

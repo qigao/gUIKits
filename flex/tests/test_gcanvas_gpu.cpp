@@ -616,7 +616,7 @@ void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& ren
     const int lh = static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
     const auto proof = renderer.prepare_local_text(text,10.25f,6.5f,
-                                                   "sans-serif",18,false,transform);
+                                                   "sans-serif",18,false,transform,flex::Color::White);
     check_true(proof.has_value());
     if (!proof) continue;
     const flex::LocalLayerSource source{
@@ -633,7 +633,7 @@ void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& ren
       renderer.draw_rect(10,10,14,13,0,flex::Paint::solid(flex::Color{1,0,0,1}),
                          flex::Paint::none(),0);
       renderer.set_transform(transform);
-      if (local) proof->replay(renderer,flex::Color::White);
+      if (local) proof->replay(renderer);
       else renderer.draw_text(text,10.25f,6.5f,"sans-serif",18,false,flex::Color::White);
       renderer.end_layer();
       renderer.end_frame();
@@ -680,6 +680,7 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
     const int lw=static_cast<int>(kCanvasWidth/dpi);
     const int lh=static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1,1,0,0,dpi});
+    for (const bool with_path : {false,true}) {
     for (const float shift : {0.0f,11.5f}) {
       // The root marker and parent clip are not part of the isolated source.
       const auto root = [&](auto& target) {
@@ -702,6 +703,17 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
         target.translate(3.25f,-1.5f);
         target.draw_text("j W\nFlex",46.25f,9.5f,"sans-serif",15,false,flex::Color::White);
         target.restore();
+        if (with_path) {
+          target.save();
+          target.set_global_alpha(.65f);
+          flex::LinearGradient gradient(.20f,.44f,.40f,.61f);
+          gradient.add_stop(0.0f,flex::Color{1,0,1,1});
+          gradient.add_stop(1.0f,flex::Color{1,0,.4f,1});
+          const std::string path="M 20 44 C 24 39 35 42 40 48 L 37 61 Q 28 66 20 58 Z";
+          target.fill_path(path,flex::Paint(gradient));
+          target.stroke_path(path,flex::Paint::solid(flex::Color{1,1,0,1}),2.5f);
+          target.restore();
+        }
         target.restore();
       };
       flexUI::RenderCommandList commands(facade.capabilities());
@@ -749,14 +761,20 @@ void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& na
           static_cast<int>((90+shift)*dpi),static_cast<int>(65*dpi),
           [](Pixel p){return p.r>30 && p.g>30 && p.b>30;}));
       check_true(sample(5,5).b>200);
+      if (with_path)
+        check_true(region_has_pixel(full,backend,
+            static_cast<int>((20+shift)*dpi),static_cast<int>(43*dpi),
+            static_cast<int>((40+shift)*dpi),static_cast<int>(63*dpi),
+            [](Pixel p){return p.r>40 && p.b>20 && p.g<20;}));
       const auto limits=context.layer_limits();
       check_true(limits.retained_local_pixels>0U);
       check_true(limits.retained_local_pixels<
           2U*static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
       std::cerr<<"mixed command GPU "<<(backend==gcanvas::Backend::OpenGL?"GL":"Vulkan")
-               <<" dpi="<<dpi<<" shift="<<shift<<" count="<<mismatch
+               <<" dpi="<<dpi<<" shift="<<shift<<" path="<<with_path<<" count="<<mismatch
                <<" max_delta="<<max_delta<<" retained="<<limits.retained_local_pixels<<"\n";
       total_mismatches+=mismatch;
+    }
     }
   }
   context.set_metrics(saved);
@@ -863,6 +881,100 @@ void validate_physical_rect_clip(gcanvas::Context& context, flex::Renderer& rend
   }
   context.set_metrics(saved);
 }
+
+// Prepare the real stencil mesh and immutable paint once. Prove ordinary
+// coverage against its physical bounds and exercise exact prepared replay
+// inside the existing local Gaussian executor without a second parser.
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+void validate_prepared_path_geometry(gcanvas::Context& context,flex::Renderer& renderer,
+                                     gcanvas::Backend backend) {
+  const auto saved=context.metrics();
+  const auto path=gcanvas::Path::from_svg(
+      "M 0 0 C 12 -6 27 2 34 10 L 31 30 Q 14 40 0 25 Z "
+      "M 9 9 L 23 9 L 20 20 L 9 19 Z");
+  const auto fill=gcanvas::Paint::linear_gradient(0,0,34,30,
+      {{0,gcanvas::color(255,0,0,255)},{1,gcanvas::color(160,0,180,220)}});
+  const auto stroke=gcanvas::Paint::solid(gcanvas::color(0,255,0,255));
+  const auto transform=gcanvas::Transform::translation(23.25f,16.5f) *
+      gcanvas::Transform::rotation(.17f) * gcanvas::Transform::scaling(1.1f,.9f);
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw=static_cast<int>(kCanvasWidth/dpi);
+    const int lh=static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1,1,0,0,dpi});
+    const auto initial_pool=context.layer_limits().retained_local_pixels;
+    auto budget=context.prepared_path_quad_budget();
+    const auto initial_budget=budget;
+    const auto prepared_fill=context.prepare_path(path,fill,0,transform,budget);
+    const auto prepared_stroke=context.prepare_path(path,stroke,3.25f,transform,budget);
+    check_true(budget<initial_budget);
+    check_equal(context.layer_limits().retained_local_pixels,initial_pool);
+    const auto f=prepared_fill.bounds(), t=prepared_stroke.bounds();
+    check_true(f.valid() && !f.empty() && t.valid() && !t.empty());
+    const gcanvas::LayerPixelRect support{
+        (std::min)(f.x0,t.x0),(std::min)(f.y0,t.y0),
+        (std::max)(f.x1,t.x1),(std::max)(f.y1,t.y1)};
+    const flex::LocalLayerSource source{
+        static_cast<float>(support.x0)/dpi,static_cast<float>(support.y0)/dpi,
+        static_cast<float>(support.x1)/dpi,static_cast<float>(support.y1)/dpi};
+    const auto selection=renderer.select_local_gaussian_layer(lw,lh,dpi,.75f,false,2.0f,source);
+    check_true(selection.has_value());
+    if (!selection) continue;
+
+    const auto draw=[&](int mode) {
+      renderer.begin_frame(lw,lh,dpi);
+      renderer.clear({0,0,0,1});
+      if (mode==1) renderer.begin_gaussian_layer(.75f,2.0f);
+      if (mode==2) renderer.begin_local_gaussian_layer(.75f,false,2.0f,*selection);
+      if (mode==2) {
+        context.submit_prepared_path(prepared_fill);
+        context.submit_prepared_path(prepared_stroke);
+      } else {
+        context.fill_path(path,fill,transform);
+        context.stroke_path(path,stroke,3.25f,transform);
+      }
+      if (mode!=0) renderer.end_layer();
+      renderer.end_frame();
+      auto pixels=context.read_pixels();
+      context.present_frame();
+      return pixels;
+    };
+    const auto unfiltered=draw(0);
+    std::size_t escaped=0, fill_signal=0, stroke_signal=0;
+    for (int y=0;y<kCanvasHeight;++y) {
+      for (int x=0;x<kCanvasWidth;++x) {
+        const auto pixel=sample_pixel(unfiltered,backend,x,y);
+        if (pixel.r<=2 && pixel.g<=2 && pixel.b<=2) continue;
+        if (x<support.x0 || x>=support.x1 || y<support.y0 || y>=support.y1) ++escaped;
+        if (pixel.r>30 && pixel.r>pixel.g) ++fill_signal;
+        if (pixel.g>30 && pixel.g>pixel.r) ++stroke_signal;
+      }
+    }
+    check_true(fill_signal>0 && stroke_signal>0);
+    check_equal(escaped,std::size_t{0});
+    const auto full=draw(1);
+    const auto local=draw(2);
+    check_equal(full.size(),local.size());
+    std::size_t mismatches=0;
+    int max_delta=0;
+    for (std::size_t i=0;i<full.size();++i) {
+      const int delta=std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]));
+      max_delta=(std::max)(max_delta,delta);
+      if (delta>2) ++mismatches;
+    }
+    const auto limits=context.layer_limits();
+    std::cerr<<"prepared path GPU "<<(backend==gcanvas::Backend::OpenGL?"GL":"Vulkan")
+             <<" dpi="<<dpi<<" count="<<mismatches<<" max_delta="<<max_delta
+             <<" retained="<<limits.retained_local_pixels<<"\n";
+    check_equal(mismatches,std::size_t{0});
+    check_true(limits.retained_local_pixels>0 &&
+               limits.retained_local_pixels<2U*static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
+    // A prepared physical mesh cannot be replayed under changed metrics.
+    context.set_metrics({lw,lh,1,1,1,0,dpi});
+    check_throws_as(context.submit_prepared_path(prepared_fill),std::logic_error);
+  }
+  context.set_metrics(saved);
+}
+#endif
 
 void validate_backend(gcanvas::Backend backend) {
   gcanvas::WindowConfig config{"Flex gCanvas GPU validation", kCanvasWidth,

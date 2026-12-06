@@ -252,7 +252,7 @@ public:
 private:
   struct LayerReplayPlan {
     std::optional<flex::LocalLayerSelection> selection;
-    std::vector<std::pair<std::size_t,flex::LocalTextProof>> text;
+    std::vector<std::pair<std::size_t,flex::LocalPaintProof>> prepared;
   };
   LayerReplayPlan prepare_layers(Renderer& renderer) const;
   void add(RenderCommand command);
