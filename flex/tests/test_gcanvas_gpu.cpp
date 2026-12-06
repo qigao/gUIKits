@@ -376,35 +376,55 @@ void validate_variable_gaussian_layers(gcanvas::Context& context, flex::Renderer
                                        gcanvas::Backend backend) {
   check_true(renderer.capabilities().variable_gaussian_layers);
   const auto saved = context.metrics();
-  context.set_metrics({kCanvasWidth / 2, kCanvasHeight / 2, 1.0f, 1.0f,
+  struct Case { float dpi, logical; };
+  // Keep the physical framebuffer unchanged. Both integral and fractional
+  // support are evaluated, including ceil(radius) with unrounded sigma.
+  const Case cases[] = {{2.0f, 2.0f}, {2.0f, 1.375f}, {1.25f, 2.5f}};
+  for (const auto& entry : cases) {
+    const int lw = static_cast<int>(kCanvasWidth / entry.dpi);
+    const int lh = static_cast<int>(kCanvasHeight / entry.dpi);
+    context.set_metrics({lw, lh, 1.0f, 1.0f, 0.0f, 0.0f, entry.dpi});
+    renderer.validate_layer_plan(static_cast<float>(lw), static_cast<float>(lh),
+                                 1, 1, 1, 0, 1, entry.logical);
+    check_throws_as(renderer.validate_layer_plan(static_cast<float>(lw),
+                    static_cast<float>(lh), 1, 1, 1, 0, 1, 8.0f / entry.dpi + .25f),
+                    std::invalid_argument);
+    renderer.begin_frame(static_cast<float>(lw), static_cast<float>(lh), 1);
+    renderer.clear({0,0,0,1});
+    renderer.begin_gaussian_layer(1.0f, entry.logical);
+    renderer.draw_rect(10.0f / entry.dpi, 10.0f / entry.dpi,
+                       1.0f / entry.dpi, 1.0f / entry.dpi, 0,
+                       flex::Paint::solid(flex::Color{1,1,1,1}),flex::Paint::none(),0);
+    renderer.end_layer();
+    renderer.end_frame();
+    const auto pixels = context.read_pixels();
+    context.present_frame();
+    const double physical = static_cast<double>(entry.logical) * entry.dpi;
+    const int radius = static_cast<int>(std::ceil(physical));
+    const double sigma = physical * .5;
+    double sum = 0.0;
+    const auto weight = [sigma](int k) {
+      const auto q = static_cast<double>(k) / sigma;
+      return std::exp(-0.5*q*q);
+    };
+    for (int k = -radius; k <= radius; ++k) sum += weight(k);
+    for (int y = 2; y <= 18; ++y)
+      for (int x = 2; x <= 18; ++x) {
+        const int dx = x-10, dy = y-10;
+        const int expected = std::abs(dx)<=radius && std::abs(dy)<=radius
+          ? static_cast<int>(std::lround(std::lround(255.0*weight(dx)/sum)*weight(dy)/sum))
+          : 0;
+        const auto p = sample_pixel(pixels, backend, x, y);
+        check_true(std::abs(static_cast<int>(p.r)-expected)<=3 &&
+                   std::abs(static_cast<int>(p.g)-expected)<=3 &&
+                   std::abs(static_cast<int>(p.b)-expected)<=3 && p.a>=250);
+      }
+  }
+  context.set_metrics({kCanvasWidth / 2, kCanvasHeight / 2, 1.0f, .5f,
                        0.0f, 0.0f, 2.0f});
-  renderer.validate_layer_plan(kCanvasWidth/2, kCanvasHeight/2, 1, 1, 1, 0, 1, 2.0f);
   check_throws_as(renderer.validate_layer_plan(kCanvasWidth/2, kCanvasHeight/2, 1,
-                                               1, 1, 0, 1, 4.25f),
+                                               1, 1, 0, 1, 2.0f),
                   std::invalid_argument);
-  renderer.begin_frame(kCanvasWidth/2, kCanvasHeight/2, 1);
-  renderer.clear({0,0,0,1});
-  renderer.begin_gaussian_layer(1.0f, 2.0f);
-  renderer.draw_rect(4,4,0.5f,0.5f,0,flex::Paint::solid(flex::Color{1,1,1,1}),
-                     flex::Paint::none(),0);
-  renderer.end_layer();
-  renderer.end_frame();
-  const auto pixels = context.read_pixels();
-  context.present_frame();
-  double sum = 0.0;
-  const auto weight = [](int k) { return std::exp(-0.5*k*k/4.0); };
-  for (int k = -4; k <= 4; ++k) sum += weight(k);
-  for (int y = 2; y <= 14; ++y)
-    for (int x = 2; x <= 14; ++x) {
-      const int dx = x-8, dy = y-8;
-      const int expected = std::abs(dx)<=4 && std::abs(dy)<=4
-        ? static_cast<int>(std::lround(std::lround(255.0*weight(dx)/sum)*weight(dy)/sum))
-        : 0;
-      const auto p = sample_pixel(pixels, backend, x, y);
-      check_true(std::abs(static_cast<int>(p.r)-expected)<=3 &&
-                 std::abs(static_cast<int>(p.g)-expected)<=3 &&
-                 std::abs(static_cast<int>(p.b)-expected)<=3 && p.a>=250);
-    }
   context.set_metrics(saved);
 }
 #endif
