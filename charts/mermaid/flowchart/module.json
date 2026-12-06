@@ -219,17 +219,10 @@
       "kind": "static",
       "public": {
         "deps": [
-          "graph_core"
+          "graphlayout"
         ]
       },
       "private": {
-        "deps": [
-          "graph_layered",
-          "graph_orthogonal",
-          "graph_polyline",
-          "graph_polyline_nudging",
-          "graph_nudging"
-        ],
         "includeDirs": [
           "include"
         ]

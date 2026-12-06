@@ -288,8 +288,7 @@
       },
       "private": {
         "deps": [
-          "graph_projection",
-          "graph_tidy_tree"
+          "graphlayout"
         ],
         "includeDirs": [
           "compiler",

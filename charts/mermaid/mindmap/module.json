@@ -100,7 +100,7 @@
       "kind": "static",
       "public": {
         "deps": [
-          "graph_tidy_tree"
+          "graphlayout"
         ],
         "includeDirs": [
           "include"
