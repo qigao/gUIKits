@@ -10,6 +10,7 @@
 #include <flexUI/tailwindcss.h>
 #include <flexUI/detail/css_typed_value.h>
 #include <flexUI/widgets/input_widget.h>
+#include <flexUI/widgets/tabs_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
 #include <flex/core/cmeta_types.h>
 #include "default_style_assets.h"
@@ -1240,7 +1241,15 @@ Box::inspect_subtree_borrowers(const Element *subtree_root) const noexcept {
     std::size_t owned_widget_hosts = 0;
     for (const auto& widget : widgets_) {
       const auto* host = widget->host_element_;
-      if (visited.count(host) == 0) continue;
+      if (visited.count(host) == 0) {
+        if (const auto* tabs = dynamic_cast<const TabsWidget*>(widget.get())) {
+          for (const auto& tab : tabs->tabs()) {
+            result.outside_tab_page_borrows += visited.count(tab.page);
+          }
+          if (tabs->on_change_) ++result.outside_tab_change_callbacks;
+        }
+        continue;
+      }
       if (host->widget != widget.get()) {
         result.error = BoxSubtreeBorrowErrorCode::InconsistentTree;
         return result;
