@@ -55,6 +55,12 @@ GAUSSIAN_PROBES = {"red": (20,18), "overlap": (32,18), "blue": (44,18),
                    "left_halo": (11,18), "top_halo": (20,9),
                    "impulse": (76,18), "impulse_diagonal": (77,19),
                    "outside_support": (79,18), "backing": (4,4)}
+# Fourth swatch: 392+16=408. Same independent source geometry, different
+# radius/sigma contract; no runtime-asset-derived bounds or weights.
+BLUR_BOX = (408, 24, 504, 60)
+BLUR_CENTER = (440, 42)
+BLUR_PROBES = dict(GAUSSIAN_PROBES, far_halo=(7,18),
+                   impulse_far=(80,18), outside_wide_support=(85,18))
 
 
 class VisualFailure(RuntimeError):
@@ -518,7 +524,7 @@ def qualify_native_preview(disp, target, process, expected_rect, deadline, out, 
     report["result"] = "PASS"
 
 
-def gaussian_expected(enabled, *, horizontal_only=False):
+def gaussian_expected(enabled, *, horizontal_only=False, radius=2, sigma=1.0):
     """Independent RGB oracle for the whole swatch, including quantization."""
     x1, y1, x2, y2 = GAUSSIAN_BOX
     width, height = x2 - x1, y2 - y1
@@ -536,7 +542,8 @@ def gaussian_expected(enabled, *, horizontal_only=False):
             else:
                 source.append((255, 0, 0) if red else (0, 0, 0))
     if enabled:
-        kernel = [math.exp(-.5 * i * i) for i in range(-2, 3)]
+        support = range(-radius, radius + 1)
+        kernel = [math.exp(-.5 * (i / sigma) ** 2) for i in support]
         total = sum(kernel)
         kernel = [v / total for v in kernel]
         for axis in (0, 1):
@@ -546,7 +553,7 @@ def gaussian_expected(enabled, *, horizontal_only=False):
             for y in range(height):
                 for x in range(width):
                     accum = [0., 0., 0.]
-                    for k, weight in zip(range(-2, 3), kernel):
+                    for k, weight in zip(support, kernel):
                         sx, sy = (x + k, y) if axis == 0 else (x, y + k)
                         if 0 <= sx < width and 0 <= sy < height:
                             pixel = source[sy * width + sx]
@@ -559,11 +566,17 @@ def gaussian_expected(enabled, *, horizontal_only=False):
     return tuple(tuple(quantize(.75 * c) for c in rgb) for rgb in source)
 
 
-def gaussian_pixels(frame):
-    x1, y1, x2, y2 = GAUSSIAN_BOX
+def blur_expected(radius, *, horizontal_only=False):
+    # This editor is a 1x surface. Independent documented logical-to-physical
+    # conversion: radius is integral here, sigma is radius/2.
+    return gaussian_expected(radius != 0, horizontal_only=horizontal_only,
+                             radius=radius, sigma=max(.25, radius / 2))
+
+
+def gaussian_pixels(frame, box=GAUSSIAN_BOX, *, code="gaussian5_pixels"):
+    x1, y1, x2, y2 = box
     if not (0 <= x1 < x2 <= frame.width and 0 <= y1 < y2 <= frame.height):
-        raise VisualFailure("Gaussian swatch outside real client frame",
-                            code="gaussian5_pixels")
+        raise VisualFailure("Gaussian swatch outside real client frame", code=code)
     pixels = frame.load()
     return tuple(tuple(pixels[x,y][:3]) for y in range(y1,y2) for x in range(x1,x2))
 
@@ -576,82 +589,110 @@ def gaussian_error(actual, expected, tolerance=4):
             "total_pixels": len(deltas)}
 
 
-def qualify_native_gaussian(disp, target, process, expected_rect, deadline, out, report):
-    """Real XML subtree, fixed H/V effect, routed Toad switch, persistent pixels."""
+def qualify_gaussian_swatch(disp, target, process, expected_rect, deadline, out, report,
+                             *, box, probes, prefix, expected, steps, state_field,
+                             error_code, companion=None):
+    """Require exact real client/root pixels and discriminate every other state."""
     from PIL import Image
-    expected = {False: gaussian_expected(False), True: gaussian_expected(True)}
-    latest = out / "desktop_gaussian_latest.png"
-    report.update(box=list(GAUSSIAN_BOX), probes={k:list(v) for k,v in GAUSSIAN_PROBES.items()},
+    latest = out / f"desktop_{prefix}_latest.png"
+    report.update(box=list(box), probes={k:list(v) for k,v in probes.items()},
                   samples=[], mouse_events=[])
-    width = GAUSSIAN_BOX[2] - GAUSSIAN_BOX[0]
+    width = box[2] - box[0]
 
-    def point(where, click=False):
-        report["mouse_events"].append(mouse(
-            disp, target, *where, click=click, expected_rect=expected_rect))
-
-    def phase(name, enabled, hold=.15):
+    def phase(name, state, hold):
         began = time.monotonic()
         phase_deadline = min(deadline, began + 3.5)
         stable_since = None
         last_error = None
         while time.monotonic() < phase_deadline:
             if process.poll() is not None:
-                raise VisualFailure(f"editor exited during Gaussian preview: {process.returncode}")
+                raise VisualFailure(f"editor exited during {prefix}: {process.returncode}")
             frame = capture(disp, target, expected_rect=expected_rect, desktop_path=latest)
-            pixels = gaussian_pixels(frame)
-            last_error = gaussian_error(pixels, expected[enabled])
-            # Demand discrimination from the opposite state, not just a
-            # permissive match of both states within the tolerance.
-            opposite = gaussian_error(pixels, expected[not enabled])
+            pixels = gaussian_pixels(frame, box, code=error_code)
+            last_error = gaussian_error(pixels, expected[state])
+            other_errors = {str(key): gaussian_error(pixels, value)["mismatched_pixels"]
+                            for key,value in expected.items() if key != state}
+            opposite = min(other_errors.values())
+            companion_error = (gaussian_error(gaussian_pixels(frame), companion)
+                               if companion is not None else None)
             now = time.monotonic()
-            if last_error["mismatched_pixels"] == 0 and opposite["mismatched_pixels"] > 0:
+            if (last_error["mismatched_pixels"] == 0 and opposite > 0 and
+                    (companion_error is None or companion_error["mismatched_pixels"] == 0)):
                 if stable_since is None:
                     stable_since = now
                 elif now - stable_since >= hold:
-                    client_path = out / f"gaussian_{name}.png"
-                    desktop_path = out / f"desktop_gaussian_{name}.png"
+                    client_path = out / f"{prefix}_{name}.png"
+                    desktop_path = out / f"desktop_{prefix}_{name}.png"
                     frame.save(client_path)
                     latest.replace(desktop_path)
                     x,y,w,h = expected_rect
                     with Image.open(client_path) as client, Image.open(desktop_path) as desktop:
                         if (client.mode != "RGB" or desktop.mode != "RGB" or
                                 desktop.crop((x,y,x+w,y+h)).tobytes() != client.tobytes() or
-                                gaussian_pixels(client) != pixels):
+                                gaussian_pixels(client, box, code=error_code) != pixels):
                             raise VisualFailure("retained Gaussian pixels differ from desktop capture",
-                                                code="gaussian5_pixels")
-                    report["samples"].append(dict(
-                        frame=name, enabled=enabled, elapsed_seconds=round(now-began,4),
-                        pixels=last_error, opposite_mismatches=opposite["mismatched_pixels"],
-                        rgb={key:list(pixels[py*width+px])
-                             for key,(px,py) in GAUSSIAN_PROBES.items()},
-                        region_sha256=hashlib.sha256(bytes(c for rgb in pixels for c in rgb)).hexdigest(),
-                        client=client_path.name, desktop=desktop_path.name))
+                                                code=error_code)
+                    sample = dict(frame=name, elapsed_seconds=round(now-began,4),
+                                  pixels=last_error, opposite_mismatches=opposite,
+                                  rgb={key:list(pixels[py*width+px]) for key,(px,py) in probes.items()},
+                                  region_sha256=hashlib.sha256(bytes(c for rgb in pixels for c in rgb)).hexdigest(),
+                                  client=client_path.name, desktop=desktop_path.name)
+                    sample[state_field] = state
+                    if companion_error is not None:
+                        sample["fixed_gaussian5_pixels"] = companion_error
+                        sample["other_radius_mismatches"] = other_errors
+                    report["samples"].append(sample)
                     return
             else:
                 stable_since = None
             time.sleep(.035)
-        raise VisualFailure(f"{name}: Gaussian5 enabled={enabled}, last pixel errors {last_error}",
-                            code="gaussian5_pixels")
+        raise VisualFailure(f"{name}: {prefix} state={state}, last pixel errors {last_error}",
+                            code=error_code)
 
-    point(PREVIEW_AWAY)
-    phase("initial_off", False)
-    point(GAUSSIAN_CENTER)
-    phase("hover_on", True)
-    point(PREVIEW_AWAY)
-    phase("hover_leave_off", False)
-    point(GAUSSIAN_CENTER)
-    phase("hover_again_on", True)
-    point(GAUSSIAN_CENTER, click=True)
-    phase("toad_off_while_hovered", False)
-    point(PREVIEW_AWAY)
-    phase("toad_off_persist", False, hold=.5)
-    point(GAUSSIAN_CENTER)
-    phase("toad_off_overrides_hover", False)
-    point(GAUSSIAN_CENTER, click=True)
-    phase("toad_on", True)
-    point(PREVIEW_AWAY)
-    phase("toad_on_persist", True, hold=.8)
+    for where, click, name, state, hold in steps:
+        report["mouse_events"].append(mouse(
+            disp, target, *where, click=click, expected_rect=expected_rect))
+        phase(name, state, hold)
     report["result"] = "PASS"
+
+
+def qualify_native_gaussian(disp, target, process, expected_rect, deadline, out, report):
+    """Real XML subtree, fixed H/V effect, routed Toad switch, persistent pixels."""
+    steps = [
+        (PREVIEW_AWAY, False, "initial_off", False, .15),
+        (GAUSSIAN_CENTER, False, "hover_on", True, .15),
+        (PREVIEW_AWAY, False, "hover_leave_off", False, .15),
+        (GAUSSIAN_CENTER, False, "hover_again_on", True, .15),
+        (GAUSSIAN_CENTER, True, "toad_off_while_hovered", False, .15),
+        (PREVIEW_AWAY, False, "toad_off_persist", False, .5),
+        (GAUSSIAN_CENTER, False, "toad_off_overrides_hover", False, .15),
+        (GAUSSIAN_CENTER, True, "toad_on", True, .15),
+        (PREVIEW_AWAY, False, "toad_on_persist", True, .8),
+    ]
+    qualify_gaussian_swatch(disp, target, process, expected_rect, deadline, out, report,
+        box=GAUSSIAN_BOX, probes=GAUSSIAN_PROBES, prefix="gaussian",
+        expected={False: gaussian_expected(False), True: gaussian_expected(True)},
+        steps=steps, state_field="enabled", error_code="gaussian5_pixels")
+
+
+def qualify_native_blur(disp, target, process, expected_rect, deadline, out, report):
+    """Real variable-radius hover and routed Toad overrides; fixed filter stays on."""
+    expected = {radius: blur_expected(radius) for radius in (0, 2, 4, 8)}
+    steps = [
+        (PREVIEW_AWAY, False, "initial_off", 0, .15),
+        (BLUR_CENTER, False, "hover_four", 4, .15),
+        (PREVIEW_AWAY, False, "hover_leave_off", 0, .15),
+        (BLUR_CENTER, False, "hover_again_four", 4, .15),
+        (BLUR_CENTER, True, "toad_eight", 8, .15),
+        (PREVIEW_AWAY, False, "toad_eight_persist", 8, .5),
+        (BLUR_CENTER, False, "toad_eight_overrides_hover", 8, .15),
+        (BLUR_CENTER, True, "toad_two", 2, .15),
+        (PREVIEW_AWAY, False, "toad_two_persist", 2, .8),
+    ]
+    qualify_gaussian_swatch(disp, target, process, expected_rect, deadline, out, report,
+        box=BLUR_BOX, probes=BLUR_PROBES, prefix="blur", expected=expected,
+        steps=steps, state_field="logical_radius", error_code="group_blur_pixels",
+        companion=gaussian_expected(True))
 
 
 def qualify_native_group(disp, target, process, expected_rect, deadline, out, report):
@@ -891,6 +932,11 @@ def run(args):
                                         deadline, out, metadata["native_gaussian5"])
                 print("NATIVE_GAUSSIAN5 PASS", args.source_sha, backend,
                       "whole swatch H/V oracle, real hover and routed Toad persistence")
+                metadata["native_group_blur"] = {"result": "FAIL"}
+                qualify_native_blur(disp, target, process, expected_rect,
+                                    deadline, out, metadata["native_group_blur"])
+                print("NATIVE_GROUP_BLUR PASS", args.source_sha, backend,
+                      "four radius states, whole swatch H/V oracle, fixed companion and routed Toad persistence")
             center = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
             metadata["hover_mouse"] = mouse(
                 disp, target, *center, expected_rect=expected_rect)

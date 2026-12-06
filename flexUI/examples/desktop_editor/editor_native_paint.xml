@@ -22,11 +22,20 @@
             <div id="gaussian-impulse"/>
           </div>
         </div>
-        <label id="preview-caption">Tint · Group · Gaussian5</label>
+        <div id="blur-swatch">
+          <div id="blur-group" focusable="false"
+               native-paint="group-opacity-75 group-blur-0 hover:group-blur-4"
+               on:click="blur_clicked">
+            <div id="blur-red"/>
+            <div id="blur-blue" native-paint="group-opacity-50"/>
+            <div id="blur-impulse"/>
+          </div>
+        </div>
+        <label id="preview-caption">Tint · Group · Blur</label>
       </div>
       <button id="save" on:click="save_document">Save</button>
     </div>
     <textarea id="document">Build native desktop interfaces with XML, Native Tailwind, Toad, and gCanvas.</textarea>
-    <label id="runtime">gCanvas · Slang material · isolated groups · Gaussian5 · Toad JIT</label>
+    <label id="runtime">gCanvas · Slang material · isolated groups · Gaussian5 / Gaussian17 · Toad JIT</label>
   </main>
 </ui>
