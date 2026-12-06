@@ -188,6 +188,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             ninja-build pkgconf xorg-dev libgl1-mesa-dev libdrm-dev \
             libxkbcommon-dev libwayland-dev wayland-protocols xvfb xauth libgl1-mesa-dri \
+            mesa-vulkan-drivers python3-pil \
             autoconf autoconf-archive automake libtool libltdl-dev python3-venv libclang-rt-dev python3-xlib
           bash .github/scripts/build-re2c-master.sh
       - name: Cache pinned vcpkg dependencies
@@ -265,8 +266,14 @@ jobs:
           test -n "$driver"
           xvfb-run -a env LD_PRELOAD="$driver" slate test --preset linux-asan --build-dir build/runtime-conformance \
             --filter test_gcanvas_window_host
-          xvfb-run -a env LD_PRELOAD="$driver" slate test --preset linux-asan --build-dir build/runtime-conformance \
-            --filter test_flexui_desktop_editor_smoke
+          # The visible Vulkan run uses Lavapipe under Xvfb. Keep its ICD
+          # mapped as well so LeakSanitizer can inspect the driver's roots.
+          vulkan_driver="$(find /usr/lib/x86_64-linux-gnu -maxdepth 1 -name 'libvulkan_lvp.so' -print -quit)"
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)"
+          test -n "$vulkan_driver" && test -n "$vulkan_icd"
+          xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
+            slate test --preset linux-asan --build-dir build/runtime-conformance \
+              --filter test_flexui_desktop_editor_smoke
 
       # Record the one actual native sanitizer run. ASan on Linux enables
       # leak detection with ASAN_OPTIONS=detect_leaks=1. Do not rebuild
@@ -603,6 +610,8 @@ jobs:
             ${{ runner.temp }}/flowchart-mermaid-oracle.json
             build/flowchart.log
             build/typed-animation.log
+            build/runtime-conformance/native-paint-opengl/
+            build/runtime-conformance/native-paint-vulkan/
             build/measurement.log
             build/xml-runtime.log
             build/tui-long-session-metrics.json

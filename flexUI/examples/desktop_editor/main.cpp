@@ -1703,6 +1703,7 @@ int main(int argc, char **argv) {
   bool x11_external_smoke = false;
   bool native_capture_smoke = false;
   bool native_paint = false;
+  bool native_paint_vulkan = false;
   if (argc == 2 && std::string_view(argv[1]) == "--smoke") {
     smoke = true;
   } else if (argc == 2 && std::string_view(argv[1]) == "--smoke-async") {
@@ -1744,13 +1745,16 @@ int main(int argc, char **argv) {
     native_capture_smoke = true;
   } else if (argc == 2 && std::string_view(argv[1]) == "--native-paint") {
     native_paint = true;
+  } else if (argc == 2 && std::string_view(argv[1]) == "--native-paint-vulkan") {
+    native_paint = true;
+    native_paint_vulkan = true;
   } else if (argc != 1) {
     return fail("arguments",
                 "usage: flexui_desktop_editor "
                 "[--smoke|--smoke-async|--smoke-group|--smoke-hierarchy|"
                 "--smoke-semantic|--smoke-topology|--smoke-delete|--smoke-ungroup|"
                 "--smoke-selection|--smoke-boundary|--smoke-marquee|"
-                "--smoke-marquee-capture|--smoke-x11-input|--native-paint]");
+                "--smoke-marquee-capture|--smoke-x11-input|--native-paint|--native-paint-vulkan]");
   }
 
   std::error_code path_error;
@@ -1848,6 +1852,7 @@ int main(int argc, char **argv) {
     return fail("graph source", status.message);
   }
   auto config = window_config(smoke, native_paint || async_routing);
+  if (native_paint_vulkan) config.window.backend = gcanvas::Backend::Vulkan;
   if (native_capture_smoke || x11_external_smoke) config.window.visible = true;
   auto built = flexUI::GCanvasPluginWindowHost::create(
       std::move(config),

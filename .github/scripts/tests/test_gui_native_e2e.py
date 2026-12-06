@@ -44,6 +44,71 @@ def button_frame(x=713, y=25, width=136, height=36):
 
 
 class GuiPixelTests(unittest.TestCase):
+    def test_gaussian_oracle_detects_two_axes_nested_overlap_and_exact_support(self):
+        off = gui.gaussian_expected(False)
+        on = gui.gaussian_expected(True)
+        horizontal = gui.gaussian_expected(True, horizontal_only=True)
+        width = gui.GAUSSIAN_BOX[2] - gui.GAUSSIAN_BOX[0]
+        def at(pixels, x, y):
+            return pixels[y*width+x]
+        self.assertEqual(at(off,20,18), (191,0,0))
+        self.assertEqual(at(off,32,18), (95,0,96))
+        self.assertEqual(at(off,44,18), (0,0,96))
+        self.assertEqual(at(off,76,18), (191,191,191))
+        self.assertEqual(at(on,76,18), (31,31,31))
+        self.assertEqual(at(on,77,19), (11,11,11))
+        self.assertEqual(at(on,79,18), (0,0,0))
+        self.assertEqual(at(on,11,18), (57,0,0))
+        self.assertEqual(at(on,20,9), (57,0,0))
+        self.assertEqual(gui.gaussian_error(on,on)["mismatched_pixels"], 0)
+        self.assertGreater(gui.gaussian_error(off,on)["mismatched_pixels"], 0)
+        self.assertGreater(gui.gaussian_error(horizontal,on)["mismatched_pixels"], 0)
+        wrong = list(on)
+        wrong[18*width+32] = (120,0,96)
+        self.assertEqual(gui.gaussian_error(wrong,on)["mismatched_pixels"], 1)
+
+    def test_gaussian_requires_complete_window_region(self):
+        expected = gui.gaussian_expected(True)
+        x1,y1,x2,y2 = gui.GAUSSIAN_BOX
+        pixels = {(x,y):expected[(y-y1)*(x2-x1)+x-x1]
+                  for y in range(y1,y2) for x in range(x1,x2)}
+        frame = Frame(pixels=pixels)
+        self.assertEqual(gui.gaussian_pixels(frame), expected)
+        frame.pixels[(x2-1,y2-1)] = (255,255,255)
+        self.assertEqual(gui.gaussian_error(gui.gaussian_pixels(frame),expected)["mismatched_pixels"],1)
+        with self.assertRaises(gui.VisualFailure):
+            gui.gaussian_pixels(Frame(width=80,height=80))
+        with self.assertRaises(gui.VisualFailure):
+            gui.gaussian_error(expected[:-1],expected)
+
+    def test_group_oracle_distinguishes_isolation_from_individual_child_alpha(self):
+        correct = {"red": (128, 0, 0), "overlap": (64, 0, 64),
+                   "blue": (0, 0, 64), "backing": (0, 0, 0)}
+        self.assertTrue(gui.group_matches(correct, .5))
+        wrong = dict(correct, overlap=(96, 0, 64))
+        self.assertFalse(gui.group_matches(wrong, .5))
+        self.assertIsNone(gui.group_fraction(wrong, .25, .75))
+        self.assertAlmostEqual(gui.group_fraction(correct, .25, .75),
+                               (128 / 255 - .25) / .5)
+        self.assertFalse(gui.group_matches(dict(correct, backing=(15, 23, 42)), .5))
+        self.assertIsNone(gui.group_fraction(correct, .5, .75))
+
+    def test_group_oracle_requires_all_spatial_regions(self):
+        colors = gui.group_expected(.75)
+        pixels = {}
+        for name, (x1, y1, x2, y2) in gui.GROUP_ROIS.items():
+            for y in range(y1, y2):
+                for x in range(x1, x2):
+                    pixels[x, y] = colors[name]
+        frame = Frame(pixels=pixels)
+        self.assertTrue(gui.group_matches(gui.group_rgb(frame), .75))
+        x, y, _, _ = gui.GROUP_ROIS["overlap"]
+        frame.pixels[x, y] = (255, 255, 255)
+        with self.assertRaises(gui.VisualFailure):
+            gui.group_rgb(frame)
+        with self.assertRaises(gui.VisualFailure):
+            gui.group_rgb(Frame(width=80, height=80))
+
     def test_native_preview_oracle_requires_an_interior_color_on_the_right_path(self):
         self.assertAlmostEqual(gui.preview_fraction((128, 255, 128),
                                                    gui.PREVIEW_WHITE, gui.PREVIEW_GREEN),
