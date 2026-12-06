@@ -13,7 +13,9 @@ Widget (logic + state)
 
 The Element tree is the only style and layout tree. A visual part that users
 need to select, inspect, size, color, or animate must be a widget-owned Element.
-Do not mirror those parts in a private Group/Shape tree.
+Do not mirror those parts in a private Group/Shape tree. Use ordinary XML
+elements for generic container layout. The [XML component module design](XML_COMPONENT_MODULE_SCHEMA_DESIGN.md)
+describes the proposed typed content and slot contracts for interactive widgets.
 
 For an interactive Node/Graph Editor, follow the separate
 [GraphCanvas and incremental GraphLayout design](GRAPH_CANVAS_INTERACTIVE_LAYOUT.md)
