@@ -6,8 +6,14 @@
 #include <gcanvas/shader.hpp>
 #include <fstream>
 #include <filesystem>
+#include <iostream>
 #endif
 #include <tinytest.hpp>
+#if defined(FLEXUI_MIXED_GPU_TESTS)
+#undef group
+#include <flexUI/render_command.h>
+#include <flexUI/renderer.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -471,6 +477,136 @@ void validate_local_gaussian_selection(gcanvas::Context& context, flex::Renderer
   context.set_metrics(saved);
 }
 
+void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
+                                              flex::Renderer& renderer,
+                                              gcanvas::Backend backend) {
+  const std::string image = "flex-gcanvas-local-image.ppm";
+  {
+    std::ofstream out(image, std::ios::binary | std::ios::trunc);
+    out << "P6\n2 2\n255\n";
+    const unsigned char rgb[12] = {0,255,255,0,128,255,0,192,128,0,255,128};
+    out.write(reinterpret_cast<const char*>(rgb), sizeof(rgb));
+    if (!out) throw std::runtime_error("cannot write local image fixture");
+  }
+  const auto saved = context.metrics();
+  std::size_t total_mismatches = 0;
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw = static_cast<int>(kCanvasWidth/dpi);
+    const int lh = static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
+    const flex::LocalLayerSource source{20,15,44.25f,28.75f};
+    const auto plan = renderer.select_local_gaussian_layer(
+        static_cast<float>(lw),static_cast<float>(lh),1,0.75f,false,2.0f,source);
+    check_true(plan.has_value());
+    if (!plan) continue;
+    // Keep the original fractional mixed case and its tolerance exactly.
+    // Always isolate source draws, a different allocation origin and
+    // nearby image edges on the same physical surface. Every comparison
+    // uses the same full-frame oracle and same per-component tolerance.
+    const auto draw = [&](bool local, const flex::LocalLayerSelection& selected,
+                          bool rounded, bool raster, float delta) {
+      renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),1);
+      renderer.clear({0,0,0,1});
+      if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,selected);
+      else renderer.begin_gaussian_layer(.75f,2.0f);
+      if (rounded)
+        renderer.draw_rect(20,15,12,10,3,flex::Paint::solid(flex::Color{1,0,0,1}),
+                           flex::Paint::none(),0);
+      if (raster) {
+        renderer.save();
+        renderer.translate(3.5f,-2.25f);
+        renderer.set_global_alpha(.6f);
+        renderer.draw_image(image,24.75f+delta,21.5f+delta,16,9.5f);
+        renderer.restore();
+      }
+      renderer.end_layer();
+      renderer.end_frame();
+      auto pixels = context.read_pixels();
+      context.present_frame();
+      return pixels;
+    };
+    const auto compare = [&](const char* name, const auto& full, const auto& local,
+                             const flex::LocalLayerSelection& selected) {
+      check_equal(full.size(),local.size());
+      if (full.size() != local.size()) return false;
+      std::size_t mismatches = 0;
+      int max_delta = 0;
+      int min_x = kCanvasWidth, min_y = kCanvasHeight, max_x = -1, max_y = -1;
+      for (std::size_t i=0;i<full.size();++i) {
+        const int error = std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]));
+        max_delta = (std::max)(max_delta,error);
+        if (error <= 2) continue;
+        const int px = static_cast<int>((i/4U)%kCanvasWidth);
+        const int row = static_cast<int>((i/4U)/kCanvasWidth);
+        const int py = backend == gcanvas::Backend::OpenGL ? kCanvasHeight-1-row : row;
+        min_x = (std::min)(min_x,px);
+        min_y = (std::min)(min_y,py);
+        max_x = (std::max)(max_x,px);
+        max_y = (std::max)(max_y,py);
+        if (mismatches < 8U)
+          std::cerr << "local paint diff " << name << " dpi=" << dpi
+                    << " xy=" << px << "," << py << " channel=" << i%4U
+                    << " full=" << static_cast<int>(full[i])
+                    << " local=" << static_cast<int>(local[i]) << "\n";
+        ++mismatches;
+      }
+      std::cerr << "local paint compare " << name << " backend="
+                << (backend == gcanvas::Backend::OpenGL ? "GL" : "Vulkan")
+                << " dpi=" << dpi << " source=" << selected.x0 << "," << selected.y0
+                << "," << selected.x1 << "," << selected.y1
+                << " count=" << mismatches << " max_delta=" << max_delta
+                << " diff_bbox=" << min_x << "," << min_y << "," << max_x << "," << max_y
+                << "\n";
+      // TinyTest assertions terminate this spec on failure. Defer the
+      // mismatch assertion until all same-oracle isolation probes and DPI
+      // cases have actually executed; do not lose the original RED.
+      total_mismatches += mismatches;
+      return mismatches == 0U;
+    };
+    const auto full = draw(false,*plan,true,true,0);
+    const auto local = draw(true,*plan,true,true,0);
+    compare("mixed-original",full,local,*plan);
+    const auto visible = sample_pixel(full,backend,static_cast<int>(39*dpi),
+                                      static_cast<int>(23*dpi));
+    check_true(visible.g > 20 && visible.b > 20);
+    {
+      // Same source region, filter, viewport size and resource profile:
+      // isolate coverage of the two actual source primitives.
+      const auto rounded_full = draw(false,*plan,true,false,0);
+      const auto rounded_local = draw(true,*plan,true,false,0);
+      compare("rounded-only",rounded_full,rounded_local,*plan);
+      const auto image_full = draw(false,*plan,false,true,0);
+      const auto image_local = draw(true,*plan,false,true,0);
+      compare("image-only",image_full,image_local,*plan);
+      // An enlarged source proof moves the allocation origin while keeping
+      // the painted content exactly unchanged.
+      const auto expanded = renderer.select_local_gaussian_layer(
+          static_cast<float>(lw),static_cast<float>(lh),1,.75f,false,2.0f,
+          flex::LocalLayerSource{17,12,47.25f,31.75f});
+      check_true(expanded.has_value());
+      if (expanded)
+        compare("mixed-expanded-bound",full,draw(true,*expanded,true,true,0),*expanded);
+      // Exercise neighboring image edge positions within the same
+      // conservative enlarged source proof.
+      if (expanded) {
+        for (const float delta : {-.125f,.125f}) {
+          const auto shifted_full = draw(false,*expanded,true,true,delta);
+          const auto shifted_local = draw(true,*expanded,true,true,delta);
+          compare(delta < 0 ? "mixed-negative-edge" : "mixed-positive-edge",
+                  shifted_full,shifted_local,*expanded);
+        }
+      }
+    }
+    const auto limits = context.layer_limits();
+    check_true(limits.retained_local_pixels > 0U);
+    check_true(limits.retained_local_pixels <
+        2U * static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
+  }
+  context.set_metrics(saved);
+  std::filesystem::remove(image);
+  check_equal(total_mismatches,std::size_t{0});
+}
+
 void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& renderer) {
   const auto saved = context.metrics();
   const std::string text = "j W\nFlex";
@@ -524,7 +660,209 @@ void validate_prepared_local_text(gcanvas::Context& context, flex::Renderer& ren
   }
   context.set_metrics(saved);
 }
+#if defined(FLEXUI_MIXED_GPU_TESTS)
+// Exercise the actual command compiler/selection/replay path. Full oracle
+// emits the identical drawing sequence directly through the native adapter.
+void validate_mixed_command_replay(gcanvas::Context& context, flex::Renderer& native,
+                                   gcanvas::Backend backend) {
+  const std::string image = "flexui-mixed-command-image.ppm";
+  {
+    std::ofstream out(image,std::ios::binary|std::ios::trunc);
+    out << "P6\n2 2\n255\n";
+    const unsigned char rgb[12]={0,255,255,0,128,255,0,192,128,0,255,128};
+    out.write(reinterpret_cast<const char*>(rgb),sizeof(rgb));
+    if (!out) throw std::runtime_error("cannot create mixed command fixture");
+  }
+  const auto saved=context.metrics();
+  flexUI::Renderer facade(&native);
+  std::size_t total_mismatches=0;
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw=static_cast<int>(kCanvasWidth/dpi);
+    const int lh=static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1,1,0,0,dpi});
+    for (const float shift : {0.0f,11.5f}) {
+      // The root marker and parent clip are not part of the isolated source.
+      const auto root = [&](auto& target) {
+        target.clear(flex::Color{0,0,0,1});
+        target.draw_rect(3,3,6,6,0,flex::Paint::solid(flex::Color{0,0,1,1}),
+                         flex::Paint::none(),0);
+        target.clip_rect(10,8,108,68);
+      };
+      const auto child = [&](auto& target) {
+        target.save();
+        target.translate(shift,0);
+        target.draw_rect(20,15,12,10,3,flex::Paint::solid(flex::Color{1,0,0,1}),
+                         flex::Paint::none(),0);
+        target.save();
+        target.translate(3.5f,-2.25f);
+        target.set_global_alpha(.6f);
+        target.draw_image(image,24.75f,21.5f,16,9.5f);
+        target.restore();
+        target.save();
+        target.translate(3.25f,-1.5f);
+        target.draw_text("j W\nFlex",46.25f,9.5f,"sans-serif",15,false,flex::Color::White);
+        target.restore();
+        target.restore();
+      };
+      flexUI::RenderCommandList commands(facade.capabilities());
+      commands.begin_frame({static_cast<float>(lw),static_cast<float>(lh),dpi});
+      root(commands);
+      commands.begin_layer(.75f,false,2.0f);
+      child(commands);
+      commands.end_layer();
+      commands.reset_clip();
+      commands.end_frame();
+      const auto selected=commands.validate_layers(facade);
+      check_true(selected.has_value());
+      if (!selected) continue;
+
+      native.begin_frame(lw,lh,dpi);
+      root(native);
+      native.begin_gaussian_layer(.75f,2.0f);
+      child(native);
+      native.end_layer();
+      native.reset_clip();
+      native.end_frame();
+      const auto full=context.read_pixels();
+      context.present_frame();
+
+      commands.replay(facade);
+      const auto local=context.read_pixels();
+      context.present_frame();
+      check_equal(full.size(),local.size());
+      std::size_t mismatch=0;
+      int max_delta=0;
+      for (std::size_t i=0;i<full.size();++i) {
+        const int delta=std::abs(static_cast<int>(full[i])-static_cast<int>(local[i]));
+        max_delta=(std::max)(max_delta,delta);
+        if (delta>2) ++mismatch;
+      }
+      const auto sample = [&](float x,float y) {
+        return sample_pixel(full,backend,static_cast<int>(x*dpi),static_cast<int>(y*dpi));
+      };
+      const auto red=sample(25+shift,20);
+      const auto cyan=sample(39+shift,23);
+      check_true(red.r>80 && red.r>red.g*2);
+      check_true(cyan.g>20 && cyan.b>20);
+      check_true(region_has_pixel(full,backend,
+          static_cast<int>((49+shift)*dpi),static_cast<int>(8*dpi),
+          static_cast<int>((90+shift)*dpi),static_cast<int>(65*dpi),
+          [](Pixel p){return p.r>30 && p.g>30 && p.b>30;}));
+      check_true(sample(5,5).b>200);
+      const auto limits=context.layer_limits();
+      check_true(limits.retained_local_pixels>0U);
+      check_true(limits.retained_local_pixels<
+          2U*static_cast<std::size_t>(kCanvasWidth*kCanvasHeight));
+      std::cerr<<"mixed command GPU "<<(backend==gcanvas::Backend::OpenGL?"GL":"Vulkan")
+               <<" dpi="<<dpi<<" shift="<<shift<<" count="<<mismatch
+               <<" max_delta="<<max_delta<<" retained="<<limits.retained_local_pixels<<"\n";
+      total_mismatches+=mismatch;
+    }
+  }
+  context.set_metrics(saved);
+  std::filesystem::remove(image);
+  check_equal(total_mismatches,std::size_t{0});
+}
 #endif
+#endif
+
+// Query the same native font and glyph geometry as the actual draw, not
+// layout advances. Check every non-background pixel in the real framebuffer.
+void validate_text_quad_bounds(gcanvas::Context& context, flex::Renderer& renderer,
+                               gcanvas::Backend backend) {
+  const auto saved = context.metrics();
+  auto& font = context.get_default_font();
+  const auto glyph_count = font.get_characters().size();
+  const std::u32string absent = U"\U0010FFFF";
+  check_true(font.get_characters().find(absent.front()) == font.get_characters().end());
+  const auto missing = font.measure_dimensions(absent,18);
+  check_equal(missing.get_x(),0.0f);
+  check_true(font.fit_substring(absent,1024,18) == absent);
+  check_equal(font.get_characters().size(),glyph_count);
+  check_true(font.get_characters().find(absent.front()) == font.get_characters().end());
+  const std::string text = "j W\nFlex";
+  const auto transform = gcanvas::Transform::translation(3.25f,-1.5f);
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw = static_cast<int>(kCanvasWidth/dpi);
+    const int lh = static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
+    renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),1.0f);
+    renderer.clear({0,0,0,1});
+    context.set_font(font);
+    context.set_font_size(18);
+    context.set_fill_color(gcanvas::color(255,255,255,255));
+    const auto measure_before = context.measure_text(text);
+    const auto bounds = context.text_quad_bounds(text,font,18,10.25f,6.5f,transform);
+    check_false(bounds.empty());
+    check_true(bounds.valid() && bounds.x0 >= 0 && bounds.y0 >= 0 &&
+               bounds.x1 <= kCanvasWidth && bounds.y1 <= kCanvasHeight);
+    check_true(context.text_quad_bounds("",font,18,10.25f,6.5f,transform).empty());
+    // A different-size query must not change the actual draw's font state.
+    const auto smaller = context.text_quad_bounds(text,font,9,10.25f,6.5f,transform);
+    check_false(smaller.empty());
+    const auto measure_after = context.measure_text(text);
+    check_true(measure_before == measure_after);
+    check_equal(font.get_characters().size(),glyph_count);
+    context.draw_text(10.25f,6.5f,text,transform);
+    renderer.end_frame();
+    const auto pixels = context.read_pixels();
+    context.present_frame();
+    std::size_t visible = 0, escaped = 0;
+    for (int y=0;y<kCanvasHeight;++y) {
+      for (int x=0;x<kCanvasWidth;++x) {
+        const auto pixel = sample_pixel(pixels,backend,x,y);
+        if (pixel.r <= 2 && pixel.g <= 2 && pixel.b <= 2) continue;
+        ++visible;
+        if (x < bounds.x0 || x >= bounds.x1 || y < bounds.y0 || y >= bounds.y1)
+          ++escaped;
+      }
+    }
+    check_true(visible > 0U);
+    check_equal(escaped,std::size_t{0});
+  }
+  context.set_metrics(saved);
+}
+
+// A full-frame/local comparison alone can accept identically misplaced
+// clips. Check independently known physical edges, including DPI and offset.
+void validate_physical_rect_clip(gcanvas::Context& context, flex::Renderer& renderer,
+                                 gcanvas::Backend backend) {
+  const auto saved=context.metrics();
+  for (const float dpi : {1.0f,1.25f,2.0f}) {
+    const int lw=static_cast<int>(kCanvasWidth/dpi);
+    const int lh=static_cast<int>(kCanvasHeight/dpi);
+    context.set_metrics({lw,lh,1,1,2.0f,3.0f,dpi});
+    renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),dpi);
+    renderer.clear({0,0,0,1});
+    renderer.clip_rect(6.0f,5.0f,16.0f,12.0f);
+    renderer.draw_rect(0,0,60,50,0,flex::Paint::solid(flex::Color{1,0,0,1}),
+                       flex::Paint::none(),0);
+    renderer.reset_clip();
+    // A zero-area clip must not leak a fractional pixel.
+    renderer.clip_rect(31.5f,8.5f,0,10);
+    renderer.draw_rect(25,0,30,30,0,flex::Paint::solid(flex::Color{0,1,0,1}),
+                       flex::Paint::none(),0);
+    renderer.reset_clip();
+    renderer.end_frame();
+    const auto pixels=context.read_pixels();
+    context.present_frame();
+    const int x0=static_cast<int>(std::floor(8*dpi));
+    const int y0=static_cast<int>(std::floor(8*dpi));
+    const int x1=static_cast<int>(std::ceil(24*dpi));
+    const int y1=static_cast<int>(std::ceil(20*dpi));
+    std::size_t errors=0;
+    for (int y=0;y<kCanvasHeight;++y) {
+      for (int x=0;x<kCanvasWidth;++x) {
+        const auto pixel=sample_pixel(pixels,backend,x,y);
+        const bool inside=x>=x0 && x<x1 && y>=y0 && y<y1;
+        if ((inside ? pixel.r<250 : pixel.r>2) || pixel.g>2 || pixel.b>2 || pixel.a<250)
+          ++errors;
+      }
+    }
+    check_equal(errors,std::size_t{0});
+  }
+  context.set_metrics(saved);
+}
 
 void validate_backend(gcanvas::Backend backend) {
   gcanvas::WindowConfig config{"Flex gCanvas GPU validation", kCanvasWidth,
@@ -554,6 +892,8 @@ void validate_backend(gcanvas::Backend backend) {
                                         static_cast<float>(kCanvasHeight), 1.0f),
                   std::invalid_argument);
   context.set_metrics(window_metrics);
+  validate_physical_rect_clip(context, *renderer, backend);
+  validate_text_quad_bounds(context, *renderer, backend);
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
   validate_image_tint(context, *renderer, backend);
   validate_isolated_layers(context, *renderer, backend);
@@ -561,6 +901,10 @@ void validate_backend(gcanvas::Backend backend) {
   validate_variable_gaussian_layers(context, *renderer, backend);
   validate_local_gaussian_selection(context, *renderer);
   validate_prepared_local_text(context, *renderer);
+  validate_mixed_local_gaussian_selection(context, *renderer, backend);
+#if defined(FLEXUI_MIXED_GPU_TESTS)
+  validate_mixed_command_replay(context, *renderer, backend);
+#endif
 #endif
 
   auto definition = flex::Definition::load(standard_scene_source());

@@ -301,6 +301,7 @@
       "private": {
         "deps": [
           "flex",
+          "flexUI",
           "flex_render_engine_gcanvas",
           "gcanvas_window",
           "sdk_salts_tiny_test"
@@ -310,7 +311,8 @@
           "$vcpkg/include"
         ],
         "defines": {
-          "HAS_ZSTD": "1"
+          "HAS_ZSTD": "1",
+          "FLEXUI_MIXED_GPU_TESTS": "1"
         }
       },
       "sources": {
