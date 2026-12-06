@@ -13,35 +13,9 @@
     ]
   },
   "dependencies": [
-    {
-      "name": "freetype",
-      "default-features": false,
-      "features": [
-        "png"
-      ]
-    },
     "zlib",
     "zstd",
     "stb",
-    "glfw3",
-    {
-      "name": "glad",
-      "features": [
-        "gl-api-43",
-        "extensions"
-      ]
-    },
-    {
-      "name": "glad",
-      "features": [
-        "wgl"
-      ],
-      "platform": "windows"
-    },
-    "plutosvg",
-    "vulkan-headers",
-    "vulkan-loader",
-    "vulkan-memory-allocator",
     "box2d",
     "cxxopts",
     "lexbor",
@@ -52,31 +26,11 @@
     "tree-sitter",
     "tree-sitter-c"
   ],
-  "features": {
-    "gcanvas-shader-compiler": {
-      "description": "Native-only offline gCanvas shader asset compiler dependencies",
-      "dependencies": [
-        "picosha2",
-        "spirv-cross",
-        "spirv-tools"
-      ]
-    }
-  },
   "overrides": [
-    {
-      "name": "freetype",
-      "version": "2.13.3",
-      "port-version": 0
-    },
     {
       "name": "zlib",
       "version": "1.3.2",
       "port-version": 2
-    },
-    {
-      "name": "glfw3",
-      "version": "3.4",
-      "port-version": 1
     },
     {
       "name": "libpng",

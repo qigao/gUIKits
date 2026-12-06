@@ -6,7 +6,7 @@
         "deps": [
           "flex",
           "system_opengl",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad"
         ],
         "includeDirs": [
@@ -44,7 +44,7 @@
           "flex",
           "system_opengl",
           "flex_backend_d2d",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad"
         ],
         "includeDirs": [
@@ -83,7 +83,7 @@
           "system_opengl",
           "flex_render_engine_gcanvas",
           "gcanvas_window",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad"
         ],
         "includeDirs": [
@@ -135,7 +135,7 @@
           "flex",
           "system_opengl",
           "flex_backend_opengl",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad"
         ],
         "includeDirs": [
@@ -172,7 +172,7 @@
         "deps": [
           "flex",
           "system_opengl",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad"
         ],
         "includeDirs": [

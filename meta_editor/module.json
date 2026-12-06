@@ -44,7 +44,7 @@
           "flex",
           "flex_backend_opengl",
           "flexUI",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "system_opengl",
           "nlohmann_json"

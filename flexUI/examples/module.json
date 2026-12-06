@@ -80,7 +80,7 @@
         "deps": [
           "flexUI",
           "flex_backend_opengl",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "system_opengl"
         ],
@@ -121,7 +121,7 @@
         "deps": [
           "flexUI",
           "flex_backend_opengl",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "system_opengl"
         ],
@@ -162,7 +162,7 @@
         "deps": [
           "flexUI",
           "flex_backend_opengl",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "system_opengl"
         ],
@@ -203,7 +203,7 @@
         "deps": [
           "flexUI",
           "flex_backend_opengl",
-          "gcanvas_glfw",
+          "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "nlohmann_json",
           "system_opengl"

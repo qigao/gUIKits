@@ -16,7 +16,7 @@
     },
     "flex_stb_sprintf": {
       "kind": "static",
-      "public": { "deps": ["gcanvas_stb"] },
+      "public": { "deps": ["stb"] },
       "sources": {
         "files": [
           "stb_sprintf.cpp"

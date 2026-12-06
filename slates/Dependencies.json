@@ -31,6 +31,7 @@
     "nlohmann_json": { "provider": { "root": "$vcpkg", "port": "nlohmann-json" } },
     "pugixml": { "provider": { "root": "$vcpkg", "port": "pugixml" } },
     "sdl2": { "provider": { "root": "$vcpkg", "port": "sdl2" } },
+    "stb": { "provider": { "root": "$vcpkg", "port": "stb" } },
     "sdl2_main": {
       "provider": { "root": "$root" },
       "public": { "deps": ["sdl2"], "libs": ["$vcpkg/lib/libSDL2main.a"] }
@@ -46,15 +47,6 @@
         { "when": { "os": "linux" }, "public": { "libs": ["GL"] } },
         { "when": { "os": "macos" }, "public": { "linkFlags": ["-framework", "OpenGL"] } }
       ]
-    },
-    "plutosvg": {
-      "provider": { "root": "$vcpkg", "port": "plutosvg", "static": true }
-    },
-    "canvas_svg": {
-      "kind": "static",
-      "sources": { "files": ["$root/build/dependencies/gcanvas-0.0.3/gcanvas/src/svg.cpp"] },
-      "public": { "deps": ["gcanvas_core"] },
-      "private": { "deps": ["plutosvg"] }
     }
   }
 }

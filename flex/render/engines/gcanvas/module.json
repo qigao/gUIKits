@@ -6,7 +6,7 @@
         "deps": [
           "flex_render",
           "gcanvas_core",
-          "canvas_svg",
+          "gcanvas_svg",
           "gcanvas_opengl"
         ],
         "includeDirs": [
