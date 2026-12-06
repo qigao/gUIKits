@@ -41,6 +41,7 @@
       "variants": [
         {
           "when": {
+            "config": "native",
             "os": "windows"
           },
           "runtimeBins": [
@@ -54,6 +55,7 @@
         },
         {
           "when": {
+            "config": "native",
             "os": "linux"
           },
           "runtimeBins": [
@@ -67,6 +69,7 @@
         },
         {
           "when": {
+            "config": "native",
             "os": "macos"
           },
           "runtimeBins": [
@@ -75,6 +78,48 @@
           "public": {
             "libs": [
               "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"
+            ]
+          }
+        },
+        {
+          "when": {
+            "config": "vulkan",
+            "os": "windows"
+          },
+          "runtimeBins": [
+            "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/bin/libsalts.dll"
+          ],
+          "public": {
+            "libs": [
+              "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.dll.a"
+            ]
+          }
+        },
+        {
+          "when": {
+            "config": "vulkan",
+            "os": "linux"
+          },
+          "runtimeBins": [
+            "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.so"
+          ],
+          "public": {
+            "libs": [
+              "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.so"
+            ]
+          }
+        },
+        {
+          "when": {
+            "config": "vulkan",
+            "os": "macos"
+          },
+          "runtimeBins": [
+            "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.dylib"
+          ],
+          "public": {
+            "libs": [
+              "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.dylib"
             ]
           }
         }
