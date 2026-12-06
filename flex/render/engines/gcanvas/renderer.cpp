@@ -867,6 +867,61 @@ public:
     }
   }
 
+  std::optional<LocalTextProof> prepare_local_text(
+      const std::string& text, float x, float y, const std::string& font_family,
+      float font_size, bool bold, const Transform& transform) const override {
+    // The existing automatic local profile uses a borrowed uniform surface.
+    // Query its published metrics and the same registered face as draw_text.
+    const auto metrics = context_.metrics();
+    const int w = context_.get_width(), h = context_.get_height();
+    const float scale = metrics.scale_x * metrics.dpi_scale;
+    if (owned_context_ || !capabilities().local_gaussian_layers ||
+        metrics.offset_x != 0 || metrics.offset_y != 0 ||
+        metrics.scale_x != metrics.scale_y || !std::isfinite(scale) || scale <= 0 ||
+        w <= 0 || h <= 0 || w > 32768 || h > 32768)
+      return std::nullopt;
+    if (!std::isfinite(font_size) || font_size <= 0)
+      throw std::invalid_argument("gCanvas font size must be positive");
+    if (static_cast<double>(font_size) > static_cast<double>((std::numeric_limits<int>::max)()))
+      throw std::length_error("gCanvas font size exceeds the context limit");
+    auto* face = resolve_font(font_family, bold);
+    if (!face) face = &context_.get_default_font();
+    const int size = (std::max)(1,static_cast<int>(std::lround(font_size)));
+    const auto physical = context_.text_quad_bounds(text,*face,size,x,y,
+                                                    to_transform(transform));
+    if (physical.empty()) return std::nullopt;
+    // Return a conservative logical interval to the existing mixed-source
+    // union. Outward conversion plus the existing final physical guard
+    // cannot shrink the native guarded pixel rectangle.
+    const auto outward = [scale](int p, float direction) {
+      return std::nextafter(static_cast<float>(static_cast<double>(p)/scale),direction);
+    };
+    const float inf = std::numeric_limits<float>::infinity();
+    LocalLayerSource source{outward(physical.x0,-inf),outward(physical.y0,-inf),
+                            outward(physical.x1,inf),outward(physical.y1,inf)};
+    return LocalTextProof{source,
+      [this,face,size,text,x,y,transform,metrics,w,h](Renderer& target,const Color& color) {
+        if (&target != this)
+          throw std::logic_error("Text proof belongs to another renderer");
+        auto& renderer = static_cast<GCanvasRenderer&>(target);
+        renderer.require_frame();
+        const auto& now = renderer.context_.metrics();
+        if (renderer.state_.transform != transform || renderer.has_shadow() || renderer.has_blur() ||
+            renderer.context_.get_width()!=w || renderer.context_.get_height()!=h ||
+            now.width!=metrics.width || now.height!=metrics.height ||
+            now.scale_x!=metrics.scale_x || now.scale_y!=metrics.scale_y ||
+            now.offset_x!=metrics.offset_x || now.offset_y!=metrics.offset_y ||
+            now.dpi_scale!=metrics.dpi_scale)
+          throw std::logic_error("Prepared text transform, effects or surface changed before replay");
+        // The resolved Context-owned face remains alive after alias removal.
+        // Geometry/placement and bytes are identical to the proof.
+        renderer.context_.set_font(*face);
+        renderer.context_.set_font_size(size);
+        renderer.context_.set_fill_color(to_color(color,renderer.state_.alpha));
+        renderer.context_.draw_text(x,y,text,to_transform(transform));
+      }};
+  }
+
   bool measure_text(const std::string& text,
                     const std::string& font_family, float font_size, bool bold,
                     TextMetrics& out_metrics) override {

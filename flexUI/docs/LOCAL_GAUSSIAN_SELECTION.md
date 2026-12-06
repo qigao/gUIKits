@@ -13,7 +13,7 @@ surface space, using the actual translation state and save/restore/layer
 stack, including cached/appended command fragments. Root draws are not
 captured. Parent and source clip are not used to shrink this bound. This
 preserves halo contributions from source paint outside the final clip.
-Unproven geometry (text, arbitrary paths, images/tints, strokes, rounded
+Unproven geometry (arbitrary paths, images/tints, strokes, rounded
 rects, gradients, shadow/primitive blur, nontranslation transforms) or
 multiple/nested scopes explicitly selects the existing full-frame profile
 before any budget admission; no exception-driven fallback. No layout
@@ -47,3 +47,17 @@ compares full/local whole-frame pixels and retained local pool at
 1x/1.25x/2x. No local native/GPU pass claimed. Real Editor auto-selection,
 broader paint bounds, multiple/nested local scopes, Android local Surface
 validation, backdrop and damage remain open.
+
+## Local text replay
+
+For ordinary text inside the selected Gaussian layer, the gCanvas adapter
+resolves the same Context-owned face and integer size as ordinary drawing.
+It uses the installed SDK's glyph bounds at the current placement and
+surface metrics, then adds those conservative bounds to the command-source
+union. The plan retains the source command index, font face, text, placement,
+and surface metrics until replay.
+
+Replay checks the renderer and surface state and draws with the frozen face.
+Root text and unsupported paint profiles keep the ordinary draw path.
+Registered font aliases can change between proof and replay because the
+Context keeps the original face alive.

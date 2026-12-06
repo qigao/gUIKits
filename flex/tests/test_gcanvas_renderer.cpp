@@ -64,6 +64,8 @@ private:
   static std::map<char32_t, gcanvas::character> make_glyphs(const std::string& source) {
     gcanvas::character glyph{};
     glyph.advance = source.find("bold") != std::string::npos ? 20 : 10;
+    glyph.size = gcanvas::vec2(glyph.advance,12);
+    glyph.bearing = gcanvas::vec2(-2,56);
     return {{0, glyph}, {U'H', glyph}};
   }
 
@@ -77,6 +79,17 @@ public:
       : Context(gcanvas::CanvasMetrics{width, height}, limits) {}
 
   gcanvas::Backend backend() const noexcept override { return gcanvas::Backend::OpenGL; }
+  bool local_text_fixture = false;
+  gcanvas::LayerLimits layer_limits() const noexcept override {
+    if (!local_text_fixture) return {};
+    gcanvas::LayerLimits limits;
+    limits.max_depth=1;
+    limits.max_count=1;
+    limits.max_pixels=100000;
+    limits.max_work_pixels=1000000;
+    limits.local_effect_layers=true;
+    return limits;
+  }
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
   gcanvas::Shader& create_shader(const gcanvas::ShaderAsset&) override {
     throw std::logic_error("recording context has no native shader backend");
@@ -498,6 +511,31 @@ suite("Flex gCanvas renderer") {
     check_equal(canvas.last_font_source, "sans-bold.ttf");
     renderer->end_frame();
   }
+
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  it("replays prepared text with the original owned font after alias replacement") {
+    RecordingContext canvas(96,64);
+    canvas.local_text_fixture = true;
+    auto renderer = flex::render::engines::gcanvas::create_renderer(canvas);
+    check_true(renderer->register_font("ui","ui-regular.ttf"));
+    const auto transform = flex::make_translation(5,7);
+    const auto proof = renderer->prepare_local_text("H",8,9,"ui",32,false,transform);
+    check_true(proof.has_value());
+    check_equal(canvas.texts,0);
+    check_true(canvas.selected_font_source().empty());
+    check_true(renderer->register_font("ui","ui-bold.ttf"));
+    renderer->begin_frame(96,64,1);
+    renderer->set_transform(transform);
+    proof->replay(*renderer,flex::Color::White);
+    check_equal(canvas.last_font_source,"ui-regular.ttf");
+    check_equal(canvas.font_size(),32);
+    renderer->draw_text("H",8,9,"ui",32,false,flex::Color::White);
+    check_equal(canvas.last_font_source,"ui-bold.ttf");
+    renderer->translate(1,0);
+    check_throws_as(proof->replay(*renderer,flex::Color::White),std::logic_error);
+    renderer->end_frame();
+  }
+#endif
 
   it("fails before queuing blur commands when the configured tap bound is exceeded") {
     gcanvas::ResourceLimits limits;
