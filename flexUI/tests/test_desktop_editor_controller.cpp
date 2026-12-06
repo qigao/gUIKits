@@ -1,7 +1,7 @@
-#include <flexUI/controller_turboscript.h>
+#include <flexUI/controller_toad.h>
 
 #include <tinytest.hpp>
-#include <cmeta_fs.h>
+#include <file/fs.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -10,7 +10,7 @@
 #include <variant>
 
 #ifndef FLEXUI_EDITOR_CONTROLLER_PATH
-  #error FLEXUI_EDITOR_CONTROLLER_PATH must name the desktop editor TurboScript source
+  #error FLEXUI_EDITOR_CONTROLLER_PATH must name the desktop editor Toad source
 #endif
 
 namespace {
@@ -25,8 +25,8 @@ struct LoadedController {
 };
 
 std::string load_controller_source() {
-  cmeta_fs_stat_t metadata{};
-  check_equal(cmeta_fs_stat(FLEXUI_EDITOR_CONTROLLER_PATH, &metadata), 0);
+  fs_stat_t metadata{};
+  check_equal(fs_stat(FLEXUI_EDITOR_CONTROLLER_PATH, &metadata), 0);
   check_true(metadata.is_file);
   check_greater(metadata.size, std::uint64_t{0});
   check_less(metadata.size, kMaximumControllerBytes);
@@ -34,14 +34,14 @@ std::string load_controller_source() {
     return {};
   }
 
-  cmeta_fs_buf_t bytes{};
-  check_equal(cmeta_fs_read_file(FLEXUI_EDITOR_CONTROLLER_PATH, &bytes), 0);
+  fs_buf_t bytes{};
+  check_equal(fs_read_file(FLEXUI_EDITOR_CONTROLLER_PATH, &bytes), 0);
   if (bytes.base == nullptr || bytes.len == 0 || bytes.len >= kMaximumControllerBytes) {
-    cmeta_fs_buf_free(&bytes);
+    fs_buf_free(&bytes);
     return {};
   }
   std::string source(bytes.base, bytes.len);
-  cmeta_fs_buf_free(&bytes);
+  fs_buf_free(&bytes);
   return source;
 }
 
@@ -51,9 +51,9 @@ LoadedController load_controller() {
     return {};
   }
 
-  flexUI::TurboScriptControllerOptions options;
-  options.execution_mode = flexUI::TurboScriptExecutionMode::Jit;
-  auto created = flexUI::create_turboscript_controller_module(
+  flexUI::ToadControllerOptions options;
+  options.execution_mode = flexUI::ToadExecutionMode::Jit;
+  auto created = flexUI::create_toad_controller_module(
       source, "flexui-desktop-editor-contract", options);
   check(static_cast<bool>(created), "%s", created.error.message.c_str());
   if (!created) {
@@ -117,7 +117,79 @@ void check_text_mutation(const flexUI::ScriptCallResult &result, const std::stri
 
 } // namespace
 
-spec("FlexUI desktop editor TurboScript controller") {
+spec("FlexUI desktop editor Toad controller") {
+  it("toggles the routed group, not the child hit target") {
+    auto controller = load_controller();
+    check_not_null(controller.module.get());
+    if (!controller.module) return;
+    const auto resolved = controller.module->resolve_export(
+        "group_clicked", flexUI::ScriptCallbackKind::Event);
+    check_true(bool(resolved));
+    check_true(resolved.handle.has_value());
+    if (!resolved || !resolved.handle) return;
+    flexUI::ScriptEventSnapshot event;
+    event.event = flexUI::UiEventKind::Click;
+    event.target = {"layer-blue", 21};
+    event.current_target = {"layer-group", 20};
+    flexUI::ScriptCallContext context;
+    context.callback = flexUI::ScriptCallbackKind::Event;
+    context.event = &event;
+    for (double expected : {0.25, 0.75, 0.25}) {
+      const auto result = controller.module->call(*resolved.handle, context);
+      check_true(bool(result));
+      check_true(result.commands.empty());
+      check_equal(result.mutations.size(), std::size_t{1});
+      if (!result || result.mutations.size() != 1) return;
+      const auto& mutation = std::get<flexUI::SetStyleNumberMutation>(
+          result.mutations.mutations().front());
+      check_equal(mutation.target.id, std::string("layer-group"));
+      check_equal(mutation.target.generation, std::uint64_t{20});
+      check_equal(mutation.property, std::string("group-opacity"));
+      check_equal(mutation.value, expected);
+    }
+  }
+
+  it("uses the real preview event to toggle typed image tint parameters") {
+    auto controller = load_controller();
+    check_not_null(controller.module.get());
+    if (!controller.module) return;
+    const auto resolved = controller.module->resolve_export(
+        "preview_clicked", flexUI::ScriptCallbackKind::Event);
+    check_true(bool(resolved));
+    check_true(resolved.handle.has_value());
+    if (!resolved || !resolved.handle) return;
+    flexUI::ScriptEventSnapshot event;
+    event.event = flexUI::UiEventKind::Click;
+    event.target = {"preview", 19};
+    event.current_target = event.target;
+    flexUI::ScriptCallContext context;
+    context.callback = flexUI::ScriptCallbackKind::Event;
+    context.event = &event;
+    for (bool red : {true, false}) {
+      const auto result = controller.module->call(*resolved.handle, context);
+      check_true(bool(result));
+      check_true(result.commands.empty());
+      check_equal(result.mutations.size(), std::size_t{2});
+      if (!result || result.mutations.size() != 2) return;
+      const auto& strength = std::get<flexUI::SetStyleNumberMutation>(
+          result.mutations.mutations()[0]);
+      const auto& color = std::get<flexUI::SetStyleColorMutation>(
+          result.mutations.mutations()[1]);
+      check_equal(strength.target.id, std::string("preview"));
+      check_equal(strength.target.generation, std::uint64_t{19});
+      check_equal(strength.property, std::string("image-tint-strength"));
+      check_equal(strength.value, 1.0);
+      check_equal(color.target.id, std::string("preview"));
+      check_equal(color.target.generation, std::uint64_t{19});
+      check_equal(color.property, std::string("image-tint-color"));
+      check_equal(color.r, red ? 1.0 : 0.0);
+      check_equal(color.g, red ? 0.0 : 1.0);
+      check_equal(color.b, 0.0);
+      check_equal(color.a, 1.0);
+    }
+  }
+
+
   it("emits one save request and gates a concurrent click") {
     auto controller = load_controller();
     check_not_null(controller.module.get());

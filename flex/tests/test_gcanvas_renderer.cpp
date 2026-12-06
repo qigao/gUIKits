@@ -1,6 +1,9 @@
 #include "flex/render/engines/gcanvas.h"
 
 #include <gcanvas/context.hpp>
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+#include <gcanvas/shader.hpp>
+#endif
 #include <tinytest.hpp>
 
 #include <stdexcept>
@@ -72,6 +75,23 @@ public:
       : Context(gcanvas::CanvasMetrics{width, height}, limits) {}
 
   gcanvas::Backend backend() const noexcept override { return gcanvas::Backend::OpenGL; }
+#if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
+  gcanvas::Shader& create_shader(const gcanvas::ShaderAsset&) override {
+    throw std::logic_error("recording context has no native shader backend");
+  }
+  gcanvas::Material& create_material(gcanvas::Shader&) override {
+    throw std::logic_error("recording context has no native shader backend");
+  }
+  gcanvas::ShaderRuntimeStats shader_runtime_stats() const override { return {}; }
+  void draw_image(float, float, float, float, gcanvas::Image&, gcanvas::Material&,
+                  const gcanvas::Transform&) override {
+    throw std::logic_error("recording context does not execute shader materials");
+  }
+  void draw_image(float, float, float, float, gcanvas::Image&, gcanvas::Material&,
+                  float, float, float, float, const gcanvas::Transform&) override {
+    throw std::logic_error("recording context does not execute shader materials");
+  }
+#endif
   int font_size() const noexcept { return _font_size; }
   std::string selected_font_source() const {
     return _font ? static_cast<RecordingFont*>(_font)->source() : std::string{};

@@ -1,17 +1,23 @@
 # Stun
 
 Stun is a native C/C++ UI and charting stack built around **FlexUI**, **Flex**,
-and **gCanvas**. Its desktop application design uses XML, CSS/Tailwind utilities,
-and TurboScript without requiring a browser runtime in the installed application.
+and **gCanvas**. Current applications use XML, the existing CSS/Tailwind utility
+catalog, and Toad controllers without requiring a browser runtime.
+
+Native typed Tailwind and Slang Shader/Material integration are planned in
+[#17](https://github.com/qigao/stun/issues/17) and
+[#414](https://github.com/qigao/stun/issues/414). The current SDK migration
+provides the Toad controller foundation; it does not implement those render
+or authoring changes.
 
 ## Application authoring and ownership
 
 - **XML** describes UI structure and static properties; FlexUI compiles it into an
   immutable `CompiledUiProgram` before instantiation.
-- **CSS** owns the style cascade and animation declarations. The current utility
-  catalog generates CSS into that same cascade. Full Tailwind v4 compatibility
-  is a separate compiler goal, not a property of the current whitelist.
-- **TurboScript** controllers receive typed event snapshots and request bounded
+- **CSS** currently owns the style cascade and animation declarations. The
+  current utility catalog generates CSS into that same cascade. The planned
+  Native Tailwind compiler will produce typed native properties directly.
+- **Toad** controllers receive typed event snapshots and request bounded
   UI mutations and service commands. The architecture keeps Element pointers,
   renderer access, and GPU resources in the native host.
 - **FlexUI** owns the Element tree, computed style, widgets, layout, and application
@@ -23,17 +29,18 @@ and TurboScript without requiring a browser runtime in the installed application
 
 These ownership rules are the design contract. Current scope matters:
 
-| Area | Implemented and focused qualification | Remaining work |
+| Area | Current implementation | Remaining work |
 | --- | --- | --- |
 | Unicode/text | Strict scalar scanning, emoji property/presentation separation, grapheme-based approximate layout, and XML UTF-8 admission | Real shaping/measurement integration, editable grapheme geometry, complete application boundary coverage ([#15](https://github.com/qigao/stun/issues/15)) |
 | XML | Registered content preflight, anonymous nodes, natural text, strict UTF-8 admission, and real headless load/reload regressions | Complete property/event/binding schemas, stable internal identity, precise decoded-text source maps, and ordered mixed content ([#16](https://github.com/qigao/stun/issues/16)) |
-| CSS/Tailwind | Catalog-based utility compilation into the existing StyleEngine cascade | Fixed Tailwind v4 profile, broader syntax, and differential conformance ([#17](https://github.com/qigao/stun/issues/17)) |
-| Desktop delivery | Native application/controller code and focused component checks | Compatible TurboScript SDK integration, supported installed distributions/platforms, and physical-GPU qualification ([#31](https://github.com/qigao/stun/issues/31)) |
+| CSS/Tailwind | Catalog-based utility compilation into the existing StyleEngine cascade | Native typed Tailwind compilation and backend effect contracts ([#17](https://github.com/qigao/stun/issues/17)) |
+| Desktop delivery | Native application/controller code using the current Toad Host ABI v1 | SDK/runtime qualification ([#411](https://github.com/qigao/stun/issues/411)), supported installed distributions/platforms, and physical-GPU qualification ([#31](https://github.com/qigao/stun/issues/31)) |
+| Programmable effects | Existing gCanvas drawing paths and backend shaders | Slang assets, shared Shader/Material parameters, and offscreen composition ([#414](https://github.com/qigao/stun/issues/414)) |
 
 See the [architecture](flexUI/docs/ARCHITECTURE.md),
-[XML/CSS/TurboScript decision](flexUI/docs/XML_CSS_TBS_ARCHITECTURE.md),
+[XML/CSS/Toad decision](flexUI/docs/XML_CSS_TOAD_ARCHITECTURE.md),
 [desktop design](flexUI/docs/FLEXUI_DESKTOP_DESIGN.md),
-[controller design](flexUI/docs/TURBOSCRIPT_CONTROLLER_DESIGN.md), and
+[controller design](flexUI/docs/TOAD_CONTROLLER_DESIGN.md), and
 [current utility JIT design](flexUI/docs/TAILWIND_JIT_DEFAULT_DESIGN.md).
 The application umbrella is [#1](https://github.com/qigao/stun/issues/1).
 
@@ -42,9 +49,9 @@ The application umbrella is [#1](https://github.com/qigao/stun/issues/1).
 - `flexUI/`: declarative UI, widgets, CSS, text, events, and application/controller runtime.
 - `flex/`: expression, animation, scene/runtime, and rendering capabilities. Native
   capabilities remain useful independently of the legacy `.flex` source DSL.
-- `shared/gcanvas/`: native canvas/window/GPU substrate.
-- `shared/layout/`: independently consumable graph layout algorithms.
-- `shared/markdown/`: canonical Markdown parsing shared by its consumers.
+- gCanvas and GraphLayout provide native canvas, window, and graph layout libraries. [Standalone repository](https://github.com/qigao/gCanvas)
+- `shared/markdown/`: the Stun forwarding adapter for SaltsBase's canonical C11
+  Markdown parser, plus the UI/CMeta semantic projection.
 - `charts/`: domain chart languages/renderers and reusable XML ChartFrame shells via `UiDocument` Fragment/Slot composition; plot/widgets remain native. See the [Mermaid documentation](charts/mermaid/README.md) and [chart composition design](flexUI/docs/CHART_UI_DOCUMENT_COMPOSITION_DESIGN.md).
 - `tango/`: terminal UI support.
 
@@ -52,24 +59,71 @@ The legacy `.flex` source path remains during migration. Its deletion requires
 consumer and install-tree validation; it is separate from retaining native Flex
 animation, numerical MIR, layout, and physics capabilities.
 
-## Flex/FlexUI core development on Windows
+## Build with Slate
 
-`win-core-release-user` builds the Flex/FlexUI graph with plugin support enabled
-and bundled applications/charts disabled. It uses the repository's vcpkg
-manifest and requires x64 Release Salts and SaltsUtils SDK installations.
-The full application build remains available as `win-release-user`.
+The native build uses Slate, Ninja, and one vcpkg installation per compiler
+ABI. Slate restores gCanvas and GraphLayout from the same 0.0.2 source
+release and builds them with the selected toolchain. [gCanvas 0.0.2](https://github.com/qigao/gCanvas/releases/tag/v0.0.2)
 
-Run in an x64 Visual Studio developer shell, setting the SDK roots to your
-installed packages (the following paths match this workspace):
+### Windows x64
+
+Put Slate, Ninja, re2c, pkgconf, Python 3.12+, Git, and curl on `PATH`.
+Use Qigao LLVM-MinGW and the `qigao-x64-windows-llvm-mingw` overlay
+triplet from vcpkg-cache v0.1.9. Set the compiler and vcpkg paths, and copy
+`.env.example` to `.env` for the default SDK and dependency directories.
+[LLVM-MinGW and vcpkg triplets](https://github.com/qigao/vcpkg-cache/tree/v0.1.9)
 
 ```powershell
-$env:SALTS_ROOT = 'C:/projects/cpp/external/pkgs/salts/release'
-$env:SALTS_UTILS_ROOT = 'C:/projects/cpp/external/pkgs/salts-utils/release'
-cmake --preset win-core-release-user
-cmake --build --preset win-core-release-user --target test_plugin_create_unwind test_plugin_host test_plugin_manifest test_plugin_abi test_service_registry test_property_cmeta test_style_property_registry test_style_engine test_css_typed_ir test_css_typed_apply test_typed_transition test_typed_animation --parallel 2
-ctest --preset win-core-release-user -R '^(test_plugin_create_unwind|test_plugin_host|test_plugin_manifest|test_plugin_abi|test_service_registry|test_property_cmeta|test_style_property_registry|test_style_engine|test_css_typed_ir|test_css_typed_apply|test_typed_transition|test_typed_animation)$'
+if (!(Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
+$env:LLVM_MINGW_ROOT = 'C:/tools/llvm-mingw'
+$env:VCPKG_ROOT = 'C:/tools/vcpkg'
+$env:LLVM_MINGW_HOST_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-host-toolchain.cmake"
+$env:LLVM_MINGW_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-toolchain.cmake"
+$env:QIGAO_PKGCONF_VERSION = pkgconf --version
+$env:PATH = "$env:LLVM_MINGW_ROOT/bin;$env:PATH"
+
+slate exec restore-gcanvas
+slate exec restore-sdks -- --sdk build/sdk/windows-llvm-mingw-x64 --profile windows-llvm-mingw-x64 --packages salts-base cmeta salts-utils toad
+slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host-triplet=qigao-x64-windows-llvm-mingw --overlay-triplets=C:/tools/vcpkg-cache/triplets
+
+slate doctor --preset release-mingw
+slate build --preset release-mingw
+slate test --preset release-mingw
+slate run --preset release-mingw --target flexui_desktop_editor -- --smoke
 ```
 
-This profile's install entry is `install-win-core-release-user`; its destination
-is `build/Msvc-Core-Release/install`, separate from both SDK roots.
+Use `slate test --preset release-mingw --list` to see the registered tests,
+or add `--label charts`, `--label tango`, or `--label xml-runtime` to run
+a suite. GPU tests use a display and a compatible OpenGL or Vulkan driver.
 
+Stage the editor, its document plugin, and runtime DLLs with
+`slate install --preset release-mingw --target flexui_desktop_editor --components runtime --prefix build/editor`.
+
+Export the FlexUI plugin host and native Tailwind SDKs with
+`slate install --preset release-mingw --targets flexUI_plugin_host flexUI_tailwind_native --components runtime,dev --prefix build/flexui-sdk`.
+Consumers import the installed `share/slate/<target>/pkg.json` files.
+
+### Focused validation
+
+- Run GraphLayout and the chart adapters with `slate test --root .ci/graphlayout`
+  after restoring gCanvas.
+- Run Tango with `slate test --root .ci/tango` after setting `SALTS_BASE_ROOT`
+  to the platform SDK prefix.
+- Run the highlighter loader with `slate test --root flexUI/tests/highlighter_loader_contract`.
+- Linux CI uses `slate test --preset linux-asan --label xml-runtime` after
+  restoring the Linux SDKs and vcpkg packages. The same preset supports the
+  `flowchart`, `parser`, `animation`, `unicode`, and `measurement` labels.
+  [Linux CI setup](.github/workflows/runtime-conformance.yml)
+
+### SDK pins
+
+The existing SDK restore command verifies the published archive digests and
+keeps each SDK in a separate prefix. The root `vcpkg.json` pins FreeType,
+libpng, zlib, and GLFW to the versions selected by gCanvas 0.0.2.
+
+| SDK | Version | Environment root |
+| --- | --- | --- |
+| SaltsBase | 0.1.8 | `SALTS_BASE_ROOT` |
+| CMeta | 0.1.7 | `CMETA_ROOT` |
+| SaltsUtils | 0.1.4 | `SALTS_UTILS_ROOT` |
+| Toad | 0.1.3 | `TOAD_ROOT` |

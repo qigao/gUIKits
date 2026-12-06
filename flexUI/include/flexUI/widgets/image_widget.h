@@ -36,6 +36,8 @@ public:
   // Image source
   const std::string& src() const { return src_; }
   void set_src(const std::string& src);
+  // The current tint profile admits the same raster source branch used by drawing.
+  bool has_raster_source() const noexcept;
 
   // Image dimensions (original)
   float natural_width() const { return natural_width_; }

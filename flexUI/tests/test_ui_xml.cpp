@@ -1,4 +1,5 @@
 #include <flexUI.h>
+#include <flexUI/tailwind_native.h>
 
 #include <tinytest.hpp>
 
@@ -28,6 +29,72 @@ constexpr const char *kXmlDocument = R"(
 } // namespace
 
 spec("FlexUI XML adapter produces the shared immutable UI program") {
+  it("compiles bounded native raster paint before mounting a Box") {
+    const auto compiled = flexUI::compile_ui_xml(R"xml(
+      <ui name="NativeImage">
+        <image id="preview" src="fixture.png"
+               native-paint="image-tint-strength-0 hover:image-tint-strength-100 image-tint-color-[#3366ff80]"/>
+      </ui>
+    )xml");
+    check_true(bool(compiled));
+    if (!compiled) return;
+    const auto& definition = compiled.program->definition().root;
+    check_not_null(definition.native_paint.get());
+    check_equal(definition.native_paint->rules().size(), std::size_t{3});
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    // Even the identity base is an authored effect. Headless/no-effect
+    // target must reject it before changing ownership or ID generation.
+    flexUI::Box box(nullptr);
+    const auto before = box.owned_element_count();
+    const auto denied = flexUI::UiDocumentInstantiator::instantiate(
+        box, *compiled.program, registry);
+    check_false(bool(denied));
+    check(denied.error.code == UiDocumentErrorCode::UnsupportedNativePaintTarget);
+    check_null(box.root());
+    check_null(box.get_by_id("preview"));
+    check_equal(box.owned_element_count(), before);
+
+    const auto raw = flexUI::parse_ui_xml(
+        R"xml(<ui name="Raw"><image id="preview" src="fixture.png" native-paint="image-tint-strength-50"/></ui>)xml");
+    check_true(bool(raw));
+    if (!raw) return;
+    const auto legacy = flexUI::UiDocumentInstantiator::instantiate(
+        box, *raw.definition, registry);
+    check_false(bool(legacy));
+    check(legacy.error.code == UiDocumentErrorCode::InvalidNativePaint);
+    check_null(box.root());
+  }
+
+  it("rejects wrong native effect grammar, target and aggregate budgets") {
+    for (const auto* xml : {
+      R"xml(<ui name="Bad"><image src="a.png" native-paint="image-tint-strength-[1.1]"/></ui>)xml",
+      R"xml(<ui name="Bad"><image src="a.png" native-paint="bg-[#123456]"/></ui>)xml",
+      R"xml(<ui name="Bad"><image src="a.png" native-paint="dark:image-tint-strength-100"/></ui>)xml",
+      R"xml(<ui name="Bad"><div native-paint="image-tint-strength-50"/></ui>)xml",
+      R"xml(<ui name="Bad"><image src="a.png" native-paint=" "/></ui>)xml",
+      R"xml(<ui name="Bad"><image src="a.png" native-paint="image-tint-color-missing"/></ui>)xml"
+    }) {
+      const auto result = flexUI::compile_ui_xml(xml);
+      check_false(bool(result));
+      check(result.error.code == UiDocumentErrorCode::InvalidNativePaint);
+      check_true(result.error.line > 0);
+    }
+    constexpr const char* one = R"xml(<ui name="One"><image src="a.png" native-paint="image-tint-strength-50"/></ui>)xml";
+    const auto compiled = flexUI::compile_ui_xml(one);
+    check_true(bool(compiled));
+    if (!compiled) return;
+    flexUI::UiDocumentLimits limits;
+    limits.max_native_paint_bytes = compiled.program->definition().root.native_paint->retained_bytes();
+    check_true(bool(flexUI::compile_ui_xml(one, limits)));
+    const auto too_many = flexUI::compile_ui_xml(R"xml(
+      <ui name="Two"><div><image src="a.png" native-paint="image-tint-strength-50"/>
+      <image src="b.png" native-paint="image-tint-strength-50"/></div></ui>
+    )xml", limits);
+    check_false(bool(too_many));
+    check(too_many.error.code == UiDocumentErrorCode::ResourceLimitExceeded);
+  }
+
+
   it("lowers structure events bindings and resources") {
     const auto compiled = flexUI::compile_ui_xml(kXmlDocument);
     check(static_cast<bool>(compiled));

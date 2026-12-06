@@ -8,7 +8,7 @@
 
 **Tech Stack:** C++20, FlexUI, pugixml, Flex native MIR/runtime, TinyTest, CMake presets.
 
-**Spec:** `flexUI/docs/XML_CSS_TBS_ARCHITECTURE.md`
+**Spec:** `flexUI/docs/XML_CSS_TOAD_ARCHITECTURE.md`
 
 ## Global Constraints
 

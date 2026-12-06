@@ -1,0 +1,102 @@
+{
+  "targets": {
+    "xychart": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "sdk_salts_json_parser",
+          "flex_expression"
+        ],
+        "includeDirs": [
+          "include",
+          "$builddir/generated/charts/mermaid/xychart"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/xychart_parser_wrapper.c",
+          "src/xychart_ast.c",
+          "$builddir/generated/charts/mermaid/xychart/xychart_lexer_gen.c",
+          "$builddir/generated/charts/mermaid/xychart/xychart_parser_gen.c"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "xychart_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/xychart_parser.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/xychart/xychart_parser_gen.y"
+          ]
+        },
+        {
+          "name": "xychart_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/mermaid/xychart/xychart_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/mermaid/xychart/xychart_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/xychart/xychart_parser_gen.c",
+            "$builddir/generated/charts/mermaid/xychart/xychart_parser_gen.h"
+          ]
+        },
+        {
+          "name": "xychart_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/mermaid/xychart/xychart_lexer_gen.c",
+            "$moduledir/src/xychart_lexer.re"
+          ],
+          "inputs": [
+            "src/xychart_lexer.re",
+            "$builddir/generated/charts/mermaid/xychart/xychart_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/mermaid/xychart/xychart_lexer_gen.c"
+          ]
+        }
+      ],
+      "private": {
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      }
+    },
+    "xychart_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "xychart",
+          "sdk_salts_tiny_test",
+          "sdk_salts_json_parser"
+        ],
+        "defines": {
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/xychart\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_parser.c"
+        ]
+      },
+      "test": {
+        "name": "xychart_test",
+        "labels": [
+          "charts",
+          "parser"
+        ],
+        "timeout": 120
+      }
+    }
+  }
+}

@@ -1,0 +1,50 @@
+name: Set up Slate
+description: Install the latest Slate release with its matching Ninja templates.
+inputs:
+  profile:
+    description: Published Slate release profile
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SLATE_PROFILE: ${{ inputs.profile }}
+      run: |
+        set -euo pipefail
+        page=$(curl --fail --location --retry 3 --silent --show-error \
+          --output /dev/null --write-out '%{url_effective}' \
+          https://github.com/qigao/slates-build/releases/latest)
+        tag=${page##*/}
+        [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        bundle="slate-${tag#v}-$SLATE_PROFILE"
+        extension=tar.gz
+        if [[ "$SLATE_PROFILE" == windows-* ]]; then extension=zip; fi
+        archive="$bundle.$extension"
+        release="https://github.com/qigao/slates-build/releases/download/$tag"
+        cd "$RUNNER_TEMP"
+        curl --fail --location --retry 3 --silent --show-error "$release/$archive" -o "$archive"
+        curl --fail --location --retry 3 --silent --show-error "$release/SHA256SUMS" -o slate-SHA256SUMS
+        if [[ "$RUNNER_OS" == macOS ]]; then
+          grep -F "  $archive" slate-SHA256SUMS | shasum -a 256 --check
+        else
+          grep -F "  $archive" slate-SHA256SUMS | sha256sum --check
+        fi
+        if [[ "$extension" == zip ]]; then
+          python -m zipfile -e "$archive" .
+        else
+          tar -xzf "$archive"
+        fi
+        slate_bin="$PWD/$bundle/bin"
+        if [[ "$SLATE_PROFILE" == windows-* ]]; then slate_bin=$(cygpath -w "$slate_bin"); fi
+        echo "$slate_bin" >> "$GITHUB_PATH"
+    - if: runner.os == 'macOS'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! command -v llvm-ar; then
+          brew list llvm >/dev/null 2>&1 || brew install llvm
+          mkdir -p "$RUNNER_TEMP/slate-archiver"
+          ln -sfn "$(brew --prefix llvm)/bin/llvm-ar" "$RUNNER_TEMP/slate-archiver/llvm-ar"
+          echo "$RUNNER_TEMP/slate-archiver" >> "$GITHUB_PATH"
+        fi

@@ -1,13 +1,11 @@
 # TextEdit
 
-The primary integration is now `TextEdit::FlexUI`, exposed by
+The primary integration is `textedit_flexui`, exposed by
 `FlexUITextEditor.h`. It uses flexUI for text input, IME, selection, caret,
 scrolling, layout sizing, and themed rendering through `ComputedStyle` and
 `RenderCommandList`.
 
-```cmake
-target_link_libraries(app PRIVATE TextEdit::FlexUI)
-```
+Add `textedit_flexui` to the consumer target's Slate `private.deps`.
 
 ```cpp
 #include <FlexUITextEditor.h>

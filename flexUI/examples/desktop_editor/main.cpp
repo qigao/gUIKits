@@ -2,10 +2,10 @@
 #include <charts/ui/graph_canvas_widget.h>
 #include <charts/ui/graph_edit_document.h>
 
-#include <flexUI/application_turboscript.h>
+#include <flexUI/application_toad.h>
 #include <flexUI/gcanvas_plugin_window_host.h>
 
-#include <cmeta_fs.h>
+#include <file/fs.h>
 
 #include <chrono>
 #include <cstddef>
@@ -19,13 +19,14 @@
 #include <utility>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #ifndef FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME
   #error FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME must name the editor asset directory
 #endif
 
-#ifndef FLEXUI_DESKTOP_EDITOR_PLUGIN_FILE_NAME
-  #error FLEXUI_DESKTOP_EDITOR_PLUGIN_FILE_NAME must name the document service plugin
+#ifndef FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH
+  #error FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH must locate the document service plugin
 #endif
 
 namespace {
@@ -41,6 +42,7 @@ struct SourceBundle {
   std::string xml;
   std::string css;
   std::string script;
+  std::vector<flexUI::UiXmlModuleSource> modules;
 };
 
 int fail(std::string_view stage, std::string_view message) {
@@ -50,8 +52,8 @@ int fail(std::string_view stage, std::string_view message) {
 
 bool read_bounded_file(const std::filesystem::path &path, std::string &output, std::string &error) {
   const auto native_path = path.generic_string();
-  cmeta_fs_stat_t metadata{};
-  if (cmeta_fs_stat(native_path.c_str(), &metadata) != 0 || !metadata.is_file) {
+  fs_stat_t metadata{};
+  if (fs_stat(native_path.c_str(), &metadata) != 0 || !metadata.is_file) {
     error = "asset is not a readable regular file: " + native_path;
     return false;
   }
@@ -60,13 +62,13 @@ bool read_bounded_file(const std::filesystem::path &path, std::string &output, s
     return false;
   }
 
-  cmeta_fs_buf_t bytes{};
-  if (cmeta_fs_read_file(native_path.c_str(), &bytes) != 0) {
+  fs_buf_t bytes{};
+  if (fs_read_file(native_path.c_str(), &bytes) != 0) {
     error = "could not read asset: " + native_path;
     return false;
   }
   if (bytes.len > kMaximumAssetBytes || (bytes.len != 0U && bytes.base == nullptr)) {
-    cmeta_fs_buf_free(&bytes);
+    fs_buf_free(&bytes);
     error = "asset changed or became invalid while being read: " + native_path;
     return false;
   }
@@ -77,21 +79,70 @@ bool read_bounded_file(const std::filesystem::path &path, std::string &output, s
       output.assign(bytes.base, bytes.len);
     }
   } catch (const std::bad_alloc &) {
-    cmeta_fs_buf_free(&bytes);
+    fs_buf_free(&bytes);
     error = "could not allocate storage for asset: " + native_path;
     return false;
   }
-  cmeta_fs_buf_free(&bytes);
+  fs_buf_free(&bytes);
   return true;
 }
 
-bool load_sources(const std::filesystem::path &root, SourceBundle &sources, std::string &error) {
-  return read_bounded_file(root / "editor.xml", sources.xml, error) &&
-         read_bounded_file(root / "editor.css", sources.css, error) &&
-         read_bounded_file(root / "editor.tbs", sources.script, error);
+bool load_sources(const std::filesystem::path &root, bool native_paint,
+                  SourceBundle &sources, std::string &error) {
+  if (!read_bounded_file(root / (native_paint ? "editor_native_paint.xml" : "editor.xml"), sources.xml, error) ||
+      !read_bounded_file(root / "editor.css", sources.css, error) ||
+      !read_bounded_file(root / "editor.toad", sources.script, error))
+    return false;
+  // Ask the ONE XML adapter for the declared import keys. Never scan the
+  // directory, parse XML with another library, infer a default module source
+  // or silently load an unreferenced file.
+  const auto inspected = flexUI::inspect_ui_xml_imports(sources.xml);
+  if (!inspected) {
+    error = "editor XML import manifest rejected: " + inspected.error.message;
+    return false;
+  }
+  if (inspected.imports.empty()) return true;
+  std::error_code path_error;
+  const auto trusted_root = std::filesystem::canonical(root, path_error);
+  if (path_error) {
+    error = "could not resolve the editor asset root";
+    return false;
+  }
+  std::size_t remaining = flexUI::UiDocumentLimits{}.max_source_bytes;
+  if (sources.xml.size() > remaining) {
+    error = "editor source exceeds the combined XML source budget";
+    return false;
+  }
+  remaining -= sources.xml.size();
+  for (const auto &entry : inspected.imports) {
+    // The scanner already rejects unsafe relative keys, but the resolved
+    // on-disk path must ALSO remain beneath the trusted package root.
+    const auto file = std::filesystem::canonical(
+        trusted_root / std::filesystem::path(entry.source), path_error);
+    if (path_error) {
+      error = "declared XML module asset missing: " + entry.source;
+      return false;
+    }
+    auto relative = file.lexically_relative(trusted_root);
+    if (relative.empty() || relative.is_absolute() ||
+        *relative.begin() == "..") {
+      error = "declared XML module asset escapes the editor package: " + entry.source;
+      return false;
+    }
+    std::string module_bytes;
+    if (!read_bounded_file(file, module_bytes, error))
+      return false;
+    if (module_bytes.size() > remaining) {
+      error = "editor XML module source exceeds combined byte budget: " + entry.source;
+      return false;
+    }
+    remaining -= module_bytes.size();
+    sources.modules.push_back({entry.source, std::move(module_bytes)});
+  }
+  return true;
 }
 
-flexUI::GCanvasWindowHostConfig window_config(bool smoke) {
+flexUI::GCanvasWindowHostConfig window_config(bool smoke, bool native_paint) {
   flexUI::GCanvasWindowHostConfig config;
   config.window.title = "FlexUI Desktop Editor";
   config.window.width = kWindowWidth;
@@ -101,7 +152,12 @@ flexUI::GCanvasWindowHostConfig window_config(bool smoke) {
   config.window.resizeable = !smoke;
   config.window.vsync = !smoke;
   config.window.backend = gcanvas::Backend::OpenGL;
-  config.frame_mode = flexUI::GCanvasWindowHostFrameMode::EventDriven;
+  // The explicitly selected native preview has time-based transitions.
+  // Keep the ordinary editor event-driven; the preview uses the real host's
+  // continuous clock and native input, not a test-only render loop.
+  config.frame_mode = native_paint
+      ? flexUI::GCanvasWindowHostFrameMode::Continuous
+      : flexUI::GCanvasWindowHostFrameMode::EventDriven;
   return config;
 }
 
@@ -126,15 +182,21 @@ flexUI::DesktopApplicationBuilder application_builder(
   if (auto error = charts::ui::register_graph_canvas_widget(registry, std::move(graph_model))) {
     throw std::runtime_error(error.message);
   }
-  flexUI::TurboScriptControllerOptions script_options;
-  script_options.execution_mode = flexUI::TurboScriptExecutionMode::Jit;
+  flexUI::ToadControllerOptions script_options;
+  script_options.execution_mode = flexUI::ToadExecutionMode::Jit;
 
   flexUI::DesktopApplicationBuilder builder;
   builder.xml_entry(std::move(sources.xml))
       .widget_registry(std::move(registry))
       .stylesheet(std::move(sources.css))
       .script(std::move(sources.script),
-              flexUI::make_turboscript_desktop_module_factory(script_options), "desktop-editor");
+              flexUI::make_toad_desktop_module_factory(script_options), "desktop-editor");
+  for (auto &module : sources.modules)
+    builder.xml_module_source(std::move(module.source), std::move(module.xml));
+  // No host SHA-256 engine is registered until a single canonical released
+  // Crypto Provider is qualified. Any declared import currently fails
+  // closed at the real DesktopApplication compile boundary, never silently
+  // accepts a fixed-digest test oracle or a second engine.
   return builder;
 }
 
@@ -324,10 +386,13 @@ int run_smoke(flexUI::GCanvasPluginWindowHost &host,
 
 int main(int argc, char **argv) {
   bool smoke = false;
+  bool native_paint = false;
   if (argc == 2 && std::string_view(argv[1]) == "--smoke") {
     smoke = true;
+  } else if (argc == 2 && std::string_view(argv[1]) == "--native-paint") {
+    native_paint = true;
   } else if (argc != 1) {
-    return fail("arguments", "usage: flexui_desktop_editor [--smoke]");
+    return fail("arguments", "usage: flexui_desktop_editor [--smoke|--native-paint]");
   }
 
   std::error_code path_error;
@@ -336,15 +401,24 @@ int main(int argc, char **argv) {
     return fail("runtime location", "could not resolve the executable directory");
   }
   const auto runtime_root = executable.parent_path();
+  if (native_paint) {
+    // This application owns the process and uses deployed relative raster
+    // asset names. Resolve them from the executable, even when launched
+    // from a different working directory.
+    std::filesystem::current_path(runtime_root, path_error);
+    if (path_error) {
+      return fail("asset location", path_error.message());
+    }
+  }
 
   SourceBundle sources;
   std::string source_error;
-  if (!load_sources(runtime_root / FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME, sources,
-                    source_error)) {
+  if (!load_sources(runtime_root / FLEXUI_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME,
+                    native_paint, sources, source_error)) {
     return fail("source loading", source_error);
   }
 
-  auto plugins = build_plugins(runtime_root / FLEXUI_DESKTOP_EDITOR_PLUGIN_FILE_NAME);
+  auto plugins = build_plugins(runtime_root / FLEXUI_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH);
   if (!plugins) {
     return fail(plugins.error.stage, plugins.error.message);
   }
@@ -355,13 +429,13 @@ int main(int argc, char **argv) {
   initial_graph.nodes = {{"beta", 440.0, 36.0, 120.0, 72.0, false},
                          {"alpha", 55.0, 36.0, 125.0, 72.0, false}};
   initial_graph.ports = {
-      {"sink", "beta", stun::graphlayout::Side::West, 0.0, 36.0, false},
-      {"source", "alpha", stun::graphlayout::Side::East, 125.0, 36.0, true}};
+      {"sink", "beta", graphlayout::Side::West, 0.0, 36.0, false},
+      {"source", "alpha", graphlayout::Side::East, 125.0, 36.0, true}};
   if (const auto status = graph_model->initialize(std::move(initial_graph)); !status) {
     return fail("graph source", status.message);
   }
   auto built = flexUI::GCanvasPluginWindowHost::create(
-      window_config(smoke),
+      window_config(smoke, native_paint),
       application_builder(std::move(sources), timeline_model, graph_model),
       std::move(plugins),
       capability_manifest(), kShutdownTimeout);

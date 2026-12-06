@@ -1,172 +1,87 @@
 {
-  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
-  "name": "vcpkg-example",
+  "name": "stun",
   "version-semver": "0.1.0",
+  "vcpkg-configuration": {
+    "default-registry": {
+      "kind": "git",
+      "repository": "https://github.com/microsoft/vcpkg",
+      "reference": "5ee006c0f6b08462a0b1fe6005939b4ec57100a5",
+      "baseline": "5ee006c0f6b08462a0b1fe6005939b4ec57100a5"
+    },
+    "overlay-ports": [
+      "slates/ports"
+    ]
+  },
   "dependencies": [
     {
-      "name": "range-v3",
-      "version>=": "0.12.0"
+      "name": "freetype",
+      "default-features": false,
+      "features": [
+        "png"
+      ]
     },
+    "zlib",
+    "zstd",
+    "stb",
+    "glfw3",
     {
-      "name": "ctre",
-      "version>=": "3.9.0"
-    },
-    {
-      "name": "stringzilla",
-      "version>=": "3.12.5"
-    },
-    {
-      "name": "effolkronium-random",
-      "version>=": "1.5.0"
-    },
-    {
-      "name": "yaml-cpp",
-      "version>=": "0.8.0#3"
-    },
-    {
-      "name": "zlib",
-      "version>=": "1.3.1"
-    },
-    {
-      "name": "nlohmann-json",
-      "version>=": "3.12.0"
-    },
-    {
-      "name": "pegtl",
-      "version>=": "3.2.8"
-    },
-    {
-      "name": "magic-enum",
-      "version>=": "0.9.7"
-    },
-    {
-      "name": "catch2",
-      "version>=": "3.7.1"
-    },
-    {
-      "name": "nanobench",
-      "version>=": "4.3.11"
-    },
-    {
-      "name": "xxhash",
-      "version>=": "0.8.3"
-    },
-    {
-      "name": "quickjs-ng",
-      "version>=": "0.10.1"
-    },
-    {
-      "name": "nu-book-zxing-cpp",
-      "version>=": "2.3.0"
-    },
-    {
-      "name": "glfw3",
-      "version>=": "3.4#1"
+      "name": "glad",
+      "features": [
+        "gl-api-43",
+        "extensions"
+      ]
     },
     {
       "name": "glad",
-      "version>=": "0.1.36"
+      "features": [
+        "wgl"
+      ],
+      "platform": "windows"
     },
-    {
-      "name": "robin-map",
-      "version>=": "1.4.0"
-    },
-    {
-      "name": "plutosvg",
-      "version>=": "0.0.8"
-    },
-    {
-      "name": "libdatachannel"
-    },
-    {
-      "name": "curl"
-    },
-    {
-      "name": "sdl2"
-    },
-    {
-      "name": "zstd"
-    },
-    {
-      "name": "pkgconf"
-    },
-    {
-      "name": "rlottie"
-    },
-    {
-      "name": "libpng"
-    },
-    {
-      "name": "box2d"
-    },
-    {
-      "name": "libass",
-      "version>=": "0.17.4"
-    },
-    {
-      "name": "libmupdf",
-      "version>=": "1.25.4"
-    },
-    {
-      "name": "libharu",
-      "version>=": "2.4.4"
-    },
-    {
-      "name": "pugixml",
-      "version>=": "1.14"
-    },
-    {
-      "name": "lexbor",
-      "version>=": "3.0.0"
-    },
-    {
-      "name": "stb"
-    },
-    {
-      "name": "clipper2"
-    },
-    {
-      "name": "cxxopts"
-    },
-    {
-      "name": "libuv",
-      "version>=": "1.48.0"
-    },
-    {
-      "name": "openssl",
-      "version>=": "3.2.0"
-    },
-    {
-      "name": "c-ares",
-      "version>=": "1.34.1"
-    },
-    {
-      "name": "aklomp-base64",
-      "version>=": "0.5.2"
-    },
-    {
-      "name": "tree-sitter"
-    },
-    {
-      "name": "tree-sitter-c"
-    },
-    {
-      "name": "vulkan-headers"
-    },
-    {
-      "name": "vulkan-loader"
-    },
-    {
-      "name": "vulkan-memory-allocator"
-    },
-    {
-      "name": "vulkan-tools",
-      "platform": "!osx"
-    },
-    {
-      "name": "vulkan-validationlayers",
-      "platform": "!osx"
-    }
+    "plutosvg",
+    "vulkan-headers",
+    "vulkan-loader",
+    "vulkan-memory-allocator",
+    "box2d",
+    "cxxopts",
+    "lexbor",
+    { "name": "mir-jit", "platform": "linux | osx | android | (windows & x64)" },
+    "nlohmann-json",
+    "pugixml",
+    "sdl2",
+    "tree-sitter",
+    "tree-sitter-c"
   ],
-  "builtin-baseline": "b1b19307e2d2ec1eefbdb7ea069de7d4bcd31f01"
+  "features": {
+    "gcanvas-shader-compiler": {
+      "description": "Native-only offline gCanvas shader asset compiler dependencies",
+      "dependencies": [
+        "picosha2",
+        "spirv-cross",
+        "spirv-tools"
+      ]
+    }
+  },
+  "overrides": [
+    {
+      "name": "freetype",
+      "version": "2.13.3",
+      "port-version": 0
+    },
+    {
+      "name": "zlib",
+      "version": "1.3.2",
+      "port-version": 2
+    },
+    {
+      "name": "glfw3",
+      "version": "3.4",
+      "port-version": 1
+    },
+    {
+      "name": "libpng",
+      "version": "1.6.59",
+      "port-version": 0
+    }
+  ]
 }

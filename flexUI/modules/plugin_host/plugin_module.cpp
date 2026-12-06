@@ -2,7 +2,7 @@
 
 #include "plugin_validation.hpp"
 
-#include <vstr.h>
+#include <core/vstr.h>
 
 #include <algorithm>
 #include <array>

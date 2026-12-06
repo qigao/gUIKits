@@ -331,8 +331,15 @@ TransitionValue ActiveTransition::current_value(float time_ms) const {
     const void* to_data = transition_value_data(end_value);
     if (!out_data || !from_data || !to_data) return {};
 
-    const float eased_t = transition_eased_progress(
+    float eased_t = transition_eased_progress(
         easing_type, easing_fn, bezier, elapsed / duration_ms);
+    // A bounded property interpolates within its authored endpoints even
+    // when a timing curve overshoots. Legacy unrestricted properties retain
+    // their existing easing semantics.
+    if (property->domain == detail::StylePropertyDomain::UnitInterval) {
+        if (!std::isfinite(eased_t)) return {};
+        eased_t = std::clamp(eased_t, 0.0f, 1.0f);
+    }
     if (!ops->interpolate(from_data, to_data, eased_t, out_data)) return {};
     return out;
 }
@@ -414,7 +421,9 @@ bool TransitionManager::start_typed(
 
     const void* from_data = transition_value_data(from);
     const void* to_data = transition_value_data(to);
-    if (!from_data || !to_data || ops->equal(from_data, to_data)) return false;
+    if (!detail::style_property_accepts_value(property, from.type, from_data) ||
+        !detail::style_property_accepts_value(property, to.type, to_data) ||
+        ops->equal(from_data, to_data)) return false;
 
     ActiveTransition trans;
     trans.property = &property;
@@ -678,7 +687,9 @@ bool AnimationManager::start_typed(
     for (const auto& point : keyframes) {
         if (!std::isfinite(point.offset) || point.offset < 0.0f ||
             point.offset > 1.0f || point.offset < previous_offset ||
-            !transition_value_matches_type(point.value, property.type)) {
+            !transition_value_matches_type(point.value, property.type) ||
+            !detail::style_property_accepts_value(
+                property, point.value.type, transition_value_data(point.value))) {
             return false;
         }
         previous_offset = point.offset;
