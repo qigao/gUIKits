@@ -232,6 +232,7 @@ public:
                   float height);
   void draw_image_tinted(std::string src, float x, float y, float width,
                          float height, const Color& multiplier);
+  void validate_shadow_and_blur(const flex::RendererCapabilities& capabilities) const;
   void validate_image_tints(const flex::RendererCapabilities& capabilities) const;
   void draw_svg(std::string src, float x, float y, float width, float height);
   void draw_svg_data(std::string data, float x, float y, float width,
