@@ -1120,12 +1120,13 @@ DesktopApplicationResult DesktopApplication::retire_scoped_event_handlers(
                  DesktopApplicationStage::ControllerEventRetirement,
                  "scoped event retirement requires the ready state")};
   }
-  if (!impl_->active->controller || !impl_->active->event_bridge) {
-    return {fail(DesktopApplicationErrorCode::InvalidConfiguration,
+  if (impl_->active->controller && !impl_->active->event_bridge) {
+    return {fail(DesktopApplicationErrorCode::InvalidState,
                  DesktopApplicationStage::ControllerEventRetirement,
-                 "scoped event retirement requires a mounted script controller")};
+                 "scoped event retirement has an incomplete script bridge")};
   }
-  if (impl_->active->event_bridge->is_dispatching()) {
+  if (impl_->active->event_bridge &&
+      impl_->active->event_bridge->is_dispatching()) {
     return {fail(DesktopApplicationErrorCode::InvalidState,
                  DesktopApplicationStage::ControllerEventRetirement,
                  "cannot retire scoped events during native event bubbling")};
@@ -1141,7 +1142,46 @@ DesktopApplicationResult DesktopApplication::retire_scoped_event_handlers(
                  DesktopApplicationStage::ControllerEventRetirement,
                  "scoped event retirement requires a declared XML component scope")};
   }
-  auto retired = impl_->active->controller->retire_scoped_event_handlers(scope);
+  // A faulted/unmounted Controller must continue to report its OWN typed
+  // lifecycle error. The later topology preflight rejects the same state,
+  // but cannot replace ControllerErrorCode::InvalidState with a generic
+  // application error: real callers rely on the nested fault contract.
+  // The Controller public API refuses before touching its route table.
+  if (impl_->active->controller &&
+      impl_->active->controller->state() != ControllerState::Mounted) {
+    auto refused = impl_->active->controller->retire_scoped_event_handlers(scope);
+    if (refused) {
+      return {fail(DesktopApplicationErrorCode::InvalidState,
+                   DesktopApplicationStage::ControllerEventRetirement,
+                   "controller unexpectedly accepted route retirement outside Mounted")};
+    }
+    auto error = fail(DesktopApplicationErrorCode::ControllerEventRetirementFailed,
+                      DesktopApplicationStage::ControllerEventRetirement,
+                      refused.error.message);
+    error.controller_error = std::move(refused.error);
+    return {std::move(error)};
+  }
+  // The exact compiler ledger, including anonymous/Widget roots, must
+  // still match the currently mounted Box before any route marker is staged.
+  const auto topology = inspect_scoped_component_topology(scope);
+  if (!topology) {
+    auto error = topology.error;
+    error.stage = DesktopApplicationStage::ControllerEventRetirement;
+    return {std::move(error)};
+  }
+  if (!impl_->active->controller) {
+    // With no script module there can be NO active script route or producer.
+    // Retiring an eventless scope is vacuously true, without a fake callback
+    // or a second application-owned retirement marker.
+    if (topology.compiled_event_nodes != 0) {
+      return {fail(DesktopApplicationErrorCode::InvalidState,
+                   DesktopApplicationStage::ControllerEventRetirement,
+                   "scriptless component unexpectedly owns event routes")};
+    }
+    return {};
+  }
+  auto retired = impl_->active->controller->retire_scoped_event_handlers_impl(
+      scope, topology.compiled_event_nodes == 0);
   if (!retired) {
     auto error = fail(DesktopApplicationErrorCode::ControllerEventRetirementFailed,
                       DesktopApplicationStage::ControllerEventRetirement,
@@ -1168,12 +1208,14 @@ DesktopApplication::quiesce_retired_scoped_service_requests(std::string_view sco
     return fail_result(DesktopApplicationErrorCode::InvalidState,
                        "scoped service quiescence requires a ready application");
   }
-  if (!impl_->active->controller || !impl_->active->event_bridge) {
-    return fail_result(DesktopApplicationErrorCode::InvalidConfiguration,
-                       "scoped service quiescence requires a mounted script controller");
+  if (impl_->active->controller && !impl_->active->event_bridge) {
+    return fail_result(DesktopApplicationErrorCode::InvalidState,
+                       "scoped service quiescence has an incomplete script bridge");
   }
-  if (impl_->active->event_bridge->is_dispatching() ||
-      impl_->active->controller->state() != ControllerState::Mounted) {
+  if ((impl_->active->event_bridge &&
+       impl_->active->event_bridge->is_dispatching()) ||
+      (impl_->active->controller &&
+       impl_->active->controller->state() != ControllerState::Mounted)) {
     return fail_result(DesktopApplicationErrorCode::InvalidState,
                        "scoped service quiescence rejects active native/script callbacks");
   }
@@ -1190,9 +1232,19 @@ DesktopApplication::quiesce_retired_scoped_service_requests(std::string_view sco
   // A still-routable script event could emit a rejected command after the
   // queue gate closes and fault the WHOLE shared ScriptController. Refuse to
   // quiesce until the sole active controller records full route retirement.
-  if (!impl_->active->controller->is_scoped_event_route_retired(scope)) {
-    return fail_result(DesktopApplicationErrorCode::InvalidState,
-                       "retire scoped script event routes before service quiescence");
+  if (impl_->active->controller) {
+    if (!impl_->active->controller->is_scoped_event_route_retired(scope)) {
+      return fail_result(DesktopApplicationErrorCode::InvalidState,
+                         "retire scoped script event routes before service quiescence");
+    }
+  } else {
+    // No ScriptController means no routes to retire, but still require
+    // compiler/Box proof for the exact eventless scope.
+    const auto topology = inspect_scoped_component_topology(scope);
+    if (!topology || topology.compiled_event_nodes != 0) {
+      return fail_result(DesktopApplicationErrorCode::InvalidState,
+                         "scriptless scoped service quiescence requires a live eventless owner");
+    }
   }
   auto quiesced = impl_->service_requests->quiesce_scope_requests(scope);
   if (!quiesced) {
@@ -1222,12 +1274,14 @@ DesktopApplication::inspect_scoped_service_drain(std::string_view scope) const {
     return fail_result(DesktopApplicationErrorCode::InvalidState,
                        "scoped service drain inspection requires a ready application");
   }
-  if (!impl_->active->controller || !impl_->active->event_bridge) {
-    return fail_result(DesktopApplicationErrorCode::InvalidConfiguration,
-                       "scoped service drain inspection requires a mounted script controller");
+  if (impl_->active->controller && !impl_->active->event_bridge) {
+    return fail_result(DesktopApplicationErrorCode::InvalidState,
+                       "scoped service drain inspection has an incomplete script bridge");
   }
-  if (impl_->active->event_bridge->is_dispatching() ||
-      impl_->active->controller->state() != ControllerState::Mounted) {
+  if ((impl_->active->event_bridge &&
+       impl_->active->event_bridge->is_dispatching()) ||
+      (impl_->active->controller &&
+       impl_->active->controller->state() != ControllerState::Mounted)) {
     return fail_result(DesktopApplicationErrorCode::InvalidState,
                        "scoped service drain inspection rejects active native/script callbacks");
   }
@@ -1241,6 +1295,17 @@ DesktopApplication::inspect_scoped_service_drain(std::string_view scope) const {
     return fail_result(DesktopApplicationErrorCode::InvalidConfiguration,
                        "scoped service drain inspection requires a declared XML component scope");
   }
+  const auto topology = inspect_scoped_component_topology(scope);
+  if (!topology) {
+    DesktopApplicationScopedServiceDrainSnapshot result;
+    result.error = topology.error;
+    result.error.stage = DesktopApplicationStage::ServiceRequests;
+    return result;
+  }
+  if (!impl_->active->controller && topology.compiled_event_nodes != 0) {
+    return fail_result(DesktopApplicationErrorCode::InvalidState,
+                       "scriptless scoped service drain has unexpected event routes");
+  }
   auto leases = impl_->service_requests->inspect_scope_leases(scope);
   if (!leases) {
     DesktopApplicationScopedServiceDrainSnapshot result;
@@ -1252,6 +1317,7 @@ DesktopApplication::inspect_scoped_service_drain(std::string_view scope) const {
   }
   DesktopApplicationScopedServiceDrainSnapshot result;
   result.event_routes_retired =
+      !impl_->active->controller ||
       impl_->active->controller->is_scoped_event_route_retired(scope);
   result.admission_quiesced = leases.quiesced;
   result.reserved = leases.reserved;
