@@ -215,14 +215,39 @@ public:
       const flex::Transform& transform,const flex::Color& color) const override {
     if (!prove_text) return std::nullopt;
     ++text_proofs;
-    const auto left = x+flex::tx(transform), top = y+flex::ty(transform);
-    return flex::LocalPaintProof{{left,top,left+12,top+8},
+    const auto origin=transform*flex::Vec2{x,y};
+    const auto edges=proof_rect(transform,x,y,12,8);
+    proof_transforms.push_back(transform);
+    const float left=origin.x, top=origin.y;
+    return flex::LocalPaintProof{edges,
       [text,left,top,this,color](flex::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong text proof owner");
         auto& renderer = static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_text_draws;
         renderer.texts.push_back({text,left,top,color});
       }};
+  }
+  std::size_t local_path_quad_budget() const override {
+    return prove_path ? 12U : 0U;
+  }
+  std::optional<flex::LocalPaintProof> prepare_local_path(
+      const std::string& data,const flex::Paint& paint,float width,
+      const flex::Transform& transform,float alpha,std::size_t& budget) const override {
+    if (!prove_path) return std::nullopt;
+    // Only the explicit square fixture below is supported by this recorder.
+    if (data!="M0 0 L4 0 L4 4 L0 4 Z") return std::nullopt;
+    if (budget<3U) throw std::length_error("fixture path budget");
+    budget-=3U;
+    proof_transforms.push_back(transform);
+    path_proof_alphas.push_back(alpha);
+    const auto edges=proof_rect(transform,0,0,4,4);
+    return flex::LocalPaintProof{edges,[this,data,paint,width](flex::Renderer& target) {
+      if (&target!=this) throw std::logic_error("wrong path proof owner");
+      auto& renderer=static_cast<RecordingRenderer&>(target);
+      ++renderer.prepared_path_draws;
+      if (width>0) renderer.stroke_path(data,paint,width);
+      else renderer.fill_path(data,paint);
+    }};
   }
   void draw_image(const std::string& src, float x, float y, float width,
                   float height) override {
@@ -322,9 +347,11 @@ public:
   bool gaussian_capable = false;
   bool variable_gaussian_capable = false;
   bool local_capable = false, choose_local = true, deny_local = false;
-  bool prove_text = false;
+  bool prove_text = false, prove_path = false;
   mutable int text_proofs = 0;
-  int prepared_text_draws = 0;
+  int prepared_text_draws = 0, prepared_path_draws = 0;
+  mutable std::vector<flex::Transform> proof_transforms;
+  mutable std::vector<float> path_proof_alphas;
   mutable std::vector<flex::LocalLayerSource> local_sources;
   std::vector<flex::LocalLayerSelection> local_begins;
   std::vector<float> variable_blurs;
@@ -364,6 +391,19 @@ public:
   std::vector<flex::Transform> updated_transforms;
 
 private:
+  static flex::LocalLayerSource proof_rect(const flex::Transform& transform,
+                                           float x,float y,float w,float h) {
+    const auto a=transform*flex::Vec2{x,y};
+    flex::LocalLayerSource edges{a.x,a.y,a.x,a.y};
+    for (const auto p : {flex::Vec2{x+w,y},flex::Vec2{x,y+h},flex::Vec2{x+w,y+h}}) {
+      const auto q=transform*p;
+      edges.left=(std::min)(edges.left,q.x);
+      edges.top=(std::min)(edges.top,q.y);
+      edges.right=(std::max)(edges.right,q.x);
+      edges.bottom=(std::max)(edges.bottom,q.y);
+    }
+    return edges;
+  }
   flex::PaintHandle record_push() {
     auto handle = reinterpret_cast<flex::PaintHandle>(next_handle_++);
     pushed_handles.push_back(handle);
@@ -705,6 +745,60 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.local_sources.size(),std::size_t{1});
     check_equal(backend.local_begins.size(),std::size_t{1});
     check_equal(backend.text_proofs,2);
+    check_equal(backend.prepared_text_draws,1);
+  }
+
+  it("passes the composed affine matrix to prepared paints and restores analytic bounds") {
+    RecordingRenderer backend;
+    backend.layer_capable=backend.variable_gaussian_capable=backend.local_capable=true;
+    backend.prove_text=backend.prove_path=true;
+    Renderer renderer(&backend);
+    const auto make=[&](bool transformed_rect) {
+      RenderCommandList list(renderer.capabilities());
+      list.begin_frame({100,80,1});
+      list.set_transform(flex::make_translation(30,20));
+      list.set_global_alpha(.8f);
+      list.begin_layer(.75f,false,2.0f);
+      list.save();
+      list.rotate(90);
+      list.scale(2,.5f);
+      list.translate(3,4);
+      list.set_global_alpha(.5f);
+      list.fill_path("M0 0 L4 0 L4 4 L0 4 Z",Paint::solid(Color{1,0,0,1}));
+      list.draw_text("glyph",0,0,"ui",12,false,Color{1,1,1,1});
+      if (transformed_rect)
+        list.draw_rect(0,0,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
+      list.restore();
+      list.draw_rect(0,0,4,4,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
+      list.end_layer();
+      list.end_frame();
+      return list;
+    };
+    make(false).replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.proof_transforms.size(),std::size_t{2});
+    for (const auto& m : backend.proof_transforms) {
+      // Independent 90-degree mapping: (x,y) -> (28-.5y,26+2x).
+      check_true(approx_eq(m.data[0],0));
+      check_true(approx_eq(m.data[1],-.5f));
+      check_true(approx_eq(m.data[2],28));
+      check_true(approx_eq(m.data[3],2));
+      check_true(approx_eq(m.data[4],0));
+      check_true(approx_eq(m.data[5],26));
+    }
+    check_equal(backend.path_proof_alphas.size(),std::size_t{1});
+    check_true(approx_eq(backend.path_proof_alphas.front(),.4f));
+    const auto source=backend.local_sources.back();
+    check_true(approx_eq(source.left,24));
+    check_true(approx_eq(source.top,20));
+    check_true(approx_eq(source.right,34));
+    check_true(approx_eq(source.bottom,50));
+    check_equal(backend.prepared_path_draws,1);
+    check_equal(backend.prepared_text_draws,1);
+    // Unproven affine analytic geometry still selects full before replay.
+    make(true).replay(renderer);
+    check_equal(backend.local_begins.size(),std::size_t{1});
+    check_equal(backend.prepared_path_draws,1);
     check_equal(backend.prepared_text_draws,1);
   }
 

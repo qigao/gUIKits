@@ -522,14 +522,19 @@ suite("Flex gCanvas renderer") {
     canvas.local_text_fixture = true;
     auto renderer = flex::render::engines::gcanvas::create_renderer(canvas);
     check_true(renderer->register_font("ui","ui-regular.ttf"));
-    const auto transform = flex::make_translation(5,7);
+    const auto transform = flex::make_translation(5,7) *
+        flex::create_transform(0,0,12,1,1) * flex::make_scale(1.2f,.8f) *
+        flex::make_translation(3,2);
     const auto proof = renderer->prepare_local_text("H",8,9,"ui",32,false,transform,flex::Color::White);
     check_true(proof.has_value());
     check_equal(canvas.texts,0);
     check_true(canvas.selected_font_source().empty());
     check_true(renderer->register_font("ui","ui-bold.ttf"));
     renderer->begin_frame(96,64,1);
-    renderer->set_transform(transform);
+    renderer->set_transform(flex::make_translation(5,7));
+    renderer->rotate(12);
+    renderer->scale(1.2f,.8f);
+    renderer->translate(3,2);
     proof->replay(*renderer);
     check_equal(canvas.last_font_source,"ui-regular.ttf");
     check_equal(canvas.font_size(),32);
@@ -552,7 +557,9 @@ suite("Flex gCanvas renderer") {
     const auto paint=flex::Paint::solid(flex::Color::White);
     std::size_t budget=renderer->local_path_quad_budget();
     check_equal(budget,std::size_t{8});
-    const auto transform=flex::make_translation(2,3);
+    const auto transform=flex::make_translation(2,3) *
+        flex::create_transform(0,0,25,1,1) * flex::make_scale(1.2f,.8f) *
+        flex::make_translation(4,5);
     const auto first=renderer->prepare_local_path(data,paint,0,transform,.5f,budget);
     check_true(first.has_value());
     check_equal(budget,std::size_t{5});
@@ -564,7 +571,10 @@ suite("Flex gCanvas renderer") {
     check_equal(budget,std::size_t{2});
     check_equal(canvas.paths,0);
     renderer->begin_frame(96,64,1);
-    renderer->set_transform(transform);
+    renderer->set_transform(flex::make_translation(2,3));
+    renderer->rotate(25);
+    renderer->scale(1.2f,.8f);
+    renderer->translate(4,5);
     renderer->set_global_alpha(.5f);
     first->replay(*renderer);
     second->replay(*renderer);
