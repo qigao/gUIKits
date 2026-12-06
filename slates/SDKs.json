@@ -3,6 +3,60 @@
     "SaltsBase.json"
   ],
   "targets": {
+    "sdk_salts_jinja_cmeta": {
+      "provider": {
+        "root": "$root"
+      },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_UTILS_ROOT}/include/jinja"
+        ],
+        "deps": [
+          "sdk_cmeta"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_UTILS_ROOT}/bin/libjinja_cmeta.dll"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:SALTS_UTILS_ROOT}/lib/libjinja_cmeta.dll.a"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_UTILS_ROOT}/lib/libjinja_cmeta.so"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:SALTS_UTILS_ROOT}/lib/libjinja_cmeta.so"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_UTILS_ROOT}/lib/libjinja_cmeta.dylib"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:SALTS_UTILS_ROOT}/lib/libjinja_cmeta.dylib"
+            ]
+          }
+        }
+      ]
+    },
     "sdk_cmeta": {
       "provider": { "root": "$root" },
       "public": {

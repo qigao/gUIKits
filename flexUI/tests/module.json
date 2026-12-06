@@ -1,5 +1,26 @@
 {
   "targets": {
+    "test_ui_jinja_xml": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI_jinja_xml",
+          "sdk_salts_jinja_cmeta",
+          "sdk_salts_tiny_test"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_ui_jinja_xml.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_ui_jinja_xml",
+        "labels": [
+          "xml-runtime"
+        ]
+      }
+    },
     "flexui_test_plugin_bad_abi": {
       "kind": "shared",
       "private": {
