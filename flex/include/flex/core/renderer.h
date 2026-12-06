@@ -168,7 +168,7 @@ public:
     // Null means this text is not admitted to the local profile.
     virtual std::optional<LocalPaintProof> prepare_local_text(
         const std::string&, float, float, const std::string&, float, bool,
-        const Transform&, const Color&) const {
+        const Transform&, const Color&, float, const Shadow&, const BlurFilter&) const {
         return std::nullopt;
     }
     // Frame-local aggregate preparation budget, separate from GPU layer
@@ -194,7 +194,8 @@ public:
         const Transform&, float, std::size_t&) const { return std::nullopt; }
     virtual std::optional<LocalPaintProof> prepare_local_image(
         const std::string&, float, float, float, float,
-        const std::optional<Color>&, const Transform&, float) const { return std::nullopt; }
+        const std::optional<Color>&, const Transform&, float,
+        const Shadow&, const BlurFilter&) const { return std::nullopt; }
 
     // Explicit optional real-metrics capability. Returning false means this
     // backend does not provide text measurement; out_metrics remains unchanged.

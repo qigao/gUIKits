@@ -103,3 +103,7 @@ Gradient fills and stroke meshes retain their ordinary paint order and share the
 ## Round shapes and capped lines
 
 Round shapes use native analytic coverage or prepared meshes according to the ordinary drawing rules. Capped lines reuse the ordinary round stroke geometry and the shared frame budget.
+
+## Sampled text and image effects
+
+Text and image preflight use the actual native sample kernel and projected quads to bound shadows and blur. The replay proof retains the same effect state, transform, and alpha.
