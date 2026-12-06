@@ -605,6 +605,13 @@ DesktopApplication::scoped_component_ownership() const noexcept {
 
 DesktopScopedComponentTopologySnapshot
 DesktopApplication::inspect_scoped_component_topology(std::string_view scope) const {
+  const Element *scoped_root = nullptr;
+  return inspect_scoped_component_topology(scope, scoped_root);
+}
+
+DesktopScopedComponentTopologySnapshot
+DesktopApplication::inspect_scoped_component_topology(
+    std::string_view scope, const Element *&scoped_root) const {
   const auto refused = [](DesktopApplicationErrorCode code,
                           std::string message) {
     DesktopScopedComponentTopologySnapshot result;
@@ -650,6 +657,11 @@ DesktopApplication::inspect_scoped_component_topology(std::string_view scope) co
   }
 
   try {
+    Box::OwnedNodeMap owned_nodes;
+    if (!live_box.stage_owned_nodes(owned_nodes) || owned_nodes.count(host) == 0) {
+      return refused(DesktopApplicationErrorCode::InvalidState,
+                     "scoped topology host is not owned by the current Box");
+    }
     // Ephemeral local pointers only: NO second runtime ownership registry.
     // Every ID, anonymous Widget and relative child ordinal is checked
     // against the currently mounted Box. Allocation has no live side effects.
@@ -683,9 +695,13 @@ DesktopApplication::inspect_scoped_component_topology(std::string_view scope) co
         return refused(DesktopApplicationErrorCode::InvalidState,
                        "scoped topology compiled child ordinal is no longer live");
       }
-      const auto *element =
-          dynamic_cast<const Element *>(parent->children()[node.child_index]);
-      if (element == nullptr || element->parent_elem() != parent ||
+      const auto owned_child = owned_nodes.find(parent->children()[node.child_index]);
+      if (owned_child == owned_nodes.end()) {
+        return refused(DesktopApplicationErrorCode::InvalidState,
+                       "scoped topology child is not owned by the current Box");
+      }
+      const auto *element = owned_child->second;
+      if (element->parent() != parent ||
           element->is_widget_owned() || element->id() != node.qualified_id ||
           element->tag() != node.tag ||
           (element->widget != nullptr) != node.widget ||
@@ -709,6 +725,7 @@ DesktopApplication::inspect_scoped_component_topology(std::string_view scope) co
       if (node.has_compiled_events) ++snapshot.compiled_event_nodes;
       if (node.has_compiled_bindings) ++snapshot.compiled_binding_nodes;
     }
+    scoped_root = resolved.front();
     return snapshot;
   } catch (const std::exception &) {
     return refused(DesktopApplicationErrorCode::CandidateBuildFailed,
@@ -717,6 +734,24 @@ DesktopApplication::inspect_scoped_component_topology(std::string_view scope) co
     return refused(DesktopApplicationErrorCode::CandidateBuildFailed,
                    "scoped live topology preflight raised an unknown exception");
   }
+}
+
+DesktopScopedComponentBorrowSnapshot
+DesktopApplication::inspect_scoped_component_borrowers(std::string_view scope) const {
+  const Element *scoped_root = nullptr;
+  auto topology = inspect_scoped_component_topology(scope, scoped_root);
+  if (!topology) {
+    return {{}, std::move(topology.error)};
+  }
+
+  DesktopScopedComponentBorrowSnapshot result;
+  result.borrowers = impl_->active->box->inspect_subtree_borrowers(scoped_root);
+  if (!result.borrowers) {
+    result.error = fail(DesktopApplicationErrorCode::InvalidState,
+                        DesktopApplicationStage::CandidateBuild,
+                        "mounted Box could not inspect scoped root borrowers");
+  }
+  return result;
 }
 
 ScriptController *DesktopApplication::controller() noexcept {

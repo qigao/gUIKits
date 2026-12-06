@@ -333,6 +333,7 @@ private:
   friend class UiKeyedRepeater;
   friend class UiDocumentInstantiator;
   friend class BoxPreparedMutation;
+  friend class DesktopApplication;
   friend class Element;
   friend class Widget;
   friend class MarkdownWidget;
@@ -343,6 +344,8 @@ private:
   void validate_utility_token(std::string_view token) const;
   void apply_theme_to_root();
   bool owns_element(const Element *element) const;
+  using OwnedNodeMap = std::unordered_map<const flex::Node *, const Element *>;
+  bool stage_owned_nodes(OwnedNodeMap &nodes) const;
   void deactivate_subtree(Element *root);
   bool retire_structural_subtree_impl(
       const std::string &root_id, bool discard_owned_bindings) noexcept;

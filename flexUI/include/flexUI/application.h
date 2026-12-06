@@ -196,6 +196,15 @@ struct DesktopScopedComponentTopologySnapshot {
   explicit operator bool() const noexcept { return !static_cast<bool>(error); }
 };
 
+/// Borrowers observed in the current application generation's compiled scope.
+struct DesktopScopedComponentBorrowSnapshot {
+  BoxSubtreeBorrowSnapshot borrowers;
+  DesktopApplicationError error;
+  explicit operator bool() const noexcept {
+    return !static_cast<bool>(error) && static_cast<bool>(borrowers);
+  }
+};
+
 struct DesktopApplicationBuildResult {
   std::unique_ptr<DesktopApplication> application;
   DesktopApplicationError error;
@@ -258,6 +267,10 @@ public:
   /// stage of the future unmount preflight, NOT resource release evidence.
   DesktopScopedComponentTopologySnapshot
   inspect_scoped_component_topology(std::string_view scope) const;
+  /// Read-only Box observation for the validated scope. Resource retirement
+  /// and scope removal require separate lifetime checks.
+  DesktopScopedComponentBorrowSnapshot
+  inspect_scoped_component_borrowers(std::string_view scope) const;
   ScriptController *controller() noexcept;
   const ScriptController *controller() const noexcept;
   const DesktopApplicationSources &sources() const noexcept;
@@ -375,6 +388,8 @@ public:
 private:
   struct Impl;
   explicit DesktopApplication(std::unique_ptr<Impl> impl);
+  DesktopScopedComponentTopologySnapshot inspect_scoped_component_topology(
+      std::string_view scope, const Element *&scoped_root) const;
   std::unique_ptr<Impl> impl_;
 
   friend class DesktopApplicationBuilder;

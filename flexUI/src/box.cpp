@@ -1140,6 +1140,16 @@ bool Box::retire_detached_elements(const std::vector<Element*>& candidates) noex
   }
 }
 
+bool Box::stage_owned_nodes(OwnedNodeMap &nodes) const {
+  nodes.reserve(elements_.size());
+  for (const auto &element : elements_) {
+    if (!element || !nodes.emplace(element.get(), element.get()).second) {
+      return false;
+    }
+  }
+  return true;
+}
+
 BoxSubtreeBorrowSnapshot
 Box::inspect_subtree_borrowers(const Element *subtree_root) const noexcept {
   BoxSubtreeBorrowSnapshot result;
@@ -1147,25 +1157,32 @@ Box::inspect_subtree_borrowers(const Element *subtree_root) const noexcept {
     result.error = BoxSubtreeBorrowErrorCode::WrongThread;
     return result;
   }
-  if (!subtree_root || subtree_root == root_ || !owns_element(subtree_root)) {
+  if (!subtree_root || subtree_root == root_) {
     result.error = BoxSubtreeBorrowErrorCode::InvalidRoot;
     return result;
   }
-  // Detached Box-owned staged nodes are not live subtree roots. Validate
-  // the exact ancestor chain without calling a Widget or a native callback.
-  const Element *ancestor = subtree_root;
-  std::size_t hops = 0;
-  while (ancestor != root_) {
-    if (!ancestor || ++hops > elements_.size()) {
+
+  try {
+    OwnedNodeMap owned_nodes;
+    if (!stage_owned_nodes(owned_nodes)) {
+      result.error = BoxSubtreeBorrowErrorCode::InconsistentTree;
+      return result;
+    }
+    // Check borrowed addresses against the Box's current owner store before
+    // reading ancestry. Staged nodes must reach the mounted root.
+    auto ancestor = owned_nodes.find(subtree_root);
+    std::size_t hops = 0;
+    while (ancestor != owned_nodes.end() && ancestor->second != root_ &&
+           hops++ < owned_nodes.size()) {
+      ancestor = owned_nodes.find(ancestor->second->parent());
+    }
+    if (ancestor == owned_nodes.end() || ancestor->second != root_) {
       result.error = BoxSubtreeBorrowErrorCode::InvalidRoot;
       return result;
     }
-    ancestor = ancestor->parent_elem();
-  }
-  result.native_event_dispatching = events_.is_dispatching();
-  result.layout_or_widget_traversal_active = borrowed_tree_depth_ != 0;
+    result.native_event_dispatching = events_.is_dispatching();
+    result.layout_or_widget_traversal_active = borrowed_tree_depth_ != 0;
 
-  try {
     // Bounded temporary set of ACTUALLY live descendants. This includes
     // Widget-owned internal parts as well as Box-owned compiled Elements,
     // so event focus/capture pointing into a Widget part is never missed.
@@ -1203,12 +1220,12 @@ Box::inspect_subtree_borrowers(const Element *subtree_root) const noexcept {
         result.local_interaction_state = true;
 
       for (const auto *child : element->children()) {
-        const auto *owner = dynamic_cast<const Element *>(child);
-        if (!owner || owner->parent_elem() != element) {
+        const auto owner = owned_nodes.find(child);
+        if (owner == owned_nodes.end() || owner->second->parent() != element) {
           result.error = BoxSubtreeBorrowErrorCode::InconsistentTree;
           return result;
         }
-        pending.push_back(owner);
+        pending.push_back(owner->second);
       }
     }
     result.focused_descendant =
