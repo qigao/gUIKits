@@ -1,4 +1,5 @@
 #include <flexUI/render_command.h>
+#include <flex/core/render_value_validation.h>
 #include <flexUI/renderer.h>
 #include <algorithm>
 #include <cmath>
@@ -818,6 +819,27 @@ void RenderCommandList::draw_image_tinted(std::string src, float x, float y,
   add(DrawImageCommand{std::move(src), x, y, width, height, multiplier});
 }
 
+void RenderCommandList::validate_shadow_and_blur(
+    const flex::RendererCapabilities& caps) const {
+  for (const auto& command : commands_) {
+    if (const auto* shadow = std::get_if<SetShadowCommand>(&command)) {
+      if (!flex::render_values::valid_shadow(shadow->shadow)) {
+        throw std::invalid_argument("render shadow values must be finite with non-negative blur");
+      }
+      if (!caps.shadow && !shadow->shadow.is_none() && shadow->shadow.color.a > 0.0f) {
+        throw std::logic_error("shadow is not admitted by the replay renderer");
+      }
+    } else if (const auto* blur = std::get_if<SetBlurCommand>(&command)) {
+      if (!flex::render_values::valid_blur(blur->blur)) {
+        throw std::invalid_argument("render blur radius must be finite and non-negative");
+      }
+      if (!caps.blur && !blur->blur.is_none()) {
+        throw std::logic_error("blur is not admitted by the replay renderer");
+      }
+    }
+  }
+}
+
 void RenderCommandList::validate_image_tints(
     const flex::RendererCapabilities& capabilities) const {
   if (std::none_of(commands_.begin(), commands_.end(), [](const auto& command) {
@@ -883,9 +905,11 @@ void RenderCommandList::draw_svg_data(std::string data, float x, float y,
 }
 
 void RenderCommandList::replay(Renderer& renderer) const {
+  const auto caps = renderer.capabilities();
+  validate_shadow_and_blur(caps);
   const auto plan = prepare_layers(renderer);
   const auto& local_layer = plan.selection;
-  validate_image_tints(renderer.capabilities());
+  validate_image_tints(caps);
   std::size_t prepared_cursor = 0;
   for (std::size_t index=0; index<commands_.size(); ++index) {
     if (prepared_cursor<plan.prepared.size() && plan.prepared[prepared_cursor].first==index) {
@@ -995,6 +1019,7 @@ void RenderCommandList::replay_retained(Renderer& renderer,
     throw std::logic_error("retained replay does not support isolated layers");
   auto caps = renderer.capabilities();
   caps.retained_mode = true;
+  validate_shadow_and_blur(caps);
   validate_image_tints(caps);
   renderer.set_retained_mode(true);
   if (!renderer.supports_retained_mode()) {

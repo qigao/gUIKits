@@ -3651,6 +3651,7 @@ spec("BadgeWidget reuses shared text transform semantics") {
 spec("RenderManager draws CSS text-shadow before plain text") {
   it("runs") {
     RecordingRenderer backend;
+    backend.capabilities_.blur = true;
     backend.begin_frame(800.0f, 600.0f, 1.0f);
     Renderer renderer(&backend);
     RenderManager render_manager(&renderer);
@@ -3716,6 +3717,7 @@ spec("RenderManager draws parsed CSS text-shadow before plain text") {
     box.update();
 
     RecordingRenderer backend;
+    backend.capabilities_.blur = true;
     backend.begin_frame(800.0f, 600.0f, 1.0f);
     Renderer renderer(&backend);
     RenderManager render_manager(&renderer);
@@ -3748,6 +3750,13 @@ spec("RenderManager draws parsed CSS text-shadow before plain text") {
     if (!backend.blur_radii.empty()) {
       check(approx_eq(backend.blur_radii.front(), 4.0f, 0.001f));
     }
+
+    backend.capabilities_.blur = false;
+    backend.texts.clear();
+    backend.blur_radii.clear();
+    render_manager.render_tree(label);
+    check_equal(backend.texts.size(), std::size_t{3});
+    check(backend.blur_radii.empty());
   }
 }
 

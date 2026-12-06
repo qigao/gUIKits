@@ -187,6 +187,22 @@ struct RenderProfile {
 
 thread_local RenderProfile* active_render_profile = nullptr;
 
+class ScopedRenderProfile {
+ public:
+  explicit ScopedRenderProfile(RenderProfile* profile)
+      : previous_(active_render_profile) {
+    active_render_profile = profile;
+  }
+
+  ~ScopedRenderProfile() { active_render_profile = previous_; }
+
+  ScopedRenderProfile(const ScopedRenderProfile&) = delete;
+  ScopedRenderProfile& operator=(const ScopedRenderProfile&) = delete;
+
+ private:
+  RenderProfile* previous_;
+};
+
 bool render_profile_enabled() {
   static const bool enabled = [] {
     const char* value = std::getenv("FLEXUI_RENDER_PROFILE");
@@ -1781,10 +1797,8 @@ void RenderManager::render_frame(const RenderFrame& frame) {
   const bool profile_enabled = render_profile_enabled();
   if (profile_enabled) {
     profile.start = std::chrono::high_resolution_clock::now();
-    active_render_profile = &profile;
-  } else {
-    active_render_profile = nullptr;
   }
+  ScopedRenderProfile profile_scope(profile_enabled ? &profile : nullptr);
 
   const auto caps = renderer_->capabilities();
   RenderCommandList frame_start = make_render_commands(caps);
@@ -1823,6 +1837,7 @@ void RenderManager::render_frame(const RenderFrame& frame) {
   frame_signature.append(frame_start);
   frame_signature.append(frame_commands);
   frame_signature.append(frame_end);
+  frame_signature.validate_shadow_and_blur(caps);
   frame_signature.validate_layers(*renderer_);
   frame_signature.validate_image_tints(caps);
   const bool isolated = frame_signature.has_layers();
@@ -1906,7 +1921,6 @@ void RenderManager::render_frame(const RenderFrame& frame) {
       TLOG_INFOF("[RenderManager]   widget detail | {}", out.str());
     }
   }
-  active_render_profile = nullptr;
 }
 
 void RenderManager::render_tree(Element* root) {

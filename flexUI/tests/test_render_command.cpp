@@ -345,6 +345,8 @@ public:
   flex::RendererCapabilities capabilities() const override {
     flex::RendererCapabilities caps;
     caps.retained_mode = retained_capable;
+    caps.shadow = effects_capable;
+    caps.blur = effects_capable;
     caps.image_tint = tint_capable;
     caps.isolated_layers = layer_capable;
     caps.gaussian_layers = gaussian_capable;
@@ -411,6 +413,7 @@ public:
   }
 
   bool retained_capable = false;
+  bool effects_capable = true;
   bool tint_capable = false;
   bool layer_capable = false;
   bool gaussian_capable = false;
@@ -502,6 +505,92 @@ void require_color(const flex::Color& color, float r, float g, float b,
 } // namespace
 
 spec("RenderCommandList replays backend-neutral commands") {
+  it("rejects invalid or unsupported shadow and blur before replay mutates the backend") {
+    RecordingRenderer backend;
+    Renderer renderer(&backend);
+    RenderCommandCache cache;
+
+    const auto check_rejected = [&](const RenderCommandList& frame, bool invalid) {
+      if (invalid) {
+        check_throws_as(frame.replay(renderer), std::invalid_argument);
+        check_throws_as(frame.replay_retained(renderer, cache), std::invalid_argument);
+      } else {
+        check_throws_as(frame.replay(renderer), std::logic_error);
+        check_throws_as(frame.replay_retained(renderer, cache), std::logic_error);
+      }
+      check_equal(backend.begin_frame_calls, 0);
+      check_equal(backend.clear_calls, 0);
+      check_false(backend.supports_retained_mode());
+      check(cache.empty());
+    };
+
+    RenderCommandList frame(renderer.capabilities());
+    frame.begin_frame({32.0f, 32.0f, 1.0f});
+    frame.clear(flex::Color{0, 0, 0, 1});
+
+    auto invalid_shadow = frame;
+    flex::Shadow shadow = flex::Shadow::drop(1, 2, 3, {0, 0, 0, 1});
+    shadow.spread = std::numeric_limits<float>::infinity();
+    invalid_shadow.set_shadow(shadow);
+    invalid_shadow.end_frame();
+    check_rejected(invalid_shadow, true);
+
+    auto invalid_blur = frame;
+    invalid_blur.set_blur(flex::BlurFilter{-1.0f});
+    invalid_blur.end_frame();
+    check_rejected(invalid_blur, true);
+
+    backend.effects_capable = false;
+    auto unsupported_shadow = frame;
+    unsupported_shadow.set_shadow(flex::Shadow::drop(1, 2, 3, {0, 0, 0, 1}));
+    unsupported_shadow.end_frame();
+    check_rejected(unsupported_shadow, false);
+
+    auto unsupported_blur = frame;
+    unsupported_blur.set_blur(flex::BlurFilter{2.0f});
+    unsupported_blur.end_frame();
+    check_rejected(unsupported_blur, false);
+
+    frame.set_shadow(flex::Shadow::drop(1, 2, 3, {0, 0, 0, 0}));
+    frame.set_blur(flex::BlurFilter{0.0f});
+    frame.end_frame();
+    frame.replay(renderer);
+    check_equal(backend.begin_frame_calls, 1);
+    check_equal(backend.clear_calls, 1);
+  }
+
+  it("rejects a widget effect before clearing a complete frame and can render again") {
+    class EffectWidget final : public flexUI::Widget {
+     public:
+      const char* type_name() const override { return "effect-test"; }
+
+      void emit_render_commands(const Element&, RenderCommandList& commands) override {
+        if (invalid) commands.set_blur(flex::BlurFilter{-1.0f});
+      }
+
+      bool invalid = true;
+    };
+
+    RecordingRenderer backend;
+    Renderer renderer(&backend);
+    RenderManager manager(&renderer);
+    Box box(nullptr);
+    auto* root = box.create_widget<EffectWidget>("div", "effect");
+    box.set_root(root);
+    root->set_layout_bounds(0, 0, 32, 32);
+    const RenderFrame frame{root, {32, 32, 1}, {0, 0, 0, 1}};
+
+    check_throws_as(manager.render_frame(frame), std::invalid_argument);
+    check_equal(backend.begin_frame_calls, 0);
+    check_equal(backend.clear_calls, 0);
+
+    static_cast<EffectWidget*>(root->widget)->invalid = false;
+    manager.render_tree(root);
+    manager.render_frame(frame);
+    check_equal(backend.begin_frame_calls, 1);
+    check_equal(backend.clear_calls, 1);
+  }
+
   it("preflights isolated layers and preserves explicit nested command order") {
     RecordingRenderer backend;
     backend.layer_capable = true;

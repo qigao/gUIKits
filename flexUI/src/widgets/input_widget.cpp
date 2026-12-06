@@ -365,7 +365,7 @@ float draw_input_segmented_with_shadows(
       if (shadow.color.a <= 0.0f) {
         continue;
       }
-      const bool use_blur = shadow.blur_radius > 0.0f;
+      const bool use_blur = commands.capabilities().blur && shadow.blur_radius > 0.0f;
       if (use_blur) {
         commands.save();
         commands.set_blur(flex::BlurFilter(shadow.blur_radius));
