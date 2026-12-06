@@ -28,6 +28,14 @@ WINDOW_ORIGIN = (127, 83)
 # runtime assets under test; a broken asset must not redefine correctness.
 EXPECTED_SAVE_BOX = (720, 24, 856, 60)
 SAVE_LAYOUT_TOLERANCE = 4
+# Independent native-preview contract: the first 96x36 image in the 24px
+# padded toolbar. Stay well inside its edges, not on caption/control pixels.
+PREVIEW_ROI = (40, 32, 104, 52)
+PREVIEW_CENTER = (72, 42)
+PREVIEW_AWAY = (420, 72)
+PREVIEW_WHITE = (255, 255, 255)
+PREVIEW_GREEN = (0, 255, 0)
+PREVIEW_RED = (255, 0, 0)
 
 
 class VisualFailure(RuntimeError):
@@ -330,6 +338,123 @@ def button_ocr(frame, box, path, expected):
     return local_ocr(path, expected)
 
 
+def preview_rgb(frame):
+    """Measure the whole interior swatch; a single lucky pixel is insufficient."""
+    x1, y1, x2, y2 = PREVIEW_ROI
+    if not (x2 <= frame.width and y2 <= frame.height):
+        raise VisualFailure("native preview ROI outside real frame")
+    pixels = frame.load()
+    values = [pixels[x, y][:3] for y in range(y1, y2) for x in range(x1, x2)]
+    rgb = tuple(round(sum(pixel[c] for pixel in values) / len(values)) for c in range(3))
+    if any(max(abs(pixel[c] - rgb[c]) for c in range(3)) > 4 for pixel in values):
+        raise VisualFailure("native preview swatch is not spatially uniform",
+                            code="native_paint_pixels")
+    return rgb
+
+
+def preview_matches(rgb, expected, tolerance=4):
+    return all(abs(a - b) <= tolerance for a, b in zip(rgb, expected))
+
+
+def preview_fraction(rgb, start, end):
+    """Require a genuine interior sample of the specified RGB interpolation."""
+    axis = max(range(3), key=lambda c: abs(end[c] - start[c]))
+    span = end[axis] - start[axis]
+    if span == 0:
+        return None
+    fraction = (rgb[axis] - start[axis]) / span
+    if not 0.12 <= fraction <= 0.88:
+        return None
+    expected = tuple(start[c] + (end[c] - start[c]) * fraction for c in range(3))
+    return fraction if preview_matches(rgb, expected, 7) else None
+
+
+def qualify_native_preview(disp, target, process, expected_rect, deadline, out, report):
+    """Visible XML hover and real Toad click through the actual editor host."""
+    from PIL import Image
+    report.update(roi=list(PREVIEW_ROI), samples=[], mouse_events=[])
+    latest_desktop = out / "desktop_preview_latest.png"
+
+    def retain(frame, name, rgb, elapsed, fraction=None):
+        client_path = out / f"{name}.png"
+        desktop_path = out / f"desktop_{name}.png"
+        frame.save(client_path)
+        latest_desktop.replace(desktop_path)
+        x, y, w, h = expected_rect
+        with Image.open(client_path) as client, Image.open(desktop_path) as desktop:
+            if (client.mode != "RGB" or desktop.mode != "RGB" or
+                    desktop.crop((x, y, x + w, y + h)).tobytes() != client.tobytes() or
+                    preview_rgb(client) != rgb):
+                raise VisualFailure("retained preview client pixels differ from root capture")
+        sample = dict(frame=name, rgb=list(rgb), elapsed_seconds=round(elapsed, 4),
+                      client=client_path.name, desktop=desktop_path.name)
+        if fraction is not None:
+            sample["fraction"] = round(fraction, 5)
+        report["samples"].append(sample)
+
+    def point(where, click=False):
+        report["mouse_events"].append(mouse(
+            disp, target, *where, click=click, expected_rect=expected_rect))
+
+    def phase(name, endpoint, start=None, hold=.12):
+        began = time.monotonic()
+        phase_deadline = min(deadline, began + 3.5)
+        last_fraction, intermediate_count = None, 0
+        stable_since = None
+        last_rgb = None
+        while time.monotonic() < phase_deadline:
+            if process.poll() is not None:
+                raise VisualFailure(f"editor exited during native preview: {process.returncode}")
+            frame = capture(disp, target, expected_rect=expected_rect,
+                            desktop_path=latest_desktop)
+            now = time.monotonic()
+            rgb = preview_rgb(frame)
+            last_rgb = rgb
+            if start is not None:
+                fraction = preview_fraction(rgb, start, endpoint)
+                if fraction is not None and (last_fraction is None or
+                                             fraction >= last_fraction + .10):
+                    intermediate_count += 1
+                    last_fraction = fraction
+                    retain(frame, f"preview_{name}_{intermediate_count}",
+                           rgb, now - began, fraction)
+                    # The retained root capture is consumed; the next
+                    # iteration captures fresh pixels before another record.
+                    time.sleep(.025)
+                    continue
+            if preview_matches(rgb, endpoint):
+                if stable_since is None:
+                    stable_since = now
+                elif now - stable_since >= hold:
+                    if start is not None and intermediate_count < 2:
+                        raise VisualFailure(
+                            f"{name}: reached endpoint without two distinct intermediate frames",
+                            code="native_paint_animation")
+                    retain(frame, f"preview_{name}_final", rgb, now - began)
+                    return
+            else:
+                stable_since = None
+            time.sleep(.025)
+        raise VisualFailure(f"{name}: expected {endpoint}, last RGB {last_rgb}",
+                            code="native_paint_pixels")
+
+    point(PREVIEW_AWAY)
+    phase("initial", PREVIEW_WHITE)
+    point(PREVIEW_CENTER)
+    phase("hover_enter", PREVIEW_GREEN, PREVIEW_WHITE)
+    point(PREVIEW_AWAY)
+    phase("hover_exit", PREVIEW_WHITE, PREVIEW_GREEN)
+    point(PREVIEW_CENTER)
+    phase("hover_again", PREVIEW_GREEN, PREVIEW_WHITE)
+    point(PREVIEW_CENTER, click=True)
+    phase("toad_click", PREVIEW_RED, PREVIEW_GREEN)
+    point(PREVIEW_AWAY)
+    # A Toad override must survive removal of hover, beyond the 800ms
+    # transition interval. No fake repaint, in-process event or --smoke.
+    phase("toad_persist", PREVIEW_RED, hold=.95)
+    report["result"] = "PASS"
+
+
 def run(args):
     out = Path(args.out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -358,13 +483,22 @@ def run(args):
         if not exe.is_file() or not os.access(exe, os.X_OK):
             raise VisualFailure("native GUI executable missing or not executable")
         metadata["binary_sha256"] = sha256_file(exe)
+        native_paint = getattr(args, "native_paint", False)
+        command = [str(exe)]
+        if native_paint:
+            command.append("--native-paint")
+            names = ("editor_native_paint.xml", "editor.css", "editor.toad", "preview.ppm")
+            assets = exe.parent / "desktop_editor_assets"
+            metadata["native_paint_assets_sha256"] = {
+                name: sha256_file(assets / name) for name in names
+            }
         disp = display.Display()
         prior = [w.id for w in find_titled_windows(disp, TITLE)]
         if prior:
             raise VisualFailure("existing same-title GUI makes window ownership ambiguous")
         with open(out / "application.log", "wb") as log:
             process = subprocess.Popen(
-                [str(exe)], cwd=str(exe.parent), stdout=log,
+                command, cwd=str(exe.parent), stdout=log,
                 stderr=subprocess.STDOUT, start_new_session=True)
             metadata["pid"] = process.pid
             deadline = time.monotonic() + args.timeout
@@ -452,6 +586,12 @@ def run(args):
                 raise VisualFailure(
                     "initial GUI state not reached: " + last_initial_error,
                     code=last_initial_code)
+            if native_paint:
+                metadata["native_paint"] = {"result": "FAIL"}
+                qualify_native_preview(disp, target, process, expected_rect,
+                                       deadline, out, metadata["native_paint"])
+                print("NATIVE_PAINT PASS", args.source_sha,
+                      "real hover, interpolation, Toad click and persistence")
             center = ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2)
             metadata["hover_mouse"] = mouse(
                 disp, target, *center, expected_rect=expected_rect)
@@ -581,6 +721,8 @@ def main(argv=None):
     parser.add_argument("--minimum-changed", type=int, default=38)
     parser.add_argument("--ocr-initial", default="")
     parser.add_argument("--ocr-after", default="")
+    parser.add_argument("--native-paint", action="store_true",
+                        help="qualify the visible editor's native image preview")
     args = parser.parse_args(argv)
     try:
         run(args)

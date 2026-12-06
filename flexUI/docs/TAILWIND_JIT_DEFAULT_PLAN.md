@@ -19,7 +19,7 @@
   的确定性离屏 command snapshot。
 - `utility_jit_benchmark` 已记录 501/5001 Element 基线，并据此修复重复 token 在大树上
   错误触发 `max_tokens_per_update` 的问题。
-- `FlexPlayer`/FFmpeg 按用户要求明确排除，不修改依赖或部署配置。
+- FFmpeg 按用户要求明确排除，不修改依赖或部署配置。
 
 ## 使用规则
 

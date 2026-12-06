@@ -4,6 +4,9 @@
 
 #include <flexUI/widgets/image_widget.h>
 #include <flexUI/computed_style.h>
+#include <flexUI/box.h>
+#include <flexUI/detail/image_tint.h>
+#include <stdexcept>
 #include <flexUI/element.h>
 #include <flexUI/event.h>
 #include <flexUI/render_command.h>
@@ -18,7 +21,7 @@ namespace flexUI {
 
 namespace {
 
-bool is_svg_source(const std::string& src) {
+bool is_svg_source(const std::string& src) noexcept {
   if (src.size() < 4) return false;
   const size_t suffix_pos = src.size() - 4;
   const char c0 = static_cast<char>(std::tolower(static_cast<unsigned char>(src[suffix_pos + 0])));
@@ -256,6 +259,10 @@ ImageWidget::ImageWidget(const std::string& src) : src_(src) {
   }
 }
 
+bool ImageWidget::has_raster_source() const noexcept {
+  return !src_.empty() && !is_svg_source(src_);
+}
+
 void ImageWidget::set_src(const std::string& src) {
   if (src_ != src) {
     src_ = src;
@@ -268,12 +275,34 @@ void ImageWidget::set_src(const std::string& src) {
 }
 
 void ImageWidget::emit_render_commands(const Element& elem, RenderCommandList& commands) {
+  const auto& caps = commands.capabilities();
+  if (elem.native_paint_program() &&
+      (!has_raster_source() || !caps.raster_images ||
+       !caps.image_tint || caps.retained_mode)) {
+    throw std::logic_error("admitted native-paint target/source changed: " + elem.id());
+  }
   if (src_.empty()) return;
 
   auto* style = elem.computed_style;
-  const auto& caps = commands.capabilities();
 
   const bool svg_source = is_svg_source(src_);
+  Color multiplier{1.0f, 1.0f, 1.0f, 1.0f};
+  if (style) {
+    auto* box = elem.owner_box_;
+    if (!detail::resolve_image_tint(*style,
+          box ? &box->transitions() : nullptr,
+          box ? &box->animations() : nullptr,
+          reinterpret_cast<std::uintptr_t>(&elem), box ? box->time() : 0.0f,
+          multiplier)) {
+      throw std::invalid_argument("invalid ImageWidget tint parameter: " + elem.id());
+    }
+  }
+  const bool tinted = multiplier.r != 1.0f || multiplier.g != 1.0f ||
+                      multiplier.b != 1.0f || multiplier.a != 1.0f;
+  if (tinted && (svg_source || !caps.raster_images ||
+                 !caps.image_tint || caps.retained_mode)) {
+    throw std::logic_error("ImageWidget tint is not supported for this source/backend: " + elem.id());
+  }
   if (svg_source) {
     if (caps.svg_images) {
       commands.draw_svg(src_, 0.0f, 0.0f, elem.width(), elem.height());
@@ -346,7 +375,11 @@ void ImageWidget::emit_render_commands(const Element& elem, RenderCommandList& c
       draw_h = elem_h;
     }
 
-    commands.draw_image(src_, draw_x, draw_y, draw_w, draw_h);
+    if (tinted) {
+      commands.draw_image_tinted(src_, draw_x, draw_y, draw_w, draw_h, multiplier);
+    } else {
+      commands.draw_image(src_, draw_x, draw_y, draw_w, draw_h);
+    }
   }
 
 }

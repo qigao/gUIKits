@@ -1,0 +1,258 @@
+{
+  "targets": {
+    "native_threads": {
+      "kind": "header_only",
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "public": {
+            "libs": [
+              "pthread"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "public": {
+            "libs": [
+              "pthread"
+            ]
+          }
+        }
+      ]
+    },
+    "sdk_salts_core": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        },
+        "deps": [
+          "native_threads"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_BASE_ROOT}/bin/libsalts.dll"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"
+          ],
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"
+            ]
+          }
+        }
+      ]
+    },
+    "sdk_salts_json_parser": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "deps": [
+          "sdk_salts_core",
+          "sdk_salts_query_vm"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libjson_parser.a"
+        ]
+      }
+    },
+    "sdk_salts_markdown_html": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "deps": [
+          "sdk_salts_markdown_parser"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libmarkdown_html.a"
+        ]
+      }
+    },
+    "sdk_salts_markdown_parser": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "deps": [
+          "sdk_salts_unicode"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libmarkdown_parser.a"
+        ]
+      }
+    },
+    "sdk_salts_query_vm": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libquery_vm.a"
+        ]
+      }
+    },
+    "sdk_salts_simd": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libsimd.a"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "libs": [
+              "m"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "libs": [
+              "m"
+            ]
+          }
+        }
+      ]
+    },
+    "sdk_salts_tiny_test": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_tinytest.a"
+        ]
+      }
+    },
+    "sdk_salts_toml_parser": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libtoml_parser.a"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_core"
+        ]
+      }
+    },
+    "sdk_salts_unicode": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "deps": [
+          "sdk_salts_core"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_unicode.a"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_simd"
+        ]
+      }
+    },
+    "sdk_salts_xml_parser": {
+      "provider": { "root": "$root" },
+      "public": {
+        "requiredIncludeDirs": [
+          "${envPath:SALTS_BASE_ROOT}/include"
+        ],
+        "deps": [
+          "sdk_salts_query_vm"
+        ],
+        "libs": [
+          "${envPath:SALTS_BASE_ROOT}/lib/libxml_parser.a"
+        ]
+      },
+      "private": {
+        "deps": [
+          "sdk_salts_core"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "libs": [
+              "m"
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "libs": [
+              "m"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

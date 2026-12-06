@@ -3,7 +3,7 @@
  */
 
 #include "tui_terminal_internal.h"
-#include <salts_unicode.h>
+#include <unicode.h>
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -430,9 +430,9 @@ static tui_input_result_t decode_paste(tui_terminal_t *term,
     const size_t max = term->input_len < 4u ? term->input_len : 4u;
     for (size_t size = 1u; size <= max; ++size) {
         const vstr input = vstr_from_buf((const char *)bytes, size);
-        salts_unicode_scalar scalar;
+        unicode_scalar scalar;
         size_t cursor = 0u;
-        if (salts_unicode_utf8_next(input, &cursor, &scalar) ==
+        if (unicode_utf8_next(input, &cursor, &scalar) ==
                 SALTS_UNICODE_OK && cursor == size) {
             input_consume(term, size);
             if (!paste_accept(term, size) ||
@@ -466,10 +466,10 @@ static tui_input_result_t decode_one(tui_terminal_t *term,
         const size_t max = term->input_len < 4u ? term->input_len : 4u;
         for (size_t size = 1u; size <= max; ++size) {
             const vstr input = vstr_from_buf((const char *)bytes, size);
-            salts_unicode_scalar scalar;
+            unicode_scalar scalar;
             size_t cursor = 0u;
-            const salts_unicode_status status =
-                salts_unicode_utf8_next(input, &cursor, &scalar);
+            const unicode_status status =
+                unicode_utf8_next(input, &cursor, &scalar);
             if (status == SALTS_UNICODE_OK && cursor == size) {
                 event->type = TUI_EVENT_KEY;
                 event->ch = scalar.value;

@@ -1,4 +1,5 @@
-#include "tinytest.h"
+#include "tinytest.hpp"
+#include <cmath>
 #include <string>
 #include "chart_component_internal.h"
 #include "flexchart/mark_renderer_registry.h"
@@ -40,8 +41,8 @@ spec("flexchart_image") {
             auto image = dynamic_cast<flex::Image*>(overlay->child_at(0));
             check(image != nullptr);
             check(std::string(image->src()) == std::string("icon.png"));
-            check_float_eq(image->width(), 48.0f, 0.001f);
-            check_float_eq(image->height(), 24.0f, 0.001f);
+            check(std::abs(image->width() - 48.0f) <= 0.001f);
+            check(std::abs(image->height() - 24.0f) <= 0.001f);
         }
     }
 }

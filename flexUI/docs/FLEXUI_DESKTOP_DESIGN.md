@@ -1,19 +1,19 @@
 # FlexUI Desktop 应用运行时设计
 
-- 状态：分阶段实施中（XML/CSS/TurboScript/DLL/gCanvas editor 闭环已落地；dirty binding、
+- 状态：分阶段实施中（XML/CSS/Toad/DLL/gCanvas editor 闭环已落地；dirty binding、
   错误 UI 与完整 package discovery 尚未完成）
 - 日期：2026-09-01
 - 首要平台：Windows 桌面，OpenGL 为默认渲染后端
-- 控制器语言：TurboScript
+- 控制器语言：Toad
 - 扩展方式：版本化纯 C ABI DLL 应用服务插件
 - 实施清单：[FLEXUI_DESKTOP_PLAN.md](FLEXUI_DESKTOP_PLAN.md)
 - 关联设计：[FLEX_UI_DOCUMENT_DESIGN.md](FLEX_UI_DOCUMENT_DESIGN.md)、
-  [TURBOSCRIPT_CONTROLLER_DESIGN.md](TURBOSCRIPT_CONTROLLER_DESIGN.md)、
+  [TOAD_CONTROLLER_DESIGN.md](TOAD_CONTROLLER_DESIGN.md)、
   [ARCHITECTURE.md](ARCHITECTURE.md)
 
 > **2026-08-31 决策更新：** 本文关于“`.flex` 是核心 UI 文档、XML 仅为可选 adapter”的结论已由
-> [XML_CSS_TBS_ARCHITECTURE.md](XML_CSS_TBS_ARCHITECTURE.md) 取代。当前目标是 XML 负责结构、
-> CSS/Tailwind-like 负责样式与声明式动画、TurboScript 负责交互；原生 Timeline/Physics/MIR
+> [XML_CSS_TOAD_ARCHITECTURE.md](XML_CSS_TOAD_ARCHITECTURE.md) 取代。当前目标是 XML 负责结构、
+> CSS/Tailwind-like 负责样式与声明式动画、Toad 负责交互；原生 Timeline/Physics/MIR
 > runtime 保留。本文的 controller ABI、状态所有权、事务和线程模型章节仍然有效。
 
 ## 1. 决策摘要
@@ -21,7 +21,7 @@
 FlexUI Desktop 采用类似 Qt Designer `.ui` + QtScript 的开发模型，但不复制 QObject 或浏览器 DOM：
 
 ```text
-XML UI Document + CSS/Tailwind Utility + TurboScript Controller
+XML UI Document + CSS/Tailwind Utility + Toad Controller
                               │
                               ▼
                    native FlexUI runtime
@@ -36,10 +36,10 @@ XML UI Document + CSS/Tailwind Utility + TurboScript Controller
    `UiDocumentDefinition`，消费者迁移和等价测试完成后删除旧 DSL。
 2. 新增编译后的 `CompiledUiProgram`，集中保存 UI definition、事件绑定、MIR binding、
    source map 和资源引用；不把脚本值或运行时指针放进 definition。
-3. TurboScript 是首选且可修改的控制器运行时，不再同时设计 QuickJS/JavaScript 路径。
+3. Toad 是首选且可修改的控制器运行时，不再同时设计 QuickJS/JavaScript 路径。
 4. 每个 `Box` 至多一个窗口级 controller；脚本通过事件快照读取输入，通过有界命令批次
    请求修改 UI，不持有 `Element*`。
-5. DLL 用于扩展应用服务与 TurboScript host module；插件通过版本化纯 C ABI 和 opaque
+5. DLL 用于扩展应用服务与 Toad host module；插件通过版本化纯 C ABI 和 opaque
    handle 接入，不直接操作 Box、Element、Renderer 或 gCanvas Context。
 6. `DesktopApplication` 是装载和运行 Facade；桌面窗口系统与 gCanvas backend 通过 Bridge
    隔离，初始实现可以包装 `gCanvas::Window`，但 FlexUI Core 不依赖 GLFW。
@@ -69,10 +69,10 @@ XML UI Document + CSS/Tailwind Utility + TurboScript Controller
 - gCanvas 已把核心 renderer 与可选 GLFW window helper 分离；OpenGL/Vulkan Context 支持
   host-managed native window，Context 与 GPU 资源限定在创建线程。证据：
   `shared/gcanvas/CMakeLists.txt`、`shared/gcanvas/docs/host-and-resource-protocol.md`。
-- TurboScript public host ABI 已能编译模块、按名称解析 export、重复调用并返回结构化错误；
-  FlexUI 通过可选 `FlexUI::ControllerTurboScript` adapter 使用它，feature 关闭时不查找该依赖。
-  证据：`flexUI/include/flexUI/controller_turboscript.h`、
-  `flexUI/modules/controller/controller_turboscript.cpp`。
+- Toad public host ABI 已能编译模块、按名称解析 export、重复调用并返回结构化错误；
+  FlexUI 通过可选 `FlexUI::ControllerToad` adapter 使用它，feature 关闭时不查找该依赖。
+  证据：`flexUI/include/flexUI/controller_toad.h`、
+  `flexUI/modules/controller/controller_toad.cpp`。
 
 ### 2.2 推论
 
@@ -80,7 +80,7 @@ XML UI Document + CSS/Tailwind Utility + TurboScript Controller
   并不依赖 XML 本身。
 - XML 与 `.flex` 若拥有各自 runtime 会复制语义验证、source map、热重载和测试矩阵；当前实现
   因此只保留双 frontend，并统一输出 `CompiledUiProgram`，XML 是默认入口。
-- TurboScript 与 DLL 都必须经过窄宿主边界；把 native pointer 暴露给脚本或 DLL 会破坏
+- Toad 与 DLL 都必须经过窄宿主边界；把 native pointer 暴露给脚本或 DLL 会破坏
   Box ownership、线程约束和后续 backend 替换能力。
 
 ## 3. 目标与非目标
@@ -88,12 +88,12 @@ XML UI Document + CSS/Tailwind Utility + TurboScript Controller
 ### 3.1 目标
 
 - 首先交付可制作复杂桌面 GUI 的 Windows application runtime。
-- 使用 XML 声明 UI、CSS/Tailwind 描述视觉、MIR binding 投影状态、TurboScript 编排行为。
-- 支持 C/C++ DLL 注册类型化业务服务，并由 TurboScript 通过 capability namespace 调用。
+- 使用 XML 声明 UI、CSS/Tailwind 描述视觉、MIR binding 投影状态、Toad 编排行为。
+- 支持 C/C++ DLL 注册类型化业务服务，并由 Toad 通过 capability namespace 调用。
 - 保持 Element、binding input、controller、plugin private state 和 GPU resource 各有唯一 owner。
 - 无脚本页面不进入脚本 callback；无动画窗口按需重绘。
 - 所有加载、callback、mutation 和 plugin 错误都结构化、可定位、fail fast。
-- 保持现有手写 Box、现有 `.flex ui` 文档和无 TurboScript build 的行为稳定。
+- 保持现有手写 Box、现有 `.flex ui` 文档和无 Toad build 的行为稳定。
 
 ### 3.2 非目标
 
@@ -102,15 +102,15 @@ XML UI Document + CSS/Tailwind Utility + TurboScript Controller
 - 不允许 DLL 插件直接调用另一个插件或获得内部 C++ 对象地址。
 - 首版不承诺 DLL 热重载、崩溃隔离或运行不可信第三方插件。
 - 首版不以移动端、WebAssembly、嵌入式或低于当前 gCanvas backend 要求的 GPU 为目标。
-- 不用 TurboScript 替代 CSS cascade、layout、Timeline、easing 或 MIR binding。
+- 不用 Toad 替代 CSS cascade、layout、Timeline、easing 或 MIR binding。
 
 ## 4. 候选方案
 
 | 方案 | 优点 | 代价与风险 | 结论 |
 |---|---|---|---|
 | XML + JavaScript runtime | 接近传统 Qt `.ui`，外部工具容易生成 XML | JS runtime、GC 和 Web 预期扩大范围 | 不采用 JavaScript |
-| XML + TurboScript + native runtime | 结构可由工具生成；复用现有 IR、MIR、Box 和事件系统 | 需要 XML schema、typed widget factory 和迁移旧消费者 | 采用 |
-| `.flex` + TurboScript + native runtime | 复用现有 parser | UI、动画、状态机和表达式职责重叠 | 仅作迁移兼容 |
+| XML + Toad + native runtime | 结构可由工具生成；复用现有 IR、MIR、Box 和事件系统 | 需要 XML schema、typed widget factory 和迁移旧消费者 | 采用 |
+| `.flex` + Toad + native runtime | 复用现有 parser | UI、动画、状态机和表达式职责重叠 | 仅作迁移兼容 |
 | 纯 C++ UI + callback | 最小运行时、静态类型强 | 声明式生产力和快速迭代不足，无法满足 QtScript 类需求 | 保留兼容，不作为主路径 |
 | 脚本直接操作 Element/DOM | API 表面灵活 | 生命周期、线程、性能和状态一致性不可控 | 禁止 |
 
@@ -122,7 +122,7 @@ flowchart TB
         Manifest[app.toml]
         Document[MainWindow.xml]
         Styles[app.css]
-        Script[MainWindow.tbs]
+        Script[MainWindow.toad]
         Plugins[service DLLs]
         Assets[fonts / images / icons]
     end
@@ -131,7 +131,7 @@ flowchart TB
         DocCompiler[UiDocumentCompiler]
         StyleCompiler[TailwindCSS / StyleEngine]
         BindingCompiler[MIR BindingCompiler]
-        ScriptCompiler[TurboScript module compiler]
+        ScriptCompiler[Toad module compiler]
         PluginLoader[PluginManager]
     end
 
@@ -194,19 +194,19 @@ flowchart LR
 
     Controller --> Core
     Controller --> Services[FlexUI::Services]
-    TurboAdapter[FlexUI::ControllerTurboScript] --> Controller
-    TurboAdapter --> TurboScript[TurboScript package]
+    TurboAdapter[FlexUI::ControllerToad] --> Controller
+    TurboAdapter --> Toad[Toad package]
     PluginHost --> SaltsCore["Salts::Core"]
     PluginHost --> SaltsToml["Salts::TomlParser TOML facade"]
 
     classDef optional stroke-dasharray: 5 5;
-    class TurboAdapter,TurboScript,PluginHost,GPluginHost optional;
+    class TurboAdapter,Toad,PluginHost,GPluginHost optional;
 ```
 
 依赖必须单向。`ApplicationServiceDispatcher` 位于 `FlexUI::Controller`，只依赖 application facade 与
 `FlexUI::Services`；它不依赖 PluginHost、动态库 loader 或平台窗口。PluginHost 只是可选的 registry
 生产者。`FlexUI::GCanvasPluginWindowHost` 只在 PluginHost 和 gCanvas window target 同时存在时生成，
-负责组合两者的所有权；独立的 `FlexUI::GCanvasWindowHost` 仍不依赖 PluginHost。TurboScript、DLL
+负责组合两者的所有权；独立的 `FlexUI::GCanvasWindowHost` 仍不依赖 PluginHost。Toad、DLL
 loader、GLFW 和平台头不能出现在 `FlexUI::Core` 公共头中。
 
 ### 5.2 设计模式边界
@@ -214,7 +214,7 @@ loader、GLFW 和平台头不能出现在 `FlexUI::Core` 公共头中。
 - `DesktopApplication`：Facade，封装插件、文档、样式、脚本、窗口和 GPU 的构建顺序。
 - `DesktopApplicationBuilder`：Builder，承载多项可选配置和严格 build validation。
 - `IDesktopHost` / `GCanvasWindowHost`：Bridge + Adapter，隔离平台窗口与 gCanvas helper。
-- `IScriptModule` / `TurboScriptModule`：Strategy + Adapter，隔离 controller 与脚本 ABI。
+- `IScriptModule` / `ToadModule`：Strategy + Adapter，隔离 controller 与脚本 ABI。
 - `ApplicationServiceDispatcher`：有界 owner-thread Mediator，隔离 application request 与具体 endpoint。
 - `UiMutation`：`std::variant` Command，已知有限操作集合，不建立深继承树。
 - `PluginManager`：生命周期 Facade；插件间只经过 service registry 或 event queue。
@@ -229,7 +229,7 @@ my_app/
 ├── app.toml
 ├── ui/MainWindow.xml
 ├── styles/app.css
-├── controllers/MainWindow.tbs
+├── controllers/MainWindow.toad
 ├── plugins/document_service/plugin.toml
 ├── plugins/document_service/document_service.dll
 └── assets/
@@ -241,7 +241,7 @@ my_app/
 [application]
 id = "com.example.editor"
 entry_document = "ui/MainWindow.xml"
-entry_controller = "controllers/MainWindow.tbs"
+entry_controller = "controllers/MainWindow.toad"
 stylesheets = ["styles/app.css"]
 
 [window]
@@ -364,19 +364,19 @@ compiled program，Box 和 Element 不维护第二份 handler 状态。
 - binding 表达式只编译一次；运行时沿用输入 version 判定。
 - 不提供通用脚本 `querySelectorAll` 热路径；确需查询时由宿主返回有容量上限的 handle snapshot。
 
-## 8. TurboScript Controller
+## 8. Toad Controller
 
 ### 8.1 决策
 
-TurboScript 是确定的 controller runtime。FlexUI 仍保留内部 `IScriptModule`，目的不是同时支持
+Toad 是确定的 controller runtime。FlexUI 仍保留内部 `IScriptModule`，目的不是同时支持
 多种脚本语言，而是：
 
-- 隔离 TurboScript C ABI 和生命周期。
+- 隔离 Toad C ABI 和生命周期。
 - 允许 fake module 做确定性单元测试。
 - 防止 exprtk/MIR 内部类型泄漏到 FlexUI 公共 API。
-- 让 TurboScript 自身可以独立演进和发布 DLL/static package。
+- 让 Toad 自身可以独立演进和发布 DLL/static package。
 
-### 8.2 TurboScript 必须补齐的能力
+### 8.2 Toad 必须补齐的能力
 
 - compiled/module handle 真正持有已解析和 lower 的产物，重复调用不重新解析源码。
 - 查询 named export、按名称调用 export，并缓存已解析的 export handle。
@@ -384,9 +384,9 @@ TurboScript 是确定的 controller runtime。FlexUI 仍保留内部 `IScriptMod
 - 返回 status + structured error，不用 stdout 作为错误通道。
 - 支持 recursion、step、stack、memory、wall-clock/interrupt 预算。
 - 规定 context 单线程约束、字符串生命周期和 interrupt 后的销毁/reload 语义。
-- 导出可安装的 `TurboScriptConfig.cmake` target，避免把两个仓库源码 target graph 合并。
+- 导出可安装的 `ToadConfig.cmake` target，避免把两个仓库源码 target graph 合并。
 
-这些修改在 TurboScript 仓库实施；FlexUI 仅依赖其稳定 public package。
+这些修改在 Toad 仓库实施；FlexUI 仅依赖其稳定 public package。
 
 ### 8.3 生命周期
 
@@ -446,12 +446,12 @@ UI 线程访问。`on_frame` 只有模块显式导出且宿主启用时才进入
 ### 9.1 定位
 
 DLL 插件用于扩展业务能力，例如文档读写、数据库、设备、系统集成或专用算法。它不是另一套
-UI component tree，也不是 renderer backend。插件向 host 注册版本化服务；TurboScript 通过
+UI component tree，也不是 renderer backend。插件向 host 注册版本化服务；Toad 通过
 `service.call("document.storage/1", "save", args)` 之类的受限 bridge 调用。
 
 ```mermaid
 flowchart LR
-    Script[TurboScript Controller] --> Bridge[UiScriptBridge]
+    Script[Toad Controller] --> Bridge[UiScriptBridge]
     Bridge --> Registry[Host ServiceRegistry]
     Registry --> Endpoint[Authorized C++ endpoint]
     Endpoint --> Builtin[Built-in services]
@@ -557,7 +557,7 @@ optional = false
 
 ### 9.5 当前 C++ ServiceRegistry 与 PluginHost 边界
 
-`FlexUI::Services` 已提供独立于 Controller、窗口、TurboScript 和动态库加载器的 C++ registry：
+`FlexUI::Services` 已提供独立于 Controller、窗口、Toad 和动态库加载器的 C++ registry：
 
 - `ApplicationServiceRegistryBuilder` 只允许创建它的 owner thread 注册，并在 `build()` 时生成不可变
   `shared_ptr` snapshot；snapshot 可由 request queue 和 host 安全共享。
@@ -618,15 +618,16 @@ rollback 归 Component，generation/scope 归 ComponentPlugin，DSO lease/unload
 |---|---|---|
 | `PluginSDK` | `FlexUI::PluginSDK` | 始终存在；纯 C ABI header，不引入 loader 或 parser |
 | `Services` | `FlexUI::Services` | 独立 C++ registry、descriptor、request/completion contract，不查找 Salts |
-| `PluginHost` | `FlexUI::PluginHost` | 仅 `FLEXUI_ENABLE_PLUGINS=ON`；依赖前两者及 Salts/SaltsUtils |
+| `PluginHost` | `FlexUI::PluginHost` | 仅 `FLEXUI_ENABLE_PLUGINS=ON`；依赖前两者及 SaltsBase 的 Core/TomlParser |
 
 三者分别使用独立 export 文件，安装命令仍以 `--component FlexUIPlugin` 部署同一个组件集合。
 外部工程通过 `find_package(FlexUI 1.0 CONFIG REQUIRED COMPONENTS PluginSDK PluginHost)`
-检查能力；仅请求 `PluginSDK` 或 `Services` 时不加载 PluginHost，也不查找 Salts/SaltsUtils。
+检查能力；仅请求 `PluginSDK` 或 `Services` 时不加载 PluginHost，也不查找 SaltsBase。
 请求 PluginHost 时先加载 SDK、Services 和真实依赖包；不指定 component 时加载构建中启用的全部组件。
 未知的 required component 或未启用的 PluginHost 会给出明确诊断。
-消费方通过安装前缀选择 package，PluginHost 还需设置 `SALTS_ROOT` 环境变量供 SaltsUtils 定位同一
-Salts profile，并使用与 producer 一致的 OpenSSL package；FlexUI 配置不写入构建机绝对路径。
+消费方通过安装前缀选择正式 SaltsBase package；Toad adapter 的独立可选依赖使用
+`SALTS_BASE_ROOT`、`CMETA_ROOT`、`SALTS_UTILS_ROOT`、`TOAD_ROOT` 指定匹配发布前缀。
+PluginHost 不增加 OpenSSL 或 Toad 依赖；FlexUI 配置不写入构建机绝对路径。
 
 包版本当前为 `1.0.0`，major 与 `FLEXUI_PLUGIN_ABI_MAJOR` 同步；同 major package 使用 CMake
 `SameMajorVersion` 兼容规则。新增 reserved 字段解释、可选 target 或不改变既有字段含义的实现修复只增加
@@ -648,7 +649,7 @@ minor/patch；改变调用约定、结构布局、ownership/lifetime 或错误�
 ```mermaid
 sequenceDiagram
     participant UI as editor.xml + editor.css
-    participant TBS as editor.tbs (JIT)
+    participant TBS as editor.toad (JIT)
     participant Host as GCanvasPluginWindowHost
     participant DLL as document_service DLL
     UI->>TBS: compiled click event snapshot
@@ -665,11 +666,11 @@ C++ `main.cpp` 只负责读取同目录部署的有界资源、选择交互或 `
 它不手写 Element tree，不持有 DLL 函数指针，也不重复实现 request routing。`document_service.c` 只公开
 版本化纯 C ABI，插件内分配由插件内销毁，request/completion 的 byte view 只在调用期间借用。
 
-`editor.tbs` 是保存交互状态的唯一事实源，只保留 `save_target` 与 `save_in_flight`。脚本最多允许一个
+`editor.toad` 是保存交互状态的唯一事实源，只保留 `save_target` 与 `save_in_flight`。脚本最多允许一个
 pending save，因此 script request ID 1 只在 terminal completion 释放 gate 后复用；跨请求及跨 reload
 身份由 application 生成的单调 `ApplicationRequestToken` 区分。completion 必须同时满足“存在 active
 save”与“script request ID 匹配”才能清除 gate，mismatched 或 duplicate completion 直接失败且不产生
-部分 mutation。`test_desktop_editor_controller` 直接加载发布的 `editor.tbs`，用 JIT adapter 覆盖重复点击、
+部分 mutation。`test_desktop_editor_controller` 直接加载发布的 `editor.toad`，用 JIT adapter 覆盖重复点击、
 失败后恢复、成功、mismatched 和 duplicate completion，避免示例脚本与测试副本漂移。
 
 构建目录把 XML/CSS/TBS 部署到可执行文件旁的 `desktop_editor_assets/`，DLL 与可执行文件同目录；
@@ -684,7 +685,7 @@ flowchart TB
     Domain[Application/domain state\nowner: built-in or DLL service]
     Data[UiDataContext\nowner: Box binding runtime]
     Tree[Element tree + widget state\nowner: Box]
-    Controller[TurboScript locals\nowner: controller instance]
+    Controller[Toad locals\nowner: controller instance]
     PluginState[Plugin private state\nowner: plugin instance]
     GPU[gCanvas resources\nowner: Context]
 
@@ -715,7 +716,7 @@ sequenceDiagram
     participant Caller
     participant Builder as DesktopApplicationBuilder
     participant Plugins as Candidate PluginManager
-    participant Compilers as Document/CSS/MIR/TurboScript
+    participant Compilers as Document/CSS/MIR/Toad
     participant Candidate as Candidate Box/Controller
     participant Active as Active DesktopApplication
 
@@ -851,7 +852,7 @@ application ownership 和 target kind；未来 subtree destruction 必须在释�
 
 `IUiMutationHost` 定义 host 事务边界，并由 fake host 与真实 `BoxMutationHost` 共同验证：`prepare()`
 不可改变可观察状态，返回的 `IPreparedUiMutation` 独占所有 staging 且不得保留 batch view；未 commit
-的 staging 随 RAII 析构丢弃，`commit()` 必须幂等、`noexcept` 且不分配。TurboScript adapter 仍需
+的 staging 随 RAII 析构丢弃，`commit()` 必须幂等、`noexcept` 且不分配。Toad adapter 仍需
 完成自己的 value conversion 和 resource limits 后才可暴露这些 mutation。
 
 ### 13.2 ApplicationCommand
@@ -879,7 +880,7 @@ transaction，可通过另一个延迟 publication adapter 扩展 mount 语义�
 
 当前 C++ host 边界已经提供 `ApplicationCompletionMailbox`；DLL C ABI 已冻结并由 PluginHost 把 ABI
 completion 转为 owning `ApplicationCompletion`，application owner 可再把恢复 script request ID 后的
-completion 转为 TurboScript controller event。其协议如下：
+completion 转为 Toad controller event。其协议如下：
 
 | 项目 | 契约 |
 |---|---|
@@ -1000,7 +1001,7 @@ handle；steady dispatch 不按名称查找。该 export 必须接收一个 reco
 
 record 只在同步 `IScriptModule::call()` 期间借用 owning `ApplicationServiceCompletion` 的 explicit-length
 string view，adapter 不得保存。controller 重新检查 request ID、status invariant、单字段与字符串总量；
-TurboScript adapter 还拒绝超过 int64 的 request ID。successful completion 不带 error 字段，failed 必须
+Toad adapter 还拒绝超过 int64 的 request ID。successful completion 不带 error 字段，failed 必须
 带非空 error code，cancelled 不带 payload/error code；service failure 是业务数据，不会自动 fallback。
 
 `try_dispatch_service_completion()` 每次最多消费一个 completion，且必须由 application owner thread
@@ -1157,7 +1158,7 @@ program 和 source snapshot 仍可读取。`shutdown()` 只在 `CloseRequested` 
 - UI thread 独占 DesktopHost、Box、EventDispatcher、ScriptController 和 gCanvas Context。
 - `GCanvasWindowHost::run()` / `pump_once()` 是 frame 与 shutdown 的唯一推进边界；native close callback
   只请求 close，不在 GLFW callback 栈内执行 controller unmount。
-- TurboScript callback 只在 UI thread 运行。
+- Toad callback 只在 UI thread 运行。
 - 插件 lifecycle callback 默认在 UI thread；耗时任务由插件提交到明确的 worker service。
 - worker 不能调用 UI API，只能向 application-owned 有界 completion mailbox 发布值语义消息；只有
   application owner thread 可以 receive、advance generation 或 close。
@@ -1196,7 +1197,7 @@ program 和 source snapshot 仍可读取。`shutdown()` 只在 `CloseRequested` 
 
 ## 17. 性能与资源边界
 
-- parse、CSS compile、MIR compile、TurboScript compile 和 handler resolution 都在 load/reload 完成。
+- parse、CSS compile、MIR compile、Toad compile 和 handler resolution 都在 load/reload 完成。
 - event callback 使用 interned symbol、连续 snapshot 和有界 batch，不逐帧扫描 Element tree。
 - 无 `on_frame` export 时每帧脚本调用数为零。
 - DLL service 以 command/batch 粒度调用，不在每个 Element 或 draw command 上跨 ABI。
@@ -1206,7 +1207,7 @@ program 和 source snapshot 仍可读取。`shutdown()` 只在 `CloseRequested` 
 
 性能验收必须记录：
 
-- cold load：manifest、plugin、document、CSS、MIR、TurboScript、首帧分项耗时。
+- cold load：manifest、plugin、document、CSS、MIR、Toad、首帧分项耗时。
 - steady event：controller call、mutation prepare/commit、binding、layout、paint 分项延迟。
 - idle frame：无动画无事件时 CPU 占用和 callback 数。
 - memory：基础应用、每 1000 nodes、每 plugin、script context 和 GPU resource 峰值。
@@ -1223,7 +1224,7 @@ FlexUI::Core
 FlexUI::Document
 FlexUI::TailwindCSS
 FlexUI::Controller
-FlexUI::ControllerTurboScript
+FlexUI::ControllerToad
 FlexUI::PluginHost
 FlexUI::GCanvasWindowHost
 FlexUI::GCanvasPluginWindowHost
@@ -1232,15 +1233,15 @@ FlexUI::Desktop
 
 规则：
 
-- `FLEXUI_ENABLE_TURBOSCRIPT` 控制 adapter；启用时使用
-  `find_package(TurboScript CONFIG REQUIRED)`。
+- `FLEXUI_ENABLE_TOAD` 控制 adapter；启用时使用
+  `find_package(Toad CONFIG REQUIRED)`。
 - `FLEXUI_ENABLE_PLUGINS` 控制 DLL host；关闭时不编译 loader，静态应用行为不变。
 - `FlexUI::GCanvasPluginWindowHost` 只在 `FlexUI::PluginHost` 与 `FlexUI::GCanvasWindowHost` 两个 target
   都存在时生成；关闭插件不能改变独立 gCanvas host 的 target graph。
 - `FlexUI::Desktop` 私有链接平台 window adapter；FlexUI 公共文档/状态类型不包含 GLFW/Win32。
 - DLL 使用单独 SDK target，只导出稳定 C header 和 import definitions。
 - Debug/Release runtime、CRT、calling convention、visibility 和 struct packing 都进入 ABI compatibility test。
-- 应用部署包含可执行文件、TurboScript runtime、所选 gCanvas backend、plugin manifests/DLL 和 assets；
+- 应用部署包含可执行文件、Toad runtime、所选 gCanvas backend、plugin manifests/DLL 和 assets；
   不包含源码树绝对路径。
 
 ## 19. 兼容性、迁移与回滚
@@ -1251,7 +1252,7 @@ FlexUI::Desktop
 - `on.*` 从 metadata 升级为类型化 handler 后，未知 handler 将由“点击后无行为”变为 load error；
   这是有意的 fail-fast 用户可见变化，需提供诊断和迁移说明。
 - controller 插入事件链可能改变 handled/propagate 顺序，必须先冻结事件契约。
-- TurboScript 和 plugin targets 增加部署文件、ABI 和许可检查。
+- Toad 和 plugin targets 增加部署文件、ABI 和许可检查。
 - DesktopHost 替换示例 GLFW glue 后可能改变 DPI、键值和 text input normalization。
 
 ### 19.2 迁移路径
@@ -1259,7 +1260,7 @@ FlexUI::Desktop
 1. 新增 `CompiledUiProgram`，保留 `parse_ui_document` 和 `UiDocumentInstantiator`。
 2. `on.*` 生成唯一 handler table，并由该表投影可变兼容 attribute；attribute 修改不反写事件表。
 3. controller 先接 fake module，不改变默认 Box 事件路径。
-4. TurboScript adapter 由显式 feature 和 application builder 启用。
+4. Toad adapter 由显式 feature 和 application builder 启用。
 5. DLL plugin host 先独立测试，再向 controller service bridge 注册 capability。
 6. 同时使用 gCanvas 与 DLL service 的 host 可迁移到 `GCanvasPluginWindowHost`，移除手工 registry 注入和
    PluginHost 销毁排序；两个独立 target 保持兼容。
@@ -1267,7 +1268,7 @@ FlexUI::Desktop
 
 ### 19.3 回滚
 
-- 关闭 TurboScript/plugin feature，回到现有 C++ callback、binding 和 animation 路径。
+- 关闭 Toad/plugin feature，回到现有 C++ callback、binding 和 animation 路径。
 - 不创建 DesktopApplication 时，Box 公开行为不变。
 - controller 创建失败不会接管 EventDispatcher callback。
 - plugin load/start 失败时按相反顺序销毁已成功创建的候选插件，活动应用不变。
@@ -1285,7 +1286,7 @@ FlexUI::Desktop
 | MED | 推论 | XML 与 legacy frontend 若形成两套 runtime 会扩大迁移和测试成本 | 两者只输出同一个 compiled program；legacy 设定移除门槛 |
 | MED | 事实 | gCanvas Context 单线程且 host/window 有明确销毁顺序 | DesktopHost 固化 UI-thread 和 shutdown protocol |
 | MED | 推论 | 热重载 DLL 容易遗留函数指针和 worker | 首版不启用；后续需引用清零、状态迁移和原子路由 |
-| LOW | 推论 | `.tbs` handler 字符串易产生拼写错误 | load-time export resolution 和 source-located error |
+| LOW | 推论 | `.toad` handler 字符串易产生拼写错误 | load-time export resolution 和 source-located error |
 
 ## 21. 架构验收条件
 

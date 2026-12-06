@@ -1,6 +1,7 @@
 #include <flexUI/box.h>
 #include <flexUI/box_mutation_host.h>
 #include <flexUI/mutation.h>
+#include <flexUI/widgets/image_widget.h>
 
 #include <tinytest.hpp>
 
@@ -17,6 +18,73 @@ void require_append(flexUI::UiMutationBatch& batch,
 } // namespace
 
 spec("FlexUI Box mutation host") {
+  it("stages native tint values and rejects the whole invalid batch") {
+    flexUI::Box box(nullptr);
+    auto* root = box.create("div", "root");
+    box.set_root(root);
+    auto* image = box.create_widget<flexUI::ImageWidget>("img", "preview", "fixture.png");
+    root->append(image);
+    box.update();
+    const auto handle = box.handle_for(*image);
+    const auto* strength = flexUI::find_registered_style_property("image-tint-strength");
+    const auto* tint = flexUI::find_registered_style_property("image-tint-color");
+    check_not_null(strength);
+    check_not_null(tint);
+    flexUI::BoxMutationHost host(box);
+    flexUI::UiMutationEngine engine(host);
+    flexUI::UiMutationBatch good;
+    require_append(good, flexUI::SetStyleNumberMutation{handle, "image-tint-strength", 0.5});
+    require_append(good, flexUI::SetStyleColorMutation{handle, "image-tint-color", 0.25, 0.5, 0.75, 1.0});
+    auto staged = host.prepare(good);
+    check(staged);
+    check_null(image->registered_style_number(strength->id));
+    check_true(image->registered_style_colors().empty());
+    staged.prepared.reset();
+    check(engine.apply(good));
+    box.update();
+    check_within(image->computed_style->image_tint_strength, 0.5f, 0.0001f);
+    check_within(image->computed_style->image_tint_color.r, 0.25f, 0.0001f);
+    check_within(image->computed_style->image_tint_color.b, 0.75f, 0.0001f);
+
+    for (const double invalid : {-0.1, 1.5, std::nextafter(1.0, 2.0),
+                                 std::nextafter(0.0, -1.0)}) {
+      flexUI::UiMutationBatch bad;
+      require_append(bad, flexUI::SetTextMutation{handle, "must not commit"});
+      require_append(bad, flexUI::SetStyleNumberMutation{handle, "image-tint-strength", invalid});
+      const auto result = engine.apply(bad);
+      check_false(static_cast<bool>(result));
+      check(result.error.code == flexUI::MutationErrorCode::InvalidValue);
+      check_equal(result.error.mutation_index, std::size_t{1});
+      check_true(image->text().empty());
+      check_within(*image->registered_style_number(strength->id), 0.5f, 0.0001f);
+    }
+
+    flexUI::UiMutationBatch bad_color;
+    require_append(bad_color, flexUI::SetStyleNumberMutation{handle, "image-tint-strength", 0.9});
+    require_append(bad_color, flexUI::SetStyleColorMutation{handle, "image-tint-color", 0.0, 1.0, std::nextafter(1.0, 2.0), 1.0});
+    const auto rejected = engine.apply(bad_color);
+    check_false(static_cast<bool>(rejected));
+    check(rejected.error.code == flexUI::MutationErrorCode::InvalidValue);
+    check_equal(rejected.error.mutation_index, std::size_t{1});
+    check_within(*image->registered_style_number(strength->id), 0.5f, 0.0001f);
+    check_within(image->registered_style_colors().at(tint->id).b, 0.75f, 0.0001f);
+
+    flexUI::UiMutationBatch wrong_type;
+    require_append(wrong_type, flexUI::SetStyleColorMutation{handle, "image-tint-strength", 0, 0, 0, 1});
+    const auto wrong = engine.apply(wrong_type);
+    check_false(static_cast<bool>(wrong));
+    check(wrong.error.code == flexUI::MutationErrorCode::InvalidType);
+
+    image->set_element_id("renamed");
+    const auto stale = engine.apply(good);
+    check_false(static_cast<bool>(stale));
+    check(stale.error.code == flexUI::MutationErrorCode::InvalidTarget);
+    box.update();
+    check_within(image->computed_style->image_tint_strength, 0.5f, 0.0001f);
+    check_within(image->computed_style->image_tint_color.r, 0.25f, 0.0001f);
+  }
+
+
   it("keeps prepared state private until commit or discard") {
     flexUI::Box box(nullptr);
     auto* root = box.create("div", "root");

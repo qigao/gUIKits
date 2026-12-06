@@ -80,3 +80,61 @@
   color: #94a3b8;
   font-size: 13px;
 }
+
+/* Opt-in native paint preview. Keep the normal toolbar and Save layout. */
+#preview-toolbar {
+  display: flex;
+  flex-direction: row;
+  width: 680.0px;
+  height: 36px;
+  gap: 16px;
+}
+
+#preview {
+  width: 96px;
+  height: 36px;
+  transition: image-tint-strength 800ms linear, image-tint-color 800ms linear;
+}
+
+/* Keep the 680px preview toolbar and original Save geometry. The swatch's
+   opaque black backing is outside the isolated subtree. The blue child is
+   itself an isolated half-opacity group, overlapping opaque red. */
+#layer-swatch {
+  width: 144px;
+  height: 36px;
+  background-color: #000000;
+}
+
+#layer-group {
+  position: relative;
+  width: 144px;
+  height: 36px;
+  transition: group-opacity 800ms linear;
+}
+
+#layer-red {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  width: 80px;
+  height: 24px;
+  background-color: #ff0000;
+  pointer-events: none;
+}
+
+#layer-blue {
+  position: absolute;
+  left: 56px;
+  top: 6px;
+  width: 80px;
+  height: 24px;
+  background-color: #0000ff;
+  pointer-events: none;
+}
+
+#preview-caption {
+  width: 408px;
+  height: 36px;
+  color: #f8fafc;
+  font-size: 18px;
+}

@@ -7,7 +7,7 @@
 #endif
 #endif
 #include "backends/tui/init.h"
-#include <salts_unicode.h>
+#include <unicode.h>
 
 #include <algorithm>
 #include <cmath>
@@ -271,7 +271,7 @@ public:
         // publishing any clipped cell. Do not introduce a second UTF-8
         // parser or invent an alternate glyph-width policy.
         while (offset < input.len) {
-            if (salts_unicode_grapheme_next(input, &offset, &cluster) !=
+            if (unicode_grapheme_next(input, &offset, &cluster) !=
                     SALTS_UNICODE_OK ||
                 cluster.len > TUI_CELL_GRAPHEME_CAPACITY ||
                 tui_grapheme_width(cluster.data, cluster.len) < 0)
@@ -281,7 +281,7 @@ public:
         int64_t col = start_col;
         offset = 0u;
         while (offset < input.len && col < right) {
-            if (salts_unicode_grapheme_next(input, &offset, &cluster) !=
+            if (unicode_grapheme_next(input, &offset, &cluster) !=
                     SALTS_UNICODE_OK) return;
             const int width = tui_grapheme_width(cluster.data, cluster.len);
             if (width <= 0) continue;

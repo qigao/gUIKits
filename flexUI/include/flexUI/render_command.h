@@ -10,6 +10,7 @@
 #include "render_frame.h"
 #include <flex/runtime/renderer.h>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <variant>
@@ -57,6 +58,9 @@ struct ScaleCommand {
 struct SetGlobalAlphaCommand {
   float alpha = 1.0f;
 };
+
+struct BeginLayerCommand { float opacity = 1.0f; };
+struct EndLayerCommand {};
 
 struct SetShadowCommand {
   flex::Shadow shadow;
@@ -145,6 +149,7 @@ struct DrawImageCommand {
   float y = 0.0f;
   float width = 0.0f;
   float height = 0.0f;
+  std::optional<Color> tint{};
 };
 
 struct DrawSvgCommand {
@@ -170,7 +175,8 @@ using RenderCommand =
                  SetBlurCommand, ClearBlurCommand, ClipRectCommand,
                  ResetClipCommand, FillPathCommand, StrokePathCommand,
                  DrawRectCommand, DrawLineCommand, DrawCircleCommand, DrawEllipseCommand, DrawTextCommand,
-                 DrawImageCommand, DrawSvgCommand, DrawSvgDataCommand>;
+                 DrawImageCommand, DrawSvgCommand, DrawSvgDataCommand,
+                 BeginLayerCommand, EndLayerCommand>;
 
 class RenderCommandList {
 public:
@@ -189,6 +195,13 @@ public:
   void rotate(float degrees);
   void scale(float x, float y);
   void set_global_alpha(float alpha);
+  void begin_layer(float opacity);
+  void end_layer();
+  // Isolated-layer lists must replay as one complete immediate frame.
+  // Validation includes appended/cached command fragments and runs before
+  // any backend frame or retained-cache mutation.
+  bool has_layers() const;
+  void validate_layers(Renderer& renderer) const;
   void set_shadow(const flex::Shadow& shadow);
   void clear_shadow();
   void set_blur(const flex::BlurFilter& blur);
@@ -211,6 +224,9 @@ public:
                  float size, bool bold, const Color& color);
   void draw_image(std::string src, float x, float y, float width,
                   float height);
+  void draw_image_tinted(std::string src, float x, float y, float width,
+                         float height, const Color& multiplier);
+  void validate_image_tints(const flex::RendererCapabilities& capabilities) const;
   void draw_svg(std::string src, float x, float y, float width, float height);
   void draw_svg_data(std::string data, float x, float y, float width,
                      float height);
