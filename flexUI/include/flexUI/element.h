@@ -534,6 +534,7 @@ public:
 
 private:
   friend class Box;
+  friend class RenderManager;
   friend class BoxMutationHost;
   friend class BoxPreparedMutation;
   friend class UiDocumentInstantiator;
@@ -543,6 +544,11 @@ private:
 
   void mark_tree_structure_dirty();
   void sync_class_attribute();
+
+  // Restore a cleared recording flag without running new invalidation callbacks.
+  void restore_visual_dirty_flag() noexcept {
+    dirty_flags_ |= flex::DirtyFlags::Visual;
+  }
 
   Element* append_widget_part(Element* child) {
     if (!child || !child->is_widget_owned()) {

@@ -1331,7 +1331,8 @@
       "test": {
         "name": "test_render_command",
         "labels": [
-          "flexui"
+          "flexui",
+          "xml-runtime"
         ]
       }
     },

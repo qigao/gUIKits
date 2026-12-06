@@ -1774,9 +1774,44 @@ void draw_background_image_layer(RenderCommandList& commands,
 
 } // namespace
 
+// Recording runs synchronously on the tree owner. Each weak token protects
+// the saved address if a renderer or widget callback discards the element.
+class RenderManager::VisualDirtyRecording {
+ public:
+  VisualDirtyRecording() = default;
+  VisualDirtyRecording(const VisualDirtyRecording&) = delete;
+  VisualDirtyRecording& operator=(const VisualDirtyRecording&) = delete;
+
+  ~VisualDirtyRecording() {
+    for (const auto& entry : cleared_) {
+      if (!entry.lifetime.expired()) entry.element->restore_visual_dirty_flag();
+    }
+  }
+
+  void clear(Element& element) {
+    if (!element.is_dirty(flex::DirtyFlags::Visual)) return;
+    if (cleared_.size() >= RenderValidationLimits{}.max_commands) {
+      throw std::length_error("render dirty record limit exceeded");
+    }
+    cleared_.push_back({&element, element.lifetime_token()});
+    element.clear_dirty(flex::DirtyFlags::Visual);
+  }
+
+  void commit() noexcept { cleared_.clear(); }
+
+ private:
+  struct Entry {
+    Element* element;
+    flex::Node::LifetimeToken lifetime;
+  };
+
+  std::vector<Entry> cleared_;
+};
+
 RenderCommandList RenderManager::build_frame_commands(
     const RenderFrame& frame,
     const flex::RendererCapabilities& capabilities) {
+  VisualDirtyRecording visual_dirty;
   RenderCommandList commands = make_render_commands(capabilities);
   commands.reserve(512);
   commands.begin_frame(frame.viewport);
@@ -1785,7 +1820,7 @@ RenderCommandList RenderManager::build_frame_commands(
     const Bounds viewport{0.0f, 0.0f, frame.viewport.width,
                           frame.viewport.height};
     render_element(frame.root, flex::make_identity(), capabilities, viewport,
-                   commands);
+                   commands, visual_dirty);
     render_overlays(frame.root, capabilities, commands);
   }
   commands.end_frame();
@@ -1799,6 +1834,7 @@ void RenderManager::render_frame(const RenderFrame& frame) {
     profile.start = std::chrono::high_resolution_clock::now();
   }
   ScopedRenderProfile profile_scope(profile_enabled ? &profile : nullptr);
+  VisualDirtyRecording visual_dirty;
 
   const auto caps = renderer_->capabilities();
   RenderCommandList frame_start = make_render_commands(caps);
@@ -1814,7 +1850,7 @@ void RenderManager::render_frame(const RenderFrame& frame) {
     const Bounds viewport{0.0f, 0.0f, frame.viewport.width,
                           frame.viewport.height};
     render_element(frame.root, flex::make_identity(), caps, viewport,
-                   frame_commands);
+                   frame_commands, visual_dirty);
     if (profile_enabled) {
       profile.tree_ms += elapsed_ms(tree_start);
     }
@@ -1893,6 +1929,8 @@ void RenderManager::render_frame(const RenderFrame& frame) {
     }
   }
 
+  visual_dirty.commit();
+
   if (profile_enabled && elapsed_ms(profile.start) > 32.0) {
     const double total_ms = elapsed_ms(profile.start);
     TLOG_INFOF("[RenderManager] Frame | total: {:.1f}ms | begin: {:.1f}ms | tree: {:.1f}ms | overlays: {:.1f}ms | end: {:.1f}ms | replay({}): {:.1f}ms | element-self({}): {:.1f}ms | effects: {:.1f}ms | bg: {:.1f}ms | stroke: {:.1f}ms | content: {:.1f}ms | pseudo: {:.1f}ms | widgets({}): {:.1f}ms | text({}): {:.1f}ms | sort: {:.1f}ms",
@@ -1926,19 +1964,23 @@ void RenderManager::render_frame(const RenderFrame& frame) {
 
 void RenderManager::render_tree(Element* root) {
   if (!root || !renderer_) return;
+  VisualDirtyRecording visual_dirty;
   const auto caps = renderer_->capabilities();
   const Bounds viewport = renderer_->viewport();
   RenderCommandList frame_commands = make_render_commands(caps);
   frame_commands.reserve(512);
-  render_element(root, flex::make_identity(), caps, viewport, frame_commands);
+  render_element(root, flex::make_identity(), caps, viewport, frame_commands,
+                 visual_dirty);
   replay_render_commands(*renderer_, frame_commands);
+  visual_dirty.commit();
 }
 
 void RenderManager::render_element(Element* elem,
                                    const Transform& parent_transform,
                                    const flex::RendererCapabilities& caps,
                                    const Bounds& viewport,
-                                   RenderCommandList& frame_commands) {
+                                   RenderCommandList& frame_commands,
+                                   VisualDirtyRecording& visual_dirty) {
   auto* style = elem->computed_style;
   if (!style || !elem->is_visible()) return;
   Widget* part_widget = nullptr;
@@ -2855,13 +2897,13 @@ void RenderManager::render_element(Element* elem,
   if (needs_sort) {
     for (auto* child : sorted_children) {
       render_element(child, content_render_transform, caps, viewport,
-                     frame_commands);
+                     frame_commands, visual_dirty);
     }
   } else {
     for (auto* node : raw_children) {
       if (auto* child = static_cast<Element*>(node)) {
         render_element(child, content_render_transform, caps, viewport,
-                       frame_commands);
+                       frame_commands, visual_dirty);
       }
     }
   }
@@ -2888,7 +2930,7 @@ void RenderManager::render_element(Element* elem,
   frame_commands.restore();
   if (isolate) frame_commands.end_layer();
 
-  elem->clear_dirty(flex::DirtyFlags::Visual);
+  visual_dirty.clear(*elem);
   if (active_render_profile) {
     active_render_profile->element_ms +=
         elapsed_ms(element_start) - child_elapsed_ms;

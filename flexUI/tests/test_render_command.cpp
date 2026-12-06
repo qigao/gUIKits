@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -340,6 +342,7 @@ public:
   void clear(const flex::Color& color) override {
     ++clear_calls;
     clear_color = color;
+    if (after_clear) after_clear();
   }
   flex::Bounds viewport() const override { return viewport_; }
   flex::RendererCapabilities capabilities() const override {
@@ -437,6 +440,7 @@ public:
   std::vector<flex::Color> image_tints;
   int begin_frame_calls = 0;
   int clear_calls = 0;
+  std::function<void()> after_clear;
   int end_frame_calls = 0;
   int reset_clip_calls = 0;
   int clear_shadow_calls = 0;
@@ -692,8 +696,13 @@ spec("RenderCommandList replays backend-neutral commands") {
     box.set_root(root);
     root->set_layout_bounds(0, 0, 32, 32);
     const RenderFrame frame{root, {32, 32, 1}, {0, 0, 0, 1}};
+    root->mark_dirty(flex::DirtyFlags::Visual);
+    auto diagnostic = manager.build_frame_commands(frame, renderer.capabilities());
+    check(!diagnostic.commands().empty());
+    check(root->is_dirty(flex::DirtyFlags::Visual));
 
     check_throws_as(manager.render_frame(frame), std::invalid_argument);
+    check(root->is_dirty(flex::DirtyFlags::Visual));
     check_equal(backend.begin_frame_calls, 0);
     check_equal(backend.clear_calls, 0);
 
@@ -701,6 +710,7 @@ spec("RenderCommandList replays backend-neutral commands") {
     widget->invalid = false;
     widget->extra_boundary = true;
     check_throws_as(manager.render_frame(frame), std::logic_error);
+    check(root->is_dirty(flex::DirtyFlags::Visual));
     check_equal(backend.begin_frame_calls, 0);
     check_equal(backend.clear_calls, 0);
 
@@ -709,6 +719,36 @@ spec("RenderCommandList replays backend-neutral commands") {
     manager.render_frame(frame);
     check_equal(backend.begin_frame_calls, 1);
     check_equal(backend.clear_calls, 1);
+    check_false(root->is_dirty(flex::DirtyFlags::Visual));
+  }
+
+  it("preserves later dirty flags and skips destroyed elements during visual rollback") {
+    RecordingRenderer backend;
+    Renderer renderer(&backend);
+    RenderManager manager(&renderer);
+    Element root;
+    auto child = std::make_unique<Element>();
+    root.set_layout_bounds(0, 0, 32, 32);
+    child->set_layout_bounds(0, 0, 8, 8);
+    check_equal(root.append(child.get()), child.get());
+    const RenderFrame frame{&root, {32, 32, 1}, {0, 0, 0, 1}};
+
+    backend.after_clear = [&] { child->mark_dirty(flex::DirtyFlags::Visual); };
+    manager.render_frame(frame);
+    check(child->is_dirty(flex::DirtyFlags::Visual));
+    check_false(root.is_dirty(flex::DirtyFlags::Visual));
+
+    bool removed = false;
+    root.mark_dirty(flex::DirtyFlags::Visual);
+    backend.after_clear = [&] {
+      removed = root.remove(child.get());
+      if (removed) child.reset();
+      throw std::runtime_error("backend clear failed");
+    };
+    check_throws_as(manager.render_frame(frame), std::runtime_error);
+    check(removed);
+    check_null(child.get());
+    check(root.is_dirty(flex::DirtyFlags::Visual));
   }
 
   it("preflights isolated layers and preserves explicit nested command order") {
