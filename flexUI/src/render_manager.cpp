@@ -21,7 +21,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <sstream>
-#include <tlog.h>
+#include <core/tlog.h>
 #include <unordered_map>
 #include <vector>
 
@@ -1823,13 +1823,28 @@ void RenderManager::render_frame(const RenderFrame& frame) {
   frame_signature.append(frame_start);
   frame_signature.append(frame_commands);
   frame_signature.append(frame_end);
+  frame_signature.validate_layers(*renderer_);
+  frame_signature.validate_image_tints(caps);
+  const bool isolated = frame_signature.has_layers();
 
   const bool force_repaint = renderer_->requires_surface_recreation();
   if (force_repaint && !retained_cache_.empty()) {
     retained_cache_.clear(*renderer_);
   }
 
-  if (caps.retained_mode) {
+  if (isolated) {
+    // A layer frame is validated/replayed atomically as one command stream;
+    // never split it into independently admitted paint fragments.
+    if (!retained_cache_.empty()) retained_cache_.clear(*renderer_);
+    const auto replay_start = profile_enabled
+        ? std::chrono::high_resolution_clock::now()
+        : std::chrono::high_resolution_clock::time_point{};
+    frame_signature.replay(*renderer_);
+    if (profile_enabled) {
+      profile.replay_ms += elapsed_ms(replay_start);
+      profile.command_count += static_cast<int>(frame_signature.commands().size());
+    }
+  } else if (caps.retained_mode) {
     auto replay_start = profile_enabled
                             ? std::chrono::high_resolution_clock::now()
                             : std::chrono::high_resolution_clock::time_point{};
@@ -1949,6 +1964,7 @@ void RenderManager::render_element(Element* elem,
                              ? elem->height() * style->transform_origin_y
                              : style->transform_origin_y;
   float opacity = style->opacity;
+  float group_opacity = style->group_opacity;
   Color border_color = style->border_color;
   bool border_color_effect_active = false;
   float outline_width = style->outline_width;
@@ -1990,6 +2006,11 @@ void RenderManager::render_element(Element* elem,
                   detail::StylePropertyId::Opacity)) {
         opacity = transitions.get_float(
             element_id, *opacity_property, opacity, current_time);
+      }
+      if (const auto* group_property =
+              detail::style_property_descriptor(detail::StylePropertyId::GroupOpacity)) {
+        group_opacity = transitions.get_float(
+            element_id, *group_property, group_opacity, current_time);
       }
       const Color before_border_color = border_color;
       border_color = get_transition_color(
@@ -2061,6 +2082,9 @@ void RenderManager::render_element(Element* elem,
         opacity = animations.get_float(
             element_id, *opacity_property, opacity, current_time);
       }
+      group_opacity = get_animation_float(
+          animations, element_id, detail::StylePropertyId::GroupOpacity,
+          group_opacity, current_time);
       const Color before_border_color = border_color;
       border_color = get_animation_color(
           animations, element_id, detail::StylePropertyId::BorderColor,
@@ -2164,6 +2188,13 @@ void RenderManager::render_element(Element* elem,
     return;
   }
 
+  // A native opacity group captures this entire normal paint subtree,
+  // including its own background, widget, children, and pseudo-elements.
+  // Separate overlay traversal is intentionally outside the isolation domain.
+  if (!std::isfinite(group_opacity) || group_opacity < 0.0f || group_opacity > 1.0f)
+    throw std::invalid_argument("invalid native subtree group opacity");
+  const bool isolate = group_opacity != 1.0f;
+  if (isolate) frame_commands.begin_layer(group_opacity);
   frame_commands.save();
 
   // Transform
@@ -2825,6 +2856,7 @@ void RenderManager::render_element(Element* elem,
     frame_commands.clear_blur();
   }
   frame_commands.restore();
+  if (isolate) frame_commands.end_layer();
 
   elem->clear_dirty(flex::DirtyFlags::Visual);
   if (active_render_profile) {

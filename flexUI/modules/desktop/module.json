@@ -1,0 +1,163 @@
+{
+  "targets": {
+    "flexUI_gcanvas_application_input": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI_controller",
+          "flexUI_gcanvas_input"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "gcanvas_application_input.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexUI_gcanvas_input": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI",
+          "gcanvas_core"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "gcanvas_input.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexUI_gcanvas_plugin_window_host": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI_gcanvas_window_host",
+          "flexUI_plugin_host"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "gcanvas_plugin_window_host.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexUI_gcanvas_window_host": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexUI_gcanvas_application_input",
+          "gcanvas_window"
+        ],
+        "includeDirs": [
+          "$root/flexUI/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "flex_render_engine_gcanvas"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "gcanvas_window_host.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

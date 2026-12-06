@@ -1,0 +1,50 @@
+{
+  "targets": {
+    "test_ts_lang_c": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "tree_sitter",
+          "tree_sitter_c",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          ".."
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_parser.cpp",
+          "plugin.c"
+        ]
+      },
+      "test": {
+        "name": "test_ts_lang_c",
+        "labels": [
+          "tools"
+        ]
+      }
+    },
+    "ts-lang-c": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "tree_sitter",
+          "tree_sitter_c"
+        ],
+        "includeDirs": [
+          ".."
+        ],
+        "defines": {
+          "ts_lang_c_EXPORTS": null
+        }
+      },
+      "sources": {
+        "files": [
+          "plugin.c"
+        ]
+      },
+      "outputPrefix": ""
+    }
+  }
+}

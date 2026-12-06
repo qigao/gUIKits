@@ -1,14 +1,14 @@
 /*
  * Tango bounded asynchronous UI mailbox.
  *
- * Queue state is protected by the canonical Salts::Platform mutex. Producer
+ * Queue state is protected by the canonical Salts::Core mutex. Producer
  * threads only copy bounded event data; dequeue is restricted to the captured
  * UI-owner thread. No callback is invoked while the lock is held.
  */
 #include "tui_async.h"
 #include "tui_async_wait_internal.h"
 
-#include <salts/thread.h>
+#include <threads/threads.h>
 
 #include <limits.h>
 #include <stdlib.h>
@@ -30,7 +30,7 @@ typedef struct tui_async_slot {
 } tui_async_slot_t;
 
 struct tui_async_queue {
-    cmeta_mutex_t mutex;
+    sync_mutex_t mutex;
     const void *owner_thread;
     tui_async_slot_t *slots;
     unsigned char *payloads;
@@ -103,7 +103,7 @@ static bool set_fd_flags(int fd) {
 
 static bool queue_owner(const tui_async_queue_t *queue) {
     return queue != NULL &&
-           queue->owner_thread == cmeta_thread_current_token();
+           queue->owner_thread == sync_thread_current_token();
 }
 
 tui_async_queue_t *tui_async_queue_create(
@@ -124,7 +124,7 @@ tui_async_queue_t *tui_async_queue_create(
     queue->wake_read = -1;
     queue->wake_write = -1;
 #endif
-    cmeta_mutex_init(&queue->mutex);
+    sync_mutex_init(&queue->mutex);
     if (queue->mutex == NULL) {
         free(queue);
         return NULL;
@@ -137,7 +137,7 @@ tui_async_queue_t *tui_async_queue_create(
     if (queue->slots == NULL || queue->payloads == NULL) {
         free(queue->payloads);
         free(queue->slots);
-        cmeta_mutex_destroy(&queue->mutex);
+        sync_mutex_destroy(&queue->mutex);
         free(queue);
         return NULL;
     }
@@ -147,7 +147,7 @@ tui_async_queue_t *tui_async_queue_create(
     if (queue->wake_event == NULL) {
         free(queue->payloads);
         free(queue->slots);
-        cmeta_mutex_destroy(&queue->mutex);
+        sync_mutex_destroy(&queue->mutex);
         free(queue);
         return NULL;
     }
@@ -156,7 +156,7 @@ tui_async_queue_t *tui_async_queue_create(
     if (pipe(pipe_fds) != 0) {
         free(queue->payloads);
         free(queue->slots);
-        cmeta_mutex_destroy(&queue->mutex);
+        sync_mutex_destroy(&queue->mutex);
         free(queue);
         return NULL;
     }
@@ -168,12 +168,12 @@ tui_async_queue_t *tui_async_queue_create(
         close(queue->wake_write);
         free(queue->payloads);
         free(queue->slots);
-        cmeta_mutex_destroy(&queue->mutex);
+        sync_mutex_destroy(&queue->mutex);
         free(queue);
         return NULL;
     }
 #endif
-    queue->owner_thread = cmeta_thread_current_token();
+    queue->owner_thread = sync_thread_current_token();
     queue->capacity = config->capacity;
     queue->max_payload_bytes = config->max_payload_bytes;
     queue->next_sequence = 1u;
@@ -193,19 +193,19 @@ tui_async_status_t tui_async_queue_post(
         return TUI_ASYNC_INVALID_ARGUMENT;
     }
 
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     if (queue->closed) {
         increment_saturated(&queue->rejected_closed);
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_CLOSED;
     }
     if (queue->count == queue->capacity) {
         increment_saturated(&queue->rejected_full);
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_FULL;
     }
     if (queue->next_sequence == UINT64_MAX) {
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_SEQUENCE_EXHAUSTED;
     }
 
@@ -228,7 +228,7 @@ tui_async_status_t tui_async_queue_post(
     increment_saturated(&queue->accepted);
     if (queue->count > queue->high_water) queue->high_water = queue->count;
     if (empty_before) wake_locked(queue);
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
 
     if (sequence_out != NULL) *sequence_out = sequence;
     return TUI_ASYNC_OK;
@@ -246,9 +246,9 @@ tui_async_status_t tui_async_queue_try_pop(
     }
     if (!queue_owner(queue)) return TUI_ASYNC_NOT_OWNER;
 
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     if (queue->count == 0u) {
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_EMPTY;
     }
 
@@ -256,7 +256,7 @@ tui_async_status_t tui_async_queue_try_pop(
     slot = &queue->slots[index];
     if (slot->payload_size != 0u &&
         (payload_buffer == NULL || payload_capacity < slot->payload_size)) {
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_BUFFER_TOO_SMALL;
     }
 
@@ -274,7 +274,7 @@ tui_async_status_t tui_async_queue_try_pop(
         ? 0u : queue->head + 1u;
     --queue->count;
     if (queue->count == 0u && !queue->closed) wake_clear_locked(queue);
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
 
     *event_out = event;
     return TUI_ASYNC_OK;
@@ -282,12 +282,12 @@ tui_async_status_t tui_async_queue_try_pop(
 
 tui_async_status_t tui_async_queue_close(tui_async_queue_t *queue) {
     if (queue == NULL) return TUI_ASYNC_INVALID_ARGUMENT;
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     if (!queue->closed) {
         queue->closed = true;
         wake_locked(queue);
     }
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
     return TUI_ASYNC_OK;
 }
 
@@ -297,7 +297,7 @@ tui_async_status_t tui_async_queue_get_stats(
 
     if (queue == NULL || out == NULL) return TUI_ASYNC_INVALID_ARGUMENT;
 
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     stats.capacity = queue->capacity;
     stats.max_payload_bytes = queue->max_payload_bytes;
     stats.queued = queue->count;
@@ -306,7 +306,7 @@ tui_async_status_t tui_async_queue_get_stats(
     stats.rejected_full = queue->rejected_full;
     stats.rejected_closed = queue->rejected_closed;
     stats.closed = queue->closed;
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
 
     *out = stats;
     return TUI_ASYNC_OK;
@@ -320,12 +320,12 @@ tui_async_status_t tui_async_queue_destroy(tui_async_queue_t *queue) {
     if (queue == NULL) return TUI_ASYNC_INVALID_ARGUMENT;
     if (!queue_owner(queue)) return TUI_ASYNC_NOT_OWNER;
 
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     if (!queue->closed || queue->count != 0u) {
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_BUSY;
     }
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
 
     /* All API callers, especially producers, must be quiescent here. */
 #ifdef _WIN32
@@ -334,7 +334,7 @@ tui_async_status_t tui_async_queue_destroy(tui_async_queue_t *queue) {
     close(queue->wake_read);
     close(queue->wake_write);
 #endif
-    cmeta_mutex_destroy(&queue->mutex);
+    sync_mutex_destroy(&queue->mutex);
     free(queue->payloads);
     free(queue->slots);
     free(queue);
@@ -349,23 +349,23 @@ int tui_async_queue_signal_wake_fd(tui_async_queue_t *queue) {
 #endif
 
 /* An actual kernel wait: input and the queue's wake endpoint are observed
- * together. A producer commits and signals under the same Platform mutex.
+ * together. A producer commits and signals under the same Core mutex.
  * Rechecking the predicate before entering the wait prevents lost wake. */
 tui_async_wait_result_t tui_async_wait_io(
     tui_async_queue_t *queue, intptr_t native_input, int timeout_ms) {
     if (!queue || timeout_ms < -1 || !queue_owner(queue))
         return TUI_ASYNC_WAIT_ERROR;
 
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     if (queue->wake_failed) {
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_WAIT_ERROR;
     }
     if (queue->count != 0u || queue->closed) {
-        cmeta_mutex_unlock(&queue->mutex);
+        sync_mutex_unlock(&queue->mutex);
         return TUI_ASYNC_WAIT_MESSAGE;
     }
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
 
 #ifdef _WIN32
     HANDLE handles[2];
@@ -379,11 +379,11 @@ tui_async_wait_result_t tui_async_wait_io(
         return TUI_ASYNC_WAIT_INPUT;
     if (result != WAIT_OBJECT_0) return TUI_ASYNC_WAIT_ERROR;
 
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     const bool pending = queue->count != 0u || queue->closed;
     if (!pending && !ResetEvent(queue->wake_event)) queue->wake_failed = true;
     const bool failed = queue->wake_failed;
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
     if (failed) return TUI_ASYNC_WAIT_ERROR;
     return pending ? TUI_ASYNC_WAIT_MESSAGE : TUI_ASYNC_WAIT_INTERRUPTED;
 #else
@@ -411,7 +411,7 @@ tui_async_wait_result_t tui_async_wait_io(
     if (native_input >= 0 && FD_ISSET((int)native_input, &readers))
         return TUI_ASYNC_WAIT_INPUT;
 
-    cmeta_mutex_lock(&queue->mutex);
+    sync_mutex_lock(&queue->mutex);
     unsigned char bytes[64];
     for (;;) {
         ssize_t n = read(queue->wake_read, bytes, sizeof(bytes));
@@ -423,7 +423,7 @@ tui_async_wait_result_t tui_async_wait_io(
     }
     const bool pending = queue->count != 0u || queue->closed;
     const bool failed = queue->wake_failed;
-    cmeta_mutex_unlock(&queue->mutex);
+    sync_mutex_unlock(&queue->mutex);
     if (failed) return TUI_ASYNC_WAIT_ERROR;
     return pending ? TUI_ASYNC_WAIT_MESSAGE : TUI_ASYNC_WAIT_INTERRUPTED;
 #endif

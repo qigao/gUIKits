@@ -30,7 +30,7 @@
 #include "flex/bridge/renderer.h"
 
 // Standard library
-#include <tlog.h>
+#include <core/tlog.h>
 #include <fstream>
 #include <functional>
 #include <map>

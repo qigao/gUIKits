@@ -48,7 +48,7 @@
 - [ ] 设计注入式 `UiComponentRegistry`，禁止全局 singleton。
 - [ ] 注册 Widget factory，并定义 props validation 与生命周期。
 - [ ] 支持 slots、conditional/repeat binding 和 keyed reconciliation。
-- [ ] 把 `on.*` metadata 接入 TurboScript controller 的事件快照。
+- [ ] 把 `on.*` metadata 接入 Toad controller 的事件快照。
 - [ ] 增加 Canvas/Flex Scene 显式 bridge，不共享裸 Node ownership。
 
 P3 不阻塞 P1/P2 交付；只有完成 factory contract 与测试后，`Button` 等 tag 才升级为真实

@@ -1,0 +1,29 @@
+{
+  "targets": {
+    "stun_ui_core": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "sdk_cmeta",
+          "sdk_salts_unicode",
+          "sdk_salts_markdown_parser",
+          "sdk_salts_markdown_html"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/ui_core.c",
+          "src/markdown_adapter.c"
+        ]
+      },
+      "private": {
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      }
+    }
+  }
+}

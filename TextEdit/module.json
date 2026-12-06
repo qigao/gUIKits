@@ -1,0 +1,55 @@
+{
+  "targets": {
+    "test_textedit_flexui": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "textedit_flexui",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_flexui_text_editor.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_textedit_flexui",
+        "labels": [
+          "textedit"
+        ]
+      }
+    },
+    "textedit_flexui": {
+      "kind": "header_only",
+      "public": {
+        "deps": [
+          "flexUI"
+        ],
+        "includeDirs": [
+          "."
+        ]
+      }
+    }
+  }
+}

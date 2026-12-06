@@ -2,7 +2,7 @@
 
 #include "flexUI/plugin_host.h"
 
-#include <vstr.h>
+#include <core/vstr.h>
 
 #include <algorithm>
 #include <string_view>

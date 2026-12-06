@@ -8,6 +8,8 @@
 #pragma once
 
 #include "flex/core/types.h"
+#include <cstddef>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -27,7 +29,15 @@ struct RendererCapabilities {
     bool scaling = true;
     bool shadow = false;
     bool blur = false;
+    bool image_tint = false; // immediate single-pass raster multiplier
+    bool isolated_layers = false; // explicit immediate group composition
 };
+
+inline bool valid_image_tint(const Color& multiplier) noexcept {
+    const auto unit = [](float v) { return v >= 0.0f && v <= 1.0f; };
+    return unit(multiplier.r) && unit(multiplier.g) &&
+           unit(multiplier.b) && unit(multiplier.a);
+}
 
 struct TextMetrics {
     float width = 0.0f;
@@ -67,6 +77,19 @@ public:
 
     // Global opacity
     virtual void set_global_alpha(float alpha) = 0;
+
+    // Explicit group opacity is distinct from per-draw global alpha.
+    // Preflight is read-only and checks the admitted full-frame recording
+    // profile/budgets; actual resource preparation can still fail.
+    virtual void validate_layer_plan(float, float, float, std::size_t, std::size_t) const {
+        throw std::logic_error("renderer does not support isolated layers");
+    }
+    virtual void begin_layer(float) {
+        throw std::logic_error("renderer does not support isolated layers");
+    }
+    virtual void end_layer() {
+        throw std::logic_error("renderer does not support isolated layers");
+    }
 
     // Effects
     virtual void set_shadow(const Shadow& shadow) = 0;
@@ -119,6 +142,12 @@ public:
 
     // Image rendering
     virtual void draw_image(const std::string& src, float x, float y, float width, float height) = 0;
+
+    // Explicit effect; unsupported renderers must not silently draw the source.
+    virtual void draw_image_tinted(const std::string&, float, float, float, float,
+                                   const Color&) {
+        throw std::logic_error("renderer does not support raster image tint");
+    }
 
     // SVG rendering
     virtual void draw_svg(const std::string& src, float x, float y, float width, float height) = 0;
