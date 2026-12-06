@@ -456,7 +456,7 @@ flex_backend_d2d    → Direct2D/WIC/DirectWrite
 
 ### Test 1: Build the concrete core target without flex_dsl
 ```bash
-cmake --build --preset win-release-user --target flex_runtime
+slate build --preset release-mingw --target flex_runtime
 # flex_core / Flex::Core 是 interface target；实际构建目标是 flex_runtime
 ```
 

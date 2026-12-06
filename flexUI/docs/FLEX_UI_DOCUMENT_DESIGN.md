@@ -3,7 +3,7 @@
 - 状态：最小 vertical slice 已实现并验证
 - 日期：2026-07-15
 - 范围：Flex `ui` 语法、不可变 UI definition、Box-owned Element tree
-- 关联：[TURBOSCRIPT_CONTROLLER_DESIGN.md](TURBOSCRIPT_CONTROLLER_DESIGN.md)
+- 关联：[TOAD_CONTROLLER_DESIGN.md](TOAD_CONTROLLER_DESIGN.md)
 
 ## 决策
 
@@ -62,7 +62,7 @@ ui MainWindow {
 `UiDocumentDefinition` 是值语义定义：name、root、tag、id、typed properties 和有序 children。
 解析入口以 `shared_ptr<const UiDocumentDefinition>` 交付只读定义；C++ 调用方手工构造的定义会在
 实例化入口重新执行同一套校验。定义不包含 `Element*`、Widget、computed style、renderer 或
-TurboScript value。
+Toad value。
 
 解析入口返回结构化 result：
 
@@ -106,7 +106,7 @@ int main() {
 - `focusable`：bool。
 - `tab_index`：有限整数。
 - `attr.name`：显式 attribute；bool 转换为 `true`/`false` 字符串。
-- `on.event`：保存为 `data-flexui-on-event`，供后续 TurboScript controller 绑定。
+- `on.event`：保存为 `data-flexui-on-event`，供后续 Toad controller 绑定。
 - 其他 property：作为同名 attribute；bool true 表示存在，false 表示不存在。
 
 同一 alias 组不能重复，例如不能同时设置 `class` 与 `classes`，避免 unordered property map
@@ -118,7 +118,7 @@ int main() {
 factory。Registry 必须先做纯验证，再参与 detached build；不能使用全局单例，也不能返回
 不受 Box 管理的 Element。
 
-TurboScript 只接收 `{id, generation}` handle 和 `on.*` 事件，不接收裸 Element 指针。
+Toad 只接收 `{id, generation}` handle 和 `on.*` 事件，不接收裸 Element 指针。
 脚本 mutation 仍提交到同一 Box tree。
 
 ## 兼容性与回滚

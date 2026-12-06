@@ -1,0 +1,600 @@
+{
+  "targets": {
+    "benchmark_gcanvas_blur": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "flex_render_engine_gcanvas",
+          "gcanvas_window",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "benchmark_gcanvas_blur.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "benchmark_mir_expression": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_runtime",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "benchmark_mir_expression.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "benchmark_motion_path": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_runtime",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "benchmark_motion_path.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "test_animation": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_animation",
+          "sdk_salts_tiny_test"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_animation.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_animation",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_backend_modules": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_backend_opengl",
+          "flex_backend_vulkan",
+          "flex_backend_tui",
+          "flex_backend_d2d",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_backend_modules.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_backend_modules",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_behavior": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_runtime",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_behavior.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_behavior",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_binary": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_binary",
+          "flex",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_binary.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_binary",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_cubic_bezier": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_runtime",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_cubic_bezier.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_cubic_bezier",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_expr_c": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_expression",
+          "sdk_salts_tiny_test"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_expr_c.c"
+        ]
+      },
+      "test": {
+        "name": "test_expr_c",
+        "labels": [
+          "flex",
+          "parser"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_gcanvas_gpu": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "flex_render_engine_gcanvas",
+          "gcanvas_window",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_gpu.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_gcanvas_gpu",
+        "labels": [
+          "flex",
+          "gpu",
+          "opengl",
+          "vulkan"
+        ]
+      }
+    },
+    "test_gcanvas_renderer": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_render_engine_gcanvas",
+          "sdk_salts_tiny_test"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_renderer.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_gcanvas_renderer",
+        "labels": [
+          "flex",
+          "measurement"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_layout": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "sdk_salts_tiny_test",
+          "flex_backend_opengl",
+          "flex_backend_d2d"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_layout.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_layout",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_lexer_parser": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_compiler",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_lexer_parser.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_lexer_parser",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_property_cmeta": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_runtime",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_property_cmeta.cpp",
+          "cmeta_types_peer.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_property_cmeta",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_render": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_render",
+          "sdk_salts_tiny_test"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_render.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_render",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_runtime": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_runtime",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_runtime.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_runtime",
+        "labels": [
+          "flex"
+        ]
+      }
+    },
+    "test_standard": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex",
+          "sdk_salts_tiny_test",
+          "flex_backend_tui",
+          "flex_backend_opengl",
+          "flex_backend_d2d"
+        ],
+        "includeDirs": [
+          "../include",
+          "$root/vendor/tinyfsm",
+          "$root/tango/src"
+        ],
+        "defines": {
+          "FLEX_HAS_OPENGL": "1",
+          "FLEX_TEST_ASSET_DIR": "\"$root/flex/tests/../examples\"",
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_standard.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "libs": [
+              "user32",
+              "gdi32"
+            ],
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_standard",
+        "labels": [
+          "flex"
+        ]
+      }
+    }
+  }
+}

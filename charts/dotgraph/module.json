@@ -1,0 +1,266 @@
+{
+  "targets": {
+    "dotgraph": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "dotgraph_parser"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "flex_expression",
+          "sdk_salts_mustache",
+          "stun_dotgraph_layout"
+        ],
+        "includeDirs": [
+          "src"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/dotgraph_renderer.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "dotgraph_parser": {
+      "kind": "static",
+      "public": {
+        "includeDirs": [
+          "include",
+          "$builddir/generated/charts/dotgraph"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "src"
+        ]
+      },
+      "sources": {
+        "files": [
+          "$builddir/generated/charts/dotgraph/dotgraph_lexer_gen.c",
+          "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.c",
+          "src/dotgraph_parser_wrapper.c"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "dotgraph_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/dotgraph_parser.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.y"
+          ]
+        },
+        {
+          "name": "dotgraph_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.c",
+            "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.h"
+          ]
+        },
+        {
+          "name": "dotgraph_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/dotgraph/dotgraph_lexer_gen.c",
+            "$moduledir/src/dotgraph_lexer.re"
+          ],
+          "inputs": [
+            "src/dotgraph_lexer.re",
+            "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/dotgraph/dotgraph_lexer_gen.c"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "dotgraph_parser_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "dotgraph",
+          "flex_dotgraph_adapter",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/dotgraph_parser_tests.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "DotGraphParserTest",
+        "labels": [
+          "charts",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
+    "flex_dotgraph_adapter": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "dotgraph",
+          "flexUI"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "chart_ui"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/flex_dotgraph.cpp",
+          "src/flexui_dotgraph.cpp",
+          "src/flexui_dotgraph_snapshot.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "stun_dotgraph_layout": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "graph_core"
+        ]
+      },
+      "private": {
+        "deps": [
+          "graph_layered",
+          "graph_orthogonal",
+          "graph_polyline",
+          "graph_polyline_nudging",
+          "graph_nudging",
+          "graph_port_bindings"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/dotgraph_layout.cpp"
+        ]
+      }
+    },
+    "test_dotgraph_ui_xml": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flex_dotgraph_adapter",
+          "chart_ui",
+          "flex",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "tests/test_dotgraph_ui_xml.cpp"
+        ]
+      },
+      "test": {
+        "name": "DotGraphXmlTest",
+        "labels": [
+          "charts",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    }
+  }
+}

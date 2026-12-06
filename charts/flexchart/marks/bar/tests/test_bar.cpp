@@ -1,4 +1,4 @@
-#include "tinytest.h"
+#include "tinytest.hpp"
 #include "flexchart/bar/bar_parser.h"
 #include "flexchart/mark_renderer_registry.h"
 #include "chart_component_internal.h"
@@ -81,17 +81,17 @@ spec("flexchart_bar") {
             check(records.size() == 3);
 
             // Record 0: month=Jan, revenue=35
-            check_string_eq(get_string_val(records[0].get("month")), "Jan");
+            check_equal(get_string_val(records[0].get("month")), "Jan");
             check(get_double_val(records[0].get("revenue")) > 34.9);
             check(get_double_val(records[0].get("revenue")) < 35.1);
 
             // Record 1: month=Feb, revenue=84
-            check_string_eq(get_string_val(records[1].get("month")), "Feb");
+            check_equal(get_string_val(records[1].get("month")), "Feb");
             check(get_double_val(records[1].get("revenue")) > 83.9);
             check(get_double_val(records[1].get("revenue")) < 84.1);
 
             // Record 2: month=Mar, revenue=55
-            check_string_eq(get_string_val(records[2].get("month")), "Mar");
+            check_equal(get_string_val(records[2].get("month")), "Mar");
             check(get_double_val(records[2].get("revenue")) > 54.9);
             check(get_double_val(records[2].get("revenue")) < 55.1);
         }
