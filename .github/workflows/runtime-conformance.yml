@@ -266,8 +266,14 @@ jobs:
           test -n "$driver"
           xvfb-run -a env LD_PRELOAD="$driver" slate test --preset linux-asan --build-dir build/runtime-conformance \
             --filter test_gcanvas_window_host
-          xvfb-run -a env LD_PRELOAD="$driver" slate test --preset linux-asan --build-dir build/runtime-conformance \
-            --filter test_flexui_desktop_editor_smoke
+          # The visible Vulkan run uses Lavapipe under Xvfb. Keep its ICD
+          # mapped as well so LeakSanitizer can inspect the driver's roots.
+          vulkan_driver="$(find /usr/lib/x86_64-linux-gnu -maxdepth 1 -name 'libvulkan_lvp.so' -print -quit)"
+          vulkan_icd="$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)"
+          test -n "$vulkan_driver" && test -n "$vulkan_icd"
+          xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
+            slate test --preset linux-asan --build-dir build/runtime-conformance \
+              --filter test_flexui_desktop_editor_smoke
 
       # Record the one actual native sanitizer run. ASan on Linux enables
       # leak detection with ASAN_OPTIONS=detect_leaks=1. Do not rebuild
