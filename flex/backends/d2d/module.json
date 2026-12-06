@@ -5,7 +5,7 @@
       "public": {
         "deps": [
           "flex_render",
-          "canvas_svg"
+          "gcanvas_svg"
         ],
         "includeDirs": [
           "include"

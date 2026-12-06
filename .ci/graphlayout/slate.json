@@ -1,6 +1,14 @@
 {
   "libraries": [
-    "../../build/dependencies/gcanvas-0.0.3/layout/module.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_core/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_layered/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_nudging/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_orthogonal/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_polyline/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_polyline_nudging/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_port_bindings/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_projection/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_tidy_tree/pkg.json",
     "../../charts/tests/layout/module.json"
   ],
   "defaultPreset": "layout",

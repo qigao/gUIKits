@@ -10,7 +10,6 @@
           "sdk_salts_tiny_test"
         ],
         "includeDirs": [
-          "$root/build/dependencies/gcanvas-0.0.3/gcanvas/src",
           "$root/vendor/tinyfsm",
           "$vcpkg/include"
         ],

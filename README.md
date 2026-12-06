@@ -62,8 +62,9 @@ animation, numerical MIR, layout, and physics capabilities.
 ## Build with Slate
 
 The native build uses Slate, Ninja, and one vcpkg installation per compiler
-ABI. Slate restores gCanvas and GraphLayout from the same 0.0.3 source
-release and builds them with the selected toolchain. [gCanvas 0.0.3](https://github.com/qigao/gCanvas/releases/tag/v0.0.3)
+ABI. `slate exec restore-gcanvas` verifies and extracts the published gCanvas
+and GraphLayout SDK for the native platform. Slate imports its
+`share/slate/<target>/pkg.json` files. [gCanvas 0.0.4](https://github.com/qigao/gCanvas/releases/tag/v0.0.4)
 
 ### Windows x64
 
@@ -105,8 +106,9 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 
 ### Focused validation
 
-- Run GraphLayout and the chart adapters with `slate test --root .ci/graphlayout`
-  after restoring gCanvas.
+- Run the chart adapter tests against the published GraphLayout SDK with
+  `slate test --root .ci/graphlayout` after restoring gCanvas. The gCanvas
+  release matrix qualifies the GraphLayout algorithms.
 - Run Tango with `slate test --root .ci/tango` after setting `SALTS_BASE_ROOT`
   to the platform SDK prefix.
 - Run the highlighter loader with `slate test --root flexUI/tests/highlighter_loader_contract`.
@@ -117,9 +119,9 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 
 ### SDK pins
 
-The existing SDK restore command verifies the published archive digests and
-keeps each SDK in a separate prefix. The root `vcpkg.json` pins FreeType,
-libpng, zlib, and GLFW to the versions selected by gCanvas 0.0.3.
+The SDK restore commands verify the published archive digests and keep each
+SDK in a separate prefix. The gCanvas archive supplies its own renderer
+dependencies. The root `vcpkg.json` pins the remaining Stun dependencies.
 
 | SDK | Version | Environment root |
 | --- | --- | --- |
