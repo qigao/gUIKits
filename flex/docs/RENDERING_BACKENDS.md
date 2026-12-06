@@ -135,6 +135,7 @@ slate run --preset release-mingw --target benchmark_gcanvas_blur
 
 `benchmark_gcanvas_blur` 通过 `slate run` 独立执行。它在隐藏的真实 OpenGL/Vulkan 窗口上预热后，
 分别测量 16 个图元的典型帧和 96 个图元的压力帧；每组三分之一为 arbitrary path，
+CPU 小项分别测量 SVG 路径解析及公开 `prepare_path` API 的填充和描边准备耗时。
 TinyTest 的主结果包含 Flex adapter、path 解析/tessellation、命令提交、GPU 执行与
 present/fence；附加 segment 输出把 `record`、`submit`、`present` 分开。OpenGL 的
 `submit` 包含 draw 提交（不强制 `glFinish`），Vulkan 的 `submit` 包含 upload/command recording、
