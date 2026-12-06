@@ -345,6 +345,26 @@
         ],
         "program": "${artifact:flexui_desktop_editor}"
       }
+    },
+    "flexui_desktop_editor_smoke_marquee_capture_test": {
+      "kind": "header_only",
+      "when": {
+        "os": ["linux", "windows"]
+      },
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_marquee_capture",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-marquee-capture"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
     }
   }
 }

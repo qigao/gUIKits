@@ -1440,7 +1440,8 @@ int run_boundary_smoke(
 // state until Ctrl+G publishes one native GraphEditDocument transaction.
 int run_marquee_smoke(
     flexUI::GCanvasPluginWindowHost &host,
-    const std::shared_ptr<charts::ui::GraphEditDocument> &model) {
+    const std::shared_ptr<charts::ui::GraphEditDocument> &model,
+    bool native_capture) {
   auto pumped = host.pump_once(0.0);
   if (!pumped) return fail("marquee initial frame", pumped.error.message);
   auto &box = host.application().box();
@@ -1491,13 +1492,29 @@ int run_marquee_smoke(
       model->snapshot().revision != before_revision ||
       model->undo_count() != 0)
     return fail("marquee uncommitted", "selection preview mutated the graph");
-  // This smoke case uses a hidden window. ChartUiTest checks rendering
-  // during the preview, and this host pumps the completed selection after
-  // the Box releases its pointer capture.
+  if (native_capture) {
+    for (int frame = 0; frame < 2; ++frame) {
+      box.invalidate();
+      pumped = host.pump_once(0.0);
+      if (!pumped)
+        return fail("marquee native capture frame", pumped.error.window_error.message);
+      if (!host.window_host().has_native_pointer_capture() ||
+          box.capturing_element() != graph ||
+          model->snapshot().revision != before_revision)
+        return fail("marquee native capture lease",
+                    "the native window lost pointer capture during the gesture");
+    }
+  }
   auto released = up();
   if (!host.application().dispatch_event(released) || !released.handled ||
       box.capturing_element() != nullptr)
     return fail("marquee release", "owner failed to release pointer on MouseUp");
+  if (native_capture) {
+    pumped = host.pump_once(0.0);
+    if (!pumped) return fail("marquee native release", pumped.error.window_error.message);
+    if (host.window_host().has_native_pointer_capture())
+      return fail("marquee native release", "pointer capture survived MouseUp");
+  }
   box.update();
   if (!alpha->attribute("data-selected") ||
       *alpha->attribute("data-selected") != "true" ||
@@ -1593,6 +1610,7 @@ int main(int argc, char **argv) {
   bool selection_smoke = false;
   bool boundary_smoke = false;
   bool marquee_smoke = false;
+  bool native_capture_smoke = false;
   bool native_paint = false;
   if (argc == 2 && std::string_view(argv[1]) == "--smoke") {
     smoke = true;
@@ -1626,6 +1644,10 @@ int main(int argc, char **argv) {
   } else if (argc == 2 && std::string_view(argv[1]) == "--smoke-marquee") {
     smoke = true;
     marquee_smoke = true;
+  } else if (argc == 2 && std::string_view(argv[1]) == "--smoke-marquee-capture") {
+    smoke = true;
+    marquee_smoke = true;
+    native_capture_smoke = true;
   } else if (argc == 2 && std::string_view(argv[1]) == "--native-paint") {
     native_paint = true;
   } else if (argc != 1) {
@@ -1633,7 +1655,8 @@ int main(int argc, char **argv) {
                 "usage: flexui_desktop_editor "
                 "[--smoke|--smoke-async|--smoke-group|--smoke-hierarchy|"
                 "--smoke-semantic|--smoke-topology|--smoke-delete|--smoke-ungroup|"
-                "--smoke-selection|--smoke-boundary|--smoke-marquee|--native-paint]");
+                "--smoke-selection|--smoke-boundary|--smoke-marquee|"
+                "--smoke-marquee-capture|--native-paint]");
   }
 
   std::error_code path_error;
@@ -1729,8 +1752,10 @@ int main(int argc, char **argv) {
   if (const auto status = graph_model->initialize(std::move(initial_graph)); !status) {
     return fail("graph source", status.message);
   }
+  auto config = window_config(smoke, native_paint || async_routing);
+  if (native_capture_smoke) config.window.visible = true;
   auto built = flexUI::GCanvasPluginWindowHost::create(
-      window_config(smoke, native_paint || async_routing),
+      std::move(config),
       application_builder(std::move(sources), timeline_model, graph_model, async_routing),
       std::move(plugins),
       capability_manifest(), kShutdownTimeout);
@@ -1739,7 +1764,7 @@ int main(int argc, char **argv) {
   }
 
   if (marquee_smoke)
-    return run_marquee_smoke(*built.host, graph_model);
+    return run_marquee_smoke(*built.host, graph_model, native_capture_smoke);
   if (boundary_smoke)
     return run_boundary_smoke(*built.host, graph_model);
   if (selection_smoke)
