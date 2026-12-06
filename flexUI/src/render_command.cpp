@@ -663,6 +663,17 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
         return renderer.prepare_local_rect(rect->x,rect->y,rect->width,rect->height,
                                            rect->radius,rect->fill,rect->stroke,rect->stroke_width,
                                            transform,alpha,remaining_quads);
+      if (const auto* circle=std::get_if<DrawCircleCommand>(&command))
+        return renderer.prepare_local_round_shape(circle->cx,circle->cy,circle->radius,
+                                                  std::nullopt,circle->fill,circle->stroke,
+                                                  circle->stroke_width,transform,alpha,remaining_quads);
+      if (const auto* ellipse=std::get_if<DrawEllipseCommand>(&command))
+        return renderer.prepare_local_round_shape(ellipse->cx,ellipse->cy,ellipse->radius_x,
+                                                  ellipse->radius_y,ellipse->fill,ellipse->stroke,
+                                                  ellipse->stroke_width,transform,alpha,remaining_quads);
+      if (const auto* line=std::get_if<DrawLineCommand>(&command))
+        return renderer.prepare_local_line(line->x1,line->y1,line->x2,line->y2,line->paint,
+                                           line->width,transform,alpha,remaining_quads);
       if (const auto* image=std::get_if<DrawImageCommand>(&command))
         return renderer.prepare_local_image(image->src,image->x,image->y,image->width,
                                              image->height,image->tint,transform,alpha);

@@ -99,3 +99,7 @@ Local preflight uses the same native quad projection as ordinary image and analy
 ## Styled rectangles and tinted images
 
 Gradient fills and stroke meshes retain their ordinary paint order and share the prepared path budget. Fixed image tint uses the same native image quad and material as replay.
+
+## Round shapes and capped lines
+
+Round shapes use native analytic coverage or prepared meshes according to the ordinary drawing rules. Capped lines reuse the ordinary round stroke geometry and the shared frame budget.
