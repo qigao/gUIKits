@@ -65,8 +65,7 @@
         "deps": [
           "flexUI",
           "flex",
-          "graph_orthogonal",
-          "graph_port_bindings"
+          "graphlayout"
         ],
         "includeDirs": [
           "include"

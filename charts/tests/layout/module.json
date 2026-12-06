@@ -4,12 +4,7 @@
       "kind": "executable",
       "private": {
         "deps": [
-          "graph_layered",
-          "graph_orthogonal",
-          "graph_polyline",
-          "graph_nudging",
-          "graph_polyline_nudging",
-          "graph_port_bindings"
+          "graphlayout"
         ],
         "includeDirs": [
           "../../dotgraph/include",
@@ -36,8 +31,7 @@
       "kind": "executable",
       "private": {
         "deps": [
-          "graph_projection",
-          "graph_tidy_tree"
+          "graphlayout"
         ],
         "includeDirs": [
           "../../infographic/include/infographic"
@@ -61,7 +55,7 @@
       "kind": "executable",
       "private": {
         "deps": [
-          "graph_tidy_tree"
+          "graphlayout"
         ],
         "includeDirs": [
           "../../mermaid/mindmap/include"
