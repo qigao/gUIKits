@@ -1280,6 +1280,12 @@ Box::inspect_subtree_borrowers(const Element *subtree_root) const noexcept {
     for (const Element *host : keyed_repeater_hosts_) {
       if (visited.count(host) != 0) ++result.keyed_repeater_hosts;
     }
+    for (const auto& owner : elements_) {
+      if (owner->click_callback() && visited.count(owner.get()) == 0) {
+        ++result.outside_native_click_callbacks;
+      }
+    }
+    result.box_event_callbacks = events_.global_callback_count();
     return result;
   } catch (...) {
     result.error = BoxSubtreeBorrowErrorCode::AllocationFailed;

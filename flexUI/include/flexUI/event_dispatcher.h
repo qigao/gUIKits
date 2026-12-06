@@ -55,6 +55,11 @@ public:
   void detach_subtree(Element *root);
   bool is_dispatching() const noexcept { return dispatch_depth_ != 0; }
 
+  std::size_t global_callback_count() const noexcept {
+    return std::size_t{static_cast<bool>(callback_)} +
+           std::size_t{static_cast<bool>(framework_callback_)};
+  }
+
   // 全局事件回调
   void set_event_callback(EventCallback cb) { callback_ = cb; }
 

@@ -2560,3 +2560,52 @@ spec("FlexUI XML module import inspection shares strict compiler admission polic
     check(over.error.code == flexUI::UiDocumentErrorCode::SourceTooLarge);
   }
 }
+
+spec("FlexUI scoped borrower inspection reports opaque native callbacks") {
+  it("counts sibling, detached, and Box-wide callbacks without invoking them") {
+    flexUI::Box box(nullptr);
+    auto* root = box.create("main", "root");
+    auto* target = box.create("div", "target");
+    auto* sibling = box.create("div", "sibling");
+    auto* detached = box.create("div", "detached");
+    root->append(target);
+    root->append(sibling);
+    box.set_root(root);
+    int invocations = 0;
+
+    target->on_click([&] { ++invocations; });
+    sibling->on_click([&] { ++invocations; });
+    detached->on_click([&] { ++invocations; });
+    box.set_event_callback([&](flexUI::Element&, const flexUI::Event&) {
+      ++invocations;
+    });
+    const auto public_only = box.inspect_subtree_borrowers(target);
+    check(static_cast<bool>(public_only));
+    check_equal(public_only.native_click_callbacks, std::size_t{1});
+    check_equal(public_only.outside_native_click_callbacks, std::size_t{2});
+    check_equal(public_only.box_event_callbacks, std::size_t{1});
+
+    box.set_framework_event_callback([&](flexUI::Element&, const flexUI::Event&) {
+      ++invocations;
+    });
+    check_equal(box.inspect_subtree_borrowers(target).box_event_callbacks,
+                std::size_t{2});
+
+    target->on_click({});
+    box.set_event_callback({});
+    const auto released_local = box.inspect_subtree_borrowers(target);
+    check(static_cast<bool>(released_local));
+    check_equal(released_local.native_click_callbacks, std::size_t{0});
+    check_equal(released_local.outside_native_click_callbacks, std::size_t{2});
+    check_equal(released_local.box_event_callbacks, std::size_t{1});
+
+    sibling->on_click({});
+    detached->on_click({});
+    box.set_framework_event_callback({});
+    const auto cleared = box.inspect_subtree_borrowers(target);
+    check(static_cast<bool>(cleared));
+    check_equal(cleared.outside_native_click_callbacks, std::size_t{0});
+    check_equal(cleared.box_event_callbacks, std::size_t{0});
+    check_equal(invocations, 0);
+  }
+}

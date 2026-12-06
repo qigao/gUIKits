@@ -69,6 +69,9 @@ struct BoxSubtreeBorrowSnapshot {
   std::size_t retained_animation_elements = 0;
   std::size_t styled_element_cache_entries = 0;
   std::size_t container_width_cache_entries = 0;
+  // These callbacks can capture an element in any scope.
+  std::size_t outside_native_click_callbacks = 0;
+  std::size_t box_event_callbacks = 0;
 
   explicit operator bool() const noexcept {
     return error == BoxSubtreeBorrowErrorCode::None;
