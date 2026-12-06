@@ -621,7 +621,7 @@ suite("Flex gCanvas renderer") {
     renderer->set_transform(affine);
     rect->replay(*renderer);
     image->replay(*renderer);
-    check_equal(canvas.paths,2);
+    check_equal(canvas.prepared_paths, 2);
     check_equal(canvas.images,1);
     check_true(canvas.rects.empty());
     renderer->set_transform(axis);
