@@ -82,10 +82,12 @@ private:
   
   void set_global_alpha(float alpha) { flex_renderer_->set_global_alpha(alpha); }
   void validate_layer_plan(float width, float height, float pixel_ratio,
-                           std::size_t depth, std::size_t count) const {
-    flex_renderer_->validate_layer_plan(width, height, pixel_ratio, depth, count);
+                           std::size_t depth, std::size_t count,
+                           std::size_t filters = 0) const {
+    flex_renderer_->validate_layer_plan(width, height, pixel_ratio, depth, count, filters);
   }
   void begin_layer(float opacity) { flex_renderer_->begin_layer(opacity); }
+  void begin_gaussian_layer(float opacity) { flex_renderer_->begin_gaussian_layer(opacity); }
   void end_layer() { flex_renderer_->end_layer(); }
   void set_shadow(const flex::Shadow& shadow) { flex_renderer_->set_shadow(shadow); }
   void clear_shadow() { flex_renderer_->clear_shadow(); }

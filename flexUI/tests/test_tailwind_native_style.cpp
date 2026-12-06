@@ -22,6 +22,7 @@ static_assert(static_cast<std::uint16_t>(StylePropertyId::Visibility) == 24);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::ImageTintStrength) == 25);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::ImageTintColor) == 26);
 static_assert(static_cast<std::uint16_t>(StylePropertyId::GroupOpacity) == 27);
+static_assert(static_cast<std::uint16_t>(StylePropertyId::GroupGaussian5) == 28);
 
 namespace {
 
@@ -53,6 +54,27 @@ void check_paint_equal(const ComputedStyle& actual,
 } // namespace
 
 suite("Native Tailwind canonical style bridge") {
+    it("rejects fractional Gaussian5 including before double narrowing") {
+        const auto* property = flexUI::detail::style_property_descriptor(StylePropertyId::GroupGaussian5);
+        check_not_null(property);
+        if (!property) return;
+        check_true((property->flags & flexUI::detail::STYLE_PROPERTY_DISCRETE) != 0);
+        check_true((property->flags & (flexUI::detail::STYLE_PROPERTY_ANIMATABLE |
+                                      flexUI::detail::STYLE_PROPERTY_TRANSITIONABLE)) == 0);
+        float value = -1.0f;
+        check_true(flexUI::detail::style_property_number_from_double(*property, 1.0, value));
+        check_equal(value, 1.0f);
+        for (const double invalid : {0.5, 1.0000000000000002, 0.9999999999999999, -0.1, 2.0}) {
+            check_false(flexUI::detail::style_property_number_from_double(*property, invalid, value));
+            check_equal(value, 1.0f);
+        }
+        ComputedStyle candidate = base_style();
+        check_true(bool(write_native_declaration({StylePropertyId::GroupGaussian5, 1.0f}, candidate)));
+        check_equal(candidate.group_gaussian5, 1.0f);
+        check_false(bool(write_native_declaration({StylePropertyId::GroupGaussian5, 0.5f}, candidate)));
+        check_equal(candidate.group_gaussian5, 1.0f);
+    }
+
     it("keeps isolated opacity non-inherited and distinct from ordinary paint opacity") {
         const auto program = compile_native_class_list("group-opacity-50 hover:group-opacity-75");
         check_true(bool(program));

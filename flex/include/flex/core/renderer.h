@@ -31,6 +31,7 @@ struct RendererCapabilities {
     bool blur = false;
     bool image_tint = false; // immediate single-pass raster multiplier
     bool isolated_layers = false; // explicit immediate group composition
+    bool gaussian_layers = false; // fixed physical-pixel Gaussian5 on a subtree
 };
 
 inline bool valid_image_tint(const Color& multiplier) noexcept {
@@ -81,11 +82,15 @@ public:
     // Explicit group opacity is distinct from per-draw global alpha.
     // Preflight is read-only and checks the admitted full-frame recording
     // profile/budgets; actual resource preparation can still fail.
-    virtual void validate_layer_plan(float, float, float, std::size_t, std::size_t) const {
+    virtual void validate_layer_plan(float, float, float, std::size_t, std::size_t,
+                                     std::size_t = 0) const {
         throw std::logic_error("renderer does not support isolated layers");
     }
     virtual void begin_layer(float) {
         throw std::logic_error("renderer does not support isolated layers");
+    }
+    virtual void begin_gaussian_layer(float) {
+        throw std::logic_error("renderer does not support Gaussian5 layers");
     }
     virtual void end_layer() {
         throw std::logic_error("renderer does not support isolated layers");

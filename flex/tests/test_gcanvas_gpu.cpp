@@ -340,6 +340,37 @@ void validate_isolated_layers(gcanvas::Context& context, flex::Renderer& rendere
   expect(45, 8, 0, 0, 0);
   expect(8, 55, 64, 64, 64);
 }
+
+void validate_gaussian_layers(gcanvas::Context& context, flex::Renderer& renderer,
+                              gcanvas::Backend backend) {
+  check_true(renderer.capabilities().gaussian_layers);
+  renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 1, 1, 1);
+  check_throws_as(renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 1, 1, 2),
+                  std::invalid_argument);
+  renderer.begin_frame(kCanvasWidth, kCanvasHeight, 1);
+  renderer.clear({0,0,0,1});
+  renderer.begin_gaussian_layer(0.5f);
+  renderer.draw_rect(8,8,1,1,0,flex::Paint::solid(flex::Color{1,1,1,1}),flex::Paint::none(),0);
+  renderer.end_layer();
+  renderer.end_frame();
+  const auto pixels = context.read_pixels();
+  context.present_frame();
+  double weights[5]{}, sum = 0;
+  for (int k = -2; k <= 2; ++k) sum += weights[k+2] = std::exp(-0.5*k*k);
+  for (auto& w : weights) w /= sum;
+  for (int y = 4; y <= 12; ++y) {
+    for (int x = 4; x <= 12; ++x) {
+      const int dx = x-8, dy = y-8;
+      const int expected = std::abs(dx)<=2 && std::abs(dy)<=2
+        ? static_cast<int>(std::lround(0.5 * std::lround(
+            std::lround(255.0*weights[dx+2])*weights[dy+2]))) : 0;
+      const auto p = sample_pixel(pixels, backend, x, y);
+      check_true(std::abs(static_cast<int>(p.r)-expected)<=3 &&
+                 std::abs(static_cast<int>(p.g)-expected)<=3 &&
+                 std::abs(static_cast<int>(p.b)-expected)<=3 && p.a>=250);
+    }
+  }
+}
 #endif
 
 void validate_backend(gcanvas::Backend backend) {
@@ -373,6 +404,7 @@ void validate_backend(gcanvas::Backend backend) {
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
   validate_image_tint(context, *renderer, backend);
   validate_isolated_layers(context, *renderer, backend);
+  validate_gaussian_layers(context, *renderer, backend);
 #endif
 
   auto definition = flex::Definition::load(standard_scene_source());

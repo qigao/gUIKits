@@ -37,6 +37,7 @@ enum StylePropertyImpact : std::uint32_t {
 enum class StylePropertyDomain : std::uint8_t {
     Unrestricted,
     UnitInterval,
+    BinarySwitch, // numeric source must be exactly 0 or 1 before narrowing
 };
 
 using StylePropertyReadFn = bool (*)(const ComputedStyle&, void*);
