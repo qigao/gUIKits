@@ -585,7 +585,7 @@ suite("Flex gCanvas renderer") {
 #endif
 
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-  it("prepares affine rectangles and images from the native draw geometry") {
+  it("prepares affine styled primitives from the native draw geometry") {
     RecordingContext canvas(96,64);
     canvas.local_text_fixture=true;
     auto renderer=flex::render::engines::gcanvas::create_renderer(canvas);
@@ -613,6 +613,22 @@ suite("Flex gCanvas renderer") {
     check_true(analytic.has_value());
     check_true(image.has_value());
     check_equal(budget,retained);
+    const auto circle=renderer->prepare_local_round_shape(14,12,4,std::nullopt,solid,solid,1,
+                                                          axis,.5f,budget);
+    const auto nonuniform=flex::create_transform(10,8,0,1.5f,.75f);
+    const auto ellipse=renderer->prepare_local_round_shape(12,12,4,3.0f,solid,solid,1,
+                                                           nonuniform,.5f,budget);
+    check_true(circle.has_value());
+    check_true(ellipse.has_value());
+    check_equal(budget,retained);
+    const auto round_mesh=renderer->prepare_local_round_shape(8,10,4,std::nullopt,solid,solid,1,
+                                                              affine,.5f,budget);
+    check_true(round_mesh.has_value());
+    check_true(budget<retained);
+    const auto after_round=budget;
+    const auto segment=renderer->prepare_local_line(1,2,9,2,solid,2,affine,.5f,budget);
+    check_true(segment.has_value());
+    check_true(budget<after_round);
     check_equal(canvas.paths,0);
     check_true(canvas.rects.empty());
     check_equal(canvas.images,0);
@@ -633,6 +649,21 @@ suite("Flex gCanvas renderer") {
     check_equal(canvas.rects.front().y,11.0f);
     check_equal(canvas.rects.front().width,16.0f);
     check_throws_as(image->replay(*renderer),std::logic_error);
+    circle->replay(*renderer);
+    check_equal(canvas.fill_circles,1);
+    check_equal(canvas.stroke_circles,1);
+    check_equal(canvas.paths,2);
+    renderer->set_transform(nonuniform);
+    ellipse->replay(*renderer);
+    check_equal(canvas.fill_ellipses,1);
+    check_equal(canvas.stroke_ellipses,1);
+    check_equal(canvas.paths,2);
+    renderer->set_transform(affine);
+    round_mesh->replay(*renderer);
+    segment->replay(*renderer);
+    check_equal(canvas.paths,5);
+    check_equal(canvas.fill_circles,1);
+    check_equal(canvas.fill_ellipses,1);
     renderer->end_frame();
   }
 #endif

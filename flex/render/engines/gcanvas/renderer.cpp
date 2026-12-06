@@ -108,6 +108,18 @@ bool has_uniform_scale(const Transform& transform) {
   return path;
 }
 
+::gcanvas::Path ellipse_path(float cx,float cy,float rx,float ry) {
+  ::gcanvas::Path path;
+  path.ellipse(cx,cy,rx,ry);
+  return path;
+}
+
+::gcanvas::Path segment_path(float x1,float y1,float x2,float y2) {
+  ::gcanvas::Path path;
+  path.move_to(x1,y1).line_to(x2,y2);
+  return path;
+}
+
 float cross(const Vec2& first, const Vec2& second, const Vec2& point) {
   return (second.x - first.x) * (point.y - first.y) -
          (second.y - first.y) * (point.x - first.x);
@@ -616,8 +628,7 @@ public:
     if (paint.type == Paint::Type::None || width <= 0.0f) {
       return;
     }
-    ::gcanvas::Path path;
-    path.move_to(x1, y1).line_to(x2, y2);
+    const auto path=segment_path(x1,y1,x2,y2);
     validate_sampled_shadow();
     draw_sampled_path_outer_shadow(path, width);
     draw_path_content(path, paint, width);
@@ -636,7 +647,7 @@ public:
     if (analytic_outer) {
       draw_rect_shadow(x, y, w, h, radius, fill, stroke, stroke_width);
     }
-    if (rectangle_requires_path(fill,stroke,state_.transform) || has_blur() ||
+    if (shape_requires_path(fill,stroke,state_.transform,true) || has_blur() ||
         (has_shadow() && state_.shadow.inset && fill.type == Paint::Type::None)) {
       const auto path=rectangle_path(x,y,w,h,radius);
       if (state_.shadow.inset &&
@@ -702,12 +713,9 @@ public:
     if (analytic_outer) {
       draw_circle_shadow(cx, cy, radius, fill, stroke, stroke_width);
     }
-    if (requires_path(fill, false) || requires_path(stroke, true) ||
-        !axis_aligned(state_.transform) || !has_uniform_scale(state_.transform) ||
-        has_blur() ||
+    if (shape_requires_path(fill,stroke,state_.transform,true) || has_blur() ||
         (has_shadow() && state_.shadow.inset && fill.type == Paint::Type::None)) {
-      ::gcanvas::Path path;
-      path.ellipse(cx, cy, radius, radius);
+      const auto path=ellipse_path(cx,cy,radius,radius);
       if (state_.shadow.inset &&
           (fill.type == Paint::Type::None || !axis_aligned(state_.transform) ||
            !has_uniform_scale(state_.transform))) {
@@ -758,11 +766,8 @@ public:
     if (rx == 0.0f || ry == 0.0f) {
       return;
     }
-    const bool analytic = !has_shadow() && !has_blur() && axis_aligned(state_.transform) &&
-                          (fill.type == Paint::Type::None ||
-                           fill.type == Paint::Type::Solid) &&
-                          (stroke.type == Paint::Type::None ||
-                           stroke.type == Paint::Type::Solid);
+    const bool analytic = !has_shadow() && !has_blur() &&
+                          !shape_requires_path(fill,stroke,state_.transform,false);
     if (analytic) {
       const Vec2 center = state_.transform * Vec2{cx, cy};
       const float transformed_rx = rx * std::fabs(state_.transform.data[0]);
@@ -778,8 +783,7 @@ public:
       }
       return;
     }
-    ::gcanvas::Path path;
-    path.ellipse(cx, cy, rx, ry);
+    const auto path=ellipse_path(cx,cy,rx,ry);
     const bool inset_shadow = has_shadow() && state_.shadow.inset;
     if (inset_shadow &&
         (fill.type == Paint::Type::None || !axis_aligned(state_.transform))) {
@@ -913,7 +917,7 @@ public:
         !std::isfinite(radius) || radius<0 || radius>(std::min)(w,h) ||
         !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
       return std::nullopt;
-    if (rectangle_requires_path(fill,stroke,transform))
+    if (shape_requires_path(fill,stroke,transform,true))
       return prepare_path_proof(rectangle_path(x,y,w,h,radius),fill,stroke,stroke_width,
                                 transform,alpha,remaining_quads,*projection);
     const auto bounds=transformed_rect(x,y,w,h,transform);
@@ -925,6 +929,43 @@ public:
         if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared rectangle alpha changed");
         renderer.draw_rect(x,y,w,h,radius,fill,stroke,stroke_width);
       }};
+  }
+
+  std::optional<LocalPaintProof> prepare_local_round_shape(
+      float cx,float cy,float rx,std::optional<float> ry,const Paint& fill,const Paint& stroke,
+      float width,const Transform& transform,float alpha,std::size_t& remaining_quads) const override {
+    const auto projection=local_projection();
+    const float radius_y=ry.value_or(rx);
+    if (!projection || !std::isfinite(rx) || !std::isfinite(radius_y) ||
+        rx<=0 || radius_y<=0 || !std::isfinite(width) ||
+        (fill.type==Paint::Type::None && (stroke.type==Paint::Type::None || width<=0)))
+      return std::nullopt;
+    if (shape_requires_path(fill,stroke,transform,!ry))
+      return prepare_path_proof(ellipse_path(cx,cy,rx,radius_y),fill,stroke,width,
+                                transform,alpha,remaining_quads,*projection);
+    const Vec2 center=transform*Vec2{cx,cy};
+    const float transformed_rx=rx*std::fabs(transform.data[0]);
+    // The existing circle uses its uniform x scale for both radii.
+    const float transformed_ry=ry ? radius_y*std::fabs(transform.data[4]) : transformed_rx;
+    const auto physical=context_.ellipse_quad_bounds(center.x,center.y,transformed_rx,transformed_ry);
+    if (physical.empty()) return std::nullopt;
+    return LocalPaintProof{logical_source(physical,projection->scale),
+      [this,cx,cy,rx,ry,fill,stroke,width,transform,alpha,projection=*projection](Renderer& target) {
+        auto& renderer=require_local_replay(target,transform,projection);
+        if (renderer.state_.alpha!=alpha) throw std::logic_error("Prepared round shape alpha changed");
+        if (ry) renderer.draw_ellipse(cx,cy,rx,*ry,fill,stroke,width);
+        else renderer.draw_circle(cx,cy,rx,fill,stroke,width);
+      }};
+  }
+
+  std::optional<LocalPaintProof> prepare_local_line(
+      float x1,float y1,float x2,float y2,const Paint& paint,float width,
+      const Transform& transform,float alpha,std::size_t& remaining_quads) const override {
+    const auto projection=local_projection();
+    if (!projection || paint.type==Paint::Type::None || width<=0) return std::nullopt;
+    if (!std::isfinite(width)) throw std::invalid_argument("Prepared line width must be finite");
+    return prepare_path_proof(segment_path(x1,y1,x2,y2),Paint::none(),paint,width,
+                              transform,alpha,remaining_quads,*projection);
   }
 
   std::optional<LocalPaintProof> prepare_local_image(
@@ -1312,20 +1353,13 @@ private:
                       std::fabs(state_.transform.data[4]));
   }
 
-  static bool rectangle_requires_path(const Paint& fill,const Paint& stroke,
-                                      const Transform& transform) {
-    return requires_path(fill,false) || requires_path(stroke,true) ||
-           !has_uniform_scale(transform);
-  }
-
-  static bool requires_path(const Paint& paint, bool) {
-    if (paint.type == Paint::Type::None) {
-      return false;
-    }
-    if (paint.type != Paint::Type::Solid) {
-      return true;
-    }
-    return false;
+  static bool shape_requires_path(const Paint& fill,const Paint& stroke,
+                                  const Transform& transform,bool uniform) {
+    const auto gradient=[](const Paint& paint) {
+      return paint.type!=Paint::Type::None && paint.type!=Paint::Type::Solid;
+    };
+    return gradient(fill) || gradient(stroke) ||
+           !(uniform ? has_uniform_scale(transform) : axis_aligned(transform));
   }
 
   bool prepare_paint(const Paint& paint, bool stroke) {

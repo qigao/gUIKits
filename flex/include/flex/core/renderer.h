@@ -184,6 +184,14 @@ public:
     virtual std::optional<LocalPaintProof> prepare_local_rect(
         float, float, float, float, float, const Paint&, const Paint&, float,
         const Transform&, float, std::size_t&) const { return std::nullopt; }
+    // An absent radius_y selects the existing circle draw; a present value
+    // selects the ellipse draw, including its nonuniform analytic profile.
+    virtual std::optional<LocalPaintProof> prepare_local_round_shape(
+        float, float, float, std::optional<float>, const Paint&, const Paint&, float,
+        const Transform&, float, std::size_t&) const { return std::nullopt; }
+    virtual std::optional<LocalPaintProof> prepare_local_line(
+        float, float, float, float, const Paint&, float,
+        const Transform&, float, std::size_t&) const { return std::nullopt; }
     virtual std::optional<LocalPaintProof> prepare_local_image(
         const std::string&, float, float, float, float,
         const std::optional<Color>&, const Transform&, float) const { return std::nullopt; }
