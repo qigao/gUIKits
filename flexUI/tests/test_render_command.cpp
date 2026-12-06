@@ -505,6 +505,117 @@ void require_color(const flex::Color& color, float r, float g, float b,
 } // namespace
 
 spec("RenderCommandList replays backend-neutral commands") {
+  it("checks complete frame structure before mutating either replay backend") {
+    RecordingRenderer backend;
+    backend.retained_capable = true;
+    Renderer renderer(&backend);
+    RenderCommandCache cache;
+
+    const auto reject = [&](const RenderCommandList& frame) {
+      check_throws_as(frame.replay(renderer), std::logic_error);
+      check_throws_as(frame.replay_retained(renderer, cache), std::logic_error);
+      check_equal(backend.begin_frame_calls, 0);
+      check_equal(backend.clear_calls, 0);
+      check_false(backend.supports_retained_mode());
+      check(cache.empty());
+    };
+
+    RenderCommandList frame(renderer.capabilities());
+    frame.begin_frame({32, 32, 1});
+    frame.clear({0, 0, 0, 1});
+
+    auto extra_frame_boundary = frame;
+    extra_frame_boundary.begin_frame({32, 32, 1});
+    extra_frame_boundary.end_frame();
+    reject(extra_frame_boundary);
+
+    auto unbalanced = frame;
+    unbalanced.save();
+    unbalanced.end_frame();
+    reject(unbalanced);
+
+    auto empty_restore = frame;
+    empty_restore.append({RestoreCommand{}, EndFrameCommand{}});
+    reject(empty_restore);
+
+    check_throws_as(frame.validate_snapshot(RenderValidationScope::CompleteFrame),
+                    std::logic_error);
+
+    // Recording and replay can split save and restore between fragments.
+    RenderCommandList enter(renderer.capabilities());
+    RenderCommandList leave(renderer.capabilities());
+    enter.save();
+    leave.append({RestoreCommand{}});
+    enter.validate_snapshot();
+    leave.validate_snapshot();
+    enter.replay(renderer);
+    leave.replay(renderer);
+
+    frame.end_frame();
+    frame.validate_snapshot(RenderValidationScope::CompleteFrame);
+    frame.replay(renderer);
+    check_equal(backend.begin_frame_calls, 1);
+    check_equal(backend.clear_calls, 1);
+  }
+
+  it("bounds recorded command payload including inactive gradient storage") {
+    RecordingRenderer backend;
+    Renderer renderer(&backend);
+    RenderCommandCache cache;
+    RenderCommandList frame(renderer.capabilities());
+    frame.begin_frame({32, 32, 1});
+
+    auto paint = Paint::solid({1, 1, 1, 1});
+    paint.radial.stops.resize(2);
+    frame.draw_rect(1, 2, 8, 9, 0, paint, Paint::none(), 0);
+    frame.draw_text("hello", 0, 0, "font", 10, false, {1, 1, 1, 1});
+    frame.end_frame();
+
+    RenderValidationLimits limits;
+    limits.max_commands = frame.commands().size();
+    limits.max_payload_bytes = 2 * sizeof(flex::ColorStop) + 9;
+    limits.max_string_bytes = 5;
+    limits.max_gradient_stops = 2;
+    frame.validate_snapshot(RenderValidationScope::CompleteFrame, limits);
+
+    auto too_small = limits;
+    --too_small.max_commands;
+    check_throws_as(frame.validate_snapshot(RenderValidationScope::CompleteFrame, too_small),
+                    std::length_error);
+    too_small = limits;
+    --too_small.max_payload_bytes;
+    check_throws_as(frame.validate_snapshot(RenderValidationScope::CompleteFrame, too_small),
+                    std::length_error);
+    too_small = limits;
+    --too_small.max_string_bytes;
+    check_throws_as(frame.validate_snapshot(RenderValidationScope::CompleteFrame, too_small),
+                    std::length_error);
+    too_small = limits;
+    --too_small.max_gradient_stops;
+    check_throws_as(frame.validate_snapshot(RenderValidationScope::CompleteFrame, too_small),
+                    std::length_error);
+
+    RenderCommandList deep(renderer.capabilities());
+    deep.save();
+    deep.save();
+    limits.max_state_depth = 1;
+    check_throws_as(deep.validate_snapshot(RenderValidationScope::Commands, limits),
+                    std::length_error);
+
+    RenderCommandList oversized(renderer.capabilities());
+    oversized.begin_frame({32, 32, 1});
+    oversized.clear({0, 0, 0, 1});
+    const RenderValidationLimits defaults;
+    oversized.draw_text(std::string(defaults.max_string_bytes + 1, 'x'),
+                        0, 0, "font", 10, false, {1, 1, 1, 1});
+    oversized.end_frame();
+    check_throws_as(oversized.replay(renderer), std::length_error);
+    check_throws_as(oversized.replay_retained(renderer, cache), std::length_error);
+    check_equal(backend.begin_frame_calls, 0);
+    check_equal(backend.clear_calls, 0);
+    check(cache.empty());
+  }
+
   it("rejects invalid or unsupported shadow and blur before replay mutates the backend") {
     RecordingRenderer backend;
     Renderer renderer(&backend);
@@ -566,9 +677,11 @@ spec("RenderCommandList replays backend-neutral commands") {
 
       void emit_render_commands(const Element&, RenderCommandList& commands) override {
         if (invalid) commands.set_blur(flex::BlurFilter{-1.0f});
+        if (extra_boundary) commands.end_frame();
       }
 
       bool invalid = true;
+      bool extra_boundary = false;
     };
 
     RecordingRenderer backend;
@@ -584,7 +697,14 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(backend.begin_frame_calls, 0);
     check_equal(backend.clear_calls, 0);
 
-    static_cast<EffectWidget*>(root->widget)->invalid = false;
+    auto* widget = static_cast<EffectWidget*>(root->widget);
+    widget->invalid = false;
+    widget->extra_boundary = true;
+    check_throws_as(manager.render_frame(frame), std::logic_error);
+    check_equal(backend.begin_frame_calls, 0);
+    check_equal(backend.clear_calls, 0);
+
+    widget->extra_boundary = false;
     manager.render_tree(root);
     manager.render_frame(frame);
     check_equal(backend.begin_frame_calls, 1);

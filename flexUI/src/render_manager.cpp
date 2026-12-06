@@ -1837,6 +1837,7 @@ void RenderManager::render_frame(const RenderFrame& frame) {
   frame_signature.append(frame_start);
   frame_signature.append(frame_commands);
   frame_signature.append(frame_end);
+  frame_signature.validate_snapshot(RenderValidationScope::CompleteFrame);
   frame_signature.validate_shadow_and_blur(caps);
   frame_signature.validate_layers(*renderer_);
   frame_signature.validate_image_tints(caps);

@@ -9,6 +9,7 @@
 
 #include "render_frame.h"
 #include <flex/runtime/renderer.h>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -182,6 +183,16 @@ using RenderCommand =
                  DrawImageCommand, DrawSvgCommand, DrawSvgDataCommand,
                  BeginLayerCommand, EndLayerCommand>;
 
+enum class RenderValidationScope { Commands, CompleteFrame };
+
+struct RenderValidationLimits {
+  std::size_t max_commands = 65536;
+  std::size_t max_payload_bytes = 8 * 1024 * 1024;
+  std::size_t max_string_bytes = 1024 * 1024;
+  std::size_t max_gradient_stops = 256;
+  std::size_t max_state_depth = 256;
+};
+
 class RenderCommandList {
 public:
   RenderCommandList() = delete;
@@ -232,6 +243,10 @@ public:
                   float height);
   void draw_image_tinted(std::string src, float x, float y, float width,
                          float height, const Color& multiplier);
+  // Bounds the recorded snapshot. A fragment can borrow the calling frame's state.
+  void validate_snapshot(
+      RenderValidationScope scope = RenderValidationScope::Commands,
+      const RenderValidationLimits& limits = {}) const;
   void validate_shadow_and_blur(const flex::RendererCapabilities& capabilities) const;
   void validate_image_tints(const flex::RendererCapabilities& capabilities) const;
   void draw_svg(std::string src, float x, float y, float width, float height);
