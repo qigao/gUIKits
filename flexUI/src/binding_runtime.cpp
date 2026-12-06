@@ -79,10 +79,23 @@ struct TextTarget {
   std::string previous;
 };
 
+struct ValueObserverRegistration {
+  explicit ValueObserverRegistration(TextValueWidget& target) : widget(target) {}
+
+  ~ValueObserverRegistration() {
+    if (id != 0) {
+      widget.remove_edit_observer(id);
+    }
+  }
+
+  TextValueWidget& widget;
+  TextValueObserverId id = 0;
+};
+
 struct ValueTarget {
   TextValueWidget* widget = nullptr;
-  TextValueObserverId observer_id = 0;
   std::string previous;
+  std::shared_ptr<ValueObserverRegistration> observer;
 };
 
 struct CustomPropertyTarget {
@@ -369,16 +382,6 @@ struct UiBindingRuntime::Impl {
     };
   }
 
-  ~Impl() {
-    for (auto& binding : bindings) {
-      if (auto* value = std::get_if<ValueTarget>(&binding.target)) {
-        if (value->observer_id != 0) {
-          value->widget->remove_edit_observer(value->observer_id);
-        }
-      }
-    }
-  }
-
   const InputRecord& require_input(const std::string& name, InputKind kind) const {
     const flex::Symbol symbol(name);
     auto it = data.impl_->records.find(symbol);
@@ -542,8 +545,7 @@ struct UiBindingRuntime::Impl {
           } else if constexpr (std::is_same_v<T, TextTarget>) {
             binding.element->set_text(target.previous);
           } else if constexpr (std::is_same_v<T, ValueTarget>) {
-            target.widget->remove_edit_observer(target.observer_id);
-            target.observer_id = 0;
+            target.observer.reset();
             target.widget->set_text_value(target.previous);
           } else if constexpr (std::is_same_v<T, CustomPropertyTarget>) {
             if (target.previous) {
@@ -618,12 +620,6 @@ void UiBindingRuntime::rollback_transaction(
   }
   while (impl_->bindings.size() > checkpoint.binding_count) {
     auto& binding = impl_->bindings.back();
-    if (auto* value = std::get_if<ValueTarget>(&binding.target)) {
-      if (value->observer_id != 0) {
-        value->widget->remove_edit_observer(value->observer_id);
-        value->observer_id = 0;
-      }
-    }
     impl_->owned_targets.erase(binding.owned_target_key);
     impl_->bindings.pop_back();
   }
@@ -792,23 +788,26 @@ UiBindingHandle UiBindingTargets::bind_value(Element& target,
   }
 
   const flex::Symbol input_symbol(string_input);
-  const TextValueObserverId observer_id = value_widget->add_edit_observer(
-      [runtime = runtime_, input = std::move(string_input)](
-          const std::string& value) { runtime->inputs().set_string(input, value); });
-
   UiBindingRuntime::Impl::Binding binding;
   binding.element = &target;
   binding.target =
-      ValueTarget{value_widget, observer_id, value_widget->text_value()};
+      ValueTarget{value_widget, value_widget->text_value(),
+                  std::make_shared<ValueObserverRegistration>(*value_widget)};
   binding.source = BindingSource::StringInput;
   binding.string_input = input_symbol;
   binding.dependencies = {input_symbol};
-  try {
-    return runtime_->impl_->add_binding(std::move(binding));
-  } catch (...) {
-    value_widget->remove_edit_observer(observer_id);
-    throw;
-  }
+
+  auto& observer = std::get<ValueTarget>(binding.target).observer;
+  observer->id = value_widget->add_edit_observer(
+      [runtime = runtime_, registration = std::weak_ptr(observer),
+       input = std::move(string_input)](const std::string& value) {
+        // The widget can already have copied this callback when an earlier
+        // observer removes the binding. All notifications run on the UI thread.
+        if (!registration.expired()) {
+          runtime->inputs().set_string(input, value);
+        }
+      });
+  return runtime_->impl_->add_binding(std::move(binding));
 }
 
 UiBindingHandle UiBindingTargets::bind_custom_property(
