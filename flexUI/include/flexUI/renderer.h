@@ -139,14 +139,22 @@ private:
     flex_renderer_->draw_ellipse(cx, cy, rx, ry, fill, stroke, stroke_width);
   }
   
-  std::optional<flex::LocalTextProof> prepare_local_text(
+  std::optional<flex::LocalPaintProof> prepare_local_text(
       const std::string& text, float x, float y, const std::string& font,
-      float size, bool bold, const flex::Transform& transform) const {
+      float size, bool bold, const flex::Transform& transform,const flex::Color& color) const {
     return flex_renderer_->prepare_local_text(text,x,y,font.empty() ? "Arial" : font,
-                                               size,bold,transform);
+                                               size,bold,transform,color);
   }
-  void replay_local_text(const flex::LocalTextProof& proof, const flex::Color& color) {
-    proof.replay(*flex_renderer_,color);
+  std::size_t local_path_quad_budget() const {
+    return flex_renderer_->local_path_quad_budget();
+  }
+  std::optional<flex::LocalPaintProof> prepare_local_path(
+      const std::string& data,const flex::Paint& paint,float width,
+      const flex::Transform& transform,float alpha,std::size_t& remaining_quads) const {
+    return flex_renderer_->prepare_local_path(data,paint,width,transform,alpha,remaining_quads);
+  }
+  void replay_local_paint(const flex::LocalPaintProof& proof) {
+    proof.replay(*flex_renderer_);
   }
 
   void draw_text(const std::string& text, float x, float y,

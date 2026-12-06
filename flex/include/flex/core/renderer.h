@@ -55,12 +55,12 @@ struct LocalLayerSelection
 
 class Renderer;
 
-// Ephemeral read-only proof plus the exact backend-owned text replay.
-// Consumed synchronously on the same renderer before the immediate frame
-// ends; not a retained command, reusable font handle or glyph cache.
-struct LocalTextProof {
+// Ephemeral read-only proof and exact backend-owned paint replay.
+// Consumed synchronously on the same renderer in the immediate frame;
+// not a retained command or a second resource cache.
+struct LocalPaintProof {
     LocalLayerSource source;
-    std::function<void(Renderer&, const Color&)> replay;
+    std::function<void(Renderer&)> replay;
 };
 
 inline bool valid_image_tint(const Color& multiplier) noexcept {
@@ -166,9 +166,17 @@ public:
     // A backend may prove ordinary text coverage and freeze the resolved
     // font, placement and surface metrics without loading or queuing paint.
     // Null means this text is not admitted to the local profile.
-    virtual std::optional<LocalTextProof> prepare_local_text(
+    virtual std::optional<LocalPaintProof> prepare_local_text(
         const std::string&, float, float, const std::string&, float, bool,
-        const Transform&) const {
+        const Transform&, const Color&) const {
+        return std::nullopt;
+    }
+    // Frame-local aggregate preparation budget, separate from GPU layer
+    // admission. Only backends that can prepare real path geometry opt in.
+    virtual std::size_t local_path_quad_budget() const { return 0U; }
+    virtual std::optional<LocalPaintProof> prepare_local_path(
+        const std::string&, const Paint&, float, const Transform&, float,
+        std::size_t&) const {
         return std::nullopt;
     }
 
