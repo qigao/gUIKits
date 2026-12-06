@@ -246,6 +246,27 @@ spec("FlexUI application service requests") {
     check_equal(created.queue->statistics().current_pending, std::size_t{0});
   }
 
+  it("retires an in-flight request lease when the queue is destroyed") {
+    auto created = registered_queue(17);
+    check(created);
+    std::shared_ptr<const flexUI::ApplicationServiceCancellationLease> lease;
+    {
+      flexUI::ApplicationCommandEngine engine(*created.queue);
+      auto queued = engine.reserve(batch_with({command(170)}));
+      check(queued);
+      queued.prepared->publish();
+      auto received = created.queue->try_receive_request();
+      check(received);
+      lease = received.request->cancellation;
+    }
+
+    check_not_null(lease.get());
+    check_false(lease->retired());
+    created.queue.reset();
+    check(lease->retired());
+    check_false(lease->requested());
+  }
+
   it("cancels old requests across generation reset and close") {
     flexUI::ApplicationServiceRequestLimits limits;
     limits.capacity = 3;

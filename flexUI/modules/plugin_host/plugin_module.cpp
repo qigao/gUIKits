@@ -413,6 +413,14 @@ ApplicationServiceSubmitResult PluginModule::try_submit(
       return {submit_error(ApplicationServiceSubmitErrorCode::Closed,
                            "plugin is not accepting requests")};
     }
+    const auto& lease = request.cancellation;
+    if (lease && (lease->token().id != request.token.id ||
+                  lease->token().generation != request.token.generation ||
+                  lease->requested() || lease->retired())) {
+      ++statistics_.rejected;
+      return {submit_error(ApplicationServiceSubmitErrorCode::InvalidRequest,
+                           "plugin request lease is inactive or belongs to another request")};
+    }
     const auto duplicate = std::find_if(
         slots_.begin(), slots_.end(), [&request](const Slot &slot) {
           return slot.state != SlotState::Free &&
