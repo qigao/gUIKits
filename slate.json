@@ -13,16 +13,16 @@
     "TOAD_ROOT"
   ],
   "libraries": [
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_core/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_opengl/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_vulkan/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_window/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_svg/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_vulkan_loader/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_glad/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/gcanvas_glfw_desktop/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/share/slate/graphlayout/pkg.json"
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_core/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_opengl/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_vulkan/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_window/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_svg/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_vulkan_loader/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_glad/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/gcanvas_glfw_desktop/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/share/slate/graphlayout/pkg.json"
   ],
   "modules": [
     "slates",
@@ -89,7 +89,7 @@
       "program": "python",
       "args": [
         "$root/tools/slate/restore_gcanvas.py",
-        "$root/build/dependencies/gcanvas-sdk-0.0.7",
+        "$root/build/dependencies/gcanvas-sdk-0.0.9",
         "--host",
         "${host:rid}"
       ],
@@ -104,7 +104,7 @@
           "program": "python3"
         }
       ],
-      "description": "Restore the published gCanvas and GraphLayout 0.0.7 Slate SDK"
+      "description": "Restore the published gCanvas and GraphLayout 0.0.9 Slate SDK"
     },
     "restore-dependencies": {
       "program": "${envPath:VCPKG_ROOT}/vcpkg${host:exe}",
