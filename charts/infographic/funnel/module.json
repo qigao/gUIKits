@@ -1,0 +1,39 @@
+{
+  "targets": {
+    "infographic_layout_funnel": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "infographic_core"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/funnel_layout_renderer.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

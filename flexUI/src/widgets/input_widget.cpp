@@ -601,6 +601,14 @@ void InputWidget::get_caret_rect(const Element& elem, float& x, float& y, float&
   const int cursor_pos = textedit_ ? textedit_->cursor() : 0;
   const float font_size = effective_font_size(*this, style);
   x = index_to_x(static_cast<size_t>(cursor_pos), elem);
+  if (composition_caret_) {
+    const auto palette = input_palette(variant_);
+    const auto metrics = resolve_editable_text_metrics(
+        style, font_size, Symbol("--input-text"), palette.text,
+        Symbol("--input-placeholder"), palette.placeholder, 1.0f);
+    x += measure_input_text_width(composition_text_.substr(0, *composition_caret_),
+                                  style, metrics);
+  }
   h = font_size;
   y = (elem.height() - h) / 2.0f;
   w = 1.0f;
@@ -790,7 +798,7 @@ bool InputWidget::handle_event(const Event& event, Element& elem) {
 
     case EventType::FocusOut:
       handled = text_input_common::handle_focus_out(
-          is_composing_, composition_text_, cursor_blink_time_, cursor_visible_, elem);
+          is_composing_, composition_text_, composition_caret_, composition_clauses_, cursor_blink_time_, cursor_visible_, elem);
       break;
 
     case EventType::CompositionStart:
@@ -992,14 +1000,9 @@ void InputWidget::render_cursor(RenderCommandList& commands, const Element& elem
   auto* style = elem.computed_style;
   if (!style) return;
 
-  int cursor_pos = textedit_ ? textedit_->cursor() : 0;
   const auto palette = input_palette(variant_);
-  const auto metrics = resolve_editable_text_metrics(
-      style, effective_font_size(*this, style), Symbol("--input-text"),
-      palette.text, Symbol("--input-placeholder"), palette.placeholder, 1.0f);
-  float cursor_x = index_to_x(cursor_pos, elem);
-  float cursor_h = metrics.font_size;
-  float cursor_y = (elem.height() - cursor_h) / 2;
+  float cursor_x = 0.0f, cursor_y = 0.0f, cursor_w = 0.0f, cursor_h = 0.0f;
+  get_caret_rect(elem, cursor_x, cursor_y, cursor_w, cursor_h);
 
   Color cursor_color = part_style
                            ? part_style->background_color
@@ -1008,7 +1011,7 @@ void InputWidget::render_cursor(RenderCommandList& commands, const Element& elem
                                  style->get_variable_color("--caret-color",
                                                            palette.cursor));
 
-  commands.draw_rect(cursor_x, cursor_y, 1, cursor_h, 0, Paint::solid(cursor_color),
+  commands.draw_rect(cursor_x, cursor_y, cursor_w, cursor_h, 0, Paint::solid(cursor_color),
                      Paint::none(), 0);
 }
 
@@ -1038,7 +1041,11 @@ void InputWidget::render_selection(RenderCommandList& commands,
 
 void InputWidget::render_composition(RenderCommandList& commands, const Element& elem) {
   auto* style = elem.computed_style;
-  if (!style || composition_text_.empty()) return;
+  if (!style) return;
+  if (composition_text_.empty()) {
+    if (composition_caret_) render_cursor(commands, elem);
+    return;
+  }
 
   const auto palette = input_palette(variant_);
   const auto metrics = resolve_editable_text_metrics(
@@ -1053,8 +1060,11 @@ void InputWidget::render_composition(RenderCommandList& commands, const Element&
 
   draw_input_segmented_with_shadows(commands, composition_text_, x, y, style,
                                     metrics, text_color);
-  commands.draw_rect(x, underline_y, width, 1.0f, 0.0f, Paint::solid(text_color),
-                     Paint::none(), 0.0f);
+  text_input_common::draw_composition_underlines(commands, x, underline_y, width,
+      text_color, style->get_variable_color("--input-error", Color{0.8f, 0.15f, 0.15f, 1.0f}),
+      1.0f, composition_text_, composition_clauses_, effective_letter_spacing(style),
+      [&](const std::string& segment) { return measure_input_text_width(segment, style, metrics); });
+  if (composition_caret_) render_cursor(commands, elem);
 }
 
 // ============================================================================
@@ -1097,7 +1107,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
       if (textedit_ &&
           text_input_common::handle_copy_shortcut(
               ctrl, event.key,
-              [&]() { return has_selection() && text_input_common::copy_selection_to_clipboard(textedit_->copy()); })) {
+              [&]() { return has_selection() && text_input_common::copy_selection_to_clipboard(elem, textedit_->copy()); })) {
         return true;
       }
       break;
@@ -1110,7 +1120,12 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
                 if (!has_selection()) {
                   return false;
                 }
-                return text_input_common::copy_selection_to_clipboard(textedit_->cut());
+                if (!text_input_common::copy_selection_to_clipboard(elem, textedit_->copy())) {
+                  return false;
+                }
+                // Never delete the selection before the actual clipboard write.
+                textedit_->cut();
+                return true;
               },
               [&]() {
                 text_input_common::finish_text_change(
@@ -1126,7 +1141,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
               ctrl, event.key, readonly,
               [&]() {
                 std::string text;
-                if (!text_input_common::read_clipboard_text(text)) {
+                if (!text_input_common::read_clipboard_text(elem, text)) {
                   return false;
                 }
                 textedit_->paste(text);
@@ -1178,6 +1193,11 @@ bool InputWidget::handle_text_input(const Event& event, Element& elem) {
     return false;
   }
   if (textedit_) {
+    // A committed insertion replaces the previous preedit, but does not end
+    // the native composition session. A subsequent update starts fresh.
+    composition_text_.clear();
+    composition_caret_.reset();
+    composition_clauses_.clear();
     textedit_->insert_text(event.text);
     text_input_common::finish_text_change(
         text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
@@ -1191,7 +1211,8 @@ bool InputWidget::handle_composition_start(const Event& event, Element& elem) {
     return false;
   }
   (void)event;
-  return text_input_common::handle_composition_start(is_composing_, composition_text_, elem);
+  return text_input_common::handle_composition_start(
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, elem);
 }
 
 bool InputWidget::handle_composition_update(const Event& event, Element& elem) {
@@ -1199,7 +1220,7 @@ bool InputWidget::handle_composition_update(const Event& event, Element& elem) {
     return false;
   }
   return text_input_common::handle_composition_update(
-      is_composing_, composition_text_, event.composition_text, elem);
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, event, elem);
 }
 
 bool InputWidget::handle_composition_end(const Event& event, Element& elem) {
@@ -1207,7 +1228,8 @@ bool InputWidget::handle_composition_end(const Event& event, Element& elem) {
     return false;
   }
   (void)event;
-  return text_input_common::handle_composition_end(is_composing_, composition_text_, elem);
+  return text_input_common::handle_composition_end(
+      is_composing_, composition_text_, composition_caret_, composition_clauses_, elem);
 }
 
 bool InputWidget::handle_mouse_down(const Event& event, Element& elem) {

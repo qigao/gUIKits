@@ -2,6 +2,7 @@
 
 #include "flexUI/application_command.h"
 #include "flexUI/application_service.h"
+#include "flexUI/event.h"
 #include "flexUI/mutation.h"
 #include "flexUI/ui_document.h"
 
@@ -11,6 +12,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace flexUI {
 
@@ -67,9 +69,18 @@ struct ScriptEventSnapshot {
   double delta_y = 0.0;
   std::int32_t button = 0;
   std::int32_t key = 0;
+  std::int32_t native_scancode = -1;
+  std::string key_name;
+  std::string shifted_key_name;
+  std::uint32_t base_layout_key = 0;
+  std::uint64_t key_input_id = 0;
+  bool composition_observed = false;
+  bool repeat = false;
   std::int32_t modifiers = 0;
   std::string text;
   std::string composition_text;
+  std::optional<std::size_t> composition_caret;
+  std::vector<CompositionClause> composition_clauses;
   double timestamp_ms = 0.0;
   bool handled = false;
   bool propagate = true;

@@ -1,5 +1,6 @@
 #include <flexUI/detail/style_property_registry.h>
 #include <flexUI/transition.h>
+#include <flexUI/detail/image_tint.h>
 
 #include "typed_value_test_support.h"
 
@@ -9,6 +10,42 @@ using namespace flexUI;
 using namespace flexUI::detail;
 
 suite("FlexUI typed TransitionManager core") {
+    it("keeps image tint transitions bounded and rejects invalid replacements") {
+        const auto* strength = style_property_find("image-tint-strength");
+        const auto* color = style_property_find("image-tint-color");
+        check_not_null(strength);
+        check_not_null(color);
+        ComputedStyle style;
+        TransitionManager manager;
+        AnimationManager animations;
+        TransitionDef def;
+        def.duration_ms = 100.0f;
+        def.easing = EasingType::Linear;
+        check_true(manager.start_float(1, *strength, 0.0f, 1.0f, def, 0.0f));
+        check_true(manager.start_color(1, *color, Color{1, 1, 1, 1},
+                                      Color{0, 0.5f, 1, 0}, def, 0.0f));
+        check_false(manager.start_float(1, *strength, 0.0f, -1.0f, def, 25.0f));
+        check_false(manager.start_color(1, *color, Color{1, 1, 1, 1},
+                                       Color{0, 0, 0, 2}, def, 25.0f));
+        Color multiplier{};
+        check_true(resolve_image_tint(style, manager, animations, 1, 50.0f, multiplier));
+        check_within(multiplier.r, 0.75f, 0.0001f);
+        check_within(multiplier.g, 0.875f, 0.0001f);
+        check_within(multiplier.b, 1.0f, 0.0001f);
+        check_within(multiplier.a, 0.75f, 0.0001f);
+
+        def.easing = EasingType::CubicBezier;
+        def.bezier[0] = 0.5f;
+        def.bezier[1] = 2.0f;
+        def.bezier[2] = 0.5f;
+        def.bezier[3] = 2.0f;
+        check_true(manager.start_float(2, *strength, 0.0f, 1.0f, def, 0.0f));
+        const float sampled = manager.get_float(2, *strength, -1.0f, 50.0f);
+        check_true(sampled >= 0.0f && sampled <= 1.0f);
+        check_true(style_property_accepts_value(*strength, strength->type, &sampled));
+    }
+
+
     it("interpolates a peer Color descriptor and writes the sampled native value") {
         const auto* background = style_property_find("background-color");
         check_not_null(background);

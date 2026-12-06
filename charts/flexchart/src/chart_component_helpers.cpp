@@ -2,7 +2,7 @@
 #include <cstdio>
 #include <cmath>
 #include <stdexcept>
-#include <tlog.h>
+#include <core/tlog.h>
 
 namespace flex {
 namespace chart {

@@ -1,6 +1,6 @@
 #include <charts/ui/graph_edit_document.h>
 
-#include <stun/graphlayout/port_bindings.h>
+#include <graphlayout/port_bindings.h>
 
 #include <algorithm>
 #include <chrono>
@@ -14,7 +14,7 @@
 namespace charts::ui {
 namespace {
 
-namespace gl = stun::graphlayout;
+namespace gl = graphlayout;
 
 GraphEditStatus reject(GraphEditError error, std::string message) {
   return {error, std::move(message)};
@@ -99,6 +99,16 @@ GraphEditError routing_error(gl::RouteError error) {
   }
 }
 
+bool is_hidden_group_member(const GraphEditSnapshot &snapshot,
+                            std::string_view id) {
+  for (const auto &group : snapshot.groups) {
+    if (!group.collapsed) continue;
+    const auto &members = group.member_node_ids;
+    if (std::find(members.begin(), members.end(), id) != members.end())
+      return true;
+  }
+  return false;
+}
 
 GraphEditStatus project_visible_graph(const GraphEditSnapshot &source,
                                       GraphEditSnapshot &view) {
@@ -639,13 +649,9 @@ GraphEditStatus GraphEditDocument::initialize(GraphEditSnapshot initial) {
 
 GraphEditStatus GraphEditDocument::begin_move(std::string_view id) {
   if (move_) return reject(GraphEditError::Busy, "another gesture is active");
-  for (const auto &group : committed_.groups)
-    if (group.collapsed &&
-        std::find(group.member_node_ids.begin(),
-                  group.member_node_ids.end(), std::string(id)) !=
-            group.member_node_ids.end())
-      return reject(GraphEditError::LockedNode,
-                    "node is hidden behind a collapsed group proxy");
+  if (is_hidden_group_member(committed_, id))
+    return reject(GraphEditError::LockedNode,
+                  "node is hidden behind a collapsed group proxy");
   for (const auto &node : committed_.nodes) {
     if (node.id == id) {
       if (node.locked) return reject(GraphEditError::LockedNode, "node is locked");
@@ -843,6 +849,8 @@ GraphEditStatus GraphEditDocument::accept_prepared_move(
       prepared.cancelled_->load(std::memory_order_acquire))
     return reject(GraphEditError::Conflict, "worker operation was canceled");
   if (!prepared.status_) return prepared.status_;
+  if (prepared.document_token_ != identity_.token)
+    return reject(GraphEditError::Conflict, "worker result belongs to a different document");
   if (prepared.mount_generation_ == 0 ||
       current_mount_generation != prepared.mount_generation_)
     return reject(GraphEditError::Conflict, "graph widget mount generation changed");
@@ -908,9 +916,11 @@ GraphEditStatus GraphRouteWorker::submit_move(
         std::launch::async,
         [baseline = std::move(baseline), old_index = std::move(old_index),
          old_index_y = std::move(old_index_y),
-         flag, id = std::move(node_id), dx, dy, mount_generation]() mutable {
+         flag, document_token = owner.identity_.token, id = std::move(node_id),
+         dx, dy, mount_generation]() mutable {
           GraphEditDocument::PreparedMove result;
           result.cancelled_ = flag;
+          result.document_token_ = std::move(document_token);
           result.expected_revision_ = baseline.revision;
           result.expected_document_revision_ = baseline.document_revision;
           result.expected_geometry_revision_ = baseline.geometry_revision;
@@ -922,6 +932,11 @@ GraphEditStatus GraphRouteWorker::submit_move(
             return true;
           };
           if (cancelled()) return result;
+          if (is_hidden_group_member(baseline, id)) {
+            result.status_ = reject(GraphEditError::LockedNode,
+                                    "node is hidden behind a collapsed group proxy");
+            return result;
+          }
 
           result.next_ = baseline;
           bool found = false;

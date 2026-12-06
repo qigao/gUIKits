@@ -82,6 +82,13 @@ const GraphEditNode *find_node(const GraphEditSnapshot &snapshot,
   return nullptr;
 }
 
+const GraphEditSnapshot *visible_graph(const GraphEditDocument &model,
+                                      GraphEditSnapshot &projected) {
+  const auto &committed = model.snapshot();
+  if (committed.groups.empty()) return &committed;
+  return model.visible_snapshot(projected) ? &projected : nullptr;
+}
+
 bool is_group_proxy(const GraphEditDocument &model,
                     std::string_view id) {
   for (const auto &group : model.snapshot().groups)
@@ -102,9 +109,10 @@ bool node_rect(const GraphEditNode &node, const Interaction &interaction,
 std::optional<GraphEditNode> hit_node(const GraphEditDocument &model,
                                        const Interaction &interaction,
                                        double local_x, double local_y) {
-  GraphEditSnapshot visible;
-  if (!model.visible_snapshot(visible)) return std::nullopt;
-  const auto &nodes = visible.nodes;
+  GraphEditSnapshot projected;
+  const auto *visible = visible_graph(model, projected);
+  if (!visible) return std::nullopt;
+  const auto &nodes = visible->nodes;
   for (auto i = nodes.rbegin(); i != nodes.rend(); ++i) {
     double x, y, w, h;
     if (node_rect(*i, interaction, model, x, y, w, h) &&
@@ -129,12 +137,13 @@ std::optional<GraphEditPort> hit_port(const GraphEditDocument &model,
                                        const Interaction &interaction,
                                        double local_x, double local_y,
                                        bool output) {
-  GraphEditSnapshot snapshot;
-  if (!model.visible_snapshot(snapshot)) return std::nullopt;
-  for (const auto &port : snapshot.ports) {
+  GraphEditSnapshot projected;
+  const auto *visible = visible_graph(model, projected);
+  if (!visible) return std::nullopt;
+  for (const auto &port : visible->ports) {
     if (port.output != output) continue;
     double x, y;
-    if (!port_anchor(model, snapshot, port, interaction, x, y)) continue;
+    if (!port_anchor(model, *visible, port, interaction, x, y)) continue;
     const double dx = local_x - x, dy = local_y - y;
     if (dx * dx + dy * dy <= kPortHitRadiusPx * kPortHitRadiusPx)
       return port;
@@ -225,8 +234,10 @@ void build_semantic_parts(flexUI::NativeCanvasWidget &widget,
 
 void sync_semantic_parts(const GraphEditDocument &model,
                          const Interaction &state, flexUI::Element &host) {
-  GraphEditSnapshot snapshot;
-  if (!model.visible_snapshot(snapshot)) return;
+  GraphEditSnapshot projected;
+  const auto *visible = visible_graph(model, projected);
+  if (!visible) return;
+  const auto &snapshot = *visible;
   const auto update_bounds = [](flexUI::Element &part, double x, double y,
                                 double w, double h) {
     if (!std::isfinite(x) || !std::isfinite(y) ||
@@ -317,11 +328,13 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
     commands.draw_line(0.0F, static_cast<float>(y),
                        width, static_cast<float>(y), grid, 1.0F);
 
-  GraphEditSnapshot snapshot;
-  if (!model.visible_snapshot(snapshot)) {
+  GraphEditSnapshot projected;
+  const auto *visible = visible_graph(model, projected);
+  if (!visible) {
     commands.restore();
     return;
   }
+  const auto &snapshot = *visible;
   // Expanded groups are document geometry, not a second UI/Element tree.
   for (const auto &group : model.snapshot().groups) {
     if (group.collapsed) continue;

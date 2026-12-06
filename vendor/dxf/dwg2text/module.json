@@ -1,0 +1,21 @@
+{
+  "targets": {
+    "dwg2text": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "dxfrw"
+        ],
+        "includeDirs": [
+          "../src"
+        ]
+      },
+      "sources": {
+        "files": [
+          "main.cpp",
+          "dx_iface.cpp"
+        ]
+      }
+    }
+  }
+}
