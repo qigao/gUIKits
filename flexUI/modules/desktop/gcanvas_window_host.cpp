@@ -17,7 +17,7 @@ namespace flexUI {
 namespace {
 
 constexpr double kMillisecondsPerSecond = 1000.0;
-constexpr std::size_t kNativeListenerCount = 8;
+constexpr std::size_t kNativeListenerCount = 9;
 
 void wake_gcanvas_event_loop(void *) noexcept {
   gcanvas::Window::trigger_events();
@@ -189,7 +189,7 @@ struct GCanvasWindowHost::Impl {
   }
 
   void receive_input(GCanvasApplicationInputResult result,
-                     bool synchronize_capture = false) noexcept {
+                     bool synchronize_capture = false) {
     if (!result) {
       record_failure(input_failure(std::move(result.error)));
       return;
@@ -199,7 +199,11 @@ struct GCanvasWindowHost::Impl {
       auto synchronized = sync_pointer_capture();
       if (!synchronized) {
         record_failure(std::move(synchronized.error));
+        return;
       }
+    }
+    if (application->state() == DesktopApplicationState::Ready) {
+      window->synchronize_text_input(input->composition_target());
     }
   }
 
@@ -244,9 +248,13 @@ struct GCanvasWindowHost::Impl {
         [this](gcanvas::key_event event) {
           native_callback([&] { receive_input(input->key(event)); });
         }));
-    subscriptions.emplace_back(window->subscribe_char_listener(
-        [this](gcanvas::char_event event) {
-          native_callback([&] { receive_input(input->character(event)); });
+    subscriptions.emplace_back(window->subscribe_key_input_complete_listener(
+        [this](gcanvas::key_input_complete_event event) {
+          native_callback([&] { receive_input(input->key_input_complete(event)); });
+        }));
+    subscriptions.emplace_back(window->subscribe_text_listener(
+        [this](gcanvas::text_input_event event) {
+          native_callback([&] { receive_input(input->text(event)); });
         }));
     subscriptions.emplace_back(window->subscribe_scroll_listener(
         [this](gcanvas::scroll_event event) {
@@ -436,6 +444,7 @@ struct GCanvasWindowHost::Impl {
       application->box().update_time(
           static_cast<float>(delta_seconds * kMillisecondsPerSecond));
       application->box().update();
+      window->synchronize_text_input(input->composition_target());
       context->present_frame();
     } catch (const std::exception &exception) {
       record_failure(fail(GCanvasWindowHostErrorCode::FrameFailed,
@@ -539,7 +548,18 @@ GCanvasWindowHost::create(GCanvasWindowHostConfig config,
                      "Flex gCanvas renderer creation failed with an unknown exception")};
   }
 
+  clipboard::Port clipboard_port;
+  if (impl->window->supports_clipboard()) {
+    clipboard_port = {impl->window.get(),
+      [](void* context, std::size_t maximum) {
+        return static_cast<gcanvas::Window*>(context)->read_clipboard_text(maximum);
+      },
+      [](void* context, std::string_view text, std::size_t maximum) {
+        static_cast<gcanvas::Window*>(context)->write_clipboard_text(text, maximum);
+      }};
+  }
   auto built = builder.renderer(impl->renderer.get())
+                   .clipboard_port(clipboard_port)
                    .completion_wakeup(
                        {&wake_gcanvas_event_loop, nullptr})
                    .build();
@@ -629,6 +649,7 @@ GCanvasWindowHostResult GCanvasWindowHost::pump_once(double delta_seconds) {
   }
 
   try {
+    impl_->window->synchronize_text_input(impl_->input->composition_target());
     impl_->window->poll_events();
   } catch (const std::exception &exception) {
     impl_->record_failure(fail(
@@ -674,6 +695,7 @@ GCanvasWindowHostResult GCanvasWindowHost::run() {
   while (impl_->application->state() == DesktopApplicationState::Ready &&
          impl_->window->is_running()) {
     try {
+      impl_->window->synchronize_text_input(impl_->input->composition_target());
       if (impl_->config.frame_mode == GCanvasWindowHostFrameMode::EventDriven) {
         impl_->window->wait_events();
       } else {

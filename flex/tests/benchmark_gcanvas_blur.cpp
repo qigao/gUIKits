@@ -2,7 +2,7 @@
 #include "flex/render/engines/gcanvas.h"
 
 #include <gcanvas/window.hpp>
-#include <path_tessellator.hpp>
+#include <gcanvas/path.hpp>
 #include <tinytest.hpp>
 
 #include <chrono>
@@ -25,8 +25,6 @@ constexpr std::size_t kShadowShapes = 4;
 constexpr float kTypicalBlurRadius = 6.0f;
 constexpr float kStressBlurRadius = 12.0f;
 constexpr std::size_t kPathBenchmarkSamples = 10000;
-constexpr std::size_t kPathQuadLimit = 262144;
-constexpr std::size_t kPaintTextureSize = 256;
 
 const std::string kArbitraryPath =
     "M 24 24 C 36 4 64 4 76 24 C 92 50 68 76 42 72 "
@@ -55,17 +53,20 @@ void draw_arbitrary_path(flex::Renderer& renderer, float x, float y,
   renderer.restore();
 }
 
-void run_path_pipeline_benchmark() {
+void run_path_pipeline_benchmark(const gcanvas::Context& context) {
   const gcanvas::Path parsed = gcanvas::Path::from_svg(kArbitraryPath);
   const gcanvas::Paint paint =
       gcanvas::Paint::solid(gcanvas::color(56, 148, 245, 217));
   const gcanvas::Transform transform;
-  const auto reference = gcanvas::detail::tessellate_path(
-      parsed, paint, transform, 0.0f, kPathQuadLimit, kPaintTextureSize);
-  const auto stroke_reference = gcanvas::detail::tessellate_path(
-      parsed, paint, transform, 2.0f, kPathQuadLimit, kPaintTextureSize);
-  check_not_empty(reference.mask_quads);
-  check_not_empty(stroke_reference.mask_quads);
+  const auto budget = context.prepared_path_quad_budget();
+  auto fill_remaining = budget;
+  auto stroke_remaining = budget;
+  const auto reference = context.prepare_path(parsed, paint, 0.0f, transform,
+                                               fill_remaining);
+  const auto stroke_reference = context.prepare_path(parsed, paint, 2.0f,
+                                                      transform, stroke_remaining);
+  check_false(reference.bounds().empty());
+  check_false(stroke_reference.bounds().empty());
 
   std::size_t parsed_commands = 0;
   benchmark_batch("SVG path parse", kPathBenchmarkSamples) {
@@ -76,22 +77,22 @@ void run_path_pipeline_benchmark() {
                 kPathBenchmarkSamples * parsed.commands().size());
 
   std::size_t generated_quads = 0;
-  benchmark_batch("solid path tessellation", kPathBenchmarkSamples) {
-    const auto geometry = gcanvas::detail::tessellate_path(
-        parsed, paint, transform, 0.0f, kPathQuadLimit, kPaintTextureSize);
-    generated_quads += geometry.mask_quads.size();
+  benchmark_batch("solid path preparation", kPathBenchmarkSamples) {
+    auto remaining = budget;
+    context.prepare_path(parsed, paint, 0.0f, transform, remaining);
+    generated_quads += budget - remaining;
   }
   check_equal(generated_quads,
-                kPathBenchmarkSamples * reference.mask_quads.size());
+                kPathBenchmarkSamples * (budget - fill_remaining));
 
   std::size_t generated_stroke_quads = 0;
-  benchmark_batch("solid path stroke tessellation", kPathBenchmarkSamples) {
-    const auto geometry = gcanvas::detail::tessellate_path(
-        parsed, paint, transform, 2.0f, kPathQuadLimit, kPaintTextureSize);
-    generated_stroke_quads += geometry.mask_quads.size();
+  benchmark_batch("solid path stroke preparation", kPathBenchmarkSamples) {
+    auto remaining = budget;
+    context.prepare_path(parsed, paint, 2.0f, transform, remaining);
+    generated_stroke_quads += budget - remaining;
   }
   check_equal(generated_stroke_quads,
-                kPathBenchmarkSamples * stroke_reference.mask_quads.size());
+                kPathBenchmarkSamples * (budget - stroke_remaining));
 }
 
 void record_blurred_frame(flex::Renderer& renderer, std::size_t shape_count,
@@ -308,7 +309,13 @@ void run_blur_benchmark(gcanvas::Backend backend) {
 
 suite("Flex on gCanvas blur performance") {
   bench("measures the CPU path pipeline") {
-    run_path_pipeline_benchmark();
+    gcanvas::WindowConfig config{"gCanvas path benchmark", kCanvasWidth,
+                                 kCanvasHeight};
+    config.backend = gcanvas::Backend::OpenGL;
+    config.visible = false;
+    config.native_pixel_size = true;
+    auto window = gcanvas::Window::create(config);
+    run_path_pipeline_benchmark(window->create_context());
   }
 
   bench("measures bounded sampled blur on real GPU backends") {

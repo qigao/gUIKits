@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Real XTest-to-GLFW X11 pointer grab acceptance for the existing desktop editor.
 
-This script is invoked by the ORIGINAL Stun native OpenGL/X11 GUI job. It
-launches the actual linked production editor, moves the X server pointer
+Run under X11 with python-xlib using `slate exec test-x11-input -- --exe PATH`.
+The script launches the linked production editor, moves the X server pointer
 OUTSIDE that window during an active XGrabPointer and releases the real XTest
 button there. There are NO app.dispatch_event() shortcuts or fake grab flags.
 """

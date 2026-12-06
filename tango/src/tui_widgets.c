@@ -3,7 +3,7 @@
  */
 
 #include "tui.h"
-#include <salts_unicode.h>
+#include <unicode.h>
 #include <string.h>
 
 static inline int tui_min_i(int a, int b) { return a < b ? a : b; }
@@ -199,7 +199,7 @@ void tui_widget_input(tui_buffer_t* buf, int x, int y, int width, const char* te
     const int inner_width = width > 2 ? width - 2 : 0;
     while (byte_cursor < input.len) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &byte_cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &byte_cursor, &cluster) !=
             SALTS_UNICODE_OK) break;
         const int cluster_width = tui_grapheme_width(cluster.data, cluster.len);
         if (cluster_width < 0) break;
@@ -286,7 +286,7 @@ void tui_input_set(tui_input_state_t* state, const char* text) {
     size_t accepted = 0u;
     while (cursor < input.len) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) {
             tui_input_init(state);
             return;
@@ -306,7 +306,7 @@ static size_t input_boundary_at_or_before(vstr input, size_t requested) {
     if (requested > input.len) requested = input.len;
     while (cursor < input.len) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return boundary;
         if (cursor > requested) break;
         boundary = cursor;
@@ -360,14 +360,14 @@ bool tui_input_handle(tui_input_state_t* state, const tui_event_t* event) {
     if (!pasted && event->key == TUI_KEY_LEFT && state->cursor > 0) {
         size_t cursor = (size_t)state->cursor;
         vstr cluster;
-        if (salts_unicode_grapheme_prev(input, &cursor, &cluster) ==
+        if (unicode_grapheme_prev(input, &cursor, &cluster) ==
             SALTS_UNICODE_OK) state->cursor = (int)cursor;
         return true;
     }
     if (!pasted && event->key == TUI_KEY_RIGHT && state->cursor < state->len) {
         size_t cursor = (size_t)state->cursor;
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) ==
+        if (unicode_grapheme_next(input, &cursor, &cluster) ==
             SALTS_UNICODE_OK) state->cursor = (int)cursor;
         return true;
     }
@@ -382,7 +382,7 @@ bool tui_input_handle(tui_input_state_t* state, const tui_event_t* event) {
     if (!pasted && event->key == TUI_KEY_BACKSPACE && state->cursor > 0) {
         size_t start = (size_t)state->cursor;
         vstr cluster;
-        if (salts_unicode_grapheme_prev(input, &start, &cluster) ==
+        if (unicode_grapheme_prev(input, &start, &cluster) ==
             SALTS_UNICODE_OK) {
             memmove(state->text + start, state->text + state->cursor,
                     (size_t)(state->len - state->cursor) + 1u);
@@ -394,7 +394,7 @@ bool tui_input_handle(tui_input_state_t* state, const tui_event_t* event) {
     if (!pasted && event->key == TUI_KEY_DELETE && state->cursor < state->len) {
         size_t end = (size_t)state->cursor;
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &end, &cluster) ==
+        if (unicode_grapheme_next(input, &end, &cluster) ==
             SALTS_UNICODE_OK) {
             memmove(state->text + state->cursor, state->text + end,
                     (size_t)state->len - end + 1u);
@@ -418,7 +418,7 @@ bool tui_input_handle(tui_input_state_t* state, const tui_event_t* event) {
         size_t scan = 0u;
         while (scan < updated.len) {
             vstr cluster;
-            if (salts_unicode_grapheme_next(updated, &scan, &cluster) !=
+            if (unicode_grapheme_next(updated, &scan, &cluster) !=
                 SALTS_UNICODE_OK) return false;
             if (scan >= insertion_end) break;
         }

@@ -14,7 +14,7 @@ namespace charts::ui {
 namespace {
 
 using Json = nlohmann::json;
-namespace gl = stun::graphlayout;
+namespace gl = graphlayout;
 
 // Bound both encoded and decoded documents: no unlimited JSON input or output
 // via the linked widget / future document service capability.
@@ -160,7 +160,7 @@ GraphEditStatus GraphEditDocument::load_json(std::string_view bytes) {
         !root.at("format").is_string() ||
         root.at("format").get<std::string>() != "stun.graphcanvas.logical" ||
         !root.at("version").is_number_integer() ||
-        root.at("version").get<int>() != 1)
+        root.at("version") != 1)
       return invalid("unknown or unsupported logical graph schema");
     if (!fixed_array(root, "nodes", kMaxNodes) ||
         !fixed_array(root, "ports", kMaxPorts) ||

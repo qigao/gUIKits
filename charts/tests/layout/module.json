@@ -1,0 +1,104 @@
+{
+  "targets": {
+    "stun_graphlayout_chart_adapter_tests": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "graph_layered",
+          "graph_orthogonal",
+          "graph_polyline",
+          "graph_nudging",
+          "graph_polyline_nudging",
+          "graph_port_bindings"
+        ],
+        "includeDirs": [
+          "../../dotgraph/include",
+          "../../dotgraph/src",
+          "../../mermaid/flowchart/include",
+          "../../mermaid/flowchart/src"
+        ]
+      },
+      "sources": {
+        "files": [
+          "chart_adapter_test.cpp",
+          "../../dotgraph/src/dotgraph_layout.cpp",
+          "../../mermaid/flowchart/src/flowchart_layout.cpp"
+        ]
+      },
+      "test": {
+        "name": "StunGraphChartAdaptersTests",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "stun_graphlayout_infographic_tests": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "graph_projection",
+          "graph_tidy_tree"
+        ],
+        "includeDirs": [
+          "../../infographic/include/infographic"
+        ]
+      },
+      "sources": {
+        "files": [
+          "infographic_adapter_test.cpp",
+          "../../infographic/src/layout/layout_engine.cpp",
+          "../../infographic/src/ir/unified_infographic.cpp"
+        ]
+      },
+      "test": {
+        "name": "StunGraphInfographicAdapterTests",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "stun_graphlayout_mindmap_tests": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "graph_tidy_tree"
+        ],
+        "includeDirs": [
+          "../../mermaid/mindmap/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "mindmap_adapter_test.cpp",
+          "../../mermaid/mindmap/src/mindmap_layout.cpp"
+        ]
+      },
+      "test": {
+        "name": "StunGraphMindmapAdapterTests",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "stun_graphlayout_tree_renderer_tests": {
+      "kind": "executable",
+      "private": {
+        "includeDirs": [
+          "stubs"
+        ]
+      },
+      "sources": {
+        "files": [
+          "infographic_tree_renderer_test.cpp",
+          "../../infographic/tree/src/tree_layout_renderer.cpp"
+        ]
+      },
+      "test": {
+        "name": "StunGraphTreeRendererTests",
+        "labels": [
+          "charts"
+        ]
+      }
+    }
+  }
+}

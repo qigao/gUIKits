@@ -1,7 +1,7 @@
 #include "tui_stream.h"
 
-#include <salts/thread.h>
-#include <salts_unicode.h>
+#include <threads/threads.h>
+#include <unicode.h>
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -25,7 +25,7 @@ struct tui_stream {
 };
 
 static bool stream_owner(const tui_stream_t *stream) {
-    return stream && stream->owner_thread == cmeta_thread_current_token();
+    return stream && stream->owner_thread == sync_thread_current_token();
 }
 
 tui_stream_t *tui_stream_create(uint64_t message_id, size_t text_capacity,
@@ -45,7 +45,7 @@ tui_stream_t *tui_stream_create(uint64_t message_id, size_t text_capacity,
         return NULL;
     }
     stream->text[0] = '\0';
-    stream->owner_thread = cmeta_thread_current_token();
+    stream->owner_thread = sync_thread_current_token();
     stream->message_id = message_id;
     stream->capacity = text_capacity;
     stream->max_chunk = max_chunk_bytes;
@@ -71,9 +71,9 @@ static tui_stream_status_t stream_append(tui_stream_t *stream,
     const vstr input = vstr_from_buf(fresh, combined);
     size_t cursor = 0u;
     while (cursor < combined) {
-        salts_unicode_scalar scalar;
+        unicode_scalar scalar;
         const size_t before = cursor;
-        if (salts_unicode_utf8_next(input, &cursor, &scalar) != SALTS_UNICODE_OK) {
+        if (unicode_utf8_next(input, &cursor, &scalar) != SALTS_UNICODE_OK) {
             /* Only up to three terminal bytes can remain uncommitted.
              * Canonical Salts decides validity; no second UTF-8 decoder. */
             if (combined - before > 3u) return TUI_STREAM_INVALID;
@@ -95,7 +95,7 @@ static tui_stream_status_t stream_append(tui_stream_t *stream,
     while (total - remove > stream->capacity) {
         const size_t previous = remove;
         vstr grapheme;
-        if (salts_unicode_grapheme_next(candidate, &remove, &grapheme) !=
+        if (unicode_grapheme_next(candidate, &remove, &grapheme) !=
                 SALTS_UNICODE_OK || remove <= previous)
             return TUI_STREAM_INVALID;
     }

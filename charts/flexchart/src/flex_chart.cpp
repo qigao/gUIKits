@@ -5,7 +5,7 @@
 #include <cctype>
 #include <algorithm>
 #include <stdexcept>
-#include <tlog.h>
+#include <core/tlog.h>
 
 // Per-mark C++ parser headers
 #include "flexchart/bar/bar_parser.h"

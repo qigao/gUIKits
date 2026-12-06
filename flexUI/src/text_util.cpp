@@ -6,7 +6,7 @@
  */
 
 #include <flexUI/text_util.h>
-#include <salts_unicode.h>
+#include <unicode.h>
 
 #include <cstring>
 #include <stdexcept>
@@ -25,8 +25,8 @@ Utf8Scalar utf8_next_scalar(const std::string& text, size_t& cursor) {
 
     const size_t original_cursor = cursor;
     size_t next_cursor = cursor;
-    salts_unicode_scalar raw{};
-    const salts_unicode_status status = salts_unicode_utf8_next(
+    unicode_scalar raw{};
+    const unicode_status status = unicode_utf8_next(
         vstr_from_buf(text.data(), text.size()), &next_cursor, &raw);
 
     if (status == SALTS_UNICODE_OK) {
@@ -61,8 +61,8 @@ namespace {
 
 uint32_t unicode_properties(uint32_t cp) {
     uint32_t properties = 0u;
-    const salts_unicode_status status =
-        salts_unicode_scalar_properties(cp, &properties);
+    const unicode_status status =
+        unicode_scalar_properties(cp, &properties);
     if (status != SALTS_UNICODE_OK) {
         throw std::invalid_argument("Salts::Unicode rejected a scalar property query");
     }
@@ -71,7 +71,7 @@ uint32_t unicode_properties(uint32_t cp) {
 
 bool grapheme_uses_emoji_presentation(vstr cluster) {
     size_t cursor = 0u;
-    salts_unicode_scalar scalar{};
+    unicode_scalar scalar{};
     bool has_emoji = false;
     bool has_default_emoji = false;
     bool has_extended_pictographic = false;
@@ -81,8 +81,8 @@ bool grapheme_uses_emoji_presentation(vstr cluster) {
     bool has_keycap = false;
 
     while (cursor < cluster.len) {
-        const salts_unicode_status status =
-            salts_unicode_utf8_next(cluster, &cursor, &scalar);
+        const unicode_status status =
+            unicode_utf8_next(cluster, &cursor, &scalar);
         if (status != SALTS_UNICODE_OK) {
             if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
                 throw std::invalid_argument("FlexUI text contains invalid UTF-8");
@@ -150,8 +150,8 @@ std::vector<TextSegment> segment_text(const std::string& text) {
 
     while (cursor < text.size()) {
         const size_t start = cursor;
-        const salts_unicode_status status =
-            salts_unicode_grapheme_next(input, &cursor, &cluster);
+        const unicode_status status =
+            unicode_grapheme_next(input, &cursor, &cluster);
         if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
             throw std::invalid_argument(
                 "invalid UTF-8 at byte offset " + std::to_string(start));
