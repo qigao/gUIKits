@@ -277,6 +277,23 @@
         ],
         "program": "${artifact:flexui_desktop_editor}"
       }
+    },
+    "flexui_desktop_editor_smoke_ungroup_test": {
+      "kind": "header_only",
+      "test": {
+        "name": "test_flexui_desktop_editor_smoke_ungroup",
+        "labels": [
+          "flexui",
+          "integration",
+          "gpu",
+          "toad",
+          "plugin"
+        ],
+        "args": [
+          "--smoke-ungroup"
+        ],
+        "program": "${artifact:flexui_desktop_editor}"
+      }
     }
   }
 }
