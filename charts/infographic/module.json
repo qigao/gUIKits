@@ -1,0 +1,393 @@
+{
+  "targets": {
+    "flexinfographic": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "infographic_core",
+          "infographic_layout_grid",
+          "infographic_layout_timeline",
+          "infographic_layout_funnel",
+          "infographic_layout_pie",
+          "infographic_layout_bar",
+          "infographic_layout_swot",
+          "infographic_layout_tree",
+          "infographic_layout_zigzag",
+          "infographic_layout_circular",
+          "infographic_layout_roadmap"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/layout_renderer_factory.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexinfographic_dsl_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexinfographic"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_dsl_parser.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexInfographicDslTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "flexinfographic_e2e_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexinfographic"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_e2e_pipeline.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexInfographicE2ETest",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "flexinfographic_example": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexinfographic"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "examples/simple_example.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexinfographic_new_templates_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexinfographic"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "examples/new_templates_test.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexInfographicNewTemplatesTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "flexinfographic_tests": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexinfographic"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/unified_design_test.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexInfographicTests",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "flexinfographic_unified_parser_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexinfographic",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_unified_parser.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexInfographicUnifiedParserTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "infographic_core": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flex",
+          "chart_ui"
+        ],
+        "includeDirs": [
+          "include/infographic",
+          "$builddir/generated/charts/infographic"
+        ]
+      },
+      "private": {
+        "deps": [
+          "graph_projection",
+          "graph_tidy_tree"
+        ],
+        "includeDirs": [
+          "compiler",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "$builddir/generated/charts/infographic/infographic_lexer_gen.cpp",
+          "$builddir/generated/charts/infographic/infographic_parser_gen.cpp",
+          "compiler/infographic_parser.cpp",
+          "src/ir/unified_infographic.cpp",
+          "src/parser/unified_parser.cpp",
+          "src/flexinfographic_new.cpp",
+          "src/flexui_infographic.cpp",
+          "src/infographic_component.cpp",
+          "src/render_helpers.cpp",
+          "src/layout/layout_engine.cpp",
+          "src/renderer/template_renderer.cpp",
+          "src/renderer/list_renderer.cpp",
+          "src/renderer/sequence_renderer.cpp",
+          "src/renderer/compare_renderer.cpp",
+          "src/renderer/chart_renderer.cpp",
+          "src/renderer/hierarchy_renderer.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "infographic_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "compiler/infographic_grammar.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_parser_gen.y"
+          ]
+        },
+        {
+          "name": "infographic_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/infographic/infographic_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/infographic/infographic_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_parser_gen.c",
+            "$builddir/generated/charts/infographic/infographic_parser_gen.h"
+          ]
+        },
+        {
+          "name": "infographic_parser_gen_cpp",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/infographic/infographic_parser_gen.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_parser_gen.cpp"
+          ]
+        },
+        {
+          "name": "infographic_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/infographic/infographic_lexer_gen.cpp",
+            "$moduledir/compiler/infographic_lexer.re"
+          ],
+          "inputs": [
+            "compiler/infographic_lexer.re",
+            "$builddir/generated/charts/infographic/infographic_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_lexer_gen.cpp"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

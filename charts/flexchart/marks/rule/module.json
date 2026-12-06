@@ -1,0 +1,196 @@
+{
+  "targets": {
+    "flexchart_rule": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "flexchart_common",
+          "flexchart_core"
+        ],
+        "includeDirs": [
+          "include",
+          "$builddir/generated/charts/flexchart/marks/rule"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "../../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "src/rule_parser_wrapper.cpp",
+          "$builddir/generated/charts/flexchart/marks/rule/rule_lexer_gen.cpp",
+          "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.cpp",
+          "src/rule_renderer.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "rule_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/rule_parser.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.y"
+          ]
+        },
+        {
+          "name": "rule_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "-T$root/tools/lemon/lempar.c",
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.y",
+            "$root/tools/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.c",
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.h"
+          ]
+        },
+        {
+          "name": "rule_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/flexchart/marks/rule/rule_lexer_gen.c",
+            "$moduledir/src/rule_lexer.re"
+          ],
+          "inputs": [
+            "src/rule_lexer.re",
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_lexer_gen.c"
+          ]
+        },
+        {
+          "name": "rule_lexer_gen_copy",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_lexer_gen.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_lexer_gen.cpp"
+          ]
+        },
+        {
+          "name": "rule_parser_gen_copy",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/flexchart/marks/rule/rule_parser_gen.cpp"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "flexchart_rule_parser_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexchart",
+          "flexchart_rule",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_rule_parser.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexChartRuleParserTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    },
+    "flexchart_rule_test": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexchart",
+          "flexchart_rule",
+          "sdk_salts_tiny_test"
+        ],
+        "includeDirs": [
+          "../../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_rule.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "FlexChartRuleTest",
+        "labels": [
+          "charts"
+        ]
+      }
+    }
+  }
+}

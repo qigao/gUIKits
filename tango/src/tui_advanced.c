@@ -4,7 +4,7 @@
  */
 
 #include "tui.h"
-#include <salts_unicode.h>
+#include <unicode.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
@@ -24,7 +24,7 @@ static int text_display_width(const char* text) {
     int width = 0;
     while (cursor < input.len) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return -1;
         const int cluster_width =
             tui_grapheme_width(cluster.data, cluster.len);
@@ -74,7 +74,7 @@ void tui_text_ellipsis(tui_buffer_t* buf, int x, int y, int width, const char* t
 
     while (cursor < input.len && col < max_col) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return;
         const int cluster_width =
             tui_grapheme_width(cluster.data, cluster.len);
@@ -96,7 +96,7 @@ void tui_text_wrap(tui_buffer_t* buf, int x, int y, int width, int height, const
 
     while (cursor < input.len && row < height) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return;
         if (cluster.len != 0u &&
             (cluster.data[0] == '\n' || cluster.data[0] == '\r')) {
@@ -129,7 +129,7 @@ int tui_text_wrap_height(const char* text, int width) {
 
     while (cursor < input.len) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return 0;
         if (cluster.len != 0u &&
             (cluster.data[0] == '\n' || cluster.data[0] == '\r')) {
@@ -1028,7 +1028,7 @@ static size_t textarea_boundary_at_or_before(vstr input, size_t requested) {
     if (requested > input.len) requested = input.len;
     while (cursor < input.len) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return boundary;
         if (cursor > requested) break;
         boundary = cursor;
@@ -1042,7 +1042,7 @@ static int textarea_column_to(vstr input, size_t requested) {
     requested = textarea_boundary_at_or_before(input, requested);
     while (cursor < requested) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return -1;
         const int width = tui_grapheme_width(cluster.data, cluster.len);
         if (width < 0) return -1;
@@ -1058,7 +1058,7 @@ static size_t textarea_boundary_for_column(vstr input, int requested) {
     if (requested <= 0) return 0u;
     while (cursor < input.len) {
         vstr cluster;
-        if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+        if (unicode_grapheme_next(input, &cursor, &cluster) !=
             SALTS_UNICODE_OK) return boundary;
         const int width = tui_grapheme_width(cluster.data, cluster.len);
         if (width < 0 || column + width > requested) break;
@@ -1120,7 +1120,7 @@ void tui_textarea_set_text(tui_textarea_t* ta, const char* text) {
         size_t accepted = 0u;
         while (cursor < input.len) {
             vstr cluster;
-            if (salts_unicode_grapheme_next(input, &cursor, &cluster) !=
+            if (unicode_grapheme_next(input, &cursor, &cluster) !=
                 SALTS_UNICODE_OK) {
                 memset(ta->lines, 0, sizeof(ta->lines));
                 ta->line_count = 1;
@@ -1209,7 +1209,7 @@ bool tui_textarea_handle(tui_textarea_t* ta, const tui_event_t* event) {
             if (ta->cursor_x > 0) {
                 size_t cursor = (size_t)ta->cursor_x;
                 vstr cluster;
-                if (salts_unicode_grapheme_prev(input, &cursor, &cluster) ==
+                if (unicode_grapheme_prev(input, &cursor, &cluster) ==
                     SALTS_UNICODE_OK) ta->cursor_x = (int)cursor;
             } else if (ta->cursor_y > 0) {
                 ta->cursor_y--;
@@ -1220,7 +1220,7 @@ bool tui_textarea_handle(tui_textarea_t* ta, const tui_event_t* event) {
             if ((size_t)ta->cursor_x < line_len) {
                 size_t cursor = (size_t)ta->cursor_x;
                 vstr cluster;
-                if (salts_unicode_grapheme_next(input, &cursor, &cluster) ==
+                if (unicode_grapheme_next(input, &cursor, &cluster) ==
                     SALTS_UNICODE_OK) ta->cursor_x = (int)cursor;
             } else if (ta->cursor_y < ta->line_count - 1) {
                 ta->cursor_y++;
@@ -1249,7 +1249,7 @@ bool tui_textarea_handle(tui_textarea_t* ta, const tui_event_t* event) {
             if (ta->cursor_x > 0) {
                 size_t start = (size_t)ta->cursor_x;
                 vstr cluster;
-                if (salts_unicode_grapheme_prev(input, &start, &cluster) !=
+                if (unicode_grapheme_prev(input, &start, &cluster) !=
                     SALTS_UNICODE_OK) return true;
                 memmove(&ta->lines[ta->cursor_y][start],
                         &ta->lines[ta->cursor_y][ta->cursor_x],
@@ -1273,7 +1273,7 @@ bool tui_textarea_handle(tui_textarea_t* ta, const tui_event_t* event) {
             if ((size_t)ta->cursor_x < line_len) {
                 size_t end = (size_t)ta->cursor_x;
                 vstr cluster;
-                if (salts_unicode_grapheme_next(input, &end, &cluster) !=
+                if (unicode_grapheme_next(input, &end, &cluster) !=
                     SALTS_UNICODE_OK) return true;
                 memmove(&ta->lines[ta->cursor_y][ta->cursor_x],
                         &ta->lines[ta->cursor_y][end],
@@ -1309,7 +1309,7 @@ bool tui_textarea_handle(tui_textarea_t* ta, const tui_event_t* event) {
         size_t scan = 0u;
         while (scan < updated.len) {
             vstr cluster;
-            if (salts_unicode_grapheme_next(updated, &scan, &cluster) !=
+            if (unicode_grapheme_next(updated, &scan, &cluster) !=
                 SALTS_UNICODE_OK) return false;
             if (scan >= insertion_end) break;
         }
@@ -1333,7 +1333,7 @@ void tui_textarea_draw(tui_buffer_t* buf, int x, int y, int width, int height,
         int col = 0;
         while (cursor < line.len && col < width) {
             vstr cluster;
-            if (salts_unicode_grapheme_next(line, &cursor, &cluster) !=
+            if (unicode_grapheme_next(line, &cursor, &cluster) !=
                 SALTS_UNICODE_OK) break;
             const int cluster_width =
                 tui_grapheme_width(cluster.data, cluster.len);

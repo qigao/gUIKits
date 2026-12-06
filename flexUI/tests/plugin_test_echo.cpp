@@ -111,6 +111,21 @@ flexui_plugin_status post_cancelled(TestInstance &instance,
                                        &error);
 }
 
+// A nonblocking terminal publication can fail while the mailbox is full
+// or temporarily cannot allocate. The host retains the exact active lease
+// on these statuses; the worker must not discard its terminal record.
+template <typename Post>
+void publish_terminal(TestInstance &instance, Post post) {
+  while (!instance.stopping.load()) {
+    const auto status = post();
+    if (status != FLEXUI_PLUGIN_STATUS_QUEUE_FULL &&
+        status != FLEXUI_PLUGIN_STATUS_RESOURCE_LIMIT) {
+      return;
+    }
+    std::this_thread::sleep_for(kRetryDelay);
+  }
+}
+
 void finish_worker(TestInstance &instance) {
   std::lock_guard<std::mutex> lock(instance.mutex);
   --instance.active_workers;
@@ -226,32 +241,27 @@ submit_request(flexui_plugin_instance *opaque,
                   &requested, nullptr);
               if (status != FLEXUI_PLUGIN_STATUS_OK) break;
               if (requested != 0) {
-                (void)post_cancelled(instance, token_id, generation);
+                publish_terminal(instance, [&] {
+                  return post_cancelled(instance, token_id, generation);
+                });
                 break;
               }
               std::this_thread::sleep_for(kRetryDelay);
             }
           } else if (operation == "block") {
             std::this_thread::sleep_for(kBlockDelay);
-            if (!instance.stopping.load()) {
-              (void)post_completion(instance, token_id, generation, payload);
-            }
+            publish_terminal(instance, [&] {
+              return post_completion(instance, token_id, generation, payload);
+            });
           } else if (operation == "deferred-copy") {
             std::this_thread::sleep_for(kDeferredCopyDelay);
-            if (!instance.stopping.load()) {
-              (void)post_completion(instance, token_id, generation, payload);
-            }
+            publish_terminal(instance, [&] {
+              return post_completion(instance, token_id, generation, payload);
+            });
           } else {
-            while (!instance.stopping.load()) {
-              const auto status =
-                  post_completion(instance, token_id, generation, payload);
-              if (status == FLEXUI_PLUGIN_STATUS_OK ||
-                  (status != FLEXUI_PLUGIN_STATUS_QUEUE_FULL &&
-                   status != FLEXUI_PLUGIN_STATUS_RESOURCE_LIMIT)) {
-                break;
-              }
-              std::this_thread::sleep_for(kRetryDelay);
-            }
+            publish_terminal(instance, [&] {
+              return post_completion(instance, token_id, generation, payload);
+            });
           }
           finish_worker(instance);
         });

@@ -1,8 +1,8 @@
 #include "flowchart_layout.h"
-#include "stun/graphlayout/layered.h"
-#include "stun/graphlayout/polyline.h"
-#include "stun/graphlayout/polyline_nudging.h"
-#include "stun/graphlayout/nudging.h"
+#include "graphlayout/layered.h"
+#include "graphlayout/polyline.h"
+#include "graphlayout/polyline_nudging.h"
+#include "graphlayout/nudging.h"
 
 #include <stdexcept>
 #include <vector>
@@ -10,7 +10,7 @@
 
 namespace mermaid::flowchart {
 
-stun::graphlayout::Layout place_flowchart_nodes(
+graphlayout::Layout place_flowchart_nodes(
     const FlowchartDiagram* diagram,
     const std::vector<FlowchartNode*>& nodes,
     const std::unordered_map<std::string, std::size_t>& index_of,
@@ -20,7 +20,7 @@ stun::graphlayout::Layout place_flowchart_nodes(
     if (!diagram || nodes.size() != widths.size() || nodes.size() != heights.size())
         throw std::invalid_argument("flowchart: mismatched graph placement inputs");
 
-    stun::graphlayout::Graph graph;
+    graphlayout::Graph graph;
     graph.nodes.reserve(nodes.size());
     for (std::size_t i = 0; i < nodes.size(); ++i) {
         if (!nodes[i] || !nodes[i]->id)
@@ -35,29 +35,29 @@ stun::graphlayout::Layout place_flowchart_nodes(
         graph.edges.push_back({source->second, target->second});
     }
 
-    stun::graphlayout::Options options;
+    graphlayout::Options options;
     options.node_gap = node_gap;
     options.layer_gap = layer_gap;
     const std::string rankdir = diagram->direction ? diagram->direction : "";
     if (rankdir.empty() || rankdir == "TB" || rankdir == "TD")
-        options.direction = stun::graphlayout::Direction::TopToBottom;
-    else if (rankdir == "BT") options.direction = stun::graphlayout::Direction::BottomToTop;
-    else if (rankdir == "LR") options.direction = stun::graphlayout::Direction::LeftToRight;
-    else if (rankdir == "RL") options.direction = stun::graphlayout::Direction::RightToLeft;
+        options.direction = graphlayout::Direction::TopToBottom;
+    else if (rankdir == "BT") options.direction = graphlayout::Direction::BottomToTop;
+    else if (rankdir == "LR") options.direction = graphlayout::Direction::LeftToRight;
+    else if (rankdir == "RL") options.direction = graphlayout::Direction::RightToLeft;
     else throw std::invalid_argument("graphlayout: unsupported Mermaid flowchart direction");
 
-    stun::graphlayout::Layout placement;
-    const auto result = stun::graphlayout::layout_layered(graph, placement, options);
+    graphlayout::Layout placement;
+    const auto result = graphlayout::layout_layered(graph, placement, options);
     if (!result) throw std::invalid_argument("graphlayout: " + result.message);
     return placement;
 }
 
 
-stun::graphlayout::Routes route_flowchart_edges(
+graphlayout::Routes route_flowchart_edges(
     const FlowchartDiagram* diagram,
     const std::unordered_map<std::string, std::size_t>& index_of,
-    const stun::graphlayout::Layout& placement) {
-    using namespace stun::graphlayout;
+    const graphlayout::Layout& placement) {
+    using namespace graphlayout;
     if (!diagram) throw std::invalid_argument("graphlayout: null Mermaid flowchart");
     if (diagram->routing_mode != FC_ROUTE_ORTHOGONAL &&
         diagram->routing_mode != FC_ROUTE_POLYLINE)

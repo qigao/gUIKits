@@ -1,6 +1,6 @@
 /* Native C11 bounded transcript registry / eviction and tombstone conformance. */
 #include "tui_transcript.h"
-#include <salts/thread.h>
+#include <threads/threads.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -60,9 +60,9 @@ static int test_bounded_registry_and_permanent_tombstones(void) {
     CHECK(evicted == 0u);
 
     wrong_owner_t wrong = {t, 0, 0, 0, 1u};
-    cmeta_thread_t thread = NULL;
-    CHECK(cmeta_thread_create(&thread, wrong_owner_worker, &wrong) == 0);
-    CHECK(cmeta_thread_join(&thread) == 0);
+    sync_thread_t thread = NULL;
+    CHECK(sync_thread_create(&thread, wrong_owner_worker, &wrong) == 0);
+    CHECK(sync_thread_join(&thread) == 0);
     CHECK(wrong.get == TUI_TRANSCRIPT_NOT_OWNER);
     CHECK(wrong.opened == TUI_TRANSCRIPT_NOT_OWNER);
     CHECK(wrong.destroy == TUI_TRANSCRIPT_NOT_OWNER && wrong.count == 0u);

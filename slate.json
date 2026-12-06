@@ -1,0 +1,168 @@
+{
+  "version": "0.1.0",
+  "include": [
+    "slates/Platforms.json"
+  ],
+  "env": [
+    "NANOGUI_VCPKG_INSTALLED_DIR",
+    "VCPKG_ROOT",
+    "LLVM_MINGW_ROOT",
+    "SALTS_BASE_ROOT",
+    "CMETA_ROOT",
+    "SALTS_UTILS_ROOT",
+    "TOAD_ROOT"
+  ],
+  "libraries": [
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_core/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_opengl/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_vulkan/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_window/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_svg/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_vulkan_loader/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_glad/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_glfw_desktop/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_core/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_layered/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_nudging/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_orthogonal/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_polyline/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_polyline_nudging/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_port_bindings/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_projection/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_tidy_tree/pkg.json"
+  ],
+  "modules": [
+    "slates",
+    "charts",
+    "flex",
+    "flexUI",
+    "meta_editor",
+    "shared",
+    "tango",
+    "TextEdit",
+    "tools",
+    "vendor"
+  ],
+  "defaultPreset": "release",
+  "presets": {
+    "release": {
+      "config": "vulkan",
+      "cStd": "c11",
+      "cxxStd": "c++17",
+      "defines": {
+        "NDEBUG": null
+      },
+      "options": {
+        "optimization": "speed",
+        "exceptions": true,
+        "rtti": true,
+        "runtimeLib": "dynamic"
+      }
+    },
+    "release-mingw": {
+      "inherits": "release",
+      "targetPlatform": "windows-x64",
+      "toolchain": "llvm-mingw-x64"
+    },
+    "linux-asan": {
+      "config": "vulkan",
+      "targetPlatform": "linux-x64",
+      "toolchain": "clang",
+      "cStd": "gnu11",
+      "cxxStd": "c++17",
+      "options": {
+        "optimization": "none",
+        "debugInfo": "full",
+        "exceptions": true,
+        "rtti": true,
+        "sanitizers": "address,undefined",
+        "cFlags": ["-fno-omit-frame-pointer"],
+        "cxxFlags": ["-fno-omit-frame-pointer"]
+      }
+    }
+  },
+  "tools": {
+    "restore-gcanvas": {
+      "program": "python",
+      "args": [
+        "$root/tools/slate/restore_gcanvas.py",
+        "$root/build/dependencies/gcanvas-sdk-0.0.4",
+        "--host",
+        "${host:rid}"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": [
+              "linux",
+              "macos"
+            ]
+          },
+          "program": "python3"
+        }
+      ],
+      "description": "Restore the published gCanvas and GraphLayout 0.0.4 Slate SDK"
+    },
+    "restore-dependencies": {
+      "program": "${envPath:VCPKG_ROOT}/vcpkg${host:exe}",
+      "args": [
+        "install",
+        "--x-manifest-root=$root",
+        "--x-install-root=${envPath:NANOGUI_VCPKG_INSTALLED_DIR}"
+      ],
+      "env": {
+        "VCPKG_ROOT": "${envPath:VCPKG_ROOT}"
+      },
+      "description": "Install the pinned native dependencies for the selected triplet"
+    },
+    "restore-sdks": {
+      "program": "python",
+      "args": [
+        "$root/.github/scripts/restore-flexui-tango-sdk.py",
+        "--archives",
+        "$root/build/sdk-archives"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": [
+              "linux",
+              "macos"
+            ]
+          },
+          "program": "python3"
+        }
+      ],
+      "description": "Restore SaltsBase, CMeta, SaltsUtils, and Toad for the requested platform"
+    },
+    "embed-flexui-assets": {
+      "program": "python",
+      "args": [
+        "$root/tools/slate/embed_flexui_assets.py"
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": [
+              "linux",
+              "macos"
+            ]
+          },
+          "program": "python3"
+        }
+      ]
+    },
+    "embed-template": {
+      "program": "python",
+      "args": ["$root/tools/slate/embed_template.py"],
+      "variants": [{ "when": { "os": ["linux", "macos"] }, "program": "python3" }]
+    },
+    "re2c": {
+      "program": "re2c",
+      "args": [
+        "--no-generation-date"
+      ]
+    }
+  }
+}
