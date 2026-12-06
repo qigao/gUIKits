@@ -1068,6 +1068,7 @@ void validate_backend(gcanvas::Backend backend) {
   validate_variable_gaussian_layers(context, *renderer, backend);
   validate_local_gaussian_selection(context, *renderer);
   validate_prepared_local_text(context, *renderer);
+  validate_prepared_path_geometry(context, *renderer, backend);
   validate_mixed_local_gaussian_selection(context, *renderer, backend);
 #if defined(FLEXUI_MIXED_GPU_TESTS)
   validate_mixed_command_replay(context, *renderer, backend);
