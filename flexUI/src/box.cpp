@@ -582,9 +582,9 @@ BoxOptions BoxOptions::legacy_without_jit() {
 Box::Box(flex::Renderer* renderer, BoxOptions options)
     : clipboard_(options.clipboard), theme_mode_(options.theme),
       bindings_([this]() {
-        dirty_style_ = true;
-        dirty_layout_ = true;
-        dirty_paint_ = true;
+        notify_dirty_style();
+        notify_dirty_layout();
+        notify_dirty_paint();
       }) {
   if (renderer) {
     renderer_ = std::make_unique<Renderer>(renderer);
@@ -777,18 +777,24 @@ bool Box::needs_render_stage() const {
 }
 
 void Box::run_style_stage() {
+  const auto submitted_revision = style_request_revision_;
   sync_utility_stylesheet();
   compute_styles(root_);
-  dirty_style_ = false;
+  if (style_request_revision_ == submitted_revision) {
+    dirty_style_ = false;
+  }
 }
 
 void Box::run_layout_stage() {
+  const auto submitted_revision = layout_request_revision_;
   root_->set_x(0);
   root_->set_y(0);
   LayoutManager::sync_to_flex(root_, viewport_width_, viewport_height_);
   LayoutManager::perform_layout(root_);
   snapshot_sticky_layout(root_);
-  dirty_layout_ = false;
+  if (layout_request_revision_ == submitted_revision) {
+    dirty_layout_ = false;
+  }
 }
 
 void Box::run_layout_semantics_stage() {
@@ -811,8 +817,12 @@ RenderFrame Box::make_render_frame() const {
 }
 
 void Box::run_render_stage() {
+  // Recording and backend callbacks can request another frame while this one submits.
+  const auto submitted_revision = paint_request_revision_;
   render_mgr_->render_frame(make_render_frame());
-  dirty_paint_ = false;
+  if (paint_request_revision_ == submitted_revision) {
+    dirty_paint_ = false;
+  }
 }
 
 void Box::load_css(const std::string& css) {

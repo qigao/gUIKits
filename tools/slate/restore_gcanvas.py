@@ -9,25 +9,25 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-VERSION = "0.0.4"
-PRODUCER = "703b1ac806b632ceb8202f38cd0ed934ba28ecf9"
+VERSION = "0.0.6"
+PRODUCER = "06b9d03eaeb9afbceb4837f61eb9047dbb0c5d0f"
 RELEASE = f"https://github.com/qigao/gCanvas/releases/download/v{VERSION}"
 PACKAGES = {
     "windows-x64": (
         "windows-llvm-mingw-x64",
-        "c8d5244e749a6f7c7d3d3f5d0bc514460b1b180952c38e694a63beee2d58a4fb",
+        "ceaa6efcf5b762a457e50f9fe98f9e046984b65a4274d2a9ce0eac45aa8c25d4",
     ),
     "linux-x64": (
         "linux-clang-x64",
-        "eb1d76597909926e6f0c10a6be2952ba83516d14af25e4660a8e0a2901b1ab83",
+        "ca6d9a868e8fe5ddbfff2722163712552329758b60c8b8f124b7080d2b3b51fc",
     ),
     "linux-arm64": (
         "linux-clang-arm64",
-        "82e53279e53d095a0afab4b62bd5a75a342a332051ce37c89468ee7f527b041b",
+        "7fa000fbe46ef9c88ba9a801c22d05f106078058428f72e4c8c4ba65c25f6812",
     ),
     "macos-arm64": (
         "macos-clang-arm64",
-        "2f16a749e1ddc6cfd1f11551e83d5879172e0358bfd5e1ee37f99d517f41bec6",
+        "7f42842b36e659e1840a78dd0055facee66a5e6952a094fba456ab6d89af741a",
     ),
 }
 
@@ -40,7 +40,15 @@ def verify_sdk(prefix, host):
     if (provenance.get("version"), provenance.get("source_commit"),
             provenance.get("profile")) != (VERSION, PRODUCER, profile):
         raise ValueError("unexpected SDK release or profile")
+    dependencies = provenance.get("shader_dependencies", {})
+    if (provenance.get("shader_runtime") is not True
+            or dependencies.get("salts-base", {}).get("version") != "0.1.8"
+            or dependencies.get("cmeta", {}).get("version") != "0.1.7"):
+        raise ValueError("unexpected gCanvas shader runtime dependencies")
     components = set(provenance["components"])
+    required = {"gcanvas_core", "gcanvas_shader_runtime", "graphlayout"}
+    if not required.issubset(components):
+        raise ValueError("shader runtime or GraphLayout SDK package missing")
     components.update(("gcanvas_glad", "gcanvas_glfw_desktop", "gcanvas_vulkan_loader"))
     for name in sorted(components):
         path = prefix / "share" / "slate" / name / "pkg.json"
@@ -48,6 +56,10 @@ def verify_sdk(prefix, host):
         identity = tuple(package.get(key) for key in ("name", "version", "os", "arch", "abi"))
         if identity != (name, VERSION, os_name, arch, abi):
             raise ValueError(f"unexpected Slate package identity in {path}")
+        if name == "gcanvas_core" and (
+            package.get("public", {}).get("defines", {}).get("GCANVAS_ENABLE_SHADER_RUNTIME") != "1"
+        ):
+            raise ValueError("gCanvas Core package does not enable the shader runtime")
     for name in provenance["archives"].values():
         if not (prefix / "lib" / name).is_file():
             raise ValueError(f"missing SDK library {name}")

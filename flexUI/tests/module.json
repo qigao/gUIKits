@@ -1372,7 +1372,8 @@
       "test": {
         "name": "test_render_semantics",
         "labels": [
-          "flexui"
+          "flexui",
+          "xml-runtime"
         ]
       }
     },

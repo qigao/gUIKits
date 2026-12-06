@@ -13,24 +13,16 @@
     "TOAD_ROOT"
   ],
   "libraries": [
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_core/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_opengl/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_vulkan/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_window/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_svg/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_vulkan_loader/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_glad/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/gcanvas_glfw_desktop/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_core/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_layered/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_nudging/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_orthogonal/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_polyline/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_polyline_nudging/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_port_bindings/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_projection/pkg.json",
-    "build/dependencies/gcanvas-sdk-0.0.4/${host:rid}/share/slate/graph_tidy_tree/pkg.json"
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_core/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_opengl/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_vulkan/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_window/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_svg/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_vulkan_loader/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_glad/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/gcanvas_glfw_desktop/pkg.json",
+    "build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/share/slate/graphlayout/pkg.json"
   ],
   "modules": [
     "slates",
@@ -97,7 +89,7 @@
       "program": "python",
       "args": [
         "$root/tools/slate/restore_gcanvas.py",
-        "$root/build/dependencies/gcanvas-sdk-0.0.4",
+        "$root/build/dependencies/gcanvas-sdk-0.0.6",
         "--host",
         "${host:rid}"
       ],
@@ -112,7 +104,7 @@
           "program": "python3"
         }
       ],
-      "description": "Restore the published gCanvas and GraphLayout 0.0.4 Slate SDK"
+      "description": "Restore the published gCanvas and GraphLayout 0.0.6 Slate SDK"
     },
     "restore-dependencies": {
       "program": "${envPath:VCPKG_ROOT}/vcpkg${host:exe}",

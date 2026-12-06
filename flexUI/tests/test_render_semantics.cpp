@@ -2,6 +2,9 @@
 #undef group
 #include "test_support.h"
 
+#include <functional>
+#include <stdexcept>
+
 #include <flexUI/box.h>
 #include <flexUI/render_command.h>
 #include <flexUI/render_manager.h>
@@ -182,7 +185,10 @@ public:
     translations.clear();
   }
 
-  void end_frame() override { ++end_frame_calls; }
+  void end_frame() override {
+    ++end_frame_calls;
+    if (on_end_frame) on_end_frame();
+  }
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
 
   void save() override { save_stack_.push_back({tx_, ty_}); }
@@ -339,6 +345,7 @@ public:
   std::vector<float> blur_radii;
   int begin_frame_calls = 0;
   int end_frame_calls = 0;
+  std::function<void()> on_end_frame;
   int clear_calls = 0;
   int clear_blur_calls = 0;
   int clear_shadow_calls = 0;
@@ -358,6 +365,18 @@ private:
   flex::Bounds viewport_{0.0f, 0.0f, 800.0f, 600.0f};
   uintptr_t next_handle_ = 1;
   std::vector<SavedOffset> save_stack_;
+};
+
+class MeasureCallbackWidget final : public flexUI::Widget {
+public:
+  std::function<void()> on_measure;
+
+  const char* type_name() const override { return "MeasureCallbackWidget"; }
+  void emit_render_commands(const Element&, RenderCommandList&) override {}
+  bool measure_intrinsic_size(const Element&, float, float, float&, float&) const override {
+    if (on_measure) on_measure();
+    return false;
+  }
 };
 
 std::vector<TextCall> render_plain_text(const ComputedStyle& style,
@@ -398,6 +417,137 @@ const DrawRectCall* find_stroke_rect(const RecordingRenderer& backend) {
 }
 
 } // namespace
+
+spec("Box paint requests during rendering") {
+  it("renders a second frame for a request raised during the first frame") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    box.set_root(box.create("div", "root"));
+    box.set_viewport(320.0f, 200.0f);
+    backend.on_end_frame = [&box] { box.notify_dirty_paint(); };
+
+    box.update();
+    check_equal(backend.begin_frame_calls, 1);
+    check_true(box.is_dirty());
+
+    backend.on_end_frame = {};
+    box.update();
+    check_equal(backend.begin_frame_calls, 2);
+    check_false(box.is_dirty());
+    box.update();
+    check_equal(backend.begin_frame_calls, 2);
+  }
+
+  it("retains pending paint when finishing the backend frame fails") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    box.set_root(box.create("div", "root"));
+    box.set_viewport(320.0f, 200.0f);
+    backend.on_end_frame = [] { throw std::runtime_error("backend frame failed"); };
+
+    check_throws_as(box.update(), std::runtime_error);
+    check_true(box.is_dirty());
+
+    backend.on_end_frame = {};
+    box.update();
+    check_equal(backend.begin_frame_calls, 2);
+    check_false(box.is_dirty());
+  }
+}
+
+spec("Box invalidation during intrinsic measurement") {
+  it("runs another layout pass for a request raised during measurement") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    auto widget = std::make_unique<MeasureCallbackWidget>();
+    auto *measure = widget.get();
+    auto *root = box.create_with_widget("div", std::move(widget), "root");
+    box.set_root(root);
+    box.set_viewport(320.0f, 200.0f);
+    box.update();
+
+    int calls = 0;
+    measure->on_measure = [&] {
+      if (++calls == 1) box.notify_dirty_layout();
+    };
+    root->mark_layout_dirty();
+    box.update();
+    check_equal(calls, 2);
+    check_false(box.is_dirty());
+  }
+
+  it("recomputes style and layout after measurement invalidates style") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    auto widget = std::make_unique<MeasureCallbackWidget>();
+    auto *measure = widget.get();
+    auto *root = box.create_with_widget("div", std::move(widget), "root");
+    box.set_root(root);
+    box.set_viewport(320.0f, 200.0f);
+    box.update();
+
+    int calls = 0;
+    measure->on_measure = [&] {
+      if (++calls == 1) root->mark_style_dirty();
+    };
+    root->mark_layout_dirty();
+    box.update();
+    check_equal(calls, 2);
+    check_false(root->dirty_style());
+    check_false(box.is_dirty());
+  }
+
+  it("stops before rendering if layout keeps invalidating itself") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    auto widget = std::make_unique<MeasureCallbackWidget>();
+    auto *measure = widget.get();
+    auto *root = box.create_with_widget("div", std::move(widget), "root");
+    box.set_root(root);
+    box.set_viewport(320.0f, 200.0f);
+    box.update();
+    const auto frames_before = backend.begin_frame_calls;
+
+    int calls = 0;
+    measure->on_measure = [&] {
+      ++calls;
+      box.notify_dirty_layout();
+    };
+    root->mark_layout_dirty();
+    check_throws_as(box.update(), std::logic_error);
+    check_equal(calls, 4);
+    check_equal(backend.begin_frame_calls, frames_before);
+    check_true(box.is_dirty());
+
+    measure->on_measure = {};
+    box.update();
+    check_equal(backend.begin_frame_calls, frames_before + 1);
+    check_false(box.is_dirty());
+  }
+
+  it("retains pending layout if measurement throws") {
+    RecordingRenderer backend;
+    Box box(&backend);
+    auto widget = std::make_unique<MeasureCallbackWidget>();
+    auto *measure = widget.get();
+    auto *root = box.create_with_widget("div", std::move(widget), "root");
+    box.set_root(root);
+    box.set_viewport(320.0f, 200.0f);
+    box.update();
+    const auto frames_before = backend.begin_frame_calls;
+
+    measure->on_measure = [] { throw std::runtime_error("intrinsic measurement failed"); };
+    root->mark_layout_dirty();
+    check_throws_as(box.update(), std::runtime_error);
+    check_equal(backend.begin_frame_calls, frames_before);
+    check_true(box.is_dirty());
+
+    measure->on_measure = {};
+    box.update();
+    check_equal(backend.begin_frame_calls, frames_before + 1);
+    check_false(box.is_dirty());
+  }
+}
 
 spec("RenderManager owns backend frame lifecycle") {
   it("renders a laid out tree inside one backend frame") {
