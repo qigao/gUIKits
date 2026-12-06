@@ -1,4 +1,5 @@
 #include <flexUI/application.h>
+#include <flexUI/style_property.h>
 #include <flexUI/application_host_bridge.h>
 #include <flexUI/render_command.h>
 #include <flexUI/widgets/button_widget.h>
@@ -500,6 +501,54 @@ spec("FlexUI scoped live Box topology preflight") {
     check(static_cast<bool>(scoped));
     check_equal(scoped.borrowers.mounted_elements, baseline.mounted_elements);
     check_equal(scoped.borrowers.widget_hosts, baseline.widget_hosts);
+    check(scoped.borrowers.widget_owned_parts > 0);
+    check_equal(scoped.borrowers.retained_transition_elements, std::size_t{0});
+    check_equal(scoped.borrowers.retained_animation_elements, std::size_t{0});
+
+    app.box().load_css("button { container-type: inline-size; width: 80px; }");
+    app.box().set_viewport(320.0f, 200.0f);
+    app.box().update();
+    const auto styled = app.inspect_scoped_component_borrowers("eventless");
+    check(static_cast<bool>(styled));
+    check(styled.borrowers.styled_element_cache_entries > 0);
+    check_equal(styled.borrowers.container_width_cache_entries, std::size_t{1});
+
+    const auto* opacity = flexUI::find_registered_style_property("opacity");
+    check_not_null(opacity);
+    if (!opacity) return;
+    const auto identity = reinterpret_cast<std::uintptr_t>(action);
+    auto& transitions = app.box().transitions();
+    auto& animations = app.box().animations();
+    flexUI::TransitionDef transition;
+    transition.duration_ms = 100.0f;
+    check(transitions.start_float(identity, *opacity, 0.0f, 1.0f, transition, 0.0f));
+    check_false(transitions.has_active(identity, 200.0f));
+
+    flexUI::AnimationDef animation;
+    animation.duration_ms = 100.0f;
+    animation.play_state = flexUI::AnimationPlayState::Paused;
+    check(animations.start_float(identity, *opacity, {{0.0f, 0.0f}, {1.0f, 1.0f}},
+                                 animation, 0.0f));
+
+    for (int inspection = 0; inspection < 2; ++inspection) {
+      const auto with_effects = app.inspect_scoped_component_borrowers("eventless");
+      check(static_cast<bool>(with_effects));
+      check_equal(with_effects.borrowers.retained_transition_elements, std::size_t{1});
+      check_equal(with_effects.borrowers.retained_animation_elements, std::size_t{1});
+    }
+    const auto other_effects = app.inspect_scoped_component_borrowers("other");
+    check(static_cast<bool>(other_effects));
+    check_equal(other_effects.borrowers.retained_transition_elements, std::size_t{0});
+    check_equal(other_effects.borrowers.retained_animation_elements, std::size_t{0});
+    check_equal(other_effects.borrowers.container_width_cache_entries, std::size_t{0});
+
+    transitions.clear_element(identity);
+    animations.clear_element(identity);
+    const auto released_effects = app.inspect_scoped_component_borrowers("eventless");
+    check(static_cast<bool>(released_effects));
+    check_equal(released_effects.borrowers.retained_transition_elements, std::size_t{0});
+    check_equal(released_effects.borrowers.retained_animation_elements, std::size_t{0});
+
     const auto missing = app.inspect_scoped_component_borrowers("missing");
     check(missing.error.code == flexUI::DesktopApplicationErrorCode::InvalidConfiguration);
     const auto invalid_root =

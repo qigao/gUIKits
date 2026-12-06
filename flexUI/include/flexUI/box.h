@@ -64,6 +64,11 @@ struct BoxSubtreeBorrowSnapshot {
   std::size_t widget_edit_observers = 0;
   bool widget_edit_notification_active = false;
   bool widget_edit_observers_unknown = false;
+  std::size_t widget_owned_parts = 0;
+  std::size_t retained_transition_elements = 0;
+  std::size_t retained_animation_elements = 0;
+  std::size_t styled_element_cache_entries = 0;
+  std::size_t container_width_cache_entries = 0;
 
   explicit operator bool() const noexcept {
     return error == BoxSubtreeBorrowErrorCode::None;

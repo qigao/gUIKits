@@ -282,6 +282,8 @@ public:
      * Check if element has active transitions
      */
     bool has_active(std::uintptr_t element_id, float current_time_ms);
+    /// Includes completed tracks awaiting collection. Does not sample or update them.
+    bool retains_element(std::uintptr_t element_id) const noexcept;
 
     /**
      * Union StylePropertyImpact metadata for active typed transitions on one
@@ -394,6 +396,8 @@ public:
                     float current_time_ms) const;
 
     bool has_active(std::uintptr_t element_id, float current_time_ms) const;
+    /// Includes paused, filled, and completed tracks while they remain stored.
+    bool retains_element(std::uintptr_t element_id) const noexcept;
     std::uint32_t active_impact(std::uintptr_t element_id,
                                 float current_time_ms) const noexcept;
     bool has_effect(std::uintptr_t element_id, float current_time_ms) const;
