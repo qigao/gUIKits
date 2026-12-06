@@ -13,8 +13,8 @@ surface space, using the actual translation state and save/restore/layer
 stack, including cached/appended command fragments. Root draws are not
 captured. Parent and source clip are not used to shrink this bound. This
 preserves halo contributions from source paint outside the final clip.
-Unproven geometry (arbitrary paths, images/tints, strokes, rounded
-rects, gradients, shadow/primitive blur, nontranslation transforms) or
+Unproven geometry (arbitrary paths, custom image tint, strokes,
+gradients, shadow/primitive blur, nontranslation transforms) or
 multiple/nested scopes explicitly selects the existing full-frame profile
 before any budget admission; no exception-driven fallback. No layout
 rectangle is treated as a paint bound.
@@ -61,3 +61,15 @@ Replay checks the renderer and surface state and draws with the frozen face.
 Root text and unsupported paint profiles keep the ordinary draw path.
 Registered font aliases can change between proof and replay because the
 Context keeps the original face alive.
+
+## Mixed local paint
+
+The same command-source union now covers analytic rounded fills, ordinary
+raster quads, and frozen text proofs inside one Gaussian layer. The
+gCanvas 0.0.7 SDK aligns cropped allocations with the root pixel grid to
+preserve rounded-edge coverage on OpenGL and Vulkan. Storage and clear
+work are charged for the aligned tile.
+
+The existing GPU test runs actual FlexUI RenderCommandList preflight and
+replay for mixed scenes at 1×, 1.25×, and 2×. It compares the whole frame
+to ordinary rendering and checks that local target allocations are used.

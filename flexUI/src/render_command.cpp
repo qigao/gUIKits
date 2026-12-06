@@ -554,29 +554,65 @@ std::optional<flex::LocalLayerSource> single_filter_source(
     } else {
       if (!state.translation || state.shadow || state.blur) return std::nullopt;
       flex::LocalLayerSource edges;
-      if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
-        if (rect->radius != 0.0f || rect->fill.type != Paint::Type::Solid ||
-            rect->stroke.type != Paint::Type::None ||
-            !std::isfinite(rect->width) || !std::isfinite(rect->height) ||
-            rect->width <= 0.0f || rect->height <= 0.0f)
-          return std::nullopt;
-        edges = {rect->x + state.x, rect->y + state.y,
-                 (rect->x + rect->width) + state.x, (rect->y + rect->height) + state.y};
-      } else if (const auto* text = std::get_if<DrawTextCommand>(&command)) {
+      float image_operands[6]{};
+      bool image_quad = false;
+      if (const auto* text = std::get_if<DrawTextCommand>(&command)) {
         auto proof = prepare_text(*text,flex::make_translation(state.x,state.y));
         if (!proof || !proof->replay) return std::nullopt;
         edges = proof->source;
         prepared.emplace_back(index,std::move(*proof));
       } else {
-        // Paths, gradients, strokes, images and other unproven coverage.
-        return std::nullopt;
+        float x, y, width, height;
+        if (const auto* rect = std::get_if<DrawRectCommand>(&command)) {
+          // The native analytic rounded rectangle emits the same bounded
+          // quad as fill_rect; the corner shader only reduces its coverage.
+          if (!std::isfinite(rect->radius) || rect->radius < 0.0f ||
+              rect->radius > (std::min)(rect->width, rect->height) ||
+              rect->fill.type != Paint::Type::Solid ||
+              rect->stroke.type != Paint::Type::None)
+            return std::nullopt;
+          x = rect->x; y = rect->y; width = rect->width; height = rect->height;
+        } else if (const auto* image = std::get_if<DrawImageCommand>(&command)) {
+          // Only renderer-owned default image Material is origin-independent.
+          // No image loading or material realization during preflight.
+          if (image->src.empty() || image->tint)
+            return std::nullopt;
+          x = image->x; y = image->y; width = image->width; height = image->height;
+          image_quad = true;
+        } else {
+          // Paths, gradients, strokes, SVG and other unproven coverage.
+          return std::nullopt;
+        }
+        if (!std::isfinite(width) || !std::isfinite(height) ||
+            width <= 0.0f || height <= 0.0f)
+          return std::nullopt;
+        const float right = x + width, bottom = y + height;
+        edges = {x + state.x, y + state.y,
+            right + state.x, bottom + state.y};
+        if (image_quad) {
+          image_operands[0]=x; image_operands[1]=y;
+          image_operands[2]=right; image_operands[3]=bottom;
+          image_operands[4]=state.x; image_operands[5]=state.y;
+        }
       }
-      // The adapter also checks physical projection and raster rounding.
-      for (const float value : {edges.left, edges.top, edges.right, edges.bottom})
+      // One common validation and union for all admitted paint sources.
+      // The adapter also bounds physical projection and outward rounding.
+      float max_edge = 0.0f;
+      for (const float value : {edges.left, edges.top, edges.right, edges.bottom}) {
         if (!std::isfinite(value) || std::fabs(value) > 65536.0f)
           return std::nullopt;
+        max_edge = (std::max)(max_edge,std::fabs(value));
+      }
       if (!(edges.left < edges.right && edges.top < edges.bottom))
         return std::nullopt;
+      // ImageQuad multiplies scale into the transform before mapping the
+      // vertices. Bound operands, not only the translated sum, preserving
+      // the qualified two-physical-pixel guard under cancellation.
+      if (image_quad) {
+        for (const float value : image_operands)
+          if (!std::isfinite(value) || std::fabs(value) > 8.0f * max_edge)
+            return std::nullopt;
+      }
       if (!source) source = edges;
       else {
         source->left = (std::min)(source->left, edges.left);

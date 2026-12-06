@@ -87,11 +87,11 @@
             "os": "windows"
           },
           "runtimeBins": [
-            "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/bin/libsalts.dll"
+            "$root/build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/bin/libsalts.dll"
           ],
           "public": {
             "libs": [
-              "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.dll.a"
+              "$root/build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/lib/libsalts.dll.a"
             ]
           }
         },
@@ -101,11 +101,11 @@
             "os": "linux"
           },
           "runtimeBins": [
-            "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.so"
+            "$root/build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/lib/libsalts.so"
           ],
           "public": {
             "libs": [
-              "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.so"
+              "$root/build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/lib/libsalts.so"
             ]
           }
         },
@@ -115,11 +115,11 @@
             "os": "macos"
           },
           "runtimeBins": [
-            "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.dylib"
+            "$root/build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/lib/libsalts.dylib"
           ],
           "public": {
             "libs": [
-              "$root/build/dependencies/gcanvas-sdk-0.0.6/${host:rid}/lib/libsalts.dylib"
+              "$root/build/dependencies/gcanvas-sdk-0.0.7/${host:rid}/lib/libsalts.dylib"
             ]
           }
         }

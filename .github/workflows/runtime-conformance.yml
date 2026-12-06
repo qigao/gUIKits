@@ -274,6 +274,9 @@ jobs:
           xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
             slate test --preset linux-asan --build-dir build/runtime-conformance \
               --filter test_flexui_desktop_editor_smoke
+          xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
+            slate test --preset linux-asan --build-dir build/runtime-conformance \
+              --filter test_gcanvas_gpu
 
       # Record the one actual native sanitizer run. ASan on Linux enables
       # leak detection with ASAN_OPTIONS=detect_leaks=1. Do not rebuild
