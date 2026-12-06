@@ -660,7 +660,7 @@ suite("Flex gCanvas renderer") {
     renderer->set_transform(affine);
     rect->replay(*renderer);
     image->replay(*renderer);
-    check_equal(canvas.paths,2);
+    check_equal(canvas.prepared_paths, 2);
     check_equal(canvas.images,1);
     check_true(canvas.rects.empty());
     renderer->set_transform(axis);
@@ -675,16 +675,16 @@ suite("Flex gCanvas renderer") {
     circle->replay(*renderer);
     check_equal(canvas.fill_circles,1);
     check_equal(canvas.stroke_circles,1);
-    check_equal(canvas.paths,2);
+    check_equal(canvas.prepared_paths, 2);
     renderer->set_transform(nonuniform);
     ellipse->replay(*renderer);
     check_equal(canvas.fill_ellipses,1);
     check_equal(canvas.stroke_ellipses,1);
-    check_equal(canvas.paths,2);
+    check_equal(canvas.prepared_paths, 2);
     renderer->set_transform(affine);
     round_mesh->replay(*renderer);
     segment->replay(*renderer);
-    check_equal(canvas.paths,5);
+    check_equal(canvas.prepared_paths, 5);
     check_equal(canvas.fill_circles,1);
     check_equal(canvas.fill_ellipses,1);
     renderer->end_frame();
