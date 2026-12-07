@@ -2,6 +2,7 @@
   "modules": [
     "examples",
     "examples/desktop_editor",
+    "examples/nexusrtc",
     "examples/softphone",
     "examples/telemoji",
     "modules/controller",
