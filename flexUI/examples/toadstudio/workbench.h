@@ -129,7 +129,7 @@ private:
   const Json *mouse_item_ = nullptr;
   std::string pressed_name_, focus_, last_stage_;
   float mouse_x_ = -1, mouse_y_ = -1, press_x_ = -1, press_y_ = -1, resize_width_ = 0;
-  bool pressed_ = false, resizing_ = false, stage_scrolled_ = false;
+  bool pressed_ = false, resizing_ = false, stage_scrolled_ = false, document_text_ = false;
   Clock::time_point last_click_{};
   Selection inline_{{}, {}};
   std::string inline_key_, runtime_value_id_;
@@ -140,6 +140,7 @@ private:
   void line(float x1, float y1, float x2, float y2, Color ink, float width = 1);
   void circle(float x, float y, float r, unsigned ink);
   void icon(std::string_view name, Rect box, unsigned ink);
+  float ui_font_size(float size) const;
   float width(std::string_view text, float size, bool bold, bool mono) const;
   void text(std::string_view tn, Rect r, float font = 14, unsigned ink = white, bool bold = false,
             bool centered = false, bool mono = false);
@@ -170,6 +171,8 @@ private:
   void style_inspector(Rect r);
   void palette(Rect r);
   void quick_dialog();
+  void font_settings();
+  void close_font_settings();
   void code(Rect r);
   void status(Rect r);
   void stage(Rect r);

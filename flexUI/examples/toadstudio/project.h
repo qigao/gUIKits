@@ -38,15 +38,30 @@ struct Selection {
   std::string id = "btnSync";
 };
 
+struct FontSettings {
+  static constexpr int default_ui = 14, min_ui = 12, max_ui = 18;
+  static constexpr int default_editor = 16, min_editor = 12, max_editor = 24;
+  static constexpr int default_gap = 9, min_gap = 4, max_gap = 16;
+  int ui = default_ui;
+  int editor = default_editor;
+  int gap = default_gap;
+
+  int editor_line_height() const { return editor + gap; }
+  bool operator==(const FontSettings &other) const {
+    return ui == other.ui && editor == other.editor && gap == other.gap;
+  }
+};
+
 struct WorkbenchState {
   Selection selection;
+  FontSettings fonts;
   enum class Dock { Hidden, Bottom, Right, Full } dock = Dock::Bottom;
   enum class Code { Xml, Types, Controller } code = Code::Xml;
   enum class Tab { Style, Properties, Signals } tab = Tab::Style;
   std::string variant;
   bool tree = true, inspector = true, palette = false, pinned = false, zen = false;
   bool compact_palette = false, quick = false, embedded = true, tray = true, live = false;
-  bool modal_open = false, department_menu = false;
+  bool modal_open = false, department_menu = false, font_settings_open = false;
   int zoom = 100;
   float stage_width = 820;
   std::string search, department, runtime_doc = user_page;

@@ -274,7 +274,9 @@ void Workbench::stage(Rect r) {
                           shell_area_.h - 34};
     clip(frame_body, [&] {
       if (auto tree = project_.root(render_doc).child("widget")) {
+        document_text_ = true;
         render_node(tree, render_doc, frame_body, scale_);
+        document_text_ = false;
       } else {
         const bool project = render_doc == "app.project.xml";
         const auto root = project_.root(render_doc);

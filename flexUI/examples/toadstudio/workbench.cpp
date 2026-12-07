@@ -124,10 +124,14 @@ void Workbench::icon(std::string_view name, Rect box, unsigned ink) {
   out_->restore();
 }
 
+float Workbench::ui_font_size(float size) const {
+  return document_text_ ? size : std::max(8.0f, size + s_.fonts.ui - FontSettings::default_ui);
+}
+
 float Workbench::width(std::string_view value, float size, bool bold, bool mono) const {
   float count = 0;
   for (const auto &r : runs(std::string(value), mono))
-    count += controls_.measure(r.text, r.font, size, bold);
+    count += controls_.measure(r.text, r.font, ui_font_size(size), bold);
   return count;
 }
 
@@ -137,6 +141,7 @@ void Workbench::text(std::string_view value, Rect r, float size, unsigned ink, b
     return;
   auto line = std::string(value.substr(0, value.find('\n')));
   auto extent = width(line, size, bold, mono);
+  const float drawn_size = ui_font_size(size);
   if (extent > r.w) {
     std::vector<std::size_t> boundaries{0};
     for (std::size_t pos = 0; pos < line.size();) {
@@ -144,8 +149,9 @@ void Workbench::text(std::string_view value, Rect r, float size, unsigned ink, b
       boundaries.push_back(pos);
     }
     auto i = boundaries.size() - 1;
+    const float ellipsis = width("…", size, bold, mono);
     while (i > 0 &&
-           width(std::string_view(line).substr(0, boundaries[i]), size, bold, mono) + size > r.w)
+           width(std::string_view(line).substr(0, boundaries[i]), size, bold, mono) + ellipsis > r.w)
       --i;
     line.resize(boundaries[i]);
     line += "…";
@@ -153,8 +159,8 @@ void Workbench::text(std::string_view value, Rect r, float size, unsigned ink, b
   }
   auto x = r.x + (centered ? std::max(0.0f, (r.w - extent) / 2) : 0);
   for (const auto &run : runs(line, mono)) {
-    out_->draw_text(run.text, x, r.y + (r.h - size) / 2, run.font, size, bold, rgb(ink));
-    x += controls_.measure(run.text, run.font, size, bold);
+    out_->draw_text(run.text, x, r.y + (r.h - drawn_size) / 2, run.font, drawn_size, bold, rgb(ink));
+    x += controls_.measure(run.text, run.font, drawn_size, bold);
   }
 }
 
@@ -337,7 +343,8 @@ void Workbench::paint(float width, float height, flexUI::RenderCommandList &out)
     sidebar({width - right, area.y, right, area.h});
   clip(center_, [&] {
     const bool drawer = s_.dock != Dock::Hidden;
-    const float bottom = s_.dock == Dock::Bottom ? std::min(286.0f, center_.h * .42f) : 0;
+    const float drawer_height = 86.0f + 8 * s_.fonts.editor_line_height();
+    const float bottom = s_.dock == Dock::Bottom ? std::min(drawer_height, center_.h * .42f) : 0;
     const float side = s_.dock == Dock::Right ? center_.w * .44f : 0;
     const Rect design{center_.x, center_.y, center_.w - side, center_.h - bottom};
     if (s_.dock != Dock::Full)
@@ -356,9 +363,11 @@ void Workbench::paint(float width, float height, flexUI::RenderCommandList &out)
   status({0, height - 27, width, 27});
   if (s_.palette && !s_.pinned && !s_.zen)
     palette({rail, area.y, std::min(290.0f, width - rail), area.h});
-  if (s_.quick)
+  if (s_.font_settings_open)
+    font_settings();
+  else if (s_.quick)
     quick_dialog();
-  if (s_.modal_open && !s_.quick)
+  else if (s_.modal_open)
     runtime_modal();
   if (drag_item_) {
     shape({mouse_x_ + 10, mouse_y_ + 8, 153, 23}, rgb(0x113149), 5, rgb(cyan), 1);
@@ -371,52 +380,86 @@ void Workbench::header(Rect r) {
   shape(r, rgb(pane), 0, rgb(border), 1);
   shape({12, 9, 24, 24}, rgb(0x1476c0), 7);
   icon("layers", {17, 14, 14, 14}, white);
-  text("ToadStudio", {44, 0, 84, 44}, 15, white, true);
+  const float brand_width = std::max(84.0f, width("ToadStudio", 15, true, false));
+  text("ToadStudio", {44, 0, brand_width, 44}, 15, white, true);
+  float left_end = 198;
   if (r.w > 870) {
-    shape({129, 12, 82, 20}, rgb(0x10364b), 3, rgb(0x17647b), 1);
-    label("WYSIWYG + XML", {133, 12, 74, 20}, 10, cyan);
+    const float tag_x = 45 + brand_width;
+    const float tag_width = 10 + width("WYSIWYG + XML", 10, false, true);
+    const bool show_tag = r.w >= 1240 || s_.fonts.ui <= FontSettings::default_ui;
+    if (show_tag) {
+      shape({tag_x, 12, tag_width, 20}, rgb(0x10364b), 3, rgb(0x17647b), 1);
+      label("WYSIWYG + XML", {tag_x + 5, 12, tag_width - 9, 20}, 10, cyan);
+    }
+    const float palette_x = show_tag ? std::max(220.0f, tag_x + tag_width + 9) : tag_x + 9;
+    const float palette_width = std::max(92.0f, 28 + width("组件库 (P)", 12, true, false));
+    const float quick_x = palette_x + palette_width + 11;
+    const float quick_width = std::max(109.0f, 10 + width("速插控件 (/)", 13, true, false));
     button(
-        {220, 8, 92, 28}, "组件库 (P)", [this] { toggle_palette(); }, s_.palette ? 0x10384e : bg,
-        light, border, 12, "Component palette", "plus");
+        {palette_x, 8, palette_width, 28}, "组件库 (P)", [this] { toggle_palette(); },
+        s_.palette ? 0x10384e : bg, light, border, 12, "Component palette", "plus");
     button(
-        {323, 8, 109, 28}, "速插控件 (/)", [this] { quick_insert(); }, bg, light, border, 13,
+        {quick_x, 8, quick_width, 28}, "速插控件 (/)", [this] { quick_insert(); }, bg, light, border, 13,
         "Quick insert");
+    left_end = quick_x + quick_width;
   } else {
+    const float compact_x = 49 + brand_width;
     button(
-        {124, 8, 32, 28}, "", [this] { toggle_palette(); }, bg, cyan, border, 11,
+        {compact_x, 8, 32, 28}, "", [this] { toggle_palette(); }, bg, cyan, border, 11,
         "Component palette", "plus");
     button(
-        {164, 8, 34, 28}, "/", [this] { quick_insert(); }, bg, light, border, 11, "Quick insert");
+        {compact_x + 39, 8, 31, 28}, "/", [this] { quick_insert(); }, bg, light, border, 11,
+        "Quick insert");
+    left_end = compact_x + 70;
   }
-  const bool wide = r.w > 1080;
-  const float top_x = wide ? r.w / 2 - 112 : std::max(201.0f, r.w / 2 - 113);
-  const float control_w = wide ? 103 : r.w > 870 ? 87 : 61;
+  const bool short_labels = r.w < 980;
+  const float button_w = short_labels ? 36.0f : 71.0f;
+  const float run_x = r.right() - (short_labels ? 126 : 220);
+  const Rect font_button{run_x - (short_labels ? 47 : 68), 7, short_labels ? 40.0f : 60.0f, 29};
+  const bool mode_icons = r.w >= 1240;
+  const float mode_width = font_button.x - left_end - 16;
+  const bool short_modes = mode_width < 255;
+  const char *captions[] = {short_modes ? "设计" : mode_names[0],
+                            short_modes ? "分屏" : mode_names[1],
+                            short_modes ? "源码" : mode_names[2]};
+  float control_w = mode_icons ? 103.0f : short_modes ? 61.0f : 87.0f;
+  for (const auto *caption : captions)
+    control_w = std::max(control_w, width(caption, 12, true, false) + (mode_icons ? 30 : 12));
+  const float zoom_button = std::max(42.0f, width("115%", 12, true, false) + 10);
+  const float zoom_width = 3 * (zoom_button + 2) + 3;
+  const bool show_zoom = mode_width >= 3 * control_w + zoom_width + 16;
+  const float group_width = 3 * control_w + (show_zoom ? zoom_width + 12 : 0);
+  const float top_x = std::max(left_end + 8,
+                               std::min(r.w / 2 - 112, font_button.x - group_width - 8));
   const Dock docks[] = {Dock::Hidden, Dock::Bottom, Dock::Full};
   const char *glyphs[] = {"eye", "split", "code"};
   const auto selected = s_.dock == Dock::Hidden ? 0 : s_.dock == Dock::Full ? 2 : 1;
   shape({top_x - 2, 6, 3 * control_w + 4, 32}, rgb(bg), 7, rgb(border), 1);
   for (int i = 0; i < 3; ++i) {
     button(
-        {top_x + i * control_w, 8, control_w - 2, 27}, mode_names[i],
+        {top_x + i * control_w, 8, control_w - 2, 27}, captions[i],
         [this, dock = docks[i]] { s_.dock = dock; }, i == selected ? indigo : bg,
-        i == selected ? white : dim, 0, 12, mode_names[i], wide ? glyphs[i] : "");
+        i == selected ? white : dim, 0, 12, mode_names[i], mode_icons ? glyphs[i] : "");
   }
-  if (r.w > 1130) {
+  if (show_zoom) {
     const int zooms[] = {80, 100, 115};
-    const float x = top_x + 3 * control_w + 12;
-    shape({x, 7, 135, 30}, rgb(bg), 6, rgb(border), 1);
+    const float zoom_x = top_x + 3 * control_w + 12;
+    shape({zoom_x, 7, zoom_width, 30}, rgb(bg), 6, rgb(border), 1);
     for (int i = 0; i < 3; ++i)
       button(
-          {x + 2 + i * 44, 9, 42, 26}, std::to_string(zooms[i]) + "%",
+          {zoom_x + 2 + i * (zoom_button + 2), 9, zoom_button, 26}, std::to_string(zooms[i]) + "%",
           [this, z = zooms[i]] { s_.zoom = z; }, s_.zoom == zooms[i] ? raised : bg,
           s_.zoom == zooms[i] ? cyan : dim, 0, 12);
   }
-  const float rx = r.right() - 220;
-  const bool short_labels = r.w < 980;
-  const float button_w = short_labels ? 36.0f : 71.0f;
-  const float run_x = short_labels ? r.right() - 126 : rx;
   button(
-      {run_x, 7, button_w, 29}, short_labels ? "" : "设计态",
+      font_button, short_labels ? "Aa" : "字体",
+      [this] {
+        s_.font_settings_open = true;
+        focus_ = "Decrease interface font size";
+      },
+      bg, light, border, 13, "Font settings");
+  button(
+      {run_x, 7, button_w, 29}, short_labels ? "" : "设计",
       [this] {
         if (s_.live)
           live();
@@ -424,7 +467,7 @@ void Workbench::header(Rect r) {
       s_.live ? bg : 0x0b3549, cyan, border, 13, "Design mode", "cursor");
   button(
       {run_x + button_w + 5, 7, short_labels ? 46.0f : 98.0f, 29},
-      short_labels ? "F9" : "F9 实时运行",
+      short_labels ? "F9" : "运行 F9",
       [this] {
         if (!s_.live)
           live();
@@ -630,7 +673,9 @@ void Workbench::sidebar(Rect r) {
         cyan);
   } else
     label("选择组件以检查属性", top);
-  const char *tabs[] = {"Tailwind 样式", "属性 & 绑定", "信号槽连接"};
+  const auto *styles = width("Tailwind 样式", 13, true, false) <= r.w / 3 - 8
+                           ? "Tailwind 样式" : "样式";
+  const char *tabs[] = {styles, "属性 & 绑定", "信号槽连接"};
   for (int i = 0; i < 3; ++i) {
     const Rect b{r.x + i * r.w / 3, r.y + 76, r.w / 3, 34};
     const auto tab = static_cast<Tab>(i);
@@ -1026,6 +1071,81 @@ void Workbench::quick_dialog() {
   }
 }
 
+void Workbench::close_font_settings() {
+  s_.font_settings_open = false;
+  focus_ = "Font settings";
+}
+
+void Workbench::font_settings() {
+  hits_.clear();
+  fields_.fill({});
+  resize_handle_ = {};
+  shape(window_, rgb(0, .48f));
+  const float w = std::min(448.0f, window_.w - 28);
+  const Rect panel{(window_.w - w) / 2, std::max(8.0f, (window_.h - 368) / 2), w, 368};
+  const auto inner = panel.inset(18, 0);
+  shape(panel, rgb(pane), 12, rgb(0x41617c), 1);
+  text("字体设置", {inner.x, panel.y + 12, inner.w - 48, 32}, 18, white, true);
+  button(
+      {inner.right() - 30, panel.y + 13, 30, 30}, "", [this] { close_font_settings(); },
+      raised, light, border, 13, "Close font settings", "close");
+
+  struct Option {
+    const char *label;
+    const char *name;
+    int FontSettings::*value;
+    int min, max;
+  };
+  const Option options[] = {
+      {"界面字号", "interface font size", &FontSettings::ui, FontSettings::min_ui,
+       FontSettings::max_ui},
+      {"源码字号", "editor font size", &FontSettings::editor, FontSettings::min_editor,
+       FontSettings::max_editor},
+      {"源码行高", "editor line spacing", &FontSettings::gap, FontSettings::min_gap,
+       FontSettings::max_gap},
+  };
+  float y = panel.y + 56;
+  for (const auto &option : options) {
+    const Rect row{inner.x, y, inner.w, 41};
+    shape(row, rgb(bg), 6, rgb(border), 1);
+    text(option.label, {row.x + 12, y, row.w - 188, row.h}, 14, light);
+    const int current = s_.fonts.*option.value;
+    const auto change = [this, option](int delta) {
+      auto &value = s_.fonts.*option.value;
+      value = std::clamp(value + delta, option.min, option.max);
+    };
+    const int displayed = option.value == &FontSettings::gap ? s_.fonts.editor_line_height()
+                                                             : current;
+    text(std::to_string(displayed) + " px", {row.right() - 126, y, 76, row.h}, 14, white,
+         false, true, true);
+    button(
+        {row.right() - 168, y + 5, 32, 31}, "−", [change] { change(-1); }, raised,
+        current == option.min ? dim : light, border, 16, std::string("Decrease ") + option.name);
+    button(
+        {row.right() - 42, y + 5, 32, 31}, "+", [change] { change(1); }, raised,
+        current == option.max ? dim : light, border, 16, std::string("Increase ") + option.name);
+    y += 48;
+  }
+
+  const Rect sample{inner.x, panel.y + 204, inner.w, 104};
+  shape(sample, rgb(bg), 6, rgb(border), 1);
+  clip(sample.inset(10, 5), [&] {
+    const float size = static_cast<float>(s_.fonts.editor);
+    const float line = static_cast<float>(s_.fonts.editor_line_height());
+    const float top = sample.y + (sample.h - line - size) / 2;
+    out_->draw_text("<Button id=\"btnSync\">", sample.x + 12, top, "studio-code", size, false,
+                    rgb(white));
+    out_->draw_text("  <!-- 同步成员 -->", sample.x + 12, top + line, "studio-code", size, false,
+                    rgb(dim));
+  });
+  button(
+      {inner.x, panel.y + 322, 118, 31}, "恢复默认", [this] { s_.fonts = {}; },
+      raised, light, border, 13, "Reset fonts");
+  button(
+      {inner.right() - 82, panel.y + 322, 82, 31}, "完成", [this] { close_font_settings(); },
+      indigo, white, 0, 13, "Done with font settings");
+}
+
 void Workbench::code(Rect r) {
   constexpr float header_height = 36;
   shape(r, rgb(bg), 0, rgb(border), 1);
@@ -1061,7 +1181,9 @@ void Workbench::code(Rect r) {
       {r.right() - 29, r.y + 5, 23, 22}, "", [this] { s_.dock = Dock::Hidden; }, pane, dim, 0, 10,
       "Close code", "close");
   const float err_h = error ? 26 : 0;
-  const Rect gutter{r.x, r.y + header_height, 44, r.h - header_height - err_h};
+  const float number_size = s_.fonts.editor - 3;
+  const Rect gutter{r.x, r.y + header_height, std::max(44.0f, number_size * 2.7f + 10),
+                    r.h - header_height - err_h};
   const Rect editor{gutter.right(), gutter.y, r.w - gutter.w - 4, std::max(1.0f, gutter.h)};
   shape(gutter, rgb(0x10192b), 0, rgb(border), 1);
   const auto source = code_text();
@@ -1081,8 +1203,12 @@ void Workbench::code(Rect r) {
       const auto y = editor.y + viewport.padding_top + i * viewport.line_height - viewport.scroll;
       if (i == highlighted)
         shape({gutter.x + 1, y, gutter.w - 2, viewport.line_height}, rgb(0x143a58), 3);
-      text(std::to_string(i + 1), {gutter.x, y, gutter.w, viewport.line_height}, 13,
-           i == highlighted ? cyan : dim, i == highlighted, true, true);
+      const auto number = std::to_string(i + 1);
+      const bool active = i == highlighted;
+      const float number_width = controls_.measure(number, "studio-code", number_size, false);
+      out_->draw_text(number, gutter.x + (gutter.w - number_width) / 2,
+                      y + (viewport.line_height - number_size) / 2, "studio-code", number_size,
+                      false, rgb(active ? cyan : dim));
     }
   });
   field(CodePane, editor, "", false);
@@ -1095,13 +1221,17 @@ void Workbench::code(Rect r) {
 void Workbench::status(Rect r) {
   shape(r, rgb(pane), 0, rgb(border), 1);
   circle(16, r.y + r.h / 2, 3.5f, project_.active().error.empty() ? mint : amber);
-  text(s_.notice, {27, r.y, r.w - 224, r.h}, 13, light);
+  const auto scale = "Zoom: " + std::to_string(s_.zoom) + "%";
+  const float scale_width = width(scale, 12, false, true);
+  const auto *drawer = s_.dock == Dock::Hidden ? "展开 XML 抽屉" : "收起 XML 抽屉";
+  const float drawer_width = width(drawer, 12, true, false) + 16;
+  const float drawer_x = r.right() - scale_width - drawer_width - 21;
+  text(s_.notice, {27, r.y, drawer_x - 41, r.h}, 13, light);
   button(
-      {r.right() - 193, r.y + 3, 111, 21},
-      s_.dock == Dock::Hidden ? "展开 XML 抽屉" : "收起 XML 抽屉",
+      {drawer_x, r.y + 3, drawer_width, 21}, drawer,
       [this] { s_.dock = s_.dock == Dock::Hidden ? Dock::Bottom : Dock::Hidden; }, raised, cyan, 0,
       12, "Toggle XML drawer");
-  label("Zoom: " + std::to_string(s_.zoom) + "%", {r.right() - 74, r.y, 67, r.h}, 12);
+  label(scale, {r.right() - scale_width - 9, r.y, scale_width + 1, r.h}, 12);
 }
 
 void Workbench::field_submit(Field id) {
@@ -1183,18 +1313,21 @@ void Workbench::field_changed(Field field, const std::string &value) {
 bool Workbench::event(const flexUI::Event &e) {
   using flexUI::EventType;
   using flexUI::KeyCode;
+  const bool dialog = s_.modal_open || s_.quick || s_.font_settings_open;
   if (e.type == EventType::KeyDown) {
     const bool ctrl = (e.mods & static_cast<int>(flexUI::KeyMod::Control)) != 0;
-    if (e.key == KeyCode::F9) {
+    if (e.key == KeyCode::F9 && !s_.font_settings_open) {
       live();
       return true;
     }
-    if (e.key == KeyCode::F5 && s_.live) {
+    if (e.key == KeyCode::F5 && s_.live && !s_.font_settings_open) {
       project_.sync();
       return true;
     }
     if (e.key == KeyCode::Escape) {
-      if (s_.modal_open)
+      if (s_.font_settings_open)
+        close_font_settings();
+      else if (s_.modal_open)
         s_.modal_open = false;
       else if (s_.quick)
         s_.quick = false;
@@ -1208,7 +1341,7 @@ bool Workbench::event(const flexUI::Event &e) {
         return false;
       return true;
     }
-    if (!s_.modal_open && !s_.quick) {
+    if (!dialog) {
       if (e.key == KeyCode::P && !ctrl) {
         toggle_palette();
         return true;
@@ -1249,7 +1382,7 @@ bool Workbench::event(const flexUI::Event &e) {
           it == hits_.end() ? (backwards ? count : -1) : static_cast<int>(it - hits_.begin());
       const int next = index + (backwards ? -1 : 1);
       if (next < 0 || next >= count) {
-        if (!s_.quick && !s_.modal_open) {
+        if (!dialog) {
           focus_.clear();
           return false;
         }
@@ -1270,7 +1403,7 @@ bool Workbench::event(const flexUI::Event &e) {
     return true;
   }
   if (e.type == EventType::MouseWheel) {
-    if (s_.quick || s_.modal_open)
+    if (dialog)
       return true;
     for (auto *scroll : {&gallery_, &inspector_, &outline_, &stage_scroll_}) {
       if (scroll->rect.inside(e.x, e.y)) {

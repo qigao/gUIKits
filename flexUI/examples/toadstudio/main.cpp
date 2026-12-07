@@ -16,6 +16,7 @@
 #include <flexUI/widgets/input_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdlib>
@@ -86,7 +87,8 @@ constexpr auto css = R"(
 #workbench { left: 0; top: 0; position: absolute; width: 100%; height: 100%; }
 .field {
   position: absolute; display: none; z-index: 1; margin: 0; padding: 0; overflow: hidden;
-  box-sizing: border-box; font-family: studio-cjk; font-size: 14px; color: #f0f5ff;
+  box-sizing: border-box; font-family: studio-cjk; font-size: var(--studio-ui-size, 14px);
+  color: #f0f5ff;
 }
 .field.shown {
   display: flex; left: var(--x); top: var(--y);
@@ -98,11 +100,70 @@ constexpr auto css = R"(
 .code-viewport { overflow: auto; scrollbar-width: thin; flex-direction: column;
                  align-items: flex-start; }
 .code { box-sizing: border-box; flex-shrink: 0; min-width: 100%; min-height: 100%;
-        font-family: studio-code; padding: 6px 8px; line-height: 21px;
+        font-family: studio-code; padding: 6px 8px;
+        font-size: var(--studio-raw-size, 14px); line-height: var(--studio-raw-line, 21px);
         tab-size: 2; --textarea-font-metrics: 1; }
 #classes > text { color: #a3e9f6; }
-#source-editor { font-size: 16px; padding: 8px 12px; line-height: 25px; }
+#source-editor { font-size: var(--studio-editor-size, 16px); padding: 8px 12px;
+                 line-height: var(--studio-editor-line, 25px); }
 )";
+
+fs::path font_settings_path() {
+#ifdef _WIN32
+  if (const auto *base = _wgetenv(L"LOCALAPPDATA"); base && *base)
+    return fs::path(base) / "ToadStudio" / "fonts.json";
+#else
+  if (const auto *base = std::getenv("XDG_CONFIG_HOME"); base && *base)
+    return fs::path(base) / "toadstudio" / "fonts.json";
+  if (const auto *base = std::getenv("HOME"); base && *base)
+    return fs::path(base) / ".config" / "toadstudio" / "fonts.json";
+#endif
+  return {};
+}
+
+FontSettings load_font_settings(const fs::path &path) {
+  FontSettings settings;
+  std::ifstream file(path);
+  if (!file)
+    return settings;
+  const auto saved = Json::parse(file, nullptr, false);
+  if (!saved.is_object())
+    return settings;
+  const auto read = [&](const char *name, int fallback, int low, int high) {
+    const auto value = saved.find(name);
+    if (value == saved.end() || !value->is_number_integer())
+      return fallback;
+    return static_cast<int>(std::clamp(value->get<double>(), double(low), double(high)));
+  };
+  settings.ui = read("ui_size", settings.ui, FontSettings::min_ui, FontSettings::max_ui);
+  settings.editor = read("editor_size", settings.editor, FontSettings::min_editor,
+                         FontSettings::max_editor);
+  settings.gap = read("line_gap", settings.gap, FontSettings::min_gap, FontSettings::max_gap);
+  return settings;
+}
+
+bool save_font_settings(const fs::path &path, const FontSettings &settings) {
+  if (path.empty())
+    return true;
+  std::error_code error;
+  fs::create_directories(path.parent_path(), error);
+  if (error)
+    return false;
+  const Json saved{{"ui_size", settings.ui}, {"editor_size", settings.editor},
+                   {"line_gap", settings.gap}};
+  auto pending = path;
+  pending += ".tmp-" + std::to_string(Clock::now().time_since_epoch().count());
+  std::ofstream file(pending, std::ios::trunc);
+  file << saved.dump(2) << '\n';
+  file.close();
+  if (file) {
+    fs::rename(pending, path, error);
+    if (!error)
+      return true;
+  }
+  fs::remove(pending, error);
+  return false;
+}
 
 void fonts(Box &box, const fs::path &directory) {
   const auto load = [&](const char *family, const fs::path &font) {
@@ -137,9 +198,12 @@ void fonts(Box &box, const fs::path &directory) {
 
 class App {
 public:
-  App(Box &box, Project &project) : view(project, controls()), box_(box), project_(project) {
+  App(Box &box, Project &project, fs::path preferences = {})
+      : view(project, controls()), box_(box), project_(project),
+        preferences_(std::move(preferences)) {
+    root_ = box_.get_by_id("app");
     surface_ = box_.query_selector("#workbench");
-    if (!surface_)
+    if (!root_ || !surface_)
       throw std::runtime_error("Workbench did not mount");
     for (int i = 0; i < FieldCount; ++i) {
       auto *element = box_.query_selector("#" + std::string(names[i]));
@@ -155,6 +219,7 @@ public:
     }
     view.synchronize_selection();
     sync_code();
+    apply_fonts();
     repaint();
   }
 
@@ -235,8 +300,15 @@ public:
   bool input(const Event &event) {
     if (consume_edits())
       repaint();
+    const auto old_fonts = project_.state.fonts;
     const bool handled = view.event(event);
     if (handled) {
+      if (!(old_fonts == project_.state.fonts)) {
+        apply_fonts();
+        project_.state.notice = save_font_settings(preferences_, project_.state.fonts)
+                                    ? "已更新字体设置"
+                                    : "无法保存字体设置";
+      }
       sync_code();
       repaint();
     }
@@ -266,6 +338,8 @@ public:
 private:
   Box &box_;
   Project &project_;
+  fs::path preferences_;
+  Element *root_ = nullptr;
   Element *surface_ = nullptr;
   std::array<Element *, FieldCount> elements_{};
   std::array<TextValueWidget *, FieldCount> values_{};
@@ -274,6 +348,16 @@ private:
   float last_scroll_ = 0;
 
   static std::string px(float v) { return std::to_string(v) + "px"; }
+
+  void apply_fonts() {
+    const auto &font = project_.state.fonts;
+    const int raw_size = std::max(12, font.editor - 2);
+    root_->set_custom_property("--studio-ui-size", px(font.ui));
+    root_->set_custom_property("--studio-editor-size", px(font.editor));
+    root_->set_custom_property("--studio-editor-line", px(font.editor_line_height()));
+    root_->set_custom_property("--studio-raw-size", px(raw_size));
+    root_->set_custom_property("--studio-raw-line", px(raw_size + font.gap - 2));
+  }
 
   void write(Field field, std::string value) {
     auto *widget = values_[field];
@@ -312,7 +396,7 @@ void require(bool okay, const char *reason) {
     throw std::runtime_error(reason);
 }
 
-void verify(GCanvasWindowHost &host, App &app, Project &project) {
+void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path &preferences) {
   const auto pump = [&] {
     app.frame(Clock::now());
     if (const auto frame = host.pump_once(0); !frame)
@@ -344,6 +428,30 @@ void verify(GCanvasWindowHost &host, App &app, Project &project) {
   require(app.view.fields()[CodePane].area.w > 0 && project.state.selection.id == "btnSync",
           "Default split workspace did not mount");
   auto &box = host.application().box();
+  click(1181, 21);
+  require(project.state.font_settings_open, "Font settings did not open");
+  click(900, 382);
+  click(900, 430);
+  click(900, 478);
+  const FontSettings larger{FontSettings::default_ui + 1, FontSettings::default_editor + 1,
+                            FontSettings::default_gap + 1};
+  require(project.state.fonts == larger, "Font controls did not update all three values");
+  require(load_font_settings(preferences) == larger, "Font settings did not persist");
+  click(887, 644);
+  require(!project.state.font_settings_open, "Done did not close font settings");
+  const auto &changed_source = *box.get_by_id("source-editor")->computed_style;
+  const auto &changed_input = *box.get_by_id("tree-search")->computed_style;
+  require(changed_source.font_size == larger.editor && changed_input.font_size == larger.ui &&
+              resolve_line_height(&changed_source) == larger.editor_line_height(),
+          "Updated font settings did not reach the native fields");
+  click(1181, 21);
+  click(573, 644);
+  dispatch(Event::key_down(KeyCode::Escape));
+  pump();
+  require(!project.state.font_settings_open && project.state.fonts == FontSettings{} &&
+              load_font_settings(preferences) == FontSettings{},
+          "Reset did not restore the original typography");
+
   const auto area = app.view.fields()[CodePane].area;
   auto *source_viewport = box.get_by_id("source-editor")->parent_elem();
   require(std::abs(source_viewport->width() - area.w) < 0.1f &&
@@ -487,6 +595,21 @@ int main(int argc, char **argv) {
     if (!stream)
       throw std::runtime_error("Project fixture is missing");
     Project project(Json::parse(stream));
+    struct SmokeSettingsFile {
+      fs::path path;
+      ~SmokeSettingsFile() {
+        if (!path.empty()) {
+          std::error_code error;
+          fs::remove(path, error);
+        }
+      }
+    } smoke_settings{smoke ? fs::temp_directory_path() /
+                                 ("toadstudio-fonts-" +
+                                  std::to_string(Clock::now().time_since_epoch().count()) + ".json")
+                           : fs::path{}};
+    const auto preferences = smoke ? smoke_settings.path : font_settings_path();
+    if (!smoke && !preferences.empty())
+      project.state.fonts = load_font_settings(preferences);
     if (mode == "--live")
       project.toggle_live();
     App *app = nullptr;
@@ -524,14 +647,14 @@ int main(int argc, char **argv) {
                                " " + built.error.application_error.ui_error.message);
     auto &box = built.host->application().box();
     fonts(box, asset.parent_path());
-    App editor(box, project);
+    App editor(box, project, preferences);
     app = &editor;
     box.set_event_callback([&](Element &element, const Event &event) {
       if (app)
         app->field_event(element, event);
     });
     if (smoke) {
-      verify(*built.host, editor, project);
+      verify(*built.host, editor, project, preferences);
       app = nullptr;
       require(static_cast<bool>(built.host->request_close()), "Workbench close failed");
       require(static_cast<bool>(built.host->pump_once(0)), "Workbench shutdown failed");
