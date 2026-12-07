@@ -1,4 +1,7 @@
+#include "profile.h"
+
 #include <flexUI/gcanvas_window_host.h>
+#include <flexUI/native_canvas_widget.h>
 #include <flexUI/widgets/input_widget.h>
 
 #include <algorithm>
@@ -12,6 +15,7 @@
 #include <iostream>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -27,14 +31,11 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
 
-enum class Screen { Keypad, Recents, Contacts, Settings, Call };
+enum class Screen { Keypad, Recents, Contacts, ContactEditor, Settings, Sip, Call, Ptt };
 enum class CallState { Idle, Dialing, Incoming, Connected, OnHold };
-
-struct Person {
-  std::string name;
-  std::string number;
-  std::string initials;
-};
+enum class Registration { Idle, Registering, Registered };
+enum class TalkInput { None, Pointer, Keyboard };
+using PaddleInput = flexUI::NativeCanvasWidget::Callbacks::Input;
 
 struct Recent {
   Person person;
@@ -45,6 +46,7 @@ struct Recent {
 constexpr std::array<char, 12> dial_keys{{'1','2','3','4','5','6','7','8','9','*','0','#'}};
 constexpr std::array<const char *, 2> lines{{"Personal", "Work"}};
 constexpr std::size_t visible_recents = 6;
+constexpr std::size_t contacts_per_page = 5;
 constexpr std::size_t max_number_length = 22;
 
 std::string key_id(char key) {
@@ -86,6 +88,49 @@ std::string lowercase(std::string value) {
   return value;
 }
 
+std::string trimmed(std::string value) {
+  const auto first = value.find_first_not_of(" \r\n\t");
+  if (first == std::string::npos) return {};
+  return value.substr(first, value.find_last_not_of(" \r\n\t") - first + 1);
+}
+
+bool user_token(std::string_view value) {
+  return !value.empty() && std::none_of(value.begin(), value.end(), [](unsigned char ch) {
+    return ch <= ' ' || ch == 127 || ch == '<' || ch == '>';
+  });
+}
+
+bool sip_uri(std::string_view value) {
+  const auto colon = value.find(':');
+  if (colon == std::string_view::npos ||
+      (value.substr(0, colon) != "sip" && value.substr(0, colon) != "sips")) return false;
+  const auto address = value.substr(colon + 1);
+  const auto at = address.find('@');
+  return user_token(address) && at != std::string_view::npos && at > 0 &&
+         at + 1 < address.size() && address.find('@', at + 1) == std::string_view::npos;
+}
+
+std::string initials_for(std::string_view name) {
+  std::string initials;
+  for (int word = 0; word < 2 && !name.empty(); ++word) {
+    std::size_t length = 1;
+    while (length < name.size() && (static_cast<unsigned char>(name[length]) & 0xc0) == 0x80) {
+      ++length;
+    }
+    if (length == 1) {
+      initials += static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
+    } else {
+      initials += name.substr(0, length);
+    }
+    const auto space = name.find(' ');
+    if (space == std::string_view::npos) break;
+    const auto next = name.find_first_not_of(' ', space);
+    if (next == std::string_view::npos) break;
+    name.remove_prefix(next);
+  }
+  return initials;
+}
+
 std::string read_asset(const std::filesystem::path &file) {
   std::ifstream input(file, std::ios::binary);
   if (!input) throw std::runtime_error("Cannot open " + file.string());
@@ -115,17 +160,19 @@ void register_typefaces(flexUI::Box &box) {
 
 class Softphone {
 public:
-  explicit Softphone(flexUI::Box &box) : box_(box) {
-    contacts_ = {{
+  Softphone(flexUI::Box &box, std::filesystem::path file, PaddleInput &paddle_input)
+      : box_(box), profile_file_(std::move(file)) {
+    profile_.contacts = {
         {"Riley Bennett", "4155550132", "RB"}, {"Avery Chen", "4155550178", "AC"},
         {"Jordan Ellis", "4155550106", "JE"}, {"Morgan Lee", "4155550151", "ML"},
-        {"Taylor Brooks", "4155550194", "TB"}}};
+        {"Taylor Brooks", "4155550194", "TB"}};
     history_ = {
-        {contacts_[0], "Outgoing · Today, 10:42"},
-        {contacts_[1], "Missed · Today, 09:16", true},
-        {contacts_[2], "Incoming · Yesterday"},
-        {contacts_[4], "Outgoing · Yesterday"},
+        {profile_.contacts[0], "Outgoing · Today, 10:42"},
+        {profile_.contacts[1], "Missed · Today, 09:16", true},
+        {profile_.contacts[2], "Incoming · Yesterday"},
+        {profile_.contacts[4], "Outgoing · Yesterday"},
     };
+    readable_profile_ = load_profile(profile_file_, profile_);
 
     bind("open-settings", "Settings", [this] {
       go(screen_ == Screen::Settings ? home_ : Screen::Settings, "open-settings");
@@ -151,35 +198,78 @@ public:
         if (i < history_.size()) dial(history_[i].person.number);
       });
     }
-    auto &search = element("search");
-    search.set_attribute("aria-label", "Search contacts");
-    focus_order_.push_back(&search);
-    auto *input = search.widget_as<flexUI::InputWidget>();
-    if (!input) throw std::runtime_error("Contact search requires an InputWidget");
-    input->add_edit_observer([this](std::string_view query) { filter_contacts(query); });
-    for (std::size_t i = 0; i < contacts_.size(); ++i) {
-      bind(slot("contact", i), "Call contact", [this, i] {
-        dial(contacts_[i].number);
+    bind("contact-add", "Add contact", [this] { edit_contact(std::nullopt); });
+    bind_input("search", "Search contacts").add_edit_observer(
+        [this](const std::string &query) { filter_contacts(query); });
+    for (std::size_t i = 0; i < contacts_per_page; ++i) {
+      bind(slot("contact", i), "View contact", [this, i] {
+        const auto row = contact_page_ * contacts_per_page + i;
+        if (row < contact_matches_.size()) edit_contact(contact_matches_[row]);
       });
     }
+    bind("contact-prev", "Previous page", [this] { change_contact_page(false); });
+    bind("contact-next", "Next page", [this] { change_contact_page(true); });
+    bind("contact-cancel", "Back to contacts", [this] { return_to_contacts(); });
+    bind_input("contact-name-input", "Contact name");
+    bind_input("contact-number-input", "Phone number or SIP URI");
+    bind("contact-save", "Save contact", [this] { save_contact(); });
+    bind("contact-call", "Call contact", [this] {
+      if (edited_contact_) dial(profile_.contacts[*edited_contact_].number);
+    });
+    bind("contact-delete", "Confirm contact deletion", [this] {
+      if (!edited_contact_) return;
+      text("contact-confirm-name", "Delete " + profile_.contacts[*edited_contact_].name + "?");
+      show("contact-confirm", true);
+      box_.set_focus(&element("contact-keep"));
+    });
+    bind("contact-keep", "Keep contact", [this] {
+      show("contact-confirm", false);
+      box_.set_focus(&element("contact-delete"));
+    });
+    bind("contact-remove", "Delete contact", [this] { delete_contact(); });
 
     bind("personal-line", "Use Personal line", [this] { select_line(0); });
     bind("work-line", "Use Work line", [this] { select_line(1); });
+    bind("open-sip", "SIP server and account", [this] { open_sip(); });
     bind("dnd", "Do not disturb", [this] {
       dnd_ = !dnd_;
       refresh();
     });
     bind("simulate", "Simulate incoming call", [this] {
       if (dnd_) {
-        remember({contacts_[0], "Missed · Do not disturb", true});
+        remember({demo_peer(), "Missed · Do not disturb", true});
         go(Screen::Recents, "nav-recents");
         return;
       }
-      caller_ = contacts_[0];
+      caller_ = demo_peer();
       incoming_ = true;
       state_ = CallState::Incoming;
       go(Screen::Call, "answer");
     });
+    bind("sip-back", "Back to settings", [this] { go(Screen::Settings, "open-sip"); });
+    bind_input("sip-server", "Registrar server");
+    bind_input("sip-port", "SIP port");
+    bind_input("sip-address", "SIP account or URI");
+    bind_input("sip-user", "Authentication username");
+    bind_input("sip-password", "Authentication password");
+    bind("sip-tls", "TLS transport", [this] { set_transport(Transport::Tls); });
+    bind("sip-tcp", "TCP transport", [this] { set_transport(Transport::Tcp); });
+    bind("sip-udp", "UDP transport", [this] { set_transport(Transport::Udp); });
+    bind("sip-save", "Save SIP account", [this] { save_sip(false); });
+    bind("sip-register", "Simulate SIP registration", [this] { save_sip(true); });
+    bind("sip-unregister", "Unregister SIP account", [this] {
+      registration_[line_] = Registration::Idle;
+      update_registration();
+      update_line_status();
+      box_.set_focus(&element("sip-register"));
+    });
+
+    auto &paddle = element("ptt-paddle");
+    paddle.set_attribute("aria-label", "Hold to talk");
+    focus_order_.push_back(&paddle);
+    paddle_input = [this](flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
+                          flexUI::Element &) { return handle_paddle(widget, event); };
+    bind("ptt-back", "Back to call", [this] { go(Screen::Call, "call-ptt"); });
 
     bind("mute", "Mute microphone", [this] { muted_ = !muted_; refresh(); });
     bind("speaker", "Speaker", [this] { speaker_ = !speaker_; refresh(); });
@@ -188,12 +278,14 @@ public:
       refresh();
     });
     bind("call-keypad", "Open in-call keypad", [this] { go(Screen::Keypad, "start-call"); });
+    bind("call-ptt", "Push to talk", [this] { go(Screen::Ptt, "ptt-paddle"); });
     bind("answer", "Answer call", [this] { connect(Clock::now()); });
     bind("end-call", "End call", [this] { finish_call(); });
 
     bind("nav-keypad", "Keypad", [this] { go(Screen::Keypad, "nav-keypad"); });
     bind("nav-recents", "Recents", [this] { go(Screen::Recents, "nav-recents"); });
     bind("nav-contacts", "Contacts", [this] { go(Screen::Contacts, "nav-contacts"); });
+    bind("nav-ptt", "Push to talk", [this] { go(Screen::Ptt, "ptt-paddle"); });
 
     filter_contacts({});
     refresh();
@@ -210,6 +302,23 @@ public:
   }
 
   void advance(Clock::time_point now) {
+    for (std::size_t i = 0; i < registration_.size(); ++i) {
+      if (registration_[i] != Registration::Registering || now < registration_due_[i]) continue;
+      registration_[i] = Registration::Registered;
+      if (i == line_) {
+        update_line_status();
+        if (screen_ == Screen::Sip) update_registration();
+      }
+    }
+    if (ptt_reply_due_ && now >= *ptt_reply_due_) {
+      ptt_reply_due_.reset();
+      ptt_listen_until_ = now + 1750ms;
+      update_ptt();
+    }
+    if (ptt_listen_until_ && now >= *ptt_listen_until_) {
+      ptt_listen_until_.reset();
+      update_ptt();
+    }
     if (state_ == CallState::Dialing && now - call_start_ >= 1050ms) {
       connect(now);
     } else if (state_ == CallState::Connected || state_ == CallState::OnHold) {
@@ -226,6 +335,19 @@ private:
     focus_order_.push_back(&button);
   }
 
+  flexUI::InputWidget &input(std::string_view id) {
+    auto *widget = element(id).widget_as<flexUI::InputWidget>();
+    if (!widget) throw std::runtime_error("Missing input widget " + std::string(id));
+    return *widget;
+  }
+
+  flexUI::InputWidget &bind_input(std::string_view id, const char *label) {
+    auto &field = element(id);
+    field.set_attribute("aria-label", label);
+    focus_order_.push_back(&field);
+    return input(id);
+  }
+
   void text(std::string_view id, const std::string &value) {
     auto &node = element(id);
     if (node.text() != value) node.set_text(value);
@@ -240,6 +362,8 @@ private:
   }
 
   void go(Screen next, std::string_view focus) {
+    if (screen_ == Screen::Ptt && next != Screen::Ptt) cancel_ptt();
+    if (screen_ == Screen::Sip && next != Screen::Sip) input("sip-password").set_text("");
     screen_ = next;
     if (state_ == CallState::Idle &&
         (next == Screen::Keypad || next == Screen::Recents || next == Screen::Contacts)) {
@@ -250,6 +374,234 @@ private:
   }
 
   bool showing_tones() const { return state_ != CallState::Idle && screen_ == Screen::Keypad; }
+
+  bool commit_profile(Profile staged) {
+    if (!readable_profile_ || !store_profile(profile_file_, staged)) return false;
+    profile_ = std::move(staged);
+    return true;
+  }
+
+  void edit_contact(std::optional<std::size_t> index) {
+    edited_contact_ = index;
+    const auto *person = index ? &profile_.contacts[*index] : nullptr;
+    text("contact-editor-title", person ? "Edit contact" : "New contact");
+    input("contact-name-input").set_text(person ? person->name : "");
+    input("contact-number-input").set_text(person ? formatted_number(person->number) : "");
+    show("contact-call", person != nullptr);
+    show("contact-delete", person != nullptr);
+    show("contact-confirm", false);
+    text("contact-error", "");
+    element("contact-error").remove_class("error");
+    go(Screen::ContactEditor, "contact-name-input");
+  }
+
+  void contact_error(const char *message, const char *field = nullptr) {
+    text("contact-error", message);
+    element("contact-error").add_class("error");
+    if (field) box_.set_focus(&element(field));
+  }
+
+  void return_to_contacts() {
+    edited_contact_.reset();
+    filter_contacts(input("search").text());
+    go(Screen::Contacts, "contact-add");
+  }
+
+  void save_contact() {
+    auto name = trimmed(input("contact-name-input").text());
+    auto target = trimmed(input("contact-number-input").text());
+    if (name.empty() || name.size() > 96) {
+      return contact_error("Enter a name of up to 96 bytes.", "contact-name-input");
+    }
+    if (!sip_uri(target)) {
+      if (target.find_first_not_of("0123456789+*#()- .") != std::string::npos) {
+        return contact_error("Enter a phone number or a valid SIP URI.", "contact-number-input");
+      }
+      auto number = digits_only(target);
+      const auto digits = std::count_if(target.begin(), target.end(),
+                                       [](char ch) { return ch >= '0' && ch <= '9'; });
+      if (digits == 0 || digits > static_cast<int>(max_number_length) ||
+          number.size() < static_cast<std::size_t>(digits) ||
+          (target.find('+') != std::string::npos &&
+           (target.front() != '+' || target.find('+', 1) != std::string::npos))) {
+        return contact_error("Enter a phone number or a valid SIP URI.", "contact-number-input");
+      }
+      target = std::move(number);
+    }
+    if (target.size() > 160) return contact_error("The address is too long.", "contact-number-input");
+    auto staged = profile_;
+    auto person = Person{name, target, initials_for(name)};
+    if (edited_contact_) staged.contacts[*edited_contact_] = std::move(person);
+    else staged.contacts.push_back(std::move(person));
+    if (!commit_profile(std::move(staged))) return contact_error("Could not save the contacts file.");
+    return_to_contacts();
+  }
+
+  void delete_contact() {
+    if (!edited_contact_) return;
+    auto staged = profile_;
+    staged.contacts.erase(staged.contacts.begin() + *edited_contact_);
+    if (!commit_profile(std::move(staged))) return contact_error("Could not save the contacts file.");
+    return_to_contacts();
+  }
+
+  void open_sip() {
+    const auto &account = profile_.accounts[line_];
+    input("sip-server").set_text(account.server);
+    input("sip-port").set_text(account.port);
+    input("sip-address").set_text(account.address);
+    input("sip-user").set_text(account.auth_user);
+    input("sip-password").set_text(passwords_[line_]);
+    text("sip-line", std::string(lines[line_]) + " · Line " + std::to_string(line_ + 1));
+    set_transport(account.transport);
+    update_registration();
+    go(Screen::Sip, "sip-server");
+  }
+
+  void set_transport(Transport value) {
+    edited_transport_ = value;
+    input("sip-port").set_placeholder(value == Transport::Tls ? "5061" : "5060");
+    selected("sip-tls", value == Transport::Tls);
+    selected("sip-tcp", value == Transport::Tcp);
+    selected("sip-udp", value == Transport::Udp);
+  }
+
+  void sip_error(const char *message, const char *field = nullptr) {
+    text("sip-registration", message);
+    element("sip-registration").add_class("error");
+    element("sip-registration").remove_class("ready");
+    if (field) box_.set_focus(&element(field));
+  }
+
+  void save_sip(bool register_account) {
+    SipAccount account{trimmed(input("sip-server").text()), trimmed(input("sip-port").text()),
+                       trimmed(input("sip-address").text()), trimmed(input("sip-user").text()),
+                       edited_transport_};
+    if (!user_token(account.server) || account.server.size() > 253 ||
+        account.server.find_first_of("/@?#") != std::string::npos) {
+      return sip_error("Enter a registrar hostname or IP address.", "sip-server");
+    }
+    if (!account.port.empty()) {
+      constexpr auto port_error = "Port must be between 1 and 65535.";
+      if (account.port.size() > 5 || account.port.find_first_not_of("0123456789") != std::string::npos) {
+        return sip_error(port_error, "sip-port");
+      }
+      const auto port = std::stoi(account.port);
+      if (port < 1 || port > 65535) {
+        return sip_error(port_error, "sip-port");
+      }
+    }
+    if (!user_token(account.address) || account.address.size() > 160 ||
+        (!sip_uri(account.address) && account.address.find_first_of(":@/") != std::string::npos)) {
+      return sip_error("Enter an account name or a valid SIP URI.", "sip-address");
+    }
+    if ((!account.auth_user.empty() && !user_token(account.auth_user)) || account.auth_user.size() > 96) {
+      return sip_error("Enter an authentication username without spaces.", "sip-user");
+    }
+    auto password = input("sip-password").text();
+    auto staged = profile_;
+    staged.accounts[line_] = std::move(account);
+    if (!commit_profile(std::move(staged))) return sip_error("Could not save the SIP account file.");
+    passwords_[line_] = std::move(password);
+    registration_[line_] = register_account ? Registration::Registering : Registration::Idle;
+    registration_due_[line_] = Clock::now() + 650ms;
+    update_registration();
+    update_line_status();
+    if (!register_account) text("sip-registration", "Account saved · Demo mode");
+  }
+
+  void update_registration() {
+    auto &status = element("sip-registration");
+    status.remove_class("error");
+    status.toggle_class("ready", registration_[line_] == Registration::Registered);
+    switch (registration_[line_]) {
+    case Registration::Idle:
+      text("sip-registration", "Demo mode · Not registered");
+      break;
+    case Registration::Registering:
+      text("sip-registration", "Simulating SIP registration…");
+      break;
+    case Registration::Registered:
+      text("sip-registration", "Registered in demo mode");
+      break;
+    }
+    show("sip-unregister", registration_[line_] == Registration::Registered);
+  }
+
+  void cancel_ptt() {
+    talk_input_ = TalkInput::None;
+    ptt_reply_due_.reset();
+    ptt_listen_until_.reset();
+    update_ptt();
+  }
+
+  bool handle_paddle(flexUI::NativeCanvasWidget &widget, const flexUI::Event &event) {
+    using flexUI::EventType;
+    using flexUI::KeyCode;
+    if (event.type == EventType::FocusOut) {
+      cancel_ptt();
+      widget.release_pointer_capture();
+      return false;
+    }
+    if (screen_ != Screen::Ptt) return false;
+    if (event.type == EventType::MouseDown && event.button == flexUI::MouseButton::Left) {
+      if (begin_ptt(TalkInput::Pointer)) widget.request_pointer_capture();
+      return true;
+    }
+    if (event.type == EventType::MouseUp && event.button == flexUI::MouseButton::Left) {
+      end_ptt(TalkInput::Pointer);
+      widget.release_pointer_capture();
+      return true;
+    }
+    if (event.type == EventType::KeyDown && event.key == KeyCode::Space) {
+      if (!event.repeat) begin_ptt(TalkInput::Keyboard);
+      return true;
+    }
+    if (event.type == EventType::KeyUp && event.key == KeyCode::Space) {
+      end_ptt(TalkInput::Keyboard);
+      return true;
+    }
+    return false;
+  }
+
+  bool begin_ptt(TalkInput source) {
+    if (talk_input_ != TalkInput::None || ptt_listen_until_) return false;
+    ptt_reply_due_.reset();
+    talk_input_ = source;
+    ptt_started_ = Clock::now();
+    update_ptt();
+    return true;
+  }
+
+  void end_ptt(TalkInput source) {
+    if (talk_input_ != source) return;
+    const auto now = Clock::now();
+    talk_input_ = TalkInput::None;
+    if (now - ptt_started_ >= 300ms) ptt_reply_due_ = now + 550ms;
+    update_ptt();
+  }
+
+  void update_ptt() {
+    const bool transmitting = talk_input_ != TalkInput::None;
+    const bool receiving = ptt_listen_until_.has_value();
+    auto &paddle = element("ptt-paddle");
+    paddle.toggle_class("sending", transmitting);
+    paddle.toggle_class("receiving", receiving);
+    paddle.set_attribute("aria-pressed", transmitting ? "true" : "false");
+    paddle.set_attribute("aria-disabled", receiving ? "true" : "false");
+    text("ptt-line", std::string(lines[line_]) + " channel");
+    text("ptt-status", transmitting ? "Transmitting · Demo mode" :
+         receiving ? "Receiving · Demo peer" : "Channel ready · Demo mode");
+    text("ptt-action", transmitting ? "Release to listen" : receiving ? "Channel busy" : "Hold to talk");
+  }
+
+  static Person demo_peer() { return {"Riley Bennett", "4155550132", "RB"}; }
+
+  void update_line_status() {
+    const auto *status = dnd_ ? "Do not disturb" :
+        registration_[line_] == Registration::Registered ? "Demo registered" : "Demo mode";
+    text("line-status", "Line " + std::to_string(line_ + 1) + " · " + status);
+  }
 
   void select_line(std::size_t index) {
     line_ = index;
@@ -285,9 +637,9 @@ private:
 
   void dial(const std::string &number) {
     if (number.empty() || state_ != CallState::Idle) return;
-    const auto contact = std::find_if(contacts_.begin(), contacts_.end(),
+    const auto contact = std::find_if(profile_.contacts.begin(), profile_.contacts.end(),
                                      [&](const Person &person) { return person.number == number; });
-    caller_ = contact != contacts_.end() ? *contact : Person{"Unknown number", number, "?"};
+    caller_ = contact != profile_.contacts.end() ? *contact : Person{"Unknown number", number, "?"};
     incoming_ = false;
     call_start_ = Clock::now();
     state_ = CallState::Dialing;
@@ -331,7 +683,8 @@ private:
   void fill_record(std::string_view prefix, std::size_t i, const Person &person,
                    const std::string &detail, bool missed = false) {
     auto &row = element(slot(prefix, i));
-    row.set_attribute("aria-label", "Call " + person.name + ", " + formatted_number(person.number));
+    row.set_attribute("aria-label", std::string(prefix == "contact" ? "View " : "Call ") +
+                                      person.name + ", " + formatted_number(person.number));
     text(slot(std::string(prefix) + "-avatar", i), person.initials);
     text(slot(std::string(prefix) + "-name", i), person.name);
     const auto detail_id = slot(std::string(prefix) + "-detail", i);
@@ -341,35 +694,68 @@ private:
 
   void filter_contacts(std::string_view query) {
     const auto pattern = lowercase(std::string(query));
-    bool any = false;
-    for (std::size_t i = 0; i < contacts_.size(); ++i) {
-      const auto &contact = contacts_[i];
+    contact_matches_.clear();
+    for (std::size_t i = 0; i < profile_.contacts.size(); ++i) {
+      const auto &contact = profile_.contacts[i];
       const auto number = formatted_number(contact.number);
       const bool matches = lowercase(contact.name).find(pattern) != std::string::npos ||
           contact.number.find(pattern) != std::string::npos || number.find(pattern) != std::string::npos;
-      show(slot("contact", i), matches);
-      if (matches) fill_record("contact", i, contact, number);
-      any |= matches;
+      if (matches) contact_matches_.push_back(i);
     }
-    show("no-contacts", !any);
+    contact_page_ = 0;
+    render_contacts();
+  }
+
+  void change_contact_page(bool next) {
+    if (next && (contact_page_ + 1) * contacts_per_page < contact_matches_.size()) {
+      ++contact_page_;
+    } else if (!next && contact_page_ > 0) {
+      --contact_page_;
+    }
+    render_contacts();
+    box_.set_focus(&element("contact-0"));
+  }
+
+  void render_contacts() {
+    const auto page_start = contact_page_ * contacts_per_page;
+    for (std::size_t i = 0; i < contacts_per_page; ++i) {
+      const auto row = page_start + i;
+      show(slot("contact", i), row < contact_matches_.size());
+      if (row < contact_matches_.size()) {
+        const auto &contact = profile_.contacts[contact_matches_[row]];
+        fill_record("contact", i, contact, formatted_number(contact.number));
+      }
+    }
+    show("no-contacts", contact_matches_.empty());
+    text("no-contacts", profile_.contacts.empty() ? "No contacts yet" : "No matching contacts");
+    const auto pages = (contact_matches_.size() + contacts_per_page - 1) / contacts_per_page;
+    show("contact-pages", pages > 1);
+    show("contact-prev", contact_page_ != 0);
+    show("contact-next", contact_page_ + 1 < pages);
+    text("contact-page", std::to_string(contact_page_ + 1) + " / " + std::to_string(pages));
   }
 
   void refresh() {
     const bool idle = state_ == CallState::Idle;
-    show("open-settings", idle);
-    show("line-card", idle);
-    show("bottom-nav", idle);
+    const bool editor = screen_ == Screen::ContactEditor || screen_ == Screen::Sip;
+    show("open-settings", idle && !editor);
+    show("line-card", idle && !editor && screen_ != Screen::Ptt);
+    show("bottom-nav", idle && !editor);
     show("keypad", screen_ == Screen::Keypad);
     show("recents", screen_ == Screen::Recents);
     show("contacts", screen_ == Screen::Contacts);
+    show("contact-editor", screen_ == Screen::ContactEditor);
     show("settings", screen_ == Screen::Settings);
+    show("sip-settings", screen_ == Screen::Sip);
+    show("ptt-screen", screen_ == Screen::Ptt);
+    show("ptt-back", !idle);
     show("call-screen", screen_ == Screen::Call);
     selected("nav-keypad", screen_ == Screen::Keypad, "aria-current");
     selected("nav-recents", screen_ == Screen::Recents, "aria-current");
     selected("nav-contacts", screen_ == Screen::Contacts, "aria-current");
+    selected("nav-ptt", screen_ == Screen::Ptt, "aria-current");
     text("line-name", lines[line_]);
-    text("line-status", "Line " + std::to_string(line_ + 1) +
-                           (dnd_ ? " · Do not disturb" : " · Demo mode"));
+    update_line_status();
     element("line-card").toggle_class("quiet", dnd_);
     selected("personal-line", line_ == 0);
     selected("work-line", line_ == 1);
@@ -378,6 +764,7 @@ private:
     text("work-line-state", line_ == 1 ? "Active" : "");
     text("dnd-state", dnd_ ? "On" : "Off");
     update_digits();
+    if (screen_ == Screen::Ptt) update_ptt();
 
     if (screen_ == Screen::Recents) {
       for (std::size_t i = 0; i < visible_recents; ++i) {
@@ -437,7 +824,10 @@ private:
       focus_next((event.mods & static_cast<int>(flexUI::KeyMod::Shift)) != 0);
     } else if (event.key == KeyCode::Escape && !event.repeat) {
       if (showing_tones()) go(Screen::Call, "call-keypad");
-      else if (screen_ == Screen::Settings) go(home_, "open-settings");
+      else if (screen_ == Screen::ContactEditor) return_to_contacts();
+      else if (screen_ == Screen::Sip) go(Screen::Settings, "open-sip");
+      else if (screen_ == Screen::Ptt && state_ != CallState::Idle) go(Screen::Call, "call-ptt");
+      else if (screen_ == Screen::Ptt || screen_ == Screen::Settings) go(home_, "nav-keypad");
     } else if (event.key == KeyCode::Backspace && screen_ == Screen::Keypad) {
       erase_digit();
     } else if ((event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter ||
@@ -449,13 +839,26 @@ private:
   }
 
   flexUI::Box &box_;
-  std::array<Person, 5> contacts_;
+  std::filesystem::path profile_file_;
+  Profile profile_;
+  bool readable_profile_ = true;
+  std::optional<std::size_t> edited_contact_;
+  std::vector<std::size_t> contact_matches_;
+  std::size_t contact_page_ = 0;
   std::vector<Recent> history_;
   std::vector<flexUI::Element *> focus_order_;
   Screen screen_ = Screen::Keypad;
   Screen home_ = Screen::Keypad;
   CallState state_ = CallState::Idle;
   std::size_t line_ = 0;
+  Transport edited_transport_ = Transport::Tls;
+  std::array<std::string, 2> passwords_;
+  std::array<Registration, 2> registration_{};
+  std::array<Clock::time_point, 2> registration_due_{};
+  TalkInput talk_input_ = TalkInput::None;
+  Clock::time_point ptt_started_{};
+  std::optional<Clock::time_point> ptt_reply_due_;
+  std::optional<Clock::time_point> ptt_listen_until_;
   bool dnd_ = false;
   bool muted_ = false;
   bool speaker_ = false;
@@ -483,6 +886,11 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
     const float y = button.absolute_y() + button.height() / 2;
     send(Event::mouse_down(x, y));
     send(Event::mouse_up(x, y));
+  };
+  const auto field = [&](const char *id) -> flexUI::InputWidget & {
+    auto *widget = phone.element(id).widget_as<flexUI::InputWidget>();
+    require(widget != nullptr, "Expected an editable field");
+    return *widget;
   };
   tap("start-call");
   require(phone.element("dial-hint").text() == "Enter a phone number to call",
@@ -516,11 +924,60 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   tap("nav-contacts");
   tap("search");
   send(Event::text_input("Avery"));
-  require(phone.element("contact-0").has_class("hidden"), "Contact search retained an unrelated row");
-  require(!phone.element("contact-1").has_class("hidden"), "Contact search hid the matching row");
+  require(phone.element("contact-name-0").text() == "Avery Chen" &&
+              phone.element("contact-1").has_class("hidden"), "Contact search results are incorrect");
+  tap("contact-add");
+  send(Event::text_input("Avery Demo"));
+  tap("contact-number-input");
+  send(Event::text_input("4155550101"));
+  tap("contact-save");
+  require(phone.element("contact-name-1").text() == "Avery Demo", "New contact is missing");
+  tap("contact-1");
+  require(field("contact-name-input").text() == "Avery Demo", "Contact values did not load");
+  field("contact-name-input").set_text("Avery Example");
+  tap("contact-save");
+  require(phone.element("contact-name-1").text() == "Avery Example", "Contact edit did not save");
+  tap("contact-1");
+  tap("contact-delete");
+  tap("contact-keep");
+  require(field("contact-name-input").text() == "Avery Example", "Cancel deletion lost the contact");
+  tap("contact-delete");
+  tap("contact-remove");
+  require(phone.element("contact-1").has_class("hidden"), "Deleted contact remained in results");
   tap("open-settings");
   tap("work-line");
   require(phone.element("line-name").text() == "Work", "Line selection did not update");
+  tap("open-sip");
+  tap("sip-register");
+  require(phone.element("sip-registration").text().find("Enter a registrar") == 0,
+          "SIP form accepted a missing server");
+  field("sip-server").set_text("pbx.example.invalid");
+  field("sip-port").set_text("70000");
+  field("sip-address").set_text("sip:1001@example.invalid");
+  field("sip-user").set_text("relay-test");
+  field("sip-password").set_text("relay-demo-test-secret");
+  tap("sip-register");
+  require(phone.element("sip-registration").text().find("Port must be") == 0,
+          "SIP form accepted an invalid port");
+  field("sip-port").set_text("5060");
+  tap("sip-udp");
+  tap("sip-register");
+  phone.advance(Clock::now() + 900ms);
+  require(phone.element("sip-registration").text() == "Registered in demo mode",
+          "SIP registration state did not complete");
+  tap("sip-unregister");
+  require(phone.element("sip-registration").text() == "Demo mode · Not registered",
+          "SIP unregistration state did not clear");
+  tap("sip-back");
+  tap("personal-line");
+  tap("open-sip");
+  require(field("sip-server").text().empty(), "SIP accounts leaked across lines");
+  tap("sip-back");
+  tap("work-line");
+  tap("open-sip");
+  require(field("sip-server").text() == "pbx.example.invalid" &&
+              field("sip-user").text() == "relay-test", "Saved SIP account did not load");
+  tap("sip-back");
   tap("simulate");
   require(phone.element("call-status-text").text() == "Incoming call", "Incoming simulation failed");
   tap("answer");
@@ -531,6 +988,55 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   tap("simulate");
   require(phone.element("recent-detail-0").text() == "Missed · Do not disturb",
           "Do not disturb did not silence the incoming demo call");
+  tap("nav-ptt");
+  send(Event::key_down(KeyCode::Space));
+  require(phone.element("ptt-action").text() == "Release to listen", "PTT key-down did not transmit");
+  std::this_thread::sleep_for(320ms);
+  send(Event::key_up(KeyCode::Space));
+  require(phone.element("ptt-action").text() == "Hold to talk", "PTT key-up did not release");
+  phone.advance(Clock::now() + 700ms);
+  require(phone.element("ptt-action").text() == "Channel busy", "PTT demo reply did not receive the floor");
+  send(Event::key_down(KeyCode::Space));
+  require(phone.element("ptt-action").text() == "Channel busy", "PTT transmitted while receiving");
+  phone.advance(Clock::now() + 3s);
+  require(static_cast<bool>(host.pump_once(0)), "PTT layout frame failed");
+  const auto &paddle = phone.element("ptt-paddle");
+  send(Event::mouse_down(paddle.absolute_x() + paddle.width() / 2,
+                         paddle.absolute_y() + paddle.height() / 2));
+  require(phone.element("ptt-action").text() == "Release to listen", "PTT pointer did not transmit");
+  send(Event::mouse_up(1, 1));
+  require(phone.element("ptt-action").text() == "Hold to talk", "PTT capture did not release outside");
+  send(Event::key_down(KeyCode::Space));
+  app.box().set_focus(&phone.element("nav-ptt"));
+  require(phone.element("ptt-action").text() == "Hold to talk", "PTT kept transmitting after focus left");
+}
+
+struct SmokeProfile {
+  explicit SmokeProfile(bool enabled) {
+    if (!enabled) return;
+    directory = std::filesystem::temp_directory_path() /
+        ("relay-smoke-" + std::to_string(Clock::now().time_since_epoch().count()));
+    if (!std::filesystem::create_directory(directory)) throw std::runtime_error("Smoke fixture exists");
+    file = directory / "softphone.json";
+  }
+  ~SmokeProfile() {
+    if (directory.empty()) return;
+    std::error_code error;
+    std::filesystem::remove(file, error);
+    std::filesystem::remove(directory, error);
+  }
+  std::filesystem::path directory;
+  std::filesystem::path file;
+};
+
+void verify_saved_profile(const std::filesystem::path &file) {
+  Profile restored;
+  if (!load_profile(file, restored) || restored.contacts.size() != 5 ||
+      !restored.accounts[0].server.empty() || restored.accounts[1].server != "pbx.example.invalid" ||
+      restored.accounts[1].transport != Transport::Udp ||
+      read_asset(file).find("relay-demo-test-secret") != std::string::npos) {
+    throw std::runtime_error("Profile round trip lost contact or per-line SIP data, or wrote a password");
+  }
 }
 
 } // namespace
@@ -545,6 +1051,18 @@ int main(int argc, char **argv) {
     const auto assets = std::filesystem::absolute(argv[0]).parent_path() / "relay_assets";
     auto registry = flexUI::WidgetRegistry::builtins();
     if (const auto error = register_icons(registry)) throw std::runtime_error(error.message);
+    const auto paddle_input = std::make_shared<PaddleInput>();
+    const auto paddle_error = registry.register_widget(
+        "ptt-paddle", [paddle_input](const flexUI::UiNodeDefinition &) {
+          flexUI::NativeCanvasWidget::Callbacks callbacks;
+          callbacks.paint = [](const flexUI::Element &, flexUI::RenderCommandList &) {};
+          callbacks.input = [paddle_input](flexUI::NativeCanvasWidget &widget,
+                                           const flexUI::Event &event, flexUI::Element &element) {
+            return *paddle_input && (*paddle_input)(widget, event, element);
+          };
+          return std::make_unique<flexUI::NativeCanvasWidget>(std::move(callbacks));
+        });
+    if (paddle_error) throw std::runtime_error(paddle_error.message);
     flexUI::DesktopApplicationBuilder builder;
     builder.widget_registry(std::move(registry))
         .xml_entry(read_asset(assets / "softphone.xml"))
@@ -564,13 +1082,16 @@ int main(int argc, char **argv) {
     }
     auto &box = built.host->application().box();
     register_typefaces(box);
-    phone = std::make_unique<Softphone>(box);
+    const SmokeProfile smoke_profile(smoke_test);
+    phone = std::make_unique<Softphone>(box, smoke_test ? smoke_profile.file : profile_file(),
+                                        *paddle_input);
     if (smoke_test) {
       smoke(*built.host, *phone);
+      verify_saved_profile(smoke_profile.file);
       const auto closed = built.host->request_close();
       const auto pumped = built.host->pump_once(0);
       if (!closed || !pumped) throw std::runtime_error("FlexUI shutdown failed");
-      std::cout << "Relay keypad, calls, Recents, Contacts, and line settings passed\n";
+      std::cout << "Relay calls, contact CRUD, SIP profiles, and PTT passed\n";
       return 0;
     }
 

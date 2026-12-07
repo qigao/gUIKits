@@ -152,7 +152,12 @@
         </section>
 
         <section id="contacts" class="screen hidden">
-          <div class="screen-title-row"><span class="screen-title">Contacts</span></div>
+          <div class="screen-title-row between">
+            <span class="screen-title">Contacts</span>
+            <button id="contact-add" class="small-action" focusable="true">
+              <phone-icon class="icon" focusable="false">plus</phone-icon><span>Add</span>
+            </button>
+          </div>
           <input id="search" class="search-field" placeholder="Search name or number" focusable="true"/>
           <span id="no-contacts" class="screen-subtitle hidden">No matching contacts</span>
           <div class="records">
@@ -162,7 +167,7 @@
                 <span id="contact-name-0" class="record-name"/>
                 <span id="contact-detail-0" class="record-detail"/>
               </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
+              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
             </button>
             <button id="contact-1" class="record" focusable="true">
               <span id="contact-avatar-1" class="record-avatar"/>
@@ -170,7 +175,7 @@
                 <span id="contact-name-1" class="record-name"/>
                 <span id="contact-detail-1" class="record-detail"/>
               </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
+              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
             </button>
             <button id="contact-2" class="record" focusable="true">
               <span id="contact-avatar-2" class="record-avatar"/>
@@ -178,7 +183,7 @@
                 <span id="contact-name-2" class="record-name"/>
                 <span id="contact-detail-2" class="record-detail"/>
               </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
+              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
             </button>
             <button id="contact-3" class="record" focusable="true">
               <span id="contact-avatar-3" class="record-avatar"/>
@@ -186,7 +191,7 @@
                 <span id="contact-name-3" class="record-name"/>
                 <span id="contact-detail-3" class="record-detail"/>
               </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
+              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
             </button>
             <button id="contact-4" class="record" focusable="true">
               <span id="contact-avatar-4" class="record-avatar"/>
@@ -194,8 +199,43 @@
                 <span id="contact-name-4" class="record-name"/>
                 <span id="contact-detail-4" class="record-detail"/>
               </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
+              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
             </button>
+          </div>
+          <div id="contact-pages" class="contact-pages hidden">
+            <button id="contact-prev" class="small-action" focusable="true"><span>Previous</span></button>
+            <span id="contact-page"/>
+            <button id="contact-next" class="small-action" focusable="true"><span>Next</span></button>
+          </div>
+        </section>
+
+        <section id="contact-editor" class="screen editor hidden">
+          <div class="screen-title-row between">
+            <span id="contact-editor-title" class="screen-title">New contact</span>
+            <button id="contact-cancel" class="small-action" focusable="true"><span>Back</span></button>
+          </div>
+          <div class="field">
+            <span class="field-label">Name</span>
+            <input id="contact-name-input" class="search-field" placeholder="Full name" focusable="true"/>
+          </div>
+          <div class="field">
+            <span class="field-label">Phone number or SIP URI</span>
+            <input id="contact-number-input" class="search-field" placeholder="4155550132 or sip:user@example.com" focusable="true"/>
+          </div>
+          <span id="contact-error" class="form-status" role="status"/>
+          <div class="action-row">
+            <button id="contact-save" class="action primary" focusable="true"><span>Save contact</span></button>
+            <button id="contact-call" class="action secondary" focusable="true"><span>Call</span></button>
+          </div>
+          <button id="contact-delete" class="delete-contact" focusable="true">
+            <phone-icon class="icon" focusable="false">trash</phone-icon><span>Delete contact</span>
+          </button>
+          <div id="contact-confirm" class="confirm-card hidden">
+            <span id="contact-confirm-name">Delete this contact?</span>
+            <div class="action-row">
+              <button id="contact-keep" class="action secondary" focusable="true"><span>Keep</span></button>
+              <button id="contact-remove" class="action destructive" focusable="true"><span>Delete</span></button>
+            </div>
           </div>
         </section>
 
@@ -213,6 +253,11 @@
               <span class="setting-label">Work · Line 2</span>
               <span id="work-line-state" class="setting-state"/>
             </button>
+            <button id="open-sip" class="setting-row" focusable="true">
+              <phone-icon class="icon" focusable="false">server</phone-icon>
+              <span class="setting-label">SIP server &amp; account</span>
+              <phone-icon class="small-icon" focusable="false">chevron</phone-icon>
+            </button>
             <button id="dnd" class="setting-row" focusable="true">
               <phone-icon class="icon" focusable="false">moon</phone-icon>
               <span class="setting-label">Do not disturb</span>
@@ -225,6 +270,72 @@
             <span class="demo-copy">Try the call controls with a simulated incoming call.</span>
             <button id="simulate" class="action secondary" focusable="true"><phone-icon class="icon" focusable="false">incoming</phone-icon><span>Simulate incoming call</span></button>
           </div>
+        </section>
+
+        <section id="sip-settings" class="screen editor hidden">
+          <div class="screen-title-row between">
+            <span class="screen-title">SIP account</span>
+            <button id="sip-back" class="small-action" focusable="true"><span>Back</span></button>
+          </div>
+          <span id="sip-line" class="screen-subtitle">Personal · Line 1</span>
+          <div class="field-row">
+            <div class="field host-field">
+              <span class="field-label">Registrar server</span>
+              <input id="sip-server" class="search-field" placeholder="pbx.example.com" focusable="true"/>
+            </div>
+            <div class="field port-field">
+              <span class="field-label">Port</span>
+              <input id="sip-port" class="search-field" placeholder="Default" focusable="true"/>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">SIP account / URI</span>
+            <input id="sip-address" class="search-field" placeholder="1001 or sip:1001@example.com" focusable="true"/>
+          </div>
+          <div class="field-row">
+            <div class="field equal-field">
+              <span class="field-label">Auth username</span>
+              <input id="sip-user" class="search-field" placeholder="Optional" focusable="true"/>
+            </div>
+            <div class="field equal-field">
+              <span class="field-label">Password</span>
+              <input id="sip-password" class="search-field" placeholder="Session only" password="true" focusable="true"/>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Transport</span>
+            <div class="field-row">
+              <button id="sip-tls" class="segment" focusable="true"><span>TLS</span></button>
+              <button id="sip-tcp" class="segment" focusable="true"><span>TCP</span></button>
+              <button id="sip-udp" class="segment" focusable="true"><span>UDP</span></button>
+            </div>
+          </div>
+          <div class="registration">
+            <span class="field-label">Registration</span>
+            <span id="sip-registration" class="form-status" role="status">Demo mode · Not registered</span>
+          </div>
+          <div class="action-row">
+            <button id="sip-save" class="action secondary" focusable="true"><span>Save</span></button>
+            <button id="sip-register" class="action primary" focusable="true"><span>Register</span></button>
+          </div>
+          <button id="sip-unregister" class="small-action hidden" focusable="true"><span>Unregister</span></button>
+        </section>
+
+        <section id="ptt-screen" class="screen ptt-screen hidden">
+          <div class="screen-title-row between">
+            <span class="screen-title">Push to talk</span>
+            <button id="ptt-back" class="small-action hidden" focusable="true"><span>To call</span></button>
+          </div>
+          <div class="ptt-card">
+            <phone-icon class="ptt-wave" focusable="false">wave</phone-icon>
+            <span id="ptt-line" class="ptt-line">Personal channel</span>
+            <span id="ptt-status" class="ptt-state" role="status">Channel ready</span>
+          </div>
+          <ptt-paddle id="ptt-paddle" class="ptt-paddle" focusable="true" role="button">
+            <phone-icon class="ptt-mic" focusable="false">mic</phone-icon>
+            <span id="ptt-action" class="ptt-label">Hold to talk</span>
+          </ptt-paddle>
+          <span class="ptt-help">Press and hold the button or Space. Release to listen.</span>
         </section>
 
         <section id="call-screen" class="screen hidden">
@@ -244,6 +355,9 @@
               <button id="hold" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">pause</phone-icon><span id="hold-text">Hold</span></button>
               <button id="call-keypad" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
             </div>
+            <div class="control-row">
+              <button id="call-ptt" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">mic</phone-icon><span>Push to talk</span></button>
+            </div>
           </div>
           <div id="call-actions" class="action-row">
             <button id="answer" class="action primary hidden" focusable="true"><phone-icon class="icon" focusable="false">call</phone-icon><span>Answer</span></button>
@@ -256,6 +370,7 @@
         <button id="nav-keypad" class="nav-button selected" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
         <button id="nav-recents" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">recents</phone-icon><span>Recents</span></button>
         <button id="nav-contacts" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">contacts</phone-icon><span>Contacts</span></button>
+        <button id="nav-ptt" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">mic</phone-icon><span>PTT</span></button>
       </nav>
     </div>
   </main>

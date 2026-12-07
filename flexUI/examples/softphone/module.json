@@ -3,7 +3,7 @@
     "flexui_softphone": {
       "kind": "executable",
       "when": { "os": ["windows", "linux", "macos"] },
-      "sources": { "files": ["main.cpp", "icons.cpp"] },
+      "sources": { "files": ["main.cpp", "icons.cpp", "profile.cpp"] },
       "private": {
         "deps": ["flexUI_gcanvas_window_host"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
