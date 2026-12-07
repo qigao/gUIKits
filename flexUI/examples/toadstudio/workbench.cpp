@@ -125,7 +125,8 @@ void Workbench::icon(std::string_view name, Rect box, unsigned ink) {
 }
 
 float Workbench::ui_font_size(float size) const {
-  return std::max(8.0f, size + s_.fonts.ui - FontSettings::default_ui);
+  return std::max(8.0f * canvas_zoom_,
+                  size + (s_.fonts.ui - FontSettings::default_ui) * canvas_zoom_);
 }
 
 float Workbench::width(std::string_view value, float size, bool bold, bool mono) const {
@@ -249,7 +250,9 @@ void Workbench::choose(std::string doc, std::string id) {
   if (changed) {
     s_.code = Code::Xml;
     s_.runtime_doc = s_.selection.doc;
+    stage_scroll_x_ = 0;
     stage_scroll_.offset = 0;
+    zoom_anchor_.reset();
   }
   inline_ = {{}, {}};
   inspector_.offset = 0;
@@ -326,6 +329,7 @@ void Workbench::paint(float width, float height, flexUI::RenderCommandList &out)
   drop_targets_.clear();
   fields_.fill({});
   outline_.rect = gallery_.rect = inspector_.rect = stage_scroll_.rect = resize_handle_ = {};
+  shell_area_ = {};
   window_ = {0, 0, width, height};
   clip_ = window_;
   shape(window_, rgb(bg));
@@ -425,12 +429,8 @@ void Workbench::header(Rect r) {
   float control_w = mode_icons ? 103.0f : short_modes ? 61.0f : 87.0f;
   for (const auto *caption : captions)
     control_w = std::max(control_w, width(caption, 12, true, false) + (mode_icons ? 30 : 12));
-  const float zoom_button = std::max(42.0f, width("115%", 12, true, false) + 10);
-  const float zoom_width = 3 * (zoom_button + 2) + 3;
-  const bool show_zoom = mode_width >= 3 * control_w + zoom_width + 16;
-  const float group_width = 3 * control_w + (show_zoom ? zoom_width + 12 : 0);
   const float top_x = std::max(left_end + 8,
-                               std::min(r.w / 2 - 112, font_button.x - group_width - 8));
+                               std::min(r.w / 2 - 112, font_button.x - 3 * control_w - 8));
   const Dock docks[] = {Dock::Hidden, Dock::Bottom, Dock::Full};
   const char *glyphs[] = {"eye", "split", "code"};
   const auto selected = s_.dock == Dock::Hidden ? 0 : s_.dock == Dock::Full ? 2 : 1;
@@ -440,16 +440,6 @@ void Workbench::header(Rect r) {
         {top_x + i * control_w, 8, control_w - 2, 27}, captions[i],
         [this, dock = docks[i]] { s_.dock = dock; }, i == selected ? indigo : bg,
         i == selected ? white : dim, 0, 12, mode_names[i], mode_icons ? glyphs[i] : "");
-  }
-  if (show_zoom) {
-    const int zooms[] = {80, 100, 115};
-    const float zoom_x = top_x + 3 * control_w + 12;
-    shape({zoom_x, 7, zoom_width, 30}, rgb(bg), 6, rgb(border), 1);
-    for (int i = 0; i < 3; ++i)
-      button(
-          {zoom_x + 2 + i * (zoom_button + 2), 9, zoom_button, 26}, std::to_string(zooms[i]) + "%",
-          [this, z = zooms[i]] { s_.zoom = z; }, s_.zoom == zooms[i] ? raised : bg,
-          s_.zoom == zooms[i] ? cyan : dim, 0, 12);
   }
   button(
       font_button, short_labels ? "Aa" : "字体",
@@ -1221,17 +1211,19 @@ void Workbench::code(Rect r) {
 void Workbench::status(Rect r) {
   shape(r, rgb(pane), 0, rgb(border), 1);
   circle(16, r.y + r.h / 2, 3.5f, project_.active().error.empty() ? mint : amber);
-  const auto scale = "Zoom: " + std::to_string(s_.zoom) + "%";
-  const float scale_width = width(scale, 12, false, true);
   const auto *drawer = s_.dock == Dock::Hidden ? "展开 XML 抽屉" : "收起 XML 抽屉";
   const float drawer_width = width(drawer, 12, true, false) + 16;
-  const float drawer_x = r.right() - scale_width - drawer_width - 21;
-  text(s_.notice, {27, r.y, drawer_x - 41, r.h}, 13, light);
+  const float drawer_x = r.right() - drawer_width - 8;
+  const char *hint = "Ctrl + 滚轮缩放 · 中键拖动";
+  const bool show_hint = r.w >= 1060 && stage_scroll_.rect.h > 0;
+  const float hint_width = show_hint ? width(hint, 12, false, true) + 16 : 0;
+  text(s_.notice, {27, r.y, drawer_x - hint_width - 41, r.h}, 13, light);
+  if (show_hint)
+    label(hint, {drawer_x - hint_width, r.y, hint_width - 8, r.h}, 12);
   button(
       {drawer_x, r.y + 3, drawer_width, 21}, drawer,
       [this] { s_.dock = s_.dock == Dock::Hidden ? Dock::Bottom : Dock::Hidden; }, raised, cyan, 0,
       12, "Toggle XML drawer");
-  label(scale, {r.right() - scale_width - 9, r.y, scale_width + 1, r.h}, 12);
 }
 
 void Workbench::field_submit(Field id) {
@@ -1313,9 +1305,12 @@ void Workbench::field_changed(Field field, const std::string &value) {
 bool Workbench::event(const flexUI::Event &e) {
   using flexUI::EventType;
   using flexUI::KeyCode;
+  using flexUI::KeyMod;
+  using flexUI::MouseButton;
   const bool dialog = s_.modal_open || s_.quick || s_.font_settings_open;
+  const bool ctrl = (e.mods & static_cast<int>(KeyMod::Control)) != 0;
+  const bool over_canvas = stage_scroll_.rect.inside(e.x, e.y);
   if (e.type == EventType::KeyDown) {
-    const bool ctrl = (e.mods & static_cast<int>(flexUI::KeyMod::Control)) != 0;
     if (e.key == KeyCode::F9 && !s_.font_settings_open) {
       live();
       return true;
@@ -1342,6 +1337,20 @@ bool Workbench::event(const flexUI::Event &e) {
       return true;
     }
     if (!dialog) {
+      const auto &canvas = stage_scroll_.rect;
+      if (ctrl && canvas.h > 0) {
+        if (e.key == KeyCode::Num0 || e.key == KeyCode::Keypad0) {
+          reset_stage_zoom(100);
+          return true;
+        }
+        const bool zoom_in = e.key == KeyCode::Equal || e.key == KeyCode::KeypadAdd;
+        const bool zoom_out = e.key == KeyCode::Minus || e.key == KeyCode::KeypadSubtract;
+        if (zoom_in || zoom_out) {
+          zoom_stage(s_.zoom + (zoom_in ? zoom_step : -zoom_step),
+                     canvas.x + canvas.w / 2, canvas.y + canvas.h / 2);
+          return true;
+        }
+      }
       if (e.key == KeyCode::P && !ctrl) {
         toggle_palette();
         return true;
@@ -1394,32 +1403,54 @@ bool Workbench::event(const flexUI::Event &e) {
     return false;
   }
   if (e.type == EventType::FocusOut) {
+    panning_stage_ = false;
     if (!pressed_)
       focus_.clear();
     return false;
   }
-  if (e.type == EventType::MouseLeave && !pressed_) {
+  if (e.type == EventType::MouseLeave && !pressed_ && !panning_stage_) {
     mouse_x_ = mouse_y_ = -1;
     return true;
   }
   if (e.type == EventType::MouseWheel) {
     if (dialog)
       return true;
-    for (auto *scroll : {&gallery_, &inspector_, &outline_, &stage_scroll_}) {
+    for (auto *scroll : {&gallery_, &inspector_, &outline_}) {
       if (scroll->rect.inside(e.x, e.y)) {
         scroll->offset = std::clamp(scroll->offset - e.delta_y * 51, 0.0f, scroll->limit);
         return true;
       }
     }
+    if (over_canvas) {
+      const bool shift = (e.mods & static_cast<int>(KeyMod::Shift)) != 0;
+      if (ctrl) {
+        const int delta = static_cast<int>(std::lround(std::clamp(e.delta_y, -4.0f, 4.0f) *
+                                                       zoom_step));
+        zoom_stage(s_.zoom + delta, e.x, e.y);
+      } else if (shift) {
+        pan_stage(-(e.delta_x + e.delta_y) * 51, 0);
+      } else {
+        pan_stage(-e.delta_x * 51, -e.delta_y * 51);
+      }
+      return true;
+    }
     return false;
   }
-  if (e.type == EventType::MouseDown && e.button == flexUI::MouseButton::Left) {
+  if (e.type == EventType::MouseDown && e.button == MouseButton::Middle && !dialog &&
+      over_canvas && (!s_.palette || s_.pinned || !gallery_.rect.inside(e.x, e.y))) {
+    panning_stage_ = true;
+    last_stage_.clear();
+    mouse_x_ = e.x;
+    mouse_y_ = e.y;
+    return true;
+  }
+  if (e.type == EventType::MouseDown && e.button == MouseButton::Left) {
     pressed_ = true;
     press_x_ = e.x;
     press_y_ = e.y;
     drag_item_ = mouse_item_ = nullptr;
     pressed_name_.clear();
-    resizing_ = resize_handle_.inside(e.x, e.y);
+    resizing_ = over_canvas && resize_handle_.inside(e.x, e.y);
     resize_width_ = s_.stage_width;
     for (auto it = hits_.rbegin(); it != hits_.rend(); ++it) {
       if (!it->area.inside(e.x, e.y))
@@ -1431,15 +1462,22 @@ bool Workbench::event(const flexUI::Event &e) {
     return true;
   }
   if (e.type == EventType::MouseMove) {
+    if (panning_stage_)
+      pan_stage(mouse_x_ - e.x, mouse_y_ - e.y);
     mouse_x_ = e.x;
     mouse_y_ = e.y;
     if (pressed_ && resizing_)
-      s_.stage_width = std::clamp(resize_width_ + e.x - press_x_, 480.0f, 1080.0f);
+      s_.stage_width =
+          std::clamp(resize_width_ + (e.x - press_x_) * 100 / s_.zoom, 480.0f, 1080.0f);
     if (pressed_ && mouse_item_ && std::hypot(e.x - press_x_, e.y - press_y_) >= 7)
       drag_item_ = mouse_item_;
     return true;
   }
-  if (e.type != EventType::MouseUp || e.button != flexUI::MouseButton::Left || !pressed_)
+  if (e.type == EventType::MouseUp && panning_stage_) {
+    panning_stage_ = false;
+    return true;
+  }
+  if (e.type != EventType::MouseUp || e.button != MouseButton::Left || !pressed_)
     return false;
   pressed_ = false;
   if (resizing_) {

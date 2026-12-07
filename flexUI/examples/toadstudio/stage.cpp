@@ -212,26 +212,90 @@ float Workbench::desired(Xml node, float factor, bool horizontal) const {
   return std::max(extent + paddings, horizontal ? 61 * factor : 37 * factor);
 }
 
+void Workbench::zoom_stage(int level, float x, float y) {
+  level = std::clamp(level, min_zoom, max_zoom);
+  if (level == s_.zoom || shell_area_.w <= 0 || shell_area_.h <= 0)
+    return;
+  zoom_anchor_ = ZoomAnchor{
+      x, y, std::clamp((x - shell_area_.x) / shell_area_.w, 0.0f, 1.0f),
+      std::clamp((y - shell_area_.y) / shell_area_.h, 0.0f, 1.0f)};
+  s_.zoom = level;
+  last_stage_.clear();
+}
+
+void Workbench::reset_stage_zoom(int level) {
+  s_.zoom = std::clamp(level, min_zoom, max_zoom);
+  stage_scroll_x_ = stage_scroll_.offset = 0;
+  zoom_anchor_.reset();
+  last_stage_.clear();
+}
+
+void Workbench::fit_stage() {
+  if (shell_area_.w <= 0 || shell_area_.h <= 0)
+    return;
+  const auto &viewport = stage_scroll_.rect;
+  const float scale = std::min((viewport.w - 2 * canvas_margin_x) / shell_area_.w,
+                               (viewport.h - canvas_margin_y) / shell_area_.h);
+  reset_stage_zoom(static_cast<int>(std::floor(s_.zoom * scale + 0.001f)));
+}
+
+void Workbench::pan_stage(float dx, float dy) {
+  stage_scroll_x_ = std::clamp(stage_scroll_x_ + dx, 0.0f, stage_scroll_limit_x_);
+  stage_scroll_.offset = std::clamp(stage_scroll_.offset + dy, 0.0f, stage_scroll_.limit);
+}
+
+float Workbench::stage_zoom_controls(Rect r) {
+  constexpr float step_w = 28, gap = 3;
+  const float percent_w = std::max(53.0f, width("200%", 12, true, false) + 10);
+  const float fit_w = std::max(50.0f, width("适应", 12, true, false) + 12);
+  const bool show_fit = r.w >= 2 * (step_w + gap) + percent_w + fit_w + 2 * gap + 12;
+  const float controls_w = 2 * (step_w + gap) + percent_w + (show_fit ? fit_w + 2 * gap : 0);
+  const float x = std::max(r.x + 4, r.right() - controls_w - 8);
+  const auto step = [this](int change) {
+    const auto &viewport = stage_scroll_.rect;
+    zoom_stage(s_.zoom + change, viewport.x + viewport.w / 2, viewport.y + viewport.h / 2);
+  };
+  button({x, r.y, step_w, r.h}, "−", [step] { step(-zoom_step); }, raised,
+         s_.zoom == min_zoom ? dim : light, border, 14, "Zoom canvas out");
+  button({x + step_w + gap, r.y, percent_w, r.h}, std::to_string(s_.zoom) + "%",
+         [this] { reset_stage_zoom(100); }, bg, cyan, border, 12, "Reset canvas zoom to 100%");
+  const float plus = x + step_w + percent_w + 2 * gap;
+  button({plus, r.y, step_w, r.h}, "+", [step] { step(zoom_step); }, raised,
+         s_.zoom == max_zoom ? dim : light, border, 14, "Zoom canvas in");
+  if (show_fit)
+    button({plus + step_w + 2 * gap, r.y, fit_w, r.h}, "适应",
+           [this] { fit_stage(); }, raised, light, border, 12, "Fit canvas to viewport");
+  return x;
+}
+
 void Workbench::stage(Rect r) {
   stage_selection_ = {};
   department_anchor_ = {};
-  stage_area_ = r;
   const auto doc = s_.selection.doc;
   const auto breadcrumb_h = 32;
   shape({r.x, r.y, r.w, breadcrumb_h}, rgb(0x0c1425), 0, rgb(border), 1);
-  label(doc, {r.x + 11, r.y, std::min(r.w / 2, 132.0f), 31}, 11, cyan);
-  if (!s_.selection.id.empty())
-    label("›  #" + s_.selection.id, {r.x + 140, r.y, std::max(0.0f, r.w - 368), 31}, 10, light);
-  const bool page = doc == user_page || doc == "DeptManagePage.ui.xml";
-  if (page && r.w > 350) {
+  float controls_x = r.right();
+  clip({r.x, r.y, r.w, breadcrumb_h}, [&] {
+    controls_x = stage_zoom_controls({r.x, r.y + 4, r.w, 24});
+  });
+  const bool embed_control = (doc == user_page || doc == "DeptManagePage.ui.xml") &&
+                             controls_x - r.x > 300;
+  float breadcrumb_right = controls_x - 8;
+  if (embed_control) {
+    breadcrumb_right -= 180;
     button(
-        {r.right() - 237, r.y + 5, 178, 21},
+        {breadcrumb_right, r.y + 5, 174, 21},
         s_.embedded ? "宿主嵌套: MainShell#contentHost" : "独立页面预览",
         [this] { s_.embedded = !s_.embedded; }, 0x25264b, 0xb5b1ff, border, 9,
         "Toggle embedded shell");
   }
-  label(std::to_string(static_cast<int>(s_.stage_width)) + "px", {r.right() - 53, r.y, 49, 30}, 9,
-        dim);
+  const float doc_width = std::min(width(doc, 11, false, true) + 2, breadcrumb_right - r.x - 11);
+  label(doc, {r.x + 11, r.y, doc_width, 31}, 11, cyan);
+  if (!s_.selection.id.empty()) {
+    const float selection_x = r.x + 19 + doc_width;
+    label("›  #" + s_.selection.id, {selection_x, r.y, breadcrumb_right - selection_x, 31},
+          10, light);
+  }
   const float tray_height = s_.tray ? 66 : 29;
   tray_ = {r.x, r.bottom() - tray_height, r.w, tray_height};
   stage_scroll_.rect = {r.x, r.y + breadcrumb_h, r.w,
@@ -245,63 +309,76 @@ void Workbench::stage(Rect r) {
     const std::string active = s_.live ? s_.runtime_doc : doc;
     const bool nested = s_.embedded && (active == user_page || active == "DeptManagePage.ui.xml");
     const std::string render_doc = nested ? shell : active;
-    const float frame_width = std::min(r.w - 47, s_.stage_width * s_.zoom / 100.0f);
-    if (frame_width < 60)
+    const float base_width = std::min(r.w - 2 * canvas_margin_x, s_.stage_width);
+    if (base_width < 60)
       return;
-    scale_ = (s_.zoom == 80    ? .87f
-              : s_.zoom == 115 ? 1.08f
-                               : 1.0f) *
-             std::clamp(frame_width / 720.0f, .76f, 1.0f);
-    const float frame_height = nested || render_doc == shell ? 441 * scale_
+    const float zoom = s_.zoom / 100.0f;
+    const float frame_width = base_width * zoom;
+    const float scale = std::clamp(base_width / 720.0f, .76f, 1.0f) * zoom;
+    const float frame_height = nested || render_doc == shell ? 441 * scale
                                : render_doc == "AuthStore.dm.xml" || render_doc == "app.project.xml"
-                                   ? 290 * scale_
-                                   : 400 * scale_;
-    stage_scroll_.limit = std::max(0.0f, frame_height + 52 - stage_scroll_.rect.h);
-    stage_scroll_.offset = std::clamp(stage_scroll_.offset, 0.0f, stage_scroll_.limit);
-    shell_area_ = {r.x + (r.w - frame_width) / 2, stage_scroll_.rect.y + 24 - stage_scroll_.offset,
+                                   ? 290 * scale
+                                   : 400 * scale;
+    const float origin_x = r.x + std::max(canvas_margin_x, (r.w - frame_width) / 2);
+    const float origin_y = stage_scroll_.rect.y + canvas_margin_top;
+    stage_scroll_limit_x_ = std::max(0.0f, frame_width + 2 * canvas_margin_x - r.w);
+    stage_scroll_.limit = std::max(0.0f, frame_height + canvas_margin_y - stage_scroll_.rect.h);
+    if (zoom_anchor_) {
+      const auto anchor = *zoom_anchor_;
+      stage_scroll_x_ = origin_x + frame_width * anchor.fraction_x - anchor.x;
+      stage_scroll_.offset = origin_y + frame_height * anchor.fraction_y - anchor.y;
+      zoom_anchor_.reset();
+    }
+    pan_stage(0, 0);
+    shell_area_ = {origin_x - stage_scroll_x_, origin_y - stage_scroll_.offset,
                    frame_width, frame_height};
-    shape(shell_area_, rgb(bg), 12, rgb(0x364865), 1);
-    const Rect bar{shell_area_.x + 1, shell_area_.y + 1, shell_area_.w - 2, 32};
-    shape(bar, rgb(0x080f21), 9);
-    circle(bar.x + 18, bar.y + 15, 4.6f, 0xe11d48);
-    circle(bar.x + 34, bar.y + 15, 4.6f, 0xeab308);
-    circle(bar.x + 50, bar.y + 15, 4.6f, 0x059669);
+    canvas_zoom_ = zoom;
+    shape(shell_area_, rgb(bg), 12 * zoom, rgb(0x364865), 1);
+    const Rect bar{shell_area_.x + zoom, shell_area_.y + zoom, shell_area_.w - 2 * zoom, 32 * zoom};
+    shape(bar, rgb(0x080f21), 9 * zoom);
+    circle(bar.x + 18 * zoom, bar.y + 15 * zoom, 4.6f * zoom, 0xe11d48);
+    circle(bar.x + 34 * zoom, bar.y + 15 * zoom, 4.6f * zoom, 0xeab308);
+    circle(bar.x + 50 * zoom, bar.y + 15 * zoom, 4.6f * zoom, 0x059669);
     const auto title = nested ? "MainShell [Viewport => " + active + "]" : active;
     const auto *mode = s_.live ? "● Preview VM" : "● WYSIWYG Direct Edit";
-    const float mode_width = std::min(bar.w * .4f, width(mode, 11, false, true) + 1);
-    const float mode_x = bar.right() - mode_width - 9;
-    label(title, {bar.x + 69, bar.y, mode_x - bar.x - 77, 30}, 12, light);
-    label(mode, {mode_x, bar.y, mode_width, 30}, 11, s_.live ? mint : cyan);
+    const float mode_width = std::min(bar.w * .4f, width(mode, 11 * zoom, false, true) + 1);
+    const float mode_x = bar.right() - mode_width - 9 * zoom;
+    label(title, {bar.x + 69 * zoom, bar.y, mode_x - bar.x - 77 * zoom, 30 * zoom},
+          12 * zoom, light);
+    label(mode, {mode_x, bar.y, mode_width, 30 * zoom}, 11 * zoom, s_.live ? mint : cyan);
 
-    const Rect frame_body{shell_area_.x + 1, shell_area_.y + 33, shell_area_.w - 2,
-                          shell_area_.h - 34};
+    const Rect frame_body{shell_area_.x + zoom, bar.bottom(), shell_area_.w - 2 * zoom,
+                          shell_area_.h - 34 * zoom};
     clip(frame_body, [&] {
       if (auto tree = project_.root(render_doc).child("widget")) {
-        render_node(tree, render_doc, frame_body, scale_);
+        render_node(tree, render_doc, frame_body, scale);
       } else {
         const bool project = render_doc == "app.project.xml";
         const auto root = project_.root(render_doc);
         const auto title = project ? root.attribute("name").value() : root.attribute("id").value();
-        text(title, {frame_body.x + 23, frame_body.y + 18, frame_body.w - 46, 34}, 18, white, true);
+        text(title, {frame_body.x + 23 * zoom, frame_body.y + 18 * zoom,
+                     frame_body.w - 46 * zoom, 34 * zoom}, 18 * zoom, white, true);
         label(project ? "app.project.xml · Routes / Modules / Dialogs"
                       : "DataModule · Non-Visual Components",
-              {frame_body.x + 23, frame_body.y + 57, frame_body.w - 46, 23}, 11, cyan);
+              {frame_body.x + 23 * zoom, frame_body.y + 57 * zoom,
+               frame_body.w - 46 * zoom, 23 * zoom}, 11 * zoom, cyan);
         if (project) {
           const std::string groups[] = {"modules", "windows", "modals"};
-          float y = frame_body.y + 94;
+          float y = frame_body.y + 94 * zoom;
           for (const auto &group : groups) {
             for (auto item : root.child(group.c_str()).children()) {
               const auto dest = std::string(item.attribute("src").value());
               button(
-                  {frame_body.x + 25, y, frame_body.w - 50, 28},
+                  {frame_body.x + 25 * zoom, y, frame_body.w - 50 * zoom, 28 * zoom},
                   std::string(item.attribute("id").value()) + "  →  " + dest,
-                  [this, dest] { choose(dest); }, raised, light, border, 11);
-              y += 34;
+                  [this, dest] { choose(dest); }, raised, light, border, 11 * zoom);
+              y += 34 * zoom;
             }
           }
         }
       }
     });
+    canvas_zoom_ = 1;
     resize_handle_ = {shell_area_.right() + 3, shell_area_.y + shell_area_.h * .46f, 9, 63};
     shape(resize_handle_, rgb(raised), 4, rgb(border), 1);
     shape({resize_handle_.x + 3, resize_handle_.y + 17, 3, 29}, rgb(faint), 2);
@@ -334,6 +411,13 @@ void Workbench::stage(Rect r) {
     }
   });
   scrollbar(stage_scroll_);
+  if (stage_scroll_limit_x_ > 0 && stage_scroll_.rect.h > 0) {
+    const auto &viewport = stage_scroll_.rect;
+    const float thumb = std::max(16.0f, viewport.w * viewport.w /
+                                           (viewport.w + stage_scroll_limit_x_));
+    const float left = viewport.x + (viewport.w - thumb) * stage_scroll_x_ / stage_scroll_limit_x_;
+    shape({left, viewport.bottom() - 4, thumb, 3}, rgb(0x506784), 2);
+  }
   draw_tray(tray_);
 }
 

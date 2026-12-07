@@ -321,7 +321,15 @@ public:
   }
 
   void field_event(Element &element, const Event &event) {
-    if (event.type != EventType::KeyDown || event.target != &element)
+    if (event.target != &element)
+      return;
+    if (event.type == EventType::MouseWheel) {
+      if (&element == elements_[InlineText] || &element == elements_[RuntimeSearch] ||
+          &element == elements_[RuntimeValue])
+        input(event);
+      return;
+    }
+    if (event.type != EventType::KeyDown)
       return;
     if (consume_edits())
       repaint();
@@ -433,6 +441,80 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
   require(app.view.fields()[CodePane].area.w > 0 && project.state.selection.id == "btnSync",
           "Default split workspace did not mount");
   auto &box = host.application().box();
+  const auto canvas_bounds = [&]() -> Rect {
+    RenderCommandList commands(box.renderer_capabilities());
+    app.paint(*box.get_by_id("workbench"), commands);
+    for (const auto &command : commands.commands()) {
+      if (const auto *rect = std::get_if<DrawRectCommand>(&command);
+          rect && rect->stroke.type == Paint::Type::Solid && rect->stroke.color == rgb(0x364865))
+        return {rect->x, rect->y, rect->width, rect->height};
+    }
+    throw std::runtime_error("The design canvas did not paint");
+  };
+  const auto default_canvas = canvas_bounds();
+  click(1042, 60);
+  const auto zoomed_canvas = canvas_bounds();
+  require(project.state.zoom == 110 && std::abs(zoomed_canvas.w - default_canvas.w * 1.1f) < .1f &&
+              std::abs(zoomed_canvas.h - default_canvas.h * 1.1f) < .1f,
+          "Canvas zoom did not scale both dimensions");
+
+  GCanvasApplicationInputRouter native_input(host.application());
+  const auto native = [](GCanvasApplicationInputResult result) {
+    require(static_cast<bool>(result), "Native zoom input failed");
+  };
+  native(native_input.mouse_move({700, 300}));
+  native(native_input.key({gcanvas::KEY_LEFT_CONTROL, 0, gcanvas::ACTION_PRESS,
+                           gcanvas::KEY_MOD_CONTROL, {}}));
+  native(native_input.scroll({0, 4}));
+  native(native_input.key({gcanvas::KEY_LEFT_CONTROL, 0, gcanvas::ACTION_RELEASE,
+                           static_cast<gcanvas::keyboard_mod>(0), {}}));
+  pump();
+  const auto wheel_canvas = canvas_bounds();
+  require(project.state.zoom == 150 &&
+              std::abs((700 - wheel_canvas.x) / wheel_canvas.w -
+                       (700 - zoomed_canvas.x) / zoomed_canvas.w) < .001f &&
+              std::abs((300 - wheel_canvas.y) / wheel_canvas.h -
+                       (300 - zoomed_canvas.y) / zoomed_canvas.h) < .001f,
+          "Ctrl+wheel did not keep the canvas point under the pointer");
+  native(native_input.scroll({0, -1}));
+  pump();
+  const auto scrolled_canvas = canvas_bounds();
+  require(project.state.zoom == 150 && scrolled_canvas.y < wheel_canvas.y,
+          "Releasing Ctrl did not restore vertical scrolling");
+  dispatch(Event::mouse_down(700, 300, MouseButton::Middle));
+  dispatch(Event::mouse_move(636, 324));
+  dispatch(Event::mouse_up(636, 324, MouseButton::Middle));
+  pump();
+  const auto panned_canvas = canvas_bounds();
+  require(std::abs(panned_canvas.x - scrolled_canvas.x + 64) < .1f &&
+              std::abs(panned_canvas.y - scrolled_canvas.y - 24) < .1f,
+          "Middle-drag did not pan the zoomed canvas on both axes");
+  native(native_input.scroll({-10, 0}));
+  pump();
+  RenderCommandList panned_commands(box.renderer_capabilities());
+  app.paint(*box.get_by_id("workbench"), panned_commands);
+  const auto &visible_commands = panned_commands.commands();
+  const auto edit_label = std::find_if(visible_commands.begin(), visible_commands.end(),
+                                       [](const RenderCommand &command) {
+    const auto *text = std::get_if<DrawTextCommand>(&command);
+    return text && text->text == "编辑用户";
+  });
+  require(edit_label != visible_commands.end(), "Zoomed canvas lost its right-hand button");
+  const auto &edit_position = std::get<DrawTextCommand>(*edit_label);
+  click(edit_position.x + edit_position.size / 2, edit_position.y + edit_position.size / 2);
+  require(project.state.selection.id == "btnEdit", "Canvas hit testing did not follow the pan");
+  click(1083, 60);
+  require(project.state.zoom == 100 && std::abs(canvas_bounds().x - default_canvas.x) < .1f,
+          "Fit did not return the canvas to the available viewport");
+  click(955, 60);
+  require(project.state.zoom == 90, "Zoom out did not change the canvas scale");
+  click(998, 60);
+  require(project.state.zoom == 100, "Clicking the percentage did not reset the canvas");
+  project.select(user_page, "btnSync");
+  app.view.synchronize_selection();
+  app.repaint();
+  pump();
+
   const auto design_fonts = [&] {
     constexpr std::array captions{"工号", "编辑用户", "搜索姓名、部门或工号"};
     std::array<float, captions.size()> sizes{};

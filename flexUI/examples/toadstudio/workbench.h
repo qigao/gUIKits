@@ -7,6 +7,7 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <unordered_set>
 
 namespace toadstudio {
@@ -98,6 +99,9 @@ private:
     float offset = 0;
     float limit = 0;
   };
+  struct ZoomAnchor {
+    float x, y, fraction_x, fraction_y;
+  };
   struct TreeRow {
     int depth;
     std::string key, label, detail;
@@ -119,9 +123,11 @@ private:
   WorkbenchState &s_;
   Controls controls_;
   flexUI::RenderCommandList *out_ = nullptr;
-  Rect window_, clip_, center_, stage_area_, shell_area_, resize_handle_, stage_selection_, tray_,
+  Rect window_, clip_, center_, shell_area_, resize_handle_, stage_selection_, tray_,
       department_anchor_;
   ScrollArea outline_, inspector_, gallery_, stage_scroll_;
+  float stage_scroll_x_ = 0, stage_scroll_limit_x_ = 0;
+  std::optional<ZoomAnchor> zoom_anchor_;
   std::array<FieldPlacement, FieldCount> fields_{};
   std::unordered_set<std::string> collapsed_;
   std::vector<Hit> hits_;
@@ -130,12 +136,15 @@ private:
   const Json *mouse_item_ = nullptr;
   std::string pressed_name_, focus_, last_stage_;
   float mouse_x_ = -1, mouse_y_ = -1, press_x_ = -1, press_y_ = -1, resize_width_ = 0;
-  bool pressed_ = false, resizing_ = false, stage_scrolled_ = false;
+  bool pressed_ = false, resizing_ = false, panning_stage_ = false;
   Clock::time_point last_click_{};
   Selection inline_{{}, {}};
   std::string inline_key_, runtime_value_id_;
   std::map<std::string, std::string> runtime_input_;
-  float scale_ = 1;
+  float canvas_zoom_ = 1;
+
+  static constexpr int min_zoom = 25, max_zoom = 200, zoom_step = 10;
+  static constexpr float canvas_margin_x = 23.5f, canvas_margin_top = 24, canvas_margin_y = 52;
 
   void shape(Rect r, Color fill, float radius = 0, Color line = rgb(0, 0), float stroke = 0);
   void line(float x1, float y1, float x2, float y2, Color ink, float width = 1);
@@ -177,6 +186,11 @@ private:
   void code(Rect r);
   void status(Rect r);
   void stage(Rect r);
+  void zoom_stage(int level, float x, float y);
+  void reset_stage_zoom(int level);
+  void fit_stage();
+  void pan_stage(float dx, float dy);
+  float stage_zoom_controls(Rect r);
   void draw_tray(Rect r);
   Style style(Xml node, float factor, bool hover) const;
   Color class_color(std::string_view key, Color fallback) const;
