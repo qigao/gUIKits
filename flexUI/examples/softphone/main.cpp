@@ -2,6 +2,7 @@
 
 #include <flexUI/gcanvas_window_host.h>
 #include <flexUI/native_canvas_widget.h>
+#include <flexUI/widgets/image_widget.h>
 #include <flexUI/widgets/input_widget.h>
 
 #include <algorithm>
@@ -31,11 +32,11 @@ namespace {
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
 
-enum class Screen { Keypad, Recents, Contacts, ContactEditor, Settings, Sip, Call, Ptt };
+enum class Screen { Keypad, Recents, Contacts, ContactEditor, Settings, Sip, Call, Ptt, Video };
 enum class CallState { Idle, Dialing, Incoming, Connected, OnHold };
 enum class Registration { Idle, Registering, Registered };
 enum class TalkInput { None, Pointer, Keyboard };
-using PaddleInput = flexUI::NativeCanvasWidget::Callbacks::Input;
+using SurfaceInput = flexUI::NativeCanvasWidget::Callbacks::Input;
 
 struct Recent {
   Person person;
@@ -160,7 +161,8 @@ void register_typefaces(flexUI::Box &box) {
 
 class Softphone {
 public:
-  Softphone(flexUI::Box &box, std::filesystem::path file, PaddleInput &paddle_input)
+  Softphone(flexUI::Box &box, std::filesystem::path file, const std::filesystem::path &assets,
+            SurfaceInput &paddle_input, SurfaceInput &preview_input)
       : box_(box), profile_file_(std::move(file)) {
     profile_.contacts = {
         {"Riley Bennett", "4155550132", "RB"}, {"Avery Chen", "4155550178", "AC"},
@@ -216,6 +218,9 @@ public:
     bind("contact-call", "Call contact", [this] {
       if (edited_contact_) dial(profile_.contacts[*edited_contact_].number);
     });
+    bind("contact-video", "Video call contact", [this] {
+      if (edited_contact_) dial(profile_.contacts[*edited_contact_].number, true);
+    });
     bind("contact-delete", "Confirm contact deletion", [this] {
       if (!edited_contact_) return;
       text("contact-confirm-name", "Delete " + profile_.contacts[*edited_contact_].name + "?");
@@ -246,6 +251,7 @@ public:
       state_ = CallState::Incoming;
       go(Screen::Call, "answer");
     });
+    bind("preview-video", "Preview a demo video call", [this] { start_call(demo_peer(), true); });
     bind("sip-back", "Back to settings", [this] { go(Screen::Settings, "open-sip"); });
     bind_input("sip-server", "Registrar server");
     bind_input("sip-port", "SIP port");
@@ -279,8 +285,28 @@ public:
     });
     bind("call-keypad", "Open in-call keypad", [this] { go(Screen::Keypad, "start-call"); });
     bind("call-ptt", "Push to talk", [this] { go(Screen::Ptt, "ptt-paddle"); });
+    bind("call-video", "Switch to video call", [this] {
+      used_video_ = true;
+      go(Screen::Video, "video-camera");
+    });
     bind("answer", "Answer call", [this] { connect(Clock::now()); });
     bind("end-call", "End call", [this] { finish_call(); });
+
+    bind("video-audio", "Switch to audio call", [this] { go(Screen::Call, "call-video"); });
+    auto &preview = element("video-pip");
+    preview.set_attribute("aria-label", "Move self-view. Use the arrow keys to choose a corner.");
+    focus_order_.push_back(&preview);
+    bind("video-camera", "Toggle camera preview", [this] {
+      local_camera_ = !local_camera_;
+      refresh_video();
+    });
+    bind("video-mute", "Mute microphone", [this] { muted_ = !muted_; refresh(); });
+    bind("video-speaker", "Speaker", [this] { speaker_ = !speaker_; refresh(); });
+    bind("video-end", "End video call", [this] { finish_call(); });
+    preview_input = [this](flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
+                          flexUI::Element &surface) { return handle_preview(widget, event, surface); };
+    set_visual("video-remote-frame", assets / "remote-preview.jpg");
+    set_visual("video-local-frame", assets / "local-preview.jpg");
 
     bind("nav-keypad", "Keypad", [this] { go(Screen::Keypad, "nav-keypad"); });
     bind("nav-recents", "Recents", [this] { go(Screen::Recents, "nav-recents"); });
@@ -348,6 +374,14 @@ private:
     return input(id);
   }
 
+  void set_visual(const char *id, const std::filesystem::path &path) {
+    auto *visual = element(id).widget_as<flexUI::ImageWidget>();
+    if (!visual || !std::filesystem::is_regular_file(path)) {
+      throw std::runtime_error("Missing video preview asset " + path.filename().string());
+    }
+    visual->set_src(path.string());
+  }
+
   void text(std::string_view id, const std::string &value) {
     auto &node = element(id);
     if (node.text() != value) node.set_text(value);
@@ -387,7 +421,7 @@ private:
     text("contact-editor-title", person ? "Edit contact" : "New contact");
     input("contact-name-input").set_text(person ? person->name : "");
     input("contact-number-input").set_text(person ? formatted_number(person->number) : "");
-    show("contact-call", person != nullptr);
+    show("contact-call-actions", person != nullptr);
     show("contact-delete", person != nullptr);
     show("contact-confirm", false);
     text("contact-error", "");
@@ -635,21 +669,32 @@ private:
     element("start-call").set_attribute("aria-label", showing_tones() ? "Back to call" : "Call");
   }
 
-  void dial(const std::string &number) {
+  void dial(const std::string &number, bool video = false) {
     if (number.empty() || state_ != CallState::Idle) return;
     const auto contact = std::find_if(profile_.contacts.begin(), profile_.contacts.end(),
                                      [&](const Person &person) { return person.number == number; });
-    caller_ = contact != profile_.contacts.end() ? *contact : Person{"Unknown number", number, "?"};
+    start_call(contact != profile_.contacts.end() ? *contact : Person{"Unknown number", number, "?"},
+               video);
+  }
+
+  void start_call(Person person, bool video) {
+    if (state_ != CallState::Idle) return;
+    caller_ = std::move(person);
     incoming_ = false;
     call_start_ = Clock::now();
     state_ = CallState::Dialing;
-    go(Screen::Call, "end-call");
+    used_video_ = video;
+    local_camera_ = true;
+    pip_left_ = false;
+    pip_bottom_ = false;
+    go(video ? Screen::Video : Screen::Call, video ? "video-camera" : "end-call");
   }
 
   void connect(Clock::time_point now) {
     call_start_ = now;
     state_ = CallState::Connected;
-    go(Screen::Call, "mute");
+    if (screen_ == Screen::Video) refresh();
+    else go(Screen::Call, "mute");
   }
 
   void remember(Recent recent) {
@@ -660,24 +705,108 @@ private:
   void finish_call() {
     if (state_ == CallState::Idle) return;
     const bool missed = state_ == CallState::Incoming;
-    remember({caller_, missed ? "Missed · Just now"
-                              : incoming_ ? "Incoming · Just now" : "Outgoing · Just now",
-              missed});
+    const std::string direction = missed ? "Missed" : incoming_ ? "Incoming" : "Outgoing";
+    remember({caller_, direction + (used_video_ ? " video · Just now" : " · Just now"), missed});
     state_ = CallState::Idle;
     muted_ = speaker_ = false;
+    used_video_ = false;
     tones_.clear();
     go(Screen::Recents, "nav-recents");
   }
 
+  void refresh_video() {
+    const bool ready = state_ == CallState::Connected || state_ == CallState::OnHold;
+    show("video-remote-frame", ready);
+    show("video-wait", !ready);
+    show("video-local-frame", local_camera_);
+    show("video-pip-off", !local_camera_);
+    text("video-name", caller_.name);
+    text("video-pip-label", local_camera_ ? "You" : "Camera off");
+    text("video-camera-icon", local_camera_ ? "video" : "video-off");
+    text("video-camera-text", local_camera_ ? "Camera on" : "Camera off");
+    text("video-mute-text", muted_ ? "Unmute" : "Mute");
+    text("video-speaker-text", speaker_ ? "Speaker on" : "Speaker");
+    selected("video-camera", local_camera_);
+    selected("video-mute", muted_);
+    selected("video-speaker", speaker_);
+    update_preview_corner();
+  }
+
+  void update_preview_corner() {
+    auto &preview = element("video-pip");
+    preview.toggle_class("pip-left", pip_left_);
+    preview.toggle_class("pip-bottom", pip_bottom_);
+  }
+
+  bool handle_preview(flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
+                      flexUI::Element &surface) {
+    using flexUI::EventType;
+    using flexUI::KeyCode;
+    if (event.type == EventType::FocusOut) {
+      pip_dragging_ = false;
+      surface.remove_class("dragging");
+      widget.release_pointer_capture();
+      return false;
+    }
+    if (screen_ != Screen::Video) return false;
+    const auto &stage = element("video-stage");
+    constexpr float inset = 12;
+    constexpr float caption = 78;
+    const float max_x = std::max(inset, stage.width() - surface.width() - inset);
+    const float max_y = std::max(inset, stage.height() - surface.height() - caption);
+    if (event.type == EventType::MouseDown && event.button == flexUI::MouseButton::Left) {
+      pip_dragging_ = true;
+      pip_grab_x_ = event.x - surface.absolute_x();
+      pip_grab_y_ = event.y - surface.absolute_y();
+      widget.request_pointer_capture();
+      return true;
+    }
+    if (pip_dragging_ && event.type == EventType::MouseMove) {
+      const auto x = std::clamp(event.x - stage.absolute_x() - pip_grab_x_, inset, max_x);
+      const auto y = std::clamp(event.y - stage.absolute_y() - pip_grab_y_, inset, max_y);
+      surface.set_custom_property("--pip-x", std::to_string(x) + "px");
+      surface.set_custom_property("--pip-y", std::to_string(y) + "px");
+      surface.add_class("dragging");
+      return true;
+    }
+    if (pip_dragging_ && event.type == EventType::MouseUp && event.button == flexUI::MouseButton::Left) {
+      if (surface.has_class("dragging")) {
+        pip_left_ = event.x - stage.absolute_x() - pip_grab_x_ < (inset + max_x) / 2;
+        pip_bottom_ = event.y - stage.absolute_y() - pip_grab_y_ > (inset + max_y) / 2;
+        update_preview_corner();
+      }
+      pip_dragging_ = false;
+      surface.remove_class("dragging");
+      widget.release_pointer_capture();
+      return true;
+    }
+    if (event.type != EventType::KeyDown || pip_dragging_) return false;
+    switch (event.key) {
+    case KeyCode::Left: pip_left_ = true; break;
+    case KeyCode::Right: pip_left_ = false; break;
+    case KeyCode::Up: pip_bottom_ = false; break;
+    case KeyCode::Down: pip_bottom_ = true; break;
+    case KeyCode::Enter: if (!event.repeat) pip_left_ = !pip_left_; break;
+    default: return false;
+    }
+    update_preview_corner();
+    return true;
+  }
+
   void update_status(Clock::time_point now) {
-    if (state_ == CallState::Dialing) return text("call-status-text", "Calling…");
-    if (state_ == CallState::Incoming) return text("call-status-text", "Incoming call");
+    if (state_ == CallState::Dialing || state_ == CallState::Incoming) {
+      const auto *status = state_ == CallState::Dialing ? "Calling…" : "Incoming call";
+      text("video-status", status);
+      return text("call-status-text", status);
+    }
     const auto seconds = std::max(0LL,
         static_cast<long long>(std::chrono::duration_cast<std::chrono::seconds>(now - call_start_).count()));
     char duration[32];
     std::snprintf(duration, sizeof(duration), "%02lld:%02lld", seconds / 60, seconds % 60);
-    text("call-status-text", state_ == CallState::OnHold
-                                ? std::string("On hold · ") + duration : duration);
+    const auto status = state_ == CallState::OnHold ? std::string("On hold · ") + duration
+                                                     : std::string(duration);
+    text("call-status-text", status);
+    text("video-status", status);
   }
 
   void fill_record(std::string_view prefix, std::size_t i, const Person &person,
@@ -750,6 +879,7 @@ private:
     show("ptt-screen", screen_ == Screen::Ptt);
     show("ptt-back", !idle);
     show("call-screen", screen_ == Screen::Call);
+    show("video-screen", screen_ == Screen::Video);
     selected("nav-keypad", screen_ == Screen::Keypad, "aria-current");
     selected("nav-recents", screen_ == Screen::Recents, "aria-current");
     selected("nav-contacts", screen_ == Screen::Contacts, "aria-current");
@@ -790,6 +920,7 @@ private:
       text("caller-name", caller_.name);
       text("caller-initials", caller_.initials);
       text("caller-number", formatted_number(caller_.number));
+      if (screen_ == Screen::Video) refresh_video();
       update_status(Clock::now());
     }
   }
@@ -824,6 +955,7 @@ private:
       focus_next((event.mods & static_cast<int>(flexUI::KeyMod::Shift)) != 0);
     } else if (event.key == KeyCode::Escape && !event.repeat) {
       if (showing_tones()) go(Screen::Call, "call-keypad");
+      else if (screen_ == Screen::Video) go(Screen::Call, "call-video");
       else if (screen_ == Screen::ContactEditor) return_to_contacts();
       else if (screen_ == Screen::Sip) go(Screen::Settings, "open-sip");
       else if (screen_ == Screen::Ptt && state_ != CallState::Idle) go(Screen::Call, "call-ptt");
@@ -863,6 +995,13 @@ private:
   bool muted_ = false;
   bool speaker_ = false;
   bool incoming_ = false;
+  bool local_camera_ = true;
+  bool used_video_ = false;
+  bool pip_dragging_ = false;
+  bool pip_left_ = false;
+  bool pip_bottom_ = false;
+  float pip_grab_x_ = 0;
+  float pip_grab_y_ = 0;
   std::string digits_;
   std::string tones_;
   Person caller_;
@@ -944,6 +1083,47 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   tap("contact-delete");
   tap("contact-remove");
   require(phone.element("contact-1").has_class("hidden"), "Deleted contact remained in results");
+  tap("contact-0");
+  tap("contact-video");
+  require(!phone.element("video-screen").has_class("hidden") &&
+              phone.element("video-name").text() == "Avery Chen",
+          "The contact did not open a video call");
+  require(phone.element("video-remote-frame").has_class("hidden"), "Remote frame appeared before connect");
+  phone.advance(Clock::now() + 2s);
+  require(!phone.element("video-remote-frame").has_class("hidden") &&
+              phone.element("video-wait").has_class("hidden"), "Remote frame did not appear after connect");
+  tap("video-camera");
+  require(phone.element("video-local-frame").has_class("hidden") &&
+              !phone.element("video-remote-frame").has_class("hidden"),
+          "Pausing the local camera removed the wrong frame");
+  tap("video-camera");
+  require(!phone.element("video-local-frame").has_class("hidden"), "Local camera preview did not return");
+  require(static_cast<bool>(host.pump_once(0)), "Video layout frame failed");
+  auto &pip = phone.element("video-pip");
+  const auto &stage = phone.element("video-stage");
+  send(Event::mouse_down(pip.absolute_x() + pip.width() / 2, pip.absolute_y() + pip.height() / 2));
+  send(Event::mouse_move(stage.absolute_x() + 16, stage.absolute_y() + stage.height() - 28));
+  require(pip.has_class("dragging"), "Self-view did not capture the drag");
+  send(Event::mouse_up(stage.absolute_x() + 16, stage.absolute_y() + stage.height() - 28));
+  require(pip.has_class("pip-left") && pip.has_class("pip-bottom") && !pip.has_class("dragging"),
+          "Self-view did not snap after release");
+  require(static_cast<bool>(host.pump_once(0)), "Self-view did not repaint after drag");
+  require(pip.absolute_x() < stage.absolute_x() + 24 &&
+              pip.absolute_y() > stage.absolute_y() + 55, "Self-view did not move to the lower left");
+  send(Event::key_down(KeyCode::Right));
+  send(Event::key_down(KeyCode::Up));
+  require(!pip.has_class("pip-left") && !pip.has_class("pip-bottom"),
+          "The keyboard could not move the self-view");
+  require(static_cast<bool>(host.pump_once(0)), "Self-view did not repaint after a keyboard move");
+  require(pip.absolute_x() + pip.width() > stage.absolute_x() + stage.width() - 24 &&
+              pip.absolute_y() < stage.absolute_y() + 24, "Self-view did not move to the upper right");
+  tap("video-audio");
+  require(!phone.element("call-screen").has_class("hidden"), "Video could not switch to audio");
+  tap("call-video");
+  require(!phone.element("video-remote-frame").has_class("hidden"), "Call lost its connection on video switch");
+  tap("video-end");
+  require(phone.element("recent-detail-0").text() == "Outgoing video · Just now",
+          "Video call was not recorded in Recents");
   tap("open-settings");
   tap("work-line");
   require(phone.element("line-name").text() == "Work", "Line selection did not update");
@@ -1039,6 +1219,19 @@ void verify_saved_profile(const std::filesystem::path &file) {
   }
 }
 
+flexUI::WidgetRegistryError register_surface(
+    flexUI::WidgetRegistry &registry, const char *tag, std::shared_ptr<SurfaceInput> input) {
+  return registry.register_widget(tag, [input = std::move(input)](const flexUI::UiNodeDefinition &) {
+    flexUI::NativeCanvasWidget::Callbacks callbacks;
+    callbacks.paint = [](const flexUI::Element &, flexUI::RenderCommandList &) {};
+    callbacks.input = [input](flexUI::NativeCanvasWidget &widget,
+                              const flexUI::Event &event, flexUI::Element &element) {
+      return *input && (*input)(widget, event, element);
+    };
+    return std::make_unique<flexUI::NativeCanvasWidget>(std::move(callbacks));
+  });
+}
+
 } // namespace
 } // namespace relay
 
@@ -1051,18 +1244,14 @@ int main(int argc, char **argv) {
     const auto assets = std::filesystem::absolute(argv[0]).parent_path() / "relay_assets";
     auto registry = flexUI::WidgetRegistry::builtins();
     if (const auto error = register_icons(registry)) throw std::runtime_error(error.message);
-    const auto paddle_input = std::make_shared<PaddleInput>();
-    const auto paddle_error = registry.register_widget(
-        "ptt-paddle", [paddle_input](const flexUI::UiNodeDefinition &) {
-          flexUI::NativeCanvasWidget::Callbacks callbacks;
-          callbacks.paint = [](const flexUI::Element &, flexUI::RenderCommandList &) {};
-          callbacks.input = [paddle_input](flexUI::NativeCanvasWidget &widget,
-                                           const flexUI::Event &event, flexUI::Element &element) {
-            return *paddle_input && (*paddle_input)(widget, event, element);
-          };
-          return std::make_unique<flexUI::NativeCanvasWidget>(std::move(callbacks));
-        });
-    if (paddle_error) throw std::runtime_error(paddle_error.message);
+    const auto paddle_input = std::make_shared<SurfaceInput>();
+    const auto preview_input = std::make_shared<SurfaceInput>();
+    if (const auto error = register_surface(registry, "ptt-paddle", paddle_input)) {
+      throw std::runtime_error(error.message);
+    }
+    if (const auto error = register_surface(registry, "video-preview", preview_input)) {
+      throw std::runtime_error(error.message);
+    }
     flexUI::DesktopApplicationBuilder builder;
     builder.widget_registry(std::move(registry))
         .xml_entry(read_asset(assets / "softphone.xml"))
@@ -1084,14 +1273,14 @@ int main(int argc, char **argv) {
     register_typefaces(box);
     const SmokeProfile smoke_profile(smoke_test);
     phone = std::make_unique<Softphone>(box, smoke_test ? smoke_profile.file : profile_file(),
-                                        *paddle_input);
+                                        assets, *paddle_input, *preview_input);
     if (smoke_test) {
       smoke(*built.host, *phone);
       verify_saved_profile(smoke_profile.file);
       const auto closed = built.host->request_close();
       const auto pumped = built.host->pump_once(0);
       if (!closed || !pumped) throw std::runtime_error("FlexUI shutdown failed");
-      std::cout << "Relay calls, contact CRUD, SIP profiles, and PTT passed\n";
+      std::cout << "Relay audio and video calls, contact CRUD, SIP profiles, and PTT passed\n";
       return 0;
     }
 

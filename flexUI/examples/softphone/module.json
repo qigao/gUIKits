@@ -20,6 +20,18 @@
           "builtin": "copy_if_different",
           "inputs": ["softphone.css"],
           "outputs": ["$builddir/bin/relay_assets/softphone.css"]
+        },
+        {
+          "name": "stage_relay_remote_video",
+          "builtin": "copy_if_different",
+          "inputs": ["remote-preview.jpg"],
+          "outputs": ["$builddir/bin/relay_assets/remote-preview.jpg"]
+        },
+        {
+          "name": "stage_relay_local_video",
+          "builtin": "copy_if_different",
+          "inputs": ["local-preview.jpg"],
+          "outputs": ["$builddir/bin/relay_assets/local-preview.jpg"]
         }
       ]
     }

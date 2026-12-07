@@ -40,6 +40,8 @@ constexpr Glyph glyphs[] = {
     {"chevron", R"(<path d="m9 5 7 7-7 7"/>)"},
     {"trash", R"(<path d="M4 6h16m-11 0V3h6v3M6 6l1 14h10l1-14M10 9v7m4-7v7"/>)"},
     {"server", R"(<rect x="3" y="3.5" width="18" height="7" rx="2"/><rect x="3" y="13.5" width="18" height="7" rx="2"/><path d="M7 7h.2m-.2 10h.2M12 7h5m-5 10h5"/>)"},
+    {"video", R"(<rect x="3" y="6.5" width="12" height="11" rx="2"/><path d="m15 10 6-3v10l-6-3"/>)"},
+    {"video-off", R"(<path d="M4 6.8a2 2 0 0 1 1-.3h8a2 2 0 0 1 2 2v2l6-3v9l-3-1.5M3 9v6.5a2 2 0 0 0 2 2h8a2 2 0 0 0 1-.3M3 3l18 18"/>)"},
 };
 
 constexpr auto line_art = R"(<svg xmlns="http://www.w3.org/2000/svg" width="162" height="102" viewBox="0 0 162 102">

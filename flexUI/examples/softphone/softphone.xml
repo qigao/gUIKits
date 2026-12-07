@@ -225,7 +225,12 @@
           <span id="contact-error" class="form-status" role="status"/>
           <div class="action-row">
             <button id="contact-save" class="action primary" focusable="true"><span>Save contact</span></button>
+          </div>
+          <div id="contact-call-actions" class="action-row hidden">
             <button id="contact-call" class="action secondary" focusable="true"><span>Call</span></button>
+            <button id="contact-video" class="action secondary" focusable="true">
+              <phone-icon class="icon" focusable="false">video</phone-icon><span>Video</span>
+            </button>
           </div>
           <button id="contact-delete" class="delete-contact" focusable="true">
             <phone-icon class="icon" focusable="false">trash</phone-icon><span>Delete contact</span>
@@ -269,6 +274,7 @@
             <span class="demo-title">Demo calling</span>
             <span class="demo-copy">Try the call controls with a simulated incoming call.</span>
             <button id="simulate" class="action secondary" focusable="true"><phone-icon class="icon" focusable="false">incoming</phone-icon><span>Simulate incoming call</span></button>
+            <button id="preview-video" class="action secondary" focusable="true"><phone-icon class="icon" focusable="false">video</phone-icon><span>Preview video call</span></button>
           </div>
         </section>
 
@@ -357,12 +363,54 @@
             </div>
             <div class="control-row">
               <button id="call-ptt" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">mic</phone-icon><span>Push to talk</span></button>
+              <button id="call-video" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">video</phone-icon><span>Video</span></button>
             </div>
           </div>
           <div id="call-actions" class="action-row">
             <button id="answer" class="action primary hidden" focusable="true"><phone-icon class="icon" focusable="false">call</phone-icon><span>Answer</span></button>
             <button id="end-call" class="action destructive" focusable="true"><phone-icon class="icon" focusable="false">end</phone-icon><span id="end-call-text">End call</span></button>
           </div>
+        </section>
+
+        <section id="video-screen" class="screen video-screen hidden">
+          <div class="screen-title-row between">
+            <span class="screen-title">Video call</span>
+            <button id="video-audio" class="small-action" focusable="true">
+              <phone-icon class="icon" focusable="false">call</phone-icon><span>Audio</span>
+            </button>
+          </div>
+          <figure id="video-stage" class="video-stage">
+            <image id="video-remote-frame" class="video-frame hidden" focusable="false" alt="Demo remote participant"/>
+            <div id="video-wait" class="video-wait">
+              <phone-icon class="video-wait-icon" focusable="false">video</phone-icon>
+              <span>Connecting…</span>
+            </div>
+            <span class="video-badge">Demo video</span>
+            <video-preview id="video-pip" class="video-pip" focusable="true" role="button">
+              <image id="video-local-frame" class="video-frame" focusable="false" alt="Demo self-view"/>
+              <phone-icon id="video-pip-off" class="video-pip-off hidden" focusable="false">video-off</phone-icon>
+              <span id="video-pip-label" class="video-pip-label">You</span>
+            </video-preview>
+            <figcaption class="video-caption">
+              <span id="video-name" class="video-name"/>
+              <span id="video-status" class="video-status"/>
+            </figcaption>
+          </figure>
+          <div class="control-row">
+            <button id="video-camera" class="call-option" focusable="true">
+              <phone-icon id="video-camera-icon" class="icon" focusable="false">video</phone-icon>
+              <span id="video-camera-text">Camera</span>
+            </button>
+            <button id="video-mute" class="call-option" focusable="true">
+              <phone-icon class="icon" focusable="false">mic-off</phone-icon><span id="video-mute-text">Mute</span>
+            </button>
+            <button id="video-speaker" class="call-option" focusable="true">
+              <phone-icon class="icon" focusable="false">speaker</phone-icon><span id="video-speaker-text">Speaker</span>
+            </button>
+          </div>
+          <button id="video-end" class="action destructive video-end" focusable="true">
+            <phone-icon class="icon" focusable="false">end</phone-icon><span>End call</span>
+          </button>
         </section>
       </div>
 
