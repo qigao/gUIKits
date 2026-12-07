@@ -1,0 +1,13 @@
+{
+  "targets": {
+    "flexui_nexusrtc": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp", "conference.cpp", "view.cpp"] },
+      "private": {
+        "deps": ["flexUI_gcanvas_window_host"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      }
+    }
+  }
+}
