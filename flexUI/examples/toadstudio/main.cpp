@@ -1,0 +1,479 @@
+#ifdef _WIN32
+  #define WIN32_LEAN_AND_MEAN
+  #define NOMINMAX
+  #include <windows.h>
+  #undef interface
+#endif
+
+#include "project.h"
+#include "workbench.h"
+
+#include <flexUI/element.h>
+#include <flexUI/gcanvas_window_host.h>
+#include <flexUI/native_canvas_widget.h>
+#include <flexUI/text_util.h>
+#include <flexUI/widgets/input_widget.h>
+#include <flexUI/widgets/textarea_widget.h>
+
+#include <array>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+
+namespace toadstudio {
+namespace {
+
+namespace fs = std::filesystem;
+using namespace flexUI;
+
+constexpr std::array names{"tree-search",    "palette-search", "quick-search",
+                           "rename",         "classes",        "property-name",
+                           "property-value", "binding-name",   "binding-expression",
+                           "signal-name",    "receiver",       "slot",
+                           "inline-text",    "runtime-search", "runtime-value",
+                           "employee-name",  "employee-role",  "source-editor"};
+
+constexpr auto xml = R"(
+<ui name="ToadStudio">
+  <div id="app">
+    <rad-workbench id="workbench" tabindex="0" aria-label="ToadStudio RAD Workbench"/>
+    <input id="tree-search" class="field" aria-label="Filter the project outline"/>
+    <input id="palette-search" class="field" aria-label="Search components"/>
+    <input id="quick-search" class="field" aria-label="Quick insert a component"/>
+    <input id="rename" class="field" aria-label="Component ID"/>
+    <textarea id="classes" class="field code" aria-label="Raw Tailwind classes"/>
+    <input id="property-name" class="field" aria-label="Property name"/>
+    <input id="property-value" class="field" aria-label="Property value"/>
+    <input id="binding-name" class="field" aria-label="Binding property"/>
+    <input id="binding-expression" class="field" aria-label="Binding expression"/>
+    <input id="signal-name" class="field" aria-label="Signal"/>
+    <input id="receiver" class="field" aria-label="Signal receiver"/>
+    <input id="slot" class="field" aria-label="Slot"/>
+    <input id="inline-text" class="field" aria-label="Edit component text"/>
+    <input id="runtime-search" class="field" aria-label="Search employees"/>
+    <input id="runtime-value" class="field" aria-label="Runtime input"/>
+    <input id="employee-name" class="field" aria-label="Employee name"/>
+    <input id="employee-role" class="field" aria-label="Employee role"/>
+    <textarea id="source-editor" class="field code" aria-label="XML or generated Toad source"/>
+  </div>
+</ui>
+)";
+
+constexpr auto css = R"(
+#app {
+  width: 100%; height: 100%; position: relative; overflow: hidden;
+  font-family: sans-serif;
+  --input-bg: 0,0,0,0;
+  --input-bg-hover: 0,0,0,0;
+  --input-border: 0,0,0,0;
+  --input-border-width: 0;
+  --input-border-focus: .1,.68,.82,.7;
+  --input-padding-x: 1;
+  --textarea-bg: 0,0,0,0;
+  --textarea-border: 0,0,0,0;
+  --textarea-cursor: .13,.82,.93,1;
+  --textarea-selection-bg: .18,.28,.52,.9;
+}
+#workbench { left: 0; top: 0; position: absolute; width: 100%; height: 100%; }
+.field {
+  position: absolute; display: none; z-index: 1; margin: 0; padding: 0; overflow: hidden;
+  font-family: studio-cjk; font-size: 12px; color: #eef4ff;
+}
+.field.shown {
+  display: flex; left: var(--x); top: var(--y);
+  width: var(--w); height: var(--h);
+}
+.field > text { color: #eef4ff; }
+.field > placeholder { color: #7189a6; }
+.field > caret { background-color: #43d9ed; }
+.code { font-size: 12px; font-family: studio-code; padding: 4px; line-height: 16px; }
+#classes > text { color: #7ddbee; }
+#source-editor { padding: 7px 10px; line-height: 19px; }
+)";
+
+void fonts(Box &box, const fs::path &directory) {
+  const auto load = [&](const char *family, const fs::path &font) {
+    if (fs::is_regular_file(font))
+      box.register_font(family, font.string());
+  };
+#ifdef _WIN32
+  if (const auto *base = std::getenv("WINDIR")) {
+    const auto root = fs::path(base) / "Fonts";
+    load("sans-serif", root / "segoeui.ttf");
+    load("sans-serif-bold", root / "segoeuib.ttf");
+    load("studio-mono", root / "consola.ttf");
+    load("studio-mono-bold", root / "consolab.ttf");
+    load(get_emoji_font_name(), root / "seguiemj.ttf");
+  }
+#else
+  const fs::path root("/usr/share/fonts");
+  load("sans-serif", root / "truetype/dejavu/DejaVuSans.ttf");
+  load("sans-serif-bold", root / "truetype/dejavu/DejaVuSans-Bold.ttf");
+  load("studio-mono", root / "truetype/dejavu/DejaVuSansMono.ttf");
+  load(get_emoji_font_name(), root / "truetype/noto/NotoColorEmoji.ttf");
+#endif
+  const auto cjk = directory / "toadstudio-ui-sc.otf";
+  if (!fs::is_regular_file(cjk))
+    throw std::runtime_error("ToadStudio font asset is missing");
+  load("studio-cjk", cjk);
+  load("studio-code", cjk);
+}
+
+class App {
+public:
+  App(Box &box, Project &project) : view(project, controls()), box_(box), project_(project) {
+    surface_ = box_.query_selector("#workbench");
+    if (!surface_)
+      throw std::runtime_error("Workbench did not mount");
+    for (int i = 0; i < FieldCount; ++i) {
+      auto *element = box_.query_selector("#" + std::string(names[i]));
+      if (!element)
+        throw std::runtime_error("Workbench field did not mount");
+      elements_[i] = element;
+      if (i == CodePane || i == Classes)
+        values_[i] = element->widget_as<TextAreaWidget>();
+      else
+        values_[i] = element->widget_as<InputWidget>();
+      if (!values_[i])
+        throw std::runtime_error("Workbench field has the wrong widget");
+    }
+    view.synchronize_selection();
+    sync_code();
+    repaint();
+  }
+
+  Workbench view;
+
+  void repaint() { surface_->mark_paint_dirty(); }
+
+  void frame(Clock::time_point now) {
+    const auto offset = elements_[CodePane]->widget_as<TextAreaWidget>()->scroll_offset();
+    bool dirty = offset != last_scroll_;
+    last_scroll_ = offset;
+    dirty |= project_.tick(now);
+    dirty |= consume_edits();
+    sync_code();
+    if (dirty)
+      repaint();
+  }
+
+  bool consume_edits() {
+    bool dirty = false;
+    for (int i = 0; i < FieldCount; ++i) {
+      const auto &text = values_[i]->text_value();
+      if (last_[i] == text)
+        continue;
+      last_[i] = text;
+      view.field_changed(static_cast<Field>(i), text);
+      dirty = true;
+    }
+    return dirty;
+  }
+  void sync_code() {
+    const auto actual = view.code_text();
+    if (values_[CodePane]->text_value() != actual)
+      write(CodePane, actual);
+    auto *editor = elements_[CodePane]->widget_as<TextAreaWidget>();
+    const bool readonly = project_.state.code != WorkbenchState::Code::Xml;
+    if (editor->is_readonly() != readonly)
+      editor->set_readonly(readonly);
+  }
+
+  void layout_fields() {
+    for (int i = 0; i < FieldCount; ++i) {
+      auto &el = *elements_[i];
+      const auto &spec = view.fields()[i];
+      const auto rect = spec.area;
+      if (rect.w <= 0 || rect.h <= 0) {
+        if (box_.focused_element() == &el)
+          box_.set_focus(surface_);
+        el.remove_class("shown");
+        continue;
+      }
+      if (placeholders_[i] != spec.placeholder) {
+        placeholders_[i] = spec.placeholder;
+        if (i == CodePane || i == Classes)
+          el.widget_as<TextAreaWidget>()->set_placeholder(spec.placeholder);
+        else
+          el.widget_as<InputWidget>()->set_placeholder(spec.placeholder);
+      }
+      el.add_class("shown");
+      el.set_custom_property("--x", px(rect.x));
+      el.set_custom_property("--y", px(rect.y));
+      el.set_custom_property("--w", px(rect.w));
+      el.set_custom_property("--h", px(rect.h));
+    }
+    if (focus_ != FieldCount && view.fields()[focus_].area.w > 0) {
+      box_.set_focus(elements_[focus_]);
+      focus_ = FieldCount;
+    }
+  }
+
+  void paint(const Element &element, RenderCommandList &commands) {
+    view.paint(element.width(), element.height(), commands);
+  }
+
+  bool input(const Event &event) {
+    if (consume_edits())
+      repaint();
+    const bool handled = view.event(event);
+    if (handled) {
+      sync_code();
+      repaint();
+    }
+    return handled;
+  }
+
+  void field_event(Element &element, const Event &event) {
+    if (event.type != EventType::KeyDown || event.target != &element)
+      return;
+    if (consume_edits())
+      repaint();
+    for (int i = 0; i < FieldCount; ++i) {
+      if (elements_[i] != &element)
+        continue;
+      if (event.key == KeyCode::Enter && i != CodePane && i != Classes) {
+        view.field_submit(static_cast<Field>(i));
+        sync_code();
+        repaint();
+      } else if (event.key == KeyCode::Escape || event.key == KeyCode::F9 ||
+                 event.key == KeyCode::F5) {
+        input(event);
+      }
+      break;
+    }
+  }
+
+private:
+  Box &box_;
+  Project &project_;
+  Element *surface_ = nullptr;
+  std::array<Element *, FieldCount> elements_{};
+  std::array<TextValueWidget *, FieldCount> values_{};
+  std::array<std::string, FieldCount> last_{}, placeholders_{};
+  Field focus_ = FieldCount;
+  float last_scroll_ = 0;
+
+  static std::string px(float v) { return std::to_string(v) + "px"; }
+
+  void write(Field field, std::string value) {
+    auto *widget = values_[field];
+    if (!widget || widget->text_value() == value)
+      return;
+    widget->set_text_value(value);
+    last_[field] = std::move(value);
+    repaint();
+  }
+
+  Controls controls() {
+    return {[this](Field field) { return values_[field]->text_value(); },
+            [this](Field field, std::string value) { write(field, std::move(value)); },
+            [this](Field field) { focus_ = field; },
+            [this](const std::string &text, const char *font, float size, bool bold) {
+              flex::TextMetrics metrics{};
+              return box_.measure_text(text, font, size, bold, metrics)
+                         ? metrics.width
+                         : size * .55f * flexUI::utf8_scalar_count(text);
+            },
+            [this] { return elements_[CodePane]->widget_as<TextAreaWidget>()->scroll_offset(); }};
+  }
+};
+
+void require(bool okay, const char *reason) {
+  if (!okay)
+    throw std::runtime_error(reason);
+}
+
+void verify(GCanvasWindowHost &host, App &app, Project &project) {
+  const auto pump = [&] {
+    app.frame(Clock::now());
+    if (const auto frame = host.pump_once(0); !frame)
+      throw std::runtime_error(frame.error.message);
+    app.layout_fields();
+    if (const auto frame = host.pump_once(0); !frame)
+      throw std::runtime_error(frame.error.message);
+  };
+  const auto dispatch = [&](Event event) {
+    require(static_cast<bool>(host.application().dispatch_event(event)), "Native input failed");
+  };
+  const auto click = [&](float x, float y) {
+    dispatch(Event::mouse_move(x, y));
+    dispatch(Event::mouse_down(x, y));
+    dispatch(Event::mouse_up(x, y));
+    pump();
+  };
+  const auto fill = [&](Field field, std::string text, bool select = false) {
+    const auto r = app.view.fields()[field].area;
+    require(r.w > 0, "Expected field is hidden");
+    click(r.x + 7, r.y + 8);
+    if (select)
+      dispatch(Event::key_down(KeyCode::A, static_cast<int>(KeyMod::Control)));
+    dispatch(Event::text_input(std::move(text)));
+    pump();
+  };
+
+  pump();
+  require(app.view.fields()[CodePane].area.w > 0 && project.state.selection.id == "btnSync",
+          "Default split workspace did not mount");
+  const auto valid = project.active().source;
+  fill(CodePane, "<ui>", true);
+  require(!project.active().error.empty(), "Malformed XML did not show a diagnostic");
+  require(static_cast<bool>(project.node(user_page, "btnSync")),
+          "Invalid XML lost the last valid canvas");
+  fill(CodePane, valid, true);
+  require(project.active().error.empty(), "Restored XML did not validate");
+
+  click(945, 242);
+  click(945, 242);
+  require(app.view.fields()[InlineText].area.w > 0, "Double-click did not open inline editing");
+  fill(InlineText, "立即同步成员", true);
+  dispatch(Event::key_down(KeyCode::Enter));
+  pump();
+  require(prop(project.node(user_page, "btnSync"), "text") == "立即同步成员",
+          "Inline editing did not update the XML");
+  fill(Rename, "btnRefresh", true);
+  dispatch(Event::key_down(KeyCode::Enter));
+  pump();
+  require(static_cast<bool>(project.node(user_page, "btnRefresh")),
+          "Native renaming did not update XML");
+  require(project.active().source.find("sender=\"btnRefresh\"") != std::string::npos,
+          "Renaming broke its signal connection");
+  click(362, 22);
+  require(project.state.quick, "Quick insert did not open");
+  fill(QuickSearch, "PanelRow");
+  if (project.state.quick) {
+    fill(QuickSearch, "Flex Row", true);
+    dispatch(Event::key_down(KeyCode::Enter));
+    pump();
+  }
+  require(!project.state.quick && project.state.selection.id == "panelRow",
+          "Quick insert did not update the tree");
+  require(project.active().source.find("panelRow") != std::string::npos,
+          "Inserted component absent from XML");
+  require(project.duplicate() && project.move(-1) && project.remove(),
+          "Structural editing did not reach the document");
+  require(project.restore(true) && project.restore(false),
+          "Designer history could not restore edits");
+  project.select(user_page, "btnRefresh");
+  require(project.property("text", "同步成员") && project.binding("enabled", "!userApi.isPending"),
+          "Inspector properties could not update the document");
+  project.state.variant = "hover";
+  require(project.set_style_group("background", "bg-indigo-500"), "Variant is not editable");
+  require(project.active().source.find("custom-keep") != std::string::npos,
+          "Editing Tailwind slots discarded an unrelated class");
+  require(project.connect("onPressed", "$controller", "handlePressed()"),
+          "Signal connection not added");
+  require(project.controller().find("async handlePressed") != std::string::npos &&
+              project.types().find("btnRefresh: Native.Button") != std::string::npos,
+          "Generated scaffolds do not reflect XML edits");
+  app.view.synchronize_selection();
+  app.repaint();
+  pump();
+
+  click(1343, 21);
+  require(project.state.live, "Native runtime control did not enter preview");
+  fill(RuntimeSearch, "林");
+  require(project.state.search == "林", "Native runtime search did not retain Unicode input");
+  project.state.modal_open = true;
+  app.repaint();
+  pump();
+  fill(UserName, "林知夏", true);
+  fill(UserRole, "资深架构师", true);
+  dispatch(Event::key_down(KeyCode::Enter));
+  pump();
+  require(!project.state.modal_open && project.users.front().role == "资深架构师",
+          "Runtime employee dialog did not save through the native form");
+  project.sync();
+  require(project.tick(Clock::now() + 1s), "Runtime sync did not complete");
+  std::cout << "ToadStudio native XML round trip, components, styles, bindings, signals and "
+               "runtime preview passed\n";
+}
+
+} // namespace
+} // namespace toadstudio
+
+int main(int argc, char **argv) {
+  using namespace toadstudio;
+  using namespace flexUI;
+  try {
+    const std::string_view mode = argc > 1 ? argv[1] : "";
+    const bool smoke = mode == "--smoke";
+    const auto asset = fs::absolute(argv[0]).parent_path() / "toadstudio-project.json";
+    std::ifstream stream(asset);
+    if (!stream)
+      throw std::runtime_error("Project fixture is missing");
+    Project project(Json::parse(stream));
+    if (mode == "--live")
+      project.toggle_live();
+    App *app = nullptr;
+    auto registry = WidgetRegistry::builtins();
+    const auto error = registry.register_widget("rad-workbench", [&](const UiNodeDefinition &) {
+      NativeCanvasWidget::Callbacks callbacks;
+      callbacks.paint = [&](const Element &element, RenderCommandList &commands) {
+        if (app)
+          app->paint(element, commands);
+      };
+      callbacks.input = [&](NativeCanvasWidget &widget, const Event &event, Element &) {
+        if (!app)
+          return false;
+        const bool handled = app->input(event);
+        if (handled && event.type == EventType::MouseDown)
+          widget.request_pointer_capture();
+        return handled;
+      };
+      return std::make_unique<NativeCanvasWidget>(std::move(callbacks));
+    });
+    if (error)
+      throw std::runtime_error(error.message);
+    DesktopApplicationBuilder builder;
+    builder.widget_registry(std::move(registry)).xml_entry(xml).stylesheet(css);
+    GCanvasWindowHostConfig config;
+    config.window.title = "ToadStudio RAD — EnterpriseAdmin";
+    config.window.width = 1440;
+    config.window.height = 980;
+    config.window.native_pixel_size = true;
+    config.window.visible = !smoke;
+    config.window.backend = gcanvas::Backend::Vulkan;
+    auto built = GCanvasWindowHost::create(config, std::move(builder));
+    if (!built)
+      throw std::runtime_error(built.error.message + " " + built.error.application_error.message +
+                               " " + built.error.application_error.ui_error.message);
+    auto &box = built.host->application().box();
+    fonts(box, asset.parent_path());
+    App editor(box, project);
+    app = &editor;
+    box.set_event_callback([&](Element &element, const Event &event) {
+      if (app)
+        app->field_event(element, event);
+    });
+    if (smoke) {
+      verify(*built.host, editor, project);
+      app = nullptr;
+      require(static_cast<bool>(built.host->request_close()), "Workbench close failed");
+      require(static_cast<bool>(built.host->pump_once(0)), "Workbench shutdown failed");
+      return 0;
+    }
+    auto previous = Clock::now();
+    while (built.host->application().state() != DesktopApplicationState::Shutdown) {
+      const auto now = Clock::now();
+      editor.frame(now);
+      const auto result =
+          built.host->pump_once(std::chrono::duration<double>(now - previous).count());
+      if (!result)
+        throw std::runtime_error(result.error.message);
+      if (built.host->application().state() == DesktopApplicationState::Shutdown)
+        break;
+      editor.layout_fields();
+      previous = now;
+      std::this_thread::sleep_for(16ms);
+    }
+    app = nullptr;
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr << "ToadStudio: " << error.what() << '\n';
+    return 1;
+  }
+}

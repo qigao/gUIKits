@@ -1,0 +1,33 @@
+{
+  "targets": {
+    "flexui_toadstudio": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux"] },
+      "sources": { "files": ["main.cpp", "project.cpp", "workbench.cpp", "stage.cpp"] },
+      "private": {
+        "deps": ["flexUI_gcanvas_window_host", "pugixml"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      },
+      "preTasks": [
+        {
+          "name": "stage_toadstudio_project",
+          "builtin": "copy_if_different",
+          "inputs": ["project-fixture.json"],
+          "outputs": ["$builddir/bin/toadstudio-project.json"]
+        },
+        {
+          "name": "stage_toadstudio_font",
+          "builtin": "copy_if_different",
+          "inputs": ["studio-ui-sc.otf"],
+          "outputs": ["$builddir/bin/toadstudio-ui-sc.otf"]
+        },
+        {
+          "name": "stage_toadstudio_font_license",
+          "builtin": "copy_if_different",
+          "inputs": ["OFL-Noto.txt"],
+          "outputs": ["$builddir/bin/toadstudio-font-license.txt"]
+        }
+      ]
+    }
+  }
+}

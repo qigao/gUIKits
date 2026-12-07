@@ -4,6 +4,7 @@
     "examples/desktop_editor",
     "examples/softphone",
     "examples/telemoji",
+    "examples/toadstudio",
     "modules/controller",
     "modules/desktop",
     "modules/plugin_host",

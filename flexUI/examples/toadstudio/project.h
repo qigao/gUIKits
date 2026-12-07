@@ -1,0 +1,112 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+#include <pugixml.hpp>
+
+#include <chrono>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace toadstudio {
+
+using Xml = pugi::xml_node;
+using Json = nlohmann::ordered_json;
+using Clock = std::chrono::steady_clock;
+using namespace std::chrono_literals;
+
+inline constexpr auto user_page = "UserListPage.ui.xml";
+inline constexpr auto shell = "MainShell.ui.xml";
+inline constexpr auto modal = "UserEditDialog.ui.xml";
+
+struct Document {
+  std::string source, error;
+  pugi::xml_document parsed;
+  std::vector<std::string> undo, redo;
+  bool update(std::string text);
+  void commit();
+};
+
+struct User {
+  std::string id, name, dept, role;
+  bool online;
+};
+
+struct Selection {
+  std::string doc = user_page;
+  std::string id = "btnSync";
+};
+
+struct WorkbenchState {
+  Selection selection;
+  enum class Dock { Hidden, Bottom, Right, Full } dock = Dock::Bottom;
+  enum class Code { Xml, Types, Controller } code = Code::Xml;
+  enum class Tab { Style, Properties, Signals } tab = Tab::Style;
+  std::string variant;
+  bool tree = true, inspector = true, palette = false, pinned = false, zen = false;
+  bool compact_palette = false, quick = false, embedded = true, tray = true, live = false;
+  bool modal_open = false, department_menu = false;
+  int zoom = 100;
+  float stage_width = 820;
+  std::string search, department, runtime_doc = user_page;
+  std::size_t selected_user = 0;
+  Clock::time_point syncing_until{};
+  std::map<std::string, bool> switches;
+  std::string notice = "就绪：按 P 打开组件库，按 / 速插控件，按 F9 实时运行";
+};
+
+class Project {
+public:
+  explicit Project(Json fixture);
+  std::map<std::string, Document, std::less<>> docs;
+  Json palette, colors;
+  std::vector<User> users;
+  WorkbenchState state;
+
+  Document &active();
+  const Document &active() const;
+  Xml selected() const;
+  Xml node(std::string_view doc, std::string_view id) const;
+  Xml root(std::string_view doc) const;
+  void select(std::string doc, std::string id = {});
+  bool edit_source(std::string text);
+  bool rename(const std::string &id);
+  bool property(std::string key, std::string value);
+  bool binding(std::string key, std::string value);
+  bool set_classes(std::string tokens);
+  bool set_style_group(std::string_view group, std::string token);
+  bool insert(const Json &item, Selection target);
+  bool remove();
+  bool duplicate();
+  bool move(int direction);
+  bool wrap_row();
+  bool toggle_axis();
+  bool connect(std::string signal, std::string receiver, std::string slot);
+  bool delete_connection(std::size_t index);
+  void jump_slot();
+  bool restore(bool undo);
+  std::string types() const;
+  std::string controller() const;
+  void toggle_live();
+  void sync();
+  bool tick(Clock::time_point now);
+  bool save_user(std::string name, std::string role);
+
+private:
+  bool commit(Document &doc);
+  std::string unique(Xml root, std::string_view stem) const;
+  bool can_edit(Document &doc);
+};
+
+bool container(Xml node);
+std::string prop(Xml node, std::string_view key);
+std::string binding_value(Xml node, std::string_view key);
+std::string node_label(Xml node);
+std::vector<Xml> widgets(Xml owner);
+std::string trim(std::string text);
+std::string fold(std::string text);
+bool contains(std::string text, const std::string &query);
+std::string token_group(std::string_view token);
+
+} // namespace toadstudio
