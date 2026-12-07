@@ -1,0 +1,1316 @@
+#include "profile.h"
+
+#include <flexUI/gcanvas_window_host.h>
+#include <flexUI/native_canvas_widget.h>
+#include <flexUI/widgets/image_widget.h>
+#include <flexUI/widgets/input_widget.h>
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <memory>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <utility>
+#include <vector>
+
+namespace relay {
+flexUI::WidgetRegistryError register_icons(flexUI::WidgetRegistry &registry);
+
+namespace {
+
+using Clock = std::chrono::steady_clock;
+using namespace std::chrono_literals;
+
+enum class Screen { Keypad, Recents, Contacts, ContactEditor, Settings, Sip, Call, Ptt, Video };
+enum class CallState { Idle, Dialing, Incoming, Connected, OnHold };
+enum class Registration { Idle, Registering, Registered };
+enum class TalkInput { None, Pointer, Keyboard };
+using SurfaceInput = flexUI::NativeCanvasWidget::Callbacks::Input;
+
+struct Recent {
+  Person person;
+  std::string detail;
+  bool missed = false;
+};
+
+constexpr std::array<char, 12> dial_keys{{'1','2','3','4','5','6','7','8','9','*','0','#'}};
+constexpr std::array<const char *, 2> lines{{"Personal", "Work"}};
+constexpr std::size_t visible_recents = 6;
+constexpr std::size_t contacts_per_page = 5;
+constexpr std::size_t max_number_length = 22;
+
+std::string key_id(char key) {
+  if (key == '*') return "digit-star";
+  if (key == '#') return "digit-hash";
+  return std::string("digit-") + key;
+}
+
+std::string slot(std::string_view prefix, std::size_t index) {
+  return std::string(prefix) + "-" + std::to_string(index);
+}
+
+std::string digits_only(std::string_view source) {
+  std::string number;
+  for (char ch : source) {
+    if ((ch >= '0' && ch <= '9') || ch == '*' || ch == '#' ||
+        (ch == '+' && number.empty())) number.push_back(ch);
+    if (number.size() == max_number_length) break;
+  }
+  return number;
+}
+
+std::string formatted_number(std::string_view number) {
+  auto local = number;
+  std::string prefix;
+  if (local.size() == 12 && local.substr(0, 2) == "+1") {
+    local.remove_prefix(2);
+    prefix = "+1 ";
+  }
+  if (local.size() == 10 && local.find_first_not_of("0123456789") == std::string_view::npos) {
+    return prefix + "(" + std::string(local.substr(0, 3)) + ") " +
+           std::string(local.substr(3, 3)) + "-" + std::string(local.substr(6));
+  }
+  return std::string(number);
+}
+
+std::string lowercase(std::string value) {
+  for (char &ch : value) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+  return value;
+}
+
+std::string trimmed(std::string value) {
+  const auto first = value.find_first_not_of(" \r\n\t");
+  if (first == std::string::npos) return {};
+  return value.substr(first, value.find_last_not_of(" \r\n\t") - first + 1);
+}
+
+bool user_token(std::string_view value) {
+  return !value.empty() && std::none_of(value.begin(), value.end(), [](unsigned char ch) {
+    return ch <= ' ' || ch == 127 || ch == '<' || ch == '>';
+  });
+}
+
+bool sip_uri(std::string_view value) {
+  const auto colon = value.find(':');
+  if (colon == std::string_view::npos ||
+      (value.substr(0, colon) != "sip" && value.substr(0, colon) != "sips")) return false;
+  const auto address = value.substr(colon + 1);
+  const auto at = address.find('@');
+  return user_token(address) && at != std::string_view::npos && at > 0 &&
+         at + 1 < address.size() && address.find('@', at + 1) == std::string_view::npos;
+}
+
+std::string initials_for(std::string_view name) {
+  std::string initials;
+  for (int word = 0; word < 2 && !name.empty(); ++word) {
+    std::size_t length = 1;
+    while (length < name.size() && (static_cast<unsigned char>(name[length]) & 0xc0) == 0x80) {
+      ++length;
+    }
+    if (length == 1) {
+      initials += static_cast<char>(std::toupper(static_cast<unsigned char>(name.front())));
+    } else {
+      initials += name.substr(0, length);
+    }
+    const auto space = name.find(' ');
+    if (space == std::string_view::npos) break;
+    const auto next = name.find_first_not_of(' ', space);
+    if (next == std::string_view::npos) break;
+    name.remove_prefix(next);
+  }
+  return initials;
+}
+
+std::string read_asset(const std::filesystem::path &file) {
+  std::ifstream input(file, std::ios::binary);
+  if (!input) throw std::runtime_error("Cannot open " + file.string());
+  return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
+}
+
+void register_typefaces(flexUI::Box &box) {
+  namespace fs = std::filesystem;
+#if defined(_WIN32)
+  const auto *windows = std::getenv("WINDIR");
+  if (!windows) return;
+  const auto directory = fs::path(windows) / "Fonts";
+  const auto regular = directory / "segoeui.ttf";
+  const auto bold = directory / "segoeuib.ttf";
+#elif defined(__APPLE__)
+  const fs::path directory = "/System/Library/Fonts/Supplemental";
+  const auto regular = directory / "Arial.ttf";
+  const auto bold = directory / "Arial Bold.ttf";
+#else
+  const fs::path directory = "/usr/share/fonts/truetype/dejavu";
+  const auto regular = directory / "DejaVuSans.ttf";
+  const auto bold = directory / "DejaVuSans-Bold.ttf";
+#endif
+  if (fs::is_regular_file(regular)) box.register_font("sans-serif", regular.string());
+  if (fs::is_regular_file(bold)) box.register_font("sans-serif-bold", bold.string());
+}
+
+class Softphone {
+public:
+  Softphone(flexUI::Box &box, std::filesystem::path file, const std::filesystem::path &assets,
+            SurfaceInput &paddle_input, SurfaceInput &preview_input)
+      : box_(box), profile_file_(std::move(file)) {
+    profile_.contacts = {
+        {"Riley Bennett", "4155550132", "RB"}, {"Avery Chen", "4155550178", "AC"},
+        {"Jordan Ellis", "4155550106", "JE"}, {"Morgan Lee", "4155550151", "ML"},
+        {"Taylor Brooks", "4155550194", "TB"}};
+    history_ = {
+        {profile_.contacts[0], "Outgoing · Today, 10:42"},
+        {profile_.contacts[1], "Missed · Today, 09:16", true},
+        {profile_.contacts[2], "Incoming · Yesterday"},
+        {profile_.contacts[4], "Outgoing · Yesterday"},
+    };
+    readable_profile_ = load_profile(profile_file_, profile_);
+
+    bind("open-settings", "Settings", [this] {
+      go(screen_ == Screen::Settings ? home_ : Screen::Settings, "open-settings");
+    });
+    for (char key : dial_keys) {
+      const std::string name = key == '*' ? "Star" : key == '#' ? "Pound" : std::string(1, key);
+      bind(key_id(key), name, [this, key] { write_digits(std::string(1, key)); });
+    }
+    bind("start-call", "Call", [this] {
+      if (showing_tones()) {
+        go(Screen::Call, "call-keypad");
+      } else if (!digits_.empty()) {
+        dial(digits_);
+      } else {
+        text("dial-hint", "Enter a phone number to call");
+        element("dial-hint").add_class("dial-warning");
+      }
+    });
+    bind("backspace", "Delete last digit", [this] { erase_digit(); });
+
+    for (std::size_t i = 0; i < visible_recents; ++i) {
+      bind(slot("recent", i), "Call recent number", [this, i] {
+        if (i < history_.size()) dial(history_[i].person.number);
+      });
+    }
+    bind("contact-add", "Add contact", [this] { edit_contact(std::nullopt); });
+    bind_input("search", "Search contacts").add_edit_observer(
+        [this](const std::string &query) { filter_contacts(query); });
+    for (std::size_t i = 0; i < contacts_per_page; ++i) {
+      bind(slot("contact", i), "View contact", [this, i] {
+        const auto row = contact_page_ * contacts_per_page + i;
+        if (row < contact_matches_.size()) edit_contact(contact_matches_[row]);
+      });
+    }
+    bind("contact-prev", "Previous page", [this] { change_contact_page(false); });
+    bind("contact-next", "Next page", [this] { change_contact_page(true); });
+    bind("contact-cancel", "Back to contacts", [this] { return_to_contacts(); });
+    bind_input("contact-name-input", "Contact name");
+    bind_input("contact-number-input", "Phone number or SIP URI");
+    bind("contact-save", "Save contact", [this] { save_contact(); });
+    bind("contact-call", "Call contact", [this] {
+      if (edited_contact_) dial(profile_.contacts[*edited_contact_].number);
+    });
+    bind("contact-video", "Video call contact", [this] {
+      if (edited_contact_) dial(profile_.contacts[*edited_contact_].number, true);
+    });
+    bind("contact-delete", "Confirm contact deletion", [this] {
+      if (!edited_contact_) return;
+      text("contact-confirm-name", "Delete " + profile_.contacts[*edited_contact_].name + "?");
+      show("contact-confirm", true);
+      box_.set_focus(&element("contact-keep"));
+    });
+    bind("contact-keep", "Keep contact", [this] {
+      show("contact-confirm", false);
+      box_.set_focus(&element("contact-delete"));
+    });
+    bind("contact-remove", "Delete contact", [this] { delete_contact(); });
+
+    bind("personal-line", "Use Personal line", [this] { select_line(0); });
+    bind("work-line", "Use Work line", [this] { select_line(1); });
+    bind("open-sip", "SIP server and account", [this] { open_sip(); });
+    bind("dnd", "Do not disturb", [this] {
+      dnd_ = !dnd_;
+      refresh();
+    });
+    bind("simulate", "Simulate incoming call", [this] {
+      if (dnd_) {
+        remember({demo_peer(), "Missed · Do not disturb", true});
+        go(Screen::Recents, "nav-recents");
+        return;
+      }
+      caller_ = demo_peer();
+      incoming_ = true;
+      state_ = CallState::Incoming;
+      go(Screen::Call, "answer");
+    });
+    bind("preview-video", "Preview a demo video call", [this] { start_call(demo_peer(), true); });
+    bind("sip-back", "Back to settings", [this] { go(Screen::Settings, "open-sip"); });
+    bind_input("sip-server", "Registrar server");
+    bind_input("sip-port", "SIP port");
+    bind_input("sip-address", "SIP account or URI");
+    bind_input("sip-user", "Authentication username");
+    bind_input("sip-password", "Authentication password");
+    bind("sip-tls", "TLS transport", [this] { set_transport(Transport::Tls); });
+    bind("sip-tcp", "TCP transport", [this] { set_transport(Transport::Tcp); });
+    bind("sip-udp", "UDP transport", [this] { set_transport(Transport::Udp); });
+    bind("sip-save", "Save SIP account", [this] { save_sip(false); });
+    bind("sip-register", "Simulate SIP registration", [this] { save_sip(true); });
+    bind("sip-unregister", "Unregister SIP account", [this] {
+      registration_[line_] = Registration::Idle;
+      update_registration();
+      update_line_status();
+      box_.set_focus(&element("sip-register"));
+    });
+
+    auto &paddle = element("ptt-paddle");
+    paddle.set_attribute("aria-label", "Hold to talk");
+    focus_order_.push_back(&paddle);
+    paddle_input = [this](flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
+                          flexUI::Element &) { return handle_paddle(widget, event); };
+    bind("ptt-back", "Back to call", [this] { go(Screen::Call, "call-ptt"); });
+
+    bind("mute", "Mute microphone", [this] { muted_ = !muted_; refresh(); });
+    bind("speaker", "Speaker", [this] { speaker_ = !speaker_; refresh(); });
+    bind("hold", "Hold call", [this] {
+      state_ = state_ == CallState::OnHold ? CallState::Connected : CallState::OnHold;
+      refresh();
+    });
+    bind("call-keypad", "Open in-call keypad", [this] { go(Screen::Keypad, "start-call"); });
+    bind("call-ptt", "Push to talk", [this] { go(Screen::Ptt, "ptt-paddle"); });
+    bind("call-video", "Switch to video call", [this] {
+      used_video_ = true;
+      go(Screen::Video, "video-camera");
+    });
+    bind("answer", "Answer call", [this] { connect(Clock::now()); });
+    bind("end-call", "End call", [this] { finish_call(); });
+
+    bind("video-audio", "Switch to audio call", [this] { go(Screen::Call, "call-video"); });
+    auto &preview = element("video-pip");
+    preview.set_attribute("aria-label", "Move self-view. Use the arrow keys to choose a corner.");
+    focus_order_.push_back(&preview);
+    bind("video-camera", "Toggle camera preview", [this] {
+      local_camera_ = !local_camera_;
+      refresh_video();
+    });
+    bind("video-mute", "Mute microphone", [this] { muted_ = !muted_; refresh(); });
+    bind("video-speaker", "Speaker", [this] { speaker_ = !speaker_; refresh(); });
+    bind("video-end", "End video call", [this] { finish_call(); });
+    preview_input = [this](flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
+                          flexUI::Element &surface) { return handle_preview(widget, event, surface); };
+    set_visual("video-remote-frame", assets / "remote-preview.jpg");
+    set_visual("video-local-frame", assets / "local-preview.jpg");
+
+    bind("nav-keypad", "Keypad", [this] { go(Screen::Keypad, "nav-keypad"); });
+    bind("nav-recents", "Recents", [this] { go(Screen::Recents, "nav-recents"); });
+    bind("nav-contacts", "Contacts", [this] { go(Screen::Contacts, "nav-contacts"); });
+    bind("nav-ptt", "Push to talk", [this] { go(Screen::Ptt, "ptt-paddle"); });
+
+    filter_contacts({});
+    refresh();
+    box_.set_focus(&element("viewport"));
+    box_.set_event_callback([this](flexUI::Element &target, const flexUI::Event &event) {
+      if (&target == event.target) handle_key(target, event);
+    });
+  }
+
+  flexUI::Element &element(std::string_view id) {
+    auto *found = box_.get_by_id(std::string(id));
+    if (!found) throw std::runtime_error("Missing FlexUI element " + std::string(id));
+    return *found;
+  }
+
+  void advance(Clock::time_point now) {
+    for (std::size_t i = 0; i < registration_.size(); ++i) {
+      if (registration_[i] != Registration::Registering || now < registration_due_[i]) continue;
+      registration_[i] = Registration::Registered;
+      if (i == line_) {
+        update_line_status();
+        if (screen_ == Screen::Sip) update_registration();
+      }
+    }
+    if (ptt_reply_due_ && now >= *ptt_reply_due_) {
+      ptt_reply_due_.reset();
+      ptt_listen_until_ = now + 1750ms;
+      update_ptt();
+    }
+    if (ptt_listen_until_ && now >= *ptt_listen_until_) {
+      ptt_listen_until_.reset();
+      update_ptt();
+    }
+    if (state_ == CallState::Dialing && now - call_start_ >= 1050ms) {
+      connect(now);
+    } else if (state_ == CallState::Connected || state_ == CallState::OnHold) {
+      update_status(now);
+    }
+  }
+
+private:
+  template <typename Handler>
+  void bind(std::string_view id, std::string name, Handler handler) {
+    auto &button = element(id);
+    button.set_attribute("aria-label", name);
+    button.on_click(std::move(handler));
+    focus_order_.push_back(&button);
+  }
+
+  flexUI::InputWidget &input(std::string_view id) {
+    auto *widget = element(id).widget_as<flexUI::InputWidget>();
+    if (!widget) throw std::runtime_error("Missing input widget " + std::string(id));
+    return *widget;
+  }
+
+  flexUI::InputWidget &bind_input(std::string_view id, const char *label) {
+    auto &field = element(id);
+    field.set_attribute("aria-label", label);
+    focus_order_.push_back(&field);
+    return input(id);
+  }
+
+  void set_visual(const char *id, const std::filesystem::path &path) {
+    auto *visual = element(id).widget_as<flexUI::ImageWidget>();
+    if (!visual || !std::filesystem::is_regular_file(path)) {
+      throw std::runtime_error("Missing video preview asset " + path.filename().string());
+    }
+    visual->set_src(path.string());
+    // Both bundled preview frames share these source dimensions. Supplying
+    // them lets the native image widget crop to cover without stretching.
+    visual->set_natural_size(1122, 1402);
+  }
+
+  void text(std::string_view id, const std::string &value) {
+    auto &node = element(id);
+    if (node.text() != value) node.set_text(value);
+  }
+
+  void show(std::string_view id, bool visible) { element(id).toggle_class("hidden", !visible); }
+
+  void selected(std::string_view id, bool enabled, const char *attribute = "aria-pressed") {
+    auto &node = element(id);
+    node.toggle_class("selected", enabled);
+    node.set_attribute(attribute, enabled ? "true" : "false");
+  }
+
+  void go(Screen next, std::string_view focus) {
+    if (screen_ == Screen::Ptt && next != Screen::Ptt) cancel_ptt();
+    if (screen_ == Screen::Sip && next != Screen::Sip) input("sip-password").set_text("");
+    screen_ = next;
+    if (state_ == CallState::Idle &&
+        (next == Screen::Keypad || next == Screen::Recents || next == Screen::Contacts)) {
+      home_ = next;
+    }
+    refresh();
+    box_.set_focus(&element(focus));
+  }
+
+  bool showing_tones() const { return state_ != CallState::Idle && screen_ == Screen::Keypad; }
+
+  bool commit_profile(Profile staged) {
+    if (!readable_profile_ || !store_profile(profile_file_, staged)) return false;
+    profile_ = std::move(staged);
+    return true;
+  }
+
+  void edit_contact(std::optional<std::size_t> index) {
+    edited_contact_ = index;
+    const auto *person = index ? &profile_.contacts[*index] : nullptr;
+    text("contact-editor-title", person ? "Edit contact" : "New contact");
+    input("contact-name-input").set_text(person ? person->name : "");
+    input("contact-number-input").set_text(person ? formatted_number(person->number) : "");
+    show("contact-call-actions", person != nullptr);
+    show("contact-delete", person != nullptr);
+    show("contact-confirm", false);
+    text("contact-error", "");
+    element("contact-error").remove_class("error");
+    go(Screen::ContactEditor, "contact-name-input");
+  }
+
+  void contact_error(const char *message, const char *field = nullptr) {
+    text("contact-error", message);
+    element("contact-error").add_class("error");
+    if (field) box_.set_focus(&element(field));
+  }
+
+  void return_to_contacts() {
+    edited_contact_.reset();
+    filter_contacts(input("search").text());
+    go(Screen::Contacts, "contact-add");
+  }
+
+  void save_contact() {
+    auto name = trimmed(input("contact-name-input").text());
+    auto target = trimmed(input("contact-number-input").text());
+    if (name.empty() || name.size() > 96) {
+      return contact_error("Enter a name of up to 96 bytes.", "contact-name-input");
+    }
+    if (!sip_uri(target)) {
+      if (target.find_first_not_of("0123456789+*#()- .") != std::string::npos) {
+        return contact_error("Enter a phone number or a valid SIP URI.", "contact-number-input");
+      }
+      auto number = digits_only(target);
+      const auto digits = std::count_if(target.begin(), target.end(),
+                                       [](char ch) { return ch >= '0' && ch <= '9'; });
+      if (digits == 0 || digits > static_cast<int>(max_number_length) ||
+          number.size() < static_cast<std::size_t>(digits) ||
+          (target.find('+') != std::string::npos &&
+           (target.front() != '+' || target.find('+', 1) != std::string::npos))) {
+        return contact_error("Enter a phone number or a valid SIP URI.", "contact-number-input");
+      }
+      target = std::move(number);
+    }
+    if (target.size() > 160) return contact_error("The address is too long.", "contact-number-input");
+    auto staged = profile_;
+    auto person = Person{name, target, initials_for(name)};
+    if (edited_contact_) staged.contacts[*edited_contact_] = std::move(person);
+    else staged.contacts.push_back(std::move(person));
+    if (!commit_profile(std::move(staged))) return contact_error("Could not save the contacts file.");
+    return_to_contacts();
+  }
+
+  void delete_contact() {
+    if (!edited_contact_) return;
+    auto staged = profile_;
+    staged.contacts.erase(staged.contacts.begin() + *edited_contact_);
+    if (!commit_profile(std::move(staged))) return contact_error("Could not save the contacts file.");
+    return_to_contacts();
+  }
+
+  void open_sip() {
+    const auto &account = profile_.accounts[line_];
+    input("sip-server").set_text(account.server);
+    input("sip-port").set_text(account.port);
+    input("sip-address").set_text(account.address);
+    input("sip-user").set_text(account.auth_user);
+    input("sip-password").set_text(passwords_[line_]);
+    text("sip-line", std::string(lines[line_]) + " · Line " + std::to_string(line_ + 1));
+    set_transport(account.transport);
+    update_registration();
+    go(Screen::Sip, "sip-server");
+  }
+
+  void set_transport(Transport value) {
+    edited_transport_ = value;
+    input("sip-port").set_placeholder(value == Transport::Tls ? "5061" : "5060");
+    selected("sip-tls", value == Transport::Tls);
+    selected("sip-tcp", value == Transport::Tcp);
+    selected("sip-udp", value == Transport::Udp);
+  }
+
+  void sip_error(const char *message, const char *field = nullptr) {
+    text("sip-registration", message);
+    element("sip-registration").add_class("error");
+    element("sip-registration").remove_class("ready");
+    if (field) box_.set_focus(&element(field));
+  }
+
+  void save_sip(bool register_account) {
+    SipAccount account{trimmed(input("sip-server").text()), trimmed(input("sip-port").text()),
+                       trimmed(input("sip-address").text()), trimmed(input("sip-user").text()),
+                       edited_transport_};
+    if (!user_token(account.server) || account.server.size() > 253 ||
+        account.server.find_first_of("/@?#") != std::string::npos) {
+      return sip_error("Enter a registrar hostname or IP address.", "sip-server");
+    }
+    if (!account.port.empty()) {
+      constexpr auto port_error = "Port must be between 1 and 65535.";
+      if (account.port.size() > 5 || account.port.find_first_not_of("0123456789") != std::string::npos) {
+        return sip_error(port_error, "sip-port");
+      }
+      const auto port = std::stoi(account.port);
+      if (port < 1 || port > 65535) {
+        return sip_error(port_error, "sip-port");
+      }
+    }
+    if (!user_token(account.address) || account.address.size() > 160 ||
+        (!sip_uri(account.address) && account.address.find_first_of(":@/") != std::string::npos)) {
+      return sip_error("Enter an account name or a valid SIP URI.", "sip-address");
+    }
+    if ((!account.auth_user.empty() && !user_token(account.auth_user)) || account.auth_user.size() > 96) {
+      return sip_error("Enter an authentication username without spaces.", "sip-user");
+    }
+    auto password = input("sip-password").text();
+    auto staged = profile_;
+    staged.accounts[line_] = std::move(account);
+    if (!commit_profile(std::move(staged))) return sip_error("Could not save the SIP account file.");
+    passwords_[line_] = std::move(password);
+    registration_[line_] = register_account ? Registration::Registering : Registration::Idle;
+    registration_due_[line_] = Clock::now() + 650ms;
+    update_registration();
+    update_line_status();
+    if (!register_account) text("sip-registration", "Account saved · Demo mode");
+  }
+
+  void update_registration() {
+    auto &status = element("sip-registration");
+    status.remove_class("error");
+    status.toggle_class("ready", registration_[line_] == Registration::Registered);
+    switch (registration_[line_]) {
+    case Registration::Idle:
+      text("sip-registration", "Demo mode · Not registered");
+      break;
+    case Registration::Registering:
+      text("sip-registration", "Simulating SIP registration…");
+      break;
+    case Registration::Registered:
+      text("sip-registration", "Registered in demo mode");
+      break;
+    }
+    show("sip-unregister", registration_[line_] == Registration::Registered);
+  }
+
+  void cancel_ptt() {
+    talk_input_ = TalkInput::None;
+    ptt_reply_due_.reset();
+    ptt_listen_until_.reset();
+    update_ptt();
+  }
+
+  bool handle_paddle(flexUI::NativeCanvasWidget &widget, const flexUI::Event &event) {
+    using flexUI::EventType;
+    using flexUI::KeyCode;
+    if (event.type == EventType::FocusOut) {
+      cancel_ptt();
+      widget.release_pointer_capture();
+      return false;
+    }
+    if (screen_ != Screen::Ptt) return false;
+    if (event.type == EventType::MouseDown && event.button == flexUI::MouseButton::Left) {
+      if (begin_ptt(TalkInput::Pointer)) widget.request_pointer_capture();
+      return true;
+    }
+    if (event.type == EventType::MouseUp && event.button == flexUI::MouseButton::Left) {
+      end_ptt(TalkInput::Pointer);
+      widget.release_pointer_capture();
+      return true;
+    }
+    if (event.type == EventType::KeyDown && event.key == KeyCode::Space) {
+      if (!event.repeat) begin_ptt(TalkInput::Keyboard);
+      return true;
+    }
+    if (event.type == EventType::KeyUp && event.key == KeyCode::Space) {
+      end_ptt(TalkInput::Keyboard);
+      return true;
+    }
+    return false;
+  }
+
+  bool begin_ptt(TalkInput source) {
+    if (talk_input_ != TalkInput::None || ptt_listen_until_) return false;
+    ptt_reply_due_.reset();
+    talk_input_ = source;
+    ptt_started_ = Clock::now();
+    update_ptt();
+    return true;
+  }
+
+  void end_ptt(TalkInput source) {
+    if (talk_input_ != source) return;
+    const auto now = Clock::now();
+    talk_input_ = TalkInput::None;
+    if (now - ptt_started_ >= 300ms) ptt_reply_due_ = now + 550ms;
+    update_ptt();
+  }
+
+  void update_ptt() {
+    const bool transmitting = talk_input_ != TalkInput::None;
+    const bool receiving = ptt_listen_until_.has_value();
+    auto &paddle = element("ptt-paddle");
+    paddle.toggle_class("sending", transmitting);
+    paddle.toggle_class("receiving", receiving);
+    paddle.set_attribute("aria-pressed", transmitting ? "true" : "false");
+    paddle.set_attribute("aria-disabled", receiving ? "true" : "false");
+    text("ptt-line", std::string(lines[line_]) + " channel");
+    text("ptt-status", transmitting ? "Transmitting · Demo mode" :
+         receiving ? "Receiving · Demo peer" : "Channel ready · Demo mode");
+    text("ptt-action", transmitting ? "Release to listen" : receiving ? "Channel busy" : "Hold to talk");
+  }
+
+  static Person demo_peer() { return {"Riley Bennett", "4155550132", "RB"}; }
+
+  void update_line_status() {
+    const auto *status = dnd_ ? "Do not disturb" :
+        registration_[line_] == Registration::Registered ? "Demo registered" : "Demo mode";
+    text("line-status", "Line " + std::to_string(line_ + 1) + " · " + status);
+  }
+
+  void select_line(std::size_t index) {
+    line_ = index;
+    refresh();
+  }
+
+  void write_digits(std::string_view input) {
+    if (screen_ != Screen::Keypad) return;
+    auto &value = showing_tones() ? tones_ : digits_;
+    value = digits_only(value + std::string(input));
+    update_digits();
+  }
+
+  void erase_digit() {
+    if (screen_ != Screen::Keypad) return;
+    auto &value = showing_tones() ? tones_ : digits_;
+    if (value.empty()) return;
+    value.pop_back();
+    update_digits();
+  }
+
+  void update_digits() {
+    const auto &value = showing_tones() ? tones_ : digits_;
+    text("digits", value.empty() ? (showing_tones() ? "Send touch tones" : "Enter a number")
+                                 : formatted_number(value));
+    element("digits").toggle_class("filled", !value.empty());
+    element("dial-hint").remove_class("dial-warning");
+    text("dial-hint", showing_tones() ? "Demo DTMF keypad" : "Tap a key or type a number");
+    text("start-call-text", showing_tones() ? "Back to call" : "Call");
+    text("start-call-icon", showing_tones() ? "wave" : "call");
+    element("start-call").set_attribute("aria-label", showing_tones() ? "Back to call" : "Call");
+  }
+
+  void dial(const std::string &number, bool video = false) {
+    if (number.empty() || state_ != CallState::Idle) return;
+    const auto contact = std::find_if(profile_.contacts.begin(), profile_.contacts.end(),
+                                     [&](const Person &person) { return person.number == number; });
+    start_call(contact != profile_.contacts.end() ? *contact : Person{"Unknown number", number, "?"},
+               video);
+  }
+
+  void start_call(Person person, bool video) {
+    if (state_ != CallState::Idle) return;
+    caller_ = std::move(person);
+    incoming_ = false;
+    call_start_ = Clock::now();
+    state_ = CallState::Dialing;
+    used_video_ = video;
+    local_camera_ = true;
+    pip_left_ = false;
+    pip_bottom_ = false;
+    go(video ? Screen::Video : Screen::Call, video ? "video-camera" : "end-call");
+  }
+
+  void connect(Clock::time_point now) {
+    call_start_ = now;
+    state_ = CallState::Connected;
+    if (screen_ == Screen::Video) refresh();
+    else go(Screen::Call, "mute");
+  }
+
+  void remember(Recent recent) {
+    history_.insert(history_.begin(), std::move(recent));
+    if (history_.size() > visible_recents) history_.pop_back();
+  }
+
+  void finish_call() {
+    if (state_ == CallState::Idle) return;
+    const bool missed = state_ == CallState::Incoming;
+    const std::string direction = missed ? "Missed" : incoming_ ? "Incoming" : "Outgoing";
+    remember({caller_, direction + (used_video_ ? " video · Just now" : " · Just now"), missed});
+    state_ = CallState::Idle;
+    muted_ = speaker_ = false;
+    used_video_ = false;
+    tones_.clear();
+    go(Screen::Recents, "nav-recents");
+  }
+
+  void refresh_video() {
+    const bool ready = state_ == CallState::Connected || state_ == CallState::OnHold;
+    show("video-remote-frame", ready);
+    show("video-wait", !ready);
+    show("video-local-frame", local_camera_);
+    show("video-pip-off", !local_camera_);
+    text("video-name", caller_.name);
+    text("video-pip-label", local_camera_ ? "You" : "Camera off");
+    text("video-camera-icon", local_camera_ ? "video" : "video-off");
+    text("video-camera-text", local_camera_ ? "Camera on" : "Camera off");
+    text("video-mute-text", muted_ ? "Unmute" : "Mute");
+    text("video-speaker-text", speaker_ ? "Speaker on" : "Speaker");
+    selected("video-camera", local_camera_);
+    selected("video-mute", muted_);
+    selected("video-speaker", speaker_);
+    update_preview_corner();
+  }
+
+  void update_preview_corner() {
+    auto &preview = element("video-pip");
+    preview.toggle_class("pip-left", pip_left_);
+    preview.toggle_class("pip-bottom", pip_bottom_);
+  }
+
+  bool handle_preview(flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
+                      flexUI::Element &surface) {
+    using flexUI::EventType;
+    using flexUI::KeyCode;
+    if (event.type == EventType::FocusOut) {
+      pip_dragging_ = false;
+      surface.remove_class("dragging");
+      widget.release_pointer_capture();
+      return false;
+    }
+    if (screen_ != Screen::Video) return false;
+    const auto &area = element("video-preview-area");
+    const float max_x = std::max(0.0F, area.width() - surface.width());
+    const float max_y = std::max(0.0F, area.height() - surface.height());
+    if (event.type == EventType::MouseDown && event.button == flexUI::MouseButton::Left) {
+      pip_dragging_ = true;
+      pip_grab_x_ = event.x - surface.absolute_x();
+      pip_grab_y_ = event.y - surface.absolute_y();
+      widget.request_pointer_capture();
+      return true;
+    }
+    if (pip_dragging_ && event.type == EventType::MouseMove) {
+      const auto x = std::clamp(event.x - area.absolute_x() - pip_grab_x_, 0.0F, max_x);
+      const auto y = std::clamp(event.y - area.absolute_y() - pip_grab_y_, 0.0F, max_y);
+      surface.set_custom_property("--pip-x", std::to_string(x) + "px");
+      surface.set_custom_property("--pip-y", std::to_string(y) + "px");
+      surface.add_class("dragging");
+      return true;
+    }
+    if (pip_dragging_ && event.type == EventType::MouseUp && event.button == flexUI::MouseButton::Left) {
+      if (surface.has_class("dragging")) {
+        pip_left_ = event.x - area.absolute_x() - pip_grab_x_ < max_x / 2;
+        pip_bottom_ = event.y - area.absolute_y() - pip_grab_y_ > max_y / 2;
+        update_preview_corner();
+      }
+      pip_dragging_ = false;
+      surface.remove_class("dragging");
+      widget.release_pointer_capture();
+      return true;
+    }
+    if (event.type != EventType::KeyDown || pip_dragging_) return false;
+    switch (event.key) {
+    case KeyCode::Left: pip_left_ = true; break;
+    case KeyCode::Right: pip_left_ = false; break;
+    case KeyCode::Up: pip_bottom_ = false; break;
+    case KeyCode::Down: pip_bottom_ = true; break;
+    case KeyCode::Enter: if (!event.repeat) pip_left_ = !pip_left_; break;
+    default: return false;
+    }
+    update_preview_corner();
+    return true;
+  }
+
+  void update_status(Clock::time_point now) {
+    if (state_ == CallState::Dialing || state_ == CallState::Incoming) {
+      const auto *status = state_ == CallState::Dialing ? "Calling…" : "Incoming call";
+      text("video-status", std::string("Demo video · ") + status);
+      return text("call-status-text", status);
+    }
+    const auto seconds = std::max(0LL,
+        static_cast<long long>(std::chrono::duration_cast<std::chrono::seconds>(now - call_start_).count()));
+    char duration[32];
+    std::snprintf(duration, sizeof(duration), "%02lld:%02lld", seconds / 60, seconds % 60);
+    const auto status = state_ == CallState::OnHold ? std::string("On hold · ") + duration
+                                                     : std::string(duration);
+    text("call-status-text", status);
+    text("video-status", "Demo video · " + status);
+  }
+
+  void fill_record(std::string_view prefix, std::size_t i, const Person &person,
+                   const std::string &detail, bool missed = false) {
+    auto &row = element(slot(prefix, i));
+    row.set_attribute("aria-label", std::string(prefix == "contact" ? "View " : "Call ") +
+                                      person.name + ", " + formatted_number(person.number));
+    text(slot(std::string(prefix) + "-avatar", i), person.initials);
+    text(slot(std::string(prefix) + "-name", i), person.name);
+    const auto detail_id = slot(std::string(prefix) + "-detail", i);
+    text(detail_id, detail);
+    element(detail_id).toggle_class("missed", missed);
+  }
+
+  void filter_contacts(std::string_view query) {
+    const auto pattern = lowercase(std::string(query));
+    contact_matches_.clear();
+    for (std::size_t i = 0; i < profile_.contacts.size(); ++i) {
+      const auto &contact = profile_.contacts[i];
+      const auto number = formatted_number(contact.number);
+      const bool matches = lowercase(contact.name).find(pattern) != std::string::npos ||
+          contact.number.find(pattern) != std::string::npos || number.find(pattern) != std::string::npos;
+      if (matches) contact_matches_.push_back(i);
+    }
+    contact_page_ = 0;
+    render_contacts();
+  }
+
+  void change_contact_page(bool next) {
+    if (next && (contact_page_ + 1) * contacts_per_page < contact_matches_.size()) {
+      ++contact_page_;
+    } else if (!next && contact_page_ > 0) {
+      --contact_page_;
+    }
+    render_contacts();
+    box_.set_focus(&element("contact-0"));
+  }
+
+  void render_contacts() {
+    const auto page_start = contact_page_ * contacts_per_page;
+    for (std::size_t i = 0; i < contacts_per_page; ++i) {
+      const auto row = page_start + i;
+      show(slot("contact", i), row < contact_matches_.size());
+      if (row < contact_matches_.size()) {
+        const auto &contact = profile_.contacts[contact_matches_[row]];
+        fill_record("contact", i, contact, formatted_number(contact.number));
+      }
+    }
+    show("no-contacts", contact_matches_.empty());
+    text("no-contacts", profile_.contacts.empty() ? "No contacts yet" : "No matching contacts");
+    const auto pages = (contact_matches_.size() + contacts_per_page - 1) / contacts_per_page;
+    show("contact-pages", pages > 1);
+    show("contact-prev", contact_page_ != 0);
+    show("contact-next", contact_page_ + 1 < pages);
+    text("contact-page", std::to_string(contact_page_ + 1) + " / " + std::to_string(pages));
+  }
+
+  void refresh() {
+    const bool idle = state_ == CallState::Idle;
+    const bool editor = screen_ == Screen::ContactEditor || screen_ == Screen::Sip;
+    show("phone", screen_ != Screen::Video);
+    show("open-settings", idle && !editor);
+    show("line-card", idle && !editor && screen_ != Screen::Ptt);
+    show("bottom-nav", idle && !editor);
+    show("keypad", screen_ == Screen::Keypad);
+    show("recents", screen_ == Screen::Recents);
+    show("contacts", screen_ == Screen::Contacts);
+    show("contact-editor", screen_ == Screen::ContactEditor);
+    show("settings", screen_ == Screen::Settings);
+    show("sip-settings", screen_ == Screen::Sip);
+    show("ptt-screen", screen_ == Screen::Ptt);
+    show("ptt-back", !idle);
+    show("call-screen", screen_ == Screen::Call);
+    show("video-screen", screen_ == Screen::Video);
+    selected("nav-keypad", screen_ == Screen::Keypad, "aria-current");
+    selected("nav-recents", screen_ == Screen::Recents, "aria-current");
+    selected("nav-contacts", screen_ == Screen::Contacts, "aria-current");
+    selected("nav-ptt", screen_ == Screen::Ptt, "aria-current");
+    text("line-name", lines[line_]);
+    update_line_status();
+    element("line-card").toggle_class("quiet", dnd_);
+    selected("personal-line", line_ == 0);
+    selected("work-line", line_ == 1);
+    selected("dnd", dnd_);
+    text("personal-line-state", line_ == 0 ? "Active" : "");
+    text("work-line-state", line_ == 1 ? "Active" : "");
+    text("dnd-state", dnd_ ? "On" : "Off");
+    update_digits();
+    if (screen_ == Screen::Ptt) update_ptt();
+
+    if (screen_ == Screen::Recents) {
+      for (std::size_t i = 0; i < visible_recents; ++i) {
+        show(slot("recent", i), i < history_.size());
+        if (i < history_.size()) {
+          const auto &recent = history_[i];
+          fill_record("recent", i, recent.person, recent.detail, recent.missed);
+        }
+      }
+    }
+    if (!idle) {
+      const bool incoming = state_ == CallState::Incoming;
+      show("answer", incoming);
+      show("in-call-controls", state_ == CallState::Connected || state_ == CallState::OnHold);
+      selected("mute", muted_);
+      selected("speaker", speaker_);
+      selected("hold", state_ == CallState::OnHold);
+      text("mute-text", muted_ ? "Unmute" : "Mute");
+      text("speaker-text", speaker_ ? "Speaker on" : "Speaker");
+      text("hold-text", state_ == CallState::OnHold ? "Resume" : "Hold");
+      text("end-call-text", incoming ? "Decline" : "End call");
+      element("end-call").set_attribute("aria-label", incoming ? "Decline call" : "End call");
+      text("caller-name", caller_.name);
+      text("caller-initials", caller_.initials);
+      text("caller-number", formatted_number(caller_.number));
+      if (screen_ == Screen::Video) refresh_video();
+      update_status(Clock::now());
+    }
+  }
+
+  void focus_next(bool backwards) {
+    std::vector<flexUI::Element *> visible;
+    for (auto *control : focus_order_) {
+      const flexUI::Element *ancestor = control;
+      while (ancestor && ancestor->is_visible()) ancestor = ancestor->parent_elem();
+      if (!ancestor) visible.push_back(control);
+    }
+    if (visible.empty()) return;
+    const auto current = std::find(visible.begin(), visible.end(), box_.focused_element());
+    if (backwards) {
+      box_.set_focus(current == visible.begin() || current == visible.end()
+                         ? visible.back() : *std::prev(current));
+    } else {
+      box_.set_focus(current == visible.end() || std::next(current) == visible.end()
+                         ? visible.front() : *std::next(current));
+    }
+  }
+
+  void handle_key(flexUI::Element &target, const flexUI::Event &event) {
+    using flexUI::EventType;
+    using flexUI::KeyCode;
+    if (event.type == EventType::TextInput) {
+      write_digits(event.text);
+      return;
+    }
+    if (event.type != EventType::KeyDown) return;
+    if (event.key == KeyCode::Tab) {
+      focus_next((event.mods & static_cast<int>(flexUI::KeyMod::Shift)) != 0);
+    } else if (event.key == KeyCode::Escape && !event.repeat) {
+      if (showing_tones()) go(Screen::Call, "call-keypad");
+      else if (screen_ == Screen::Video) go(Screen::Call, "call-video");
+      else if (screen_ == Screen::ContactEditor) return_to_contacts();
+      else if (screen_ == Screen::Sip) go(Screen::Settings, "open-sip");
+      else if (screen_ == Screen::Ptt && state_ != CallState::Idle) go(Screen::Call, "call-ptt");
+      else if (screen_ == Screen::Ptt || screen_ == Screen::Settings) go(home_, "nav-keypad");
+    } else if (event.key == KeyCode::Backspace && screen_ == Screen::Keypad) {
+      erase_digit();
+    } else if ((event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter ||
+                event.key == KeyCode::Space) && !event.repeat && target.click_callback()) {
+      target.click_callback()();
+    } else if (event.key == KeyCode::Enter && !event.repeat && screen_ == Screen::Keypad) {
+      element("start-call").click_callback()();
+    }
+  }
+
+  flexUI::Box &box_;
+  std::filesystem::path profile_file_;
+  Profile profile_;
+  bool readable_profile_ = true;
+  std::optional<std::size_t> edited_contact_;
+  std::vector<std::size_t> contact_matches_;
+  std::size_t contact_page_ = 0;
+  std::vector<Recent> history_;
+  std::vector<flexUI::Element *> focus_order_;
+  Screen screen_ = Screen::Keypad;
+  Screen home_ = Screen::Keypad;
+  CallState state_ = CallState::Idle;
+  std::size_t line_ = 0;
+  Transport edited_transport_ = Transport::Tls;
+  std::array<std::string, 2> passwords_;
+  std::array<Registration, 2> registration_{};
+  std::array<Clock::time_point, 2> registration_due_{};
+  TalkInput talk_input_ = TalkInput::None;
+  Clock::time_point ptt_started_{};
+  std::optional<Clock::time_point> ptt_reply_due_;
+  std::optional<Clock::time_point> ptt_listen_until_;
+  bool dnd_ = false;
+  bool muted_ = false;
+  bool speaker_ = false;
+  bool incoming_ = false;
+  bool local_camera_ = true;
+  bool used_video_ = false;
+  bool pip_dragging_ = false;
+  bool pip_left_ = false;
+  bool pip_bottom_ = false;
+  float pip_grab_x_ = 0;
+  float pip_grab_y_ = 0;
+  std::string digits_;
+  std::string tones_;
+  Person caller_;
+  Clock::time_point call_start_{};
+};
+
+void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
+  using flexUI::Event;
+  using flexUI::KeyCode;
+  auto &app = host.application();
+  const auto require = [](bool condition, const char *message) {
+    if (!condition) throw std::runtime_error(message);
+  };
+  const auto send = [&](Event event) {
+    require(static_cast<bool>(app.dispatch_event(event)), "FlexUI event dispatch failed");
+  };
+  const auto tap = [&](const char *id) {
+    require(static_cast<bool>(host.pump_once(0)), "FlexUI frame failed");
+    const auto &button = phone.element(id);
+    const float x = button.absolute_x() + button.width() / 2;
+    const float y = button.absolute_y() + button.height() / 2;
+    send(Event::mouse_down(x, y));
+    send(Event::mouse_up(x, y));
+  };
+  const auto field = [&](const char *id) -> flexUI::InputWidget & {
+    auto *widget = phone.element(id).widget_as<flexUI::InputWidget>();
+    require(widget != nullptr, "Expected an editable field");
+    return *widget;
+  };
+  tap("start-call");
+  require(phone.element("dial-hint").text() == "Enter a phone number to call",
+          "An empty number did not show validation");
+  const auto &erase = phone.element("backspace");
+  require(erase.absolute_x() + erase.width() < app.box().viewport_width(),
+          "The dial pad extends past the window edge");
+  tap("digit-4");
+  send(Event::text_input("15"));
+  require(phone.element("digits").text() == "415", "Dial entry did not accept pointer and keyboard input");
+  send(Event::key_down(KeyCode::Backspace));
+  require(phone.element("digits").text() == "41", "Keyboard backspace did not edit the number");
+  send(Event::key_down(KeyCode::Tab));
+  require(app.box().focused_element() == &phone.element("digit-5"), "Tab did not move to the next key");
+  tap("start-call");
+  require(phone.element("call-status-text").text() == "Calling…", "Outgoing call did not start");
+  phone.advance(Clock::now() + 2s);
+  require(phone.element("mute").attribute("aria-pressed") != nullptr, "Call controls were not enabled");
+  tap("call-keypad");
+  tap("digit-2");
+  require(phone.element("digits").text() == "2", "The in-call keypad did not record a touch tone");
+  tap("start-call");
+  tap("mute");
+  require(*phone.element("mute").attribute("aria-pressed") == "true", "Mute toggle did not update");
+  tap("speaker");
+  require(phone.element("speaker-text").text() == "Speaker on", "Speaker toggle did not update");
+  tap("hold");
+  require(phone.element("call-status-text").text().find("On hold") == 0, "Hold did not update the call");
+  tap("end-call");
+  require(phone.element("recent-name-0").text() == "Unknown number", "Call was not added to Recents");
+  tap("nav-contacts");
+  tap("search");
+  send(Event::text_input("Avery"));
+  require(phone.element("contact-name-0").text() == "Avery Chen" &&
+              phone.element("contact-1").has_class("hidden"), "Contact search results are incorrect");
+  tap("contact-add");
+  send(Event::text_input("Avery Demo"));
+  tap("contact-number-input");
+  send(Event::text_input("4155550101"));
+  tap("contact-save");
+  require(phone.element("contact-name-1").text() == "Avery Demo", "New contact is missing");
+  tap("contact-1");
+  require(field("contact-name-input").text() == "Avery Demo", "Contact values did not load");
+  field("contact-name-input").set_text("Avery Example");
+  tap("contact-save");
+  require(phone.element("contact-name-1").text() == "Avery Example", "Contact edit did not save");
+  tap("contact-1");
+  tap("contact-delete");
+  tap("contact-keep");
+  require(field("contact-name-input").text() == "Avery Example", "Cancel deletion lost the contact");
+  tap("contact-delete");
+  tap("contact-remove");
+  require(phone.element("contact-1").has_class("hidden"), "Deleted contact remained in results");
+  tap("contact-0");
+  tap("contact-video");
+  require(!phone.element("video-screen").has_class("hidden") &&
+              phone.element("video-name").text() == "Avery Chen",
+          "The contact did not open a video call");
+  require(phone.element("video-remote-frame").has_class("hidden"), "Remote frame appeared before connect");
+  phone.advance(Clock::now() + 2s);
+  require(!phone.element("video-remote-frame").has_class("hidden") &&
+              phone.element("video-wait").has_class("hidden"), "Remote frame did not appear after connect");
+  tap("video-camera");
+  require(phone.element("video-local-frame").has_class("hidden") &&
+              !phone.element("video-remote-frame").has_class("hidden"),
+          "Pausing the local camera removed the wrong frame");
+  tap("video-camera");
+  require(!phone.element("video-local-frame").has_class("hidden"), "Local camera preview did not return");
+  require(static_cast<bool>(host.pump_once(0)), "Video layout frame failed");
+  auto &pip = phone.element("video-pip");
+  const auto &stage = phone.element("video-stage");
+  const auto &area = phone.element("video-preview-area");
+  const auto &dock = phone.element("video-dock");
+  require(std::abs(stage.absolute_x()) < 1 && std::abs(stage.absolute_y()) < 1 &&
+              std::abs(stage.width() - app.box().viewport_width()) < 1 &&
+              std::abs(stage.height() - app.box().viewport_height()) < 1 &&
+              phone.element("phone").has_class("hidden"),
+          "Video did not fill the app viewport");
+  require(dock.parent_elem() == &stage && dock.absolute_y() >= area.absolute_y() + area.height() &&
+              dock.absolute_y() + dock.height() <= stage.height() + 1,
+          "Video controls did not float over the lower edge");
+  send(Event::mouse_down(pip.absolute_x() + pip.width() / 2, pip.absolute_y() + pip.height() / 2));
+  send(Event::mouse_move(stage.absolute_x() + 16, stage.absolute_y() + stage.height() - 28));
+  require(pip.has_class("dragging"), "Self-view did not capture the drag");
+  send(Event::mouse_up(stage.absolute_x() + 16, stage.absolute_y() + stage.height() - 28));
+  require(pip.has_class("pip-left") && pip.has_class("pip-bottom") && !pip.has_class("dragging"),
+          "Self-view did not snap after release");
+  require(static_cast<bool>(host.pump_once(0)), "Self-view did not repaint after drag");
+  require(pip.absolute_x() < area.absolute_x() + 2 &&
+              pip.absolute_y() + pip.height() > area.absolute_y() + area.height() - 2,
+          "Self-view did not move to the lower left");
+  send(Event::key_down(KeyCode::Right));
+  send(Event::key_down(KeyCode::Up));
+  require(!pip.has_class("pip-left") && !pip.has_class("pip-bottom"),
+          "The keyboard could not move the self-view");
+  require(static_cast<bool>(host.pump_once(0)), "Self-view did not repaint after a keyboard move");
+  require(pip.absolute_x() + pip.width() > area.absolute_x() + area.width() - 2 &&
+              pip.absolute_y() < area.absolute_y() + 2, "Self-view did not move to the upper right");
+  tap("video-audio");
+  require(!phone.element("call-screen").has_class("hidden") &&
+              !phone.element("phone").has_class("hidden"), "Video could not restore the audio layout");
+  tap("call-video");
+  require(!phone.element("video-remote-frame").has_class("hidden"), "Call lost its connection on video switch");
+  tap("video-end");
+  require(phone.element("recent-detail-0").text() == "Outgoing video · Just now",
+          "Video call was not recorded in Recents");
+  tap("open-settings");
+  tap("work-line");
+  require(phone.element("line-name").text() == "Work", "Line selection did not update");
+  tap("open-sip");
+  tap("sip-register");
+  require(phone.element("sip-registration").text().find("Enter a registrar") == 0,
+          "SIP form accepted a missing server");
+  field("sip-server").set_text("pbx.example.invalid");
+  field("sip-port").set_text("70000");
+  field("sip-address").set_text("sip:1001@example.invalid");
+  field("sip-user").set_text("relay-test");
+  field("sip-password").set_text("relay-demo-test-secret");
+  tap("sip-register");
+  require(phone.element("sip-registration").text().find("Port must be") == 0,
+          "SIP form accepted an invalid port");
+  field("sip-port").set_text("5060");
+  tap("sip-udp");
+  tap("sip-register");
+  phone.advance(Clock::now() + 900ms);
+  require(phone.element("sip-registration").text() == "Registered in demo mode",
+          "SIP registration state did not complete");
+  tap("sip-unregister");
+  require(phone.element("sip-registration").text() == "Demo mode · Not registered",
+          "SIP unregistration state did not clear");
+  tap("sip-back");
+  tap("personal-line");
+  tap("open-sip");
+  require(field("sip-server").text().empty(), "SIP accounts leaked across lines");
+  tap("sip-back");
+  tap("work-line");
+  tap("open-sip");
+  require(field("sip-server").text() == "pbx.example.invalid" &&
+              field("sip-user").text() == "relay-test", "Saved SIP account did not load");
+  tap("sip-back");
+  tap("simulate");
+  require(phone.element("call-status-text").text() == "Incoming call", "Incoming simulation failed");
+  tap("answer");
+  tap("end-call");
+  require(phone.element("recent-name-0").text() == "Riley Bennett", "Incoming call was not recorded");
+  tap("open-settings");
+  tap("dnd");
+  tap("simulate");
+  require(phone.element("recent-detail-0").text() == "Missed · Do not disturb",
+          "Do not disturb did not silence the incoming demo call");
+  tap("nav-ptt");
+  send(Event::key_down(KeyCode::Space));
+  require(phone.element("ptt-action").text() == "Release to listen", "PTT key-down did not transmit");
+  std::this_thread::sleep_for(320ms);
+  send(Event::key_up(KeyCode::Space));
+  require(phone.element("ptt-action").text() == "Hold to talk", "PTT key-up did not release");
+  phone.advance(Clock::now() + 700ms);
+  require(phone.element("ptt-action").text() == "Channel busy", "PTT demo reply did not receive the floor");
+  send(Event::key_down(KeyCode::Space));
+  require(phone.element("ptt-action").text() == "Channel busy", "PTT transmitted while receiving");
+  phone.advance(Clock::now() + 3s);
+  require(static_cast<bool>(host.pump_once(0)), "PTT layout frame failed");
+  const auto &paddle = phone.element("ptt-paddle");
+  send(Event::mouse_down(paddle.absolute_x() + paddle.width() / 2,
+                         paddle.absolute_y() + paddle.height() / 2));
+  require(phone.element("ptt-action").text() == "Release to listen", "PTT pointer did not transmit");
+  send(Event::mouse_up(1, 1));
+  require(phone.element("ptt-action").text() == "Hold to talk", "PTT capture did not release outside");
+  send(Event::key_down(KeyCode::Space));
+  app.box().set_focus(&phone.element("nav-ptt"));
+  require(phone.element("ptt-action").text() == "Hold to talk", "PTT kept transmitting after focus left");
+}
+
+struct SmokeProfile {
+  explicit SmokeProfile(bool enabled) {
+    if (!enabled) return;
+    directory = std::filesystem::temp_directory_path() /
+        ("relay-smoke-" + std::to_string(Clock::now().time_since_epoch().count()));
+    if (!std::filesystem::create_directory(directory)) throw std::runtime_error("Smoke fixture exists");
+    file = directory / "softphone.json";
+  }
+  ~SmokeProfile() {
+    if (directory.empty()) return;
+    std::error_code error;
+    std::filesystem::remove(file, error);
+    std::filesystem::remove(directory, error);
+  }
+  std::filesystem::path directory;
+  std::filesystem::path file;
+};
+
+void verify_saved_profile(const std::filesystem::path &file) {
+  Profile restored;
+  if (!load_profile(file, restored) || restored.contacts.size() != 5 ||
+      !restored.accounts[0].server.empty() || restored.accounts[1].server != "pbx.example.invalid" ||
+      restored.accounts[1].transport != Transport::Udp ||
+      read_asset(file).find("relay-demo-test-secret") != std::string::npos) {
+    throw std::runtime_error("Profile round trip lost contact or per-line SIP data, or wrote a password");
+  }
+}
+
+flexUI::WidgetRegistryError register_surface(
+    flexUI::WidgetRegistry &registry, const char *tag, std::shared_ptr<SurfaceInput> input) {
+  return registry.register_widget(tag, [input = std::move(input)](const flexUI::UiNodeDefinition &) {
+    flexUI::NativeCanvasWidget::Callbacks callbacks;
+    callbacks.paint = [](const flexUI::Element &, flexUI::RenderCommandList &) {};
+    callbacks.input = [input](flexUI::NativeCanvasWidget &widget,
+                              const flexUI::Event &event, flexUI::Element &element) {
+      return *input && (*input)(widget, event, element);
+    };
+    return std::make_unique<flexUI::NativeCanvasWidget>(std::move(callbacks));
+  });
+}
+
+} // namespace
+} // namespace relay
+
+int main(int argc, char **argv) {
+  try {
+    using namespace relay;
+    const std::string_view mode = argc > 1 ? argv[1] : "";
+    const bool smoke_test = mode == "--smoke" || mode == "--compact-smoke" || mode == "--wide-smoke";
+    const bool compact = mode == "--compact" || mode == "--compact-smoke";
+    const auto assets = std::filesystem::absolute(argv[0]).parent_path() / "relay_assets";
+    auto registry = flexUI::WidgetRegistry::builtins();
+    if (const auto error = register_icons(registry)) throw std::runtime_error(error.message);
+    const auto paddle_input = std::make_shared<SurfaceInput>();
+    const auto preview_input = std::make_shared<SurfaceInput>();
+    if (const auto error = register_surface(registry, "ptt-paddle", paddle_input)) {
+      throw std::runtime_error(error.message);
+    }
+    if (const auto error = register_surface(registry, "video-preview", preview_input)) {
+      throw std::runtime_error(error.message);
+    }
+    flexUI::DesktopApplicationBuilder builder;
+    builder.widget_registry(std::move(registry))
+        .xml_entry(read_asset(assets / "softphone.xml"))
+        .stylesheet(read_asset(assets / "softphone.css"));
+
+    flexUI::GCanvasWindowHostConfig config;
+    config.window.title = "Relay Softphone";
+    config.window.width = compact ? 340 : mode == "--wide-smoke" ? 640 : 414;
+    config.window.height = compact ? 720 : 824;
+    config.window.visible = !smoke_test;
+    config.window.backend = gcanvas::Backend::OpenGL;
+    std::unique_ptr<Softphone> phone;
+    auto built = flexUI::GCanvasWindowHost::create(config, std::move(builder));
+    if (!built) {
+      throw std::runtime_error(built.error.message + " " + built.error.application_error.message +
+                               " " + built.error.application_error.ui_error.message);
+    }
+    auto &box = built.host->application().box();
+    register_typefaces(box);
+    const SmokeProfile smoke_profile(smoke_test);
+    phone = std::make_unique<Softphone>(box, smoke_test ? smoke_profile.file : profile_file(),
+                                        assets, *paddle_input, *preview_input);
+    if (smoke_test) {
+      smoke(*built.host, *phone);
+      verify_saved_profile(smoke_profile.file);
+      const auto closed = built.host->request_close();
+      const auto pumped = built.host->pump_once(0);
+      if (!closed || !pumped) throw std::runtime_error("FlexUI shutdown failed");
+      std::cout << "Relay audio and video calls, contact CRUD, SIP profiles, and PTT passed\n";
+      return 0;
+    }
+
+    auto previous = Clock::now();
+    while (built.host->application().state() != flexUI::DesktopApplicationState::Shutdown) {
+      const auto now = Clock::now();
+      phone->advance(now);
+      const auto frame = built.host->pump_once(std::chrono::duration<double>(now - previous).count());
+      if (!frame) throw std::runtime_error(frame.error.message);
+      previous = now;
+      std::this_thread::sleep_for(16ms);
+    }
+    return 0;
+  } catch (const std::exception &error) {
+    std::cerr << "Relay: " << error.what() << '\n';
+    return 1;
+  }
+}

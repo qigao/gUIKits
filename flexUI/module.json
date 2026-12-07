@@ -2,6 +2,7 @@
   "modules": [
     "examples",
     "examples/desktop_editor",
+    "examples/softphone",
     "modules/controller",
     "modules/desktop",
     "modules/plugin_host",
