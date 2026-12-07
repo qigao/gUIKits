@@ -65,6 +65,7 @@ public:
   /// Queried after dispatch and after layout, on the application owner thread.
   gcanvas::text_input_target composition_target() const;
 
+  /// Carries the current keyboard modifiers to the wheel event.
   /// @return Application dispatch status, or a thread/normalization error.
   GCanvasApplicationInputResult scroll(const gcanvas::scroll_event &native);
 
@@ -82,6 +83,7 @@ private:
 
   DesktopApplication &application_;
   GCanvasInputNormalizer normalizer_;
+  int modifiers_ = 0;
   struct CompositionOwner {
     std::uint64_t id;
     std::uint64_t application_generation;
