@@ -61,7 +61,10 @@ GCanvasApplicationInputRouter::mouse_button(const gcanvas::mouse_button_event &n
   if (!is_owner_thread()) {
     return wrong_thread_result();
   }
-  return dispatch(normalizer_.mouse_button(native));
+  auto normalized = normalizer_.mouse_button(native);
+  if (normalized)
+    modifiers_ = normalized.event->mods;
+  return dispatch(std::move(normalized));
 }
 
 GCanvasApplicationInputResult GCanvasApplicationInputRouter::key(const gcanvas::key_event &native) {
@@ -86,6 +89,7 @@ GCanvasApplicationInputResult GCanvasApplicationInputRouter::key(const gcanvas::
                            application_.box().focus_revision(), false});
     last_key_input_id_ = native.key_input_id;
   }
+  modifiers_ = normalized.event->mods;
   return dispatch(std::move(normalized));
 }
 
@@ -192,7 +196,10 @@ GCanvasApplicationInputRouter::scroll(const gcanvas::scroll_event &native) {
   if (!is_owner_thread()) {
     return wrong_thread_result();
   }
-  return dispatch(normalizer_.scroll(native));
+  auto normalized = normalizer_.scroll(native);
+  if (normalized)
+    normalized.event->mods = modifiers_;
+  return dispatch(std::move(normalized));
 }
 
 GCanvasApplicationInputResult
@@ -220,6 +227,7 @@ GCanvasApplicationInputRouter::focus(const gcanvas::focus_event &native) {
   if (native.focused) {
     return {false, {}};
   }
+  modifiers_ = 0;
   composition_.reset();
   for (auto &owner : key_inputs_) owner.retired = true;
   return {host::clear_focus_and_capture(&application_.box()), {}};

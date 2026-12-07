@@ -5,6 +5,7 @@
     "examples/nexusrtc",
     "examples/softphone",
     "examples/telemoji",
+    "examples/toadstudio",
     "modules/controller",
     "modules/desktop",
     "modules/plugin_host",
