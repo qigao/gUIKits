@@ -9,25 +9,25 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-VERSION = "0.0.9"
-PRODUCER = "212b70b71fceef13001bc3d91838758b5ade4aa7"
+VERSION = "0.0.10"
+PRODUCER = "e873acbd73e67eecde0b217783a4f899f29d4c75"
 RELEASE = f"https://github.com/qigao/gCanvas/releases/download/v{VERSION}"
 PACKAGES = {
     "windows-x64": (
         "windows-llvm-mingw-x64",
-        "904bb75aeedf74caf6e098dec15b4cbed46493e638e7710473b8aff97259baf7",
+        "3ebb91195ac61f4b385402dbaadec72f4117599a317a9f39634ba9655adeefc8",
     ),
     "linux-x64": (
         "linux-clang-x64",
-        "22f6b9ca1d4713cfcbcb2a548e5e0a3cf4113e812e889c5040fd9202d8fc6892",
+        "b13584412247f0185a69ade0aad5856e52c3cfd52ecdc7804a05252cf0d9f374",
     ),
     "linux-arm64": (
         "linux-clang-arm64",
-        "2e0951f9ce9b3266603f2ad45575085e7a3e9464df2fb60e31f20fa85362a1ac",
+        "48e505d5c9bea859eeb71784324a9b9b2b0e30a13a452998e87b800fdc2ec952",
     ),
     "macos-arm64": (
         "macos-clang-arm64",
-        "f0c22c3cefa44f8e888fb4db661247203b993cd1c93e06904139e5e18195bee6",
+        "1efd3ddda32f5d3b060118c3bfffd4ff656ee0db0980848b43ea41c92b788943",
     ),
 }
 
