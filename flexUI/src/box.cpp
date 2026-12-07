@@ -1046,6 +1046,11 @@ void Box::unregister_font(const std::string& family) {
   }
 }
 
+bool Box::measure_text(const std::string &text, const std::string &family,
+                       float size, bool bold, flex::TextMetrics &metrics) const {
+  return renderer_ && renderer_->measure_text(text, family, size, bold, metrics);
+}
+
 void Box::set_variable(const std::string& name, const std::string& value) {
   if (root_) {
     root_->set_custom_property(name, value);

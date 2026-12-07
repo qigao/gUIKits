@@ -1,0 +1,677 @@
+{
+  "reactions": [
+    "👍",
+    "❤️",
+    "🔥",
+    "😂",
+    "🎉",
+    "👀"
+  ],
+  "statuses": [
+    {
+      "emoji": "✨",
+      "label": "Feeling inspired"
+    },
+    {
+      "emoji": "🚀",
+      "label": "Shipping code"
+    },
+    {
+      "emoji": "☕",
+      "label": "Coffee break"
+    },
+    {
+      "emoji": "🎧",
+      "label": "Deep focus"
+    },
+    {
+      "emoji": "🌙",
+      "label": "Do not disturb"
+    },
+    {
+      "emoji": "🌴",
+      "label": "Out of office"
+    },
+    {
+      "emoji": "🔥",
+      "label": "On a roll"
+    },
+    {
+      "emoji": "🎮",
+      "label": "Gaming"
+    }
+  ],
+  "categories": [
+    {
+      "id": "smileys",
+      "label": "Smileys",
+      "icon": "😀",
+      "emojis": [
+        {
+          "char": "😀",
+          "name": "grinning smile happy"
+        },
+        {
+          "char": "😂",
+          "name": "joy laugh tears funny"
+        },
+        {
+          "char": "🥹",
+          "name": "holding back tears proud touched"
+        },
+        {
+          "char": "😍",
+          "name": "heart eyes love crush"
+        },
+        {
+          "char": "🤩",
+          "name": "star struck excited"
+        },
+        {
+          "char": "😎",
+          "name": "cool sunglasses"
+        },
+        {
+          "char": "🥳",
+          "name": "partying celebrate birthday"
+        },
+        {
+          "char": "🤔",
+          "name": "thinking hmm question"
+        },
+        {
+          "char": "😴",
+          "name": "sleeping tired zzz"
+        },
+        {
+          "char": "🤯",
+          "name": "mind blown exploding head"
+        },
+        {
+          "char": "🫠",
+          "name": "melting face awkward hot"
+        },
+        {
+          "char": "😇",
+          "name": "innocent angel halo"
+        },
+        {
+          "char": "🙃",
+          "name": "upside down silly"
+        },
+        {
+          "char": "😉",
+          "name": "wink flirt"
+        },
+        {
+          "char": "😌",
+          "name": "relieved calm peace"
+        },
+        {
+          "char": "😏",
+          "name": "smirk sly"
+        },
+        {
+          "char": "😬",
+          "name": "grimacing awkward nervous"
+        },
+        {
+          "char": "🥺",
+          "name": "pleading puppy eyes please"
+        }
+      ]
+    },
+    {
+      "id": "gestures",
+      "label": "Gestures",
+      "icon": "👋",
+      "emojis": [
+        {
+          "char": "👍",
+          "name": "thumbs up like approve yes"
+        },
+        {
+          "char": "👎",
+          "name": "thumbs down dislike"
+        },
+        {
+          "char": "👋",
+          "name": "wave hello hi bye"
+        },
+        {
+          "char": "🙌",
+          "name": "raising hands hooray yay"
+        },
+        {
+          "char": "👏",
+          "name": "clap applause bravo"
+        },
+        {
+          "char": "🤝",
+          "name": "handshake deal agree"
+        },
+        {
+          "char": "🙏",
+          "name": "pray thank you please high five"
+        },
+        {
+          "char": "✌️",
+          "name": "peace victory two"
+        },
+        {
+          "char": "🤞",
+          "name": "fingers crossed luck hope"
+        },
+        {
+          "char": "🫶",
+          "name": "heart hands love support"
+        },
+        {
+          "char": "💪",
+          "name": "muscle strong flex"
+        },
+        {
+          "char": "👀",
+          "name": "eyes looking watching see"
+        },
+        {
+          "char": "🫡",
+          "name": "salute respect yes sir"
+        },
+        {
+          "char": "✍️",
+          "name": "writing note taking"
+        }
+      ]
+    },
+    {
+      "id": "hearts",
+      "label": "Hearts",
+      "icon": "❤️",
+      "emojis": [
+        {
+          "char": "❤️",
+          "name": "red heart love"
+        },
+        {
+          "char": "🧡",
+          "name": "orange heart"
+        },
+        {
+          "char": "💛",
+          "name": "yellow heart"
+        },
+        {
+          "char": "💚",
+          "name": "green heart"
+        },
+        {
+          "char": "💙",
+          "name": "blue heart"
+        },
+        {
+          "char": "💜",
+          "name": "purple heart"
+        },
+        {
+          "char": "🖤",
+          "name": "black heart"
+        },
+        {
+          "char": "🤍",
+          "name": "white heart pure"
+        },
+        {
+          "char": "💖",
+          "name": "sparkling heart love"
+        },
+        {
+          "char": "💘",
+          "name": "heart with arrow cupid"
+        },
+        {
+          "char": "💝",
+          "name": "heart with ribbon gift"
+        },
+        {
+          "char": "❤️‍🔥",
+          "name": "heart on fire passion"
+        },
+        {
+          "char": "💯",
+          "name": "hundred perfect score"
+        },
+        {
+          "char": "💢",
+          "name": "anger symbol comic"
+        }
+      ]
+    },
+    {
+      "id": "celebration",
+      "label": "Celebration",
+      "icon": "🎉",
+      "emojis": [
+        {
+          "char": "🎉",
+          "name": "party popper tada congrats"
+        },
+        {
+          "char": "✨",
+          "name": "sparkles magic stars clean"
+        },
+        {
+          "char": "🔥",
+          "name": "fire lit hot flame"
+        },
+        {
+          "char": "🚀",
+          "name": "rocket launch ship fast"
+        },
+        {
+          "char": "🌟",
+          "name": "glowing star shine"
+        },
+        {
+          "char": "🎈",
+          "name": "balloon party birthday"
+        },
+        {
+          "char": "🎊",
+          "name": "confetti ball celebrate"
+        },
+        {
+          "char": "🏆",
+          "name": "trophy winner champion"
+        },
+        {
+          "char": "🥇",
+          "name": "first place medal gold"
+        },
+        {
+          "char": "🥂",
+          "name": "clinking glasses cheers toast"
+        },
+        {
+          "char": "🎂",
+          "name": "birthday cake sweet"
+        },
+        {
+          "char": "🎁",
+          "name": "wrapped gift present"
+        },
+        {
+          "char": "🌈",
+          "name": "rainbow colorful pride"
+        },
+        {
+          "char": "⚡",
+          "name": "high voltage lightning zap"
+        }
+      ]
+    },
+    {
+      "id": "objects",
+      "label": "Objects",
+      "icon": "💡",
+      "emojis": [
+        {
+          "char": "☕",
+          "name": "coffee tea cafe cup"
+        },
+        {
+          "char": "💻",
+          "name": "laptop computer code work"
+        },
+        {
+          "char": "📱",
+          "name": "mobile phone smartphone"
+        },
+        {
+          "char": "🎧",
+          "name": "headphones music audio"
+        },
+        {
+          "char": "📷",
+          "name": "camera photo picture"
+        },
+        {
+          "char": "💡",
+          "name": "light bulb idea bright"
+        },
+        {
+          "char": "📌",
+          "name": "pushpin pin note"
+        },
+        {
+          "char": "📎",
+          "name": "paperclip attach"
+        },
+        {
+          "char": "🍕",
+          "name": "pizza food slice"
+        },
+        {
+          "char": "🌮",
+          "name": "taco food"
+        },
+        {
+          "char": "🍣",
+          "name": "sushi food"
+        },
+        {
+          "char": "🎨",
+          "name": "artist palette design art"
+        },
+        {
+          "char": "✈️",
+          "name": "airplane travel flight"
+        },
+        {
+          "char": "🌙",
+          "name": "crescent moon night sleep"
+        }
+      ]
+    }
+  ],
+  "chats": [
+    {
+      "id": "c1",
+      "name": "Elena Rostova",
+      "initials": "ER",
+      "avatarGradient": "from-sky-400 to-blue-600",
+      "statusEmoji": "🎨",
+      "online": true,
+      "lastSeen": "online",
+      "category": "Work",
+      "pinned": true,
+      "unread": 2,
+      "pinnedMessageId": "m102",
+      "autoReplies": [
+        "Ooh love that! 😍 Let me update the Figma components right now.",
+        "🔥🔥🔥",
+        "Makes total sense! Should we sync for 5 mins before standup? ☕",
+        "Got it, shipping the updated icons shortly ✨🚀"
+      ],
+      "messages": [
+        {
+          "id": "m101",
+          "sender": "them",
+          "text": "Hey! Just finished polishing the new Telegram-inspired icon pack and micro-animations ✨",
+          "time": "09:14",
+          "reactions": [
+            {
+              "emoji": "🔥",
+              "count": 2,
+              "me": true
+            }
+          ]
+        },
+        {
+          "id": "m102",
+          "sender": "me",
+          "text": "Design Freeze for v2.4 is scheduled for Friday at 4:00 PM PST 📌",
+          "time": "09:16",
+          "status": "read",
+          "reactions": [
+            {
+              "emoji": "👍",
+              "count": 1,
+              "me": false
+            }
+          ]
+        },
+        {
+          "id": "m103",
+          "sender": "them",
+          "text": "🚀✨🎉",
+          "time": "09:17",
+          "reactions": [
+            {
+              "emoji": "❤️",
+              "count": 1,
+              "me": true
+            }
+          ]
+        },
+        {
+          "id": "m104",
+          "sender": "them",
+          "text": "Try hovering or clicking any message here — we can react with one tap, reply, edit, or pin!",
+          "time": "09:18",
+          "reactions": []
+        },
+        {
+          "id": "m105",
+          "sender": "them",
+          "text": "Also try sending just 1 to 3 emojis by themselves to see jumbo sticker-style rendering 😎",
+          "time": "09:19",
+          "reactions": []
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "name": "Product Launch Crew",
+      "initials": "PL",
+      "avatarGradient": "from-violet-500 to-purple-600",
+      "statusEmoji": "🚀",
+      "online": true,
+      "lastSeen": "8 members, 5 online",
+      "category": "Work",
+      "pinned": true,
+      "unread": 0,
+      "pinnedMessageId": "m201",
+      "autoReplies": [
+        "Count me in! 🙌",
+        "🎉🚀",
+        "QA checks are all green on staging ✅",
+        "Awesome work team!! ❤️🔥"
+      ],
+      "messages": [
+        {
+          "id": "m201",
+          "sender": "them",
+          "senderName": "Marcus Chen",
+          "text": "Checklist for launch day: CDN warmed up, release notes drafted, changelog live!",
+          "time": "Yesterday",
+          "reactions": [
+            {
+              "emoji": "🚀",
+              "count": 4,
+              "me": true
+            },
+            {
+              "emoji": "🔥",
+              "count": 3,
+              "me": false
+            }
+          ]
+        },
+        {
+          "id": "m202",
+          "sender": "me",
+          "text": "I just tested dark mode and the emoji status selector—smooth as butter!",
+          "time": "08:42",
+          "status": "read",
+          "reactions": [
+            {
+              "emoji": "🎉",
+              "count": 2,
+              "me": false
+            }
+          ]
+        },
+        {
+          "id": "m203",
+          "sender": "them",
+          "senderName": "Priya Nair",
+          "text": "💯🙌",
+          "time": "08:45",
+          "reactions": []
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "name": "Liam Takahashi",
+      "initials": "LT",
+      "avatarGradient": "from-emerald-400 to-teal-600",
+      "statusEmoji": "🍜",
+      "online": true,
+      "lastSeen": "online",
+      "category": "Personal",
+      "pinned": false,
+      "unread": 1,
+      "pinnedMessageId": null,
+      "autoReplies": [
+        "Haha yes!! 😂🙌",
+        "Let’s meet at 7pm right outside the station!",
+        "🍕🍻",
+        "Sounds like a plan! See you soon 👋"
+      ],
+      "messages": [
+        {
+          "id": "m301",
+          "sender": "me",
+          "text": "Are we still on for ramen tonight in Little Tokyo?",
+          "time": "Yesterday",
+          "status": "read",
+          "reactions": []
+        },
+        {
+          "id": "m302",
+          "sender": "them",
+          "text": "100%! I have been craving tonkotsu all week 🤤",
+          "time": "08:55",
+          "reactions": [
+            {
+              "emoji": "❤️",
+              "count": 1,
+              "me": true
+            }
+          ]
+        },
+        {
+          "id": "m303",
+          "sender": "them",
+          "text": "🍜🥟🔥",
+          "time": "08:56",
+          "reactions": []
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "name": "Maya Lin",
+      "initials": "ML",
+      "avatarGradient": "from-amber-400 to-orange-500",
+      "statusEmoji": "☕",
+      "online": false,
+      "lastSeen": "last seen 18m ago",
+      "category": "Personal",
+      "pinned": false,
+      "unread": 0,
+      "pinnedMessageId": null,
+      "autoReplies": [
+        "Aww thank you!! 🥹❤️",
+        "Will send you the full album link tonight 📸✨",
+        "☕🥐"
+      ],
+      "messages": [
+        {
+          "id": "m401",
+          "sender": "them",
+          "text": "Morning! Grabbed sunrise photos from Griffith Observatory today 🌄",
+          "time": "07:30",
+          "reactions": [
+            {
+              "emoji": "😍",
+              "count": 1,
+              "me": true
+            }
+          ]
+        },
+        {
+          "id": "m402",
+          "sender": "me",
+          "text": "Whoa I bet the light was incredible!",
+          "time": "07:45",
+          "status": "read",
+          "reactions": []
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "name": "Saved Messages",
+      "initials": "SM",
+      "isSavedMessages": true,
+      "avatarGradient": "from-sky-500 to-indigo-500",
+      "statusEmoji": "📌",
+      "online": true,
+      "lastSeen": "cloud storage",
+      "category": "Personal",
+      "pinned": false,
+      "unread": 0,
+      "pinnedMessageId": "m501",
+      "autoReplies": [],
+      "messages": [
+        {
+          "id": "m501",
+          "sender": "me",
+          "text": "Quick scratchpad: Flight confirmation #TG8492 • Gate B14 ✈️",
+          "time": "Mon",
+          "status": "read",
+          "reactions": [
+            {
+              "emoji": "👍",
+              "count": 1,
+              "me": true
+            }
+          ]
+        },
+        {
+          "id": "m502",
+          "sender": "me",
+          "text": "✨🚀",
+          "time": "Tue",
+          "status": "read",
+          "reactions": []
+        }
+      ]
+    }
+  ],
+  "icons": {
+    "Search": "<path d=\"m21 21-4.34-4.34\"></path><circle cx=\"11\" cy=\"11\" r=\"8\"></circle>",
+    "MoreVertical": "<circle cx=\"12\" cy=\"12\" r=\"1\"></circle><circle cx=\"12\" cy=\"5\" r=\"1\"></circle><circle cx=\"12\" cy=\"19\" r=\"1\"></circle>",
+    "Phone": "<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"></path>",
+    "Smile": "<path d=\"M15 10V9\"></path><path d=\"M16.472 15a6 6 0 0 1-8.943 0\"></path><path d=\"M9 10V9\"></path><circle cx=\"12\" cy=\"12\" r=\"10\"></circle>",
+    "Paperclip": "<path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"></path>",
+    "Send": "<path d=\"M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z\"></path><path d=\"M20.7 3.3 9.34 14.66\"></path>",
+    "Mic": "<path d=\"M12 19v3\"></path><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"></path><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"></rect>",
+    "Check": "<path d=\"M20 6 9 17l-5-5\"></path>",
+    "CheckCheck": "<path d=\"M18 6 7 17l-5-5\"></path><path d=\"m22 10-7.5 7.5L13 16\"></path>",
+    "Pin": "<path d=\"M12 17v5\"></path><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"></path>",
+    "Reply": "<path d=\"M20 18v-2a4 4 0 0 0-4-4H4\"></path><path d=\"m9 17-5-5 5-5\"></path>",
+    "Edit2": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"></path>",
+    "Copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"></rect><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"></path>",
+    "Trash2": "<path d=\"M10 11v6\"></path><path d=\"M14 11v6\"></path><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"></path><path d=\"M3 6h18\"></path><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"></path>",
+    "X": "<path d=\"M18 6 6 18\"></path><path d=\"m6 6 12 12\"></path>",
+    "Sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"></circle><path d=\"M12 2v2\"></path><path d=\"M12 20v2\"></path><path d=\"m4.93 4.93 1.41 1.41\"></path><path d=\"m17.66 17.66 1.41 1.41\"></path><path d=\"M2 12h2\"></path><path d=\"M20 12h2\"></path><path d=\"m6.34 17.66-1.41 1.41\"></path><path d=\"m19.07 4.93-1.41 1.41\"></path>",
+    "Moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"></path>",
+    "ArrowLeft": "<path d=\"m12 19-7-7 7-7\"></path><path d=\"M19 12H5\"></path>",
+    "Image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"></rect><circle cx=\"9\" cy=\"9\" r=\"2\"></circle><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"></path>",
+    "FileText": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"></path><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"></path><path d=\"M10 9H8\"></path><path d=\"M16 13H8\"></path><path d=\"M16 17H8\"></path>",
+    "BarChart2": "<path d=\"M5 21v-6\"></path><path d=\"M12 21V3\"></path><path d=\"M19 21V9\"></path>",
+    "Sparkles": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"></path><path d=\"M20 2v4\"></path><path d=\"M22 4h-4\"></path><circle cx=\"4\" cy=\"20\" r=\"2\"></circle>",
+    "Square": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"></rect>",
+    "Plus": "<path d=\"M5 12h14\"></path><path d=\"M12 5v14\"></path>",
+    "Volume2": "<path d=\"M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z\"></path><path d=\"M16 9a5 5 0 0 1 0 6\"></path><path d=\"M19.364 18.364a9 9 0 0 0 0-12.728\"></path>",
+    "Monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"></rect><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"></line><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"></line>",
+    "Smartphone": "<rect x=\"6\" y=\"2\" width=\"12\" height=\"20\" rx=\"2\" ry=\"2\"></rect><path d=\"M12 18h.01\"></path>",
+    "Maximize2": "<path d=\"M15 3h6v6\"></path><path d=\"m21 3-7 7\"></path><path d=\"m3 21 7-7\"></path><path d=\"M9 21H3v-6\"></path>",
+    "Wifi": "<path d=\"M12 20h.01\"></path><path d=\"M2 8.82a15 15 0 0 1 20 0\"></path><path d=\"M5 12.859a10 10 0 0 1 14 0\"></path><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"></path>",
+    "Battery": "<path d=\"M22 14v-4\"></path><rect x=\"2\" y=\"6\" width=\"16\" height=\"12\" rx=\"2\"></rect>"
+  }
+}
