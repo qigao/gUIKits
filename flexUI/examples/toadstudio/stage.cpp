@@ -188,11 +188,12 @@ float Workbench::desired(Xml node, float factor, bool horizontal) const {
       return 247 * factor;
     if (name == "StatCard")
       return 73 * factor;
+    const float font_size = ui_font_size(st.font);
     if (name == "Switch")
-      return 27 * factor;
+      return std::max(27 * factor, font_size + paddings);
     if (name == "Input" || name == "Select" || name == "Button")
-      return std::max(31.0f * factor, st.font * 1.5f + paddings);
-    return std::max(19.0f * factor, st.font * 1.45f + paddings);
+      return std::max(31.0f * factor, font_size * 1.5f + paddings);
+    return std::max(19.0f * factor, font_size * 1.45f + paddings);
   }
   const auto children = widgets(node);
   const bool along = st.row == horizontal && st.cols == 0;
@@ -244,21 +245,21 @@ void Workbench::stage(Rect r) {
     const std::string active = s_.live ? s_.runtime_doc : doc;
     const bool nested = s_.embedded && (active == user_page || active == "DeptManagePage.ui.xml");
     const std::string render_doc = nested ? shell : active;
-    const float width = std::min(r.w - 47, s_.stage_width * s_.zoom / 100.0f);
-    if (width < 60)
+    const float frame_width = std::min(r.w - 47, s_.stage_width * s_.zoom / 100.0f);
+    if (frame_width < 60)
       return;
     scale_ = (s_.zoom == 80    ? .87f
               : s_.zoom == 115 ? 1.08f
                                : 1.0f) *
-             std::clamp(width / 720.0f, .76f, 1.0f);
+             std::clamp(frame_width / 720.0f, .76f, 1.0f);
     const float frame_height = nested || render_doc == shell ? 441 * scale_
                                : render_doc == "AuthStore.dm.xml" || render_doc == "app.project.xml"
                                    ? 290 * scale_
                                    : 400 * scale_;
     stage_scroll_.limit = std::max(0.0f, frame_height + 52 - stage_scroll_.rect.h);
     stage_scroll_.offset = std::clamp(stage_scroll_.offset, 0.0f, stage_scroll_.limit);
-    shell_area_ = {r.x + (r.w - width) / 2, stage_scroll_.rect.y + 24 - stage_scroll_.offset, width,
-                   frame_height};
+    shell_area_ = {r.x + (r.w - frame_width) / 2, stage_scroll_.rect.y + 24 - stage_scroll_.offset,
+                   frame_width, frame_height};
     shape(shell_area_, rgb(bg), 12, rgb(0x364865), 1);
     const Rect bar{shell_area_.x + 1, shell_area_.y + 1, shell_area_.w - 2, 32};
     shape(bar, rgb(0x080f21), 9);
@@ -266,17 +267,17 @@ void Workbench::stage(Rect r) {
     circle(bar.x + 34, bar.y + 15, 4.6f, 0xeab308);
     circle(bar.x + 50, bar.y + 15, 4.6f, 0x059669);
     const auto title = nested ? "MainShell [Viewport => " + active + "]" : active;
-    label(title, {bar.x + 69, bar.y, bar.w - 234, 30}, 12, light);
-    label(s_.live ? "● Preview VM" : "● WYSIWYG Direct Edit", {bar.right() - 158, bar.y, 151, 30},
-          11, s_.live ? mint : cyan);
+    const auto *mode = s_.live ? "● Preview VM" : "● WYSIWYG Direct Edit";
+    const float mode_width = std::min(bar.w * .4f, width(mode, 11, false, true) + 1);
+    const float mode_x = bar.right() - mode_width - 9;
+    label(title, {bar.x + 69, bar.y, mode_x - bar.x - 77, 30}, 12, light);
+    label(mode, {mode_x, bar.y, mode_width, 30}, 11, s_.live ? mint : cyan);
 
     const Rect frame_body{shell_area_.x + 1, shell_area_.y + 33, shell_area_.w - 2,
                           shell_area_.h - 34};
     clip(frame_body, [&] {
       if (auto tree = project_.root(render_doc).child("widget")) {
-        document_text_ = true;
         render_node(tree, render_doc, frame_body, scale_);
-        document_text_ = false;
       } else {
         const bool project = render_doc == "app.project.xml";
         const auto root = project_.root(render_doc);
@@ -509,7 +510,8 @@ void Workbench::draw_widget(Xml node, const std::string &doc, Rect r, const Styl
           1);
     const auto placeholder = prop(node, "placeholder");
     if (s_.live && (id == "searchInput" || id == "inpAccount" || id == runtime_value_id_)) {
-      field(id == "searchInput" ? RuntimeSearch : RuntimeValue, r.inset(8, 1), placeholder, false);
+      field(id == "searchInput" ? RuntimeSearch : RuntimeValue, r.inset(8, 1), placeholder, false,
+            ui_font_size(st.font));
     } else {
       const auto value = runtime_input_.find(id);
       text(s_.live && value != runtime_input_.end() && !value->second.empty() ? value->second
@@ -538,7 +540,8 @@ void Workbench::draw_widget(Xml node, const std::string &doc, Rect r, const Styl
         (id == "btnSync" || std::string_view(node.attribute("action").value()) == "actRefresh") &&
         s_.syncing_until != Clock::time_point{};
     const std::string shown = pending ? "同步中…" : content;
-    if (id == "btnSync" && r.w > 75 * factor && r.h > 36 * factor) {
+    if (id == "btnSync" && r.w > 75 * factor &&
+        r.h > std::max(36 * factor, 22 * factor + ui_font_size(st.font))) {
       icon("refresh", {cell.x, r.y + 9 * factor, 13 * factor, 13 * factor}, light);
       text(shown, {cell.x, r.y + 18 * factor, r.w - 10 * factor, r.h - 20 * factor}, st.font,
            text_ink, st.bold);
@@ -561,10 +564,14 @@ void Workbench::draw_widget(Xml node, const std::string &doc, Rect r, const Styl
       hit(r, "Toggle " + id, [this, id, checked] { s_.switches[id] = !checked; });
   } else if (type == "StatCard") {
     label(prop(node, "title"), {cell.x, r.y + 7 * factor, cell.w, 23 * factor}, 10 * factor);
-    text(prop(node, "value"), {cell.x, r.y + 32 * factor, cell.w - 48 * factor, 26 * factor},
-         14 * factor, white, true, false, true);
     const auto trend = prop(node, "trend");
-    const Rect tag{cell.right() - 51 * factor, r.y + 39 * factor, 50 * factor, 15 * factor};
+    const float tag_width = std::min(
+        cell.w * .45f, std::max(50 * factor, width(trend, 9 * factor, false, true) + 8 * factor));
+    const float tag_height = std::max(15 * factor, ui_font_size(9 * factor) + 5 * factor);
+    const Rect tag{cell.right() - tag_width - factor, r.y + 46.5f * factor - tag_height / 2,
+                   tag_width, tag_height};
+    text(prop(node, "value"), {cell.x, r.y + 32 * factor, tag.x - cell.x - 4 * factor, 26 * factor},
+         14 * factor, white, true, false, true);
     shape(tag, rgb(0x123c36), 3);
     label(trend, tag.inset(4 * factor, 0), 9 * factor, mint);
   } else {
@@ -572,7 +579,7 @@ void Workbench::draw_widget(Xml node, const std::string &doc, Rect r, const Styl
          st.font, text_ink, st.bold);
   }
   if (!s_.live && inline_.id == id && inline_.doc == doc)
-    field(InlineText, r.inset(1, 1), "修改文字");
+    field(InlineText, r.inset(1, 1), "修改文字", true, ui_font_size(st.font));
 }
 
 void Workbench::draw_table(Xml node, Rect r, float factor) {
@@ -585,10 +592,12 @@ void Workbench::draw_table(Xml node, Rect r, float factor) {
   }
   const float pad = 12 * factor;
   const auto bind_rows = binding_value(node, "rows");
+  const auto count = std::to_string(users.size()) + " 条记录";
+  const float count_width = std::min(r.w * .4f, width(count, 12 * factor, false, true) + 1);
+  const float count_x = r.right() - pad - count_width;
   label("DataTable #" + id_of(node) + (bind_rows.empty() ? "" : " [rows <= " + bind_rows + "]"),
-        {r.x + pad, r.y + 5 * factor, r.w - 104 * factor, 28 * factor}, 12 * factor, dim);
-  label(std::to_string(users.size()) + " 条记录",
-        {r.right() - 70 * factor, r.y + 5 * factor, 63 * factor, 28 * factor}, 12 * factor, cyan);
+        {r.x + pad, r.y + 5 * factor, count_x - r.x - 2 * pad, 28 * factor}, 12 * factor, dim);
+  label(count, {count_x, r.y + 5 * factor, count_width, 28 * factor}, 12 * factor, cyan);
   const Rect table{r.x + pad, r.y + 39 * factor, r.w - 2 * pad, 27 * factor};
   const float fractions[] = {.16f, .18f, .39f, .27f};
   const char *labels[] = {"工号", "姓名", "部门", "角色"};
@@ -618,8 +627,11 @@ void Workbench::draw_table(Xml node, Rect r, float factor) {
     for (int i = 0; i < 4; ++i) {
       const float w = row.w * fractions[i];
       if (i == 3) {
-        const Rect badge{x + 5 * factor, y + 6 * factor, std::min(w - 9 * factor, 93 * factor),
-                         19 * factor};
+        const float badge_width = std::min(
+            w - 9 * factor, std::max(93 * factor, width(values[i], 12 * factor, false, false) +
+                                                     8 * factor));
+        const float badge_height = std::max(19 * factor, ui_font_size(12 * factor) + 5 * factor);
+        const Rect badge{x + 5 * factor, y + (row.h - badge_height) / 2, badge_width, badge_height};
         shape(badge, rgb(0x153a54), 3);
         text(values[i], badge.inset(4 * factor, 0), 12 * factor, cyan);
       } else {

@@ -87,7 +87,8 @@ constexpr auto css = R"(
 #workbench { left: 0; top: 0; position: absolute; width: 100%; height: 100%; }
 .field {
   position: absolute; display: none; z-index: 1; margin: 0; padding: 0; overflow: hidden;
-  box-sizing: border-box; font-family: studio-cjk; font-size: var(--studio-ui-size, 14px);
+  box-sizing: border-box; font-family: studio-cjk;
+  font-size: var(--studio-field-size, var(--studio-ui-size, 14px));
   color: #f0f5ff;
 }
 .field.shown {
@@ -286,6 +287,10 @@ public:
       placement.set_custom_property("--y", px(rect.y));
       placement.set_custom_property("--w", px(rect.w));
       placement.set_custom_property("--h", px(rect.h));
+      if (spec.font_size > 0)
+        placement.set_custom_property("--studio-field-size", px(spec.font_size));
+      else
+        placement.remove_custom_property("--studio-field-size");
     }
     if (focus_ != FieldCount && view.fields()[focus_].area.w > 0) {
       box_.set_focus(elements_[focus_]);
@@ -428,12 +433,32 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
   require(app.view.fields()[CodePane].area.w > 0 && project.state.selection.id == "btnSync",
           "Default split workspace did not mount");
   auto &box = host.application().box();
+  const auto design_fonts = [&] {
+    constexpr std::array captions{"工号", "编辑用户", "搜索姓名、部门或工号"};
+    std::array<float, captions.size()> sizes{};
+    RenderCommandList commands(box.renderer_capabilities());
+    app.paint(*box.get_by_id("workbench"), commands);
+    for (const auto &command : commands.commands()) {
+      if (const auto *text = std::get_if<DrawTextCommand>(&command)) {
+        for (size_t i = 0; i < captions.size(); ++i) {
+          if (text->text == captions[i])
+            sizes[i] = text->size;
+        }
+      }
+    }
+    require(std::all_of(sizes.begin(), sizes.end(), [](float size) { return size > 0; }),
+            "Expected design labels are missing");
+    return sizes;
+  };
+  const auto original_source = project.active().source;
+  const auto default_design_fonts = design_fonts();
   click(1181, 21);
   require(project.state.font_settings_open, "Font settings did not open");
-  click(900, 382);
+  for (int size = FontSettings::default_ui; size < FontSettings::max_ui; ++size)
+    click(900, 382);
   click(900, 430);
   click(900, 478);
-  const FontSettings larger{FontSettings::default_ui + 1, FontSettings::default_editor + 1,
+  const FontSettings larger{FontSettings::max_ui, FontSettings::default_editor + 1,
                             FontSettings::default_gap + 1};
   require(project.state.fonts == larger, "Font controls did not update all three values");
   require(load_font_settings(preferences) == larger, "Font settings did not persist");
@@ -444,6 +469,13 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
   require(changed_source.font_size == larger.editor && changed_input.font_size == larger.ui &&
               resolve_line_height(&changed_source) == larger.editor_line_height(),
           "Updated font settings did not reach the native fields");
+  const auto larger_design_fonts = design_fonts();
+  for (size_t i = 0; i < larger_design_fonts.size(); ++i) {
+    require(std::abs(larger_design_fonts[i] - default_design_fonts[i] -
+                     (larger.ui - FontSettings::default_ui)) < 0.01f,
+            "The design canvas did not adopt the interface font size");
+  }
+  require(project.active().source == original_source, "Font settings rewrote the design XML");
   click(1181, 21);
   click(573, 644);
   dispatch(Event::key_down(KeyCode::Escape));
@@ -451,6 +483,7 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
   require(!project.state.font_settings_open && project.state.fonts == FontSettings{} &&
               load_font_settings(preferences) == FontSettings{},
           "Reset did not restore the original typography");
+  require(design_fonts() == default_design_fonts, "Reset did not restore design fonts");
 
   const auto area = app.view.fields()[CodePane].area;
   auto *source_viewport = box.get_by_id("source-editor")->parent_elem();
@@ -518,6 +551,10 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
   click(945, 242);
   click(945, 242);
   require(app.view.fields()[InlineText].area.w > 0, "Double-click did not open inline editing");
+  require(app.view.fields()[InlineText].font_size > 0 &&
+              box.get_by_id("inline-text")->computed_style->font_size ==
+                  app.view.fields()[InlineText].font_size,
+          "Inline editing did not adopt the canvas font size");
   fill(InlineText, "立即同步成员", true);
   dispatch(Event::key_down(KeyCode::Enter));
   pump();
@@ -564,6 +601,8 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
 
   click(1343, 21);
   require(project.state.live, "Native runtime control did not enter preview");
+  require(box.get_by_id("runtime-search")->computed_style->font_size == default_design_fonts[2],
+          "Runtime input did not adopt the canvas font size");
   fill(RuntimeSearch, "林");
   require(project.state.search == "林", "Native runtime search did not retain Unicode input");
   project.state.modal_open = true;

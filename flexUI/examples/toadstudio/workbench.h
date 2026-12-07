@@ -50,6 +50,7 @@ Color rgb(unsigned value, float alpha = 1);
 struct FieldPlacement {
   Rect area;
   std::string placeholder;
+  float font_size = 0;
 };
 
 struct CodeViewport {
@@ -129,7 +130,7 @@ private:
   const Json *mouse_item_ = nullptr;
   std::string pressed_name_, focus_, last_stage_;
   float mouse_x_ = -1, mouse_y_ = -1, press_x_ = -1, press_y_ = -1, resize_width_ = 0;
-  bool pressed_ = false, resizing_ = false, stage_scrolled_ = false, document_text_ = false;
+  bool pressed_ = false, resizing_ = false, stage_scrolled_ = false;
   Clock::time_point last_click_{};
   Selection inline_{{}, {}};
   std::string inline_key_, runtime_value_id_;
@@ -151,7 +152,7 @@ private:
               std::string_view glyph = {});
   void clip(Rect r, const std::function<void()> &draw);
   void scrollbar(const ScrollArea &area);
-  void field(Field id, Rect r, std::string placeholder, bool box = true);
+  void field(Field id, Rect r, std::string placeholder, bool box = true, float font_size = 0);
   void choose(std::string doc, std::string id = {});
   void choose_tab(Tab tab);
   void toggle_palette();

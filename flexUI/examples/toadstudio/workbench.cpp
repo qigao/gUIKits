@@ -125,7 +125,7 @@ void Workbench::icon(std::string_view name, Rect box, unsigned ink) {
 }
 
 float Workbench::ui_font_size(float size) const {
-  return document_text_ ? size : std::max(8.0f, size + s_.fonts.ui - FontSettings::default_ui);
+  return std::max(8.0f, size + s_.fonts.ui - FontSettings::default_ui);
 }
 
 float Workbench::width(std::string_view value, float size, bool bold, bool mono) const {
@@ -216,13 +216,13 @@ void Workbench::scrollbar(const ScrollArea &area) {
         rgb(0x506784), 2);
 }
 
-void Workbench::field(Field id, Rect r, std::string placeholder, bool boxed) {
+void Workbench::field(Field id, Rect r, std::string placeholder, bool boxed, float font_size) {
   if (boxed)
     shape(r, rgb(bg), 5, rgb(border), 1);
   const auto visible = intersect(clip_, r);
   if (visible.h + .1f < r.h || visible.w < 20)
     return;
-  fields_[id] = {boxed ? visible.inset(7, 1) : visible, std::move(placeholder)};
+  fields_[id] = {boxed ? visible.inset(7, 1) : visible, std::move(placeholder), font_size};
 }
 
 void Workbench::synchronize_selection() {
