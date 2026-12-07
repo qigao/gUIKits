@@ -33,6 +33,7 @@ namespace flexUI {
  *   --textarea-placeholder: "r,g,b,a"
  *   --textarea-cursor: "r,g,b,a"
  *   --textarea-selection-bg: "r,g,b,a"
+ *   --textarea-font-metrics: 1 (measure text with the renderer)
  */
 class TextAreaWidget : public Widget, public TextValueWidget {
 public:

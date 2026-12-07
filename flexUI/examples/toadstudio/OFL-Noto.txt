@@ -1,5 +1,6 @@
 Copyright (c) 2014-2021 Adobe (http://www.adobe.com/).
 Studio UI SC is a subset of Noto Sans CJK SC Regular.
+Studio Code SC is a subset of Noto Sans Mono CJK SC Regular.
 
 This Font Software is licensed under the SIL Open Font License,
 Version 1.1.

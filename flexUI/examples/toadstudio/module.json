@@ -22,6 +22,12 @@
           "outputs": ["$builddir/bin/toadstudio-ui-sc.otf"]
         },
         {
+          "name": "stage_toadstudio_code_font",
+          "builtin": "copy_if_different",
+          "inputs": ["studio-code-sc.otf"],
+          "outputs": ["$builddir/bin/toadstudio-code-sc.otf"]
+        },
+        {
           "name": "stage_toadstudio_font_license",
           "builtin": "copy_if_different",
           "inputs": ["OFL-Noto.txt"],

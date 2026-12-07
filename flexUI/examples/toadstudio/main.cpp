@@ -16,6 +16,7 @@
 #include <flexUI/widgets/textarea_widget.h>
 
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -89,7 +90,8 @@ constexpr auto css = R"(
 .field > text { color: #eef4ff; }
 .field > placeholder { color: #7189a6; }
 .field > caret { background-color: #43d9ed; }
-.code { font-size: 12px; font-family: studio-code; padding: 4px; line-height: 16px; }
+.code { font-size: 12px; font-family: studio-code; padding: 4px; line-height: 16px;
+        tab-size: 2; --textarea-font-metrics: 1; }
 #classes > text { color: #7ddbee; }
 #source-editor { padding: 7px 10px; line-height: 19px; }
 )";
@@ -115,11 +117,14 @@ void fonts(Box &box, const fs::path &directory) {
   load("studio-mono", root / "truetype/dejavu/DejaVuSansMono.ttf");
   load(get_emoji_font_name(), root / "truetype/noto/NotoColorEmoji.ttf");
 #endif
-  const auto cjk = directory / "toadstudio-ui-sc.otf";
-  if (!fs::is_regular_file(cjk))
-    throw std::runtime_error("ToadStudio font asset is missing");
-  load("studio-cjk", cjk);
-  load("studio-code", cjk);
+  const auto bundled = [&](const char *family, const char *file) {
+    const auto path = directory / file;
+    if (!fs::is_regular_file(path))
+      throw std::runtime_error(std::string("Missing ToadStudio font: ") + file);
+    box.register_font(family, path.string());
+  };
+  bundled("studio-cjk", "toadstudio-ui-sc.otf");
+  bundled("studio-code", "toadstudio-code-sc.otf");
 }
 
 class App {
@@ -318,6 +323,42 @@ void verify(GCanvasWindowHost &host, App &app, Project &project) {
   pump();
   require(app.view.fields()[CodePane].area.w > 0 && project.state.selection.id == "btnSync",
           "Default split workspace did not mount");
+  auto &box = host.application().box();
+  for (const auto *id : {"source-editor", "classes"}) {
+    auto *field = box.get_by_id(id);
+    require(field && field->computed_style, "Code field did not mount");
+    const auto &style = *field->computed_style;
+    const auto measure = [&](const std::string &text) {
+      flex::TextMetrics metrics;
+      require(box.measure_text(text, style.font_family, style.font_size, false, metrics),
+              "Code font could not be measured");
+      return metrics.width;
+    };
+    const float column = style.font_size * 0.5f;
+    for (const auto *text : {"iiii", "WWWW", "    ", "中文"}) {
+      require(std::abs(measure(text) - 4 * column) < 0.01f, "Code font broke column alignment");
+    }
+
+    auto *editor = field->widget_as<TextAreaWidget>();
+    const auto original = editor->text_value();
+    const int cursor = editor->cursor_position();
+    editor->set_text("iW \t中");
+    const auto caret_x = [&](int byte) {
+      editor->set_cursor_position(byte);
+      float x = 0, y = 0, width = 0, height = 0;
+      editor->get_caret_rect(*field, x, y, width, height);
+      return x;
+    };
+    const float start = caret_x(0);
+    const std::array<int, 5> bytes{1, 2, 3, 4, 7};
+    const std::array<int, 5> columns{1, 2, 3, 5, 7};
+    for (size_t i = 0; i < bytes.size(); ++i) {
+      require(std::abs(caret_x(bytes[i]) - start - columns[i] * column) < 0.01f,
+              "Code caret drifted from the font columns");
+    }
+    editor->set_text(original);
+    editor->set_cursor_position(cursor);
+  }
   const auto valid = project.active().source;
   fill(CodePane, "<ui>", true);
   require(!project.active().error.empty(), "Malformed XML did not show a diagnostic");

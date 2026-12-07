@@ -3,6 +3,7 @@
  */
 
 #include <flexUI/widgets/textarea_widget.h>
+#include <flexUI/box.h>
 #include <flexUI/computed_style.h>
 #include <flexUI/detail/css_render_transform.h>
 #include <flexUI/element.h>
@@ -106,8 +107,23 @@ int clamp_utf8_offset(const std::string& text, int byte_offset) {
   return clamped;
 }
 
+struct TextareaMetrics : EditableTextMetrics {
+  const Box* box = nullptr;
+};
+
+TextareaMetrics resolve_textarea_metrics(const Element& elem, float font_size) {
+  const auto* style = elem.computed_style;
+  const auto editable = resolve_editable_text_metrics(
+      style, font_size, Symbol("--textarea-text"),
+      style ? style->text_color : Color{0.1f, 0.1f, 0.1f, 1.0f},
+      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const bool use_font_metrics = style &&
+      style->get_variable_float("--textarea-font-metrics", 0.0f) > 0.0f;
+  return {editable, use_font_metrics ? elem.owner_box_ : nullptr};
+}
+
 ComputedStyle make_textarea_measure_style(const ComputedStyle* style,
-                                          const EditableTextMetrics& metrics) {
+                                          const TextareaMetrics& metrics) {
   ComputedStyle measure_style;
   if (style) {
     measure_style = *style;
@@ -120,29 +136,60 @@ ComputedStyle make_textarea_measure_style(const ComputedStyle* style,
   return measure_style;
 }
 
+float measure_textarea_run(const std::string& text, const ComputedStyle& style,
+                           const TextareaMetrics& metrics, bool emoji = false) {
+  if (metrics.box) {
+    const auto& family = emoji ? get_emoji_font_name() : metrics.font_family;
+    const bool bold = style.font_weight >= FontWeight::Bold;
+    const auto measure = [&](const std::string& run, flex::TextMetrics& measured) {
+      return metrics.box->measure_text(run, family, metrics.font_size, bold, measured);
+    };
+    flex::TextMetrics measured;
+    size_t tab = text.find('\t');
+    if (tab == std::string::npos) {
+      if (measure(text, measured)) {
+        return measured.width;
+      }
+    } else if (measure(" ", measured)) {
+      const float tab_width = measured.width * std::max(style.tab_size, 0.0f);
+      float width = 0.0f;
+      size_t start = 0;
+      while (tab != std::string::npos) {
+        const auto run = text.substr(start, tab - start);
+        width += measure(run, measured) ? measured.width
+                                        : approximate_text_width(&style, run);
+        width += tab_width;
+        start = tab + 1;
+        tab = text.find('\t', start);
+      }
+      const auto run = text.substr(start);
+      return width + (measure(run, measured) ? measured.width
+                                            : approximate_text_width(&style, run));
+    }
+  }
+  return emoji ? static_cast<float>(utf8_scalar_count(text)) * metrics.font_size
+               : approximate_text_width(&style, text);
+}
+
 float textarea_content_right(const Element& elem,
                              const EditableTextMetrics& metrics) {
   return elem.width() - metrics.padding_right;
 }
 
 float textarea_line_width(const std::string& line, const ComputedStyle* style,
-                          const EditableTextMetrics& metrics) {
+                          const TextareaMetrics& metrics) {
   const ComputedStyle measure_style = make_textarea_measure_style(style, metrics);
   const std::string display = transform_text_for_layout(style, line);
   float width = 0.0f;
   size_t codepoint_count = 0;
   size_t word_gap_count = 0;
   for (const auto& segment : segment_text(display)) {
-    if (segment.type == TextSegmentType::Emoji) {
-      const size_t count = utf8_scalar_count(segment.text);
-      width += static_cast<float>(count) * metrics.font_size;
-      codepoint_count += count;
-      continue;
+    const bool emoji = segment.type == TextSegmentType::Emoji;
+    width += measure_textarea_run(segment.text, measure_style, metrics, emoji);
+    codepoint_count += utf8_scalar_count(segment.text);
+    if (!emoji) {
+      word_gap_count += count_word_spacing_gaps(segment.text);
     }
-    width += approximate_text_width(&measure_style, segment.text);
-    const size_t count = utf8_scalar_count(segment.text);
-    codepoint_count += count;
-    word_gap_count += count_word_spacing_gaps(segment.text);
   }
   if (codepoint_count > 1) {
     width += effective_letter_spacing(style) *
@@ -153,13 +200,13 @@ float textarea_line_width(const std::string& line, const ComputedStyle* style,
 }
 
 float textarea_prefix_width(const std::string& line, const ComputedStyle* style,
-                            const EditableTextMetrics& metrics, int byte_count) {
+                            const TextareaMetrics& metrics, int byte_count) {
   const int clamped = std::max(0, std::min(byte_count, static_cast<int>(line.size())));
   return textarea_line_width(line.substr(0, static_cast<size_t>(clamped)), style, metrics);
 }
 
 float textarea_line_draw_x(const Element& elem, const ComputedStyle* style,
-                           const EditableTextMetrics& metrics,
+                           const TextareaMetrics& metrics,
                            const std::string& line) {
   if (!is_rtl(elem.computed_style)) {
     return metrics.padding_left;
@@ -169,7 +216,7 @@ float textarea_line_draw_x(const Element& elem, const ComputedStyle* style,
 }
 
 float textarea_caret_x(const Element& elem, const ComputedStyle* style,
-                       const EditableTextMetrics& metrics,
+                       const TextareaMetrics& metrics,
                        const std::string& line, int col) {
   const float prefix_width = textarea_prefix_width(line, style, metrics, col);
   if (!is_rtl(elem.computed_style)) {
@@ -179,7 +226,7 @@ float textarea_caret_x(const Element& elem, const ComputedStyle* style,
 }
 
 int textarea_column_from_x(const Element& elem, const ComputedStyle* style,
-                           const EditableTextMetrics& metrics,
+                           const TextareaMetrics& metrics,
                            const std::string& line, float local_x, int max_col) {
   float relative_x = 0.0f;
   if (!is_rtl(elem.computed_style)) {
@@ -208,24 +255,9 @@ int textarea_column_from_x(const Element& elem, const ComputedStyle* style,
   return std::max(0, std::min(static_cast<int>(line.size()), max_col));
 }
 
-float textarea_segment_width(const TextSegment& segment,
-                             const ComputedStyle* style,
-                             const EditableTextMetrics& metrics) {
-  if (segment.type == TextSegmentType::Emoji) {
-    size_t count = 0;
-    size_t pos = 0;
-    while (pos < segment.text.size()) {
-      utf8_next_scalar(segment.text, pos).value;
-      count++;
-    }
-    return static_cast<float>(count) * metrics.font_size;
-  }
-  return textarea_line_width(segment.text, style, metrics);
-}
-
 float draw_textarea_segmented(RenderCommandList& commands, const std::string& text,
                               float x, float y, const ComputedStyle* style,
-                              const EditableTextMetrics& metrics,
+                              const TextareaMetrics& metrics,
                               const Color& color) {
   float current_x = x;
   const float letter_spacing = effective_letter_spacing(style);
@@ -236,15 +268,14 @@ float draw_textarea_segmented(RenderCommandList& commands, const std::string& te
   const bool bold = style && style->font_weight >= FontWeight::Bold;
   for (size_t i = 0; i < segments.size(); ++i) {
     const auto& segment = segments[i];
-    const std::string font_name =
-        segment.type == TextSegmentType::Emoji ? get_emoji_font_name()
-                                               : metrics.font_family;
+    const bool emoji = segment.type == TextSegmentType::Emoji;
+    const std::string font_name = emoji ? get_emoji_font_name() : metrics.font_family;
     const bool has_tab = segment.text.find('\t') != std::string::npos;
-    if (segment.type == TextSegmentType::Emoji ||
+    if (emoji ||
         (letter_spacing <= 0.0f && word_spacing <= 0.0f && !has_tab)) {
       commands.draw_text(segment.text, current_x, y, font_name, metrics.font_size,
                          bold, color);
-      current_x += textarea_segment_width(segment, style, metrics);
+      current_x += measure_textarea_run(segment.text, measure_style, metrics, emoji);
     } else if (letter_spacing <= 0.0f) {
       size_t byte_pos = 0;
       while (byte_pos < segment.text.size()) {
@@ -261,7 +292,7 @@ float draw_textarea_segmented(RenderCommandList& commands, const std::string& te
         }
         const std::string run =
             segment.text.substr(run_start, byte_pos - run_start);
-        const float run_width = approximate_text_width(&measure_style, run);
+        const float run_width = measure_textarea_run(run, measure_style, metrics);
         if (!gap_run) {
           commands.draw_text(run, current_x, y, font_name, metrics.font_size,
                              bold, color);
@@ -279,7 +310,7 @@ float draw_textarea_segmented(RenderCommandList& commands, const std::string& te
         const size_t start = byte_pos;
         const uint32_t cp = utf8_next_scalar(segment.text, byte_pos).value;
         const std::string glyph = segment.text.substr(start, byte_pos - start);
-        const float glyph_width = approximate_text_width(&measure_style, glyph);
+        const float glyph_width = measure_textarea_run(glyph, measure_style, metrics);
         if (!is_word_spacing_gap(cp)) {
           commands.draw_text(glyph, current_x, y, font_name, metrics.font_size,
                              bold, color);
@@ -302,7 +333,7 @@ float draw_textarea_segmented(RenderCommandList& commands, const std::string& te
 
 float draw_textarea_segmented_with_shadows(
     RenderCommandList& commands, const std::string& text, float x, float y,
-    const ComputedStyle* style, const EditableTextMetrics& metrics,
+    const ComputedStyle* style, const TextareaMetrics& metrics,
     const Color& color) {
   if (style && style->has_text_shadow) {
     for (const auto& shadow : style->text_shadows) {
@@ -555,10 +586,7 @@ bool TextAreaWidget::measure_intrinsic_size(const Element& elem,
   (void)available_height;
   const auto* style = elem.computed_style;
   const float font_size = style && style->font_size > 0.0f ? style->font_size : 16.0f;
-  const auto metrics = resolve_editable_text_metrics(
-      style, font_size, Symbol("--textarea-text"),
-      style ? style->text_color : Color{0.1f, 0.1f, 0.1f, 1.0f},
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const auto metrics = resolve_textarea_metrics(elem, font_size);
 
   float content_width = 0.0f;
   for (const auto& line : lines_) {
@@ -587,9 +615,7 @@ void TextAreaWidget::get_caret_rect(const Element& elem, float& x, float& y, flo
   auto* style = elem.computed_style;
   if (!style) return;
 
-  const auto metrics = resolve_editable_text_metrics(
-      style, style->font_size, Symbol("--textarea-text"), style->text_color,
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const auto metrics = resolve_textarea_metrics(elem, style->font_size);
 
   int line = get_line_from_cursor();
   int col = get_column_from_cursor();
@@ -893,9 +919,7 @@ void TextAreaWidget::render_text_lines(RenderCommandList& commands,
   auto* style = elem.computed_style;
   if (!style) return;
 
-  const auto metrics = resolve_editable_text_metrics(
-      style, style->font_size, Symbol("--textarea-text"), style->text_color,
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const auto metrics = resolve_textarea_metrics(elem, style->font_size);
   const Color selection_text = style->get_variable_color(
       "--selection-color",
       style->get_variable_color("--textarea-selection-color", metrics.text_color));
@@ -994,9 +1018,7 @@ void TextAreaWidget::render_placeholder(RenderCommandList& commands,
   auto* style = elem.computed_style;
   if (!style) return;
 
-  const auto metrics = resolve_editable_text_metrics(
-      style, style->font_size, Symbol("--textarea-text"), style->text_color,
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const auto metrics = resolve_textarea_metrics(elem, style->font_size);
   const float y = resolve_line_text_top(metrics.padding_top, metrics);
   draw_textarea_segmented_with_shadows(
       commands, placeholder_, textarea_line_draw_x(elem, style, metrics, placeholder_),
@@ -1017,9 +1039,7 @@ void TextAreaWidget::render_selection(RenderCommandList& commands,
                               style->get_variable_color(
                                   "--textarea-selection-bg",
                                   {0.39f, 0.58f, 0.93f, 0.5f}));
-  const auto metrics = resolve_editable_text_metrics(
-      style, style->font_size, Symbol("--textarea-text"), style->text_color,
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const auto metrics = resolve_textarea_metrics(elem, style->font_size);
 
   int start_pos = std::min(selection_start_, selection_end_);
   int end_pos = std::max(selection_start_, selection_end_);
@@ -1090,9 +1110,7 @@ bool TextAreaWidget::handle_mouse_down(const Event& event, Element& elem) {
   auto* style = elem.computed_style;
   if (!style) return true;
 
-  const auto metrics = resolve_editable_text_metrics(
-      style, style->font_size, Symbol("--textarea-text"), style->text_color,
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const auto metrics = resolve_textarea_metrics(elem, style->font_size);
 
   flex::Vec2 local_pos =
       detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
@@ -1120,9 +1138,7 @@ bool TextAreaWidget::handle_mouse_move(const Event& event, Element& elem) {
     const int old_selection_start = selection_start_;
     const int old_selection_end = selection_end_;
 
-    const auto metrics = resolve_editable_text_metrics(
-        style, style->font_size, Symbol("--textarea-text"), style->text_color,
-        Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+    const auto metrics = resolve_textarea_metrics(elem, style->font_size);
 
     flex::Vec2 local_pos =
         detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
@@ -1504,9 +1520,7 @@ void TextAreaWidget::render_composition(RenderCommandList& commands, const Eleme
     return;
   }
 
-  const auto metrics = resolve_editable_text_metrics(
-      style, style->font_size, Symbol("--textarea-text"), style->text_color,
-      Symbol("--textarea-placeholder"), Color{0.63f, 0.63f, 0.63f, 1.0f}, 1.5f);
+  const auto metrics = resolve_textarea_metrics(elem, style->font_size);
 
   int line = get_line_from_cursor();
   int col = get_column_from_cursor();
