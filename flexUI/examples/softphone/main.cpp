@@ -9,6 +9,7 @@
 #include <array>
 #include <chrono>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -380,6 +381,9 @@ private:
       throw std::runtime_error("Missing video preview asset " + path.filename().string());
     }
     visual->set_src(path.string());
+    // Both bundled preview frames share these source dimensions. Supplying
+    // them lets the native image widget crop to cover without stretching.
+    visual->set_natural_size(1122, 1402);
   }
 
   void text(std::string_view id, const std::string &value) {
@@ -749,11 +753,9 @@ private:
       return false;
     }
     if (screen_ != Screen::Video) return false;
-    const auto &stage = element("video-stage");
-    constexpr float inset = 12;
-    constexpr float caption = 78;
-    const float max_x = std::max(inset, stage.width() - surface.width() - inset);
-    const float max_y = std::max(inset, stage.height() - surface.height() - caption);
+    const auto &area = element("video-preview-area");
+    const float max_x = std::max(0.0F, area.width() - surface.width());
+    const float max_y = std::max(0.0F, area.height() - surface.height());
     if (event.type == EventType::MouseDown && event.button == flexUI::MouseButton::Left) {
       pip_dragging_ = true;
       pip_grab_x_ = event.x - surface.absolute_x();
@@ -762,8 +764,8 @@ private:
       return true;
     }
     if (pip_dragging_ && event.type == EventType::MouseMove) {
-      const auto x = std::clamp(event.x - stage.absolute_x() - pip_grab_x_, inset, max_x);
-      const auto y = std::clamp(event.y - stage.absolute_y() - pip_grab_y_, inset, max_y);
+      const auto x = std::clamp(event.x - area.absolute_x() - pip_grab_x_, 0.0F, max_x);
+      const auto y = std::clamp(event.y - area.absolute_y() - pip_grab_y_, 0.0F, max_y);
       surface.set_custom_property("--pip-x", std::to_string(x) + "px");
       surface.set_custom_property("--pip-y", std::to_string(y) + "px");
       surface.add_class("dragging");
@@ -771,8 +773,8 @@ private:
     }
     if (pip_dragging_ && event.type == EventType::MouseUp && event.button == flexUI::MouseButton::Left) {
       if (surface.has_class("dragging")) {
-        pip_left_ = event.x - stage.absolute_x() - pip_grab_x_ < (inset + max_x) / 2;
-        pip_bottom_ = event.y - stage.absolute_y() - pip_grab_y_ > (inset + max_y) / 2;
+        pip_left_ = event.x - area.absolute_x() - pip_grab_x_ < max_x / 2;
+        pip_bottom_ = event.y - area.absolute_y() - pip_grab_y_ > max_y / 2;
         update_preview_corner();
       }
       pip_dragging_ = false;
@@ -796,7 +798,7 @@ private:
   void update_status(Clock::time_point now) {
     if (state_ == CallState::Dialing || state_ == CallState::Incoming) {
       const auto *status = state_ == CallState::Dialing ? "Calling…" : "Incoming call";
-      text("video-status", status);
+      text("video-status", std::string("Demo video · ") + status);
       return text("call-status-text", status);
     }
     const auto seconds = std::max(0LL,
@@ -806,7 +808,7 @@ private:
     const auto status = state_ == CallState::OnHold ? std::string("On hold · ") + duration
                                                      : std::string(duration);
     text("call-status-text", status);
-    text("video-status", status);
+    text("video-status", "Demo video · " + status);
   }
 
   void fill_record(std::string_view prefix, std::size_t i, const Person &person,
@@ -867,6 +869,7 @@ private:
   void refresh() {
     const bool idle = state_ == CallState::Idle;
     const bool editor = screen_ == Screen::ContactEditor || screen_ == Screen::Sip;
+    show("phone", screen_ != Screen::Video);
     show("open-settings", idle && !editor);
     show("line-card", idle && !editor && screen_ != Screen::Ptt);
     show("bottom-nav", idle && !editor);
@@ -1101,6 +1104,16 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   require(static_cast<bool>(host.pump_once(0)), "Video layout frame failed");
   auto &pip = phone.element("video-pip");
   const auto &stage = phone.element("video-stage");
+  const auto &area = phone.element("video-preview-area");
+  const auto &dock = phone.element("video-dock");
+  require(std::abs(stage.absolute_x()) < 1 && std::abs(stage.absolute_y()) < 1 &&
+              std::abs(stage.width() - app.box().viewport_width()) < 1 &&
+              std::abs(stage.height() - app.box().viewport_height()) < 1 &&
+              phone.element("phone").has_class("hidden"),
+          "Video did not fill the app viewport");
+  require(dock.parent_elem() == &stage && dock.absolute_y() >= area.absolute_y() + area.height() &&
+              dock.absolute_y() + dock.height() <= stage.height() + 1,
+          "Video controls did not float over the lower edge");
   send(Event::mouse_down(pip.absolute_x() + pip.width() / 2, pip.absolute_y() + pip.height() / 2));
   send(Event::mouse_move(stage.absolute_x() + 16, stage.absolute_y() + stage.height() - 28));
   require(pip.has_class("dragging"), "Self-view did not capture the drag");
@@ -1108,17 +1121,19 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   require(pip.has_class("pip-left") && pip.has_class("pip-bottom") && !pip.has_class("dragging"),
           "Self-view did not snap after release");
   require(static_cast<bool>(host.pump_once(0)), "Self-view did not repaint after drag");
-  require(pip.absolute_x() < stage.absolute_x() + 24 &&
-              pip.absolute_y() > stage.absolute_y() + 55, "Self-view did not move to the lower left");
+  require(pip.absolute_x() < area.absolute_x() + 2 &&
+              pip.absolute_y() + pip.height() > area.absolute_y() + area.height() - 2,
+          "Self-view did not move to the lower left");
   send(Event::key_down(KeyCode::Right));
   send(Event::key_down(KeyCode::Up));
   require(!pip.has_class("pip-left") && !pip.has_class("pip-bottom"),
           "The keyboard could not move the self-view");
   require(static_cast<bool>(host.pump_once(0)), "Self-view did not repaint after a keyboard move");
-  require(pip.absolute_x() + pip.width() > stage.absolute_x() + stage.width() - 24 &&
-              pip.absolute_y() < stage.absolute_y() + 24, "Self-view did not move to the upper right");
+  require(pip.absolute_x() + pip.width() > area.absolute_x() + area.width() - 2 &&
+              pip.absolute_y() < area.absolute_y() + 2, "Self-view did not move to the upper right");
   tap("video-audio");
-  require(!phone.element("call-screen").has_class("hidden"), "Video could not switch to audio");
+  require(!phone.element("call-screen").has_class("hidden") &&
+              !phone.element("phone").has_class("hidden"), "Video could not restore the audio layout");
   tap("call-video");
   require(!phone.element("video-remote-frame").has_class("hidden"), "Call lost its connection on video switch");
   tap("video-end");
@@ -1239,7 +1254,7 @@ int main(int argc, char **argv) {
   try {
     using namespace relay;
     const std::string_view mode = argc > 1 ? argv[1] : "";
-    const bool smoke_test = mode == "--smoke" || mode == "--compact-smoke";
+    const bool smoke_test = mode == "--smoke" || mode == "--compact-smoke" || mode == "--wide-smoke";
     const bool compact = mode == "--compact" || mode == "--compact-smoke";
     const auto assets = std::filesystem::absolute(argv[0]).parent_path() / "relay_assets";
     auto registry = flexUI::WidgetRegistry::builtins();
@@ -1259,7 +1274,7 @@ int main(int argc, char **argv) {
 
     flexUI::GCanvasWindowHostConfig config;
     config.window.title = "Relay Softphone";
-    config.window.width = compact ? 340 : 414;
+    config.window.width = compact ? 340 : mode == "--wide-smoke" ? 640 : 414;
     config.window.height = compact ? 720 : 824;
     config.window.visible = !smoke_test;
     config.window.backend = gcanvas::Backend::OpenGL;
