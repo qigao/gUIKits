@@ -43,7 +43,7 @@ struct Rect {
 
 using Color = flexUI::Color;
 constexpr unsigned bg = 0x070d1d, pane = 0x111a2c, raised = 0x1e293b, border = 0x25334b;
-constexpr unsigned white = 0xf1f5ff, light = 0xcbdaea, dim = 0x8196ae, faint = 0x536b89;
+constexpr unsigned white = 0xf1f5ff, light = 0xd3dfed, dim = 0xa7b9cf, faint = 0x536b89;
 constexpr unsigned cyan = 0x22d3ee, indigo = 0x4f3de6, mint = 0x34d399, amber = 0xfbbf24;
 Color rgb(unsigned value, float alpha = 1);
 
@@ -52,12 +52,18 @@ struct FieldPlacement {
   std::string placeholder;
 };
 
+struct CodeViewport {
+  float scroll = 0;
+  float padding_top = 8;
+  float line_height = 25;
+};
+
 struct Controls {
   std::function<std::string(Field)> read;
   std::function<void(Field, std::string)> write;
   std::function<void(Field)> focus;
   std::function<float(const std::string &, const char *, float, bool)> measure;
-  std::function<float()> code_scroll;
+  std::function<CodeViewport()> code_viewport;
 };
 
 class Workbench {
@@ -135,12 +141,12 @@ private:
   void circle(float x, float y, float r, unsigned ink);
   void icon(std::string_view name, Rect box, unsigned ink);
   float width(std::string_view text, float size, bool bold, bool mono) const;
-  void text(std::string_view tn, Rect r, float font = 12, unsigned ink = white, bool bold = false,
+  void text(std::string_view tn, Rect r, float font = 14, unsigned ink = white, bool bold = false,
             bool centered = false, bool mono = false);
-  void label(std::string_view tn, Rect r, float font = 11, unsigned ink = dim);
+  void label(std::string_view tn, Rect r, float font = 13, unsigned ink = dim);
   void hit(Rect r, std::string name, std::function<void()> run, const Json *drag = nullptr);
   void button(Rect r, std::string label, std::function<void()> run, unsigned fill = raised,
-              unsigned ink = light, unsigned edge = border, float font = 11, std::string name = {},
+              unsigned ink = light, unsigned edge = border, float font = 13, std::string name = {},
               std::string_view glyph = {});
   void clip(Rect r, const std::function<void()> &draw);
   void scrollbar(const ScrollArea &area);

@@ -337,7 +337,7 @@ void Workbench::paint(float width, float height, flexUI::RenderCommandList &out)
     sidebar({width - right, area.y, right, area.h});
   clip(center_, [&] {
     const bool drawer = s_.dock != Dock::Hidden;
-    const float bottom = s_.dock == Dock::Bottom ? std::min(224.0f, center_.h * .42f) : 0;
+    const float bottom = s_.dock == Dock::Bottom ? std::min(286.0f, center_.h * .42f) : 0;
     const float side = s_.dock == Dock::Right ? center_.w * .44f : 0;
     const Rect design{center_.x, center_.y, center_.w - side, center_.h - bottom};
     if (s_.dock != Dock::Full)
@@ -371,15 +371,15 @@ void Workbench::header(Rect r) {
   shape(r, rgb(pane), 0, rgb(border), 1);
   shape({12, 9, 24, 24}, rgb(0x1476c0), 7);
   icon("layers", {17, 14, 14, 14}, white);
-  text("ToadStudio", {44, 0, 73, 44}, 12, white, true);
+  text("ToadStudio", {44, 0, 84, 44}, 15, white, true);
   if (r.w > 870) {
-    shape({113, 13, 85, 17}, rgb(0x10364b), 3, rgb(0x17647b), 1);
-    label("WYSIWYG + XML", {118, 13, 76, 17}, 9, cyan);
+    shape({129, 12, 82, 20}, rgb(0x10364b), 3, rgb(0x17647b), 1);
+    label("WYSIWYG + XML", {133, 12, 74, 20}, 10, cyan);
     button(
         {220, 8, 92, 28}, "组件库 (P)", [this] { toggle_palette(); }, s_.palette ? 0x10384e : bg,
-        light, border, 11, "Component palette", "plus");
+        light, border, 12, "Component palette", "plus");
     button(
-        {323, 8, 102, 28}, "速插控件 (/)", [this] { quick_insert(); }, bg, light, border, 11,
+        {323, 8, 109, 28}, "速插控件 (/)", [this] { quick_insert(); }, bg, light, border, 13,
         "Quick insert");
   } else {
     button(
@@ -388,8 +388,9 @@ void Workbench::header(Rect r) {
     button(
         {164, 8, 34, 28}, "/", [this] { quick_insert(); }, bg, light, border, 11, "Quick insert");
   }
-  const float top_x = r.w > 1080 ? r.w / 2 - 93 : std::max(201.0f, r.w / 2 - 113);
-  const float control_w = r.w > 870 ? 87 : 61;
+  const bool wide = r.w > 1080;
+  const float top_x = wide ? r.w / 2 - 112 : std::max(201.0f, r.w / 2 - 113);
+  const float control_w = wide ? 103 : r.w > 870 ? 87 : 61;
   const Dock docks[] = {Dock::Hidden, Dock::Bottom, Dock::Full};
   const char *glyphs[] = {"eye", "split", "code"};
   const auto selected = s_.dock == Dock::Hidden ? 0 : s_.dock == Dock::Full ? 2 : 1;
@@ -398,17 +399,17 @@ void Workbench::header(Rect r) {
     button(
         {top_x + i * control_w, 8, control_w - 2, 27}, mode_names[i],
         [this, dock = docks[i]] { s_.dock = dock; }, i == selected ? indigo : bg,
-        i == selected ? white : dim, 0, 10, mode_names[i], r.w > 980 ? glyphs[i] : "");
+        i == selected ? white : dim, 0, 12, mode_names[i], wide ? glyphs[i] : "");
   }
   if (r.w > 1130) {
     const int zooms[] = {80, 100, 115};
     const float x = top_x + 3 * control_w + 12;
-    shape({x, 7, 114, 30}, rgb(bg), 6, rgb(border), 1);
+    shape({x, 7, 135, 30}, rgb(bg), 6, rgb(border), 1);
     for (int i = 0; i < 3; ++i)
       button(
-          {x + 2 + i * 37, 9, 36, 26}, std::to_string(zooms[i]) + "%",
+          {x + 2 + i * 44, 9, 42, 26}, std::to_string(zooms[i]) + "%",
           [this, z = zooms[i]] { s_.zoom = z; }, s_.zoom == zooms[i] ? raised : bg,
-          s_.zoom == zooms[i] ? cyan : dim, 0, 9);
+          s_.zoom == zooms[i] ? cyan : dim, 0, 12);
   }
   const float rx = r.right() - 220;
   const bool short_labels = r.w < 980;
@@ -420,7 +421,7 @@ void Workbench::header(Rect r) {
         if (s_.live)
           live();
       },
-      s_.live ? bg : 0x0b3549, cyan, border, 10, "Design mode", "cursor");
+      s_.live ? bg : 0x0b3549, cyan, border, 13, "Design mode", "cursor");
   button(
       {run_x + button_w + 5, 7, short_labels ? 46.0f : 98.0f, 29},
       short_labels ? "F9" : "F9 实时运行",
@@ -428,7 +429,7 @@ void Workbench::header(Rect r) {
         if (!s_.live)
           live();
       },
-      s_.live ? 0x087d62 : bg, s_.live ? white : light, border, 10, "Run preview",
+      s_.live ? 0x087d62 : bg, s_.live ? white : light, border, 12, "Run preview",
       short_labels ? "" : "play");
   button(
       {r.right() - 41, 7, 29, 29}, "",
@@ -509,7 +510,7 @@ void Workbench::outline(Rect r) {
   shape(r, rgb(pane), 0, rgb(border), 1);
   shape({r.x, r.y, r.w, 37}, rgb(0x0d1527));
   icon("tree", {r.x + 11, r.y + 10, 15, 15}, 0xaaa4ff);
-  text("工程与组件大纲树", {r.x + 32, r.y, r.w - 68, 36}, 11, light, true);
+  text("工程与组件大纲树", {r.x + 32, r.y, r.w - 68, 36}, 15, white, true);
   button(
       {r.right() - 32, r.y + 7, 22, 23}, "", [this] { s_.tree = false; }, 0, dim, 0, 10,
       "Hide project tree", "close");
@@ -565,13 +566,15 @@ void Workbench::outline(Rect r) {
                        [&](const TreeRow &row) { return !contains(row.label + " " + row.key, q); }),
         rows.end());
   outline_.rect = {r.x + 5, r.y + 82, r.w - 10, r.h - 87};
-  outline_.limit = std::max(0.0f, rows.size() * 25.0f - outline_.rect.h);
+  constexpr float row_height = 27;
+  constexpr float row_font = 14;
+  outline_.limit = std::max(0.0f, rows.size() * row_height - outline_.rect.h);
   outline_.offset = std::clamp(outline_.offset, 0.0f, outline_.limit);
   clip(outline_.rect, [&] {
     float y = outline_.rect.y - outline_.offset;
     for (const auto &row : rows) {
-      const Rect cell{outline_.rect.x, y, outline_.rect.w - 5, 24};
-      y += 25;
+      const Rect cell{outline_.rect.x, y, outline_.rect.w - 5, row_height - 1};
+      y += row_height;
       if (intersect(cell, outline_.rect).h <= 0)
         continue;
       const bool selected = row.key.rfind("doc:", 0) == 0
@@ -584,14 +587,14 @@ void Workbench::outline(Rect r) {
         shape(cell, rgb(fill), 5, rgb(0x4e459a), selected ? 1 : 0);
       const auto x = cell.x + 8 + row.depth * 12.5f;
       if (row.expandable)
-        label(collapsed_.count(row.key) ? "›" : "⌄", {x, cell.y, 12, 24}, 12, dim);
-      const Rect node_area{x + 15, cell.y, std::max(0.0f, cell.right() - x - 19), 24};
-      text(row.label, node_area, 11, row.ink, selected);
+        label(collapsed_.count(row.key) ? "›" : "⌄", {x, cell.y, 12, cell.h}, 14, dim);
+      const Rect node_area{x + 15, cell.y, std::max(0.0f, cell.right() - x - 19), cell.h};
+      text(row.label, node_area, row_font, row.ink, selected);
       if (!row.detail.empty()) {
         const float at =
-            std::min(cell.right() - 40, node_area.x + width(row.label, 11, selected, false) + 7);
-        shape({at, cell.y + 5, 37, 14}, rgb(raised), 3);
-        label(row.detail, {at + 3, cell.y + 5, 32, 14}, 8, dim);
+            std::min(cell.right() - 40, node_area.x + width(row.label, row_font, selected, false) + 7);
+        shape({at, cell.y + 5, 37, 16}, rgb(raised), 3);
+        label(row.detail, {at + 3, cell.y + 5, 32, 16}, 11, dim);
       }
       if (!row.selection.doc.empty()) {
         hit(cell, "Select " + row.key,
@@ -600,7 +603,7 @@ void Workbench::outline(Rect r) {
           drop_targets_.push_back({intersect(cell, outline_.rect), row.selection, true});
       }
       if (row.expandable)
-        hit({x - 2, cell.y, row.selection.doc.empty() ? cell.w - (x - cell.x) : 16, 24},
+        hit({x - 2, cell.y, row.selection.doc.empty() ? cell.w - (x - cell.x) : 16, cell.h},
             "Expand " + row.key, [this, key = row.key] {
               if (!collapsed_.erase(key))
                 collapsed_.insert(key);
@@ -616,24 +619,24 @@ void Workbench::sidebar(Rect r) {
   const auto item = project_.selected();
   if (item) {
     const std::string role = item.attribute("class").as_string("Action");
-    shape({top.x, top.y, std::min(111.0f, width(role, 10, false, true) + 21), 21}, rgb(0x23254f), 4,
+    shape({top.x, top.y, std::min(111.0f, width(role, 13, false, true) + 27), 22}, rgb(0x23254f), 4,
           rgb(0x474487), 1);
-    label("<" + role + ">", {top.x + 5, top.y, 105, 21}, 10, 0xa9a6fb);
-    label(s_.selection.doc, {top.right() - 124, top.y, 124, 21}, 9, dim);
-    text("#", {top.x, top.y + 29, 13, 25}, 11, dim);
+    label("<" + role + ">", {top.x + 5, top.y, 105, 22}, 13, 0xc4c1ff);
+    label(s_.selection.doc, {top.right() - 148, top.y, 148, 22}, 12, dim);
+    text("#", {top.x, top.y + 29, 13, 25}, 13, dim);
     field(Rename, {top.x + 16, top.y + 29, top.w - 69, 25}, "组件 ID");
     button(
         {top.right() - 46, top.y + 29, 46, 25}, "改名", [this] { field_submit(Rename); }, raised,
         cyan);
   } else
-    label("选择组件以检查属性", top, 11, dim);
+    label("选择组件以检查属性", top);
   const char *tabs[] = {"Tailwind 样式", "属性 & 绑定", "信号槽连接"};
   for (int i = 0; i < 3; ++i) {
     const Rect b{r.x + i * r.w / 3, r.y + 76, r.w / 3, 34};
     const auto tab = static_cast<Tab>(i);
     button(
         b, tabs[i], [this, tab] { choose_tab(tab); }, s_.tab == tab ? pane : bg,
-        s_.tab == tab ? white : dim, 0, 11);
+        s_.tab == tab ? white : dim, 0, 13);
     if (s_.tab == tab)
       shape({b.x, b.bottom() - 2, b.w, 2}, rgb(cyan));
   }
@@ -667,7 +670,7 @@ void Workbench::style_inspector(Rect r) {
     button(
         {r.x + 4 + i * (r.w - 5) / 3, r.y + 4, (r.w - 12) / 3, 23}, names[i],
         [this, variant = std::string(variants[i])] { s_.variant = variant; },
-        s_.variant == variants[i] ? indigo : bg, s_.variant == variants[i] ? white : dim, 0, 10);
+        s_.variant == variants[i] ? indigo : bg, s_.variant == variants[i] ? white : dim, 0, 13);
   }
   const auto item = project_.selected();
   const auto value = std::string(item.attribute("tw").value());
@@ -688,7 +691,7 @@ void Workbench::style_inspector(Rect r) {
   const auto panel = [&](float y, float h, std::string title) {
     const Rect box{r.x, r.y + y, r.w, h};
     shape(box, rgb(bg), 11, rgb(border), 1);
-    text(title, {box.x + 10, box.y + 7, box.w - 20, 20}, 11, white, true);
+    text(title, {box.x + 10, box.y + 7, box.w - 20, 20}, 14, white, true);
     return box;
   };
   const auto flow = panel(44, 145, "↕ Flex / Grid 布局与间距");
@@ -707,7 +710,7 @@ void Workbench::style_inspector(Rect r) {
             project_.set_style_group("axis", i == 0 ? "flex-row" : "flex-col");
           synchronize_selection();
         },
-        selected ? 0x104059 : pane, selected ? cyan : dim, selected ? cyan : border, 10);
+        selected ? 0x104059 : pane, selected ? cyan : dim, selected ? cyan : border, 13);
   }
   const auto align = [&](std::string group, std::string token, std::vector<std::string> values,
                          Rect box) {
@@ -721,7 +724,7 @@ void Workbench::style_inspector(Rect r) {
           project_.set_style_group(group, *next);
           synchronize_selection();
         },
-        pane, light, border, 10);
+        pane, light, border, 12);
   };
   align("items", groups["items"], {"items-stretch", "items-start", "items-center", "items-end"},
         {flow.x + 10, flow.y + 67, (r.w - 26) / 2, 24});
@@ -739,7 +742,7 @@ void Workbench::style_inspector(Rect r) {
       }
     }
     current = std::clamp(current, 0, high);
-    label(shown, {box.x, box.y, box.w - 100, box.h}, 10, dim);
+    label(shown, {box.x, box.y, box.w - 100, box.h}, 13, dim);
     button(
         {box.right() - 93, box.y, 22, box.h}, "−",
         [this, group, prefix, current] {
@@ -747,7 +750,7 @@ void Workbench::style_inspector(Rect r) {
           synchronize_selection();
         },
         pane, light, border, 12);
-    text(std::to_string(current * 4) + "px", {box.right() - 66, box.y, 37, box.h}, 10, cyan, true,
+    text(std::to_string(current * 4) + "px", {box.right() - 66, box.y, 37, box.h}, 12, cyan, true,
          true, true);
     button(
         {box.right() - 22, box.y, 22, box.h}, "+",
@@ -767,7 +770,7 @@ void Workbench::style_inspector(Rect r) {
   for (int i = 0; i < 4; ++i) {
     const float x = padding.x + 10 + i * (dw + 2);
     shape({x, padding.y + 36, dw, 65}, rgb(pane), 5, rgb(border), 1);
-    text(positions[i], {x, padding.y + 39, dw, 14}, 9, dim, false, true);
+    text(positions[i], {x, padding.y + 39, dw, 15}, 12, dim, false, true);
     const auto px = static_cast<int>(std::lround(st.padding[i]));
     button(
         {x + 4, padding.y + 56, dw - 8, 18}, std::to_string(px) + "  ▾",
@@ -776,8 +779,8 @@ void Workbench::style_inspector(Rect r) {
           project_.set_style_group(key, key + "-[" + std::to_string(next) + "px]");
           synchronize_selection();
         },
-        bg, cyan, border, 9);
-    label(keys[i], {x + 10, padding.y + 78, dw - 12, 17}, 9, dim);
+        bg, cyan, border, 12);
+    label(keys[i], {x + 10, padding.y + 78, dw - 12, 17}, 11, dim);
   }
 
   const auto palette = panel(327, 119, "背景色盘 & 圆角");
@@ -792,7 +795,7 @@ void Workbench::style_inspector(Rect r) {
                                  it == std::end(ds) || ++it == std::end(ds) ? ds[0] : *it);
         synchronize_selection();
       },
-      pane, 0xc2b8ff, border, 10);
+      pane, 0xc2b8ff, border, 12);
   const char *swatches[] = {"slate-950",  "slate-900", "slate-800",  "slate-700",   "indigo-600",
                             "indigo-500", "cyan-600",  "sky-600",    "emerald-700", "emerald-600",
                             "amber-600",  "rose-600",  "violet-600", "white"};
@@ -808,25 +811,25 @@ void Workbench::style_inspector(Rect r) {
       synchronize_selection();
     });
   }
-  label("⌨ Raw tw=\"…\" · 无损保留自定义类", {r.x + 3, r.y + 456, r.w - 6, 21}, 10, cyan);
-  field(Classes, {r.x, r.y + 482, r.w, 56}, "Tailwind classes");
+  label("Raw tw=\"…\" · 保留自定义类", {r.x + 3, r.y + 456, r.w - 6, 24}, 13, cyan);
+  field(Classes, {r.x, r.y + 484, r.w, 59}, "Tailwind classes");
   button(
-      {r.right() - 75, r.y + 545, 75, 24}, "应用样式", [this] { field_submit(Classes); }, raised,
+      {r.right() - 84, r.y + 551, 84, 26}, "应用样式", [this] { field_submit(Classes); }, raised,
       cyan);
 }
 
 void Workbench::property_inspector(Rect r) {
   const auto item = project_.selected();
   shape({r.x, r.y, r.w, 133}, rgb(bg), 9, rgb(border), 1);
-  text("属性值 (Properties)", {r.x + 11, r.y + 8, r.w - 22, 22}, 12, white, true);
+  text("属性值 (Properties)", {r.x + 11, r.y + 8, r.w - 22, 22}, 14, white, true);
   float y = r.y + 33;
   for (auto child : item.children("property")) {
     if (y > r.y + 84)
       break;
     const auto key = std::string(child.attribute("name").value());
     const auto value = std::string(child.attribute("value").value());
-    label(key, {r.x + 12, y, 91, 23}, 10, cyan);
-    text(value, {r.x + 111, y, r.w - 121, 23}, 11, light);
+    label(key, {r.x + 12, y, 91, 23}, 13, cyan);
+    text(value, {r.x + 111, y, r.w - 121, 23}, 14, light);
     hit({r.x + 8, y, r.w - 16, 23}, "Edit property " + key, [this, key, value] {
       controls_.write(PropertyName, key);
       controls_.write(PropertyValue, value);
@@ -842,7 +845,7 @@ void Workbench::property_inspector(Rect r) {
       {r.right() - 53, r.y + 103, 44, 24}, "应用", [this] { field_submit(PropertyValue); },
       0x144358, cyan, border, 10);
   shape({r.x, r.y + 147, r.w, 172}, rgb(bg), 9, rgb(border), 1);
-  text("绑定表达式 (Bindings)", {r.x + 11, r.y + 154, r.w - 22, 24}, 12, mint, true);
+  text("绑定表达式 (Bindings)", {r.x + 11, r.y + 154, r.w - 22, 24}, 14, mint, true);
   y = r.y + 183;
   for (auto child : item.children("bind")) {
     if (y > r.y + 224)
@@ -875,7 +878,7 @@ void Workbench::property_inspector(Rect r) {
 }
 
 void Workbench::signal_inspector(Rect r) {
-  text("信号槽连接 (Signals & Slots)", {r.x + 3, r.y, r.w - 6, 25}, 12, white, true);
+  text("信号槽连接 (Signals & Slots)", {r.x + 3, r.y, r.w - 6, 25}, 14, white, true);
   float y = r.y + 30;
   const auto doc = project_.root(s_.selection.doc);
   std::size_t index = 0;
@@ -914,8 +917,8 @@ void Workbench::palette(Rect r) {
     // The drawer covers stage and tree hit targets while it is open.
     hit(r, "Component drawer", [] {});
     shape(r, rgb(0x111a2e), 0, rgb(border), 1);
-    text("组件库", {r.x + 15, r.y + 5, r.w - 108, 27}, 13, white, true);
-    label("拖曳到容器或点击插入", {r.x + 15, r.y + 30, r.w - 30, 17}, 10, dim);
+    text("组件库", {r.x + 15, r.y + 5, r.w - 108, 27}, 16, white, true);
+    label("拖曳到容器或点击插入", {r.x + 15, r.y + 30, r.w - 30, 20});
     button(
         {r.right() - 83, r.y + 9, 23, 24}, s_.compact_palette ? "▤" : "◫",
         [this] {
@@ -956,7 +959,7 @@ void Workbench::palette(Rect r) {
               if (!collapsed_.erase(id))
                 collapsed_.insert(id);
             },
-            pane, light, border, 10, "Category " + id);
+            pane, light, border, 13, "Category " + id);
         y += 28;
         if (!is_open)
           continue;
@@ -985,9 +988,9 @@ void Workbench::palette(Rect r) {
           text(item_label,
                {x, card.y + (s_.compact_palette ? 0 : 5), card.right() - x - 5,
                 s_.compact_palette ? card.h : 23},
-               11, light, true);
+               14, light, true);
           if (!s_.compact_palette)
-            text(item.value("desc", ""), {x, card.y + 28, card.right() - x - 6, 18}, 10, dim);
+            text(item.value("desc", ""), {x, card.y + 28, card.right() - x - 6, 19}, 12, dim);
           hit(
               card, "Insert " + item.value("kind", ""),
               [this, item = &item] { apply_item(*item, s_.selection); }, &item);
@@ -1007,14 +1010,14 @@ void Workbench::quick_dialog() {
   const float w = std::min(480.0f, window_.w - 36);
   const Rect r{(window_.w - w) / 2, 90, w, 267};
   shape(r, rgb(pane), 13, rgb(0x39647c), 1);
-  text("速插组件", {r.x + 14, r.y + 6, w - 60, 27}, 13, white, true);
+  text("速插组件", {r.x + 14, r.y + 6, w - 60, 27}, 16, white, true);
   button(
       {r.right() - 36, r.y + 8, 26, 24}, "", [this] { s_.quick = false; }, raised, dim, border, 11,
       "Close quick insert", "close");
   field(QuickSearch, {r.x + 12, r.y + 38, w - 24, 28}, "输入组件名称后回车…");
   const auto list = palette_matches(controls_.read(QuickSearch));
   if (list.empty())
-    label("没有匹配的组件", {r.x + 15, r.y + 78, r.w - 30, 30}, 11);
+    label("没有匹配的组件", {r.x + 15, r.y + 78, r.w - 30, 30});
   for (int i = 0; i < std::min(6, static_cast<int>(list.size())); ++i) {
     button(
         {r.x + 12, r.y + 76 + i * 30, w - 24, 26}, press_label(*list[i]),
@@ -1024,26 +1027,29 @@ void Workbench::quick_dialog() {
 }
 
 void Workbench::code(Rect r) {
+  constexpr float header_height = 36;
   shape(r, rgb(bg), 0, rgb(border), 1);
-  shape({r.x, r.y, r.w, 32}, rgb(pane), 0, rgb(border), 1);
+  shape({r.x, r.y, r.w, header_height}, rgb(pane), 0, rgb(border), 1);
   const auto stem = s_.selection.doc.substr(0, s_.selection.doc.size() - 4);
   const auto klass = std::string(project_.root(s_.selection.doc).attribute("class").value());
   const std::string names[] = {s_.selection.doc,
                                s_.selection.doc == "app.project.xml" ? "app.router.d.toad"
                                                                      : stem + ".d.toad",
                                klass.empty() ? stem + ".toad" : klass + ".toad"};
+  const bool show_sync = r.w >= 620;
+  const float tab_limit = std::max(0.0f, r.w - (show_sync ? 218 : 103)) / 3;
   float x = r.x + 8;
   for (int i = 0; i < 3; ++i) {
     const auto tab = static_cast<Code>(i);
-    const auto w = std::min(std::max(59.0f, width(names[i], 10, false, true) + 17), r.w * .27f);
+    const auto w = std::min(std::max(63.0f, width(names[i], 13, true, false) + 17), tab_limit);
     button(
-        {x, r.y + 5, w, 22}, names[i], [this, tab] { s_.code = tab; },
-        s_.code == tab ? raised : pane, s_.code == tab ? cyan : dim, 0, 10, "Code tab " + names[i]);
+        {x, r.y + 5, w, 26}, names[i], [this, tab] { s_.code = tab; },
+        s_.code == tab ? raised : pane, s_.code == tab ? cyan : dim, 0, 13, "Code tab " + names[i]);
     x += w + 4;
   }
   const auto error = !project_.active().error.empty();
-  if (r.w >= 570)
-    label(error ? "⚠ XML 待闭合" : "✓ 双向实时同步", {r.right() - 175, r.y + 5, 88, 23}, 10,
+  if (show_sync)
+    label(error ? "⚠ XML 待闭合" : "✓ 双向实时同步", {r.right() - 202, r.y + 5, 114, 26}, 13,
           error ? amber : mint);
   button(
       {r.right() - 85, r.y + 5, 23, 22}, "", [this] { s_.dock = Dock::Bottom; },
@@ -1054,13 +1060,15 @@ void Workbench::code(Rect r) {
   button(
       {r.right() - 29, r.y + 5, 23, 22}, "", [this] { s_.dock = Dock::Hidden; }, pane, dim, 0, 10,
       "Close code", "close");
-  const Rect gutter{r.x, r.y + 32, 35, r.h - 32};
+  const float err_h = error ? 26 : 0;
+  const Rect gutter{r.x, r.y + header_height, 44, r.h - header_height - err_h};
+  const Rect editor{gutter.right(), gutter.y, r.w - gutter.w - 4, std::max(1.0f, gutter.h)};
   shape(gutter, rgb(0x10192b), 0, rgb(border), 1);
   const auto source = code_text();
-  const float scroll = controls_.code_scroll();
-  const int first = std::max(0, static_cast<int>(scroll / 19));
+  const auto viewport = controls_.code_viewport();
+  const int first = std::max(0, static_cast<int>(viewport.scroll / viewport.line_height));
   const int lines = 1 + static_cast<int>(std::count(source.begin(), source.end(), '\n'));
-  const int last = std::min(lines, first + 2 + static_cast<int>((r.h - 43) / 19));
+  const int last = std::min(lines, first + 2 + static_cast<int>(gutter.h / viewport.line_height));
   const auto id_at = s_.code == Code::Xml && !s_.selection.id.empty()
                          ? source.find("id=\"" + s_.selection.id + "\"")
                          : std::string::npos;
@@ -1068,34 +1076,32 @@ void Workbench::code(Rect r) {
       id_at == std::string::npos
           ? -1
           : static_cast<int>(std::count(source.begin(), source.begin() + id_at, '\n'));
-  const Rect code_clip{gutter.x, gutter.y, r.w, gutter.h};
-  clip(code_clip, [&] {
+  clip(gutter, [&] {
     for (int i = first; i < last; ++i) {
-      const auto y = gutter.y + 11 + i * 19 - scroll;
+      const auto y = editor.y + viewport.padding_top + i * viewport.line_height - viewport.scroll;
       if (i == highlighted)
-        shape({gutter.x + 1, y, gutter.w - 2, 19}, rgb(0x143a58), 3);
-      text(std::to_string(i + 1), {gutter.x, y, gutter.w - 5, 19}, 10,
-           i == highlighted ? cyan : faint, i == highlighted, true, true);
+        shape({gutter.x + 1, y, gutter.w - 2, viewport.line_height}, rgb(0x143a58), 3);
+      text(std::to_string(i + 1), {gutter.x, y, gutter.w, viewport.line_height}, 13,
+           i == highlighted ? cyan : dim, i == highlighted, true, true);
     }
   });
-  const float err_h = error ? 23 : 0;
-  field(CodePane, {r.x + 37, r.y + 34, r.w - 41, std::max(1.0f, r.h - 37 - err_h)}, "", false);
+  field(CodePane, editor, "", false);
   if (error) {
-    shape({r.x + 36, r.bottom() - err_h, r.w - 36, err_h}, rgb(0x453821));
-    label(project_.active().error, {r.x + 47, r.bottom() - err_h, r.w - 56, err_h}, 10, amber);
+    shape({r.x, r.bottom() - err_h, r.w, err_h}, rgb(0x453821));
+    label(project_.active().error, {r.x + 10, r.bottom() - err_h, r.w - 20, err_h}, 13, amber);
   }
 }
 
 void Workbench::status(Rect r) {
   shape(r, rgb(pane), 0, rgb(border), 1);
   circle(16, r.y + r.h / 2, 3.5f, project_.active().error.empty() ? mint : amber);
-  text(s_.notice, {27, r.y, r.w - 200, r.h}, 11, light);
+  text(s_.notice, {27, r.y, r.w - 224, r.h}, 13, light);
   button(
-      {r.right() - 182, r.y + 4, 108, 19},
+      {r.right() - 193, r.y + 3, 111, 21},
       s_.dock == Dock::Hidden ? "展开 XML 抽屉" : "收起 XML 抽屉",
       [this] { s_.dock = s_.dock == Dock::Hidden ? Dock::Bottom : Dock::Hidden; }, raised, cyan, 0,
-      9, "Toggle XML drawer");
-  label("Zoom: " + std::to_string(s_.zoom) + "%", {r.right() - 64, r.y, 57, r.h}, 9);
+      12, "Toggle XML drawer");
+  label("Zoom: " + std::to_string(s_.zoom) + "%", {r.right() - 74, r.y, 67, r.h}, 12);
 }
 
 void Workbench::field_submit(Field id) {

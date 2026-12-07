@@ -266,9 +266,9 @@ void Workbench::stage(Rect r) {
     circle(bar.x + 34, bar.y + 15, 4.6f, 0xeab308);
     circle(bar.x + 50, bar.y + 15, 4.6f, 0x059669);
     const auto title = nested ? "MainShell [Viewport => " + active + "]" : active;
-    label(title, {bar.x + 69, bar.y, bar.w - 211, 30}, 10, light);
-    label(s_.live ? "● Preview VM" : "● WYSIWYG Direct Edit", {bar.right() - 132, bar.y, 125, 30},
-          9, s_.live ? mint : cyan);
+    label(title, {bar.x + 69, bar.y, bar.w - 234, 30}, 12, light);
+    label(s_.live ? "● Preview VM" : "● WYSIWYG Direct Edit", {bar.right() - 158, bar.y, 151, 30},
+          11, s_.live ? mint : cyan);
 
     const Rect frame_body{shell_area_.x + 1, shell_area_.y + 33, shell_area_.w - 2,
                           shell_area_.h - 34};
@@ -584,9 +584,9 @@ void Workbench::draw_table(Xml node, Rect r, float factor) {
   const float pad = 12 * factor;
   const auto bind_rows = binding_value(node, "rows");
   label("DataTable #" + id_of(node) + (bind_rows.empty() ? "" : " [rows <= " + bind_rows + "]"),
-        {r.x + pad, r.y + 5 * factor, r.w - 96 * factor, 28 * factor}, 10 * factor, dim);
+        {r.x + pad, r.y + 5 * factor, r.w - 104 * factor, 28 * factor}, 12 * factor, dim);
   label(std::to_string(users.size()) + " 条记录",
-        {r.right() - 62 * factor, r.y + 5 * factor, 55 * factor, 28 * factor}, 10 * factor, cyan);
+        {r.right() - 70 * factor, r.y + 5 * factor, 63 * factor, 28 * factor}, 12 * factor, cyan);
   const Rect table{r.x + pad, r.y + 39 * factor, r.w - 2 * pad, 27 * factor};
   const float fractions[] = {.16f, .18f, .39f, .27f};
   const char *labels[] = {"工号", "姓名", "部门", "角色"};
@@ -594,7 +594,7 @@ void Workbench::draw_table(Xml node, Rect r, float factor) {
   line(table.x, table.y, table.right(), table.y, rgb(border));
   for (int i = 0; i < 4; ++i) {
     const auto w = table.w * fractions[i];
-    text(labels[i], {x + 7 * factor, table.y, w - 9 * factor, table.h}, 10 * factor, dim, true);
+    text(labels[i], {x + 7 * factor, table.y, w - 9 * factor, table.h}, 12 * factor, light, true);
     x += w;
   }
   if (s_.syncing_until != Clock::time_point{}) {
@@ -616,13 +616,13 @@ void Workbench::draw_table(Xml node, Rect r, float factor) {
     for (int i = 0; i < 4; ++i) {
       const float w = row.w * fractions[i];
       if (i == 3) {
-        const Rect badge{x + 5 * factor, y + 7 * factor, std::min(w - 9 * factor, 75 * factor),
-                         17 * factor};
+        const Rect badge{x + 5 * factor, y + 6 * factor, std::min(w - 9 * factor, 93 * factor),
+                         19 * factor};
         shape(badge, rgb(0x153a54), 3);
-        text(values[i], badge.inset(3 * factor, 0), 10 * factor, cyan);
+        text(values[i], badge.inset(4 * factor, 0), 12 * factor, cyan);
       } else {
         text(values[i], {x + 7 * factor, row.y, w - 9 * factor, row.h},
-             i == 0 ? 10 * factor : 11 * factor, i == 1 ? white : dim, i == 1, false, i == 0);
+             (i == 0 ? 12 : 13) * factor, i == 1 ? white : light, i == 1, false, i == 0);
       }
       x += w;
     }

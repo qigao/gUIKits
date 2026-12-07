@@ -11,6 +11,7 @@
 #include <flexUI/element.h>
 #include <flexUI/gcanvas_window_host.h>
 #include <flexUI/native_canvas_widget.h>
+#include <flexUI/text_layout.h>
 #include <flexUI/text_util.h>
 #include <flexUI/widgets/input_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
@@ -45,7 +46,9 @@ constexpr auto xml = R"(
     <input id="palette-search" class="field" aria-label="Search components"/>
     <input id="quick-search" class="field" aria-label="Quick insert a component"/>
     <input id="rename" class="field" aria-label="Component ID"/>
-    <textarea id="classes" class="field code" aria-label="Raw Tailwind classes"/>
+    <div class="field code-viewport">
+      <textarea id="classes" class="code" aria-label="Raw Tailwind classes"/>
+    </div>
     <input id="property-name" class="field" aria-label="Property name"/>
     <input id="property-value" class="field" aria-label="Property value"/>
     <input id="binding-name" class="field" aria-label="Binding property"/>
@@ -58,7 +61,9 @@ constexpr auto xml = R"(
     <input id="runtime-value" class="field" aria-label="Runtime input"/>
     <input id="employee-name" class="field" aria-label="Employee name"/>
     <input id="employee-role" class="field" aria-label="Employee role"/>
-    <textarea id="source-editor" class="field code" aria-label="XML or generated Toad source"/>
+    <div class="field code-viewport">
+      <textarea id="source-editor" class="code" aria-label="XML or generated Toad source"/>
+    </div>
   </div>
 </ui>
 )";
@@ -81,19 +86,22 @@ constexpr auto css = R"(
 #workbench { left: 0; top: 0; position: absolute; width: 100%; height: 100%; }
 .field {
   position: absolute; display: none; z-index: 1; margin: 0; padding: 0; overflow: hidden;
-  font-family: studio-cjk; font-size: 12px; color: #eef4ff;
+  box-sizing: border-box; font-family: studio-cjk; font-size: 14px; color: #f0f5ff;
 }
 .field.shown {
   display: flex; left: var(--x); top: var(--y);
   width: var(--w); height: var(--h);
 }
-.field > text { color: #eef4ff; }
-.field > placeholder { color: #7189a6; }
-.field > caret { background-color: #43d9ed; }
-.code { font-size: 12px; font-family: studio-code; padding: 4px; line-height: 16px;
+.field > text, .code > text { color: #f0f5ff; }
+.field > placeholder, .code > placeholder { color: #a7b9cf; }
+.field > caret, .code > caret { background-color: #43d9ed; }
+.code-viewport { overflow: auto; scrollbar-width: thin; flex-direction: column;
+                 align-items: flex-start; }
+.code { box-sizing: border-box; flex-shrink: 0; min-width: 100%; min-height: 100%;
+        font-family: studio-code; padding: 6px 8px; line-height: 21px;
         tab-size: 2; --textarea-font-metrics: 1; }
-#classes > text { color: #7ddbee; }
-#source-editor { padding: 7px 10px; line-height: 19px; }
+#classes > text { color: #a3e9f6; }
+#source-editor { font-size: 16px; padding: 8px 12px; line-height: 25px; }
 )";
 
 void fonts(Box &box, const fs::path &directory) {
@@ -155,7 +163,7 @@ public:
   void repaint() { surface_->mark_paint_dirty(); }
 
   void frame(Clock::time_point now) {
-    const auto offset = elements_[CodePane]->widget_as<TextAreaWidget>()->scroll_offset();
+    const auto offset = elements_[CodePane]->parent_elem()->scroll_y();
     bool dirty = offset != last_scroll_;
     last_scroll_ = offset;
     dirty |= project_.tick(now);
@@ -172,6 +180,8 @@ public:
       if (last_[i] == text)
         continue;
       last_[i] = text;
+      if (i == CodePane || i == Classes)
+        elements_[i]->mark_layout_dirty();
       view.field_changed(static_cast<Field>(i), text);
       dirty = true;
     }
@@ -190,12 +200,13 @@ public:
   void layout_fields() {
     for (int i = 0; i < FieldCount; ++i) {
       auto &el = *elements_[i];
+      auto &placement = i == CodePane || i == Classes ? *el.parent_elem() : el;
       const auto &spec = view.fields()[i];
       const auto rect = spec.area;
       if (rect.w <= 0 || rect.h <= 0) {
         if (box_.focused_element() == &el)
           box_.set_focus(surface_);
-        el.remove_class("shown");
+        placement.remove_class("shown");
         continue;
       }
       if (placeholders_[i] != spec.placeholder) {
@@ -205,11 +216,11 @@ public:
         else
           el.widget_as<InputWidget>()->set_placeholder(spec.placeholder);
       }
-      el.add_class("shown");
-      el.set_custom_property("--x", px(rect.x));
-      el.set_custom_property("--y", px(rect.y));
-      el.set_custom_property("--w", px(rect.w));
-      el.set_custom_property("--h", px(rect.h));
+      placement.add_class("shown");
+      placement.set_custom_property("--x", px(rect.x));
+      placement.set_custom_property("--y", px(rect.y));
+      placement.set_custom_property("--w", px(rect.w));
+      placement.set_custom_property("--h", px(rect.h));
     }
     if (focus_ != FieldCount && view.fields()[focus_].area.w > 0) {
       box_.set_focus(elements_[focus_]);
@@ -270,6 +281,8 @@ private:
       return;
     widget->set_text_value(value);
     last_[field] = std::move(value);
+    if (field == CodePane || field == Classes)
+      elements_[field]->mark_layout_dirty();
     repaint();
   }
 
@@ -283,7 +296,14 @@ private:
                          ? metrics.width
                          : size * .55f * flexUI::utf8_scalar_count(text);
             },
-            [this] { return elements_[CodePane]->widget_as<TextAreaWidget>()->scroll_offset(); }};
+            [this] {
+              const auto &element = *elements_[CodePane];
+              const auto *style = element.computed_style;
+              const float scroll = element.parent_elem()->scroll_y();
+              if (!style)
+                return CodeViewport{scroll};
+              return CodeViewport{scroll, style->padding[0], resolve_line_height(style)};
+            }};
   }
 };
 
@@ -324,10 +344,27 @@ void verify(GCanvasWindowHost &host, App &app, Project &project) {
   require(app.view.fields()[CodePane].area.w > 0 && project.state.selection.id == "btnSync",
           "Default split workspace did not mount");
   auto &box = host.application().box();
+  const auto area = app.view.fields()[CodePane].area;
+  auto *source_viewport = box.get_by_id("source-editor")->parent_elem();
+  require(std::abs(source_viewport->width() - area.w) < 0.1f &&
+              std::abs(source_viewport->height() - area.h) < 0.1f,
+          "Source viewport exceeds its panel");
+  dispatch(Event::mouse_wheel(area.x + 20, area.y + 20, -1, 0));
+  dispatch(Event::mouse_wheel(area.x + 20, area.y + 20, 0, -1));
+  pump();
+  require(source_viewport->scroll_x() > 0 && source_viewport->scroll_y() > 0,
+          "Native source viewport could not scroll in both directions");
+  source_viewport->set_scroll_offset(0, 0);
+  pump();
+
   for (const auto *id : {"source-editor", "classes"}) {
     auto *field = box.get_by_id(id);
     require(field && field->computed_style, "Code field did not mount");
     const auto &style = *field->computed_style;
+    const bool source = std::string_view(id) == "source-editor";
+    require(style.font_size >= (source ? 16 : 14) &&
+                resolve_line_height(&style) >= (source ? 25 : 21),
+            "Code typography is too small");
     const auto measure = [&](const std::string &text) {
       flex::TextMetrics metrics;
       require(box.measure_text(text, style.font_family, style.font_size, false, metrics),
@@ -360,8 +397,11 @@ void verify(GCanvasWindowHost &host, App &app, Project &project) {
     editor->set_cursor_position(cursor);
   }
   const auto valid = project.active().source;
-  fill(CodePane, "<ui>", true);
+  const float previous_scroll_range = source_viewport->max_scroll_x();
+  fill(CodePane, "<ui>" + std::string(300, 'x'), true);
   require(!project.active().error.empty(), "Malformed XML did not show a diagnostic");
+  require(source_viewport->max_scroll_x() > previous_scroll_range,
+          "Source edits did not update the horizontal scroll range");
   require(static_cast<bool>(project.node(user_page, "btnSync")),
           "Invalid XML lost the last valid canvas");
   fill(CodePane, valid, true);
