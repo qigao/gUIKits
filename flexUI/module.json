@@ -2,6 +2,8 @@
   "modules": [
     "examples",
     "examples/desktop_editor",
+    "examples/softphone",
+    "examples/telemoji",
     "modules/controller",
     "modules/desktop",
     "modules/plugin_host",

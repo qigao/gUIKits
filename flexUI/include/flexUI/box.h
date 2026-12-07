@@ -279,6 +279,9 @@ public:
   void set_theme_mode(ThemeMode mode);
   ThemeMode theme_mode() const { return theme_mode_; }
   flex::RendererCapabilities renderer_capabilities() const;
+  /// Query the active renderer's registered typeface in logical pixels.
+  bool measure_text(const std::string &text, const std::string &family,
+                    float size, bool bold, flex::TextMetrics &metrics) const;
 
   // 更新
   void update();

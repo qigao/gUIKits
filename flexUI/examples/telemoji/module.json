@@ -1,0 +1,21 @@
+{
+  "targets": {
+    "flexui_telemoji": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp", "chat.cpp", "view.cpp"] },
+      "private": {
+        "deps": ["flexUI_gcanvas_window_host", "sdk_salts_unicode"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      },
+      "preTasks": [
+        {
+          "name": "stage_telemoji_data",
+          "builtin": "copy_if_different",
+          "inputs": ["demo-data.json"],
+          "outputs": ["$builddir/bin/telemoji-data.json"]
+        }
+      ]
+    }
+  }
+}
