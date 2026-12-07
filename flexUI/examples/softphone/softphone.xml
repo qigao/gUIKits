@@ -1,0 +1,262 @@
+<ui name="RelaySoftphone">
+  <main id="viewport">
+    <div id="phone">
+      <header id="top-bar">
+        <div class="identity">
+          <div class="brand-mark"><phone-icon class="brand-icon" focusable="false">relay</phone-icon></div>
+          <span class="wordmark">Relay</span>
+        </div>
+        <button id="open-settings" class="icon-button settings-icon" focusable="true">
+          <phone-icon class="icon" focusable="false">settings</phone-icon>
+        </button>
+      </header>
+
+      <section id="line-card">
+        <phone-icon class="line-art" focusable="false">rings</phone-icon>
+        <div class="line-copy">
+          <span class="line-label">ACTIVE LINE</span>
+          <span id="line-name" class="line-name">Personal</span>
+          <div class="line-detail">
+            <div class="status-dot"/>
+            <span id="line-status">Line 1 · Demo mode</span>
+          </div>
+        </div>
+      </section>
+
+      <div id="views">
+        <section id="keypad" class="screen">
+          <div class="screen-title-row">
+            <span class="screen-title">Keypad</span>
+          </div>
+          <div class="number-well">
+            <span id="digits" class="number-value">Enter a number</span>
+            <span id="dial-hint" class="number-hint">Tap a key or type a number</span>
+          </div>
+          <div id="keys">
+          <div class="key-row">
+            <button id="digit-1" class="dial-key" focusable="true">
+              <span class="key-number">1</span>
+              <span class="key-letters"></span>
+            </button>
+            <button id="digit-2" class="dial-key" focusable="true">
+              <span class="key-number">2</span>
+              <span class="key-letters">ABC</span>
+            </button>
+            <button id="digit-3" class="dial-key" focusable="true">
+              <span class="key-number">3</span>
+              <span class="key-letters">DEF</span>
+            </button>
+          </div>
+          <div class="key-row">
+            <button id="digit-4" class="dial-key" focusable="true">
+              <span class="key-number">4</span>
+              <span class="key-letters">GHI</span>
+            </button>
+            <button id="digit-5" class="dial-key" focusable="true">
+              <span class="key-number">5</span>
+              <span class="key-letters">JKL</span>
+            </button>
+            <button id="digit-6" class="dial-key" focusable="true">
+              <span class="key-number">6</span>
+              <span class="key-letters">MNO</span>
+            </button>
+          </div>
+          <div class="key-row">
+            <button id="digit-7" class="dial-key" focusable="true">
+              <span class="key-number">7</span>
+              <span class="key-letters">PQRS</span>
+            </button>
+            <button id="digit-8" class="dial-key" focusable="true">
+              <span class="key-number">8</span>
+              <span class="key-letters">TUV</span>
+            </button>
+            <button id="digit-9" class="dial-key" focusable="true">
+              <span class="key-number">9</span>
+              <span class="key-letters">WXYZ</span>
+            </button>
+          </div>
+          <div class="key-row">
+            <button id="digit-star" class="dial-key" focusable="true">
+              <span class="key-number">*</span>
+              <span class="key-letters"></span>
+            </button>
+            <button id="digit-0" class="dial-key" focusable="true">
+              <span class="key-number">0</span>
+              <span class="key-letters">+</span>
+            </button>
+            <button id="digit-hash" class="dial-key" focusable="true">
+              <span class="key-number">#</span>
+              <span class="key-letters"></span>
+            </button>
+          </div>
+          </div>
+          <div class="action-row">
+            <button id="start-call" class="action primary" focusable="true"><phone-icon id="start-call-icon" class="icon" focusable="false">call</phone-icon><span id="start-call-text">Call</span></button>
+            <button id="backspace" class="icon-button delete-button" focusable="true"><phone-icon class="icon" focusable="false">backspace</phone-icon></button>
+          </div>
+        </section>
+
+        <section id="recents" class="screen hidden">
+          <div class="screen-title-row"><span class="screen-title">Recents</span></div>
+          <span class="screen-subtitle">Calls on this device</span>
+          <div class="records">
+            <button id="recent-0" class="record" focusable="true">
+              <span id="recent-avatar-0" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="recent-name-0" class="record-name"/>
+                <span id="recent-detail-0" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="recent-1" class="record" focusable="true">
+              <span id="recent-avatar-1" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="recent-name-1" class="record-name"/>
+                <span id="recent-detail-1" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="recent-2" class="record" focusable="true">
+              <span id="recent-avatar-2" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="recent-name-2" class="record-name"/>
+                <span id="recent-detail-2" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="recent-3" class="record" focusable="true">
+              <span id="recent-avatar-3" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="recent-name-3" class="record-name"/>
+                <span id="recent-detail-3" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="recent-4" class="record" focusable="true">
+              <span id="recent-avatar-4" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="recent-name-4" class="record-name"/>
+                <span id="recent-detail-4" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="recent-5" class="record" focusable="true">
+              <span id="recent-avatar-5" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="recent-name-5" class="record-name"/>
+                <span id="recent-detail-5" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+          </div>
+        </section>
+
+        <section id="contacts" class="screen hidden">
+          <div class="screen-title-row"><span class="screen-title">Contacts</span></div>
+          <input id="search" class="search-field" placeholder="Search name or number" focusable="true"/>
+          <span id="no-contacts" class="screen-subtitle hidden">No matching contacts</span>
+          <div class="records">
+            <button id="contact-0" class="record" focusable="true">
+              <span id="contact-avatar-0" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="contact-name-0" class="record-name"/>
+                <span id="contact-detail-0" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="contact-1" class="record" focusable="true">
+              <span id="contact-avatar-1" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="contact-name-1" class="record-name"/>
+                <span id="contact-detail-1" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="contact-2" class="record" focusable="true">
+              <span id="contact-avatar-2" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="contact-name-2" class="record-name"/>
+                <span id="contact-detail-2" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="contact-3" class="record" focusable="true">
+              <span id="contact-avatar-3" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="contact-name-3" class="record-name"/>
+                <span id="contact-detail-3" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+            <button id="contact-4" class="record" focusable="true">
+              <span id="contact-avatar-4" class="record-avatar"/>
+              <div class="record-copy">
+                <span id="contact-name-4" class="record-name"/>
+                <span id="contact-detail-4" class="record-detail"/>
+              </div>
+              <phone-icon class="record-action" focusable="false">call</phone-icon>
+            </button>
+          </div>
+        </section>
+
+        <section id="settings" class="screen hidden">
+          <div class="screen-title-row"><span class="screen-title">Settings</span></div>
+          <span class="screen-subtitle">Choose a line for outgoing calls.</span>
+          <div class="setting-stack">
+            <button id="personal-line" class="setting-row" focusable="true">
+              <phone-icon class="icon" focusable="false">line</phone-icon>
+              <span class="setting-label">Personal · Line 1</span>
+              <span id="personal-line-state" class="setting-state"/>
+            </button>
+            <button id="work-line" class="setting-row" focusable="true">
+              <phone-icon class="icon" focusable="false">line</phone-icon>
+              <span class="setting-label">Work · Line 2</span>
+              <span id="work-line-state" class="setting-state"/>
+            </button>
+            <button id="dnd" class="setting-row" focusable="true">
+              <phone-icon class="icon" focusable="false">moon</phone-icon>
+              <span class="setting-label">Do not disturb</span>
+              <span id="dnd-state" class="setting-state">Off</span>
+            </button>
+          </div>
+          <div class="demo-card">
+            <phone-icon class="demo-icon" focusable="false">wave</phone-icon>
+            <span class="demo-title">Demo calling</span>
+            <span class="demo-copy">Try the call controls with a simulated incoming call.</span>
+            <button id="simulate" class="action secondary" focusable="true"><phone-icon class="icon" focusable="false">incoming</phone-icon><span>Simulate incoming call</span></button>
+          </div>
+        </section>
+
+        <section id="call-screen" class="screen hidden">
+          <div id="call-header">
+            <span class="call-mode">DEMO CALL</span>
+            <div class="caller-avatar"><span id="caller-initials">RB</span></div>
+            <span id="caller-name" class="caller-name">Riley Bennett</span>
+            <span id="caller-number" class="caller-number"/>
+            <div class="call-status"><phone-icon class="status-icon" focusable="false">wave</phone-icon><span id="call-status-text">Calling…</span></div>
+          </div>
+          <div id="in-call-controls" class="call-controls hidden">
+            <div class="control-row">
+              <button id="mute" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">mic-off</phone-icon><span id="mute-text">Mute</span></button>
+              <button id="speaker" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">speaker</phone-icon><span id="speaker-text">Speaker</span></button>
+            </div>
+            <div class="control-row">
+              <button id="hold" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">pause</phone-icon><span id="hold-text">Hold</span></button>
+              <button id="call-keypad" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
+            </div>
+          </div>
+          <div id="call-actions" class="action-row">
+            <button id="answer" class="action primary hidden" focusable="true"><phone-icon class="icon" focusable="false">call</phone-icon><span>Answer</span></button>
+            <button id="end-call" class="action destructive" focusable="true"><phone-icon class="icon" focusable="false">end</phone-icon><span id="end-call-text">End call</span></button>
+          </div>
+        </section>
+      </div>
+
+      <nav id="bottom-nav">
+        <button id="nav-keypad" class="nav-button selected" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
+        <button id="nav-recents" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">recents</phone-icon><span>Recents</span></button>
+        <button id="nav-contacts" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">contacts</phone-icon><span>Contacts</span></button>
+      </nav>
+    </div>
+  </main>
+</ui>
