@@ -67,7 +67,7 @@
           "sdk_salts_core"
         ],
         "libs": [
-          "$root/build/dependencies/gcanvas-sdk-0.0.9/${host:rid}/lib/libcmeta_cmeta.a"
+          "$root/build/dependencies/gcanvas-sdk-0.0.10/${host:rid}/lib/libcmeta_cmeta.a"
         ]
       }
     },
