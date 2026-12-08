@@ -403,6 +403,8 @@ void EventDispatcher::dispatch(Event &event, Element *root) {
            event.type == EventType::CompositionStart ||
            event.type == EventType::CompositionUpdate || event.type == EventType::CompositionEnd) {
     target = focused_;
+  } else if (event.type == EventType::Change || event.type == EventType::Submit) {
+    target = event.target != nullptr ? event.target : focused_;
   }
 
   event.target = target;
@@ -525,6 +527,25 @@ void EventDispatcher::notify_framework_event(const Event &event, Element *target
   }
   for (Element *elem : get_ancestors(target)) {
     framework_callback_(*elem, event);
+  }
+}
+
+void EventDispatcher::emit_semantic_event(Element *target, Event &event) {
+  if (!target) {
+    return;
+  }
+  BorrowedEventPointerScope guard(dispatch_depth_);
+  event.target = target;
+  for (Element *elem : get_ancestors(target)) {
+    if (event.handled && !event.propagate) {
+      break;
+    }
+    if (callback_) {
+      callback_(*elem, event);
+    }
+    if (framework_callback_) {
+      framework_callback_(*elem, event);
+    }
   }
 }
 

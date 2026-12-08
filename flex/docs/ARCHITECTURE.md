@@ -36,7 +36,7 @@ Flex Engine 现在推荐用更贴近职责的语义命名来理解模块：
 ## Source And Target Layout
 
 公开头保持在 `flex/include/flex/`，实现按所有权拆到 `flex/modules/`，每个模块由同目录
-`CMakeLists.txt` 管理：
+`module.json`（Slate）管理：
 
 | 实现目录 | 兼容目标 | 新命名空间目标 | 职责 |
 |---|---|---|---|
@@ -53,14 +53,14 @@ Flex Engine 现在推荐用更贴近职责的语义命名来理解模块：
 
 ### Directory Decision
 
-**背景：** 原实现集中在 `flex/src/`，顶层 CMake 同时拥有解析、运行时、渲染和 facade
+**背景：** 原实现集中在 `flex/src/`，顶层构建清单同时拥有解析、运行时、渲染和 facade
 的源文件清单，模块所有权和可独立构建边界不清晰。
 
-**候选方案：** 整体重命名 `flex/` 为 `flexEngine/` 会破坏源码路径和消费方；只拆 CMake
+**候选方案：** 整体重命名 `flex/` 为 `flexEngine/` 会破坏源码路径和消费方；只拆构建清单
 而保留混合源码目录不能建立清晰所有权。因此采用 `flex/modules/<capability>/`，同时保持
 公开头与兼容目标稳定。
 
-**权衡：** 分层 CMake 和单向 target 依赖更易验证，但 DSL 常量折叠当前通过
+**权衡：** 分层 Slate `module.json` 和单向 target 依赖更易验证，但 DSL 常量折叠当前通过
 `flex::Expr` 使用 Runtime，因此 `Flex::Compiler` 仍显式依赖 `Flex::Runtime`。解除该依赖
 需要单独迁移表达式公开 API 和 ABI，不属于目录重构。
 
@@ -502,7 +502,7 @@ auto instance = flex::Instance::create(def);
 - ✅ 平台选择固定为 OpenGL、Vulkan、TUI、Direct2D
 - ✅ NanoVG/gCanvas 可作为内部实现独立演进
 - ✅ 切换后端只需改一行代码
-- ✅ 可选编译不同后端（CMake options）
+- ✅ 可选编译不同后端（Slate presets / module configs）
 
 ### 3. Testability (可测试性)
 - ✅ Runtime 单元测试无需编译器

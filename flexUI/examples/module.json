@@ -4,7 +4,8 @@
       "kind": "executable",
       "private": {
         "deps": [
-          "flexUI_controller_toad"
+          "flexUI_controller_toad",
+          "flexchart"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -18,6 +19,10 @@
         "files": [
           "desktop_xml_toad_demo.cpp"
         ]
+      },
+      "test": {
+        "name": "test_flexui_chart_toad",
+        "labels": ["flexui", "charts", "toad"]
       },
       "variants": [
         {

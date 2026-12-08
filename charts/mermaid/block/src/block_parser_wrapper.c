@@ -89,14 +89,14 @@ static json_value_t* serialize_statements(BlockStatement* s) {
                 json_object_set_string(obj, "shape", s->data.node.shape ? s->data.node.shape : "");
                 json_object_set_number(obj, "width", s->data.node.width);
                 if (s->data.node.children) {
-                    json_object_add(obj, "children", serialize_statements(s->data.node.children));
+                    (void)json_object_add_checked(obj, "children", serialize_statements(s->data.node.children));
                 }
                 if (s->data.node.direction_count > 0) {
                     json_value_t* dir_arr = json_create_array();
                     for (int i = 0; i < s->data.node.direction_count; i++) {
-                        json_array_add(dir_arr, json_create_string(s->data.node.directions[i]));
+                        (void)json_array_add_checked(dir_arr, json_create_string(s->data.node.directions[i]));
                     }
-                    json_object_add(obj, "directions", dir_arr);
+                    (void)json_object_add_checked(obj, "directions", dir_arr);
                 }
                 break;
             case BLOCK_STMT_EDGE:
@@ -130,7 +130,7 @@ static json_value_t* serialize_statements(BlockStatement* s) {
                 json_object_set_string(obj, "styles", s->data.style.styles ? s->data.style.styles : "");
                 break;
         }
-        json_array_add(arr, obj);
+        (void)json_array_add_checked(arr, obj);
         s = s->next;
     }
     return arr;
@@ -140,7 +140,7 @@ char* block_to_json(BlockDiagram* diagram) {
     if (!diagram) return NULL;
     json_value_t* root = json_create_object();
     json_object_set_string(root, "hierarchy", diagram->hierarchy ? diagram->hierarchy : "block");
-    json_object_add(root, "statements", serialize_statements(diagram->statements));
+    (void)json_object_add_checked(root, "statements", serialize_statements(diagram->statements));
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

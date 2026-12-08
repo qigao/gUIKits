@@ -118,9 +118,9 @@ char* er_to_json(ERDiagram* diagram) {
     json_value_t* root = json_create_object();
     json_object_set_string(root, "direction", "TB"); // Default
     json_object_set_string(root, "type", "erDiagram");
-    json_object_add(root, "classDefs", json_create_object());
-    json_object_add(root, "classes", json_create_object());
-    json_object_add(root, "styles", json_create_object());
+    (void)json_object_add_checked(root, "classDefs", json_create_object());
+    (void)json_object_add_checked(root, "classes", json_create_object());
+    (void)json_object_add_checked(root, "styles", json_create_object());
 
     // Entities
     json_value_t* entities_obj = json_create_object();
@@ -138,16 +138,16 @@ char* er_to_json(ERDiagram* diagram) {
                 if (a->type) json_object_set_string(a_obj, "type", a->type);
                 if (a->keys) json_object_set_string(a_obj, "keys", a->keys);
                 if (a->comment) json_object_set_string(a_obj, "comment", a->comment);
-                json_array_add(attrs_arr, a_obj);
+                (void)json_array_add_checked(attrs_arr, a_obj);
                 a = a->next;
             }
-            json_object_add(e_obj, "attributes", attrs_arr);
-            json_object_add(entities_obj, e->name, e_obj);
+            (void)json_object_add_checked(e_obj, "attributes", attrs_arr);
+            (void)json_object_add_checked(entities_obj, e->name, e_obj);
             // Hint: In render-basic.json, entities is a map, keyed by name.
         }
         e = e->next;
     }
-    json_object_add(root, "entities", entities_obj);
+    (void)json_object_add_checked(root, "entities", entities_obj);
 
     // Relationships
     json_value_t* rels_arr = json_create_array();
@@ -162,12 +162,12 @@ char* er_to_json(ERDiagram* diagram) {
         json_object_set_string(spec, "cardA", map_cardinality(r->card1));
         json_object_set_string(spec, "cardB", map_cardinality(r->card2));
         json_object_set_string(spec, "relType", map_rel_type(r->type));
-        json_object_add(r_obj, "relSpec", spec);
+        (void)json_object_add_checked(r_obj, "relSpec", spec);
 
-        json_array_add(rels_arr, r_obj);
+        (void)json_array_add_checked(rels_arr, r_obj);
         r = r->next;
     }
-    json_object_add(root, "relationships", rels_arr);
+    (void)json_object_add_checked(root, "relationships", rels_arr);
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

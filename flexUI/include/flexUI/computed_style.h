@@ -67,6 +67,72 @@ struct BackgroundImageLayer {
   std::string clip;
 };
 
+struct BackgroundMetadata {
+  std::string gradient_type = "linear";
+  std::string radial_position = "center";
+  std::string radial_size = "farthest-corner";
+  std::string position;
+  std::string position_x;
+  std::string position_y;
+  std::string size;
+  std::string repeat;
+  std::string origin;
+
+  void clear_gradient() {
+    gradient_type = "linear";
+    radial_position = "center";
+    radial_size = "farthest-corner";
+  }
+
+  void clear_all() {
+    clear_gradient();
+    position.clear();
+    position_x.clear();
+    position_y.clear();
+    size.clear();
+    repeat.clear();
+    origin.clear();
+  }
+};
+
+struct FilterDropShadow {
+  bool enabled = false;
+  std::string offset_x;
+  std::string offset_y;
+  std::string blur_radius = "0px";
+  Color color{0.0f, 0.0f, 0.0f, 1.0f};
+
+  void clear() {
+    enabled = false;
+    offset_x.clear();
+    offset_y.clear();
+    blur_radius = "0px";
+    color = Color{0.0f, 0.0f, 0.0f, 1.0f};
+  }
+};
+
+struct TransitionLonghands {
+  std::string property;
+  std::string duration;
+  std::string delay;
+  std::string timing_function;
+  bool has_property = false;
+  bool has_duration = false;
+  bool has_delay = false;
+  bool has_timing_function = false;
+
+  void clear() {
+    property.clear();
+    duration.clear();
+    delay.clear();
+    timing_function.clear();
+    has_property = false;
+    has_duration = false;
+    has_delay = false;
+    has_timing_function = false;
+  }
+};
+
 struct CachedColorValue {
   std::string resolved;
   Color color{};
@@ -95,6 +161,28 @@ struct CssSize {
   CssSizeKind kind = CssSizeKind::Auto;
   float value = 0.0f;
   std::string expression;
+};
+
+struct LayoutStyle {
+  FlexWrap flex_wrap = FlexWrap::NoWrap;
+  bool has_flex_wrap = false;
+  bool has_flex_grow = false;
+  float flex_grow = 0.0f;
+  bool has_flex_shrink = false;
+  float flex_shrink = 1.0f;
+  bool has_flex_basis = false;
+  bool flex_basis_auto = true;
+  float flex_basis = 0.0f;
+  bool has_align_self = false;
+  AlignSelf align_self = AlignSelf::Auto;
+  bool has_aspect_ratio = false;
+  float aspect_ratio = 0.0f;
+  CssSize min_width;
+  CssSize max_width;
+  CssSize min_height;
+  CssSize max_height;
+  CssSize row_gap;
+  CssSize column_gap;
 };
 
 /**
@@ -138,6 +226,7 @@ struct ComputedStyle {
   LinearGradient gradient;
   BackgroundClip background_clip = BackgroundClip::BorderBox;
   BackgroundClip background_origin = BackgroundClip::PaddingBox;
+  BackgroundMetadata background;
   std::vector<BackgroundImageLayer> background_layers;
 
   // 阴影
@@ -161,6 +250,7 @@ struct ComputedStyle {
   Direction direction = Direction::Ltr;
   UnicodeBidi unicode_bidi = UnicodeBidi::Normal;
   TextAlign text_align = TextAlign::Left;
+  bool has_text_align = false;
   TextTransform text_transform = TextTransform::None;
   float letter_spacing = 0.0f;
   float word_spacing = 0.0f;
@@ -179,6 +269,7 @@ struct ComputedStyle {
   JustifyContent justify_content = JustifyContent::Start;
   AlignItems align_items = AlignItems::Stretch;
   float gap = 0;
+  LayoutStyle layout;
 
   // Position offsets (NAN = auto)
   float top = NAN;
@@ -196,6 +287,10 @@ struct ComputedStyle {
   float group_gaussian5 = 0.0f;
   // Non-inherited logical radius; zero is identity. Surface admission is separate.
   float group_blur = 0.0f;
+  // CSS filter: opacity(...) and drop-shadow(...) typed values.
+  bool has_filter_opacity = false;
+  float filter_opacity = 1.0f;
+  FilterDropShadow filter_drop_shadow;
   Visibility visibility = Visibility::Visible;
 
   // Native image-tint parameters; no CSS literal or backend effect admission yet.
@@ -226,6 +321,7 @@ struct ComputedStyle {
 
   // ========== Transitions ==========
   std::string transition;  // CSS transition shorthand
+  TransitionLonghands transition_longhands;
 
   // ========== Animations ==========
   std::string animation_name;

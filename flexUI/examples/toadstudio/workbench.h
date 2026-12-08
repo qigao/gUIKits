@@ -26,10 +26,6 @@ enum Field {
   Receiver,
   Slot,
   InlineText,
-  RuntimeSearch,
-  RuntimeValue,
-  UserName,
-  UserRole,
   CodePane,
   FieldCount
 };
@@ -66,6 +62,7 @@ struct Controls {
   std::function<void(Field)> focus;
   std::function<float(const std::string &, const char *, float, bool)> measure;
   std::function<CodeViewport()> code_viewport;
+  std::function<void()> save;
 };
 
 class Workbench {
@@ -78,6 +75,7 @@ public:
   void synchronize_selection();
   std::string code_text() const;
   const auto &fields() const { return fields_; }
+  bool pointer_gesture_active() const { return pressed_ || panning_stage_; }
 
 private:
   using Dock = WorkbenchState::Dock;
@@ -88,16 +86,34 @@ private:
     std::string name;
     std::function<void()> run;
     const Json *drag = nullptr;
+    std::optional<Selection> widget;
   };
   struct WidgetTarget {
     Rect area;
     Selection selection;
     bool accepts_children = false;
+    bool horizontal = false;
+  };
+  struct WidgetDrag {
+    Selection source;
+    bool started = false;
+  };
+  struct WidgetPlacement {
+    WidgetTarget target;
+    WidgetDrop drop;
   };
   struct ScrollArea {
     Rect rect;
     float offset = 0;
     float limit = 0;
+    float minimum = 0;
+  };
+  struct FrameOffset {
+    float x = 0, y = 0;
+  };
+  struct FrameDrag {
+    Rect titlebar;
+    FrameOffset delta;
   };
   struct ZoomAnchor {
     float x, y, fraction_x, fraction_y;
@@ -123,10 +139,12 @@ private:
   WorkbenchState &s_;
   Controls controls_;
   flexUI::RenderCommandList *out_ = nullptr;
-  Rect window_, clip_, center_, shell_area_, resize_handle_, stage_selection_, tray_,
-      department_anchor_;
+  Rect window_, clip_, center_, shell_area_, frame_titlebar_, resize_handle_, stage_selection_, tray_;
   ScrollArea outline_, inspector_, gallery_, stage_scroll_;
-  float stage_scroll_x_ = 0, stage_scroll_limit_x_ = 0;
+  float stage_scroll_x_ = 0, stage_scroll_limit_x_ = 0, stage_scroll_min_x_ = 0;
+  std::string stage_frame_doc_;
+  std::map<std::string, FrameOffset, std::less<>> frame_offsets_;
+  std::optional<FrameDrag> frame_drag_;
   std::optional<ZoomAnchor> zoom_anchor_;
   std::array<FieldPlacement, FieldCount> fields_{};
   std::unordered_set<std::string> collapsed_;
@@ -134,13 +152,13 @@ private:
   std::vector<WidgetTarget> stage_targets_, drop_targets_;
   const Json *drag_item_ = nullptr;
   const Json *mouse_item_ = nullptr;
+  std::optional<WidgetDrag> widget_drag_;
   std::string pressed_name_, focus_, last_stage_;
   float mouse_x_ = -1, mouse_y_ = -1, press_x_ = -1, press_y_ = -1, resize_width_ = 0;
   bool pressed_ = false, resizing_ = false, panning_stage_ = false;
   Clock::time_point last_click_{};
   Selection inline_{{}, {}};
-  std::string inline_key_, runtime_value_id_;
-  std::map<std::string, std::string> runtime_input_;
+  std::string inline_key_;
   float canvas_zoom_ = 1;
 
   static constexpr int min_zoom = 25, max_zoom = 200, zoom_step = 10;
@@ -155,7 +173,8 @@ private:
   void text(std::string_view tn, Rect r, float font = 14, unsigned ink = white, bool bold = false,
             bool centered = false, bool mono = false);
   void label(std::string_view tn, Rect r, float font = 13, unsigned ink = dim);
-  void hit(Rect r, std::string name, std::function<void()> run, const Json *drag = nullptr);
+  void hit(Rect r, std::string name, std::function<void()> run, const Json *drag = nullptr,
+           std::optional<Selection> widget = {});
   void button(Rect r, std::string label, std::function<void()> run, unsigned fill = raised,
               unsigned ink = light, unsigned edge = border, float font = 13, std::string name = {},
               std::string_view glyph = {});
@@ -190,19 +209,21 @@ private:
   void reset_stage_zoom(int level);
   void fit_stage();
   void pan_stage(float dx, float dy);
+  void drag_frame(float x, float y);
+  void finish_frame_drag(float x, float y);
   float stage_zoom_controls(Rect r);
   void draw_tray(Rect r);
   Style style(Xml node, float factor, bool hover) const;
   Color class_color(std::string_view key, Color fallback) const;
   float desired(Xml node, float factor, bool horizontal) const;
-  void render_node(Xml node, const std::string &doc, Rect box, float factor);
+  void render_node(Xml node, const std::string &doc, Rect box, float factor,
+                   bool horizontal = false);
+  std::optional<WidgetPlacement> widget_placement(float x, float y) const;
+  void draw_widget_drag();
   void draw_widget(Xml node, const std::string &doc, Rect r, const Style &style, float factor);
   void draw_table(Xml node, Rect r, float factor);
   void draw_selection();
-  void runtime_modal();
-  void runtime_button(Xml node);
   std::string evaluated(Xml node, std::string_view property_name) const;
-  void open_user_modal();
 };
 
 } // namespace toadstudio

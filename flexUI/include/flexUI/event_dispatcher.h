@@ -36,6 +36,10 @@ public:
   // 分发事件（主入口）
   void dispatch(Event &event, Element *root);
 
+  /// Emits a widget-originated semantic event (Change, Submit) starting at
+  /// `target` and bubbling through application and framework observers.
+  void emit_semantic_event(Element *target, Event &event);
+
   // 焦点管理
   void set_focus(Element *elem);
   Element *focused_element() const { return focused_; }

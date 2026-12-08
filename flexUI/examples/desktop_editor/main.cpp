@@ -4,9 +4,11 @@
 
 #include <flexUI/application_toad.h>
 #include <flexUI/gcanvas_plugin_window_host.h>
+#include <flexUI/widgets/dropdown_widget.h>
 
 #include <file/fs.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -204,14 +206,77 @@ flexUI::DesktopApplicationBuilder application_builder(
   return builder;
 }
 
+void bind_graph_actions(flexUI::Box &box,
+                        const std::shared_ptr<charts::ui::GraphEditDocument> &document) {
+  const auto bind = [&](const char *id, const char *success, auto operation) {
+    if (auto *button = box.get_by_id(id)) {
+      button->on_click([&box, document, success, operation] {
+        const auto revision = document->snapshot().revision;
+        const auto result = operation(*document);
+        const bool changed = document->snapshot().revision != revision;
+        if (auto *status = box.get_by_id("runtime")) {
+          if (result) status->set_text(changed ? success : "Graph is already arranged");
+          else status->set_text(result.message);
+        }
+        if (auto *graph = box.get_by_id("graph")) graph->mark_paint_dirty();
+      });
+    }
+  };
+  bind("graph-layout", "Graph arranged · Ctrl+Z on the canvas to undo",
+       [](charts::ui::GraphEditDocument &model) { return model.auto_layout(); });
+  bind("graph-add-node", "Node added · Press F on the canvas to frame the graph",
+       [](charts::ui::GraphEditDocument &model) {
+    const auto &snapshot = model.snapshot();
+    constexpr double width = 120.0, height = 48.0;
+    double x = 48.0;
+    for (const auto &node : snapshot.nodes) x = std::max(x, node.x + node.width + 48.0);
+    const std::string id = "node-" + std::to_string(snapshot.revision);
+    return model.add_node({id, x, 36.0, width, height},
+        {{id + "-in", id, graphlayout::Side::West, 0, height / 2, false},
+         {id + "-out", id, graphlayout::Side::East, width, height / 2, true}});
+  });
+
+  auto *control = box.get_by_id("graph-selection-layout");
+  auto *menu = control ? dynamic_cast<flexUI::DropdownWidget *>(control->widget) : nullptr;
+  if (!menu) return;
+  using Axis = charts::ui::GraphSelectionAxis;
+  using Layout = charts::ui::GraphSelectionLayout;
+  struct Command { const char *id; Axis axis; Layout layout; };
+  static constexpr Command commands[] = {
+      {"left", Axis::Horizontal, Layout::AlignStart},
+      {"center-x", Axis::Horizontal, Layout::AlignCenter},
+      {"right", Axis::Horizontal, Layout::AlignEnd},
+      {"top", Axis::Vertical, Layout::AlignStart},
+      {"center-y", Axis::Vertical, Layout::AlignCenter},
+      {"bottom", Axis::Vertical, Layout::AlignEnd},
+      {"distribute-x", Axis::Horizontal, Layout::Distribute},
+      {"distribute-y", Axis::Vertical, Layout::Distribute},
+  };
+  menu->set_change_callback([&box, menu, document](const std::string &id) {
+    const auto *command = std::find_if(std::begin(commands), std::end(commands),
+        [&](const Command &entry) { return entry.id == id; });
+    auto *graph = box.get_by_id("graph");
+    if (!graph || command == std::end(commands)) return;
+    const auto revision = document->snapshot().revision;
+    const auto result = charts::ui::layout_graph_canvas_selection(*graph, command->axis, command->layout);
+    const bool changed = document->snapshot().revision != revision;
+    if (auto *status = box.get_by_id("runtime")) {
+      if (!result) status->set_text(result.message);
+      else status->set_text(changed ? "Selection arranged · Ctrl+Z to undo" : "Selection is already arranged");
+    }
+    menu->set_selected_value("");
+    box.set_focus(graph);
+  });
+}
+
 flexUI::ApplicationCapabilityManifest capability_manifest() {
   return {{"document.save/1"}, {"document.save/1"}};
 }
 
-flexUI::DesktopApplicationResult dispatch_save_click(flexUI::DesktopApplication &application,
-                                                     const flexUI::Element &save) {
-  const float click_x = save.absolute_x() + save.width() * 0.5F;
-  const float click_y = save.absolute_y() + save.height() * 0.5F;
+flexUI::DesktopApplicationResult dispatch_button_click(flexUI::DesktopApplication &application,
+                                                       const flexUI::Element &button) {
+  const float click_x = button.absolute_x() + button.width() * 0.5F;
+  const float click_y = button.absolute_y() + button.height() * 0.5F;
   auto down = flexUI::Event::mouse_down(click_x, click_y);
   auto up = flexUI::Event::mouse_up(click_x, click_y);
   const auto pressed = application.dispatch_event(down);
@@ -463,13 +528,73 @@ int run_smoke(flexUI::GCanvasPluginWindowHost &host,
     if (!pumped) return fail("group expand repaint", pumped.error.message);
   }
 
+  if (!group_smoke && !async_routing) {
+    auto &application = host.application();
+    auto *add = application.box().get_by_id("graph-add-node");
+    auto *arrange = application.box().get_by_id("graph-layout");
+    const auto revision = graph_model->snapshot().revision;
+    if (!add || !dispatch_button_click(application, *add) ||
+        graph_model->snapshot().nodes.size() != 3 ||
+        graph_model->snapshot().ports.size() != 4 ||
+        graph_model->snapshot().revision != revision + 1) {
+      return fail("graph Add node", "toolbar did not publish one node and its ports");
+    }
+    if (!arrange || !dispatch_button_click(application, *arrange) ||
+        graph_model->snapshot().revision != revision + 2 ||
+        graph_model->snapshot().edges.size() != 1 ||
+        graph_model->snapshot().routes.size() != 1) {
+      return fail("graph Auto layout", "toolbar did not publish a routed layout");
+    }
+    application.box().set_focus(graph);
+    auto undo_layout = flexUI::Event::key_down(flexUI::KeyCode::Z,
+        static_cast<int>(flexUI::KeyMod::Control));
+    auto fit = flexUI::Event::key_down(flexUI::KeyCode::F);
+    if (!application.dispatch_event(undo_layout) || !undo_layout.handled ||
+        graph_model->snapshot().nodes[1].x != 440.0 ||
+        !application.dispatch_event(fit) || !fit.handled ||
+        graph_model->snapshot().revision != revision + 3) {
+      return fail("graph Undo and Fit", "layout did not undo or fit changed the document");
+    }
+
+    using Key = flexUI::KeyCode;
+    constexpr int control = static_cast<int>(flexUI::KeyMod::Control);
+    constexpr int alt = static_cast<int>(flexUI::KeyMod::Alt);
+    const auto key = [&](Key code, int modifiers = 0) {
+      auto event = flexUI::Event::key_down(code, modifiers);
+      return application.dispatch_event(event) && event.handled;
+    };
+    auto *menu_host = application.box().get_by_id("graph-selection-layout");
+    auto *menu = menu_host ? dynamic_cast<flexUI::DropdownWidget *>(menu_host->widget) : nullptr;
+    if (!menu || !key(Key::A, control))
+      return fail("graph selection layout", "could not select the graph nodes or find the menu");
+    application.box().set_focus(menu_host);
+    if (!key(Key::Enter) || !menu->is_open() || !key(Key::Escape) || menu->is_open() ||
+        application.box().focused_element() != menu_host ||
+        graph_model->snapshot().revision != revision + 3) {
+      return fail("graph selection layout Escape", "cancel changed focus or graph geometry");
+    }
+    if (!key(Key::Enter) || !key(Key::Down) || !key(Key::Down) || !key(Key::Down) ||
+        !key(Key::Enter) || menu->is_open() || application.box().focused_element() != graph ||
+        graph_model->snapshot().nodes.front().y != 36.0 ||
+        graph_model->snapshot().revision != revision + 4 ||
+        graph_model->snapshot().routes.size() != 1) {
+      return fail("graph selection layout Align top", "keyboard menu did not commit a routed edit");
+    }
+    if (!key(Key::A, control) || !key(Key::H, control | alt) ||
+        graph_model->snapshot().nodes[1].x != 350.0 ||
+        graph_model->snapshot().revision != revision + 5 || !key(Key::Z, control) ||
+        graph_model->snapshot().nodes[1].x != 440.0) {
+      return fail("graph selection layout Distribute", "shortcut did not publish or undo equal gaps");
+    }
+  }
+
   auto *save = host.application().box().get_by_id("save");
   if (save == nullptr) {
     return fail("smoke lookup", "compiled UI did not publish #save");
   }
-  const auto first_click = dispatch_save_click(host.application(), *save);
+  const auto first_click = dispatch_button_click(host.application(), *save);
   const auto duplicate_click =
-      first_click ? dispatch_save_click(host.application(), *save) : first_click;
+      first_click ? dispatch_button_click(host.application(), *save) : first_click;
   if (!duplicate_click) {
     return fail("smoke click", duplicate_click.error.message);
   }
@@ -483,7 +608,7 @@ int run_smoke(flexUI::GCanvasPluginWindowHost &host,
     return fail("duplicate save gate", "concurrent Save clicks did not collapse into one request");
   }
 
-  const auto repeated_click = dispatch_save_click(host.application(), *save);
+  const auto repeated_click = dispatch_button_click(host.application(), *save);
   if (!repeated_click) {
     return fail("repeat save click", repeated_click.error.message);
   }
@@ -666,7 +791,7 @@ int run_hierarchy_smoke(
   // Retain the genuine PluginHost document Save check on this new source.
   auto *save = host.application().box().get_by_id("save");
   if (!save) return fail("hierarchy Save lookup", "no real #save element");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("hierarchy Save click", clicked.error.message);
   std::string pump_error;
   if (!pump_until_saved(host, *save, pump_error))
@@ -782,7 +907,7 @@ int run_semantic_smoke(
   // Service ownership and Save must continue to work after dynamic changes.
   auto *save = box.get_by_id("save");
   if (!save) return fail("semantic Save lookup", "real Save action is absent");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("semantic Save click", clicked.error.message);
   std::string error;
   if (!pump_until_saved(host, *save, error))
@@ -890,7 +1015,7 @@ int run_topology_smoke(
   if (!pumped) return fail("topology paint", pumped.error.message);
   auto *save = box.get_by_id("save");
   if (!save) return fail("topology Save lookup", "document Save not mounted");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("topology Save click", clicked.error.message);
   std::string error;
   if (!pump_until_saved(host, *save, error))
@@ -993,7 +1118,7 @@ int run_delete_smoke(
   if (!pumped) return fail("delete paint", pumped.error.message);
   auto *save = box.get_by_id("save");
   if (!save) return fail("delete Save lookup", "real service UI absent");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("delete Save click", clicked.error.message);
   std::string error;
   if (!pump_until_saved(host, *save, error))
@@ -1129,7 +1254,7 @@ int run_ungroup_smoke(
   if (!pumped) return fail("ungroup final frame", pumped.error.message);
   auto *save = box.get_by_id("save");
   if (!save) return fail("ungroup Save lookup", "real service action missing");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("ungroup Save click", clicked.error.message);
   std::string error;
   if (!pump_until_saved(host, *save, error))
@@ -1276,7 +1401,7 @@ int run_group_selection_smoke(
   if (!pumped) return fail("selection repaint", pumped.error.message);
   auto *save = box.get_by_id("save");
   if (!save) return fail("selection Save", "real Save service missing");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("selection Save click", clicked.error.message);
   std::string error;
   if (!pump_until_saved(host, *save, error))
@@ -1423,7 +1548,7 @@ int run_boundary_smoke(
 
   auto *save = box.get_by_id("save");
   if (!save) return fail("boundary Save lookup", "real Save action missing");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("boundary Save click", clicked.error.message);
   std::string error;
   if (!pump_until_saved(host, *save, error))
@@ -1584,7 +1709,7 @@ int run_marquee_smoke(
   if (!pumped) return fail("marquee final frame", pumped.error.message);
   auto *save = box.get_by_id("save");
   if (!save) return fail("marquee Save lookup", "native Save service not mounted");
-  const auto clicked = dispatch_save_click(host.application(), *save);
+  const auto clicked = dispatch_button_click(host.application(), *save);
   if (!clicked) return fail("marquee Save click", clicked.error.message);
   std::string error;
   if (!pump_until_saved(host, *save, error))
@@ -1862,6 +1987,7 @@ int main(int argc, char **argv) {
   if (!built) {
     return fail("runtime composition", built.error.message);
   }
+  bind_graph_actions(built.host->application().box(), graph_model);
 
   if (x11_external_smoke)
     return run_x11_external_input_smoke(*built.host, graph_model);

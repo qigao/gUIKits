@@ -1,3 +1,4 @@
+#include <flexUI.h>
 #include <flexUI/binding_runtime.h>
 #include <flexUI/box.h>
 #include <flexUI/element.h>
@@ -557,5 +558,323 @@ spec("UiBindingRuntime projects numeric values through StylePropertyRegistry") {
     check_throws_as(
         runtime.targets().bind_style_number(*root, "visibility", "value"),
         std::invalid_argument);
+  }
+}
+
+spec("Mode A XML two-way bindings, <if>, and <repeat> run over UiBindingRuntime") {
+  it("synchronizes bind:value, bind:checked, bind:selected and <if> in both directions") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="TwoWay" xmlns:bind="urn:flexui:bind">
+        <div id="root">
+          <input id="query" bind:value="$query"/>
+          <checkbox id="enabled" label="Enabled" bind:checked="$enabled"/>
+          <switch id="dnd" label="DND" bind:checked="$dnd"/>
+          <dropdown id="mode" bind:selected="$mode">
+            <option value="fast">Fast</option>
+            <option value="accurate">Accurate</option>
+          </dropdown>
+          <tabs id="workspace" bind:selected="$tab">
+            <tab id="code" title="Code"><label id="code-pane">Code</label></tab>
+            <tab id="preview" title="Preview"><label id="preview-pane">Preview</label></tab>
+          </tabs>
+          <if id="empty-notice" cond="${count == 0}">
+            <span id="notice-text">Nothing here</span>
+          </if>
+          <span id="counter-badge" bind:visible="${count > 0}">Has items</span>
+        </div>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    flexUI::Box box(nullptr);
+    auto& inputs = box.bindings().inputs();
+    inputs.set_string("query", "initial");
+    inputs.set_bool("enabled", true);
+    inputs.set_bool("dnd", false);
+    inputs.set_string("mode", "fast");
+    inputs.set_string("tab", "code");
+    inputs.set_number("count", 0.0);
+
+    const auto mounted =
+        flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+    box.set_viewport(600.0f, 400.0f);
+    box.update();
+
+    auto* query_w = dynamic_cast<flexUI::InputWidget*>(box.get_by_id("query")->widget);
+    auto* enabled_w = dynamic_cast<flexUI::CheckboxWidget*>(box.get_by_id("enabled")->widget);
+    auto* dnd_w = dynamic_cast<flexUI::SwitchWidget*>(box.get_by_id("dnd")->widget);
+    auto* mode_w = dynamic_cast<flexUI::DropdownWidget*>(box.get_by_id("mode")->widget);
+    auto* tabs_w = dynamic_cast<flexUI::TabsWidget*>(box.get_by_id("workspace")->widget);
+    check_not_null(query_w);
+    check_not_null(enabled_w);
+    check_not_null(dnd_w);
+    check_not_null(mode_w);
+    check_not_null(tabs_w);
+    if (!query_w || !enabled_w || !dnd_w || !mode_w || !tabs_w) return;
+
+    // Initial data -> widget projection
+    check_equal(query_w->text(), "initial");
+    check_true(enabled_w->is_checked());
+    check_false(dnd_w->is_checked());
+    check_equal(mode_w->selected_value(), "fast");
+    check_equal(tabs_w->active_id(), "code");
+    check_true(box.get_by_id("empty-notice")->is_visible());
+    check_false(box.get_by_id("counter-badge")->is_visible());
+
+    // DataContext -> widget updates
+    inputs.set_string("query", "updated");
+    inputs.set_bool("enabled", false);
+    inputs.set_bool("dnd", true);
+    inputs.set_string("mode", "accurate");
+    inputs.set_string("tab", "preview");
+    inputs.set_number("count", 3.0);
+    box.update();
+    check_equal(query_w->text(), "updated");
+    check_false(enabled_w->is_checked());
+    check_true(dnd_w->is_checked());
+    check_equal(mode_w->selected_value(), "accurate");
+    check_equal(tabs_w->active_id(), "preview");
+    check_false(box.get_by_id("empty-notice")->is_visible());
+    check_true(box.get_by_id("counter-badge")->is_visible());
+
+    // Widget user interaction -> DataContext (two-way)
+    box.set_focus(box.get_by_id("query"));
+    auto end_key = flexUI::Event::key_down(flexUI::KeyCode::End);
+    box.dispatch_event(end_key);
+    auto text_ev = flexUI::Event::text_input("!");
+    box.dispatch_event(text_ev);
+    check_equal(inputs.string("query"), "updated!");
+
+    enabled_w->set_checked(true);
+    check_true(inputs.boolean("enabled"));
+    dnd_w->set_checked(false);
+    check_false(inputs.boolean("dnd"));
+
+    box.set_focus(box.get_by_id("mode"));
+    auto open_dd = flexUI::Event::key_down(flexUI::KeyCode::Space);
+    box.dispatch_event(open_dd);
+    auto up_dd = flexUI::Event::key_down(flexUI::KeyCode::Up);
+    box.dispatch_event(up_dd);
+    auto pick_dd = flexUI::Event::key_down(flexUI::KeyCode::Enter);
+    box.dispatch_event(pick_dd);
+    check_equal(inputs.string("mode"), "fast");
+  }
+
+  it("reconciles <repeat> from UiListModel with keyed reuse, updates, retirement and clicks") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="RepeatTest" xmlns:bind="urn:flexui:bind">
+        <div id="root">
+          <repeat id="contacts" class="records" items="$contacts" key="id" as="contact">
+            <button class="record" focusable="true" bind:class_missed="$contact.missed" bind:attr_aria-label="$contact.name">
+              <span class="name" bind:text="$contact.name"/>
+              <span class="detail" bind:text="$contact.detail"/>
+            </button>
+          </repeat>
+        </div>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    flexUI::Box box(nullptr);
+    flexUI::UiListModel initial_list = {
+        {"c1", {{"id", std::string("c1")}, {"name", std::string("Riley")}, {"detail", std::string("415-0132")}, {"missed", false}}},
+        {"c2", {{"id", std::string("c2")}, {"name", std::string("Avery")}, {"detail", std::string("415-0178")}, {"missed", true}}},
+    };
+    box.bindings().inputs().set_list("contacts", initial_list);
+
+    const auto mounted =
+        flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+    box.set_viewport(400.0f, 300.0f);
+    box.update();
+
+    auto* host = box.get_by_id("contacts");
+    check_not_null(host);
+    if (!host) return;
+    check_equal(host->child_count(), std::size_t{2});
+    auto* row0 = host->child_at(0);
+    auto* row1 = host->child_at(1);
+    check_equal(*row0->attribute("data-repeat-key"), "c1");
+    check_equal(*row1->attribute("data-repeat-key"), "c2");
+    check_false(row0->has_class("missed"));
+    check_true(row1->has_class("missed"));
+    check_equal(*row0->attribute("aria-label"), "Riley");
+
+    // Reorder + update + remove -> existing row c2 is reused with same Element* identity!
+    flexUI::UiListModel updated_list = {
+        {"c2", {{"id", std::string("c2")}, {"name", std::string("Avery Chen")}, {"detail", std::string("415-0178")}, {"missed", false}}},
+        {"c3", {{"id", std::string("c3")}, {"name", std::string("Jordan")}, {"detail", std::string("415-0106")}, {"missed", false}}},
+    };
+    box.bindings().inputs().set_list("contacts", updated_list);
+    box.update();
+    check_equal(host->child_count(), std::size_t{2});
+    check(host->child_at(0) == row1);
+    check_false(row1->has_class("missed"));
+    check_equal(*row1->attribute("aria-label"), "Avery Chen");
+
+    // Click callback receives exact item key!
+    std::string clicked_key;
+    box.bindings().targets().set_repeat_item_click_callback(
+        *host, [&](const std::string& key, flexUI::Element&) { clicked_key = key; });
+    check(static_cast<bool>(row1->click_callback()));
+    row1->click_callback()();
+    check_equal(clicked_key, "c2");
+  }
+
+  it("supports bind:disabled on widgets and inside <repeat> rows") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="DisabledDemo" xmlns:bind="urn:flexui:bind">
+        <div id="root">
+          <button id="submit" bind:disabled="${busy || count == 0}">Submit</button>
+          <input id="field" bind:disabled="$busy" placeholder="Type..."/>
+          <repeat id="actions" items="$actions" key="id" as="act">
+            <button bind:text="$act.label" bind:disabled="$act.locked"/>
+          </repeat>
+        </div>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    flexUI::Box box(nullptr);
+    box.bindings().inputs().set_bool("busy", false);
+    box.bindings().inputs().set_number("count", 0.0);
+    box.bindings().inputs().set_list("actions", {
+        {"a1", {{"id", std::string("a1")}, {"label", std::string("Run")}, {"locked", false}}},
+        {"a2", {{"id", std::string("a2")}, {"label", std::string("Deploy")}, {"locked", true}}},
+    });
+
+    const auto mounted =
+        flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+    box.update();
+
+    auto* submit = box.get_by_id("submit");
+    auto* field = box.get_by_id("field");
+    auto* actions = box.get_by_id("actions");
+    check_not_null(submit);
+    check_not_null(field);
+    check_not_null(actions);
+    if (!submit || !field || !actions) return;
+
+    auto* submit_btn = dynamic_cast<flexUI::ButtonWidget*>(submit->widget);
+    auto* field_input = dynamic_cast<flexUI::InputWidget*>(field->widget);
+    check_not_null(submit_btn);
+    check_not_null(field_input);
+    // count == 0 -> submit disabled, field enabled
+    check_true(submit_btn->is_disabled());
+    check_true(submit->has_attribute("disabled"));
+    check_equal(*submit->attribute("aria-disabled"), "true");
+    check_false(field_input->is_disabled());
+    check_false(field->has_attribute("disabled"));
+
+    // Repeat rows project per-item disabled state
+    check_equal(actions->child_count(), std::size_t{2});
+    auto* btn0 = dynamic_cast<flexUI::ButtonWidget*>(actions->child_at(0)->widget);
+    auto* btn1 = dynamic_cast<flexUI::ButtonWidget*>(actions->child_at(1)->widget);
+    check_not_null(btn0);
+    check_not_null(btn1);
+    check_false(btn0->is_disabled());
+    check_true(btn1->is_disabled());
+
+    // Flip count=3 and busy=false -> submit enabled
+    box.bindings().inputs().set_number("count", 3.0);
+    box.update();
+    check_false(submit_btn->is_disabled());
+    check_false(submit->has_attribute("disabled"));
+    check_equal(*submit->attribute("aria-disabled"), "false");
+
+    // Flip busy=true -> both submit and field disabled
+    box.bindings().inputs().set_bool("busy", true);
+    box.update();
+    check_true(submit_btn->is_disabled());
+    check_true(field_input->is_disabled());
+  }
+
+  it("virtualizes 15,000-row <repeat> streams with constant O(window) Box elements") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="VirtualRepeat" xmlns:bind="urn:flexui:bind">
+        <div id="root">
+          <repeat id="logs" class="log-list" items="$logs" key="id" as="log"
+                  virtual="true" item-height="32" overscan="3" gap="4">
+            <div class="log-row" focusable="true">
+              <span class="log-title" bind:text="$log.title"/>
+            </div>
+          </repeat>
+        </div>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    flexUI::Box box(nullptr);
+    box.set_viewport(480.0f, 320.0f);
+    box.load_css(R"(
+      #root { width: 480px; height: 320px; display: flex; flex-direction: column; }
+      #logs { width: 480px; height: 320px; overflow-y: auto; display: flex; flex-direction: column; }
+      .log-row { width: 100%; height: 32px; flex-shrink: 0; }
+    )");
+
+    flexUI::UiListModel logs;
+    logs.reserve(15000);
+    for (std::size_t i = 0; i < 15000; ++i) {
+      logs.push_back({"row-" + std::to_string(i),
+                      {{"id", "row-" + std::to_string(i)},
+                       {"title", "Event #" + std::to_string(i)}}});
+    }
+    box.bindings().inputs().set_list("logs", std::move(logs));
+
+    const auto mounted =
+        flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+    box.update();
+
+    auto* host = box.get_by_id("logs");
+    check_not_null(host);
+    if (!host) return;
+    // [top_spacer, window_container, bottom_spacer]
+    check_equal(host->child_count(), std::size_t{3});
+    auto* top_spacer = host->child_at(0);
+    auto* window = host->child_at(1);
+    auto* bottom_spacer = host->child_at(2);
+    check(window->child_count() >= 8 && window->child_count() <= 20);
+    // Total height = 15000 * 32 + 14999 * 4 = 539,996px -> max_scroll_y ~ 539,676px
+    check(host->max_scroll_y() > 530000.0f);
+    check(bottom_spacer->height() > 530000.0f);
+    check_equal(*window->child_at(0)->attribute("data-repeat-key"), "row-0");
+
+    // Warm full leading+trailing overscan slot pool, then verify deep scroll allocates 0 elements!
+    check(host->set_scroll_offset(0.0f, 180000.0f));
+    box.update();
+    const std::size_t owned_after_warm = box.owned_element_count();
+    check(owned_after_warm < 80); // 15,000 rows in < 80 total Box elements!
+
+    check(host->set_scroll_offset(0.0f, 360000.0f)); // row ~10,000
+    box.update();
+    check_equal(box.owned_element_count(), owned_after_warm);
+    check(top_spacer->height() > 350000.0f);
+    const std::string* first_key = window->child_at(0)->attribute("data-repeat-key");
+    check_not_null(first_key);
+    if (first_key) {
+      check_equal(*first_key, "row-9997"); // floor(360000/36)=10000 minus overscan 3
+    }
+
+    // Clicking a recycled virtual row still delivers its real item key!
+    std::string clicked_key;
+    box.bindings().targets().set_repeat_item_click_callback(
+        *host, [&](const std::string& key, flexUI::Element&) { clicked_key = key; });
+    window->child_at(0)->click_callback()();
+    check_equal(clicked_key, "row-9997");
   }
 }

@@ -20,7 +20,7 @@
 #include <string_view>
 #include <iterator>
 #include <limits>
-#include "mustache/mustache.h"
+#include <mustache.h>
 #include "flowchart_template.h"
 namespace mermaid {
 namespace flowchart {

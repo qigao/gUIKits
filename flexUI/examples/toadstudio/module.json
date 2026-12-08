@@ -3,9 +3,9 @@
     "flexui_toadstudio": {
       "kind": "executable",
       "when": { "os": ["windows", "linux"] },
-      "sources": { "files": ["main.cpp", "project.cpp", "workbench.cpp", "stage.cpp"] },
+      "sources": { "files": ["main.cpp", "project.cpp", "workbench.cpp", "stage.cpp", "preview.cpp"] },
       "private": {
-        "deps": ["flexUI_gcanvas_window_host", "pugixml"],
+        "deps": ["flexUI_gcanvas_window_host", "flexUI_controller_toad", "flexchart", "pugixml"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -34,6 +34,17 @@
           "outputs": ["$builddir/bin/toadstudio-font-license.txt"]
         }
       ]
+    },
+    "flexui_toadstudio_smoke_test": {
+      "kind": "header_only",
+      "when": { "os": ["windows", "linux"] },
+      "runtimeDeps": ["flexui_toadstudio"],
+      "test": {
+        "name": "test_flexui_toadstudio_smoke",
+        "labels": ["flexui", "integration", "gpu", "toad"],
+        "args": ["--smoke"],
+        "program": "${artifact:flexui_toadstudio}"
+      }
     }
   }
 }

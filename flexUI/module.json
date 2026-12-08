@@ -2,8 +2,10 @@
   "modules": [
     "examples",
     "examples/desktop_editor",
+    "examples/inspector",
     "examples/nexusrtc",
     "examples/softphone",
+    "examples/streamflow",
     "examples/telemoji",
     "examples/toadstudio",
     "modules/controller",
@@ -23,7 +25,7 @@
       },
       "private": {
         "deps": [
-          "sdk_salts_jinja_cmeta"
+          "jinja"
         ]
       },
       "sources": {
@@ -36,27 +38,27 @@
       "kind": "static",
       "public": {
         "deps": [
-          "lexbor",
           "flex_runtime",
           "flex_render",
           "flex_animation",
           "flexUI_tailwindcss",
           "flexUI_tailwind_native",
-          "sdk_salts_core",
-          "sdk_cmeta",
+          "salts",
+          "native_threads",
+          "cmeta_cmeta",
           "nlohmann_json"
         ],
         "includeDirs": [
           "include",
           "$builddir/generated/flexUI",
-          "$root/tools/tree-sitter/plugins",
-          "$root/vendor/tinyfsm/"
+          "$root/vendor/tinyfsm"
         ]
       },
       "private": {
         "deps": [
+          "lexbor",
           "flex_compiler",
-          "sdk_salts_unicode",
+          "unicode",
           "tree_sitter",
           "pugixml",
           "stun_ui_core"
@@ -64,8 +66,7 @@
         "includeDirs": [
           "src",
           "modules/tailwindcss",
-          "$vcpkg/include",
-          "$root/vendor/tinyfsm"
+          "$vcpkg/include"
         ],
         "defines": {
           "HAS_ZSTD": "1"
@@ -81,11 +82,14 @@
           "src/ui_xml_admission.cpp",
           "src/widget_registry.cpp",
           "src/keyed_repeater.cpp",
+          "src/view.cpp",
           "src/view_pipeline.cpp",
           "src/element.cpp",
           "src/widget.cpp",
           "src/computed_style.cpp",
           "src/style_engine.cpp",
+          "src/style_engine_selectors.cpp",
+          "src/style_engine_properties.cpp",
           "src/style_property_registry.cpp",
           "src/tailwind_style_apply.cpp",
           "src/style_property_impact.cpp",

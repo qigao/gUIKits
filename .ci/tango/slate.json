@@ -4,7 +4,9 @@
     "SALTS_BASE_ROOT"
   ],
   "libraries": [
-    "../../slates/SaltsBase.json",
+    "../../slates/System.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/salts/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/unicode/pkg.json",
     "../../tango/module.json"
   ],
   "defaultPreset": "native",

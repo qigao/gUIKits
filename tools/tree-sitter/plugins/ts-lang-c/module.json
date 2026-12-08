@@ -6,7 +6,7 @@
         "deps": [
           "tree_sitter",
           "tree_sitter_c",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           ".."

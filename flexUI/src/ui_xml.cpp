@@ -414,7 +414,9 @@ UiDocumentError parse_resources(std::string_view source, const pugi::xml_node &r
 struct XmlComponentDefinition {
   UiDocumentDefinition templ;
   UiNodeDescriptor props;
+  std::unordered_map<std::string, UiDocumentValue> prop_defaults;
   std::unordered_set<std::string> slots;
+  std::unordered_set<std::string> optional_slots;
 };
 using XmlComponentCatalog = std::unordered_map<std::string, XmlComponentDefinition>;
 
@@ -514,13 +516,14 @@ UiDocumentError read_xml_components(std::string_view source,
                             "component interface declarations must be empty");
       }
       if (tag == "prop") {
-        if (!xml_attributes_only(item, {"name", "type", "required"}) ||
+        if (!xml_attributes_only(item, {"name", "type", "required", "default"}) ||
             definition.props.properties.size() >= limits.max_properties_per_node)
           return node_error(source, item, UiDocumentErrorCode::PropertyLimitExceeded,
                             "invalid or excessive component property declaration");
         const std::string_view prop_name(item.attribute("name").value());
         const std::string_view type(item.attribute("type").value());
         const std::string_view required(item.attribute("required").value());
+        const auto default_attr = item.attribute("default");
         if (!xml_component_identifier(prop_name) ||
             prop_name.size() > limits.max_string_bytes ||
             prop_name == "id" || prop_name == "slot" ||
@@ -537,18 +540,41 @@ UiDocumentError read_xml_components(std::string_view source,
           return node_error(source, item, UiDocumentErrorCode::InvalidProperty,
                             "component property requires a supported exact type");
         spec.required = required == "true";
+        if (default_attr) {
+          if (spec.required)
+            return node_error(source, item, UiDocumentErrorCode::InvalidProperty,
+                              "required component property cannot declare a default value");
+          const std::string_view raw_default(default_attr.value());
+          if (raw_default.size() > limits.max_string_bytes)
+            return node_error(source, item, UiDocumentErrorCode::StringLimitExceeded,
+                              "component property default exceeds the string budget");
+          UiDocumentValue default_val;
+          if (!parse_typed_property(spec.kind, raw_default, default_val))
+            return node_error(source, item, UiDocumentErrorCode::InvalidProperty,
+                              "component property default violates its declared type");
+          definition.prop_defaults.emplace(spec.name, std::move(default_val));
+        }
         definition.props.properties.push_back(std::move(spec));
       } else if (tag == "slot") {
-        if (!xml_attributes_only(item, {"name"}) ||
+        if (!xml_attributes_only(item, {"name", "required"}) ||
             definition.slots.size() >= limits.max_properties_per_node)
           return node_error(source, item, UiDocumentErrorCode::InvalidNode,
                             "invalid or excessive named slot declaration");
-        const std::string_view slot_name(item.attribute("name").value());
+        const auto name_attr = item.attribute("name");
+        const std::string_view slot_name =
+            name_attr ? std::string_view(name_attr.value()) : std::string_view("default");
+        const std::string_view required(item.attribute("required").value());
+        if ((!required.empty() && required != "true" && required != "false"))
+          return node_error(source, item, UiDocumentErrorCode::InvalidProperty,
+                            "component slot required flag must be true or false");
         if (!xml_component_identifier(slot_name) ||
             slot_name.size() > limits.max_string_bytes ||
             !definition.slots.emplace(slot_name).second)
           return node_error(source, item, UiDocumentErrorCode::DuplicateSlot,
                             "component interface slot requires a unique valid name");
+        if (required == "false") {
+          definition.optional_slots.emplace(slot_name);
+        }
       } else {
         return node_error(source, item, UiDocumentErrorCode::InvalidNode,
                           "unsupported component interface declaration");
@@ -577,27 +603,38 @@ UiDocumentError read_xml_components(std::string_view source,
       return error;
     std::unordered_set<std::string> declared_outlets;
     struct Pending {
-      const UiNodeDefinition *node;
+      UiNodeDefinition *node;
       bool root;
     };
     std::vector<Pending> pending{{&definition.templ.root, true}};
     while (!pending.empty()) {
       const auto current = pending.back();
       pending.pop_back();
-      const auto &node = *current.node;
+      auto &node = *current.node;
       if (node.tag == "slot") {
-        const auto prop = node.properties.find("name");
-        const auto *slot = prop != node.properties.end()
-                               ? std::get_if<std::string>(&prop->second)
-                               : nullptr;
+        std::string resolved_slot;
+        bool valid_slot_props = false;
+        if (node.properties.empty()) {
+          resolved_slot = "default";
+          node.properties.emplace("name", resolved_slot);
+          valid_slot_props = true;
+        } else if (node.properties.size() == 1) {
+          const auto prop = node.properties.find("name");
+          if (prop != node.properties.end()) {
+            if (const auto *slot = std::get_if<std::string>(&prop->second)) {
+              resolved_slot = *slot;
+              valid_slot_props = true;
+            }
+          }
+        }
         if (current.root || !node.id.empty() || !node.children.empty() ||
-            node.properties.size() != 1 || !slot ||
-            !xml_component_identifier(*slot) ||
-            definition.slots.count(*slot) == 0)
+            !valid_slot_props ||
+            !xml_component_identifier(resolved_slot) ||
+            definition.slots.count(resolved_slot) == 0)
           return make_error(UiDocumentErrorCode::InvalidNode,
                             "template outlet must match one declared named slot",
                             node.source.line, node.source.column);
-        if (!declared_outlets.insert(*slot).second)
+        if (!declared_outlets.insert(resolved_slot).second)
           return make_error(UiDocumentErrorCode::DuplicateSlot,
                             "template contains duplicate slot outlet",
                             node.source.line, node.source.column);
@@ -606,7 +643,7 @@ UiDocumentError read_xml_components(std::string_view source,
                           "component template contains an unknown native tag: " + node.tag,
                           node.source.line, node.source.column);
       }
-      for (const auto &child : node.children) pending.push_back({&child, false});
+      for (auto &child : node.children) pending.push_back({&child, false});
     }
     if (declared_outlets != definition.slots)
       return node_error(source, templ, UiDocumentErrorCode::MissingSlot,
@@ -677,13 +714,114 @@ UiDocumentError lower_xml_component_calls(
                           "component call contains duplicate property: " + name);
       call.property_spans.emplace(name, node.source);
     }
+    for (const auto &[prop_name, default_val] : component->second.prop_defaults) {
+      if (call.properties.find(prop_name) == call.properties.end()) {
+        call.properties.emplace(prop_name, default_val);
+        call.property_spans.emplace(prop_name, node.source);
+      }
+    }
     if (auto error = component->second.props.validate_properties(call)) return error;
+
+    UiScopedComponent instance;
+    instance.scope = node.id;
+    instance.host_id = node.id;
+
+    std::unordered_set<std::string> provided_slots;
+    std::size_t ordinal = 0;
+    const bool has_default_slot = component->second.slots.count("default") != 0;
+    for (const auto &child : xml_node.children()) {
+      if (child.type() == pugi::node_pcdata || child.type() == pugi::node_cdata) {
+        if (has_non_whitespace(child.value()))
+          return node_error(source, child, UiDocumentErrorCode::InvalidNode,
+                            "component call accepts only named fill elements");
+        continue;
+      }
+      if (child.type() != pugi::node_element) continue;
+      if (ordinal >= node.children.size())
+        return node_error(source, child, UiDocumentErrorCode::InvalidNode,
+                          "component caller child count mismatch");
+      if (std::string_view(child.name()) == "fill") {
+        if (!xml_attributes_only(child, {"name"}) ||
+            !xml_structural_children_only(child))
+          return node_error(source, child, UiDocumentErrorCode::InvalidNode,
+                            "component caller children must be named fill elements");
+        const std::string slot(child.attribute("name").value());
+        if (component->second.slots.count(slot) == 0 ||
+            !provided_slots.emplace(slot).second)
+          return node_error(source, child, UiDocumentErrorCode::DuplicateSlot,
+                            "unknown or repeated caller slot fill: " + slot);
+
+        const auto &parsed_fill = node.children[ordinal++];
+        pugi::xml_node fill_root;
+        for (const auto &candidate : child.children()) {
+          if (candidate.type() != pugi::node_element) continue;
+          if (fill_root)
+            return node_error(source, candidate, UiDocumentErrorCode::InvalidRootCount,
+                              "one named slot fill requires exactly one root element");
+          fill_root = candidate;
+        }
+        if (!fill_root || parsed_fill.children.size() != 1 ||
+            parsed_fill.properties.size() != 1 ||
+            parsed_fill.properties.count("name") != 1 ||
+            parsed_fill.properties.count("text") != 0)
+          return node_error(source, child, UiDocumentErrorCode::InvalidNode,
+                            "named slot fill must contain exactly one native XML root");
+
+        UiDocumentDefinition filled;
+        filled.name = "SlotFill";
+        filled.root = parsed_fill.children.front();
+        if (auto error = lower_xml_component_calls(
+                source, fill_root, filled.root, limits, registry,
+                catalog, instances, false))
+          return error;
+        auto compiled_fill = compile_ui_definition(std::move(filled), {}, limits);
+        if (!compiled_fill) return compiled_fill.error;
+        instance.slot_fills.push_back({slot, std::move(compiled_fill.program)});
+      } else if (has_default_slot && provided_slots.count("default") == 0) {
+        provided_slots.emplace("default");
+        UiDocumentDefinition filled;
+        filled.name = "SlotFill";
+        filled.root = node.children[ordinal++];
+        if (auto error = lower_xml_component_calls(
+                source, child, filled.root, limits, registry,
+                catalog, instances, false))
+          return error;
+        auto compiled_fill = compile_ui_definition(std::move(filled), {}, limits);
+        if (!compiled_fill) return compiled_fill.error;
+        instance.slot_fills.push_back({"default", std::move(compiled_fill.program)});
+      } else {
+        return node_error(source, child, UiDocumentErrorCode::InvalidNode,
+                          "component caller children must be named fill elements");
+      }
+    }
+    for (const auto &declared_slot : component->second.slots) {
+      if (provided_slots.count(declared_slot) == 0 &&
+          component->second.optional_slots.count(declared_slot) == 0) {
+        return node_error(source, xml_node, UiDocumentErrorCode::MissingSlot,
+                          "component call must fill each required named slot");
+      }
+    }
 
     UiDocumentDefinition templ = component->second.templ;
     std::vector<UiNodeDefinition *> stack{&templ.root};
     while (!stack.empty()) {
       auto *element = stack.back();
       stack.pop_back();
+      // Remove unfilled optional <slot/> outlets before compiling the instance template.
+      element->children.erase(
+          std::remove_if(element->children.begin(), element->children.end(),
+                         [&](const UiNodeDefinition &child) {
+                           if (child.tag != "slot") return false;
+                           const auto it = child.properties.find("name");
+                           const auto *slot_name =
+                               it != child.properties.end()
+                                   ? std::get_if<std::string>(&it->second)
+                                   : nullptr;
+                           return slot_name &&
+                                  provided_slots.count(*slot_name) == 0 &&
+                                  component->second.optional_slots.count(*slot_name) != 0;
+                         }),
+          element->children.end());
       for (auto &[key, value] : element->properties) {
         const auto *string = std::get_if<std::string>(&value);
         if (!string || string->rfind("$props.", 0) != 0) continue;
@@ -703,63 +841,7 @@ UiDocumentError lower_xml_component_calls(
     }
     auto template_program = compile_ui_definition(std::move(templ), {}, limits);
     if (!template_program) return template_program.error;
-    UiScopedComponent instance;
-    instance.scope = node.id;
-    instance.host_id = node.id;
     instance.program = std::move(template_program.program);
-
-    std::unordered_set<std::string> provided_slots;
-    std::size_t ordinal = 0;
-    for (const auto &child : xml_node.children()) {
-      if (child.type() == pugi::node_pcdata || child.type() == pugi::node_cdata) {
-        if (has_non_whitespace(child.value()))
-          return node_error(source, child, UiDocumentErrorCode::InvalidNode,
-                            "component call accepts only named fill elements");
-        continue;
-      }
-      if (child.type() != pugi::node_element) continue;
-      if (ordinal >= node.children.size() ||
-          std::string_view(child.name()) != "fill" ||
-          !xml_attributes_only(child, {"name"}) ||
-          !xml_structural_children_only(child))
-        return node_error(source, child, UiDocumentErrorCode::InvalidNode,
-                          "component caller children must be named fill elements");
-      const std::string slot(child.attribute("name").value());
-      if (component->second.slots.count(slot) == 0 ||
-          !provided_slots.emplace(slot).second)
-        return node_error(source, child, UiDocumentErrorCode::DuplicateSlot,
-                          "unknown or repeated caller slot fill: " + slot);
-
-      const auto &parsed_fill = node.children[ordinal++];
-      pugi::xml_node fill_root;
-      for (const auto &candidate : child.children()) {
-        if (candidate.type() != pugi::node_element) continue;
-        if (fill_root)
-          return node_error(source, candidate, UiDocumentErrorCode::InvalidRootCount,
-                            "one named slot fill requires exactly one root element");
-        fill_root = candidate;
-      }
-      if (!fill_root || parsed_fill.children.size() != 1 ||
-          parsed_fill.properties.size() != 1 ||
-          parsed_fill.properties.count("name") != 1 ||
-          parsed_fill.properties.count("text") != 0)
-        return node_error(source, child, UiDocumentErrorCode::InvalidNode,
-                          "named slot fill must contain exactly one native XML root");
-
-      UiDocumentDefinition filled;
-      filled.name = "SlotFill";
-      filled.root = parsed_fill.children.front();
-      if (auto error = lower_xml_component_calls(
-              source, fill_root, filled.root, limits, registry,
-              catalog, instances, false))
-        return error;
-      auto compiled_fill = compile_ui_definition(std::move(filled), {}, limits);
-      if (!compiled_fill) return compiled_fill.error;
-      instance.slot_fills.push_back({slot, std::move(compiled_fill.program)});
-    }
-    if (provided_slots.size() != component->second.slots.size())
-      return node_error(source, xml_node, UiDocumentErrorCode::MissingSlot,
-                        "component call must fill each required named slot");
 
     // Erase compile-only invocation/fill/Props nodes from the real app tree.
     // The existing scoped assembler later appends this instance's native

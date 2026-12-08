@@ -1,0 +1,554 @@
+#include "../host_frame_loop.h"
+#include "preview.h"
+
+#include <flexUI/box_mutation_host.h>
+#include <flexUI/controller_toad.h>
+#include <flexUI/gcanvas_window_host.h>
+#include <flexUI/widgets/input_widget.h>
+#include <flexUI/widgets/select_widget.h>
+#include <flexUI/widgets/switch_widget.h>
+#include <flexUI/widgets/table_widget.h>
+#include <flexchart/chart_ast.h>
+#include <flexchart/flexchart.h>
+#include <flexchart/flexui_chart.h>
+
+#include <algorithm>
+#include <charconv>
+#include <set>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
+
+namespace toadstudio {
+namespace {
+using namespace flexUI;
+
+constexpr auto css = R"(
+#rad_preview_root {
+  width: 100%; height: 100%; display: flex; flex-direction: column;
+  padding: 16px; gap: 10px; overflow: auto;
+  background-color: #101827; color: #e2e8f0; font-family: studio-cjk;
+}
+.rad-preview-control { min-height: 30px; }
+.rad-preview-table { width: 100%; min-height: 260px; }
+.rad-preview-chart { width: 100%; min-height: 240px; --chart-axis-color: #94a3b8; }
+#rad_preview_status { min-height: 25px; color: #93c5fd; }
+)";
+
+struct Control {
+  std::string id, kind, text, text_binding, value_binding, action, document, options_source;
+};
+struct Link {
+  std::string sender, signal, target, owner;
+  SlotCall slot;
+  ScriptExportHandle export_handle;
+};
+struct Page {
+  std::string name, xml;
+  std::vector<Control> controls;
+  std::vector<Link> links;
+  std::map<std::string, std::unique_ptr<IScriptModule>, std::less<>> controllers;
+  std::map<std::string, std::shared_ptr<const flex::chart::AstChart>, std::less<>> charts;
+  struct Timer {
+    std::string sender;
+    std::chrono::milliseconds interval;
+    Clock::time_point next;
+  };
+  std::vector<Timer> timers;
+  struct Shortcut {
+    KeyCode key = KeyCode::Unknown;
+    int modifiers = 0;
+    std::string sender;
+  };
+  std::vector<Shortcut> shortcuts;
+};
+
+Page::Shortcut shortcut(std::string_view value, const std::string &sender) {
+  Page::Shortcut result;
+  result.sender = sender;
+  auto plus = value.find('+');
+  while (plus != std::string_view::npos) {
+    const auto token = value.substr(0, plus);
+    if (token == "Ctrl") result.modifiers |= static_cast<int>(KeyMod::Control);
+    else if (token == "Shift") result.modifiers |= static_cast<int>(KeyMod::Shift);
+    else if (token == "Alt") result.modifiers |= static_cast<int>(KeyMod::Alt);
+    else return result;
+    value.remove_prefix(plus + 1);
+    plus = value.find('+');
+  }
+  if (value.size() == 1 && value.front() >= 'A' && value.front() <= 'Z')
+    result.key = static_cast<KeyCode>(static_cast<int>(KeyCode::A) + value.front() - 'A');
+  else if (value.size() > 1 && value.front() == 'F') {
+    int number = 0;
+    const auto parsed = std::from_chars(value.data() + 1, value.data() + value.size(), number);
+    if (parsed.ec == std::errc{} && parsed.ptr == value.data() + value.size() &&
+        number >= 1 && number <= 12)
+      result.key = static_cast<KeyCode>(static_cast<int>(KeyCode::F1) + number - 1);
+  }
+  return result;
+}
+
+const char *tag(std::string_view kind) {
+  if (kind == "Button") return "button";
+  if (kind == "Input") return "input";
+  if (kind == "Select") return "select";
+  if (kind == "Switch") return "switch";
+  if (kind == "Badge" || kind == "StatusBadge") return "badge";
+  if (kind == "Label") return "label";
+  if (kind == "DataTable") return "table";
+  if (kind == "Chart") return "chart";
+  if (kind == "StatCard" || kind == "Panel" || kind == "Card" || kind == "SplitView" ||
+      kind == "Viewport" || kind == "Window") return "div";
+  throw std::runtime_error("No native preview widget for " + std::string(kind));
+}
+
+void append_page(Page &page, const Project &project, Xml parent, const std::string &document,
+                 const std::string &scope, unsigned depth);
+
+void lower_widget(Page &page, const Project &project, Xml parent, Xml source,
+                  const std::string &document, const std::string &scope, unsigned depth) {
+  const std::string id = source.attribute("id").value();
+  Control control{scope + id, source.attribute("class").value(),
+                  prop(source, "text"), binding_value(source, "text"),
+                  binding_value(source, "value"), prop(source, "action"), document,
+                  prop(source, "optionsFrom")};
+  auto element = parent.append_child(tag(control.kind));
+  element.append_attribute("id") = control.id.c_str();
+  const auto classes = std::string(source.attribute("tw").value()) +
+      (control.kind == "DataTable" ? " rad-preview-table" :
+       control.kind == "Chart" ? " rad-preview-chart" :
+       container(source) ? "" : " rad-preview-control");
+  element.append_attribute("class") = classes.c_str();
+  if (control.kind == "Chart") {
+    const auto spec = prop(source, "spec");
+    flex::chart::AstProgram program;
+    std::string error;
+    if (spec.size() > 16 * 1024 || !flex::chart::parse_chart(spec.c_str(), &program, error)) {
+      throw std::runtime_error(control.id + ": " + (error.empty() ? "Invalid chart specification" : error));
+    }
+    auto chart = std::dynamic_pointer_cast<flex::chart::AstChart>(program.views.front());
+    if (std::any_of(chart->datasets.begin(), chart->datasets.end(), [](const auto& dataset) {
+          return !dataset->source.empty();
+        })) {
+      throw std::runtime_error(control.id + ": preview chart datasets must be inline");
+    }
+    element.append_attribute("spec") = control.id.c_str();
+    element.append_attribute("attr:role") = "img";
+    const auto label = chart->title.empty() ? control.id : chart->title;
+    element.append_attribute("attr:aria-label") = label.c_str();
+    page.charts.emplace(control.id, std::move(chart));
+  } else if (control.kind == "Input") {
+    element.append_attribute("placeholder") = prop(source, "placeholder").c_str();
+    element.append_attribute("value") = prop(source, "value").c_str();
+  } else if (control.kind == "Switch") {
+    element.text() = control.text.c_str();
+    element.append_attribute("checked") = (prop(source, "checked") == "true") ? "true" : "false";
+  } else if (control.kind == "Card" || control.kind == "StatCard") {
+    const auto title = prop(source, "title");
+    const auto value = prop(source, "value");
+    if (!title.empty()) element.append_child("label").text() = title.c_str();
+    if (!value.empty()) element.append_child("label").text() = value.c_str();
+  } else if (control.kind == "Button" || control.kind == "Label" ||
+             control.kind == "Badge" || control.kind == "StatusBadge") {
+    element.text() = control.text.c_str();
+  }
+  page.controls.push_back(std::move(control));
+  for (auto child : source.children("widget"))
+    lower_widget(page, project, element, child, document, scope, depth);
+  if (std::string_view(source.attribute("class").value()) != "Viewport") return;
+  for (const auto &[name, manifest] : project.docs) {
+    if (!manifest.error.empty()) continue;
+    const auto window = project.root(name).child("windows")
+        .find_child_by_attribute("window", "src", document.c_str());
+    const auto viewport = window.find_child_by_attribute("viewport", "id", id.c_str());
+    const auto initial = viewport.find_child_by_attribute(
+        "page", "id", viewport.attribute("default").value());
+    if (initial) {
+      append_page(page, project, element, initial.attribute("src").value(),
+                  scope + id + "__", depth + 1);
+      break;
+    }
+  }
+}
+
+ScriptExportHandle resolve(Page &page, const Project &project, const Link &link) {
+  const auto script = project.controllers.find(link.owner);
+  if (script != project.controllers.end() && !script->second.empty()) {
+    auto &module = page.controllers[link.owner];
+    if (!module) {
+      auto compiled = create_toad_controller_module(script->second, link.owner);
+      if (!compiled) throw std::runtime_error(compiled.error.message);
+      module = std::move(compiled.module);
+    }
+    const auto result = module->resolve_export(link.slot.name, ScriptCallbackKind::Event);
+    if (!result) throw std::runtime_error(result.error.message);
+    if (result.handle) return *result.handle;
+  }
+  if ((link.owner == user_page && link.slot.name == "handleManualSync") ||
+      (link.owner == "AuthStore.dm.xml" && link.slot.name == "logout")) return {};
+  throw std::runtime_error("Controller export not found: " + link.slot.name);
+}
+
+void append_page(Page &page, const Project &project, Xml parent, const std::string &document,
+                 const std::string &scope, unsigned depth) {
+  if (depth > 8) throw std::runtime_error("Nested preview viewports exceed the depth limit");
+  const auto found = project.docs.find(document);
+  if (found == project.docs.end() || !found->second.error.empty())
+    throw std::runtime_error("Fix the page XML before previewing " + document);
+  const auto root = project.root(document);
+  if (std::string_view(root.name()) != "ui")
+    throw std::runtime_error("Select a visual .ui.xml document");
+  for (auto child : root.children("widget"))
+    lower_widget(page, project, parent, child, document, scope, depth);
+  for (auto source : root.child("connections").children("connection")) {
+    const std::string receiver = source.attribute("receiver").value();
+    Link link{scope + source.attribute("sender").value(), source.attribute("signal").value(),
+              receiver, document, parse_slot(source.attribute("slot").value()), {}};
+    if (receiver == "$controller") link.export_handle = resolve(page, project, link);
+    else if (!receiver.empty() && receiver.front() != '$') link.target = scope + receiver;
+    if (link.signal == "onTick" && std::none_of(page.timers.begin(), page.timers.end(),
+            [&](const Page::Timer &timer) { return timer.sender == link.sender; })) {
+      const auto timer = project.node(document, source.attribute("sender").value());
+      if (prop(timer, "enabled") != "false") {
+        const auto value = prop(timer, "interval");
+        int interval = 1000;
+        if (!value.empty()) {
+          const auto parsed = std::from_chars(value.data(), value.data() + value.size(), interval);
+          if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() || interval <= 0)
+            throw std::runtime_error("Invalid interval on Timer " + link.sender);
+        }
+        page.timers.push_back({link.sender, std::chrono::milliseconds(interval), {}});
+      }
+    }
+    page.links.push_back(std::move(link));
+  }
+}
+
+Page lower(const Project &project, std::string document) {
+  Page page;
+  page.name = std::move(document);
+  pugi::xml_document xml;
+  auto ui = xml.append_child("ui");
+  ui.append_attribute("name") = "RadPreview";
+  ui.append_attribute("xmlns:attr") = "urn:flexui:attribute";
+  auto main = ui.append_child("main");
+  main.append_attribute("id") = "rad_preview_root";
+  main.append_attribute("tabindex") = "0";
+  append_page(page, project, main, page.name, {}, 0);
+  auto status = main.append_child("label");
+  status.append_attribute("id") = "rad_preview_status";
+  status.append_attribute("role") = "status";
+  status.text() = "运行预览";
+  for (const auto &control : page.controls) {
+    if (control.action.empty()) continue;
+    auto action = project.node(control.document, control.action);
+    auto owner = control.document;
+    if (!action) {
+      for (const auto &[name, doc] : project.docs) {
+        const auto candidate = project.node(name, control.action);
+        if (!doc.error.empty() || std::string_view(candidate.name()) != "action") continue;
+        if (action) throw std::runtime_error("Ambiguous Action: " + control.action);
+        action = candidate;
+        owner = name;
+      }
+    }
+    if (std::string_view(action.name()) != "action")
+      throw std::runtime_error("Unknown Action: " + control.action);
+    const auto key = shortcut(prop(action, "shortcut"), control.id);
+    if (key.key != KeyCode::Unknown &&
+        std::none_of(page.shortcuts.begin(), page.shortcuts.end(), [&](const auto &existing) {
+          return existing.key == key.key && existing.modifiers == key.modifiers;
+        })) page.shortcuts.push_back(key);
+    if (std::any_of(page.links.begin(), page.links.end(), [&](const Link &link) {
+          return link.sender == control.id && link.signal == "onClick";
+        })) continue;
+    Link link{control.id, "onClick", "$controller", owner, parse_slot(prop(action, "slot")), {}};
+    link.export_handle = resolve(page, project, link);
+    page.links.push_back(std::move(link));
+  }
+  std::ostringstream out;
+  xml.save(out, "  ", pugi::format_no_declaration, pugi::encoding_utf8);
+  page.xml = out.str();
+  return page;
+}
+
+} // namespace
+
+struct Preview::State {
+  Project &project;
+  Fonts fonts;
+  bool visible;
+  Page page;
+  const Page *loading_page = nullptr;
+  std::unique_ptr<GCanvasWindowHost> host;
+  std::string pending_page, parent_page;
+  struct TableState {
+    std::string filter, department;
+    std::vector<std::size_t> rows;
+  };
+  std::map<std::string, TableState, std::less<>> tables;
+
+  Box &box() { return host->application().box(); }
+  Element *element(const std::string &id) { return box().get_by_id(id); }
+  void status(const std::string &message) { element("rad_preview_status")->set_text(message); }
+
+  void details() {
+    if (project.state.selected_user >= project.users.size()) return;
+    const auto &user = project.users[project.state.selected_user];
+    for (const auto &control : page.controls) {
+      if (control.text_binding.find("selectedRow?.name") != std::string::npos)
+        element(control.id)->set_text("当前选中: " + user.name + " (" + user.id + ")");
+      else if (control.text_binding.find("selectedRow?.dept") != std::string::npos)
+        element(control.id)->set_text(user.dept + " · " + user.role);
+    }
+  }
+
+  void rows(std::string_view only = {}) {
+    for (auto &[id, state] : tables) {
+      if (!only.empty() && id != only) continue;
+      state.rows.clear();
+      const auto query = fold(state.filter);
+      for (std::size_t i = 0; i < project.users.size(); ++i) {
+        const auto &user = project.users[i];
+        if ((state.department.empty() || state.department == user.dept) &&
+            contains(user.name + " " + user.id + " " + user.dept, query)) state.rows.push_back(i);
+      }
+      auto *table = element(id)->widget_as<TableWidget>();
+      table->clear();
+      for (auto i : state.rows) {
+        const auto &u = project.users[i];
+        table->add_row({u.id, u.name, u.dept, u.role, u.online ? "在线" : "离线"});
+      }
+      element(id)->mark_paint_dirty();
+    }
+    details();
+  }
+
+  void script(const Link &link, std::string_view signal, const std::string &value,
+              const std::optional<UiActivatedItem>& item) {
+    ScriptEventSnapshot event;
+    if (auto *source = element(link.sender)) event.target = event.current_target = box().handle_for(*source);
+    event.event = signal == "onClick" || item ? UiEventKind::Click : UiEventKind::TextInput;
+    event.text = value;
+    event.item = item;
+    const auto result = page.controllers.at(link.owner)->call(
+        link.export_handle, {ScriptCallbackKind::Event, &event});
+    if (!result) { status(result.error.message); return; }
+    if (!result.commands.commands().empty()) {
+      status("当前工程未为预览注册应用服务");
+      return;
+    }
+    BoxMutationHost mutations(box());
+    UiMutationEngine engine(mutations);
+    const auto applied = engine.apply(result.mutations);
+    if (!applied) status(applied.error.message);
+  }
+
+  void route(const SlotCall &call) {
+    const auto target = call.argument.substr(1, call.argument.size() - 2);
+    for (const auto &[name, _] : project.docs) {
+      if (target != project.root(name).attribute("class").value()) continue;
+      if (call.name == "openModal") parent_page = page.name;
+      pending_page = name;
+      return;
+    }
+    status("Unknown page: " + target);
+  }
+
+  void close_modal(bool save) {
+    if (parent_page.empty()) return;
+    if (save) {
+      std::string name, role;
+      for (const auto &control : page.controls) {
+        if (control.kind != "Input") continue;
+        const auto &value = element(control.id)->widget_as<InputWidget>()->text_value();
+        if (control.value_binding == "params.userName") name = value;
+        if (control.value_binding == "params.userRole") role = value;
+      }
+      if (!project.save_user(std::move(name), std::move(role))) {
+        status(project.state.notice);
+        return;
+      }
+    }
+    pending_page = std::exchange(parent_page, {});
+  }
+
+  void dispatch(const std::string &sender, std::string_view signal, std::string value = {},
+                const std::optional<UiActivatedItem>& item = std::nullopt) {
+    for (const auto &link : page.links) {
+      if (link.sender != sender || link.signal != signal) continue;
+      if (link.export_handle) script(link, signal, value, item);
+      else if (link.target == "$router") route(link.slot);
+      else if (link.target == "$modal") close_modal(link.slot.argument == "true");
+      else if (link.slot.name == "logout") pending_page = "LoginWindow.ui.xml";
+      else if (link.slot.name == "filter" || link.slot.name == "filterDepartment") {
+        auto &table = tables.at(link.target);
+        if (link.slot.name == "filter") table.filter = value;
+        else table.department = value;
+        rows(link.target);
+      }
+      else if (link.slot.name == "reload" || link.slot.name == "handleManualSync") {
+        rows();
+        status("本地数据已刷新");
+      } else if (link.slot.name == "setText") {
+        auto *target = element(link.target);
+        if (auto *input = target->widget_as<InputWidget>()) input->set_text_value(value);
+        else target->set_text(value);
+      }
+    }
+  }
+
+  void bind() {
+    // This preview hosts its own controller modules for each RAD document.
+    box().set_framework_event_callback([this](Element& host, const Event& event) {
+      if (event.type != EventType::Click || event.target != &host ||
+          !page.charts.count(host.id())) return;
+      if (const auto item = host.widget->activated_item(host, event)) {
+        dispatch(host.id(), "onSelect(point)", {}, item);
+      }
+    });
+    for (const auto &control : page.controls) {
+      auto *host_element = element(control.id);
+      const auto id = control.id;
+      if (control.kind == "Button") {
+        host_element->on_click([this, id] { dispatch(id, "onClick"); });
+      } else if (auto *input = host_element->widget_as<InputWidget>()) {
+        if (project.state.selected_user < project.users.size()) {
+          const auto &user = project.users[project.state.selected_user];
+          if (control.value_binding == "params.userName") input->set_text_value(user.name);
+          if (control.value_binding == "params.userRole") input->set_text_value(user.role);
+        }
+        input->set_change_callback([this, id](const std::string &value) { dispatch(id, "onChange(text)", value); });
+      } else if (auto *select = host_element->widget_as<SelectWidget>()) {
+        std::vector<std::string> options = {control.text};
+        if (!control.options_source.empty()) {
+          const auto dot = control.options_source.find('.');
+          const auto source = project.node(control.document, control.options_source.substr(0, dot));
+          if (dot != std::string::npos && control.options_source.substr(dot) == ".departments" &&
+              std::string_view(source.attribute("class").value()) == "HttpClient") {
+            std::set<std::string> departments;
+            for (const auto &user : project.users) departments.insert(user.dept);
+            options.insert(options.end(), departments.begin(), departments.end());
+          }
+        }
+        select->set_options(options);
+        select->set_selected_index(0);
+        const bool first_is_all = options.size() > 1;
+        select->set_change_callback([this, id, first_is_all](int index, const std::string &value) {
+          dispatch(id, "onChange(text)", first_is_all && index == 0 ? std::string{} : value);
+        });
+      } else if (auto *toggle = host_element->widget_as<SwitchWidget>()) {
+        toggle->set_change_callback([this, id](bool value) { dispatch(id, "onChange(checked)", value ? "true" : "false"); });
+      } else if (auto *table = host_element->widget_as<TableWidget>()) {
+        tables.try_emplace(id);
+        for (const auto *label : {"工号", "姓名", "部门", "角色", "状态"}) table->add_column(label);
+        table->set_select_callback([this, id](int row) {
+          const auto &rows = tables.at(id).rows;
+          if (row < 0 || static_cast<std::size_t>(row) >= rows.size()) return;
+          project.state.selected_user = rows[row];
+          details();
+          dispatch(id, "onSelect(row)", std::to_string(row));
+        });
+      }
+    }
+    rows();
+    const auto now = Clock::now();
+    for (auto &timer : page.timers) timer.next = now + timer.interval;
+    box().set_focus(element("rad_preview_root"));
+    box().set_event_callback([this](Element &, const Event &event) {
+      if (event.type != EventType::KeyDown || event.repeat) return;
+      if (event.key == KeyCode::F9) {
+        host->request_close();
+        return;
+      }
+      for (const auto &key : page.shortcuts)
+        if (event.key == key.key && event.mods == key.modifiers) dispatch(key.sender, "onClick");
+    });
+  }
+
+  std::string load(std::string document) {
+    try {
+      auto next = lower(project, std::move(document));
+      loading_page = &next;
+      struct ClearLoadingPage {
+        const Page*& page;
+        ~ClearLoadingPage() { page = nullptr; }
+      } clear{loading_page};
+      if (!host) {
+        GCanvasWindowHostConfig config;
+        config.window.title = "ToadStudio — FlexUI Preview";
+        config.window.width = 960;
+        config.window.height = 640;
+        config.window.native_pixel_size = true;
+        config.window.visible = visible;
+        config.window.backend = gcanvas::Backend::Vulkan;
+        DesktopApplicationBuilder builder;
+        auto registry = WidgetRegistry::builtins();
+        const auto error = flex::modules::chart::register_chart_widget(registry,
+            [this](std::string_view id) -> std::shared_ptr<const flex::chart::AstChart> {
+              const auto& specs = (loading_page ? *loading_page : page).charts;
+              const auto found = specs.find(id);
+              return found == specs.end() ? nullptr : found->second;
+            });
+        if (error) return error.message;
+        builder.widget_registry(std::move(registry)).xml_entry(next.xml).stylesheet(css);
+        auto built = GCanvasWindowHost::create(std::move(config), std::move(builder));
+        if (!built) {
+          const auto &error = built.error;
+          return error.application_error.ui_error.message.empty() ? error.message
+                                                                  : error.application_error.ui_error.message;
+        }
+        if (fonts) fonts(built.host->application().box());
+        host = std::move(built.host);
+      } else {
+        const auto width = box().viewport_width(), height = box().viewport_height();
+        const auto loaded = host->application().reload({next.xml, css, {}});
+        if (!loaded) return loaded.error.message;
+        box().set_viewport(width, height);
+      }
+      page = std::move(next);
+      tables.clear();
+      bind();
+      return {};
+    } catch (const std::exception &error) {
+      return error.what();
+    }
+  }
+};
+
+Preview::Preview(Project &project, Fonts fonts, bool visible)
+    : state_(new State{project, std::move(fonts), visible}) {}
+Preview::~Preview() { close(); }
+std::string Preview::open(std::string document) { return state_->load(std::move(document)); }
+Box *Preview::box() const { return state_->host ? &state_->box() : nullptr; }
+
+std::string Preview::pump(double seconds) {
+  if (!state_->host) return {};
+  if (!state_->pending_page.empty()) {
+    const auto error = state_->load(std::exchange(state_->pending_page, {}));
+    if (!error.empty()) state_->status(error);
+  }
+  const auto now = Clock::now();
+  for (auto &timer : state_->page.timers) {
+    if (now < timer.next) continue;
+    timer.next = now + timer.interval;
+    state_->dispatch(timer.sender, "onTick");
+  }
+  const auto result =
+      state_->host->pump_once(flexui_examples::clamp_frame_delta(seconds));
+  if (!result) return result.error.message;
+  if (state_->host->application().state() == DesktopApplicationState::Shutdown) close();
+  return {};
+}
+
+void Preview::close() {
+  if (state_->host) {
+    state_->host->request_close();
+    state_->host.reset();
+  }
+  state_->page = {};
+  state_->pending_page.clear();
+  state_->parent_page.clear();
+}
+
+} // namespace toadstudio

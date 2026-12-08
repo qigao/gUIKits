@@ -5,6 +5,7 @@
 #include <flexUI/render_command.h>
 #include <flexUI/widget.h>
 
+#include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -152,10 +153,17 @@ class FlexNodePlotWidget final : public flexUI::Widget {
     }
   }
 
-  void emit_render_commands(const flexUI::Element&,
+  void emit_render_commands(const flexUI::Element& element,
                             flexUI::RenderCommandList& commands) override {
+    if (element.width() <= 0.0f || element.height() <= 0.0f) return;
+    const auto scale = (std::min)(element.width() / width_, element.height() / height_);
+    commands.save();
+    commands.translate((element.width() - width_ * scale) / 2.0f,
+                       (element.height() - height_ * scale) / 2.0f);
+    commands.scale(scale, scale);
     CommandListRenderer renderer(commands, width_, height_);
     instance_->render(renderer);
+    commands.restore();
   }
 
   void update(float delta_ms, flexUI::Element& element) override {

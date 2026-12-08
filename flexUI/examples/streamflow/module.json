@@ -1,0 +1,32 @@
+{
+  "targets": {
+    "flexui_streamflow": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp", "pipeline.cpp", "canvas_renderer.cpp"] },
+      "private": {
+        "deps": ["flexUI_gcanvas_window_host"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      },
+      "preTasks": [
+        {
+          "name": "stage_streamflow_css",
+          "builtin": "copy_if_different",
+          "inputs": ["streamflow.css"],
+          "outputs": ["$builddir/bin/streamflow_assets/streamflow.css"]
+        }
+      ]
+    },
+    "flexui_streamflow_smoke_test": {
+      "kind": "header_only",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "runtimeDeps": ["flexui_streamflow"],
+      "test": {
+        "name": "test_flexui_streamflow_smoke",
+        "labels": ["flexui", "integration", "gpu"],
+        "args": ["--smoke"],
+        "program": "${artifact:flexui_streamflow}"
+      }
+    }
+  }
+}

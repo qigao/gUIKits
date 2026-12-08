@@ -36,12 +36,6 @@ void PieMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
 
     float start_angle = -FLEX_PI / 2.0f;
 
-    std::vector<Color> palette = {
-        Color(0.24f, 0.51f, 1.0f), Color(0.12f, 0.73f, 0.52f),
-        Color(1.0f, 0.75f, 0.04f), Color(1.0f, 0.34f, 0.2f),
-        Color(0.6f, 0.4f, 0.8f),   Color(0.0f, 0.8f, 0.8f)
-    };
-
     for (size_t i = 0; i < records.size(); ++i) {
         double val = get_double_val(records[i].get(y_field));
         float slice_angle = static_cast<float>((val / total) * 2.0 * FLEX_PI);
@@ -60,7 +54,9 @@ void PieMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
 
         auto slice_shape = ctx.arena.create<Shape>();
         slice_shape->set_path(buf);
-        slice_shape->set_fill(palette[i % palette.size()]);
+        const auto series = x_field.empty() ? std::to_string(i + 1) :
+            get_string_val(records[i].get(x_field));
+        slice_shape->set_fill(ctx.series_color(series));
         slice_shape->set_position_absolute(true);
         slice_shape->set_position(0, 0);
         ctx.overlay->add_child(slice_shape);
@@ -100,7 +96,7 @@ void PieMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
         }
 
         auto label = ctx.arena.create<Text>();
-        std::string label_text = get_string_val(records[i].get(x_field)) + ": " + std::to_string((int)val);
+        std::string label_text = get_string_val(records[i].get(x_field)) + ": " + format_chart_number(val);
         label->set_content(label_text);
         label->set_font_size(14.0f);
         label->set_color(Color(0.25f, 0.35f, 0.45f));

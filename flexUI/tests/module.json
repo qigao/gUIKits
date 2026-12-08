@@ -5,8 +5,8 @@
       "private": {
         "deps": [
           "flexUI_jinja_xml",
-          "sdk_salts_jinja_cmeta",
-          "sdk_salts_tiny_test"
+          "jinja",
+          "tinytest"
         ]
       },
       "sources": {
@@ -261,7 +261,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -301,7 +301,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -343,7 +343,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -385,7 +385,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../modules/controller",
@@ -428,7 +428,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -471,7 +471,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -513,7 +513,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -554,7 +554,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -595,7 +595,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -636,7 +636,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -678,8 +678,9 @@
       "private": {
         "deps": [
           "flexUI_controller_toad",
-          "sdk_salts_core",
-          "sdk_salts_tiny_test"
+          "salts",
+          "native_threads",
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -722,7 +723,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -763,7 +764,7 @@
       "private": {
         "deps": [
           "flexUI_gcanvas_application_input",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -805,7 +806,7 @@
       "private": {
         "deps": [
           "flexUI_gcanvas_input",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -847,7 +848,7 @@
       "private": {
         "deps": [
           "flexUI_gcanvas_plugin_window_host",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -911,7 +912,7 @@
       "private": {
         "deps": [
           "flexUI_gcanvas_window_host",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -951,7 +952,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -992,7 +993,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1033,7 +1034,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1076,7 +1077,7 @@
       "private": {
         "deps": [
           "flexUI_plugin_host",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/flexUI/modules/plugin_host",
@@ -1139,7 +1140,7 @@
         "deps": [
           "flexUI_plugin_host",
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -1229,7 +1230,7 @@
       "private": {
         "deps": [
           "flexUI_plugin_host",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/flexUI/modules/plugin_host",
@@ -1299,7 +1300,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1341,7 +1342,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1383,7 +1384,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -1425,7 +1426,7 @@
       "private": {
         "deps": [
           "flexUI_services",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include"
@@ -1451,7 +1452,7 @@
         "deps": [
           "flexUI",
           "nlohmann_json",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1494,7 +1495,7 @@
         "deps": [
           "flexUI",
           "nlohmann_json",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1536,7 +1537,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1577,7 +1578,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1619,7 +1620,7 @@
       "private": {
         "deps": [
           "flexUI_tailwind_native",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include"
@@ -1644,7 +1645,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -1686,7 +1687,7 @@
       "private": {
         "deps": [
           "flexUI_tailwindcss",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include"
@@ -1711,7 +1712,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -1753,7 +1754,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -1795,7 +1796,7 @@
       "private": {
         "deps": [
           "flexUI_controller_toad",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -1837,7 +1838,7 @@
       "private": {
         "deps": [
           "flexUI_controller_toad",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -1879,7 +1880,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1944,7 +1945,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -1988,7 +1989,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -2032,7 +2033,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -2074,7 +2075,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -2117,7 +2118,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -2158,7 +2159,7 @@
       "private": {
         "deps": [
           "flexUI_controller",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -2198,7 +2199,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -2241,7 +2242,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -2282,7 +2283,7 @@
         "deps": [
           "flexUI",
           "nlohmann_json",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -2323,7 +2324,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -2364,7 +2365,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -2441,7 +2442,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ]
       },
       "sources": {
@@ -2458,6 +2459,28 @@
         "timeout": 120
       }
     },
+    "test_view_reconciler": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "flexUI",
+          "tinytest"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_view_reconciler.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_view_reconciler",
+        "labels": [
+          "flexui",
+          "xml-runtime"
+        ],
+        "timeout": 120
+      }
+    },
     "test_flexui_tango_stream": {
       "kind": "executable",
       "private": {
@@ -2465,7 +2488,7 @@
           "flexUI",
           "flex_backend_tui",
           "tango",
-          "sdk_salts_tiny_test",
+          "tinytest",
           "native_threads"
         ],
         "includeDirs": [

@@ -93,7 +93,8 @@
         "deps": [
           "flex",
           "chart_ui",
-          "sdk_salts_core"
+          "salts",
+          "native_threads"
         ],
         "includeDirs": [
           "include"

@@ -116,10 +116,10 @@ static json_value_t* serialize_doc(StateDoc* doc) {
     if (!doc) return NULL;
     json_value_t* obj = json_create_object();
     if (doc->nodes) {
-        json_object_add(obj, "nodes", serialize_nodes(doc->nodes));
+        (void)json_object_add_checked(obj, "nodes", serialize_nodes(doc->nodes));
     }
     if (doc->transitions) {
-        json_object_add(obj, "transitions", serialize_transitions(doc->transitions));
+        (void)json_object_add_checked(obj, "transitions", serialize_transitions(doc->transitions));
     }
     return obj;
 }
@@ -133,9 +133,9 @@ static json_value_t* serialize_nodes(StateNode* n) {
             json_object_set_string(obj, "description", n->description);
         }
         if (n->doc) {
-            json_object_add(obj, "doc", serialize_doc(n->doc));
+            (void)json_object_add_checked(obj, "doc", serialize_doc(n->doc));
         }
-        json_array_add(arr, obj);
+        (void)json_array_add_checked(arr, obj);
         n = n->next;
     }
     return arr;
@@ -150,7 +150,7 @@ static json_value_t* serialize_transitions(StateTransition* t) {
         if (t->description) {
             json_object_set_string(obj, "description", t->description);
         }
-        json_array_add(arr, obj);
+        (void)json_array_add_checked(arr, obj);
         t = t->next;
     }
     return arr;
@@ -167,7 +167,7 @@ char* statediagram_to_json(StateDiagram* diagram) {
     }
 
     if (diagram->root) {
-        json_object_add(root, "root", serialize_doc(diagram->root));
+        (void)json_object_add_checked(root, "root", serialize_doc(diagram->root));
     }
 
     size_t len;

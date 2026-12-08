@@ -69,6 +69,7 @@ constexpr std::pair<std::string_view, std::string_view> icons[] = {
     {"clock", "M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0M12 6v6l4 2"},
     {"window", "M3 4h18v16H3zM3 9h18"},
     {"arrow", "M6 12h12m-5-5 5 5-5 5"},
+    {"move", "M12 2v20M2 12h20M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"},
     {"refresh", "M20 8a8 8 0 0 0-14-2L3 9m0-6v6h6m-5 7a8 8 0 0 0 14 2l3-3m0 6v-6h-6"},
     {"check", "m5 12 4 4 10-10"}};
 
@@ -169,10 +170,11 @@ void Workbench::label(std::string_view value, Rect r, float size, unsigned ink) 
   text(value, r, size, ink, false, false, true);
 }
 
-void Workbench::hit(Rect r, std::string name, std::function<void()> run, const Json *drag) {
+void Workbench::hit(Rect r, std::string name, std::function<void()> run, const Json *drag,
+                    std::optional<Selection> widget) {
   r = intersect(r, clip_);
   if (r.w > 1 && r.h > 1)
-    hits_.push_back({r, std::move(name), std::move(run), drag});
+    hits_.push_back({r, std::move(name), std::move(run), drag, std::move(widget)});
 }
 
 void Workbench::button(Rect r, std::string value, std::function<void()> run, unsigned fill,
@@ -209,10 +211,12 @@ void Workbench::clip(Rect r, const std::function<void()> &draw) {
 }
 
 void Workbench::scrollbar(const ScrollArea &area) {
-  if (area.limit <= 0 || area.rect.h <= 0)
+  const auto range = area.limit - area.minimum;
+  if (range <= 0 || area.rect.h <= 0)
     return;
-  const float thumb = std::max(16.0f, area.rect.h * area.rect.h / (area.rect.h + area.limit));
-  const auto offset = std::clamp(area.offset / area.limit, 0.0f, 1.0f);
+  const float thumb = std::min(area.rect.h,
+      std::max(16.0f, area.rect.h * area.rect.h / (area.rect.h + range)));
+  const auto offset = std::clamp((area.offset - area.minimum) / range, 0.0f, 1.0f);
   shape({area.rect.right() - 4, area.rect.y + (area.rect.h - thumb) * offset, 3, thumb},
         rgb(0x506784), 2);
 }
@@ -329,7 +333,8 @@ void Workbench::paint(float width, float height, flexUI::RenderCommandList &out)
   drop_targets_.clear();
   fields_.fill({});
   outline_.rect = gallery_.rect = inspector_.rect = stage_scroll_.rect = resize_handle_ = {};
-  shell_area_ = {};
+  shell_area_ = frame_titlebar_ = {};
+  stage_frame_doc_.clear();
   window_ = {0, 0, width, height};
   clip_ = window_;
   shape(window_, rgb(bg));
@@ -371,12 +376,12 @@ void Workbench::paint(float width, float height, flexUI::RenderCommandList &out)
     font_settings();
   else if (s_.quick)
     quick_dialog();
-  else if (s_.modal_open)
-    runtime_modal();
   if (drag_item_) {
     shape({mouse_x_ + 10, mouse_y_ + 8, 153, 23}, rgb(0x113149), 5, rgb(cyan), 1);
     text(drag_item_->value("label", ""), {mouse_x_ + 15, mouse_y_ + 8, 143, 23}, 10, cyan);
   }
+  if (widget_drag_ && widget_drag_->started)
+    draw_widget_drag();
   out_ = nullptr;
 }
 
@@ -1214,12 +1219,17 @@ void Workbench::status(Rect r) {
   const auto *drawer = s_.dock == Dock::Hidden ? "展开 XML 抽屉" : "收起 XML 抽屉";
   const float drawer_width = width(drawer, 12, true, false) + 16;
   const float drawer_x = r.right() - drawer_width - 8;
-  const char *hint = "Ctrl + 滚轮缩放 · 中键拖动";
+  const float save_width = 114;
+  const float save_x = drawer_x - save_width - 8;
+  const char *hint = "拖动控件 · Ctrl + 滚轮缩放 · 中键平移";
   const bool show_hint = r.w >= 1060 && stage_scroll_.rect.h > 0;
   const float hint_width = show_hint ? width(hint, 12, false, true) + 16 : 0;
-  text(s_.notice, {27, r.y, drawer_x - hint_width - 41, r.h}, 13, light);
+  text(s_.notice, {27, r.y, save_x - hint_width - 41, r.h}, 13, light);
   if (show_hint)
-    label(hint, {drawer_x - hint_width, r.y, hint_width - 8, r.h}, 12);
+    label(hint, {save_x - hint_width, r.y, hint_width - 8, r.h}, 12);
+  button({save_x, r.y + 3, save_width, 21}, "保存 Ctrl+S",
+         [this] { if (controls_.save) controls_.save(); }, raised, light, border, 12,
+         "Save project");
   button(
       {drawer_x, r.y + 3, drawer_width, 21}, drawer,
       [this] { s_.dock = s_.dock == Dock::Hidden ? Dock::Bottom : Dock::Hidden; }, raised, cyan, 0,
@@ -1262,10 +1272,6 @@ void Workbench::field_submit(Field id) {
       inline_ = {{}, {}};
     }
     break;
-  case UserName:
-  case UserRole:
-    project_.save_user(controls_.read(UserName), controls_.read(UserRole));
-    break;
   default:
     break;
   }
@@ -1278,6 +1284,8 @@ void Workbench::field_changed(Field field, const std::string &value) {
   case CodePane:
     if (s_.code == Code::Xml)
       project_.edit_source(value);
+    else if (s_.code == Code::Controller)
+      project_.edit_controller(value);
     break;
   case TreeSearch:
     outline_.offset = 0;
@@ -1291,12 +1299,6 @@ void Workbench::field_changed(Field field, const std::string &value) {
   case BindName:
     controls_.write(BindValue, binding_value(project_.selected(), value));
     break;
-  case RuntimeSearch:
-    s_.search = value;
-    break;
-  case RuntimeValue:
-    runtime_input_[runtime_value_id_] = value;
-    break;
   default:
     break;
   }
@@ -1307,29 +1309,36 @@ bool Workbench::event(const flexUI::Event &e) {
   using flexUI::KeyCode;
   using flexUI::KeyMod;
   using flexUI::MouseButton;
-  const bool dialog = s_.modal_open || s_.quick || s_.font_settings_open;
+  const bool dialog = s_.quick || s_.font_settings_open;
   const bool ctrl = (e.mods & static_cast<int>(KeyMod::Control)) != 0;
   const bool over_canvas = stage_scroll_.rect.inside(e.x, e.y);
   if (e.type == EventType::KeyDown) {
-    if (e.key == KeyCode::F9 && !s_.font_settings_open) {
-      live();
+    if (frame_drag_) {
+      if (e.key == KeyCode::Escape) {
+        frame_drag_.reset();
+        pressed_ = false;
+      }
       return true;
     }
-    if (e.key == KeyCode::F5 && s_.live && !s_.font_settings_open) {
-      project_.sync();
+    if (widget_drag_ && widget_drag_->started) {
+      if (e.key == KeyCode::Escape) {
+        widget_drag_.reset();
+        pressed_ = false;
+        pressed_name_.clear();
+      }
+      return true;
+    }
+    if (e.key == KeyCode::F9 && !s_.font_settings_open) {
+      live();
       return true;
     }
     if (e.key == KeyCode::Escape) {
       if (s_.font_settings_open)
         close_font_settings();
-      else if (s_.modal_open)
-        s_.modal_open = false;
       else if (s_.quick)
         s_.quick = false;
       else if (!inline_.id.empty())
         inline_ = {{}, {}};
-      else if (s_.department_menu)
-        s_.department_menu = false;
       else if (s_.palette && !s_.pinned)
         s_.palette = false;
       else
@@ -1403,17 +1412,22 @@ bool Workbench::event(const flexUI::Event &e) {
     return false;
   }
   if (e.type == EventType::FocusOut) {
+    const bool active = panning_stage_ || pressed_ || resizing_ || drag_item_;
     panning_stage_ = false;
-    if (!pressed_)
-      focus_.clear();
-    return false;
+    pressed_ = resizing_ = false;
+    drag_item_ = mouse_item_ = nullptr;
+    widget_drag_.reset();
+    frame_drag_.reset();
+    pressed_name_.clear();
+    focus_.clear();
+    return active;
   }
   if (e.type == EventType::MouseLeave && !pressed_ && !panning_stage_) {
     mouse_x_ = mouse_y_ = -1;
     return true;
   }
   if (e.type == EventType::MouseWheel) {
-    if (dialog)
+    if (dialog || frame_drag_)
       return true;
     for (auto *scroll : {&gallery_, &inspector_, &outline_}) {
       if (scroll->rect.inside(e.x, e.y)) {
@@ -1436,7 +1450,7 @@ bool Workbench::event(const flexUI::Event &e) {
     }
     return false;
   }
-  if (e.type == EventType::MouseDown && e.button == MouseButton::Middle && !dialog &&
+  if (e.type == EventType::MouseDown && e.button == MouseButton::Middle && !dialog && !pressed_ &&
       over_canvas && (!s_.palette || s_.pinned || !gallery_.rect.inside(e.x, e.y))) {
     panning_stage_ = true;
     last_stage_.clear();
@@ -1445,10 +1459,14 @@ bool Workbench::event(const flexUI::Event &e) {
     return true;
   }
   if (e.type == EventType::MouseDown && e.button == MouseButton::Left) {
+    if (panning_stage_)
+      return true;
     pressed_ = true;
     press_x_ = e.x;
     press_y_ = e.y;
     drag_item_ = mouse_item_ = nullptr;
+    widget_drag_.reset();
+    frame_drag_.reset();
     pressed_name_.clear();
     resizing_ = over_canvas && resize_handle_.inside(e.x, e.y);
     resize_width_ = s_.stage_width;
@@ -1457,7 +1475,14 @@ bool Workbench::event(const flexUI::Event &e) {
         continue;
       pressed_name_ = it->name;
       mouse_item_ = it->drag;
+      if (it->widget && !resizing_ && !dialog && !s_.live)
+        widget_drag_ = WidgetDrag{*it->widget};
       break;
+    }
+    if (pressed_name_.empty() && over_canvas && !resizing_ && !dialog && !s_.live &&
+        !gallery_.rect.inside(e.x, e.y) && frame_titlebar_.inside(e.x, e.y)) {
+      frame_drag_ = FrameDrag{frame_titlebar_, {}};
+      last_stage_.clear();
     }
     return true;
   }
@@ -1466,11 +1491,21 @@ bool Workbench::event(const flexUI::Event &e) {
       pan_stage(mouse_x_ - e.x, mouse_y_ - e.y);
     mouse_x_ = e.x;
     mouse_y_ = e.y;
+    if (frame_drag_) {
+      drag_frame(e.x, e.y);
+      return true;
+    }
     if (pressed_ && resizing_)
       s_.stage_width =
           std::clamp(resize_width_ + (e.x - press_x_) * 100 / s_.zoom, 480.0f, 1080.0f);
-    if (pressed_ && mouse_item_ && std::hypot(e.x - press_x_, e.y - press_y_) >= 7)
+    if (pressed_ && !resizing_ && (mouse_item_ || widget_drag_) &&
+        std::hypot(e.x - press_x_, e.y - press_y_) >= 7) {
       drag_item_ = mouse_item_;
+      if (widget_drag_ && !widget_drag_->started) {
+        widget_drag_->started = true;
+        last_stage_.clear();
+      }
+    }
     return true;
   }
   if (e.type == EventType::MouseUp && panning_stage_) {
@@ -1480,6 +1515,22 @@ bool Workbench::event(const flexUI::Event &e) {
   if (e.type != EventType::MouseUp || e.button != MouseButton::Left || !pressed_)
     return false;
   pressed_ = false;
+  if (frame_drag_) {
+    finish_frame_drag(e.x, e.y);
+    return true;
+  }
+  if (widget_drag_) {
+    const auto drag = *widget_drag_;
+    const auto placement = drag.started ? widget_placement(e.x, e.y) : std::nullopt;
+    widget_drag_.reset();
+    if (drag.started) {
+      if (placement && project_.move_widget(drag.source, placement->target.selection,
+                                           placement->drop))
+        synchronize_selection();
+      pressed_name_.clear();
+      return true;
+    }
+  }
   if (resizing_) {
     resizing_ = false;
     return true;

@@ -13,7 +13,7 @@
       "private": {
         "deps": [
           "flex_expression",
-          "sdk_salts_mustache",
+          "mustache",
           "stun_dotgraph_layout"
         ],
         "includeDirs": [
@@ -78,12 +78,12 @@
           "tool": "lemon",
           "args": [
             "-q",
-            "-T$root/tools/lemon/lempar.c",
             "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.y"
           ],
           "inputs": [
             "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.y",
-            "$root/tools/lemon/lempar.c"
+            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
           ],
           "outputs": [
             "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.c",
@@ -127,7 +127,7 @@
         "deps": [
           "dotgraph",
           "flex_dotgraph_adapter",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm",
@@ -233,7 +233,7 @@
           "flex_dotgraph_adapter",
           "chart_ui",
           "flex",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm",

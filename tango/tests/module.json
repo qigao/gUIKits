@@ -5,7 +5,8 @@
       "private": {
         "deps": [
           "tango",
-          "sdk_salts_core"
+          "salts",
+          "native_threads"
         ],
         "includeDirs": [
           "../src"
@@ -81,7 +82,8 @@
       "private": {
         "deps": [
           "tango",
-          "sdk_salts_core"
+          "salts",
+          "native_threads"
         ],
         "defines": {
           "HAS_ZSTD": "1"

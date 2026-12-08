@@ -7,8 +7,9 @@
       "kind": "static",
       "public": {
         "deps": [
-          "sdk_salts_unicode",
-          "sdk_salts_core"
+          "unicode",
+          "salts",
+          "native_threads"
         ],
         "includeDirs": [
           "include"

@@ -297,6 +297,67 @@ WidgetRegistry WidgetRegistry::builtins() {
     require_registration(registry.register_element(tag, UiContentModel::TextAndChildren));
   }
 
+  // Declarative composite child elements for Mode A XML schemas.
+  {
+    UiNodeDescriptor option_schema{UiNodeKind::Container, UiContentModel::Text};
+    option_schema.properties = {
+        {"value", UiPropertyKind::String, false},
+        {"label", UiPropertyKind::String, false},
+        {"disabled", UiPropertyKind::Boolean, false},
+        {"selected", UiPropertyKind::Boolean, false},
+    };
+    require_registration(registry.register_element("option", std::move(option_schema)));
+
+    UiNodeDescriptor tab_schema{UiNodeKind::Container, UiContentModel::TextAndChildren};
+    tab_schema.properties = {
+        {"title", UiPropertyKind::String, false},
+        {"label", UiPropertyKind::String, false},
+        {"value", UiPropertyKind::String, false},
+        {"disabled", UiPropertyKind::Boolean, false},
+        {"active", UiPropertyKind::Boolean, false},
+    };
+    require_registration(registry.register_element("tab", std::move(tab_schema)));
+
+    UiNodeDescriptor accordion_item_schema{UiNodeKind::Container, UiContentModel::TextAndChildren};
+    accordion_item_schema.properties = {
+        {"title", UiPropertyKind::String, false},
+        {"label", UiPropertyKind::String, false},
+        {"value", UiPropertyKind::String, false},
+        {"expanded", UiPropertyKind::Boolean, false},
+        {"content_height", UiPropertyKind::Number, false},
+    };
+    require_registration(
+        registry.register_element("accordion-item", std::move(accordion_item_schema)));
+
+    UiNodeDescriptor column_schema{UiNodeKind::Container, UiContentModel::Empty};
+    column_schema.properties = {
+        {"field", UiPropertyKind::String, false},
+        {"title", UiPropertyKind::String, false},
+        {"header", UiPropertyKind::String, false},
+        {"width", UiPropertyKind::Number, false},
+    };
+    require_registration(registry.register_element("column", std::move(column_schema)));
+
+    UiNodeDescriptor if_schema{UiNodeKind::Container, UiContentModel::Children};
+    if_schema.properties = {
+        {"cond", UiPropertyKind::String, true},
+    };
+    require_registration(registry.register_element("if", std::move(if_schema)));
+
+    UiNodeDescriptor repeat_schema{UiNodeKind::Container, UiContentModel::SingleChild};
+    repeat_schema.properties = {
+        {"items", UiPropertyKind::String, true},
+        {"key", UiPropertyKind::String, false},
+        {"as", UiPropertyKind::String, false},
+        {"virtual", UiPropertyKind::Boolean, false},
+        {"item-height", UiPropertyKind::Number, false},
+        {"gap", UiPropertyKind::Number, false},
+        {"overscan", UiPropertyKind::Integer, false},
+    };
+    repeat_schema.is_template_container = true;
+    require_registration(registry.register_element("repeat", std::move(repeat_schema)));
+  }
+
   require_registration(registry.register_widget("button", [](const UiNodeDefinition &node) {
     auto widget = std::make_unique<ButtonWidget>(text_property(node));
     widget->set_disabled(bool_property(node, "disabled"));
@@ -351,19 +412,66 @@ WidgetRegistry WidgetRegistry::builtins() {
     widget->set_disabled(bool_property(node, "disabled"));
     return widget;
   }, UiContentModel::Text));
-  require_registration(registry.register_widget("select", [](const UiNodeDefinition &node) {
-    auto widget = std::make_unique<SelectWidget>(list_property(node, "options"),
-                                                 integer_property(node, "selected_index", -1));
-    widget->set_disabled(bool_property(node, "disabled"));
-    return widget;
-  }, UiContentModel::Empty));
+  {
+    UiNodeDescriptor select_schema{UiNodeKind::Widget, UiContentModel::Children};
+    select_schema.properties = {
+        {"options", UiPropertyKind::String, false},
+        {"selected_index", UiPropertyKind::Integer, false},
+        {"value", UiPropertyKind::String, false},
+        {"disabled", UiPropertyKind::Boolean, false},
+    };
+    select_schema.allowed_child_tags = {"option"};
+    select_schema.consumes_children_as_model = true;
+    require_registration(registry.register_widget("select", [](const UiNodeDefinition &node) {
+      std::vector<std::string> options = list_property(node, "options");
+      if (!options.empty() && !node.children.empty()) {
+        throw std::invalid_argument("select '" + node.id +
+                                    "' cannot declare both options attribute and <option> children");
+      }
+      int child_selected_index = -1;
+      for (std::size_t index = 0; index < node.children.size(); ++index) {
+        const auto &child = node.children[index];
+        std::string label = string_property(child, "label", text_property(child));
+        if (label.empty()) {
+          label = string_property(child, "value");
+        }
+        options.push_back(std::move(label));
+        if (bool_property(child, "selected")) {
+          child_selected_index = static_cast<int>(index);
+        }
+      }
+      int selected_index = integer_property(node, "selected_index", child_selected_index);
+      if (selected_index < 0 && find_property(node, "value")) {
+        const std::string target = string_property(node, "value");
+        for (std::size_t index = 0; index < options.size(); ++index) {
+          if (options[index] == target) {
+            selected_index = static_cast<int>(index);
+            break;
+          }
+        }
+      }
+      auto widget = std::make_unique<SelectWidget>(options, selected_index);
+      widget->set_disabled(bool_property(node, "disabled"));
+      return widget;
+    }, std::move(select_schema)));
+  }
   require_registration(registry.register_widget("tooltip", [](const UiNodeDefinition &node) {
     return std::make_unique<TooltipWidget>(text_property(node));
   }, UiContentModel::TextAndChildren));
   require_registration(registry.register_widget("modal", [](const UiNodeDefinition &node) {
     return std::make_unique<ModalWidget>(string_property(node, "title"));
   }, UiContentModel::TextAndChildren));
-  register_default_widget<TabsWidget>(registry, "tabs", UiContentModel::Children);
+  {
+    UiNodeDescriptor tabs_schema{UiNodeKind::Widget, UiContentModel::Children};
+    tabs_schema.properties = {
+        {"active_index", UiPropertyKind::Integer, false},
+        {"active_id", UiPropertyKind::String, false},
+    };
+    tabs_schema.allowed_child_tags = {"tab"};
+    require_registration(registry.register_widget(
+        "tabs", [](const UiNodeDefinition &) { return std::make_unique<TabsWidget>(); },
+        std::move(tabs_schema)));
+  }
   require_registration(registry.register_widget("image", [](const UiNodeDefinition &node) {
     return std::make_unique<ImageWidget>(string_property(node, "src"));
   }, UiContentModel::Empty));
@@ -375,12 +483,83 @@ WidgetRegistry WidgetRegistry::builtins() {
   require_registration(registry.register_widget("toast", [](const UiNodeDefinition &node) {
     return std::make_unique<ToastWidget>(string_property(node, "message", text_property(node)));
   }, UiContentModel::Text));
-  require_registration(registry.register_widget("dropdown", [](const UiNodeDefinition &node) {
-    return std::make_unique<DropdownWidget>(string_property(node, "placeholder", "Select..."));
-  }, UiContentModel::Empty));
-  register_default_widget<AccordionWidget>(registry, "accordion", UiContentModel::Children);
+  {
+    UiNodeDescriptor dropdown_schema{UiNodeKind::Widget, UiContentModel::Children};
+    dropdown_schema.properties = {
+        {"placeholder", UiPropertyKind::String, false},
+        {"value", UiPropertyKind::String, false},
+        {"selected_index", UiPropertyKind::Integer, false},
+    };
+    dropdown_schema.allowed_child_tags = {"option"};
+    dropdown_schema.consumes_children_as_model = true;
+    require_registration(registry.register_widget("dropdown", [](const UiNodeDefinition &node) {
+      auto widget =
+          std::make_unique<DropdownWidget>(string_property(node, "placeholder", "Select..."));
+      int child_selected_index = -1;
+      for (std::size_t index = 0; index < node.children.size(); ++index) {
+        const auto &child = node.children[index];
+        const std::string label = string_property(child, "label", text_property(child));
+        const std::string value = string_property(child, "value", label);
+        const bool disabled = bool_property(child, "disabled");
+        widget->add_option(label, value, disabled);
+        if (bool_property(child, "selected")) {
+          child_selected_index = static_cast<int>(index);
+        }
+      }
+      if (find_property(node, "value")) {
+        widget->set_selected_value(string_property(node, "value"));
+      } else if (find_property(node, "selected_index")) {
+        widget->set_selected_index(integer_property(node, "selected_index", -1));
+      } else if (child_selected_index >= 0) {
+        widget->set_selected_index(child_selected_index);
+      }
+      return widget;
+    }, std::move(dropdown_schema)));
+  }
+  {
+    UiNodeDescriptor accordion_schema{UiNodeKind::Widget, UiContentModel::Children};
+    accordion_schema.properties = {
+        {"allow_multiple", UiPropertyKind::Boolean, false},
+    };
+    accordion_schema.allowed_child_tags = {"accordion-item"};
+    accordion_schema.consumes_children_as_model = true;
+    require_registration(registry.register_widget("accordion", [](const UiNodeDefinition &node) {
+      auto widget = std::make_unique<AccordionWidget>();
+      widget->set_allow_multiple(bool_property(node, "allow_multiple"));
+      for (std::size_t index = 0; index < node.children.size(); ++index) {
+        const auto &child = node.children[index];
+        const std::string title =
+            string_property(child, "title", string_property(child, "label", text_property(child)));
+        const std::string section_id =
+            !child.id.empty()
+                ? child.id
+                : string_property(child, "value",
+                                  title.empty() ? ("section-" + std::to_string(index)) : title);
+        const float content_height = float_property(child, "content_height", 100.0F);
+        widget->add_section(title, section_id, content_height);
+        if (bool_property(child, "expanded")) {
+          widget->expand(section_id);
+        }
+      }
+      return widget;
+    }, std::move(accordion_schema)));
+  }
   register_default_widget<CalendarWidget>(registry, "calendar", UiContentModel::Empty);
-  register_default_widget<TableWidget>(registry, "table", UiContentModel::Children);
+  {
+    UiNodeDescriptor table_schema{UiNodeKind::Widget, UiContentModel::Children};
+    table_schema.allowed_child_tags = {"column"};
+    table_schema.consumes_children_as_model = true;
+    require_registration(registry.register_widget("table", [](const UiNodeDefinition &node) {
+      auto widget = std::make_unique<TableWidget>();
+      for (const auto &child : node.children) {
+        const std::string header = string_property(
+            child, "title", string_property(child, "header", string_property(child, "field")));
+        const float width = float_property(child, "width", 100.0F);
+        widget->add_column(header, width);
+      }
+      return widget;
+    }, std::move(table_schema)));
+  }
   register_default_widget<TreeWidget>(registry, "tree", UiContentModel::Children);
   register_default_widget<ColorPickerWidget>(registry, "colorpicker", UiContentModel::Empty);
   register_default_widget<GroupButtonWidget>(registry, "group-button", UiContentModel::Children);

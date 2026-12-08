@@ -1,13 +1,5 @@
 {
-  "modules": [
-    "dxf",
-    "dxf/dwg2dxf",
-    "dxf/dwg2text",
-    "dxf/tests",
-    "miniblas",
-    "nfd/src"
-  ],
-  "include": [
-    "OpenXLSX.json"
+  "modules": [ 
+    "miniblas" 
   ]
 }

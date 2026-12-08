@@ -37,4 +37,10 @@ flexUI::WidgetRegistryError register_graph_canvas_widget(
     std::shared_ptr<GraphEditDocument> document,
     GraphCanvasRoutingMode mode = GraphCanvasRoutingMode::Synchronous);
 
+// Runs the same command as the shortcuts on this mounted canvas. The caller
+// borrows its host Element for the duration of the command.
+GraphEditStatus layout_graph_canvas_selection(flexUI::Element &host,
+                                              GraphSelectionAxis axis,
+                                              GraphSelectionLayout operation);
+
 } // namespace charts::ui

@@ -31,7 +31,7 @@
       "private": {
         "deps": [
           "flex_backend_vulkan",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include"
@@ -54,7 +54,7 @@
       "private": {
         "deps": [
           "flex_backend_vulkan",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include"

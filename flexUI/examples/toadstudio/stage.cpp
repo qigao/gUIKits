@@ -174,7 +174,7 @@ float Workbench::desired(Xml node, float factor, bool horizontal) const {
   const auto paddings = horizontal ? st.padding[1] + st.padding[3] : st.padding[0] + st.padding[2];
   if (!container(node)) {
     if (horizontal) {
-      if (name == "DataTable")
+      if (name == "DataTable" || name == "Chart")
         return 340 * factor;
       if (name == "Input")
         return 150 * factor;
@@ -184,7 +184,7 @@ float Workbench::desired(Xml node, float factor, bool horizontal) const {
       return std::max(40 * factor,
                       width(caption, st.font, st.bold, false) + paddings + 12 * factor);
     }
-    if (name == "DataTable")
+    if (name == "DataTable" || name == "Chart")
       return 247 * factor;
     if (name == "StatCard")
       return 73 * factor;
@@ -226,6 +226,7 @@ void Workbench::zoom_stage(int level, float x, float y) {
 void Workbench::reset_stage_zoom(int level) {
   s_.zoom = std::clamp(level, min_zoom, max_zoom);
   stage_scroll_x_ = stage_scroll_.offset = 0;
+  frame_offsets_.erase(stage_frame_doc_);
   zoom_anchor_.reset();
   last_stage_.clear();
 }
@@ -240,8 +241,37 @@ void Workbench::fit_stage() {
 }
 
 void Workbench::pan_stage(float dx, float dy) {
-  stage_scroll_x_ = std::clamp(stage_scroll_x_ + dx, 0.0f, stage_scroll_limit_x_);
-  stage_scroll_.offset = std::clamp(stage_scroll_.offset + dy, 0.0f, stage_scroll_.limit);
+  stage_scroll_x_ = std::clamp(stage_scroll_x_ + dx, stage_scroll_min_x_, stage_scroll_limit_x_);
+  stage_scroll_.offset = std::clamp(stage_scroll_.offset + dy, stage_scroll_.minimum,
+                                    stage_scroll_.limit);
+}
+
+void Workbench::drag_frame(float x, float y) {
+  const auto &viewport = stage_scroll_.rect;
+  if (stage_frame_doc_.empty() || viewport.w <= 0 || viewport.h <= 0)
+    return;
+  const auto &title = frame_drag_->titlebar;
+  const auto visible_w = std::min({64.0f, title.w, viewport.w});
+  const auto visible_h = std::min({18.0f, title.h, viewport.h});
+  frame_drag_->delta = {
+      std::clamp(x - press_x_, viewport.x + visible_w - title.right(),
+                 viewport.right() - visible_w - title.x),
+      std::clamp(y - press_y_, viewport.y + visible_h - title.bottom(),
+                 viewport.bottom() - visible_h - title.y)};
+}
+
+void Workbench::finish_frame_drag(float x, float y) {
+  drag_frame(x, y);
+  const auto delta = frame_drag_->delta;
+  frame_drag_.reset();
+  if (stage_frame_doc_.empty() || (delta.x == 0 && delta.y == 0))
+    return;
+  // Move any existing pan into the frame placement so the release leaves
+  // the frame exactly where the pointer put it.
+  auto &placement = frame_offsets_[stage_frame_doc_];
+  placement.x += delta.x - stage_scroll_x_;
+  placement.y += delta.y - stage_scroll_.offset;
+  stage_scroll_x_ = stage_scroll_.offset = 0;
 }
 
 float Workbench::stage_zoom_controls(Rect r) {
@@ -270,7 +300,12 @@ float Workbench::stage_zoom_controls(Rect r) {
 
 void Workbench::stage(Rect r) {
   stage_selection_ = {};
-  department_anchor_ = {};
+  if (s_.live) {
+    stage_scroll_.rect = {};
+    shape(r, rgb(0x080f20));
+    text("FlexUI 运行预览已在独立窗口打开", r, 14, light, false, true);
+    return;
+  }
   const auto doc = s_.selection.doc;
   const auto breadcrumb_h = 32;
   shape({r.x, r.y, r.w, breadcrumb_h}, rgb(0x0c1425), 0, rgb(border), 1);
@@ -306,7 +341,7 @@ void Workbench::stage(Rect r) {
       for (float x = r.x + 8; x < r.right(); x += 18)
         shape({x, y, 1.5f, 1.5f}, rgb(0x273a56));
 
-    const std::string active = s_.live ? s_.runtime_doc : doc;
+    const auto &active = doc;
     const bool nested = s_.embedded && (active == user_page || active == "DeptManagePage.ui.xml");
     const std::string render_doc = nested ? shell : active;
     const float base_width = std::min(r.w - 2 * canvas_margin_x, s_.stage_width);
@@ -319,10 +354,33 @@ void Workbench::stage(Rect r) {
                                : render_doc == "AuthStore.dm.xml" || render_doc == "app.project.xml"
                                    ? 290 * scale
                                    : 400 * scale;
-    const float origin_x = r.x + std::max(canvas_margin_x, (r.w - frame_width) / 2);
-    const float origin_y = stage_scroll_.rect.y + canvas_margin_top;
-    stage_scroll_limit_x_ = std::max(0.0f, frame_width + 2 * canvas_margin_x - r.w);
-    stage_scroll_.limit = std::max(0.0f, frame_height + canvas_margin_y - stage_scroll_.rect.h);
+    FrameOffset placement;
+    if (std::string_view(project_.root(render_doc).name()) == "ui") {
+      stage_frame_doc_ = render_doc;
+      if (const auto it = frame_offsets_.find(render_doc); it != frame_offsets_.end())
+        placement = it->second;
+    }
+    if (frame_drag_ && !stage_frame_doc_.empty()) {
+      placement.x += frame_drag_->delta.x;
+      placement.y += frame_drag_->delta.y;
+    }
+    const auto &viewport = stage_scroll_.rect;
+    const auto nominal_x = viewport.x + std::max(canvas_margin_x, (r.w - frame_width) / 2);
+    const float origin_x = nominal_x + placement.x;
+    const float origin_y = viewport.y + canvas_margin_top + placement.y;
+    stage_scroll_min_x_ = std::min(0.0f, origin_x - viewport.x - canvas_margin_x);
+    stage_scroll_limit_x_ = std::max(0.0f, origin_x + frame_width + canvas_margin_x -
+                                               viewport.right());
+    stage_scroll_.minimum = std::min(0.0f, placement.y);
+    stage_scroll_.limit = std::max(0.0f, frame_height + canvas_margin_y + placement.y - viewport.h);
+    if (frame_drag_) {
+      // Freeze the camera during the gesture, even when the frame moves
+      // back inside the ordinary scroll range.
+      stage_scroll_min_x_ = std::min(stage_scroll_min_x_, stage_scroll_x_);
+      stage_scroll_limit_x_ = std::max(stage_scroll_limit_x_, stage_scroll_x_);
+      stage_scroll_.minimum = std::min(stage_scroll_.minimum, stage_scroll_.offset);
+      stage_scroll_.limit = std::max(stage_scroll_.limit, stage_scroll_.offset);
+    }
     if (zoom_anchor_) {
       const auto anchor = *zoom_anchor_;
       stage_scroll_x_ = origin_x + frame_width * anchor.fraction_x - anchor.x;
@@ -335,17 +393,21 @@ void Workbench::stage(Rect r) {
     canvas_zoom_ = zoom;
     shape(shell_area_, rgb(bg), 12 * zoom, rgb(0x364865), 1);
     const Rect bar{shell_area_.x + zoom, shell_area_.y + zoom, shell_area_.w - 2 * zoom, 32 * zoom};
-    shape(bar, rgb(0x080f21), 9 * zoom);
+    if (!stage_frame_doc_.empty())
+      frame_titlebar_ = bar;
+    const bool moving_frame = frame_drag_ ||
+        (viewport.inside(mouse_x_, mouse_y_) && frame_titlebar_.inside(mouse_x_, mouse_y_));
+    shape(bar, rgb(moving_frame ? 0x142844 : 0x080f21), 9 * zoom);
     circle(bar.x + 18 * zoom, bar.y + 15 * zoom, 4.6f * zoom, 0xe11d48);
     circle(bar.x + 34 * zoom, bar.y + 15 * zoom, 4.6f * zoom, 0xeab308);
     circle(bar.x + 50 * zoom, bar.y + 15 * zoom, 4.6f * zoom, 0x059669);
     const auto title = nested ? "MainShell [Viewport => " + active + "]" : active;
-    const auto *mode = s_.live ? "● Preview VM" : "● WYSIWYG Direct Edit";
+    const auto *mode = stage_frame_doc_.empty() ? "WYSIWYG" : "拖动标题栏";
     const float mode_width = std::min(bar.w * .4f, width(mode, 11 * zoom, false, true) + 1);
     const float mode_x = bar.right() - mode_width - 9 * zoom;
     label(title, {bar.x + 69 * zoom, bar.y, mode_x - bar.x - 77 * zoom, 30 * zoom},
           12 * zoom, light);
-    label(mode, {mode_x, bar.y, mode_width, 30 * zoom}, 11 * zoom, s_.live ? mint : cyan);
+    label(mode, {mode_x, bar.y, mode_width, 30 * zoom}, 11 * zoom, cyan);
 
     const Rect frame_body{shell_area_.x + zoom, bar.bottom(), shell_area_.w - 2 * zoom,
                           shell_area_.h - 34 * zoom};
@@ -382,46 +444,23 @@ void Workbench::stage(Rect r) {
     resize_handle_ = {shell_area_.right() + 3, shell_area_.y + shell_area_.h * .46f, 9, 63};
     shape(resize_handle_, rgb(raised), 4, rgb(border), 1);
     shape({resize_handle_.x + 3, resize_handle_.y + 17, 3, 29}, rgb(faint), 2);
-    if (!s_.live)
-      draw_selection();
-    if (s_.live && s_.department_menu && department_anchor_.w > 0) {
-      const auto a = department_anchor_;
-      const auto w = std::max(154.0f, a.w);
-      float y = a.bottom() + 2;
-      shape({a.x, y, w, 25.0f * (project_.users.size() + 1)}, rgb(bg), 7, rgb(border), 1);
-      button(
-          {a.x + 2, y + 2, w - 4, 23}, "全部研发部门",
-          [this] {
-            s_.department.clear();
-            s_.department_menu = false;
-          },
-          pane, light, border);
-      y += 25;
-      for (const auto &u : project_.users) {
-        const auto dept = u.dept;
-        button(
-            {a.x + 2, y + 2, w - 4, 23}, dept,
-            [this, dept] {
-              s_.department = dept;
-              s_.department_menu = false;
-            },
-            pane, light, border);
-        y += 25;
-      }
-    }
+    draw_selection();
   });
   scrollbar(stage_scroll_);
-  if (stage_scroll_limit_x_ > 0 && stage_scroll_.rect.h > 0) {
+  const float range = stage_scroll_limit_x_ - stage_scroll_min_x_;
+  if (range > 0 && stage_scroll_.rect.h > 0) {
     const auto &viewport = stage_scroll_.rect;
-    const float thumb = std::max(16.0f, viewport.w * viewport.w /
-                                           (viewport.w + stage_scroll_limit_x_));
-    const float left = viewport.x + (viewport.w - thumb) * stage_scroll_x_ / stage_scroll_limit_x_;
+    const float thumb = std::min(viewport.w, std::max(16.0f, viewport.w * viewport.w /
+                                                             (viewport.w + range)));
+    const float left = viewport.x + (viewport.w - thumb) *
+                                        (stage_scroll_x_ - stage_scroll_min_x_) / range;
     shape({left, viewport.bottom() - 4, thumb, 3}, rgb(0x506784), 2);
   }
   draw_tray(tray_);
 }
 
-void Workbench::render_node(Xml node, const std::string &doc, Rect box, float factor) {
+void Workbench::render_node(Xml node, const std::string &doc, Rect box, float factor,
+                             bool horizontal) {
   if (!node || box.w < 1 || box.h < 1)
     return;
   const std::string type = klass(node);
@@ -440,7 +479,8 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
   const Rect hitbox{std::max(box.x, clip_.x), std::max(box.y, clip_.y),
                     std::min(box.right(), clip_.right()) - std::max(box.x, clip_.x),
                     std::min(box.bottom(), clip_.bottom()) - std::max(box.y, clip_.y)};
-  if (!s_.live && hitbox.w > 2 && hitbox.h > 2) {
+  if (hitbox.w > 2 && hitbox.h > 2) {
+    stage_targets_.push_back({hitbox, sel, accepts && type != "Viewport", horizontal});
     if (accepts)
       drop_targets_.push_back({hitbox, sel, true});
     hit(hitbox, "Design " + doc + ":" + id, [this, sel] {
@@ -452,15 +492,15 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
       choose(sel.doc, sel.id);
       if (double_click && !container(project_.selected()))
         edit_inline(sel);
-    });
+    }, nullptr, std::string_view(node.parent().name()) == "widget"
+                     ? std::optional<Selection>{sel} : std::nullopt);
     if (active)
       stage_selection_ = hitbox;
   }
 
   if (type == "Viewport") {
-    const std::string current =
-        s_.live ? (s_.runtime_doc == "DeptManagePage.ui.xml" ? s_.runtime_doc : user_page)
-                : (s_.selection.doc == "DeptManagePage.ui.xml" ? s_.selection.doc : user_page);
+    const std::string current = s_.selection.doc == "DeptManagePage.ui.xml"
+                                    ? s_.selection.doc : user_page;
     shape({inner.x, inner.y, inner.w, 27 * factor}, rgb(0x070e20), 0, rgb(border), 1);
     label("<Viewport id=\"" + id + "\" active=\"" + current.substr(0, current.find('.')) + "\" />",
           {inner.x + 9 * factor, inner.y, inner.w - 207 * factor, 27 * factor}, 10 * factor, mint);
@@ -470,12 +510,7 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
       button(
           {tx, inner.y + 4 * factor, 92 * factor, 20 * factor},
           name == user_page ? "员工列表" : "部门管理",
-          [this, name] {
-            if (s_.live)
-              s_.runtime_doc = name;
-            else
-              choose(name);
-          },
+          [this, name] { choose(name); },
           on ? 0x105747 : raised, on ? mint : dim, border, 9 * factor);
       tx += 97 * factor;
     }
@@ -517,7 +552,7 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
         render_node(children[i], doc,
                     {inner.x + col * (cell + st.gap), inner.y + row * (h + st.gap),
                      cell * span + st.gap * (span - 1), h},
-                    factor);
+                    factor, true);
         col += span;
       }
     } else if (!children.empty()) {
@@ -553,14 +588,57 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
         const auto align = st.stretch ? 0 : (cross - size) / 2;
         const Rect child = st.row ? Rect{pos, inner.y + align, length, size}
                                   : Rect{inner.x + align, pos, size, length};
-        render_node(children[i], doc, child, factor);
+        render_node(children[i], doc, child, factor, st.row);
         pos += length + gap * ratio;
       }
     }
   } else
     draw_widget(node, doc, box, st, factor);
-  if (!s_.live && accepts && drag_item_ && hitbox.inside(mouse_x_, mouse_y_))
+  if (accepts && drag_item_ && hitbox.inside(mouse_x_, mouse_y_))
     shape(hitbox, rgb(active ? 0x16516e : cyan, active ? .12f : .055f), 6, rgb(cyan, .55f), 1.3f);
+}
+
+std::optional<Workbench::WidgetPlacement> Workbench::widget_placement(float x, float y) const {
+  if (!widget_drag_ || s_.live || s_.quick || s_.font_settings_open ||
+      !stage_scroll_.rect.inside(x, y) || gallery_.rect.inside(x, y))
+    return {};
+  for (auto it = stage_targets_.rbegin(); it != stage_targets_.rend(); ++it) {
+    if (!it->area.inside(x, y))
+      continue;
+    const auto &r = it->area;
+    const float position = it->horizontal ? (x - r.x) / r.w : (y - r.y) / r.h;
+    const auto drop = it->accepts_children && position > .25f && position < .75f
+                          ? WidgetDrop::Inside
+                          : position < .5f ? WidgetDrop::Before : WidgetDrop::After;
+    if (project_.can_move_widget(widget_drag_->source, it->selection, drop))
+      return WidgetPlacement{*it, drop};
+    return {};
+  }
+  return {};
+}
+
+void Workbench::draw_widget_drag() {
+  const auto placement = widget_placement(mouse_x_, mouse_y_);
+  if (placement) {
+    const auto &target = placement->target;
+    const auto &r = target.area;
+    clip(stage_scroll_.rect, [&] {
+      if (placement->drop == WidgetDrop::Inside)
+        shape(r, rgb(cyan, .10f), 5, rgb(cyan), 2);
+      else if (target.horizontal) {
+        const auto x = placement->drop == WidgetDrop::Before ? r.x + 1 : r.right() - 1;
+        line(x, r.y, x, r.bottom(), rgb(cyan), 2);
+      } else {
+        const auto y = placement->drop == WidgetDrop::Before ? r.y + 1 : r.bottom() - 1;
+        line(r.x, y, r.right(), y, rgb(cyan), 2);
+      }
+    });
+  }
+  const auto label_x = std::clamp(mouse_x_ + 12, 0.0f, std::max(0.0f, window_.right() - 174));
+  const auto label_y = std::clamp(mouse_y_ + 10, 0.0f, std::max(0.0f, window_.bottom() - 24));
+  const Rect badge{label_x, label_y, 174, 24};
+  shape(badge, rgb(0x113149), 5, rgb(placement ? cyan : border), 1);
+  label("移动 #" + widget_drag_->source.id, badge.inset(7, 0), 11, placement ? cyan : dim);
 }
 
 std::string Workbench::evaluated(Xml node, std::string_view name) const {
@@ -592,60 +670,27 @@ void Workbench::draw_widget(Xml node, const std::string &doc, Rect r, const Styl
   if (type == "Input") {
     shape(r, st.fill.a > 0 ? st.fill : rgb(0x10182b), st.radius > 0 ? st.radius : 6, rgb(raised),
           1);
-    const auto placeholder = prop(node, "placeholder");
-    if (s_.live && (id == "searchInput" || id == "inpAccount" || id == runtime_value_id_)) {
-      field(id == "searchInput" ? RuntimeSearch : RuntimeValue, r.inset(8, 1), placeholder, false,
-            ui_font_size(st.font));
-    } else {
-      const auto value = runtime_input_.find(id);
-      text(s_.live && value != runtime_input_.end() && !value->second.empty() ? value->second
-                                                                              : placeholder,
-           r.inset(11 * factor, 0), st.font, dim);
-      if (s_.live)
-        hit(r, "Focus runtime input " + id, [this, id] {
-          runtime_value_id_ = id;
-          controls_.write(RuntimeValue, runtime_input_[id]);
-          controls_.focus(RuntimeValue);
-        });
-    }
-    if (s_.live && id == "inpAccount" && runtime_value_id_ != id) {
-      runtime_value_id_ = id;
-    }
+    text(prop(node, "placeholder"), r.inset(11 * factor, 0), st.font, dim);
   } else if (type == "Select") {
-    text(id == "deptSelect" && !s_.department.empty() ? s_.department : content,
-         {cell.x, r.y, r.w - 25 * factor, r.h}, st.font, text_ink);
+    text(content, {cell.x, r.y, r.w - 25 * factor, r.h}, st.font, text_ink);
     text("⌄", {r.right() - 17 * factor, r.y, 14 * factor, r.h}, 11 * factor, dim, true);
-    if (s_.live)
-      hit(r, "Open department options", [this] { s_.department_menu = !s_.department_menu; });
-    if (s_.live && s_.department_menu && id == "deptSelect")
-      department_anchor_ = r;
   } else if (type == "Button") {
-    const bool pending =
-        (id == "btnSync" || std::string_view(node.attribute("action").value()) == "actRefresh") &&
-        s_.syncing_until != Clock::time_point{};
-    const std::string shown = pending ? "同步中…" : content;
     if (id == "btnSync" && r.w > 75 * factor &&
         r.h > std::max(36 * factor, 22 * factor + ui_font_size(st.font))) {
       icon("refresh", {cell.x, r.y + 9 * factor, 13 * factor, 13 * factor}, light);
-      text(shown, {cell.x, r.y + 18 * factor, r.w - 10 * factor, r.h - 20 * factor}, st.font,
+      text(content, {cell.x, r.y + 18 * factor, r.w - 10 * factor, r.h - 20 * factor}, st.font,
            text_ink, st.bold);
     } else {
-      text(shown.empty() ? id : shown, r.inset(5 * factor, 0), st.font, text_ink, st.bold, true);
+      text(content.empty() ? id : content, r.inset(5 * factor, 0), st.font, text_ink, st.bold, true);
     }
-    if (s_.live && !pending)
-      hit(r, "Run " + id, [this, id, doc] { runtime_button(project_.node(doc, id)); });
   } else if (type == "Switch") {
-    const auto setting = s_.switches.find(id);
-    const bool checked =
-        setting == s_.switches.end() ? prop(node, "checked") == "true" : setting->second;
+    const bool checked = prop(node, "checked") == "true";
     const float size = 15 * factor;
     const Rect bg{cell.x, r.y + (r.h - size) / 2, 28 * factor, size};
     shape(bg, rgb(checked ? 0x059669 : raised), 8 * factor);
     circle(bg.x + (checked ? 20 : 8) * factor, bg.y + size / 2, 5.2f * factor, white);
     text(content, {bg.right() + 6 * factor, r.y, r.right() - bg.right() - 8 * factor, r.h}, st.font,
          text_ink);
-    if (s_.live)
-      hit(r, "Toggle " + id, [this, id, checked] { s_.switches[id] = !checked; });
   } else if (type == "StatCard") {
     label(prop(node, "title"), {cell.x, r.y + 7 * factor, cell.w, 23 * factor}, 10 * factor);
     const auto trend = prop(node, "trend");
@@ -662,18 +707,12 @@ void Workbench::draw_widget(Xml node, const std::string &doc, Rect r, const Styl
     text(content.empty() ? node_label(node) : content, r.inset(std::max(2.0f, st.padding[3]), 0),
          st.font, text_ink, st.bold);
   }
-  if (!s_.live && inline_.id == id && inline_.doc == doc)
+  if (inline_.id == id && inline_.doc == doc)
     field(InlineText, r.inset(1, 1), "修改文字", true, ui_font_size(st.font));
 }
 
 void Workbench::draw_table(Xml node, Rect r, float factor) {
-  std::vector<std::size_t> users;
-  for (std::size_t i = 0; i < project_.users.size(); ++i) {
-    const auto &u = project_.users[i];
-    if (!s_.live || ((s_.department.empty() || s_.department == u.dept) &&
-                     contains(u.name + " " + u.dept + " " + u.id, s_.search)))
-      users.push_back(i);
-  }
+  const auto &users = project_.users;
   const float pad = 12 * factor;
   const auto bind_rows = binding_value(node, "rows");
   const auto count = std::to_string(users.size()) + " 条记录";
@@ -692,14 +731,9 @@ void Workbench::draw_table(Xml node, Rect r, float factor) {
     text(labels[i], {x + 7 * factor, table.y, w - 9 * factor, table.h}, 12 * factor, light, true);
     x += w;
   }
-  if (s_.syncing_until != Clock::time_point{}) {
-    text("正在同步…", {table.x, table.bottom() + 20 * factor, table.w, 30}, 12 * factor, cyan, true,
-         true);
-    return;
-  }
   float y = table.bottom();
-  for (const auto index : users) {
-    const auto &u = project_.users[index];
+  for (std::size_t index = 0; index < users.size(); ++index) {
+    const auto &u = users[index];
     const Rect row{table.x, y, table.w, 30 * factor};
     if (row.bottom() > r.bottom())
       break;
@@ -724,8 +758,6 @@ void Workbench::draw_table(Xml node, Rect r, float factor) {
       }
       x += w;
     }
-    if (s_.live)
-      hit(row, "Select user " + u.id, [this, index] { s_.selected_user = index; });
     y += row.h;
   }
   if (users.empty())
@@ -736,6 +768,8 @@ void Workbench::draw_selection() {
   if (stage_selection_.w < 2 || stage_selection_.h < 2 || !project_.selected())
     return;
   const auto target = stage_selection_;
+  if (widget_drag_ && widget_drag_->started)
+    return;
   shape(target, rgb(0, 0), 6, rgb(cyan), 1.6f);
   const float total = std::min(419.0f, stage_scroll_.rect.w - 15);
   const float x =
@@ -745,8 +779,14 @@ void Workbench::draw_selection() {
   const Rect hud{x, y, total, 25};
   shape(hud, rgb(0x0a2135), 9, rgb(0x157c95), 1);
   const float title = std::min(130.0f, total * .31f);
-  label("#" + s_.selection.id + " (" + klass(project_.selected()) + ")", {x + 7, y, title - 9, 25},
-        9, cyan);
+  const bool movable = std::string_view(project_.selected().parent().name()) == "widget";
+  const float title_padding = movable ? 22 : 7;
+  if (movable) {
+    icon("move", {x + 6, y + 6, 13, 13}, cyan);
+    hit({x, y, title, 25}, "Move selected control", [] {}, nullptr, s_.selection);
+  }
+  label("#" + s_.selection.id + " (" + klass(project_.selected()) + ")",
+        {x + title_padding, y, title - title_padding - 2, 25}, 9, cyan);
   const float w = (total - title - 4) / 8;
   using Action = std::pair<const char *, std::function<void()>>;
   const Action actions[] = {{"改字", [this] { edit_inline(s_.selection); }},
@@ -834,69 +874,6 @@ void Workbench::draw_tray(Rect r) {
   }
   if (components.empty())
     label("该文档暂无非可视组件", {r.x + 13, r.y + 36, r.w - 20, 21});
-}
-
-void Workbench::runtime_button(Xml node) {
-  const auto id = id_of(node);
-  if (!node)
-    return;
-  if (id == "btnLoginSubmit" ||
-      std::string_view(node.attribute("route").value()) == "replace:MainShell") {
-    s_.runtime_doc = shell;
-    s_.notice = "登录成功 · MainShell";
-  } else if (id == "btnShellLogout" || prop(node, "action") == "actLogout") {
-    s_.runtime_doc = "LoginWindow.ui.xml";
-    s_.notice = "已退出登录";
-  } else if (id == "btnEdit" ||
-             std::string_view(node.attribute("modal").value()) == "UserEditDialog") {
-    open_user_modal();
-  } else if (id == "btnSync" ||
-             std::string_view(node.attribute("action").value()) == "actRefresh") {
-    project_.sync();
-  } else {
-    s_.notice = "已触发 #" + id + ".onClick";
-  }
-}
-
-void Workbench::open_user_modal() {
-  if (project_.users.empty())
-    return;
-  const auto &user = project_.users[s_.selected_user];
-  s_.modal_open = true;
-  controls_.write(UserName, user.name);
-  controls_.write(UserRole, user.role);
-  controls_.focus(UserName);
-}
-
-void Workbench::runtime_modal() {
-  hits_.clear();
-  fields_.fill({});
-  shape(window_, rgb(0x020617, .73f));
-  const auto w = std::min(400.0f, window_.w - 26);
-  const Rect r{(window_.w - w) / 2, (window_.h - 225) / 2, w, 225};
-  shape(r, rgb(pane), 12, rgb(0x465b75), 1);
-  label("UserEditDialog · modal", {r.x + 17, r.y + 9, r.w - 70, 21}, 10, cyan);
-  text("编辑员工角色与部门权限", {r.x + 17, r.y + 32, r.w - 38, 24}, 15, white, true);
-  const auto title = project_.root(modal).child("widget");
-  const auto name = project_.node(modal, "inpEditName");
-  const auto role = project_.node(modal, "inpEditRole");
-  const auto heading = prop(title, "title");
-  if (!heading.empty())
-    text(heading, {r.x + 17, r.y + 32, r.w - 38, 24}, 15, white, true);
-  button(
-      {r.right() - 41, r.y + 10, 28, 25}, "", [this] { s_.modal_open = false; }, raised, dim,
-      border, 11, "Close user editor", "close");
-  field(UserName, {r.x + 17, r.y + 75, r.w - 34, 32},
-        name ? prop(name, "placeholder") : "员工姓名");
-  field(UserRole, {r.x + 17, r.y + 116, r.w - 34, 32},
-        role ? prop(role, "placeholder") : "岗位角色");
-  line(r.x + 17, r.y + 165, r.right() - 17, r.y + 165, rgb(border));
-  button(
-      {r.right() - 192, r.y + 178, 65, 29}, "取消", [this] { s_.modal_open = false; }, raised,
-      light);
-  button(
-      {r.right() - 118, r.y + 178, 101, 29}, "保存并回传 true", [this] { field_submit(UserRole); },
-      0x078768, white, border, 10, "Save employee");
 }
 
 } // namespace toadstudio

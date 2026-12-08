@@ -13,6 +13,8 @@
 #include <iostream>
 #include <fstream>
 #include <vector>
+#include <algorithm>
+#include <cmath>
 #include <string>
 #include <memory>
 
@@ -110,7 +112,8 @@ public:
 
         while (!glfwWindowShouldClose(window_)) {
             double now = glfwGetTime();
-            float dt = static_cast<float>(now - last);
+            const double raw_dt = now - last;
+            const float dt = std::isfinite(raw_dt) && raw_dt > 0.0 ? static_cast<float>((std::min)(raw_dt, 0.25)) : 0.0f;
             last = now;
 
             glfwPollEvents();

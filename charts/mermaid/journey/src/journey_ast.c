@@ -181,19 +181,19 @@ char* journey_to_json(JourneyDiagram* d) {
 
             json_value_t *actors = json_create_array();
             for(int i = 0; i < t->actor_count; i++) {
-                json_array_add(actors, json_create_string(t->actors[i]));
+                (void)json_array_add_checked(actors, json_create_string(t->actors[i]));
             }
-            json_object_add(task, "actors", actors);
+            (void)json_object_add_checked(task, "actors", actors);
             json_object_set_string(task, "name", t->title ? t->title : "");
             json_object_set_number(task, "score", t->score);
 
-            json_array_add(tasks, task);
+            (void)json_array_add_checked(tasks, task);
         }
-        json_object_add(section, "tasks", tasks);
+        (void)json_object_add_checked(section, "tasks", tasks);
 
-        json_array_add(sections, section);
+        (void)json_array_add_checked(sections, section);
     }
-    json_object_add(root, "sections", sections);
+    (void)json_object_add_checked(root, "sections", sections);
     json_object_set_string(root, "title", d->title ? d->title : "");
     json_object_set_string(root, "type", "journey");
 

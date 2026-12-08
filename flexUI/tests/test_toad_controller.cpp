@@ -1,6 +1,8 @@
 #include <flexUI/box.h>
 #include <flexUI/box_mutation_host.h>
 #include <flexUI/controller_toad.h>
+#include <flexUI/ui_xml.h>
+#include <flexUI/widget_registry.h>
 #include <flexUI/widgets/image_widget.h>
 #include <flexUI/render_command.h>
 
@@ -47,16 +49,16 @@ flexUI::ScriptEventSnapshot click_event() {
 void run_lifecycle(flexUI::ToadExecutionMode mode) {
   static constexpr std::string_view source =
       "state=0;"
-      "func on_mount(){state=1;return null;};"
-      "func on_frame(delta){if(state!=1){throw \"frame state\";};"
+      "function on_mount(){state=1;return null;};"
+      "function on_frame(delta){if(state!=1){throw \"frame state\";};"
       "if(delta!=0.25){throw \"frame delta\";};state=2;return null;};"
-      "func save_document(event){if(state!=2){throw \"event state\";};"
+      "function save_document(event){if(state!=2){throw \"event state\";};"
       "if(event.x!=12.5){throw \"event x\";};"
       "if(event.target.generation!=7){throw \"event generation\";};"
       "if(event.current_target.generation!=7){throw \"current target generation\";};"
       "if(!event.current_target_valid){throw \"current target validity\";};"
       "state=3;return null;};"
-      "func on_unmount(){if(state!=3){throw \"unmount state\";};"
+      "function on_unmount(){if(state!=3){throw \"unmount state\";};"
       "state=4;return null;};"
       "export(\"on_mount\");export(\"on_frame\");"
       "export(\"save_document\");export(\"on_unmount\");";
@@ -77,8 +79,8 @@ void run_lifecycle(flexUI::ToadExecutionMode mode) {
 
 void run_service_completion_values(flexUI::ToadExecutionMode mode) {
   static constexpr std::string_view source =
-      "func save_document(event){return null;};"
-      "func on_service_completion(value){"
+      "function save_document(event){return null;};"
+      "function on_service_completion(value){"
       "if(value.request_id==73){"
       "if(value.status!=\"succeeded\"){throw \"success status\";};"
       "if(value.payload!=\"stored\"){throw \"success payload\";};"
@@ -142,7 +144,7 @@ void run_tint_mutations(flexUI::ToadExecutionMode mode) {
   box.set_root(image);
   box.update();
   auto created = create_module(R"toad(
-    func save_document(event) {
+    function save_document(event) {
       return map {mutations:list(
         map {type:"set_style_number",target:event.target,property:"image-tint-strength",value:event.x},
         map {type:"set_style_color",target:event.target,property:"image-tint-color",r:event.y,g:0.5,b:1,a:0.75}
@@ -199,7 +201,7 @@ void run_group_mutations(flexUI::ToadExecutionMode mode) {
   box.set_root(group_element);
   box.update();
   auto created = create_module(R"toad(
-    func save_document(event) {
+    function save_document(event) {
       return map {mutations:list(
         map {type:"set_style_number",target:event.target,property:"group-opacity",value:event.x}
       )};
@@ -235,7 +237,7 @@ void run_gaussian_mutations(flexUI::ToadExecutionMode mode) {
   box.set_root(group);
   box.update();
   auto created = create_module(R"toad(
-    func save_document(event) {
+    function save_document(event) {
       return map {mutations:list(
         map {type:"set_style_number",target:event.target,property:"group-gaussian5",value:event.x}
       )};
@@ -291,7 +293,7 @@ void run_group_blur_mutations(flexUI::ToadExecutionMode mode) {
   box.set_root(group);
   box.update();
   auto created = create_module(R"toad(
-    func save_document(event) {
+    function save_document(event) {
       return map {mutations:list(
         map {type:"set_style_number",target:event.target,property:"group-blur",value:event.x}
       )};
@@ -398,8 +400,8 @@ spec("FlexUI Toad controller adapter") {
 
   it("rejects a service completion export with the wrong arity") {
     auto created = create_module(
-        "func save_document(event){return null;};"
-        "func on_service_completion(){return null;};"
+        "function save_document(event){return null;};"
+        "function on_service_completion(){return null;};"
         "export(\"save_document\");export(\"on_service_completion\");",
         flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
@@ -416,7 +418,7 @@ spec("FlexUI Toad controller adapter") {
 
   it("rejects a service request ID outside the Toad int64 range") {
     auto created = create_module(
-        "func on_service_completion(value){return null;};"
+        "function on_service_completion(value){return null;};"
         "export(\"on_service_completion\");",
         flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
@@ -444,7 +446,7 @@ spec("FlexUI Toad controller adapter") {
 
   it("reports source compilation errors without exposing a partial module") {
     const auto created =
-        create_module("func broken( {", flexUI::ToadExecutionMode::Interpreter);
+        create_module("function broken( {", flexUI::ToadExecutionMode::Interpreter);
     check_false(static_cast<bool>(created));
     check_null(created.module.get());
     check(created.error.code == flexUI::ScriptModuleErrorCode::CompileFailure);
@@ -452,8 +454,8 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("fails a callback whose export arity does not match") {
-    auto created = create_module("func on_mount(value){return value;};"
-                                 "func save_document(event){return event;};"
+    auto created = create_module("function on_mount(value){return value;};"
+                                 "function save_document(event){return event;};"
                                  "export(\"on_mount\");export(\"save_document\");",
                                  flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
@@ -473,8 +475,8 @@ spec("FlexUI Toad controller adapter") {
     options.execution_mode = flexUI::ToadExecutionMode::Interpreter;
     options.call_limits.max_loop_iterations = 2;
     auto created = flexUI::create_toad_controller_module(
-        "func on_frame(delta){i=0;while(i<3){i=i+1;};};"
-        "func save_document(event){return event;};"
+        "function on_frame(delta){i=0;while(i<3){i=i+1;};};"
+        "function save_document(event){return event;};"
         "export(\"on_frame\");export(\"save_document\");",
         "flexui-quota-test", options);
     check(static_cast<bool>(created));
@@ -493,8 +495,8 @@ spec("FlexUI Toad controller adapter") {
   it("interrupts an unbounded callback and faults the controller") {
     std::uint32_t checks = 0;
     auto created =
-        create_module("func on_frame(delta){i=0;while(1){i=i+1;};};"
-                      "func save_document(event){return event;};"
+        create_module("function on_frame(delta){i=0;while(1){i=i+1;};};"
+                      "function save_document(event){return event;};"
                       "export(\"on_frame\");export(\"save_document\");",
                       flexUI::ToadExecutionMode::Jit, interrupt_immediately, &checks);
     check(static_cast<bool>(created));
@@ -513,8 +515,8 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("maps an uncaught script exception into a runtime failure") {
-    auto created = create_module("func on_frame(delta){throw \"frame failed\";};"
-                                 "func save_document(event){return event;};"
+    auto created = create_module("function on_frame(delta){throw \"frame failed\";};"
+                                 "function save_document(event){return event;};"
                                  "export(\"on_frame\");export(\"save_document\");",
                                  flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
@@ -532,7 +534,7 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("rejects cold and cached export resolution from a non-owner thread") {
-    auto created = create_module("func save_document(event){return event;};"
+    auto created = create_module("function save_document(event){return event;};"
                                  "export(\"save_document\");",
                                  flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
@@ -561,7 +563,7 @@ spec("FlexUI Toad controller adapter") {
 
   it("decodes one transactional effect envelope") {
     auto created = create_module(
-        "func emit(event){return map {"
+        "function emit(event){return map {"
         "mutations:list("
         "map {type:\"set_text\",target:event.target,text:\"\"},"
         "map {type:\"set_attribute\",target:event.target,name:\"role\",value:\"button\"},"
@@ -621,7 +623,7 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("rejects malformed effect envelopes without partial output") {
-    auto created = create_module("func emit(event){return map {mutations:list("
+    auto created = create_module("function emit(event){return map {mutations:list("
                                  "map {type:\"set_text\",target:event.target,text:\"valid\"},"
                                  "map {type:\"unknown\"})};};export(\"emit\");",
                                  flexUI::ToadExecutionMode::Interpreter);
@@ -644,7 +646,7 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("rejects an oversized mutation batch without partial output") {
-    std::string source = "func emit(event){return map {mutations:list(";
+    std::string source = "function emit(event){return map {mutations:list(";
     for (std::size_t index = 0; index <= flexUI::MutationLimits::kDefaultMaxMutations; ++index) {
       if (index != 0) {
         source += ',';
@@ -673,7 +675,7 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("rejects callback records outside the effect schema") {
-    auto created = create_module("func emit(event){return event;};export(\"emit\");",
+    auto created = create_module("function emit(event){return event;};export(\"emit\");",
                                  flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
@@ -701,7 +703,7 @@ spec("FlexUI Toad controller adapter") {
     box.load_css("#save { opacity: 0.9; }");
     box.update();
 
-    auto created = create_module("func save_document(event){return map {mutations:list("
+    auto created = create_module("function save_document(event){return map {mutations:list("
                                  "map {type:\"set_text\",target:event.target,"
                                  "text:\"committed by Toad\"},"
                                  "map {type:\"set_style_number\",target:event.target,"
@@ -730,7 +732,7 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("keeps a missing event export as a controller load error") {
-    auto created = create_module("func on_mount(){return 1;};export(\"on_mount\");",
+    auto created = create_module("function on_mount(){return 1;};export(\"on_mount\");",
                                  flexUI::ToadExecutionMode::Interpreter);
     check(static_cast<bool>(created));
     if (!created) {
@@ -742,5 +744,114 @@ spec("FlexUI Toad controller adapter") {
     check(loaded.error.code == flexUI::ControllerErrorCode::MissingHandlerExport);
     check_equal(loaded.error.handler, "save_document");
     check(controller.state() == flexUI::ControllerState::Empty);
+  }
+
+  it("delivers semantic change and submit event kinds with value field to Toad") {
+    const auto compiled = flexUI::compile_ui_document(
+        "ui Main { div root { input query { on.change: \"on_change\", on.submit: \"on_submit\" } } }");
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    auto created = create_module(
+        "function on_change(event){"
+        "if(event.kind!=\"change\"){throw \"wrong change kind\";};"
+        "if(event.value!=\"alpha\"){throw \"wrong change value\";};"
+        "return null;};"
+        "function on_submit(event){"
+        "if(event.kind!=\"submit\"){throw \"wrong submit kind\";};"
+        "if(event.value!=\"alpha\"){throw \"wrong submit value\";};"
+        "return null;};"
+        "export(\"on_change\");export(\"on_submit\");",
+        flexUI::ToadExecutionMode::Interpreter);
+    check(static_cast<bool>(created));
+    if (!created) return;
+
+    flexUI::ScriptController controller;
+    check(controller.load(std::move(created.module), compiled.program));
+    check(controller.mount());
+
+    flexUI::ScriptEventSnapshot change_ev;
+    change_ev.event = flexUI::UiEventKind::Change;
+    change_ev.target = {"query", 1};
+    change_ev.current_target = change_ev.target;
+    change_ev.text = "alpha";
+    check(controller.dispatch(change_ev));
+
+    flexUI::ScriptEventSnapshot submit_ev;
+    submit_ev.event = flexUI::UiEventKind::Submit;
+    submit_ev.target = {"query", 1};
+    submit_ev.current_target = submit_ev.target;
+    submit_ev.text = "alpha";
+    check(controller.dispatch(submit_ev));
+    check(controller.unmount());
+  }
+
+  it("decodes set_binding_list mutations from Toad and commits them onto Box") {
+    const auto compiled = flexUI::compile_ui_xml(
+        "<ui name=\"ListToad\" xmlns:on=\"urn:flexui:event\" xmlns:bind=\"urn:flexui:bind\">"
+        "<div id=\"root\">"
+        "<button id=\"refresh\" on:click=\"on_refresh\">Refresh</button>"
+        "<repeat id=\"tasks\" items=\"$tasks\" key=\"id\" as=\"task\">"
+        "<button bind:text=\"$task.title\" bind:disabled=\"$task.done\"/>"
+        "</repeat>"
+        "</div></ui>",
+        flexUI::WidgetRegistry::builtins(), flexUI::UiDocumentLimits{});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    auto created = create_module(
+        "function on_refresh(event){"
+        "return map {"
+        "mutations: list("
+        "map {"
+        "type: \"set_binding_list\","
+        "name: \"tasks\","
+        "items: list("
+        "map { id: \"t1\", title: \"Ship Mode A\", done: true, priority: 1 },"
+        "map { id: \"t2\", title: \"Write docs\", done: false, priority: 2 }"
+        ")"
+        "}"
+        ")"
+        "};};"
+        "export(\"on_refresh\");",
+        flexUI::ToadExecutionMode::Interpreter);
+    check(static_cast<bool>(created));
+    if (!created) return;
+
+    flexUI::Box box(nullptr);
+    box.bindings().inputs().set_list("tasks", {});
+    const auto mounted = flexUI::UiDocumentInstantiator::instantiate(
+        box, *compiled.program, flexUI::WidgetRegistry::builtins());
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+    box.update();
+    check_equal(box.get_by_id("tasks")->child_count(), std::size_t{0});
+
+    flexUI::BoxMutationHost mutation_host(box);
+    flexUI::UiMutationEngine mutation_engine(mutation_host);
+    flexUI::ScriptController controller(mutation_engine);
+    check(controller.load(std::move(created.module), compiled.program));
+    check(controller.mount());
+
+    flexUI::ScriptEventSnapshot click_ev;
+    click_ev.event = flexUI::UiEventKind::Click;
+    click_ev.target = box.handle_for(*box.get_by_id("refresh"));
+    click_ev.current_target = click_ev.target;
+    const auto dispatched = controller.dispatch(click_ev);
+    check(static_cast<bool>(dispatched));
+    if (!dispatched) return;
+
+    box.update();
+    auto *tasks_host = box.get_by_id("tasks");
+    check_not_null(tasks_host);
+    if (!tasks_host) return;
+    check_equal(tasks_host->child_count(), std::size_t{2});
+    check_equal(*tasks_host->child_at(0)->attribute("data-repeat-key"), "t1");
+    check_equal(tasks_host->child_at(0)->text(), "Ship Mode A");
+    check_true(tasks_host->child_at(0)->has_attribute("disabled"));
+    check_equal(*tasks_host->child_at(1)->attribute("data-repeat-key"), "t2");
+    check_equal(tasks_host->child_at(1)->text(), "Write docs");
+    check_false(tasks_host->child_at(1)->has_attribute("disabled"));
+    check(controller.unmount());
   }
 }

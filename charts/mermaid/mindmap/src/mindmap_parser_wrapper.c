@@ -158,11 +158,11 @@ static json_value_t* mindmap_node_to_json_recursive(MindmapNode* node) {
     while(child) {
         json_value_t* child_obj = mindmap_node_to_json_recursive(child);
         if(child_obj) {
-            json_array_add(children_arr, child_obj);
+            (void)json_array_add_checked(children_arr, child_obj);
         }
         child = child->next;
     }
-    json_object_add(obj, "children", children_arr);
+    (void)json_object_add_checked(obj, "children", children_arr);
     
     // Then add other keys in alphabetical order
     json_object_set_string(obj, "description", node->label ? node->label : "");
@@ -187,7 +187,7 @@ char* mindmap_to_json(MindmapDiagram* d) {
     // Add keys in alphabetical order: root, type
     if(d->root) {
         json_value_t* root_node = mindmap_node_to_json_recursive(d->root);
-        json_object_add(root, "root", root_node); 
+        (void)json_object_add_checked(root, "root", root_node);
     }
     
     json_object_set_string(root, "type", "mindmap");

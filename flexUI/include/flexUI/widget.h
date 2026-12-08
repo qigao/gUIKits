@@ -7,7 +7,9 @@
 #ifndef FLEXUI_WIDGET_H
 #define FLEXUI_WIDGET_H
 
+#include <flexUI/event.h>
 #include <flexUI/types.h>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -42,6 +44,12 @@ struct WidgetSemanticPart {
  */
 class Widget {
 public:
+  using ChangeObserverId = std::uint64_t;
+  using ChangeObserver = std::function<void(const std::string&)>;
+
+  ChangeObserverId add_change_observer(ChangeObserver observer);
+  bool remove_change_observer(ChangeObserverId id);
+
   virtual ~Widget() = default;
 
   void bind_host_element(Element* elem);
@@ -75,6 +83,10 @@ public:
    */
   virtual bool handle_event(const Event& event, Element& elem) {
     return false;  // 默认不消费
+  }
+
+  virtual std::optional<UiActivatedItem> activated_item(const Element&, const Event&) const {
+    return std::nullopt;
   }
 
   /**
@@ -216,6 +228,8 @@ protected:
   void set_host_state(const char* state, bool active);
   void set_host_data_state(const char* active_value, const char* inactive_value,
                            bool active);
+  void emit_host_change(const std::string& value);
+  void emit_host_submit(const std::string& value = {});
   virtual void sync_host_semantics() {}
   virtual void build_semantic_tree() {}
   bool is_semantic_tree_rendering() const { return semantic_tree_rendering_; }
@@ -229,6 +243,8 @@ private:
   Element* host_element_ = nullptr;
   bool semantic_tree_rendering_ = false;
   std::unordered_map<Symbol, Element*, SymbolHash> parts_;
+  ChangeObserverId next_change_observer_id_ = 1;
+  std::vector<std::pair<ChangeObserverId, ChangeObserver>> change_observers_;
 };
 
 } // namespace flexUI

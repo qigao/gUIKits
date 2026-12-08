@@ -12,7 +12,7 @@
 #include <queue>
 #include <deque>
 #include <unordered_map>
-#include "mustache/mustache.h"
+#include <mustache.h>
 #include "dotgraph_template.h"
 #include "flex/runtime/expr.h"
 #include <iostream>

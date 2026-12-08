@@ -1,5 +1,7 @@
 #include "project.h"
 
+#include <flexUI/controller_toad.h>
+
 #include <algorithm>
 #include <cctype>
 #include <functional>
@@ -93,10 +95,28 @@ void update_refs(Xml root, const std::map<std::string, std::string> &ids) {
       if (attr && it != ids.end())
         attr.set_value(it->second.c_str());
     }
+    if (std::string_view(node.name()) == "property") {
+      const auto name = std::string_view(node.attribute("name").value());
+      auto value = node.attribute("value");
+      const auto it = ids.find(value.value());
+      if ((name == "action" || name == "anchor") && value && it != ids.end())
+        value.set_value(it->second.c_str());
+    }
     if (auto expr = node.attribute("expr")) {
       std::string rewritten;
       const std::string text = expr.value();
       for (std::size_t i = 0; i < text.size();) {
+        if (text[i] == '\'' || text[i] == '"') {
+          const auto quote = text[i];
+          rewritten += text[i++];
+          while (i < text.size()) {
+            const char ch = text[i++];
+            rewritten += ch;
+            if (ch == quote) break;
+            if (ch == '\\' && i < text.size()) rewritten += text[i++];
+          }
+          continue;
+        }
         const auto c = static_cast<unsigned char>(text[i]);
         if (!std::isalpha(c) && c != '_') {
           rewritten += text[i++];
@@ -122,7 +142,49 @@ void remember(std::vector<std::string> &history, const std::string &text) {
     history.erase(history.begin());
 }
 
+bool valid_connection(Xml root, std::string_view sender_id, std::string_view signal,
+                      std::string_view receiver_id, const SlotCall &call) {
+  const auto sender = by_id(root, sender_id);
+  const auto kind = std::string_view(sender.attribute("class").value());
+  const auto sender_tag = std::string_view(sender.name());
+  const bool click = (kind == "Button" || sender_tag == "action") && signal == "onClick";
+  const bool text_change = (kind == "Input" || kind == "Select") && signal == "onChange(text)";
+  const bool toggle = kind == "Switch" && signal == "onChange(checked)";
+  const bool tick = kind == "Timer" && signal == "onTick";
+  const bool selection = kind == "DataTable" && signal == "onSelect(row)";
+  const bool chart_selection = kind == "Chart" && signal == "onSelect(point)";
+  if ((!click && !text_change && !toggle && !tick && !selection && !chart_selection) ||
+      call.name.empty())
+    return false;
+  if (receiver_id == "$controller") return call.argument.empty();
+  if (chart_selection) return false;
+  if (receiver_id == "$router")
+    return (call.name == "replace" || call.name == "openModal") &&
+           call.argument.size() > 2 &&
+           ((call.argument.front() == '\'' && call.argument.back() == '\'') ||
+            (call.argument.front() == '"' && call.argument.back() == '"'));
+  if (receiver_id == "$modal")
+    return call.name == "close" && (call.argument == "true" || call.argument == "false");
+  const auto receiver = by_id(root, receiver_id);
+  const auto receiver_kind = std::string_view(receiver.attribute("class").value());
+  if (receiver_kind == "HttpClient") return call.name == "reload" && call.argument.empty();
+  if (receiver_kind == "DataTable")
+    return (call.name == "filter" || call.name == "filterDepartment") &&
+           call.argument == "text" && text_change;
+  if (receiver_kind == "Label" || receiver_kind == "Input" || receiver_kind == "Button")
+    return call.name == "setText" && (call.argument == "text" && text_change);
+  return false;
+}
+
 } // namespace
+
+SlotCall parse_slot(std::string_view value) {
+  const auto start = value.find('(');
+  if (start == std::string_view::npos || value.back() != ')') return {};
+  auto name = trim(std::string(value.substr(0, start)));
+  if (!identifier(name)) return {};
+  return {std::move(name), trim(std::string(value.substr(start + 1, value.size() - start - 2)))};
+}
 
 std::string trim(std::string text) {
   const auto visible = [](unsigned char c) { return !std::isspace(c); };
@@ -216,7 +278,7 @@ std::string token_group(std::string_view token) {
   return {};
 }
 
-bool Document::update(std::string text) {
+bool Document::update(std::string text, const Validate &validate) {
   source = std::move(text);
   pugi::xml_document candidate;
   const auto result =
@@ -254,20 +316,58 @@ bool Document::update(std::string text) {
   }
   if (!error.empty())
     return false;
+  for (auto link : root.child("connections").children("connection")) {
+    const auto sender = link.attribute("sender").value();
+    const auto signal = link.attribute("signal").value();
+    const auto receiver = link.attribute("receiver").value();
+    const auto slot = link.attribute("slot").value();
+    if (!valid_connection(root, sender, signal, receiver, parse_slot(slot))) {
+      error = std::string("Invalid connection: ") + sender + "." + signal + " -> " +
+              receiver + "." + slot;
+      return false;
+    }
+  }
+  if (validate) {
+    error = validate(root);
+    if (!error.empty()) return false;
+  }
   parsed = std::move(candidate);
+  last_valid_source = source;
   return true;
 }
 
-void Document::commit() {
-  remember(undo, source);
-  redo.clear();
+bool Document::commit(std::string &diagnostic, const Validate &validate) {
+  const auto previous = source;
   std::ostringstream out;
   parsed.save(out, "  ", pugi::format_default, pugi::encoding_utf8);
-  source = out.str();
+  if (!update(out.str(), validate)) {
+    diagnostic = error;
+    update(previous);
+    return false;
+  }
+  if (source != previous) {
+    remember(undo, previous);
+    redo.clear();
+  }
+  return true;
 }
 
 Project::Project(Json data)
     : palette(std::move(data.at("palette"))), colors(std::move(data.at("colors"))) {
+  for (auto& group : palette) {
+    if (group.value("id", "") != "data") continue;
+    auto& items = group.at("items");
+    if (std::none_of(items.begin(), items.end(),
+                     [](const Json& item) { return item.value("kind", "") == "Chart"; })) {
+      items.push_back({{"kind", "Chart"}, {"className", "Chart"}, {"label", "Chart (图表)"},
+                       {"desc", "FlexChart 图表，可连接 Toad 数据点选择"},
+                       {"tw", "w-full h-[280px] rounded-lg bg-slate-900 border border-slate-800"},
+                       {"props", {{"spec", R"(bar { title: "Revenue" x: "month" y: "value" color: "series"
+                         data { { "id": "jan", "month": "Jan", "value": 35, "series": "Retail" }
+                                { "id": "feb", "month": "Feb", "value": 84, "series": "Wholesale" } } })"}}}});
+    }
+    break;
+  }
   for (auto &[name, text] : data.at("documents").items()) {
     if (!docs[name].update(text.get<std::string>()))
       throw std::runtime_error("Invalid initial project document " + name + ": " +
@@ -277,6 +377,38 @@ Project::Project(Json data)
     users.push_back({user.at("id").get<std::string>(), user.at("name").get<std::string>(),
                      user.at("dept").get<std::string>(), user.at("role").get<std::string>(),
                      user.at("online").get<bool>()});
+  if (auto entries = data.find("controllers"); entries != data.end())
+    for (const auto &[doc, source] : entries->items())
+      if (docs.count(doc)) controllers.emplace(doc, source.get<std::string>());
+  if (const auto error = validate_references({}, {}); !error.empty())
+    throw std::runtime_error(error);
+  if (auto drafts = data.find("drafts"); drafts != data.end())
+    for (const auto &[doc, source] : drafts->items()) {
+      const auto &name = doc;
+      if (auto it = docs.find(doc); it != docs.end())
+        it->second.update(source.get<std::string>(),
+            [&](Xml root) { return validate_references(name, root); });
+    }
+  if (docs.empty()) throw std::runtime_error("The project has no documents");
+  if (auto active = data.find("active_document"); active != data.end())
+    select(active->get<std::string>(), data.value("selection", std::string{}));
+  if (!docs.count(state.selection.doc)) select(docs.begin()->first);
+  if (!selected()) select(state.selection.doc);
+}
+
+Json Project::snapshot() const {
+  Json documents = Json::object(), drafts = Json::object(), data = Json::array();
+  for (const auto &[name, doc] : docs) {
+    documents[name] = doc.last_valid_source;
+    if (!doc.error.empty()) drafts[name] = doc.source;
+  }
+  for (const auto &user : users)
+    data.push_back({{"id", user.id}, {"name", user.name}, {"dept", user.dept},
+                    {"role", user.role}, {"online", user.online}});
+  return {{"documents", std::move(documents)}, {"drafts", std::move(drafts)},
+          {"palette", palette}, {"colors", colors}, {"users", std::move(data)},
+          {"controllers", controllers}, {"active_document", state.selection.doc},
+          {"selection", state.selection.id}};
 }
 
 Document &Project::active() { return docs.at(state.selection.doc); }
@@ -305,10 +437,20 @@ bool Project::edit_source(std::string text) {
   if (doc.error.empty())
     remember(doc.undo, doc.source);
   doc.redo.clear();
-  const bool valid = doc.update(std::move(text));
+  const bool valid = doc.update(std::move(text), [&](Xml root) {
+    return validate_references(state.selection.doc, root);
+  });
+  ++revision;
   if (valid && !selected())
     state.selection.id = root(state.selection.doc).child("widget").attribute("id").value();
   return valid;
+}
+
+void Project::edit_controller(std::string text) {
+  auto &source = controllers[state.selection.doc];
+  if (source == text) return;
+  source = std::move(text);
+  ++revision;
 }
 
 bool Project::can_edit(Document &doc) {
@@ -319,9 +461,55 @@ bool Project::can_edit(Document &doc) {
 }
 
 bool Project::commit(Document &doc) {
-  doc.commit();
+  const auto previous = doc.source;
+  std::string diagnostic;
+  const auto owner = std::find_if(docs.begin(), docs.end(),
+      [&](const auto &entry) { return &entry.second == &doc; });
+  if (!doc.commit(diagnostic, [&](Xml root) { return validate_references(owner->first, root); })) {
+    state.notice = std::move(diagnostic);
+    return false;
+  }
+  if (doc.source != previous) ++revision;
   state.notice = "XML 已同步到设计视图";
   return true;
+}
+
+std::string Project::validate_references(std::string_view replacement, Xml candidate) const {
+  const auto document_root = [&](std::string_view name) {
+    return name == replacement ? candidate : root(name);
+  };
+  std::string error;
+  for (const auto &[name, _] : docs) {
+    const auto &document_name = name;
+    const auto tree = document_root(name);
+    for_nodes(tree, [&](Xml item) {
+      if (!error.empty() || std::string_view(item.name()) != "widget") return;
+      const auto action = prop(item, "action");
+      if (!action.empty()) {
+        const auto local = by_id(tree, action);
+        if (std::string_view(local.name()) == "action") return;
+        std::size_t matches = 0;
+        if (!local) {
+          for (const auto &[other, doc] : docs)
+            if (other != document_name &&
+                std::string_view(by_id(document_root(other), action).name()) == "action") ++matches;
+        }
+        if (matches != 1) error = document_name + ": unresolved or ambiguous Action " + action;
+      }
+    });
+    if (!error.empty()) return error;
+    for (const auto link : tree.child("connections").children("connection")) {
+      if (std::string_view(link.attribute("receiver").value()) != "$router") continue;
+      const auto call = parse_slot(link.attribute("slot").value());
+      const auto target = call.argument.substr(1, call.argument.size() - 2);
+      const auto matches = std::count_if(docs.begin(), docs.end(), [&](const auto &entry) {
+        const auto page = document_root(entry.first);
+        return std::string_view(page.name()) == "ui" && target == page.attribute("class").value();
+      });
+      if (matches != 1) return name + ": unresolved or ambiguous page " + target;
+    }
+  }
+  return {};
 }
 
 std::string Project::unique(Xml tree, std::string_view stem) const {
@@ -346,10 +534,15 @@ bool Project::rename(const std::string &raw) {
     state.notice = "ID 必须是唯一的标识符";
     return false;
   }
+  if (std::string_view(item.name()) == "action" && referenced_outside_document(old)) {
+    state.notice = "此 Action 被其他文档引用";
+    return false;
+  }
   attribute(item, "id", id);
   update_refs(root(state.selection.doc), {{old, id}});
+  if (!commit(doc)) return false;
   state.selection.id = id;
-  return commit(doc);
+  return true;
 }
 
 bool Project::property(std::string key, std::string value) {
@@ -358,6 +551,7 @@ bool Project::property(std::string key, std::string value) {
   const auto item = selected();
   if (!item || !identifier(key) || !can_edit(doc))
     return false;
+  if (key == "id") return rename(value);
   if (std::string_view(item.name()) == "action")
     attribute(item, key.c_str(), value);
   else
@@ -465,8 +659,21 @@ bool Project::insert(const Json &item, Selection target) {
     attribute(button, "tw", "px-3 py-1.5 rounded-md bg-indigo-600 text-white text-xs");
     attribute(set_named(button, "property", "name", "text"), "value", "搜索");
   }
+  if (!commit(owner->second)) return false;
   select(target.doc, id);
-  return commit(owner->second);
+  return true;
+}
+
+bool Project::referenced_outside_document(std::string_view id) const {
+  for (const auto &[name, doc] : docs) {
+    if (name == state.selection.doc || node(name, id)) continue;
+    bool used = false;
+    for_nodes(doc.parsed.document_element(), [&](Xml item) {
+      if (std::string_view(item.name()) == "widget") used |= id == prop(item, "action");
+    });
+    if (used) return true;
+  }
+  return false;
 }
 
 bool Project::remove() {
@@ -476,12 +683,28 @@ bool Project::remove() {
     return false;
   auto parent = item.parent();
   std::set<std::string> removed;
+  bool externally_referenced = false;
   for_nodes(item, [&](Xml child) {
-    if (auto id = child.attribute("id"))
+    if (auto id = child.attribute("id")) {
       removed.insert(id.value());
+      if (std::string_view(child.name()) == "action")
+        externally_referenced |= referenced_outside_document(id.value());
+    }
   });
+  if (externally_referenced) {
+    state.notice = "此 Action 被其他文档引用";
+    return false;
+  }
+  const std::string parent_id = parent.attribute("id").value();
   parent.remove_child(item);
-  auto links = root(state.selection.doc).child("connections");
+  const auto tree = root(state.selection.doc);
+  for_nodes(tree, [&](Xml child) {
+    for (const auto *name : {"action", "anchor"})
+      if (removed.count(child.attribute(name).value())) child.remove_attribute(name);
+    const auto action = child.find_child_by_attribute("property", "name", "action");
+    if (action && removed.count(action.attribute("value").value())) child.remove_child(action);
+  });
+  auto links = tree.child("connections");
   for (auto link = links.child("connection"); link;) {
     const auto next = link.next_sibling("connection");
     if (removed.count(link.attribute("sender").value()) ||
@@ -489,8 +712,9 @@ bool Project::remove() {
       links.remove_child(link);
     link = next;
   }
-  select(state.selection.doc, parent.attribute("id").value());
-  return commit(doc);
+  if (!commit(doc)) return false;
+  select(state.selection.doc, parent_id);
+  return true;
 }
 
 bool Project::duplicate() {
@@ -509,8 +733,15 @@ bool Project::duplicate() {
     }
   });
   update_refs(clone, ids);
-  state.selection.id = clone.attribute("id").value();
-  return commit(doc);
+  auto links = tree.child("connections");
+  std::vector<Xml> outgoing;
+  for (const auto link : links.children("connection"))
+    if (ids.count(link.attribute("sender").value())) outgoing.push_back(link);
+  for (auto link : outgoing) update_refs(links.append_copy(link), ids);
+  const std::string id = clone.attribute("id").value();
+  if (!commit(doc)) return false;
+  state.selection.id = id;
+  return true;
 }
 
 bool Project::move(int direction) {
@@ -529,6 +760,61 @@ bool Project::move(int direction) {
   return commit(doc);
 }
 
+Project::WidgetMove Project::resolve_widget_move(const Selection &source, const Selection &target,
+                                                 WidgetDrop drop) const {
+  const auto doc = docs.find(source.doc);
+  if (source.doc != target.doc || doc == docs.end() || !doc->second.error.empty())
+    return {};
+  const auto item = node(source.doc, source.id);
+  const auto anchor = node(target.doc, target.id);
+  if (std::string_view(item.name()) != "widget" ||
+      std::string_view(item.parent().name()) != "widget" ||
+      std::string_view(anchor.name()) != "widget" || item == anchor)
+    return {};
+
+  const auto parent = drop == WidgetDrop::Inside ? anchor : anchor.parent();
+  if (std::string_view(parent.name()) != "widget" || !container(parent) ||
+      std::string_view(parent.attribute("class").value()) == "Viewport")
+    return {};
+  for (auto ancestor = parent; ancestor; ancestor = ancestor.parent())
+    if (ancestor == item)
+      return {};
+
+  if (parent == item.parent() &&
+      ((drop == WidgetDrop::Before && item.next_sibling("widget") == anchor) ||
+       (drop == WidgetDrop::After && item.previous_sibling("widget") == anchor) ||
+       (drop == WidgetDrop::Inside && !item.next_sibling("widget"))))
+    return {};
+  return {item, parent, anchor};
+}
+
+bool Project::can_move_widget(const Selection &source, const Selection &target,
+                              WidgetDrop drop) const {
+  return static_cast<bool>(resolve_widget_move(source, target, drop).item);
+}
+
+bool Project::move_widget(const Selection &source, const Selection &target, WidgetDrop drop) {
+  auto move = resolve_widget_move(source, target, drop);
+  if (!move.item)
+    return false;
+  Xml moved;
+  switch (drop) {
+  case WidgetDrop::Before:
+    moved = move.parent.insert_move_before(move.item, move.anchor);
+    break;
+  case WidgetDrop::After:
+    moved = move.parent.insert_move_after(move.item, move.anchor);
+    break;
+  case WidgetDrop::Inside:
+    moved = move.parent.append_move(move.item);
+    break;
+  }
+  if (!moved || !commit(docs.at(source.doc)))
+    return false;
+  select(source.doc, source.id);
+  return true;
+}
+
 bool Project::wrap_row() {
   auto &doc = active();
   const auto item = selected();
@@ -539,8 +825,10 @@ bool Project::wrap_row() {
   attribute(panel, "class", "Panel");
   attribute(panel, "tw", "flex flex-row gap-2 p-2");
   panel.append_move(item);
-  state.selection.id = panel.attribute("id").value();
-  return commit(doc);
+  const std::string id = panel.attribute("id").value();
+  if (!commit(doc)) return false;
+  state.selection.id = id;
+  return true;
 }
 
 bool Project::toggle_axis() {
@@ -553,9 +841,16 @@ bool Project::toggle_axis() {
 
 bool Project::connect(std::string signal, std::string receiver, std::string slot) {
   auto &doc = active();
-  if (!selected() || trim(signal).empty() || trim(receiver).empty() || trim(slot).empty() ||
-      !can_edit(doc))
+  if (!selected() || !can_edit(doc)) return false;
+  signal = trim(std::move(signal));
+  receiver = trim(std::move(receiver));
+  slot = trim(std::move(slot));
+  const auto call = parse_slot(slot);
+  if (!valid_connection(root(state.selection.doc), state.selection.id, signal, receiver, call) ||
+      (receiver == "$controller" && !controller_has_slot(state.selection.doc, call.name))) {
+    state.notice = "无效的信号、接收者或槽函数";
     return false;
+  }
   auto links = ensure(root(state.selection.doc), "connections");
   for (const auto link : links.children("connection")) {
     if (state.selection.id == link.attribute("sender").value() &&
@@ -569,6 +864,17 @@ bool Project::connect(std::string signal, std::string receiver, std::string slot
   attribute(link, "receiver", receiver);
   attribute(link, "slot", slot);
   return commit(doc);
+}
+
+bool Project::controller_has_slot(std::string_view doc, const std::string &name) const {
+  if ((doc == user_page && name == "handleManualSync") ||
+      (doc == "AuthStore.dm.xml" && name == "logout")) return true;
+  const auto source = controllers.find(doc);
+  if (source == controllers.end() || source->second.empty()) return false;
+  auto module = flexUI::create_toad_controller_module(source->second);
+  if (!module) return false;
+  const auto result = module.module->resolve_export(name, flexUI::ScriptCallbackKind::Event);
+  return result && result.handle.has_value();
 }
 
 bool Project::delete_connection(std::size_t index) {
@@ -597,8 +903,14 @@ void Project::jump_slot() {
   }
   auto id = state.selection.id;
   id.front() = static_cast<char>(std::toupper(static_cast<unsigned char>(id.front())));
-  if (!exists)
-    connect("onClick", "$controller", "handle" + id + "()");
+  const auto kind = std::string_view(selected().attribute("class").value());
+  if (!exists && (kind == "Chart" || kind == "Button" || std::string_view(selected().name()) == "action")) {
+    const auto name = "handle" + id;
+    if (!controller_has_slot(state.selection.doc, name))
+      edit_controller(controller() + "\nfunction " + name +
+                      "(event) { return null; };\nexport(\"" + name + "\");\n");
+    connect(kind == "Chart" ? "onSelect(point)" : "onClick", "$controller", name + "()");
+  }
   state.code = WorkbenchState::Code::Controller;
   if (state.dock == WorkbenchState::Dock::Hidden)
     state.dock = WorkbenchState::Dock::Bottom;
@@ -613,7 +925,10 @@ bool Project::restore(bool undo) {
   remember(to, doc.source);
   auto text = std::move(from.back());
   from.pop_back();
-  doc.update(std::move(text));
+  doc.update(std::move(text), [&](Xml root) {
+    return validate_references(state.selection.doc, root);
+  });
+  ++revision;
   if (!selected())
     select(state.selection.doc);
   return true;
@@ -660,66 +975,15 @@ std::string Project::types() const {
 }
 
 std::string Project::controller() const {
-  const auto tree = root(state.selection.doc);
-  const auto klass = class_name(tree);
-  if (klass.empty())
-    return "// app.project.xml configures routes and modules\n";
-  std::ostringstream out;
-  out << "// views/" << klass << ".toad — controller scaffold\n"
-      << "import { Controller, signal } from \"@toad/core\";\n"
-      << "import type { " << klass << "Refs } from \"../target/gen/"
-      << state.selection.doc.substr(0, state.selection.doc.size() - 4) << ".d.toad\";\n\n"
-      << "export class " << klass << "Controller extends Controller<" << klass << "Refs> {\n"
-      << "  readonly syncCount = signal<number>(1);\n\n"
-      << "  override onMount(): void {\n    console.log(\"" << klass << " mounted\");\n  }\n";
-  std::set<std::string> slots;
-  for (auto link : tree.child("connections").children("connection")) {
-    if (std::string_view(link.attribute("receiver").value()) != "$controller")
-      continue;
-    auto slot = std::string(link.attribute("slot").value());
-    slot = slot.substr(0, slot.find('('));
-    if (identifier(slot))
-      slots.insert(slot);
-  }
-  for (const auto &slot : slots) {
-    out << "\n  async " << slot << "(): Promise<void> {\n";
-    if (slot == "handleManualSync" && by_id(tree, "userApi")) {
-      if (by_id(tree, "actRefresh"))
-        out << "    this.ui.actRefresh.enabled = false;\n";
-      out << "    try {\n      await this.ui.userApi.reload();\n"
-          << "      this.syncCount.set(this.syncCount() + 1);\n    } finally {\n";
-      if (by_id(tree, "actRefresh"))
-        out << "      this.ui.actRefresh.enabled = true;\n";
-      out << "    }\n";
-    } else
-      out << "    console.log(\"Triggered slot: " << slot << "\");\n";
-    out << "  }\n";
-  }
-  out << "}\n";
-  return out.str();
+  const auto it = controllers.find(state.selection.doc);
+  return it == controllers.end() ? "// Export a Toad handler to use it as a controller slot.\n"
+                                 : it->second;
 }
 
 void Project::toggle_live() {
   state.live = !state.live;
-  state.modal_open = false;
-  state.department_menu = false;
   state.runtime_doc = state.selection.doc;
-  state.notice = state.live ? "实时运行 · 本地示例数据" : "设计态 · WYSIWYG 与 XML 双向同步";
-}
-
-void Project::sync() {
-  if (!state.live)
-    return;
-  state.syncing_until = Clock::now() + 650ms;
-  state.notice = "正在同步员工数据…";
-}
-
-bool Project::tick(Clock::time_point now) {
-  if (state.syncing_until == Clock::time_point{} || now < state.syncing_until)
-    return false;
-  state.syncing_until = {};
-  state.notice = "同步完成 · 已刷新员工数据";
-  return true;
+  state.notice = state.live ? "正在打开 FlexUI 预览" : "设计态 · WYSIWYG 与 XML 双向同步";
 }
 
 bool Project::save_user(std::string name, std::string role) {
@@ -730,7 +994,7 @@ bool Project::save_user(std::string name, std::string role) {
   auto &user = users[state.selected_user];
   user.name = trim(std::move(name));
   user.role = trim(std::move(role));
-  state.modal_open = false;
+  ++revision;
   state.notice = "员工角色已保存";
   return true;
 }

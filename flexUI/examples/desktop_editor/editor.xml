@@ -2,11 +2,24 @@
   <main id="editor-shell">
     <div id="toolbar">
       <label id="title">FlexUI Desktop Editor</label>
+      <button id="graph-add-node">Add node</button>
+      <button id="graph-layout">Auto layout</button>
+      <dropdown id="graph-selection-layout" placeholder="Arrange selection"
+                aria-label="Arrange selection" focusable="true">
+        <option value="left">Align left</option>
+        <option value="center-x">Align horizontal centers</option>
+        <option value="right">Align right</option>
+        <option value="top">Align top</option>
+        <option value="center-y">Align vertical centers</option>
+        <option value="bottom">Align bottom</option>
+        <option value="distribute-x">Distribute horizontally</option>
+        <option value="distribute-y">Distribute vertically</option>
+      </dropdown>
       <button id="save" on:click="save_document">Save</button>
     </div>
     <textarea id="document">Build native desktop interfaces with XML, CSS, Toad, and gCanvas.</textarea>
-    <native-graph id="graph" focusable="true" />
+    <graph id="graph" focusable="true" />
     <native-timeline id="timeline" />
-    <label id="runtime">OpenGL · Toad JIT · native DLL service</label>
+    <label id="runtime" role="status">OpenGL · Toad JIT · native DLL service</label>
   </main>
 </ui>

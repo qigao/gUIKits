@@ -40,6 +40,7 @@ enum class TalkInput { None, Pointer, Keyboard };
 using SurfaceInput = flexUI::NativeCanvasWidget::Callbacks::Input;
 
 struct Recent {
+  std::uint64_t id = 0;
   Person person;
   std::string detail;
   bool missed = false;
@@ -55,10 +56,6 @@ std::string key_id(char key) {
   if (key == '*') return "digit-star";
   if (key == '#') return "digit-hash";
   return std::string("digit-") + key;
-}
-
-std::string slot(std::string_view prefix, std::size_t index) {
-  return std::string(prefix) + "-" + std::to_string(index);
 }
 
 std::string digits_only(std::string_view source) {
@@ -170,10 +167,10 @@ public:
         {"Jordan Ellis", "4155550106", "JE"}, {"Morgan Lee", "4155550151", "ML"},
         {"Taylor Brooks", "4155550194", "TB"}};
     history_ = {
-        {profile_.contacts[0], "Outgoing · Today, 10:42"},
-        {profile_.contacts[1], "Missed · Today, 09:16", true},
-        {profile_.contacts[2], "Incoming · Yesterday"},
-        {profile_.contacts[4], "Outgoing · Yesterday"},
+        {next_recent_id_++, profile_.contacts[0], "Outgoing · Today, 10:42"},
+        {next_recent_id_++, profile_.contacts[1], "Missed · Today, 09:16", true},
+        {next_recent_id_++, profile_.contacts[2], "Incoming · Yesterday"},
+        {next_recent_id_++, profile_.contacts[4], "Outgoing · Yesterday"},
     };
     readable_profile_ = load_profile(profile_file_, profile_);
 
@@ -196,20 +193,30 @@ public:
     });
     bind("backspace", "Delete last digit", [this] { erase_digit(); });
 
-    for (std::size_t i = 0; i < visible_recents; ++i) {
-      bind(slot("recent", i), "Call recent number", [this, i] {
-        if (i < history_.size()) dial(history_[i].person.number);
-      });
-    }
+    auto &recents_list = element("recents-list");
+    focus_order_.push_back(&recents_list);
+    box_.bindings().targets().set_repeat_item_click_callback(
+        recents_list, [this](const std::string &key, flexUI::Element &) {
+          for (const auto &entry : history_) {
+            if (std::to_string(entry.id) == key) {
+              dial(entry.person.number);
+              return;
+            }
+          }
+        });
     bind("contact-add", "Add contact", [this] { edit_contact(std::nullopt); });
     bind_input("search", "Search contacts").add_edit_observer(
         [this](const std::string &query) { filter_contacts(query); });
-    for (std::size_t i = 0; i < contacts_per_page; ++i) {
-      bind(slot("contact", i), "View contact", [this, i] {
-        const auto row = contact_page_ * contacts_per_page + i;
-        if (row < contact_matches_.size()) edit_contact(contact_matches_[row]);
-      });
-    }
+    auto &contacts_list = element("contacts-list");
+    focus_order_.push_back(&contacts_list);
+    box_.bindings().targets().set_repeat_item_click_callback(
+        contacts_list, [this](const std::string &key, flexUI::Element &) {
+          try {
+            const auto idx = static_cast<std::size_t>(std::stoull(key));
+            if (idx < profile_.contacts.size()) edit_contact(idx);
+          } catch (...) {
+          }
+        });
     bind("contact-prev", "Previous page", [this] { change_contact_page(false); });
     bind("contact-next", "Next page", [this] { change_contact_page(true); });
     bind("contact-cancel", "Back to contacts", [this] { return_to_contacts(); });
@@ -243,7 +250,7 @@ public:
     });
     bind("simulate", "Simulate incoming call", [this] {
       if (dnd_) {
-        remember({demo_peer(), "Missed · Do not disturb", true});
+        remember({0, demo_peer(), "Missed · Do not disturb", true});
         go(Screen::Recents, "nav-recents");
         return;
       }
@@ -441,7 +448,7 @@ private:
 
   void return_to_contacts() {
     edited_contact_.reset();
-    filter_contacts(input("search").text());
+    filter_contacts(box_.bindings().inputs().string("search_query"));
     go(Screen::Contacts, "contact-add");
   }
 
@@ -638,7 +645,9 @@ private:
   void update_line_status() {
     const auto *status = dnd_ ? "Do not disturb" :
         registration_[line_] == Registration::Registered ? "Demo registered" : "Demo mode";
-    text("line-status", "Line " + std::to_string(line_ + 1) + " · " + status);
+    box_.bindings().inputs().set_string(
+        "line_status", "Line " + std::to_string(line_ + 1) + " · " + status);
+    box_.bindings().update();
   }
 
   void select_line(std::size_t index) {
@@ -702,6 +711,7 @@ private:
   }
 
   void remember(Recent recent) {
+    if (recent.id == 0) recent.id = next_recent_id_++;
     history_.insert(history_.begin(), std::move(recent));
     if (history_.size() > visible_recents) history_.pop_back();
   }
@@ -710,7 +720,7 @@ private:
     if (state_ == CallState::Idle) return;
     const bool missed = state_ == CallState::Incoming;
     const std::string direction = missed ? "Missed" : incoming_ ? "Incoming" : "Outgoing";
-    remember({caller_, direction + (used_video_ ? " video · Just now" : " · Just now"), missed});
+    remember({0, caller_, direction + (used_video_ ? " video · Just now" : " · Just now"), missed});
     state_ = CallState::Idle;
     muted_ = speaker_ = false;
     used_video_ = false;
@@ -811,18 +821,6 @@ private:
     text("video-status", "Demo video · " + status);
   }
 
-  void fill_record(std::string_view prefix, std::size_t i, const Person &person,
-                   const std::string &detail, bool missed = false) {
-    auto &row = element(slot(prefix, i));
-    row.set_attribute("aria-label", std::string(prefix == "contact" ? "View " : "Call ") +
-                                      person.name + ", " + formatted_number(person.number));
-    text(slot(std::string(prefix) + "-avatar", i), person.initials);
-    text(slot(std::string(prefix) + "-name", i), person.name);
-    const auto detail_id = slot(std::string(prefix) + "-detail", i);
-    text(detail_id, detail);
-    element(detail_id).toggle_class("missed", missed);
-  }
-
   void filter_contacts(std::string_view query) {
     const auto pattern = lowercase(std::string(query));
     contact_matches_.clear();
@@ -844,26 +842,63 @@ private:
       --contact_page_;
     }
     render_contacts();
-    box_.set_focus(&element("contact-0"));
+    auto &list = element("contacts-list");
+    for (auto *child : list.children()) {
+      auto *elem = static_cast<flexUI::Element *>(child);
+      if (elem && !elem->is_widget_owned() && elem->is_visible()) {
+        box_.set_focus(elem);
+        break;
+      }
+    }
   }
 
   void render_contacts() {
     const auto page_start = contact_page_ * contacts_per_page;
-    for (std::size_t i = 0; i < contacts_per_page; ++i) {
-      const auto row = page_start + i;
-      show(slot("contact", i), row < contact_matches_.size());
-      if (row < contact_matches_.size()) {
-        const auto &contact = profile_.contacts[contact_matches_[row]];
-        fill_record("contact", i, contact, formatted_number(contact.number));
-      }
+    flexUI::UiListModel model;
+    for (std::size_t i = 0; i < contacts_per_page && page_start + i < contact_matches_.size(); ++i) {
+      const auto contact_index = contact_matches_[page_start + i];
+      const auto &contact = profile_.contacts[contact_index];
+      const std::string number = formatted_number(contact.number);
+      flexUI::UiListItem item;
+      item.key = std::to_string(contact_index);
+      item.fields["id"] = item.key;
+      item.fields["initials"] = contact.initials;
+      item.fields["name"] = contact.name;
+      item.fields["detail"] = number;
+      item.fields["aria_label"] = "View " + contact.name + ", " + number;
+      model.push_back(std::move(item));
     }
-    show("no-contacts", contact_matches_.empty());
-    text("no-contacts", profile_.contacts.empty() ? "No contacts yet" : "No matching contacts");
+    auto &inputs = box_.bindings().inputs();
+    inputs.set_list("contacts", std::move(model));
+    inputs.set_bool("no_contacts", contact_matches_.empty());
+    inputs.set_string("no_contacts_text",
+                      profile_.contacts.empty() ? "No contacts yet" : "No matching contacts");
     const auto pages = (contact_matches_.size() + contacts_per_page - 1) / contacts_per_page;
-    show("contact-pages", pages > 1);
-    show("contact-prev", contact_page_ != 0);
-    show("contact-next", contact_page_ + 1 < pages);
-    text("contact-page", std::to_string(contact_page_ + 1) + " / " + std::to_string(pages));
+    inputs.set_bool("show_contact_pages", pages > 1);
+    inputs.set_bool("has_prev_contact_page", contact_page_ != 0);
+    inputs.set_bool("has_next_contact_page", contact_page_ + 1 < pages);
+    inputs.set_string("contact_page_label",
+                      std::to_string(contact_page_ + 1) + " / " + std::to_string(std::max<std::size_t>(1, pages)));
+    box_.bindings().update();
+  }
+
+  void render_recents() {
+    flexUI::UiListModel model;
+    for (std::size_t i = 0; i < history_.size() && i < visible_recents; ++i) {
+      const auto &recent = history_[i];
+      flexUI::UiListItem item;
+      item.key = std::to_string(recent.id);
+      item.fields["id"] = item.key;
+      item.fields["initials"] = recent.person.initials;
+      item.fields["name"] = recent.person.name;
+      item.fields["detail"] = recent.detail;
+      item.fields["missed"] = recent.missed;
+      item.fields["aria_label"] =
+          "Call " + recent.person.name + ", " + formatted_number(recent.person.number);
+      model.push_back(std::move(item));
+    }
+    box_.bindings().inputs().set_list("recents", std::move(model));
+    box_.bindings().update();
   }
 
   void refresh() {
@@ -887,26 +922,21 @@ private:
     selected("nav-recents", screen_ == Screen::Recents, "aria-current");
     selected("nav-contacts", screen_ == Screen::Contacts, "aria-current");
     selected("nav-ptt", screen_ == Screen::Ptt, "aria-current");
-    text("line-name", lines[line_]);
+    auto &inputs = box_.bindings().inputs();
+    inputs.set_string("line_name", lines[line_]);
+    inputs.set_bool("dnd", dnd_);
+    inputs.set_string("dnd_state", dnd_ ? "On" : "Off");
     update_line_status();
-    element("line-card").toggle_class("quiet", dnd_);
     selected("personal-line", line_ == 0);
     selected("work-line", line_ == 1);
-    selected("dnd", dnd_);
+    element("dnd").set_attribute("aria-pressed", dnd_ ? "true" : "false");
     text("personal-line-state", line_ == 0 ? "Active" : "");
     text("work-line-state", line_ == 1 ? "Active" : "");
-    text("dnd-state", dnd_ ? "On" : "Off");
     update_digits();
     if (screen_ == Screen::Ptt) update_ptt();
 
     if (screen_ == Screen::Recents) {
-      for (std::size_t i = 0; i < visible_recents; ++i) {
-        show(slot("recent", i), i < history_.size());
-        if (i < history_.size()) {
-          const auto &recent = history_[i];
-          fill_record("recent", i, recent.person, recent.detail, recent.missed);
-        }
-      }
+      render_recents();
     }
     if (!idle) {
       const bool incoming = state_ == CallState::Incoming;
@@ -929,11 +959,25 @@ private:
   }
 
   void focus_next(bool backwards) {
+    const auto is_effectively_visible = [](const flexUI::Element *node) {
+      while (node && node->is_visible()) node = node->parent_elem();
+      return node == nullptr;
+    };
+    auto *recents_list = &element("recents-list");
+    auto *contacts_list = &element("contacts-list");
     std::vector<flexUI::Element *> visible;
     for (auto *control : focus_order_) {
-      const flexUI::Element *ancestor = control;
-      while (ancestor && ancestor->is_visible()) ancestor = ancestor->parent_elem();
-      if (!ancestor) visible.push_back(control);
+      if (control == recents_list || control == contacts_list) {
+        if (!is_effectively_visible(control)) continue;
+        for (auto *child : control->children()) {
+          auto *elem = static_cast<flexUI::Element *>(child);
+          if (elem && !elem->is_widget_owned() && elem->is_visible()) {
+            visible.push_back(elem);
+          }
+        }
+        continue;
+      }
+      if (is_effectively_visible(control)) visible.push_back(control);
     }
     if (visible.empty()) return;
     const auto current = std::find(visible.begin(), visible.end(), box_.focused_element());
@@ -981,6 +1025,7 @@ private:
   std::vector<std::size_t> contact_matches_;
   std::size_t contact_page_ = 0;
   std::vector<Recent> history_;
+  std::uint64_t next_recent_id_ = 1;
   std::vector<flexUI::Element *> focus_order_;
   Screen screen_ = Screen::Keypad;
   Screen home_ = Screen::Keypad;
@@ -1021,13 +1066,43 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   const auto send = [&](Event event) {
     require(static_cast<bool>(app.dispatch_event(event)), "FlexUI event dispatch failed");
   };
-  const auto tap = [&](const char *id) {
-    require(static_cast<bool>(host.pump_once(0)), "FlexUI frame failed");
-    const auto &button = phone.element(id);
+  const auto tap_element = [&](const flexUI::Element &button) {
     const float x = button.absolute_x() + button.width() / 2;
     const float y = button.absolute_y() + button.height() / 2;
     send(Event::mouse_down(x, y));
     send(Event::mouse_up(x, y));
+  };
+  const auto tap = [&](const char *id) {
+    require(static_cast<bool>(host.pump_once(0)), "FlexUI frame failed");
+    tap_element(phone.element(id));
+  };
+  const auto repeat_rows = [&](const char *list_id) {
+    std::vector<const flexUI::Element *> rows;
+    for (const auto *child : phone.element(list_id).children()) {
+      const auto *elem = static_cast<const flexUI::Element *>(child);
+      if (elem && !elem->is_widget_owned()) rows.push_back(elem);
+    }
+    return rows;
+  };
+  const auto row_text = [&](const flexUI::Element &row, const char *cls) -> std::string {
+    std::vector<const flexUI::Element *> stack{&row};
+    while (!stack.empty()) {
+      const auto *cur = stack.back();
+      stack.pop_back();
+      if (cur->has_class(cls)) return cur->text();
+      for (const auto *child : cur->children()) {
+        if (const auto *elem = static_cast<const flexUI::Element *>(child)) {
+          stack.push_back(elem);
+        }
+      }
+    }
+    return {};
+  };
+  const auto tap_row = [&](const char *list_id, std::size_t index) {
+    require(static_cast<bool>(host.pump_once(0)), "FlexUI frame failed");
+    const auto rows = repeat_rows(list_id);
+    require(index < rows.size(), "Expected repeated row does not exist");
+    tap_element(*rows[index]);
   };
   const auto field = [&](const char *id) -> flexUI::InputWidget & {
     auto *widget = phone.element(id).widget_as<flexUI::InputWidget>();
@@ -1062,31 +1137,48 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   tap("hold");
   require(phone.element("call-status-text").text().find("On hold") == 0, "Hold did not update the call");
   tap("end-call");
-  require(phone.element("recent-name-0").text() == "Unknown number", "Call was not added to Recents");
+  {
+    const auto recents = repeat_rows("recents-list");
+    require(!recents.empty() && row_text(*recents[0], "record-name") == "Unknown number",
+            "Call was not added to Recents");
+  }
   tap("nav-contacts");
   tap("search");
   send(Event::text_input("Avery"));
-  require(phone.element("contact-name-0").text() == "Avery Chen" &&
-              phone.element("contact-1").has_class("hidden"), "Contact search results are incorrect");
+  require(app.box().bindings().inputs().string("search_query") == "Avery",
+          "Two-way search bind:value did not sync back to data context");
+  {
+    const auto contacts = repeat_rows("contacts-list");
+    require(contacts.size() == 1 && row_text(*contacts[0], "record-name") == "Avery Chen",
+            "Contact search results are incorrect");
+  }
   tap("contact-add");
   send(Event::text_input("Avery Demo"));
   tap("contact-number-input");
   send(Event::text_input("4155550101"));
   tap("contact-save");
-  require(phone.element("contact-name-1").text() == "Avery Demo", "New contact is missing");
-  tap("contact-1");
+  {
+    const auto contacts = repeat_rows("contacts-list");
+    require(contacts.size() == 2 && row_text(*contacts[1], "record-name") == "Avery Demo",
+            "New contact is missing");
+  }
+  tap_row("contacts-list", 1);
   require(field("contact-name-input").text() == "Avery Demo", "Contact values did not load");
   field("contact-name-input").set_text("Avery Example");
   tap("contact-save");
-  require(phone.element("contact-name-1").text() == "Avery Example", "Contact edit did not save");
-  tap("contact-1");
+  {
+    const auto contacts = repeat_rows("contacts-list");
+    require(contacts.size() == 2 && row_text(*contacts[1], "record-name") == "Avery Example",
+            "Contact edit did not save");
+  }
+  tap_row("contacts-list", 1);
   tap("contact-delete");
   tap("contact-keep");
   require(field("contact-name-input").text() == "Avery Example", "Cancel deletion lost the contact");
   tap("contact-delete");
   tap("contact-remove");
-  require(phone.element("contact-1").has_class("hidden"), "Deleted contact remained in results");
-  tap("contact-0");
+  require(repeat_rows("contacts-list").size() == 1, "Deleted contact remained in results");
+  tap_row("contacts-list", 0);
   tap("contact-video");
   require(!phone.element("video-screen").has_class("hidden") &&
               phone.element("video-name").text() == "Avery Chen",
@@ -1137,8 +1229,11 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   tap("call-video");
   require(!phone.element("video-remote-frame").has_class("hidden"), "Call lost its connection on video switch");
   tap("video-end");
-  require(phone.element("recent-detail-0").text() == "Outgoing video · Just now",
-          "Video call was not recorded in Recents");
+  {
+    const auto recents = repeat_rows("recents-list");
+    require(!recents.empty() && row_text(*recents[0], "record-detail") == "Outgoing video · Just now",
+            "Video call was not recorded in Recents");
+  }
   tap("open-settings");
   tap("work-line");
   require(phone.element("line-name").text() == "Work", "Line selection did not update");
@@ -1177,12 +1272,19 @@ void smoke(flexUI::GCanvasWindowHost &host, Softphone &phone) {
   require(phone.element("call-status-text").text() == "Incoming call", "Incoming simulation failed");
   tap("answer");
   tap("end-call");
-  require(phone.element("recent-name-0").text() == "Riley Bennett", "Incoming call was not recorded");
+  {
+    const auto recents = repeat_rows("recents-list");
+    require(!recents.empty() && row_text(*recents[0], "record-name") == "Riley Bennett",
+            "Incoming call was not recorded");
+  }
   tap("open-settings");
   tap("dnd");
   tap("simulate");
-  require(phone.element("recent-detail-0").text() == "Missed · Do not disturb",
-          "Do not disturb did not silence the incoming demo call");
+  {
+    const auto recents = repeat_rows("recents-list");
+    require(!recents.empty() && row_text(*recents[0], "record-detail") == "Missed · Do not disturb",
+            "Do not disturb did not silence the incoming demo call");
+  }
   tap("nav-ptt");
   send(Event::key_down(KeyCode::Space));
   require(phone.element("ptt-action").text() == "Release to listen", "PTT key-down did not transmit");
@@ -1270,7 +1372,20 @@ int main(int argc, char **argv) {
     flexUI::DesktopApplicationBuilder builder;
     builder.widget_registry(std::move(registry))
         .xml_entry(read_asset(assets / "softphone.xml"))
-        .stylesheet(read_asset(assets / "softphone.css"));
+        .stylesheet(read_asset(assets / "softphone.css"))
+        .binding_input_list("recents", {})
+        .binding_input_list("contacts", {})
+        .binding_input_string("search_query", "")
+        .binding_input_bool("no_contacts", false)
+        .binding_input_string("no_contacts_text", "No matching contacts")
+        .binding_input_bool("show_contact_pages", false)
+        .binding_input_bool("has_prev_contact_page", false)
+        .binding_input_bool("has_next_contact_page", false)
+        .binding_input_string("contact_page_label", "1 / 1")
+        .binding_input_string("line_name", "Personal")
+        .binding_input_string("line_status", "Line 1 · Demo mode")
+        .binding_input_bool("dnd", false)
+        .binding_input_string("dnd_state", "Off");
 
     flexUI::GCanvasWindowHostConfig config;
     config.window.title = "Relay Softphone";
@@ -1278,6 +1393,7 @@ int main(int argc, char **argv) {
     config.window.height = compact ? 720 : 824;
     config.window.visible = !smoke_test;
     config.window.backend = gcanvas::Backend::OpenGL;
+    config.frame_mode = flexUI::GCanvasWindowHostFrameMode::Continuous;
     std::unique_ptr<Softphone> phone;
     auto built = flexUI::GCanvasWindowHost::create(config, std::move(builder));
     if (!built) {
@@ -1299,15 +1415,11 @@ int main(int argc, char **argv) {
       return 0;
     }
 
-    auto previous = Clock::now();
-    while (built.host->application().state() != flexUI::DesktopApplicationState::Shutdown) {
-      const auto now = Clock::now();
-      phone->advance(now);
-      const auto frame = built.host->pump_once(std::chrono::duration<double>(now - previous).count());
-      if (!frame) throw std::runtime_error(frame.error.message);
-      previous = now;
-      std::this_thread::sleep_for(16ms);
-    }
+    const auto ran = built.host->run({
+        [&](Clock::time_point now, double) { phone->advance(now); },
+        {},
+    });
+    if (!ran) throw std::runtime_error(ran.error.message);
     return 0;
   } catch (const std::exception &error) {
     std::cerr << "Relay: " << error.what() << '\n';

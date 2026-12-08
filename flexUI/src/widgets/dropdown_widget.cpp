@@ -75,6 +75,7 @@ void DropdownWidget::set_selected_value(const std::string& value) {
   }
   selected_index_ = -1;
   selected_value_.clear();
+  dirty_ = true;
   sync_host_semantics();
 }
 
@@ -92,6 +93,7 @@ void DropdownWidget::open() {
     return;
   }
   open_ = true;
+  hover_index_ = -1;
   dirty_ = true;
   sync_host_semantics();
 }
@@ -106,9 +108,8 @@ void DropdownWidget::close() {
 }
 
 void DropdownWidget::toggle() {
-  open_ = !open_;
-  dirty_ = true;
-  sync_host_semantics();
+  if (open_) close();
+  else open();
 }
 
 void DropdownWidget::emit_render_commands(const Element& elem, RenderCommandList& commands) {
@@ -281,8 +282,74 @@ bool DropdownWidget::handle_event(const Event& event, Element& elem) {
   float max_height = style ? style->get_variable_float("--dropdown-max-height", 200.0f) : 200.0f;
   float visible_height = std::min(max_height, options_.size() * item_height);
   const OverlayRect dropdown_bounds = dropdown_overlay_rect(elem, visible_height);
+  const auto choose = [&](int index) {
+    if (index < 0 || index >= static_cast<int>(options_.size()) || options_[index].disabled)
+      return;
+    set_selected_index(index);
+    close();
+    elem.mark_paint_dirty();
+    if (on_change_) {
+      const auto value = selected_value_;
+      on_change_(value);
+    }
+    emit_host_change(selected_value_);
+  };
+  const auto highlight = [&](int start, int step) {
+    for (int index = start; index >= 0 && index < static_cast<int>(options_.size()); index += step) {
+      if (options_[index].disabled) continue;
+      hover_index_ = index;
+      const float top = index * item_height;
+      scroll_offset_ = std::clamp(scroll_offset_, std::min(top, top + item_height - visible_height), top);
+      scroll_offset_ = std::max(0.0f, scroll_offset_);
+      elem.mark_paint_dirty();
+      return;
+    }
+  };
 
   switch (event.type) {
+    case EventType::KeyDown: {
+      if (!elem.has_state("focus")) return false;
+      using Key = KeyCode;
+      switch (event.key) {
+        case Key::Enter:
+        case Key::KeypadEnter:
+        case Key::Space:
+          if (event.repeat) return true;
+          if (open_) choose(hover_index_);
+          else {
+            open();
+            highlight(std::max(0, selected_index_), 1);
+            elem.mark_paint_dirty();
+          }
+          return true;
+        case Key::Up:
+        case Key::Down: {
+          const int step = event.key == Key::Up ? -1 : 1;
+          const int edge = step > 0 ? 0 : static_cast<int>(options_.size()) - 1;
+          if (!open_) {
+            open();
+            elem.mark_paint_dirty();
+          }
+          highlight(hover_index_ < 0 ? edge : hover_index_ + step, step);
+          return true;
+        }
+        case Key::Escape:
+          if (!open_) return false;
+          close();
+          elem.mark_paint_dirty();
+          return true;
+        default:
+          return false;
+      }
+    }
+
+    case EventType::FocusOut:
+      if (open_) {
+        close();
+        elem.mark_paint_dirty();
+      }
+      return false;
+
     case EventType::MouseDown: {
       const flex::Vec2 local_pos =
           detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
@@ -297,16 +364,7 @@ bool DropdownWidget::handle_event(const Event& event, Element& elem) {
       }
 
       if (open_ && hit_overlay(event.x, event.y, dropdown_bounds)) {
-        int index = static_cast<int>(
-            (event.y - dropdown_bounds.y + scroll_offset_) / item_height);
-        if (index >= 0 && index < static_cast<int>(options_.size())) {
-          if (!options_[index].disabled) {
-            set_selected_index(index);
-            close();
-            elem.mark_paint_dirty();
-            if (on_change_) on_change_(selected_value_);
-          }
-        }
+        choose(static_cast<int>((event.y - dropdown_bounds.y + scroll_offset_) / item_height));
         return true;
       }
 

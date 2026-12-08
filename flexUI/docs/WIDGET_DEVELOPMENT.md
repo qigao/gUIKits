@@ -17,12 +17,12 @@ Do not mirror those parts in a private Group/Shape tree. Use ordinary XML
 elements for generic container layout. The [XML component module design](XML_COMPONENT_MODULE_SCHEMA_DESIGN.md)
 describes the proposed typed content and slot contracts for interactive widgets.
 
-For an interactive Node/Graph Editor, follow the separate
-[GraphCanvas and incremental GraphLayout design](GRAPH_CANVAS_INTERACTIVE_LAYOUT.md)
-([#378](https://github.com/qigao/stun/issues/378)). It retains one Box
-input/render/semantic owner, uses the existing pure GraphLayout algorithms and
-keeps the authoritative graph document outside the Element tree. The document
-is a design proposal, not an implemented GraphCanvas API.
+Register `charts::ui::register_graph_canvas_widget` with a shared
+`GraphEditDocument`, then mount `<graph id="graph" />` in XML. The Box owns
+input, rendering and semantics. The application document owns graph geometry,
+ports, routes and history. Each mounted canvas owns its viewport and selection.
+See [GraphCanvas and GraphLayout](GRAPH_CANVAS_INTERACTIVE_LAYOUT.md) for the
+editing commands and layout contracts.
 
 ## Core Concepts
 

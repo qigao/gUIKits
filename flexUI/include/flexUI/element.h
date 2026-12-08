@@ -395,8 +395,15 @@ public:
     scroll_x_ = next_x;
     scroll_y_ = next_y;
     mark_layout_dirty();
+    if (onscroll_) {
+      onscroll_(scroll_x_, scroll_y_);
+    }
     return true;
   }
+
+  using ScrollCallback = std::function<void(float, float)>;
+  void on_scroll(ScrollCallback cb) { onscroll_ = std::move(cb); }
+  const ScrollCallback& scroll_callback() const { return onscroll_; }
 
   bool scroll_by(float dx, float dy) {
     return set_scroll_offset(scroll_x_ + dx, scroll_y_ + dy);
@@ -521,6 +528,17 @@ public:
            computed_style->visibility == Visibility::Visible;
   }
 
+  // ========== Sticky layout base ==========
+  bool has_sticky_base() const noexcept { return has_sticky_base_; }
+  float sticky_base_x() const noexcept { return sticky_base_x_; }
+  float sticky_base_y() const noexcept { return sticky_base_y_; }
+  void set_sticky_base(float x, float y) noexcept {
+    has_sticky_base_ = true;
+    sticky_base_x_ = x;
+    sticky_base_y_ = y;
+  }
+  void clear_sticky_base() noexcept { has_sticky_base_ = false; }
+
   // ========== 渲染 ==========
   void emit_render_commands(RenderCommandList& commands);
   void render(flex::Renderer& renderer) override;
@@ -579,6 +597,7 @@ private:
   std::unordered_set<Symbol, SymbolHash> pseudo_states_;
   std::string text_content_;
   ClickCallback onclick_;
+  ScrollCallback onscroll_;
   bool scroll_container_ = false;
   float scroll_x_ = 0.0f;
   float scroll_y_ = 0.0f;
@@ -586,6 +605,9 @@ private:
   float max_scroll_y_ = 0.0f;
   float scroll_content_width_ = 0.0f;
   float scroll_content_height_ = 0.0f;
+  bool has_sticky_base_ = false;
+  float sticky_base_x_ = 0.0f;
+  float sticky_base_y_ = 0.0f;
 };
 
 } // namespace flexUI

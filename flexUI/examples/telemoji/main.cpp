@@ -428,6 +428,7 @@ int main(int argc, char **argv) {
     config.window.visible = !test;
     config.window.native_pixel_size = true;
     config.window.backend = gcanvas::Backend::OpenGL;
+    config.frame_mode = GCanvasWindowHostFrameMode::Continuous;
     auto built = GCanvasWindowHost::create(config, std::move(builder));
     if (!built) {
       throw std::runtime_error(built.error.message + " " + built.error.application_error.message +
@@ -459,20 +460,12 @@ int main(int argc, char **argv) {
         throw std::runtime_error("FlexUI shutdown failed");
       return 0;
     }
-    auto previous = Clock::now();
-    while (built.host->application().state() != DesktopApplicationState::Shutdown) {
-      const auto now = Clock::now();
-      display.advance(now);
-      const auto frame =
-          built.host->pump_once(std::chrono::duration<double>(now - previous).count());
-      if (!frame)
-        throw std::runtime_error(frame.error.message);
-      if (built.host->application().state() == DesktopApplicationState::Shutdown)
-        break;
-      display.sync_fields();
-      previous = now;
-      std::this_thread::sleep_for(16ms);
-    }
+    const auto ran = built.host->run({
+        [&](Clock::time_point now, double) { display.advance(now); },
+        [&] { display.sync_fields(); },
+    });
+    if (!ran)
+      throw std::runtime_error(ran.error.message);
     ui = nullptr;
     return 0;
   } catch (const std::exception &error) {

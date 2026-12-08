@@ -1,6 +1,7 @@
-# Interactive GraphCanvas + Stun GraphLayout: canonical design (proposal)
+# Interactive GraphCanvas and GraphLayout
 
-> **Status:** Design only, 2026-11-01. No GraphCanvas / incremental solver implementation is claimed.
+> **Status:** The linked `<graph>` widget implements manual editing, incremental routing,
+> nested groups, explicit layered layout of root nodes and groups, and fit to view.
 > **Tracking:** [GraphCanvas #378](https://github.com/qigao/stun/issues/378) (end-to-end);
 > [GraphLayout #161](https://github.com/qigao/stun/issues/161) (algorithms only);
 > [FlexUI native Widget #375](https://github.com/qigao/stun/issues/375) (host/SDK/plugin ABI).
@@ -137,22 +138,52 @@ or in the document.
 
 ## 4. Interaction and view policy
 
-**Manual** (default): drag selected nodes, attach measured ports, move handles,
-modify group memberships; all unrelated node rectangles stay **exactly**
-where the author placed them. No auto-layout on each event.
+**Manual.** Drag individual nodes or groups, connect measured ports, and
+use Shift-click or a marquee to select nodes. Clicking a visible route selects
+its logical EdgeId. Delete or Backspace removes that link or the selected nodes.
+Batch node deletion removes dependent ports, links, and proxy bindings in one
+transaction. A locked or unknown node rejects the entire deletion.
 
-**Assisted** (explicit user option/action): calculate a bounded local
-`project_graph` candidate with exact hard pins for protected/unselected nodes;
-apply screen-pixel snap guides translated into world geometry at the current
-zoom. If constraints are infeasible, show a typed failure, never silently
-relax a pin.
+**Auto layout.** The focused canvas handles `L`. The desktop example also
+provides an Auto layout button. `GraphEditDocument::auto_layout` feeds measured
+root-node and group bounds and their dependencies into `layout_layered`, using
+left-to-right placement by default. The C++ caller can select the direction.
+Each top-level group moves as a unit with its nested frames and member nodes.
+Its placement bounds include hidden descendants so they have room when the
+group expands. `project_graph` pins the containing unit of each locked node
+at its original world coordinates. The document validates measured ports and
+routes after placement and commits one undo entry if positions changed.
 
-**Auto** (explicit command): layout a selected component or the whole graph
-through `layout_layered`, `layout_force` or `layout_stress_*` selected by
-the document/controller policy. The chosen algorithm and options are recorded
-with the command; store accepted placements as a single undoable edit.
-Existing Force/Stress defaults stop at 128 nodes; do not override that without
-new independent acceptance.
+**Fit.** `F` frames visible node rectangles, expanded group outlines and
+route points in the viewport. It changes only that canvas's pan and zoom.
+The supported range is 10% to 300%, so very large documents may require panning.
+
+**Arrange selection.** Select nodes by Shift-click, marquee, or `Ctrl+A` on the
+canvas. Choose an alignment or distribution from the desktop toolbar. Alignment
+uses the selection's bounds or a selected locked node as its reference.
+Distribution keeps the first and last nodes fixed and equalizes the gaps between
+their edges, accounting for different node sizes. Each command changes only
+the chosen axis of selected, unlocked nodes. A conflicting lock, overlap or
+route failure leaves geometry and history intact. The canvas draws a guide for
+the current arrangement, and Undo restores the previous geometry and routes.
+
+| Shortcut | Selection command |
+| --- | --- |
+| `Ctrl+Shift` + arrow | Align to that edge |
+| `Ctrl+Shift+H` or `Ctrl+Shift+V` | Align centers on the horizontal or vertical axis |
+| `Ctrl+Alt+H` or `Ctrl+Alt+V` | Distribute horizontally or vertically |
+
+**Creation.** The desktop example's Add node button passes a node and its
+measured input and output ports to `GraphEditDocument::add_node`. The host
+defines the node's template and ID. Layout and topology use the same undo stack.
+
+### Components for further layout and editing commands
+
+| Component | Ownership and behavior | Acceptance |
+| --- | --- | --- |
+| Layout inside groups | The placement adapter arranges a selected group's direct children, measures its new bounds and applies the accepted parent-local positions. Expanded and collapsed groups retain their port bindings and use measured boundary coordinates. | Nested groups retain IDs and membership. Locks and crossing routes remain valid through Undo and Redo. |
+| Node palette | The host provides searchable templates and creates a selected template at the pointer's world position. A create-and-connect command validates the ports and publishes both edits together. | Escape restores focus to the canvas. An invalid port or placement leaves the graph unchanged. |
+| Node content slots | The Box owns and measures the node's FlexUI children. The document stores measured rectangles and port anchors. Input controls receive focus and pointer events through EventDispatcher. | Typing into a focused control leaves graph shortcuts inactive. Resizing a node updates its measured anchors and validates affected routes in one transaction. |
 
 ### 4.1 Gesture and transaction
 

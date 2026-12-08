@@ -67,6 +67,10 @@ std::optional<UiEventKind> to_ui_event_kind(EventType type) noexcept {
     return UiEventKind::CompositionUpdate;
   case EventType::CompositionEnd:
     return UiEventKind::CompositionEnd;
+  case EventType::Change:
+    return UiEventKind::Change;
+  case EventType::Submit:
+    return UiEventKind::Submit;
   case EventType::MouseEnter:
   case EventType::MouseLeave:
   case EventType::TouchStart:
@@ -163,6 +167,19 @@ private:
     snapshot.timestamp_ms = event.timestamp_ms;
     snapshot.handled = event.handled;
     snapshot.propagate = event.propagate;
+    if (*kind == UiEventKind::Click && event.target && event.target->widget) {
+      snapshot.item = event.target->widget->activated_item(*event.target, event);
+    }
+    if (*kind == UiEventKind::Click && !snapshot.item.has_value() && event.target != nullptr) {
+      for (Element *cursor = event.target; cursor != nullptr; cursor = cursor->parent_elem()) {
+        if (const auto *repeat_key = cursor->attribute("data-repeat-key");
+            repeat_key != nullptr && !repeat_key->empty()) {
+          snapshot.item = UiActivatedItem{*repeat_key, {}, 0.0};
+          break;
+        }
+        if (cursor == &current_element) break;
+      }
+    }
 
     auto dispatched = controller_.dispatch(snapshot);
     if (!dispatched) {
@@ -434,6 +451,13 @@ CandidateResult build_candidate(const ApplicationConfig &config, DesktopApplicat
         inputs.set_string(decl.name, *text);
       } else if (const auto *boolean = std::get_if<bool>(&decl.value)) {
         inputs.set_bool(decl.name, *boolean);
+      } else if (const auto *items = std::get_if<UiListModel>(&decl.value)) {
+        if (items->size() > UiDataContext::kMaxListItems) {
+          return {{}, fail(DesktopApplicationErrorCode::InvalidConfiguration,
+                           DesktopApplicationStage::Configuration,
+                           "application list input exceeds the list item budget")};
+        }
+        inputs.set_list(decl.name, *items);
       } else {
         const double number = std::get<double>(decl.value);
         if (!std::isfinite(number)) {
@@ -1451,6 +1475,12 @@ DesktopApplicationBuilder::binding_input_bool(std::string name, bool value) {
 DesktopApplicationBuilder &
 DesktopApplicationBuilder::binding_input_number(std::string name, double value) {
   impl_->config.binding_inputs.push_back({std::move(name), value});
+  return *this;
+}
+
+DesktopApplicationBuilder &
+DesktopApplicationBuilder::binding_input_list(std::string name, UiListModel value) {
+  impl_->config.binding_inputs.push_back({std::move(name), std::move(value)});
   return *this;
 }
 

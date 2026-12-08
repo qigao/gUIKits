@@ -6,7 +6,9 @@
 
 #include <gcanvas/window.hpp>
 
+#include <chrono>
 #include <cstddef>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -91,6 +93,15 @@ struct GCanvasWindowHostResult {
   }
 };
 
+/// Optional owner-thread callbacks executed around each frame in run().
+/// Exceptions thrown by either callback are caught and returned as FrameFailed.
+struct GCanvasWindowHostFrameHooks {
+  std::function<void(std::chrono::steady_clock::time_point now,
+                     double delta_seconds)>
+      before_frame;
+  std::function<void()> after_frame;
+};
+
 class GCanvasWindowHost;
 
 struct GCanvasWindowHostBuildResult {
@@ -132,6 +143,7 @@ public:
   /// Runs an event-driven or bounded continuous owner-thread loop until close.
   /// Elapsed time is capped by max_frame_delta_seconds before frame dispatch.
   GCanvasWindowHostResult run();
+  GCanvasWindowHostResult run(GCanvasWindowHostFrameHooks hooks);
 
   /// Requests close and closes the native window. pump_once()/run() performs
   /// the subsequent controller shutdown; repeated calls are idempotent.

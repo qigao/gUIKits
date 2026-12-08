@@ -62,7 +62,7 @@ struct DesktopScopedXmlComponent {
 /// a new candidate from these immutable seed values.
 struct DesktopBindingInput {
   std::string name;
-  std::variant<double, bool, std::string> value;
+  std::variant<double, bool, std::string, UiListModel> value;
 };
 
 /// Explicit static component-local-name to declared application input mapping.
@@ -465,6 +465,7 @@ public:
                                                    std::string value);
   DesktopApplicationBuilder &binding_input_bool(std::string name, bool value);
   DesktopApplicationBuilder &binding_input_number(std::string name, double value);
+  DesktopApplicationBuilder &binding_input_list(std::string name, UiListModel value);
 
   /// Explicit migration-only entry for the retired `.flex` UI syntax.
   DesktopApplicationBuilder &legacy_flex_entry_compatibility(std::string source);

@@ -338,6 +338,7 @@ bool TabsWidget::handle_event(const Event& event, Element& elem) {
             elem.mark_layout_dirty();
             elem.mark_paint_dirty();
             if (on_change_) on_change_(active_index_, tabs_[active_index_].id);
+            emit_host_change(tabs_[active_index_].id);
           }
           return true;
         }

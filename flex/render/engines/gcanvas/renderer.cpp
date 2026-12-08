@@ -825,9 +825,18 @@ public:
     if (static_cast<double>(font_size) > static_cast<double>((std::numeric_limits<int>::max)())) {
       throw std::length_error("gCanvas font size exceeds the context limit");
     }
-    auto* face=resolve_font(font_family,bold);
-    if (!face) face=&context_.get_default_font();
-    draw_text_with_face(text,x,y,*face,(std::max)(1,static_cast<int>(std::lround(font_size))),color);
+    const int selected_size = (std::max)(1, static_cast<int>(std::lround(font_size)));
+    const auto chain = resolve_font_chain(font_family, bold);
+    const auto runs = segment_text_runs(text, chain);
+    if (runs.size() == 1U) {
+      draw_text_with_face(runs[0].text, x, y, *runs[0].face, selected_size, color);
+      return;
+    }
+    float cursor_x = x;
+    for (const auto& run : runs) {
+      draw_text_with_face(run.text, cursor_x, y, *run.face, selected_size, color);
+      cursor_x += context_.measure_text(run.text, *run.face, selected_size).get_x();
+    }
   }
 
   std::optional<LocalPaintProof> prepare_local_text(
@@ -842,12 +851,15 @@ public:
       throw std::invalid_argument("gCanvas font size must be positive");
     if (static_cast<double>(font_size) > static_cast<double>((std::numeric_limits<int>::max)()))
       throw std::length_error("gCanvas font size exceeds the context limit");
-    auto* face = resolve_font(font_family, bold);
-    if (!face) face = &context_.get_default_font();
+    const auto chain = resolve_font_chain(font_family, bold);
+    const auto runs = segment_text_runs(text, chain);
+    if (runs.size() != 1U) return std::nullopt;
+    auto* face = runs[0].face;
     const int size = (std::max)(1,static_cast<int>(std::lround(font_size)));
+    const float gy = gcanvas_em_top_y(y, size);
     const auto physical=sampled_quad_bounds(transform,alpha,shadow,blur,color,
         [&](const ::gcanvas::Transform& sample) {
-          return context_.text_quad_bounds(text,*face,size,x,y,sample);
+          return context_.text_quad_bounds(text,*face,size,x,gy,sample);
         });
     if (physical.empty()) return std::nullopt;
     return LocalPaintProof{logical_source(physical,projection->scale),
@@ -970,16 +982,24 @@ public:
       throw std::length_error("gCanvas font size exceeds the context limit");
     }
 
-    ::gcanvas::Font* font = resolve_font(font_family, bold);
-    ::gcanvas::Font& selected_font =
-        font != nullptr ? *font : context_.get_default_font();
     const int selected_size =
         (std::max)(1, static_cast<int>(std::lround(font_size)));
-
-    const ::gcanvas::vec2 dimensions =
-        context_.measure_text(text, selected_font, selected_size);
-    const TextMetrics measured{dimensions.get_x(), dimensions.get_y()};
-    out_metrics = measured;
+    const auto chain = resolve_font_chain(font_family, bold);
+    const auto runs = segment_text_runs(text, chain);
+    if (runs.size() == 1U) {
+      const ::gcanvas::vec2 dimensions =
+          context_.measure_text(runs[0].text, *runs[0].face, selected_size);
+      out_metrics = TextMetrics{dimensions.get_x(), dimensions.get_y()};
+      return true;
+    }
+    float total_w = 0.0f;
+    float max_h = 0.0f;
+    for (const auto& run : runs) {
+      const ::gcanvas::vec2 dim = context_.measure_text(run.text, *run.face, selected_size);
+      total_w += dim.get_x();
+      max_h = (std::max)(max_h, dim.get_y());
+    }
+    out_metrics = TextMetrics{total_w, max_h};
     return true;
   }
 
@@ -1376,28 +1396,39 @@ private:
     return radius;
   }
 
+  // gCanvas positions the baseline at `y + 1.0 * font_size` (LOADED_HEIGHT),
+  // whereas Flex/FlexUI position text by an em-box top `y` whose visual center
+  // sits at `y + 0.5 * font_size` (baseline ~0.85 * font_size, leaving ~0.15
+  // for descenders). Applying a single uniform offset across all fallback runs
+  // preserves one shared baseline for mixed Latin + CJK text and keeps local
+  // layer proofs identical to direct draws.
+  static float gcanvas_em_top_y(float y, int size) noexcept {
+    return y - 0.15f * static_cast<float>(size);
+  }
+
   void draw_text_with_face(const std::string& text,float x,float y,::gcanvas::Font& face,
                            int size,const Color& color) {
     validate_sampled_shadow();
+    const float gy = gcanvas_em_top_y(y, size);
     context_.set_font(face);
     context_.set_font_size(size);
     if (has_shadow() && !state_.shadow.inset) {
       prepare_sampled_shadow();
-      context_.draw_text_shadow(x, y, text, state_.shadow.blur * shadow_effect_scale(state_.transform),
+      context_.draw_text_shadow(x, gy, text, state_.shadow.blur * shadow_effect_scale(state_.transform),
                                 sampled_shadow_spread(), shadow_transform());
     }
     context_.set_fill_color(to_color(color, state_.alpha));
     if (has_blur()) {
-      context_.draw_text_blur(x, y, text, transformed_blur_radius(state_.transform,state_.blur),
+      context_.draw_text_blur(x, gy, text, transformed_blur_radius(state_.transform,state_.blur),
                               to_transform(state_.transform));
     } else {
-      context_.draw_text(x, y, text, to_transform(state_.transform));
+      context_.draw_text(x, gy, text, to_transform(state_.transform));
     }
     if (has_shadow() && state_.shadow.inset) {
       prepare_sampled_shadow();
       const Vec2 offset = transformed_shadow_offset(state_.transform,state_.shadow);
       context_.draw_text_inset_shadow(
-          x, y, text, offset.x, offset.y,
+          x, gy, text, offset.x, offset.y,
           state_.shadow.blur * shadow_effect_scale(state_.transform), sampled_shadow_spread(),
           to_transform(state_.transform));
     }
@@ -1633,27 +1664,145 @@ private:
     context_.set_convex_mask(vertices);
   }
 
-  ::gcanvas::Font* resolve_font(const std::string& family, bool bold) const {
+  struct FontRun {
+    ::gcanvas::Font* face = nullptr;
+    std::string text;
+  };
+
+  std::vector<::gcanvas::Font*> resolve_font_chain(const std::string& family, bool bold) const {
+    std::vector<::gcanvas::Font*> chain;
+    const auto push_unique = [&](::gcanvas::Font* f) {
+      if (!f) return;
+      for (const auto* existing : chain) {
+        if (existing == f) return;
+      }
+      chain.push_back(f);
+    };
     const auto find_font = [this](const std::string& name) -> ::gcanvas::Font* {
       const auto found = fonts_.find(name);
       return found == fonts_.end() ? nullptr : found->second;
     };
-    if (bold && !family.empty()) {
-      if (::gcanvas::Font* font = find_font(family + "-bold")) {
-        return font;
+    const auto try_family = [&](const std::string& token) {
+      if (token.empty()) return;
+      if (bold) {
+        push_unique(find_font(token + "-bold"));
+      }
+      push_unique(find_font(token));
+    };
+
+    // Parse comma-separated CSS font-family stack (stripping whitespace & quotes)
+    std::size_t pos = 0;
+    while (pos < family.size()) {
+      std::size_t comma = family.find(',', pos);
+      if (comma == std::string::npos) comma = family.size();
+      std::size_t start = pos;
+      std::size_t end = comma;
+      while (start < end && (family[start] == ' ' || family[start] == '\t' ||
+                             family[start] == '\'' || family[start] == '"')) {
+        ++start;
+      }
+      while (end > start && (family[end - 1] == ' ' || family[end - 1] == '\t' ||
+                             family[end - 1] == '\'' || family[end - 1] == '"')) {
+        --end;
+      }
+      if (end > start) {
+        try_family(family.substr(start, end - start));
+      }
+      pos = comma + 1;
+    }
+
+    // Standard fallback chain: sans-serif -> CJK -> default embedded font
+    try_family("sans-serif");
+    try_family("cjk");
+    push_unique(&context_.get_default_font());
+    return chain;
+  }
+
+  static bool decode_utf8_cp(const std::string& s, std::size_t& idx, char32_t& out_cp) {
+    if (idx >= s.size()) return false;
+    const unsigned char b0 = static_cast<unsigned char>(s[idx]);
+    if (b0 < 0x80) {
+      out_cp = b0;
+      idx += 1;
+      return true;
+    }
+    if ((b0 & 0xE0) == 0xC0 && idx + 1 < s.size()) {
+      const unsigned char b1 = static_cast<unsigned char>(s[idx + 1]);
+      if ((b1 & 0xC0) != 0x80) return false;
+      out_cp = ((b0 & 0x1F) << 6) | (b1 & 0x3F);
+      idx += 2;
+      return true;
+    }
+    if ((b0 & 0xF0) == 0xE0 && idx + 2 < s.size()) {
+      const unsigned char b1 = static_cast<unsigned char>(s[idx + 1]);
+      const unsigned char b2 = static_cast<unsigned char>(s[idx + 2]);
+      if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80) return false;
+      out_cp = ((b0 & 0x0F) << 12) | ((b1 & 0x3F) << 6) | (b2 & 0x3F);
+      idx += 3;
+      return true;
+    }
+    if ((b0 & 0xF8) == 0xF0 && idx + 3 < s.size()) {
+      const unsigned char b1 = static_cast<unsigned char>(s[idx + 1]);
+      const unsigned char b2 = static_cast<unsigned char>(s[idx + 2]);
+      const unsigned char b3 = static_cast<unsigned char>(s[idx + 3]);
+      if ((b1 & 0xC0) != 0x80 || (b2 & 0xC0) != 0x80 || (b3 & 0xC0) != 0x80) return false;
+      out_cp = ((b0 & 0x07) << 18) | ((b1 & 0x3F) << 12) | ((b2 & 0x3F) << 6) | (b3 & 0x3F);
+      idx += 4;
+      return true;
+    }
+    return false;
+  }
+
+  static std::vector<FontRun> segment_text_runs(const std::string& text,
+                                                const std::vector<::gcanvas::Font*>& chain) {
+    if (text.empty() || chain.size() <= 1U) {
+      return {{chain.front(), text}};
+    }
+    bool ascii_only = true;
+    for (unsigned char ch : text) {
+      if (ch >= 0x80) {
+        ascii_only = false;
+        break;
       }
     }
-    if (!family.empty()) {
-      if (::gcanvas::Font* font = find_font(family)) {
-        return font;
+    if (ascii_only) {
+      return {{chain.front(), text}};
+    }
+
+    std::vector<FontRun> runs;
+    std::size_t idx = 0;
+    while (idx < text.size()) {
+      const std::size_t cp_start = idx;
+      char32_t cp = 0;
+      if (!decode_utf8_cp(text, idx, cp)) {
+        // Delegate invalid UTF-8 directly to gCanvas for strict error behavior.
+        return {{chain.front(), text}};
+      }
+      ::gcanvas::Font* picked = chain.front();
+      if (cp != U' ' && cp != U'\t' && cp != U'\n' && cp != U'\r') {
+        for (auto* candidate : chain) {
+          if (candidate->has_glyph(cp)) {
+            picked = candidate;
+            break;
+          }
+        }
+      } else if (!runs.empty()) {
+        picked = runs.back().face;
+      }
+      if (!runs.empty() && runs.back().face == picked) {
+        runs.back().text.append(text.data() + cp_start, idx - cp_start);
+      } else {
+        runs.push_back({picked, text.substr(cp_start, idx - cp_start)});
       }
     }
-    if (bold) {
-      if (::gcanvas::Font* font = find_font("sans-serif-bold")) {
-        return font;
-      }
+    if (runs.empty()) {
+      runs.push_back({chain.front(), text});
     }
-    return find_font("sans-serif");
+    return runs;
+  }
+
+  ::gcanvas::Font* resolve_font(const std::string& family, bool bold) const {
+    return resolve_font_chain(family, bold).front();
   }
 
   template <typename Loader>

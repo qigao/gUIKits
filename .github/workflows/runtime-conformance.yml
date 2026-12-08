@@ -45,7 +45,7 @@ jobs:
             'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
             'charts/mermaid/flowchart/*' 'charts/tests/layout/*' \
             'charts/mermaid/golden/flowchart/*' \
-            'tools/lemon/*' '.github/scripts/ci-affected.sh' \
+            '.github/scripts/ci-affected.sh' \
             '.github/scripts/build-re2c-master.sh' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
@@ -145,6 +145,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SDK_PROFILE: linux-clang-x64
       NANOGUI_VCPKG_INSTALLED_DIR: build/vcpkg-linux
+      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.12/linux-x64
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
@@ -161,11 +162,20 @@ jobs:
         with:
           profile: linux-x64
 
+      - uses: qigao/vcpkg-cache/.github/actions/setup-native-dependency@ec58174a83d92c8423feeb9d4aac05219bb03424
+        with:
+          lock-file: slates/Lemon.lock.json
+          destination: build/host-tools/lemon/linux-x64
+          payload: tools/linux-x64
+          required-files: share/lemon/lempar.c
+          executables: bin/lemon
+          env-prefix: LEMON
+
       - name: Cache pinned published SDK archives
         uses: actions/cache@v4
         with:
           path: build/sdk-archives
-          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('slates/SDKReleases.json') }}
 
       - name: Restore canonical published SDK prefixes
         shell: bash
@@ -195,7 +205,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/vcpkg-linux
-          key: slate-linux-${{ hashFiles('vcpkg.json', 'slates/ports/**') }}
+          key: slate-linux-${{ hashFiles('vcpkg.json', 'slates/SharedPorts.json') }}
       - name: Restore pinned vcpkg dependencies
         run: slate exec restore-dependencies -- --triplet=x64-linux --host-triplet=x64-linux
 

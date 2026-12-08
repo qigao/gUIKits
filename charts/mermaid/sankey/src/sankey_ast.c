@@ -74,14 +74,14 @@ char* sankey_to_json(SankeyDiagram* d) {
         json_object_set_string(link, "source", l->source ? l->source : "");
         json_object_set_string(link, "target", l->target ? l->target : "");
         json_object_set_number(link, "value", l->value);
-        json_array_add(links, link);
+        (void)json_array_add_checked(links, link);
 
         add_unique_node(&nodes_head, l->source);
         add_unique_node(&nodes_head, l->target);
 
         l = l->next;
     }
-    json_object_add(root, "links", links);
+    (void)json_object_add_checked(root, "links", links);
 
     json_value_t *nodes_obj = json_create_object();
     NodeList* curr = nodes_head;
@@ -91,10 +91,10 @@ char* sankey_to_json(SankeyDiagram* d) {
         json_object_set_string(node, "label", curr->id);
         // "title": curr->id ? title is optional, usually label is enough or same
         
-        json_object_add(nodes_obj, curr->id, node);
+        (void)json_object_add_checked(nodes_obj, curr->id, node);
         curr = curr->next;
     }
-    json_object_add(root, "nodes", nodes_obj);
+    (void)json_object_add_checked(root, "nodes", nodes_obj);
     json_object_set_string(root, "type", "sankey");
 
     size_t out_len;

@@ -125,6 +125,7 @@ void SelectWidget::set_selected_index(int index) {
     if (change_callback_) {
       change_callback_(index, selected_value());
     }
+    emit_host_change(selected_value());
   }
 }
 

@@ -666,6 +666,11 @@ GCanvasWindowHostResult GCanvasWindowHost::pump_once(double delta_seconds) {
 }
 
 GCanvasWindowHostResult GCanvasWindowHost::run() {
+  return run(GCanvasWindowHostFrameHooks{});
+}
+
+GCanvasWindowHostResult GCanvasWindowHost::run(
+    GCanvasWindowHostFrameHooks hooks) {
   if (!is_owner_thread()) {
     return {fail(GCanvasWindowHostErrorCode::WrongThread,
                  GCanvasWindowHostStage::Frame,
@@ -686,12 +691,56 @@ GCanvasWindowHostResult GCanvasWindowHost::run() {
     bool &running_;
   } running_scope(impl_->running);
 
+  const auto run_before_hook =
+      [&](std::chrono::steady_clock::time_point now,
+          double delta_seconds) -> GCanvasWindowHostResult {
+    if (!hooks.before_frame) {
+      return {};
+    }
+    try {
+      hooks.before_frame(now, delta_seconds);
+      return {};
+    } catch (const std::exception &exception) {
+      return {fail(GCanvasWindowHostErrorCode::FrameFailed,
+                   GCanvasWindowHostStage::Frame,
+                   std::string("frame hook failed: ") + exception.what())};
+    } catch (...) {
+      return {fail(GCanvasWindowHostErrorCode::FrameFailed,
+                   GCanvasWindowHostStage::Frame,
+                   "frame hook failed with an unknown exception")};
+    }
+  };
+  const auto run_after_hook = [&]() -> GCanvasWindowHostResult {
+    if (!hooks.after_frame) {
+      return {};
+    }
+    try {
+      hooks.after_frame();
+      return {};
+    } catch (const std::exception &exception) {
+      return {fail(GCanvasWindowHostErrorCode::FrameFailed,
+                   GCanvasWindowHostStage::Frame,
+                   std::string("post-frame hook failed: ") + exception.what())};
+    } catch (...) {
+      return {fail(GCanvasWindowHostErrorCode::FrameFailed,
+                   GCanvasWindowHostStage::Frame,
+                   "post-frame hook failed with an unknown exception")};
+    }
+  };
+
+  auto previous = std::chrono::steady_clock::now();
+  if (auto hook_result = run_before_hook(previous, 0.0); !hook_result) {
+    return hook_result;
+  }
   auto initial = pump_once(0.0);
   if (!initial || impl_->application->state() != DesktopApplicationState::Ready) {
     return initial;
   }
+  if (auto hook_result = run_after_hook(); !hook_result) {
+    return hook_result;
+  }
 
-  auto previous = std::chrono::steady_clock::now();
+  previous = std::chrono::steady_clock::now();
   while (impl_->application->state() == DesktopApplicationState::Ready &&
          impl_->window->is_running()) {
     try {
@@ -715,12 +764,23 @@ GCanvasWindowHostResult GCanvasWindowHost::run() {
     }
 
     const auto now = std::chrono::steady_clock::now();
-    const double elapsed = std::chrono::duration<double>(now - previous).count();
+    const double raw_elapsed = std::chrono::duration<double>(now - previous).count();
+    const double elapsed =
+        std::isfinite(raw_elapsed) && raw_elapsed > 0.0
+            ? (std::min)(raw_elapsed, impl_->config.max_frame_delta_seconds)
+            : 0.0;
     previous = now;
-    auto framed = impl_->drive_frame(
-        (std::min)(elapsed, impl_->config.max_frame_delta_seconds));
+    if (auto hook_result = run_before_hook(now, elapsed); !hook_result) {
+      return hook_result;
+    }
+    auto framed = impl_->drive_frame(elapsed);
     if (!framed) {
       return framed;
+    }
+    if (impl_->application->state() == DesktopApplicationState::Ready) {
+      if (auto hook_result = run_after_hook(); !hook_result) {
+        return hook_result;
+      }
     }
   }
 

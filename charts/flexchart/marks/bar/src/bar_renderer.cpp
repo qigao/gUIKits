@@ -18,10 +18,11 @@ public:
 };
 
 void BarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::vector<Record>& records, MarkRenderContext& ctx) {
-    std::string x_field, y_field;
+    std::string x_field, y_field, color_field;
     for (const auto& enc : mark->encodings) {
         if (enc->channel == "x") x_field = enc->field;
         if (enc->channel == "y") y_field = enc->field;
+        if (enc->channel == "color") color_field = enc->field;
     }
 
     std::map<std::string, const Record*> record_map;
@@ -31,12 +32,6 @@ void BarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
 
     float inner_w = ctx.available_plot_w - 20.0f;
     float group_w = inner_w / (std::max)(1ULL, (unsigned long long)ctx.x_labels.size());
-
-    std::vector<Color> palette = {
-        Color(0.24f, 0.51f, 1.0f), Color(0.12f, 0.73f, 0.52f),
-        Color(1.0f, 0.75f, 0.04f), Color(1.0f, 0.34f, 0.2f),
-        Color(0.6f, 0.4f, 0.8f),   Color(0.0f, 0.8f, 0.8f)
-    };
 
     FLEX_LOGI("Rendering Bars (Mark %zu): group_w=%.2f", static_cast<size_t>(ctx.mark_index), static_cast<double>(group_w));
     for (size_t i = 0; i < ctx.x_labels.size(); ++i) {
@@ -61,8 +56,8 @@ void BarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
 
         auto it = record_map.find(label_text);
         if (it != record_map.end()) {
-            float val = (float)get_double_val(it->second->get(y_field));
-            float bar_h = val * ctx.y_scale;
+            const auto val = get_double_val(it->second->get(y_field));
+            const auto bar_h = static_cast<float>(val * ctx.y_scale);
 
             float corner_radius = 4.0f;
             auto it_cr = mark->styles.find("corner-radius");
@@ -70,7 +65,7 @@ void BarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
 
             auto bar_shape = ctx.arena.create<Shape>();
 
-            float w = 32.0f;
+            float w = (std::min)(32.0f, group_w * 0.75f);
             float h = bar_h;
             // Clamp r so the arcs never exceed either dimension
             float r = (std::min)(corner_radius, (std::min)(w / 2.0f, h / 2.0f));
@@ -90,10 +85,10 @@ void BarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
             bar_shape->set_path(path_buf);
             bar_shape->set_layout_size(w, h);
 
-            LinearGradient grad(0, 0, 0, 1);
-            grad.add_stop(0.0f, Color(0.35f, 0.65f, 1.0f));
-            grad.add_stop(1.0f, Color(0.15f, 0.35f, 0.8f));
-            bar_shape->set_fill(grad);
+            const auto series = color_field.empty() ? std::string{} :
+                get_string_val(it->second->get(color_field));
+            bar_shape->set_fill(ctx.series_color(series));
+            ctx.record_datum(*bar_shape, *it->second, label_text, series, val);
 
             bar_shape->set_anchor(Anchor::Bottom);
 

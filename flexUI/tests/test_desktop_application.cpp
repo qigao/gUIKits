@@ -3313,4 +3313,125 @@ spec("FlexUI DesktopApplication compiles immutable XML modules in its real owner
     check(result.error.code == flexUI::DesktopApplicationErrorCode::InvalidConfiguration);
     check_null(result.application.get());
   }
+
+  it("dispatches semantic on:change and on:submit events from interactive widgets") {
+    auto probe = std::make_shared<ModuleProbe>();
+    flexUI::DesktopApplicationBuilder builder(nullptr);
+    builder.xml_entry(R"(
+      <ui name="SemanticEvents" xmlns:on="urn:flexui:event">
+        <div id="root">
+          <dropdown id="layout-menu" placeholder="Arrange" on:change="save_document">
+            <option value="left">Align left</option>
+            <option value="right">Align right</option>
+          </dropdown>
+          <input id="query" value="hello" on:change="save_document" on:submit="save_document"/>
+        </div>
+      </ui>
+    )")
+        .script("valid-controller", fake_factory(probe));
+    auto built = builder.build();
+    check(static_cast<bool>(built));
+    if (!built) return;
+
+    auto &app = *built.application;
+    auto &box = app.box();
+    box.set_viewport(400.0F, 300.0F);
+    box.update();
+
+    auto *menu_elem = box.get_by_id("layout-menu");
+    auto *input_elem = box.get_by_id("query");
+    check_not_null(menu_elem);
+    check_not_null(input_elem);
+    if (!menu_elem || !input_elem) return;
+
+    // Trigger dropdown selection via keyboard (Space opens, Down highlights, Enter chooses).
+    box.set_focus(menu_elem);
+    auto open_key = flexUI::Event::key_down(flexUI::KeyCode::Space);
+    check(app.dispatch_event(open_key));
+    auto choose_key = flexUI::Event::key_down(flexUI::KeyCode::Enter);
+    check(app.dispatch_event(choose_key));
+    check_equal(probe->events.size(), std::size_t{1});
+    if (!probe->events.empty()) {
+      check(probe->events.back().event == flexUI::UiEventKind::Change);
+      check_equal(probe->events.back().target.id, "layout-menu");
+      check_equal(probe->events.back().text, "left");
+    }
+
+    // Trigger input change via TextInput and submit via Enter.
+    box.set_focus(input_elem);
+    auto end_key = flexUI::Event::key_down(flexUI::KeyCode::End);
+    check(app.dispatch_event(end_key));
+    auto typed = flexUI::Event::text_input("!");
+    check(app.dispatch_event(typed));
+    check_equal(probe->events.size(), std::size_t{2});
+    if (probe->events.size() >= 2) {
+      check(probe->events.back().event == flexUI::UiEventKind::Change);
+      check_equal(probe->events.back().target.id, "query");
+      check_equal(probe->events.back().text, "hello!");
+    }
+
+    auto submitted = flexUI::Event::key_down(flexUI::KeyCode::Enter);
+    check(app.dispatch_event(submitted));
+    check_equal(probe->events.size(), std::size_t{3});
+    if (probe->events.size() >= 3) {
+      check(probe->events.back().event == flexUI::UiEventKind::Submit);
+      check_equal(probe->events.back().target.id, "query");
+      check_equal(probe->events.back().text, "hello!");
+    }
+  }
+
+  it("routes <repeat> row clicks to controller handler with item_id populated") {
+    auto probe = std::make_shared<ModuleProbe>();
+    flexUI::UiListModel items = {
+        {"row-alpha", {{"id", std::string("row-alpha")}, {"title", std::string("Alpha")}}},
+        {"row-beta", {{"id", std::string("row-beta")}, {"title", std::string("Beta")}}},
+    };
+    flexUI::DesktopApplicationBuilder builder(nullptr);
+    builder.xml_entry(R"(
+      <ui name="RepeatClick" xmlns:on="urn:flexui:event" xmlns:bind="urn:flexui:bind">
+        <div id="root">
+          <repeat id="items" items="$items" key="id" as="entry" on:click="save_document">
+            <div class="row" focusable="true">
+              <span bind:text="$entry.title"/>
+            </div>
+          </repeat>
+        </div>
+      </ui>
+    )")
+        .stylesheet("#root { width: 300px; height: 200px; display: flex; flex-direction: column; }"
+                    "#items { display: flex; flex-direction: column; width: 300px; }"
+                    ".row { width: 300px; height: 40px; }")
+        .binding_input_list("items", items)
+        .script("valid-controller", fake_factory(probe));
+    auto built = builder.build();
+    check(static_cast<bool>(built));
+    if (!built) return;
+
+    auto &app = *built.application;
+    auto &box = app.box();
+    box.set_viewport(300.0F, 200.0F);
+    box.update();
+
+    auto *host = box.get_by_id("items");
+    check_not_null(host);
+    if (!host) return;
+    check_equal(host->child_count(), std::size_t{2});
+    auto *second_row = host->child_at(1);
+    const float cx = second_row->absolute_x() + second_row->width() * 0.5F;
+    const float cy = second_row->absolute_y() + second_row->height() * 0.5F;
+    auto down = flexUI::Event::mouse_down(cx, cy);
+    auto up = flexUI::Event::mouse_up(cx, cy);
+    check(app.dispatch_event(down));
+    check(app.dispatch_event(up));
+
+    check_equal(probe->events.size(), std::size_t{1});
+    if (!probe->events.empty()) {
+      check(probe->events.back().event == flexUI::UiEventKind::Click);
+      check_equal(probe->events.back().current_target.id, "items");
+      check_true(probe->events.back().item.has_value());
+      if (probe->events.back().item) {
+        check_equal(probe->events.back().item->id, "row-beta");
+      }
+    }
+  }
 }

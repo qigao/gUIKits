@@ -13,8 +13,9 @@
       },
       "private": {
         "deps": [
-          "sdk_salts_core",
-          "sdk_salts_toml_parser"
+          "salts",
+          "native_threads",
+          "toml_parser"
         ],
         "includeDirs": [
           ".",

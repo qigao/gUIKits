@@ -1,0 +1,18 @@
+{
+  "targets": {
+    "native_threads": {
+      "kind": "header_only",
+      "variants": [
+        { "when": { "os": ["windows", "linux"] }, "public": { "libs": ["pthread"] } }
+      ]
+    },
+    "system_opengl": {
+      "kind": "header_only",
+      "variants": [
+        { "when": { "os": "windows" }, "public": { "libs": ["opengl32"] } },
+        { "when": { "os": "linux" }, "public": { "libs": ["GL"] } },
+        { "when": { "os": "macos" }, "public": { "linkFlags": ["-framework", "OpenGL"] } }
+      ]
+    }
+  }
+}

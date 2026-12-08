@@ -192,6 +192,9 @@ bool ButtonWidget::emit_part_render_commands(
         const std::string display = !host.text().empty() ? host.text() : text_;
         if (!display.empty() && !loading_ && !host.has_state("loading")) {
             ComputedStyle text_style = *style;
+            if (!style->has_text_align && style->text_align == TextAlign::Left) {
+                text_style.text_align = TextAlign::Center;
+            }
             const auto metrics = button_metrics(size_);
             text_style.font_size = style->get_variable_float(
                 "--button-font-size",
@@ -200,8 +203,18 @@ bool ButtonWidget::emit_part_render_commands(
             const Color color = part.computed_style
                                     ? part.computed_style->text_color
                                     : resolved_text_color(host);
-            auto block = layout_text_block(&text_style, display, 0.0f, 0.0f,
-                                           host.width(), host.height(), color,
+            const float pad_top = style->padding[0];
+            const float pad_right = style->padding[1];
+            const float pad_bottom = style->padding[2];
+            const float pad_left = style->padding[3];
+            const bool use_pad_x = (pad_left + pad_right) < host.width();
+            const bool use_pad_y = (pad_top + pad_bottom) < host.height();
+            const float content_x = use_pad_x ? pad_left : 0.0f;
+            const float content_y = use_pad_y ? pad_top : 0.0f;
+            const float content_w = use_pad_x ? (host.width() - pad_left - pad_right) : host.width();
+            const float content_h = use_pad_y ? (host.height() - pad_top - pad_bottom) : host.height();
+            auto block = layout_text_block(&text_style, display, content_x, content_y,
+                                           content_w, content_h, color,
                                            TextVerticalAlign::Middle);
             commands.save();
             commands.set_transform(transform);
@@ -401,9 +414,22 @@ void ButtonWidget::rebuild_shapes(const Element& elem) {
             "--button-font-size",
             !approx_equal(style->font_size, 16.0f) ? style->font_size : metrics.font_size);
         ComputedStyle text_measure = *style;
+        if (!style->has_text_align && style->text_align == TextAlign::Left) {
+            text_measure.text_align = TextAlign::Center;
+        }
         text_measure.font_size = font_size;
+        const float pad_top = style->padding[0];
+        const float pad_right = style->padding[1];
+        const float pad_bottom = style->padding[2];
+        const float pad_left = style->padding[3];
+        const bool use_pad_x = (pad_left + pad_right) < elem.width();
+        const bool use_pad_y = (pad_top + pad_bottom) < elem.height();
+        const float content_x = use_pad_x ? pad_left : 0.0f;
+        const float content_y = use_pad_y ? pad_top : 0.0f;
+        const float content_w = use_pad_x ? (elem.width() - pad_left - pad_right) : elem.width();
+        const float content_h = use_pad_y ? (elem.height() - pad_top - pad_bottom) : elem.height();
         const auto text_block = layout_text_block(
-            &text_measure, display_text, 0.0f, 0.0f, elem.width(), elem.height(),
+            &text_measure, display_text, content_x, content_y, content_w, content_h,
             style->text_color, TextVerticalAlign::Middle);
 
         for (const auto& line : text_block.lines) {

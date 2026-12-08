@@ -1,6 +1,7 @@
 #include <charts/ui/graph_edit_document.h>
 
 #include <graphlayout/port_bindings.h>
+#include <graphlayout/projection.h>
 
 #include <algorithm>
 #include <chrono>
@@ -545,7 +546,7 @@ GraphEditStatus GraphEditDocument::validate_and_route(
     for (std::size_t j = i + 1; j < next.nodes.size(); ++j) {
       if (overlap(next.nodes[i], next.nodes[j])) {
         return reject(GraphEditError::InvalidGeometry,
-                      "node rectangles overlap; manual drag cannot move other nodes");
+                      "node rectangles overlap");
       }
     }
   }
@@ -1016,22 +1017,31 @@ GraphEditStatus GraphEditDocument::remove_port(std::string_view port_id) {
 }
 
 GraphEditStatus GraphEditDocument::remove_node(std::string_view node_id) {
+  return remove_nodes({std::string(node_id)});
+}
+
+GraphEditStatus GraphEditDocument::remove_nodes(
+    const std::vector<std::string> &node_ids) {
   if (move_) return reject(GraphEditError::Busy,
                             "cannot delete a node during a live gesture");
-  const auto original = std::find_if(committed_.nodes.begin(),
-                                    committed_.nodes.end(),
-      [&](const GraphEditNode &node) { return node.id == node_id; });
-  if (original == committed_.nodes.end())
+  if (node_ids.empty()) return {};
+  const std::set<std::string> removed_nodes(node_ids.begin(), node_ids.end());
+  std::size_t found = 0;
+  for (const auto &node : committed_.nodes) {
+    if (!removed_nodes.count(node.id)) continue;
+    if (node.locked)
+      return reject(GraphEditError::LockedNode, "cannot delete a locked node");
+    ++found;
+  }
+  if (found != removed_nodes.size())
     return reject(GraphEditError::MissingNode, "unknown original NodeId");
-  if (original->locked)
-    return reject(GraphEditError::LockedNode, "cannot delete a locked node");
   GraphEditSnapshot candidate = committed_;
   std::set<std::string> removed_ports;
   for (const auto &port : candidate.ports)
-    if (port.node_id == node_id) removed_ports.insert(port.id);
+    if (removed_nodes.count(port.node_id)) removed_ports.insert(port.id);
   candidate.nodes.erase(
       std::remove_if(candidate.nodes.begin(), candidate.nodes.end(),
-          [&](const GraphEditNode &node) { return node.id == node_id; }),
+          [&](const GraphEditNode &node) { return removed_nodes.count(node.id); }),
       candidate.nodes.end());
   candidate.ports.erase(
       std::remove_if(candidate.ports.begin(), candidate.ports.end(),
@@ -1042,8 +1052,8 @@ GraphEditStatus GraphEditDocument::remove_node(std::string_view node_id) {
   prune_port_dependencies(candidate, removed_ports);
   for (auto &group : candidate.groups) {
     group.member_node_ids.erase(
-        std::remove(group.member_node_ids.begin(),
-                    group.member_node_ids.end(), std::string(node_id)),
+        std::remove_if(group.member_node_ids.begin(), group.member_node_ids.end(),
+            [&](const std::string &id) { return removed_nodes.count(id); }),
         group.member_node_ids.end());
   }
   return publish(std::move(candidate));
@@ -1066,6 +1076,211 @@ GraphEditStatus GraphEditDocument::connect(std::string source_port,
   candidate.edges.push_back(
       {std::move(edge_id), std::move(source_port), std::move(target_port)});
   return publish(std::move(candidate));
+}
+
+GraphEditStatus GraphEditDocument::remove_edge(std::string_view edge_id) {
+  if (move_) return reject(GraphEditError::Busy, "cannot delete a link during a live gesture");
+  const auto edge = std::find_if(committed_.edges.begin(), committed_.edges.end(),
+      [&](const GraphEditEdge &entry) { return entry.id == edge_id; });
+  if (edge == committed_.edges.end())
+    return reject(GraphEditError::MissingEdge, "unknown EdgeId");
+  GraphEditSnapshot candidate = committed_;
+  candidate.edges.erase(candidate.edges.begin() + (edge - committed_.edges.begin()));
+  return publish(std::move(candidate));
+}
+
+GraphEditStatus GraphEditDocument::auto_layout(gl::Direction direction) {
+  if (move_) return reject(GraphEditError::Busy, "cannot lay out during a live gesture");
+
+  // Root groups are rigid units for placement. Include hidden descendants
+  // in their footprint so a later expansion still has room at the new position.
+  std::vector<GraphEditNode> units;
+  std::map<std::string_view, std::size_t> group_indices;
+  for (const auto &group : committed_.groups) {
+    if (!group.parent_group_id.empty()) continue;
+    group_indices.emplace(group.id, units.size());
+    units.push_back({"group@" + group.id, group.x, group.y, group.width, group.height});
+  }
+  const auto root_group = [&](const GraphEditGroup *group) {
+    while (group && !group->parent_group_id.empty())
+      group = find_group(committed_, group->parent_group_id);
+    return group;
+  };
+  const auto include = [](GraphEditNode &bounds, const GraphEditNode &rect) {
+    const double right = std::max(bounds.x + bounds.width, rect.x + rect.width);
+    const double bottom = std::max(bounds.y + bounds.height, rect.y + rect.height);
+    bounds.x = std::min(bounds.x, rect.x);
+    bounds.y = std::min(bounds.y, rect.y);
+    bounds.width = right - bounds.x;
+    bounds.height = bottom - bounds.y;
+    bounds.locked = bounds.locked || rect.locked;
+  };
+  for (const auto &group : committed_.groups) {
+    if (group.parent_group_id.empty()) continue;
+    double x, y;
+    if (!world_origin(committed_, group.id, x, y))
+      return reject(GraphEditError::InvalidGeometry, "cannot resolve group placement footprint");
+    include(units[group_indices.at(root_group(&group)->id)],
+            {group.id, x, y, group.width, group.height});
+  }
+  std::map<std::string_view, std::size_t> node_indices;
+  for (const auto &node : committed_.nodes) {
+    const auto *group = root_group(direct_owner(committed_, node.id));
+    if (group) {
+      const auto index = group_indices.at(group->id);
+      include(units[index], node);
+      node_indices.emplace(node.id, index);
+    } else {
+      node_indices.emplace(node.id, units.size());
+      units.push_back(node);
+    }
+  }
+  if (units.size() < 2) return {};
+
+  gl::Graph graph;
+  gl::ProjectionConstraints constraints;
+  std::map<std::string_view, std::size_t> port_nodes;
+  double left = units.front().x, top = units.front().y;
+  for (const auto &node : units) {
+    const auto index = graph.nodes.size();
+    graph.nodes.push_back({node.id, node.width, node.height});
+    if (node.locked) constraints.pins.push_back({index, node.x, node.y});
+    left = std::min(left, node.x);
+    top = std::min(top, node.y);
+  }
+  if (constraints.pins.size() == graph.nodes.size()) return {};
+  for (const auto &port : committed_.ports)
+    port_nodes.emplace(port.id, node_indices.at(port.node_id));
+  for (const auto &edge : committed_.edges) {
+    const auto source = port_nodes.at(edge.source_port);
+    const auto target = port_nodes.at(edge.target_port);
+    if (source != target) graph.edges.push_back({source, target});
+  }
+
+  gl::Options options;
+  options.direction = direction;
+  gl::Layout placement;
+  const auto placed = gl::layout_layered(graph, placement, options);
+  if (!placed)
+    return reject(placed.error == gl::Error::CapacityExceeded
+                      ? GraphEditError::CapacityExceeded : GraphEditError::InvalidGeometry,
+                  placed.message);
+  double origin_x = placement.nodes.front().x, origin_y = placement.nodes.front().y;
+  if (constraints.pins.empty()) {
+    for (const auto &node : placement.nodes) {
+      origin_x = std::min(origin_x, node.x);
+      origin_y = std::min(origin_y, node.y);
+    }
+  } else {
+    const auto &anchor = constraints.pins.front();
+    left = anchor.x;
+    top = anchor.y;
+    origin_x = placement.nodes[anchor.node].x;
+    origin_y = placement.nodes[anchor.node].y;
+  }
+  for (auto &node : placement.nodes) {
+    node.x = left + (node.x - origin_x);
+    node.y = top + (node.y - origin_y);
+  }
+  if (!constraints.pins.empty()) {
+    gl::Layout projected;
+    const auto status = gl::project_graph(graph, placement, constraints, projected);
+    if (!status)
+      return reject(status.error == gl::ProjectionError::CapacityExceeded
+                        ? GraphEditError::CapacityExceeded : GraphEditError::InvalidGeometry,
+                    status.message);
+    placement = std::move(projected);
+  }
+
+  GraphEditSnapshot candidate = committed_;
+  bool changed = false;
+  const auto translate = [&](auto &item, std::size_t index) {
+    const double x = item.x + (placement.nodes[index].x - units[index].x);
+    const double y = item.y + (placement.nodes[index].y - units[index].y);
+    changed |= x != item.x || y != item.y;
+    item.x = x;
+    item.y = y;
+  };
+  for (auto &node : candidate.nodes) translate(node, node_indices.at(node.id));
+  for (auto &group : candidate.groups)
+    if (group.parent_group_id.empty()) translate(group, group_indices.at(group.id));
+  return changed ? publish(std::move(candidate)) : GraphEditStatus{};
+}
+
+GraphEditStatus GraphEditDocument::layout_selection(
+    const std::vector<std::string> &node_ids, GraphSelectionAxis axis,
+    GraphSelectionLayout operation) {
+  if (move_) return reject(GraphEditError::Busy, "Finish the active graph gesture first");
+  const std::set<std::string_view> ids(node_ids.begin(), node_ids.end());
+  const bool distribute = operation == GraphSelectionLayout::Distribute;
+  if (ids.size() < (distribute ? 3U : 2U))
+    return reject(GraphEditError::InvalidInput, distribute
+        ? "Select at least three nodes to distribute" : "Select at least two nodes to align");
+
+  GraphEditSnapshot candidate = committed_;
+  std::vector<GraphEditNode *> selected;
+  for (auto &node : candidate.nodes) {
+    if (!ids.count(node.id)) continue;
+    if (outermost_collapsed_owner(committed_, node.id))
+      return reject(GraphEditError::InvalidInput, "Expand the group to arrange its hidden nodes");
+    selected.push_back(&node);
+  }
+  if (selected.size() != ids.size())
+    return reject(GraphEditError::MissingNode, "Selection contains an unknown NodeId");
+
+  const bool horizontal = axis == GraphSelectionAxis::Horizontal;
+  const auto origin = [horizontal](GraphEditNode &node) -> double & {
+    return horizontal ? node.x : node.y;
+  };
+  const auto extent = [horizontal](const GraphEditNode &node) {
+    return horizontal ? node.width : node.height;
+  };
+  std::vector<double> destinations(selected.size());
+  if (distribute) {
+    std::stable_sort(selected.begin(), selected.end(), [&](const auto *a, const auto *b) {
+      return (horizontal ? a->x : a->y) < (horizontal ? b->x : b->y);
+    });
+    const auto &last = *selected.back();
+    const double first_position = origin(*selected.front());
+    const double last_position = origin(*selected.back());
+    double total_extent = 0.0;
+    for (const auto *node : selected) total_extent += extent(*node);
+    const double gaps = last_position - first_position + extent(last) - total_extent;
+    if (gaps < 0.0)
+      return reject(GraphEditError::InvalidGeometry, "The selection has too little space for equal gaps");
+    const double gap = gaps / static_cast<double>(selected.size() - 1);
+    destinations.front() = first_position;
+    for (std::size_t i = 1; i + 1 < selected.size(); ++i)
+      destinations[i] = destinations[i - 1] + extent(*selected[i - 1]) + gap;
+    destinations.back() = last_position;
+  } else {
+    double fraction = 0.0;
+    if (operation == GraphSelectionLayout::AlignCenter) fraction = 0.5;
+    if (operation == GraphSelectionLayout::AlignEnd) fraction = 1.0;
+    double start = origin(*selected.front()), end = start + extent(*selected.front());
+    GraphEditNode *anchor = nullptr;
+    for (auto *node : selected) {
+      start = std::min(start, origin(*node));
+      end = std::max(end, origin(*node) + extent(*node));
+      if (node->locked && !anchor) anchor = node;
+    }
+    const double target = anchor ? origin(*anchor) + fraction * extent(*anchor)
+                                 : start + fraction * (end - start);
+    for (std::size_t i = 0; i < selected.size(); ++i)
+      destinations[i] = target - fraction * extent(*selected[i]);
+  }
+
+  bool changed = false;
+  for (std::size_t i = 0; i < selected.size(); ++i) {
+    auto &node = *selected[i];
+    double &position = origin(node);
+    if (std::abs(position - destinations[i]) <= 1.0e-9) continue;
+    if (node.locked)
+      return reject(GraphEditError::LockedNode, "Locked nodes prevent this arrangement");
+    position = destinations[i];
+    changed = true;
+  }
+  return changed ? publish(std::move(candidate)) : GraphEditStatus{};
 }
 
 GraphEditStatus GraphEditDocument::visible_snapshot(

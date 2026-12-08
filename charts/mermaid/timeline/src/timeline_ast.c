@@ -152,18 +152,18 @@ char* timeline_to_json(const TimelineDiagram* d) {
             for(const TimelineEvent* e = p->events; e; e = e->next) {
                 json_value_t *event = json_create_object();
                 json_object_set_string(event, "text", e->text ? e->text : "");
-                json_array_add(events, event);
+                (void)json_array_add_checked(events, event);
             }
-            json_object_add(period, "events", events);
+            (void)json_object_add_checked(period, "events", events);
             json_object_set_string(period, "name", p->title ? p->title : "");
 
-            json_array_add(periods, period);
+            (void)json_array_add_checked(periods, period);
         }
-        json_object_add(section, "periods", periods);
+        (void)json_object_add_checked(section, "periods", periods);
 
-        json_array_add(sections, section);
+        (void)json_array_add_checked(sections, section);
     }
-    json_object_add(root, "sections", sections);
+    (void)json_object_add_checked(root, "sections", sections);
 
     if(d->title)
         json_object_set_string(root, "title", d->title);

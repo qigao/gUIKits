@@ -17,6 +17,8 @@
 #include "flexUI/box.h"
 #include "flexUI/binding_runtime.h"
 #include "flexUI/keyed_repeater.h"
+#include "flexUI/virtual_window.h"
+#include "flexUI/view.h"
 #include "flexUI/ui_document.h"
 #include "flexUI/ui_xml.h"
 #include "flexUI/text_value_widget.h"

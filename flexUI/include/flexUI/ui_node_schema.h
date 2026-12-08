@@ -38,12 +38,29 @@ struct UiNodeDescriptor {
   // can opt into closed native Props without changing shared XML parsing.
   std::vector<UiPropertySpec> properties;
   bool reject_unknown_properties = false;
+  // Optional allowlist of direct child tag names. Empty permits any registered tag.
+  std::vector<std::string> allowed_child_tags;
+  // True when a widget factory consumes its children as structured model items
+  // (e.g. <dropdown><option>), so UiDocumentInstantiator does not mount them
+  // as runtime layout Element children.
+  bool consumes_children_as_model = false;
+  // True when a structural container holds a compiled template child
+  // (e.g. <repeat>) instantiated dynamically by UiBindingRuntime.
+  bool is_template_container = false;
 
   const UiPropertySpec *property(std::string_view name) const noexcept {
     for (const auto &spec : properties) {
       if (std::string_view(spec.name) == name) return &spec;
     }
     return nullptr;
+  }
+
+  bool allows_child_tag(std::string_view tag) const noexcept {
+    if (allowed_child_tags.empty()) return true;
+    for (const auto &allowed : allowed_child_tags) {
+      if (std::string_view(allowed) == tag) return true;
+    }
+    return false;
   }
 
   bool valid() const noexcept {
@@ -59,6 +76,21 @@ struct UiNodeDescriptor {
       break;
     default:
       return false;
+    }
+    if (consumes_children_as_model &&
+        (kind != UiNodeKind::Widget || content == UiContentModel::Empty ||
+         content == UiContentModel::Text)) {
+      return false;
+    }
+    if (is_template_container &&
+        (kind != UiNodeKind::Container || content != UiContentModel::SingleChild)) {
+      return false;
+    }
+    for (std::size_t i = 0; i < allowed_child_tags.size(); ++i) {
+      if (allowed_child_tags[i].empty()) return false;
+      for (std::size_t j = 0; j < i; ++j) {
+        if (allowed_child_tags[j] == allowed_child_tags[i]) return false;
+      }
     }
     for (std::size_t i = 0; i < properties.size(); ++i) {
       const auto &spec = properties[i];
@@ -162,6 +194,36 @@ struct UiNodeDescriptor {
     if (content == UiContentModel::SingleChild && node.children.size() != 1) {
       return fail(UiDocumentErrorCode::InvalidNode,
                   "UI tag '" + node.tag + "' requires exactly one child element");
+    }
+    if (!allowed_child_tags.empty()) {
+      for (const auto &child : node.children) {
+        if (!allows_child_tag(child.tag)) {
+          const SourceSpan location =
+              child.source.line != 0 ? child.source : node.source;
+          return UiDocumentError{
+              UiDocumentErrorCode::InvalidNode,
+              "UI tag '" + node.tag + "' does not allow child element '" + child.tag + "'",
+              location.line, location.column};
+        }
+      }
+    }
+    if (consumes_children_as_model) {
+      for (const auto &child : node.children) {
+        for (const auto &[prop_name, _] : child.properties) {
+          if (prop_name.rfind("on.", 0) == 0 || prop_name.rfind("bind.", 0) == 0) {
+            SourceSpan location = child.source.line != 0 ? child.source : node.source;
+            const auto span_it = child.property_spans.find(prop_name);
+            if (span_it != child.property_spans.end() && span_it->second.line != 0) {
+              location = span_it->second;
+            }
+            return UiDocumentError{
+                UiDocumentErrorCode::InvalidProperty,
+                "model child '" + child.tag + "' inside '" + node.tag +
+                    "' cannot declare event or data bindings",
+                location.line, location.column};
+          }
+        }
+      }
     }
     const bool accepts_text = content == UiContentModel::Text ||
                               content == UiContentModel::TextAndChildren;

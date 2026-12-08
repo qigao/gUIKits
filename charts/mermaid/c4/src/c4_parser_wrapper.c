@@ -296,7 +296,7 @@ static json_value_t* serialize_element(C4Element* el) {
     if (el->tags) json_object_set_string(obj, "tags", el->tags);
     if (el->link) json_object_set_string(obj, "link", el->link);
     if (el->children) {
-        json_object_add(obj, "children", serialize_elements(el->children));
+        (void)json_object_add_checked(obj, "children", serialize_elements(el->children));
     }
     return obj;
 }
@@ -304,7 +304,7 @@ static json_value_t* serialize_element(C4Element* el) {
 static json_value_t* serialize_elements(C4Element* el) {
     json_value_t* arr = json_create_array();
     while (el) {
-        json_array_add(arr, serialize_element(el));
+        (void)json_array_add_checked(arr, serialize_element(el));
         el = el->next;
     }
     return arr;
@@ -319,7 +319,7 @@ static json_value_t* serialize_relationships(C4Rel* rel) {
         json_object_set_string(obj, "to", rel->to ? rel->to : "");
         if (rel->label) json_object_set_string(obj, "label", rel->label);
         if (rel->technology) json_object_set_string(obj, "technology", rel->technology);
-        json_array_add(arr, obj);
+        (void)json_array_add_checked(arr, obj);
         rel = rel->next;
     }
     return arr;
@@ -333,8 +333,8 @@ char* c4_to_json(C4Diagram* diagram) {
     if (diagram->title) {
         json_object_set_string(root, "title", diagram->title);
     }
-    json_object_add(root, "elements", serialize_elements(diagram->elements));
-    json_object_add(root, "relationships", serialize_relationships(diagram->relationships));
+    (void)json_object_add_checked(root, "elements", serialize_elements(diagram->elements));
+    (void)json_object_add_checked(root, "relationships", serialize_relationships(diagram->relationships));
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

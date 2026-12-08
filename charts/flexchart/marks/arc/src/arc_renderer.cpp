@@ -50,12 +50,6 @@ void ArcMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
     }
     if (total <= 0) return;
 
-    std::vector<Color> palette = {
-        Color(0.24f, 0.51f, 1.0f), Color(0.12f, 0.73f, 0.52f),
-        Color(1.0f, 0.75f, 0.04f), Color(1.0f, 0.34f, 0.2f),
-        Color(0.6f, 0.4f, 0.8f),   Color(0.0f, 0.8f, 0.8f)
-    };
-
     float cx = ctx.available_plot_w / 2.0f;
     float cy = ctx.estimated_plot_h / 2.0f;
 
@@ -97,7 +91,9 @@ void ArcMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
                 outer_radius, outer_radius, large_arc, x2_outer, y2_outer);
         }
 
-        Color c = palette[idx % palette.size()];
+        const auto series = color_field.empty() ? std::to_string(idx + 1) :
+            get_string_val(records[idx].get(color_field));
+        const Color c = ctx.series_color(series);
 
         auto arc = ctx.arena.create<Shape>();
         arc->set_path(path_buf);

@@ -7,7 +7,7 @@
           "mermaid_flowchart",
           "flex_runtime",
           "flex",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm"
@@ -129,8 +129,8 @@
       "private": {
         "deps": [
           "mermaid_flowchart",
-          "sdk_salts_tiny_test",
-          "sdk_salts_json_parser"
+          "tinytest",
+          "json_parser"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm"
@@ -173,9 +173,9 @@
       "kind": "static",
       "public": {
         "deps": [
-          "sdk_salts_json_parser",
+          "json_parser",
           "flex_runtime",
-          "sdk_salts_mustache",
+          "mustache",
           "mermaid_flowchart_generated"
         ]
       },
@@ -257,12 +257,12 @@
           "tool": "lemon",
           "args": [
             "-q",
-            "-T$root/tools/lemon/lempar.c",
             "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.y"
           ],
           "inputs": [
             "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.y",
-            "$root/tools/lemon/lempar.c"
+            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
           ],
           "outputs": [
             "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.c",

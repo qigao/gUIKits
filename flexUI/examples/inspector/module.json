@@ -1,0 +1,32 @@
+{
+  "targets": {
+    "flexui_inspector": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp"] },
+      "private": {
+        "deps": ["flexUI_gcanvas_window_host"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      },
+      "preTasks": [
+        {
+          "name": "stage_inspector_css",
+          "builtin": "copy_if_different",
+          "inputs": ["inspector.css"],
+          "outputs": ["$builddir/bin/inspector_assets/inspector.css"]
+        }
+      ]
+    },
+    "flexui_inspector_smoke_test": {
+      "kind": "header_only",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "runtimeDeps": ["flexui_inspector"],
+      "test": {
+        "name": "test_flexui_inspector_smoke",
+        "labels": ["flexui", "integration", "gpu"],
+        "args": ["--smoke"],
+        "program": "${artifact:flexui_inspector}"
+      }
+    }
+  }
+}

@@ -9,7 +9,6 @@ conan-cache/
 coverage.xml
 .vcpkg*
 vcpkg*
-!/slates/ports/*/vcpkg.json
 .codegraph/
 .worktrees/
 

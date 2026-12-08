@@ -74,9 +74,9 @@ static json_value_t* serialize_axis(XYAxis* axis) {
     if (axis->categories.count > 0) {
         json_value_t* arr = json_create_array();
         for (int i = 0; i < axis->categories.count; i++) {
-            json_array_add(arr, json_create_string(axis->categories.items[i]));
+            (void)json_array_add_checked(arr, json_create_string(axis->categories.items[i]));
         }
-        json_object_add(obj, "categories", arr);
+        (void)json_object_add_checked(obj, "categories", arr);
     }
     return obj;
 }
@@ -91,10 +91,10 @@ static json_value_t* serialize_series(XYSeries* series) {
         }
         json_value_t* data_arr = json_create_array();
         for (int i = 0; i < series->data.count; i++) {
-            json_array_add(data_arr, json_create_number(series->data.items[i]));
+            (void)json_array_add_checked(data_arr, json_create_number(series->data.items[i]));
         }
-        json_object_add(obj, "data", data_arr);
-        json_array_add(arr, obj);
+        (void)json_object_add_checked(obj, "data", data_arr);
+        (void)json_array_add_checked(arr, obj);
         series = series->next;
     }
     return arr;
@@ -113,11 +113,11 @@ char* xychart_to_json(XYDiagram* diagram) {
     json_object_set_string(root, "orientation", 
         diagram->orientation == XY_ORIENTATION_VERTICAL ? "vertical" : "horizontal");
 
-    json_object_add(root, "xAxis", serialize_axis(&diagram->xAxis));
-    json_object_add(root, "yAxis", serialize_axis(&diagram->yAxis));
+    (void)json_object_add_checked(root, "xAxis", serialize_axis(&diagram->xAxis));
+    (void)json_object_add_checked(root, "yAxis", serialize_axis(&diagram->yAxis));
 
     if (diagram->series) {
-        json_object_add(root, "series", serialize_series(diagram->series));
+        (void)json_object_add_checked(root, "series", serialize_series(diagram->series));
     }
 
     size_t len;

@@ -2,9 +2,46 @@
 
 ## 2026-10-27 XML migration checkpoint (#275 / Draft PR #276)
 
-This document's earlier `.flex` `ui ChartFrame` snippets describe the **retired proposal**, not the supported future authoring syntax. The canonical UI shell authoring source is now `charts/ui/assets/chart_frame.ui.xml`, which CMake embeds into `chart_ui` with no runtime current-working-directory lookup. The compiled XML definition and the same `UiDocumentInstantiator`, `WidgetRegistry`, `StyleEngine`, and Tailwind utility compiler are used for ChartFrame instantiation.
+Slate embeds the ChartFrame XML in `chart_ui`. A prepared FlexChart or Infographic plot and its shell commit in one detached `UiDocumentInstantiator` transaction. The `.flex` snippets and migration milestones below record the original design proposal.
 
-Current P0 candidate: three mount modes (Root, DetachedFragment, Child), scoped/local IDs, local `slot` index, and preflight before Box publication. A chart Plot Widget is **not** yet part of the same transaction as the shell: FlexChart and Infographic still call their original Flex Group/Plot APIs and must be migrated separately before claiming end-to-end chart creation atomicity. DOT node/edge/cluster Elements must remain individually styleable/hit-testable. Scoped Toad event/binding lowering remains unsupported in fragments and explicitly rejects rather than simulating global IDs.
+## Authoring a chart in FlexUI
+
+The application registers `register_chart_widget` with a resolver from specification names to parsed `AstChart` values. The Chart DSL defines the marks, scales, axes and dataset fields. Unknown specification names or dataset names fail UI instantiation. A chart with one dataset uses that dataset by default.
+
+```xml
+<ui name="Revenue" xmlns:on="urn:flexui:event" xmlns:attr="urn:flexui:attribute">
+  <main>
+    <chart id="sales" spec="monthly-revenue" dataset="default"
+           attr:aria-label="Monthly revenue" on:click="select_month" />
+  </main>
+</ui>
+```
+
+```css
+#sales {
+  width: 100%;
+  height: 300px;
+  --chart-accent: #2563eb;
+  --chart-axis-color: #64748b;
+}
+```
+
+FlexChart rebuilds its plot for the resolved CSS width and height. Pie, arc, bar and point series use the same categorical color mapping as their legends. `--chart-accent` sets the first series color. `--chart-axis-color` sets the axes and the selection outline. A ChartFrame tooltip accepts local pixel coordinates as a pair. The default theme applies those coordinates and the resolved series colors from the frame's CSS variables.
+
+```toad
+function select_month(event) {
+  if (!event.item_present) { return null; };
+  return map {mutations: list(
+    map {type: "set_attribute", target: event.target,
+         name: "data-chart-selection", value: event.item_id}
+  )};
+};
+export("select_month");
+```
+
+Bar and point clicks expose `event.item_id`, `event.series_id`, and numeric `event.item_value`. An explicit `id` field supplies the item ID, with the x-axis label as its default. The `item_present` field identifies clicks on a data point. `data-chart-rows` accepts a JSON array of flat scalar records to replace the named inline dataset. Rows must agree on field names and types and include the declared dataset fields. A rejected update leaves the previous plot visible and reports the reason in `data-chart-error`. Use `[]` to clear rows or remove the attribute to restore the declared data.
+
+ToadStudio exposes Chart in the data component palette. Its `spec` property contains the Chart DSL source. In the native preview, a connection from `onSelect(point)` to a Toad slot exposes the same item fields.
 
 No BytesVM, browser DOM, hidden fallback, or second layout/render tree is introduced.
 

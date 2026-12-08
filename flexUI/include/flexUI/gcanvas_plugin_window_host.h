@@ -90,6 +90,7 @@ public:
   /// retryable through shutdown(timeout).
   GCanvasPluginWindowHostResult pump_once(double delta_seconds);
   GCanvasPluginWindowHostResult run();
+  GCanvasPluginWindowHostResult run(GCanvasWindowHostFrameHooks hooks);
 
   /// Requests application/window close without blocking for plugin workers.
   GCanvasPluginWindowHostResult request_close();
