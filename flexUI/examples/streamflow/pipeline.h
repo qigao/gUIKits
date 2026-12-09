@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -114,6 +115,7 @@ struct FlowNode {
   std::vector<PortDef> in_ports;
   std::vector<PortDef> out_ports;
   NodeParams params;
+  std::map<std::string, std::string> router_routes;
 };
 
 struct FlowEdge {
@@ -158,9 +160,17 @@ struct ActiveProcessorInfo {
   flexUI::Color color;
 };
 
+struct PrivacyMask {
+  float x;
+  float y;
+  float width;
+  float height;
+  int block_size;
+};
+
 struct StreamContext {
-  std::string base_stream_id = "cam01";
-  std::string derived_stream_id = "live/cam01";
+  std::string base_stream_id;
+  std::string derived_stream_id;
   std::string scene = "road";
   std::string codec = "H.264";
   std::string resolution = "1920x1080";
@@ -178,10 +188,7 @@ struct StreamContext {
   std::string osd_position = "top-right";
   bool osd_timestamp = true;
 
-  bool has_privacy = false;
-  std::string privacy_region = "center";
-  int privacy_mosaic_size = 14;
-  std::string privacy_label;
+  std::vector<PrivacyMask> privacy_masks;
 
   std::string filter = "normal";
   float zoom_crop = 1.0f;
@@ -274,6 +281,7 @@ struct PipelineState {
   std::vector<std::string> node_summary_pills(const FlowNode &node) const;
   std::vector<FlowNode *> nodes_inside_frame(const GroupFrame &frame);
   std::vector<const FlowNode *> nodes_inside_frame(const GroupFrame &frame) const;
+  bool is_member_position_locked(const FlowNode &node) const;
   std::vector<CanvasShape *> shapes_inside_frame(const GroupFrame &frame);
 
   void select_node(const std::string &id);

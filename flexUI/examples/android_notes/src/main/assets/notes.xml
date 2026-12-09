@@ -1,0 +1,22 @@
+<ui name="Pocket Notes" xmlns:on="urn:flexui:event" xmlns:bind="urn:flexui:binding">
+  <main id="page" class="daisy-ui">
+    <div id="scroll">
+      <div class="notes-content">
+        <header class="app-bar">
+          <span class="app-name">Pocket Notes</span>
+          <button id="theme" class="btn btn-outline" text="Theme" on:click="switch_theme"/>
+        </header>
+        <section class="intro">
+          <h1>Field notes</h1>
+          <p>Write a short observation and keep it on this device.</p>
+        </section>
+        <section class="card note-card">
+          <label class="field-label" for="note">Note</label>
+          <input id="note" class="input" placeholder="What did you notice?" bind:value="$note"/>
+          <button id="save" class="btn btn-primary" text="Save note" on:click="save_note"/>
+          <span id="status" bind:text="$status"/>
+        </section>
+      </div>
+    </div>
+  </main>
+</ui>

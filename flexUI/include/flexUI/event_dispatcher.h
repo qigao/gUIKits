@@ -80,6 +80,7 @@ private:
   Element *handle_special_events(Event &event, Element *pointer_hit_target);
   void propagate_event(Event &event, Element *target);
   void notify_framework_event(const Event &event, Element *target);
+  void advance_focus(Element *root, bool backwards);
 
   // 辅助
   std::vector<Element *> get_ancestors(Element *elem);
@@ -90,6 +91,7 @@ private:
   Element *hovered_ = nullptr;
   Element *active_ = nullptr;
   Element *focused_ = nullptr;
+  bool button_space_armed_ = false;
   std::uint64_t focus_revision_ = 0;
   Element *capturing_ = nullptr;
   bool prefers_focus_visible_ = false;

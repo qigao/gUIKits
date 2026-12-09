@@ -23,6 +23,61 @@ private:
 } // namespace
 
 spec("FlexUI WidgetRegistry creates typed XML widget trees") {
+  it("honors HTML password, focus order, and option semantics in XML") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="HTML"><main>
+        <label id="caption">Credentials</label>
+        <input id="password" type="PASSWORD" value="0123"/>
+        <input id="legacy" password="true" tabindex="-1"/>
+        <button id="priority" tabindex="2">Priority</button>
+        <button id="disabled" disabled="disabled">Disabled</button>
+        <div hidden=""><button id="invisible" tabindex="1">Invisible</button></div>
+        <select id="tier">
+          <option value="free">Free</option>
+          <option value="staff" disabled="">Staff</option>
+          <option value="pro" selected="selected">Pro</option>
+        </select>
+      </main></ui>
+    )", registry, {});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+    flexUI::Box box(nullptr);
+    const auto mounted = flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+    auto *password = box.get_by_id("password");
+    auto *legacy = box.get_by_id("legacy");
+    auto *priority = box.get_by_id("priority");
+    auto *tier = box.get_by_id("tier");
+    auto *select = tier->widget_as<flexUI::SelectWidget>();
+    check(password->widget_as<flexUI::InputWidget>()->is_password());
+    check_equal(password->widget_as<flexUI::InputWidget>()->text(), "0123");
+    check(legacy->widget_as<flexUI::InputWidget>()->is_password());
+    check_false(box.get_by_id("caption")->focusable);
+    check_equal(priority->tab_index, 2);
+    check_equal(legacy->tab_index, -1);
+    check_equal(select->selected_value(), "pro");
+    check_equal(select->options()[2], "Pro");
+
+    auto tab = flexUI::Event::key_down(flexUI::KeyCode::Tab);
+    box.dispatch_event(tab);
+    check(tab.handled && box.focused_element() == priority);
+    tab = flexUI::Event::key_down(flexUI::KeyCode::Tab);
+    box.dispatch_event(tab);
+    check(tab.handled && box.focused_element() == password);
+    tab = flexUI::Event::key_down(flexUI::KeyCode::Tab);
+    box.dispatch_event(tab);
+    check(tab.handled && box.focused_element() == tier);
+
+    std::string changed;
+    select->set_change_callback([&](int, const std::string &value) { changed = value; });
+    auto up = flexUI::Event::key_down(flexUI::KeyCode::Up);
+    box.dispatch_event(up);
+    check(up.handled && select->selected_index() == 0);
+    check_equal(changed, "free");
+  }
+
   it("rejects invalid duplicate and empty factory registrations") {
     flexUI::WidgetRegistry registry;
     check(registry.register_element("div").code == flexUI::WidgetRegistryErrorCode::None);

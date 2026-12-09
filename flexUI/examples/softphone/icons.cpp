@@ -35,7 +35,7 @@ constexpr Glyph glyphs[] = {
     {"mic-off", R"(<path d="M9.2 6.5V6a2.8 2.8 0 0 1 5.6 0v3.7m-5.6 1.4v.9a2.8 2.8 0 0 0 4.5 2.2M5.7 11v1a6.3 6.3 0 0 0 10.7 4.4m1.9-5.4v1c0 .7-.1 1.3-.3 1.9M12 18.3V22m-3 0h6M3 3l18 18"/>)"},
     {"speaker", R"(<path d="M3 9h4l5-4v14l-5-4H3V9Zm13 0a4 4 0 0 1 0 6m2.8-9a8 8 0 0 1 0 12"/>)"},
     {"pause", R"(<rect x="6" y="5" width="3.5" height="14" rx="1"/><rect x="14.5" y="5" width="3.5" height="14" rx="1"/>)"},
-    {"mic", R"(<rect x="9" y="2.8" width="6" height="12" rx="3"/><path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6"/>)"},
+    {"chat", R"(<path d="M21 11.5a8 8 0 0 1-8 8H4l1.5-4A8 8 0 1 1 21 11.5Z"/><path d="M8 11h8m-8 4h5"/>)"},
     {"plus", R"(<path d="M5 12h14m-7-7v14"/>)"},
     {"chevron", R"(<path d="m9 5 7 7-7 7"/>)"},
     {"trash", R"(<path d="M4 6h16m-11 0V3h6v3M6 6l1 14h10l1-14M10 9v7m4-7v7"/>)"},

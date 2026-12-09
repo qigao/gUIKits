@@ -1099,6 +1099,10 @@ void apply_properties(Element &element, const UiNodeDefinition &definition,
   }
   if (const auto *tab_index = find_property("tab_index")) {
     element.tab_index = static_cast<int>(std::get<float>(*tab_index));
+    element.set_attribute("tabindex", std::to_string(element.tab_index));
+    if (!find_property("focusable")) {
+      element.focusable = true;
+    }
   }
 
   for (const auto &[name, value] : definition.properties) {
@@ -1165,7 +1169,7 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
   }
   if (widget) {
     element->widget = widget.get();
-    element->focusable = true;
+    element->focusable = definition.tag != "label";
   }
   apply_properties(*element, definition, include_event_attributes);
 
@@ -2231,15 +2235,14 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
     if (options.mode == UiMountMode::Root) {
       detached.root->set_attribute("data-flexui-theme-root");
       switch (box.theme_mode()) {
-    case ThemeMode::System:
-      detached.root->remove_attribute("data-theme");
-      break;
-    case ThemeMode::Light:
-      detached.root->set_attribute("data-theme", "light");
-      break;
-    case ThemeMode::Dark:
-      detached.root->set_attribute("data-theme", "dark");
-      break;
+        case ThemeMode::System:
+          break;
+        case ThemeMode::Light:
+          detached.root->set_attribute("data-theme", "light");
+          break;
+        case ThemeMode::Dark:
+          detached.root->set_attribute("data-theme", "dark");
+          break;
       }
     }
 

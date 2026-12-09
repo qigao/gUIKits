@@ -9,11 +9,10 @@
 #include <utility>
 #include <unordered_map>
 #include <filesystem>
-#include <cstring>
 
 #ifdef _WIN32
 #include <windows.h>
-#define PLUGIN_LOAD(path) LoadLibraryA(path)
+#define PLUGIN_LOAD(path) LoadLibraryW(path)
 #define PLUGIN_SYM(handle, name) (void*)GetProcAddress((HMODULE)handle, name)
 #define PLUGIN_UNLOAD(handle) FreeLibrary((HMODULE)handle)
 #define PLUGIN_EXT ".dll"
@@ -41,11 +40,6 @@ typedef void* PluginHandle;
 
 namespace flexUI {
 
-static bool ends_with(const std::string& str, const char* suffix) {
-    size_t len = strlen(suffix);
-    return str.size() >= len && str.compare(str.size() - len, len, suffix) == 0;
-}
-
 // Each registered plugin is one bounded DSO owner. A highlighter receives
 // an aliasing shared_ptr lease so its TSPluginInfo and functions cannot outlive
 // the library when unload_all_ts_plugins() clears the registry.
@@ -71,8 +65,8 @@ get_plugin_map() {
 
 static std::filesystem::path executable_dir() {
 #ifdef _WIN32
-    char buffer[MAX_PATH];
-    DWORD len = GetModuleFileNameA(nullptr, buffer, MAX_PATH);
+    wchar_t buffer[MAX_PATH];
+    DWORD len = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
     if (len == 0 || len == MAX_PATH) return {};
     return std::filesystem::path(buffer).parent_path();
 #elif defined(__APPLE__)
@@ -90,7 +84,7 @@ static std::filesystem::path executable_dir() {
 #endif
 }
 
-bool load_ts_plugin(const std::string& path) {
+static bool load_ts_plugin_file(const std::filesystem::path& path) {
     // Allocate the owner before loading the DSO so a bad_alloc cannot leak
     // a library handle between PLUGIN_LOAD and shared_ptr construction.
     auto plugin = std::make_shared<LoadedPlugin>();
@@ -114,35 +108,47 @@ bool load_ts_plugin(const std::string& path) {
     return true;
 }
 
-void load_ts_plugins_from_dir(const std::string& dir) {
-    if (!std::filesystem::exists(dir)) return;
-    
-    for (const auto& entry : std::filesystem::directory_iterator(dir)) {
-        if (!entry.is_regular_file()) continue;
-        
-        std::string filename = entry.path().filename().string();
+bool load_ts_plugin(const std::string& path) {
+    return load_ts_plugin_file(std::filesystem::path(path));
+}
+
+static void load_plugins_from_dir(const std::filesystem::path& dir) {
+    namespace fs = std::filesystem;
+    const auto plugin_prefix = fs::path("ts-lang-").native();
+    std::error_code error;
+    for (fs::directory_iterator it(dir, fs::directory_options::skip_permission_denied, error), end;
+         it != end && !error; it.increment(error)) {
+        const auto& path = it->path();
+        if (path.filename().native().rfind(plugin_prefix, 0) != 0) continue;
+
         // macOS accepts the CMake SHARED .dylib and MODULE .so forms.
         const bool supported_extension =
-            ends_with(filename, PLUGIN_EXT)
+            path.extension() == PLUGIN_EXT
 #ifdef __APPLE__
-            || ends_with(filename, ".so")
+            || path.extension() == ".so"
 #endif
             ;
-        if (filename.find("ts-lang-") == 0 && supported_extension) {
-            load_ts_plugin(entry.path().string());
+        std::error_code type_error;
+        if (supported_extension && it->is_regular_file(type_error)) {
+            load_ts_plugin_file(path);
         }
     }
+}
+
+void load_ts_plugins_from_dir(const std::string& dir) {
+    load_plugins_from_dir(std::filesystem::path(dir));
 }
 
 void load_default_ts_plugins() {
     const std::filesystem::path exe_dir = executable_dir();
     if (!exe_dir.empty()) {
-        load_ts_plugins_from_dir(exe_dir.string());
+        load_plugins_from_dir(exe_dir);
     }
 
-    const std::filesystem::path cwd = std::filesystem::current_path();
-    if (cwd != exe_dir) {
-        load_ts_plugins_from_dir(cwd.string());
+    std::error_code error;
+    const auto cwd = std::filesystem::current_path(error);
+    if (!error && cwd != exe_dir) {
+        load_plugins_from_dir(cwd);
     }
 }
 

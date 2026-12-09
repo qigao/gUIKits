@@ -8,6 +8,7 @@
 #include "project.h"
 #include "workbench.h"
 #include "preview.h"
+#include <ned_embed.h>
 
 #include <flexUI/element.h>
 #include <flexUI/gcanvas_window_host.h>
@@ -15,6 +16,7 @@
 #include <flexUI/text_layout.h>
 #include <flexUI/text_util.h>
 #include <flexUI/widgets/input_widget.h>
+#include <flexUI/widgets/select_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
 
 #include <algorithm>
@@ -24,6 +26,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <thread>
 
@@ -58,9 +62,7 @@ constexpr auto xml = R"(
     <input id="receiver" class="field" aria-label="Signal receiver"/>
     <input id="slot" class="field" aria-label="Slot"/>
     <input id="inline-text" class="field" aria-label="Edit component text"/>
-    <div class="field code-viewport">
-      <textarea id="source-editor" class="code" aria-label="XML or generated Toad source"/>
-    </div>
+    <ned-editor id="source-editor" class="field" focusable="true" aria-label="XML and Toad source"/>
   </div>
 </ui>
 )";
@@ -101,8 +103,30 @@ constexpr auto css = R"(
         font-size: var(--studio-raw-size, 14px); line-height: var(--studio-raw-line, 21px);
         tab-size: 2; --textarea-font-metrics: 1; }
 #classes > text { color: #a3e9f6; }
-#source-editor { font-size: var(--studio-editor-size, 16px); padding: 8px 12px;
-                 line-height: var(--studio-editor-line, 25px); }
+#source-editor {
+  font-family: NedMono;
+  font-size: var(--studio-editor-size, 16px);
+  line-height: var(--studio-editor-line, 25px);
+  --ned-text: #f0f5ff;
+  --ned-muted: #a7b9cf;
+  --ned-accent: #22d3ee;
+  --ned-selection: #2e4785;
+  --ned-active-line: #111a2c;
+  --ned-gutter-bg: #10192b;
+  --ned-marked-line: #143a58;
+  --ned-comment: #91a2bd;
+  --ned-keyword: #cbb3ff;
+  --ned-string: #a3e6ae;
+  --ned-number: #f6bd89;
+  --ned-function: #93c5fd;
+  --ned-type: #67e8f9;
+  --ned-property: #c8caff;
+  --ned-constant: #f6bd89;
+  --ned-operator: #b6c5e1;
+  --ned-punctuation: #a7b9cf;
+  --ned-special: #fdacd3;
+}
+#source-editor:focus-visible { outline: 1px solid #22d3ee; }
 )";
 
 fs::path font_settings_path() {
@@ -215,17 +239,36 @@ public:
       if (!element)
         throw std::runtime_error("Workbench field did not mount");
       elements_[i] = element;
-      if (i == CodePane || i == Classes)
+      if (i == CodePane) {
+        source_editor_ = element->widget_as<ned::EditorWidget>();
+        if (!source_editor_)
+          throw std::runtime_error("NED source editor did not mount");
+        continue;
+      }
+      if (i == Classes)
         values_[i] = element->widget_as<TextAreaWidget>();
       else
         values_[i] = element->widget_as<InputWidget>();
       if (!values_[i])
         throw std::runtime_error("Workbench field has the wrong widget");
     }
+    source_editor_->set_shortcut([this](const Event &event) {
+      return (save_key(event) || event.key == KeyCode::Escape || event.key == KeyCode::F9) &&
+             input(event);
+    });
+    source_editor_->set_error_handler([this](const std::string &error) {
+      project_.state.notice = error;
+      repaint();
+    });
     view.synchronize_selection();
     sync_code();
     apply_fonts();
     repaint();
+  }
+
+  ~App() {
+    source_editor_->set_shortcut({});
+    source_editor_->set_error_handler({});
   }
 
   Workbench view;
@@ -246,10 +289,7 @@ public:
   }
 
   void frame(Clock::time_point now) {
-    const auto offset = elements_[CodePane]->parent_elem()->scroll_y();
-    bool dirty = offset != last_scroll_;
-    last_scroll_ = offset;
-    dirty |= consume_edits();
+    bool dirty = consume_edits();
     sync_code();
     dirty |= update_preview(now);
     if (observed_revision_ != project_.revision) {
@@ -267,31 +307,70 @@ public:
   bool consume_edits() {
     bool dirty = false;
     for (int i = 0; i < FieldCount; ++i) {
+      if (i == CodePane)
+        continue;
       const auto &text = values_[i]->text_value();
       if (last_[i] == text)
         continue;
       last_[i] = text;
-      if (i == CodePane || i == Classes)
+      if (i == Classes)
         elements_[i]->mark_layout_dirty();
       view.field_changed(static_cast<Field>(i), text);
+      dirty = true;
+    }
+    if (const auto *document = source_editor_->document();
+        document && document->state.version != source_version_) {
+      source_version_ = document->state.version;
+      last_[CodePane] = document->state.join();
+      view.field_changed(CodePane, last_[CodePane]);
       dirty = true;
     }
     return dirty;
   }
   void sync_code() {
-    const auto actual = view.code_text();
-    if (values_[CodePane]->text_value() != actual)
-      write(CodePane, actual);
-    auto *editor = elements_[CodePane]->widget_as<TextAreaWidget>();
-    const bool readonly = project_.state.code == WorkbenchState::Code::Types;
-    if (editor->is_readonly() != readonly)
-      editor->set_readonly(readonly);
+    using Code = WorkbenchState::Code;
+    const auto &state = project_.state;
+    const bool switched = !source_editor_->document() || source_mode_ != state.code ||
+                          source_file_ != state.selection.doc;
+    if (switched || source_revision_ != project_.revision) {
+      auto actual = view.code_text();
+      if (switched || actual != last_[CodePane]) {
+        auto document = std::make_shared<ned::Document>(
+            box_.clipboard_port(), fs::path{}, actual, state.code == Code::Xml ? "xml" : "toad");
+        document->read_only = state.code == Code::Types;
+        if (!switched) {
+          const auto &previous = *source_editor_->document();
+          const auto offset = previous.state.offsetFromRowCol(previous.view.row, previous.view.column);
+          int row = 0, column = 0;
+          document->state.rowColFromOffset(std::min(offset, document->state.byteSize()), row, column);
+          document->scroll_x = previous.scroll_x;
+          document->scroll_y = previous.scroll_y;
+          document->commands.setCursor(row, column, false);
+        }
+        source_version_ = document->state.version;
+        source_editor_->set_document(std::move(document));
+        last_[CodePane] = std::move(actual);
+      }
+    } else if (source_selection_ == state.selection.id) {
+      return;
+    }
+    source_mode_ = state.code;
+    source_file_ = state.selection.doc;
+    source_selection_ = state.selection.id;
+    source_revision_ = project_.revision;
+
+    const auto &source = last_[CodePane];
+    const auto id_at = source_mode_ == Code::Xml && !source_selection_.empty()
+                           ? source.find("id=\"" + source_selection_ + "\"")
+                           : std::string::npos;
+    source_editor_->set_marked_line(id_at == std::string::npos ? -1 :
+        static_cast<int>(std::count(source.begin(), source.begin() + id_at, '\n')));
   }
 
   void layout_fields() {
     for (int i = 0; i < FieldCount; ++i) {
       auto &el = *elements_[i];
-      auto &placement = i == CodePane || i == Classes ? *el.parent_elem() : el;
+      auto &placement = i == Classes ? *el.parent_elem() : el;
       const auto &spec = view.fields()[i];
       const auto rect = spec.area;
       if (rect.w <= 0 || rect.h <= 0) {
@@ -300,9 +379,9 @@ public:
         placement.remove_class("shown");
         continue;
       }
-      if (placeholders_[i] != spec.placeholder) {
+      if (i != CodePane && placeholders_[i] != spec.placeholder) {
         placeholders_[i] = spec.placeholder;
-        if (i == CodePane || i == Classes)
+        if (i == Classes)
           el.widget_as<TextAreaWidget>()->set_placeholder(spec.placeholder);
         else
           el.widget_as<InputWidget>()->set_placeholder(spec.placeholder);
@@ -350,7 +429,7 @@ public:
   }
 
   void field_event(Element &element, const Event &event) {
-    if (event.target != &element)
+    if (event.target != &element || &element == elements_[CodePane])
       return;
     if (event.type == EventType::MouseWheel) {
       if (&element == elements_[InlineText])
@@ -364,7 +443,7 @@ public:
     for (int i = 0; i < FieldCount; ++i) {
       if (elements_[i] != &element)
         continue;
-      if (event.key == KeyCode::Enter && i != CodePane && i != Classes) {
+      if (event.key == KeyCode::Enter && i != Classes) {
         view.field_submit(static_cast<Field>(i));
         sync_code();
         repaint();
@@ -390,7 +469,11 @@ private:
   std::array<TextValueWidget *, FieldCount> values_{};
   std::array<std::string, FieldCount> last_{}, placeholders_{};
   Field focus_ = FieldCount;
-  float last_scroll_ = 0;
+  ned::EditorWidget *source_editor_ = nullptr;
+  WorkbenchState::Code source_mode_ = WorkbenchState::Code::Xml;
+  std::string source_file_, source_selection_;
+  std::uint64_t source_revision_ = 0;
+  int source_version_ = 0;
 
   static std::string px(float v) { return std::to_string(v) + "px"; }
 
@@ -440,13 +523,15 @@ private:
       return;
     widget->set_text_value(value);
     last_[field] = std::move(value);
-    if (field == CodePane || field == Classes)
+    if (field == Classes)
       elements_[field]->mark_layout_dirty();
     repaint();
   }
 
   Controls controls() {
-    return {[this](Field field) { return values_[field]->text_value(); },
+    return {[this](Field field) {
+              return field == CodePane ? source_editor_->text() : values_[field]->text_value();
+            },
             [this](Field field, std::string value) { write(field, std::move(value)); },
             [this](Field field) { focus_ = field; },
             [this](const std::string &text, const char *font, float size, bool bold) {
@@ -454,14 +539,6 @@ private:
               return box_.measure_text(text, font, size, bold, metrics)
                          ? metrics.width
                          : size * .55f * flexUI::utf8_scalar_count(text);
-            },
-            [this] {
-              const auto &element = *elements_[CodePane];
-              const auto *style = element.computed_style;
-              const float scroll = element.parent_elem()->scroll_y();
-              if (!style)
-                return CodeViewport{scroll};
-              return CodeViewport{scroll, style->padding[0], resolve_line_height(style)};
             },
             [this] { save(true); }};
   }
@@ -744,16 +821,39 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
   require(design_fonts() == default_design_fonts, "Reset did not restore design fonts");
 
   const auto area = app.view.fields()[CodePane].area;
-  auto *source_viewport = box.get_by_id("source-editor")->parent_elem();
+  auto *source_viewport = box.get_by_id("source-editor");
+  auto *source_editor = source_viewport->widget_as<ned::EditorWidget>();
+  require(source_editor && source_editor->document() &&
+              source_editor->document()->state.languageId == "xml",
+          "Source pane did not mount the NED XML editor");
+  const auto require_highlight = [&](ThemeSlot slot, const char *message) {
+    const auto deadline = Clock::now() + 3s;
+    do {
+      const auto &document = *source_editor->document();
+      for (int row = 0; row < document.state.lineCount(); ++row) {
+        const auto &spans = document.highlight.spansForLine(row);
+        if (std::any_of(spans.begin(), spans.end(), [&](const ColorSpan &span) {
+              return span.slot == slot;
+            }))
+          return;
+      }
+      pump();
+      std::this_thread::sleep_for(5ms);
+    } while (Clock::now() < deadline);
+    throw std::runtime_error(message);
+  };
+  require_highlight(ThemeSlot::Property, "NED did not highlight XML attributes");
   require(std::abs(source_viewport->width() - area.w) < 0.1f &&
               std::abs(source_viewport->height() - area.h) < 0.1f,
           "Source viewport exceeds its panel");
   dispatch(Event::mouse_wheel(area.x + 20, area.y + 20, -1, 0));
   dispatch(Event::mouse_wheel(area.x + 20, area.y + 20, 0, -1));
   pump();
-  require(source_viewport->scroll_x() > 0 && source_viewport->scroll_y() > 0,
-          "Native source viewport could not scroll in both directions");
-  source_viewport->set_scroll_offset(0, 0);
+  require(source_editor->document()->scroll_x > 0 && source_editor->document()->scroll_y > 0,
+          "NED could not scroll the source in both directions");
+  const auto ctrl = static_cast<int>(KeyMod::Control);
+  box.set_focus(source_viewport);
+  dispatch(Event::key_down(KeyCode::Home, ctrl));
   pump();
 
   for (const auto *id : {"source-editor", "classes"}) {
@@ -775,6 +875,8 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
       require(std::abs(measure(text) - 4 * column) < 0.01f, "Code font broke column alignment");
     }
 
+    if (source)
+      continue;
     auto *editor = field->widget_as<TextAreaWidget>();
     const auto original = editor->text_value();
     const int cursor = editor->cursor_position();
@@ -816,15 +918,63 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
                 prop(validation.node(user_page, validation.state.selection.id), "action").empty(),
             "Inspector committed an unresolved action");
   }
-  const float previous_scroll_range = source_viewport->max_scroll_x();
-  fill(CodePane, "<ui>" + std::string(300, 'x'), true);
+  fill(CodePane, "<ui>" + std::string(300, 'x') + "\niW \t中", true);
   require(!project.active().error.empty(), "Malformed XML did not show a diagnostic");
-  require(source_viewport->max_scroll_x() > previous_scroll_range,
-          "Source edits did not update the horizontal scroll range");
   require(static_cast<bool>(project.node(user_page, "btnSync")),
           "Invalid XML lost the last valid canvas");
-  fill(CodePane, valid, true);
-  require(project.active().error.empty(), "Restored XML did not validate");
+  dispatch(Event::key_down(KeyCode::Home, ctrl));
+  dispatch(Event::key_down(KeyCode::End));
+  require(source_editor->document()->scroll_x > 0, "NED did not reveal the edited long line");
+  dispatch(Event::key_down(KeyCode::End, ctrl));
+  dispatch(Event::key_down(KeyCode::Home));
+  const auto caret_x = [&] {
+    float x = 0, y = 0, w = 0, h = 0;
+    source_editor->get_caret_rect(*source_viewport, x, y, w, h);
+    require(h == project.state.fonts.editor_line_height(), "NED did not adopt the source line height");
+    return x;
+  };
+  const float start = caret_x();
+  for (int column : {1, 2, 3, 4, 6}) {
+    dispatch(Event::key_down(KeyCode::Right));
+    require(std::abs(caret_x() - start - column * project.state.fonts.editor * 0.5f) < 0.01f,
+            "NED caret drifted from the code font columns");
+  }
+  dispatch(Event::key_down(KeyCode::Z, ctrl));
+  pump();
+  require(project.active().source == valid && project.active().error.empty(),
+          "NED undo did not restore valid XML and clear the diagnostic");
+
+  project.state.code = WorkbenchState::Code::Types;
+  pump();
+  const auto generated = source_editor->text();
+  require(!generated.empty() && source_editor->document()->read_only &&
+              source_editor->document()->state.languageId == "toad",
+          "Generated types did not open as read-only ToadScript");
+  dispatch(Event::text_input("not persisted"));
+  pump();
+  require(source_editor->text() == generated, "NED allowed editing generated declarations");
+
+  project.state.code = WorkbenchState::Code::Controller;
+  pump();
+  const auto controller = project.controller();
+  require(source_editor->text() == controller && !source_editor->document()->read_only &&
+              source_editor->document()->state.languageId == "toad",
+          "Controller did not open as editable ToadScript");
+  const auto edited_controller = controller + "\n// Edited in NED\n";
+  fill(CodePane, edited_controller, true);
+  require(project.controller() == edited_controller, "NED did not sync the controller edit");
+  require_highlight(ThemeSlot::Comment, "NED did not highlight the ToadScript controller");
+  dispatch(Event::key_down(KeyCode::S, ctrl));
+  {
+    std::ifstream file(project_path);
+    Project saved(Json::parse(file));
+    require(saved.controller() == edited_controller, "Ctrl+S did not save the controller");
+  }
+  dispatch(Event::key_down(KeyCode::Z, ctrl));
+  pump();
+  require(project.controller() == controller, "NED undo did not restore the controller");
+  project.state.code = WorkbenchState::Code::Xml;
+  pump();
 
   click(945, 242);
   click(945, 242);
@@ -881,16 +1031,51 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
   require(project.controller().find("function handlePressed") != std::string::npos &&
               project.types().find("btnRefresh: Native.Button") != std::string::npos,
           "Generated scaffolds do not reflect XML edits");
+  {
+    pugi::xml_document authored;
+    require(static_cast<bool>(authored.load_string(project.active().source.c_str())),
+            "Could not load the ToadStudio test document");
+    auto root = first_widget(authored.document_element());
+    auto button = root.append_child("button");
+    button.append_attribute("id") = "htmlButton";
+    button.text() = "Native XML button";
+    auto select = root.append_child("select");
+    select.append_attribute("id") = "htmlSelect";
+    auto option = select.append_child("option");
+    option.append_attribute("value") = "html";
+    option.append_attribute("selected") = "selected";
+    option.text() = "Native option";
+    std::ostringstream source;
+    authored.save(source);
+    require(project.edit_source(source.str()) && visual_widget(project.node(user_page, "htmlButton")),
+            "The designer did not admit an HTML-style button");
+    project.select(user_page, "htmlButton");
+    require(project.property("text", "Edited in designer") &&
+                project.active().source.find("<button id=\"htmlButton\">Edited in designer</button>") !=
+                    std::string::npos,
+            "Editing a native button changed its XML shape");
+    project.select(user_page, "btnRefresh");
+  }
   app.view.synchronize_selection();
   app.repaint();
   pump();
 
-  click(1343, 21);
+  box.set_focus(source_viewport);
+  dispatch(Event::key_down(KeyCode::F9));
+  pump();
   require(project.state.live && app.preview_box(), "Native FlexUI preview did not open");
   const auto runtime_box = [&]() -> Box & {
     if (auto *runtime = app.preview_box()) return *runtime;
     throw std::runtime_error("FlexUI preview closed during the test: " + project.state.notice);
   };
+  const auto *native_button = runtime_box().get_by_id("htmlButton");
+  require(native_button && native_button->tag() == "button" &&
+              native_button->text() == "Edited in designer",
+          "The preview lost the native XML button");
+  const auto *native_select = runtime_box().get_by_id("htmlSelect");
+  const auto *select_widget = native_select ? native_select->widget_as<SelectWidget>() : nullptr;
+  require(select_widget && select_widget->selected_value() == "html",
+          "The preview lost the native select option value");
   const auto preview_font = [&](const char *id) {
     const auto *element = runtime_box().get_by_id(id);
     require(element && element->computed_style &&
@@ -1057,6 +1242,8 @@ int main(int argc, char **argv) {
       project.toggle_live();
     App *app = nullptr;
     auto registry = WidgetRegistry::builtins();
+    if (const auto ned_error = ned::register_editor_widget(registry))
+      throw std::runtime_error(ned_error.message);
     const auto error = registry.register_widget("rad-workbench", [&](const UiNodeDefinition &) {
       NativeCanvasWidget::Callbacks callbacks;
       callbacks.paint = [&](const Element &element, RenderCommandList &commands) {
@@ -1093,6 +1280,8 @@ int main(int argc, char **argv) {
                                " " + built.error.application_error.ui_error.message);
     auto &box = built.host->application().box();
     fonts(box, asset.parent_path());
+    if (!ned::register_editor_font(box, asset.parent_path() / "toadstudio-code-sc.otf"))
+      throw std::runtime_error("Could not register the NED editor font");
     App editor(box, project, preferences, project_path, asset.parent_path(), !smoke);
     struct ClearApp {
       App *&active;

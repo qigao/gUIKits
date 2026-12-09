@@ -1850,13 +1850,18 @@ void Box::reindex_element_id(Element* elem, const std::string& old_id,
 void Box::set_root(Element* elem) {
   if (root_ && root_ != elem) {
     root_->remove_attribute("data-flexui-theme-root");
-    root_->remove_attribute("data-theme");
+    if (theme_mode_ != ThemeMode::System) {
+      root_->remove_attribute("data-theme");
+    }
   }
   root_ = elem;
   if (root_) {
     root_->set_attribute("data-flexui-theme-root");
   }
-  apply_theme_to_root();
+  // System mode leaves an explicitly authored theme on the new root intact.
+  if (theme_mode_ != ThemeMode::System) {
+    apply_theme_to_root();
+  }
   notify_utility_tree_changed();
   if (root_) root_->mark_style_dirty();
 }

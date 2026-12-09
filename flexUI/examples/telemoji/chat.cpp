@@ -51,7 +51,7 @@ Chat::Chat(Json fixture) : data(std::move(fixture)), chats(data.at("chats")) {
 void Chat::select(int index) {
   active = index;
   current()["unread"] = 0;
-  mobile_chat = true;
+  thread_open = true;
   search_messages = false;
   popup = Popup::None;
   selected.clear();
@@ -194,7 +194,7 @@ void Chat::show_message(std::string id) {
 }
 
 bool Chat::typing() const {
-  return std::any_of(responses_.begin(), responses_.end(), [&](const Response &response) {
+  return preferences.demo_replies && std::any_of(responses_.begin(), responses_.end(), [&](const Response &response) {
     return response.chat == active && response.stage == 2;
   });
 }
@@ -209,7 +209,12 @@ bool Chat::advance(Clock::time_point now) {
         if (value(msg, "status") == "sent")
           msg["status"] = "read";
       }
-      response.stage = target.contains("autoReplies") && !target["autoReplies"].empty() ? 1 : 3;
+      response.stage = preferences.demo_replies && target.contains("autoReplies") &&
+                               !target["autoReplies"].empty() ? 1 : 3;
+      changed = true;
+    }
+    if (!preferences.demo_replies && (response.stage == 1 || response.stage == 2)) {
+      response.stage = 3;
       changed = true;
     }
     if (elapsed >= 1050ms && response.stage == 1) {

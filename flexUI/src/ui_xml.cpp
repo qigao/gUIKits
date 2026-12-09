@@ -20,6 +20,11 @@
 #include <utility>
 #include <vector>
 
+#if defined(__ANDROID__)
+#include <locale>
+#include <sstream>
+#endif
+
 namespace flexUI {
 
 namespace {
@@ -57,12 +62,16 @@ bool has_non_whitespace(std::string_view text) {
 
 bool is_string_property(std::string_view name) {
   return name == "native-paint" || name == "class" || name == "classes" || name == "utility" || name == "utilities" ||
-         name == "text" || name == "content" || name == "slot" ||
+         name == "text" || name == "content" || name == "slot" || name == "type" ||
          name.rfind("var.", 0) == 0 || name.rfind("on.", 0) == 0 ||
          name.rfind("bind.", 0) == 0 || name.rfind("attr.", 0) == 0;
 }
 
 bool canonical_property_name(std::string_view xml_name, std::string &result) {
+  if (xml_name == "tabindex") {
+    result = "tab_index";
+    return true;
+  }
   static constexpr std::pair<std::string_view, std::string_view> prefixes[] = {
       {"on:", "on."}, {"bind:", "bind."}, {"attr:", "attr."}, {"var:", "var."}};
   for (const auto &[xml_prefix, canonical_prefix] : prefixes) {
@@ -84,6 +93,33 @@ bool canonical_property_name(std::string_view xml_name, std::string &result) {
   return !result.empty();
 }
 
+bool is_html_boolean_attribute(std::string_view name) {
+  return name == "checked" || name == "disabled" || name == "hidden" ||
+         name == "readonly" || name == "selected";
+}
+
+bool html_boolean_present(std::string_view name, std::string_view value) {
+  return value.empty() ||
+         std::equal(value.begin(), value.end(), name.begin(), name.end(),
+                    [](char a, char b) { return (a >= 'A' && a <= 'Z' ? a + ('a' - 'A') : a) == b; });
+}
+
+bool parse_finite_number(std::string_view text, float &number) {
+#if defined(__ANDROID__)
+  // The Android NDK's libc++ supplies integer from_chars only.
+  if (text.empty() || text.front() == '+') return false;
+  std::istringstream input{std::string(text)};
+  input.imbue(std::locale::classic());
+  input >> std::noskipws >> number;
+  return input && input.eof() && std::isfinite(number);
+#else
+  const auto parsed = std::from_chars(text.data(), text.data() + text.size(), number,
+                                      std::chars_format::general);
+  return parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size() &&
+         std::isfinite(number);
+#endif
+}
+
 UiDocumentValue parse_scalar(std::string_view property, std::string_view source) {
   if (is_string_property(property)) {
     return std::string(source);
@@ -94,12 +130,12 @@ UiDocumentValue parse_scalar(std::string_view property, std::string_view source)
   if (source == "false") {
     return false;
   }
+  if (is_html_boolean_attribute(property) && html_boolean_present(property, source)) {
+    return true;
+  }
 
   float number = 0.0F;
-  const auto parsed = std::from_chars(source.data(), source.data() + source.size(), number,
-                                      std::chars_format::general);
-  if (parsed.ec == std::errc{} && parsed.ptr == source.data() + source.size() &&
-      std::isfinite(number)) {
+  if (parse_finite_number(source, number)) {
     return number;
   }
   return std::string(source);
@@ -120,10 +156,7 @@ bool parse_typed_property(UiPropertyKind kind, std::string_view value,
   }
   if (kind == UiPropertyKind::Number) {
     float number = 0.0F;
-    const auto parsed = std::from_chars(value.data(), value.data() + value.size(),
-                                        number, std::chars_format::general);
-    if (parsed.ec != std::errc{} || parsed.ptr != value.data() + value.size() ||
-        !std::isfinite(number)) return false;
+    if (!parse_finite_number(value, number)) return false;
     result = number;
     return true;
   }
@@ -232,7 +265,10 @@ UiDocumentError parse_widget_node(std::string_view source, const pugi::xml_node 
     UiDocumentValue parsed_value;
     if (schema) {
       if (const auto *spec = schema->property(property_name)) {
-        if (!parse_typed_property(spec->kind, value, parsed_value)) {
+        if (spec->kind == UiPropertyKind::Boolean && is_html_boolean_attribute(property_name) &&
+            html_boolean_present(property_name, value)) {
+          parsed_value = true;
+        } else if (!parse_typed_property(spec->kind, value, parsed_value)) {
           return node_error(source, xml_node, UiDocumentErrorCode::InvalidProperty,
                             "UI tag '" + std::string(tag) + "' property '" +
                             property_name + "' violates its declared type");

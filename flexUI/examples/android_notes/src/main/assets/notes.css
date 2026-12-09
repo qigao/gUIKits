@@ -1,0 +1,85 @@
+#page {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  color: var(--color-base-content);
+  background-color: var(--color-base-200);
+  font-family: sans-serif;
+}
+
+#scroll {
+  width: 100%;
+  flex: 1 1 0px;
+  min-height: 0px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+}
+
+.notes-content {
+  width: 100%;
+  max-width: 520px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.app-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.app-name, .field-label {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.intro, .note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intro h1 {
+  font-size: 36px;
+  font-weight: 700;
+}
+
+.intro p, #status {
+  font-size: 14px;
+}
+
+.note-card {
+  box-sizing: border-box;
+  padding: 18px;
+  gap: 14px;
+  background-color: var(--color-base-100);
+  border: 1px solid var(--color-base-300);
+  border-radius: 16px;
+}
+
+#note, #save {
+  width: 100%;
+  height: 52px;
+  box-sizing: border-box;
+}
+
+#note {
+  font-family: note-font, sans-serif;
+}
+
+#theme {
+  height: 46px;
+}
+
+@media (min-width: 600px) {
+  .notes-content { padding-top: 32px; }
+}

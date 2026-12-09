@@ -40,10 +40,12 @@
 #include <flexUI/widgets/stepper_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
 #include <algorithm>
+#include <cctype>
 #include <iostream>
 #include <memory>
 #include <filesystem>
 #include <initializer_list>
+#include <string_view>
 #include "demo_styles.h"
 #include "host_input_bridge.h"
 #include "renderer_capability_label.h"
@@ -105,74 +107,74 @@ protected:
         box_->load_css(examples::DEMO_STATE_CSS);
 
         auto* root = box_->create("div", "root");
-        add_utilities(root, {"flex", "flex-row", "w-[1200px]", "h-[900px]",
-                           "bg-background"});
+        add_utilities(root, {"bg-background"});
         box_->set_root(root);
 
         // Sidebar
         auto* sidebar = box_->create("div", "sidebar");
-        add_utilities(sidebar, {"flex", "flex-col", "w-[260px]", "h-[900px]",
-                              "p-5", "gap-2.5", "bg-muted", "shadow-lg"});
+        add_utilities(sidebar, {"bg-muted", "shadow-lg"});
         root->append(sidebar);
 
         auto* brand = box_->create("div");
         brand->add_class("brand");
-        add_utilities(brand, {"flex", "items-center", "text-2xl", "w-[220px]",
-                            "h-[60px]", "pb-5", "text-foreground"});
-        brand->append(box_->create_widget<LabelWidget>("span", "", "flexUI"));
+        add_utilities(brand, {"text-2xl", "text-foreground"});
+        auto* brand_label = box_->create_widget<LabelWidget>("span", "", "flexUI");
+        brand_label->focusable = false;
+        brand->append(brand_label);
         sidebar->append(brand);
 
         const char* menu_items[] = {"Gallery", "Calendar", "Data", "Tabs"};
         for (int i = 0; i < 4; ++i) {
-            auto* btn = box_->create_widget<ButtonWidget>("button", "");
+            auto* btn = box_->create_widget<ButtonWidget>("button", "", menu_items[i]);
             btn->add_class("nav-item");
-            add_utilities(btn, {"flex", "items-center", "w-[220px]", "h-[40px]",
-                              "rounded-lg", "px-3", "bg-transparent",
-                              "text-muted-foreground"});
-            static_cast<ButtonWidget*>(btn->widget)->set_text(menu_items[i]);
-            if (i == 0) btn->add_class("active");
+            add_utilities(btn, {"rounded-lg", "bg-transparent", "text-muted-foreground"});
+            btn->on_click([this, i] { switch_view(i); });
+            if (i == active_view_) {
+                btn->add_class("active");
+                btn->set_attribute("aria-current", "page");
+            }
             
             nav_buttons_[i] = btn;
             sidebar->append(btn);
         }
 
         auto* divider = box_->create("divider", "");
-        add_utilities(divider, {"w-[220px]", "h-[1px]", "bg-border", "my-2.5"});
+        add_utilities(divider, {"bg-border"});
         sidebar->append(divider);
 
         // Main Content
         auto* main = box_->create("div", "main-content");
-        add_utilities(main, {"flex", "flex-col", "w-[940px]", "h-[900px]",
-                           "p-10", "gap-6", "bg-background"});
+        add_utilities(main, {"bg-background"});
         root->append(main);
 
         // Header
-        auto* header = box_->create("div");
-        add_utilities(header, {"flex", "flex-row", "justify-between",
-                             "items-center", "w-[860px]", "h-[60px]",
-                             "mb-5"});
+        auto* header = box_->create("header", "view-header");
 
-        title_label_ = box_->create_widget<LabelWidget>("label", "", "Component Gallery");
-        add_utilities(title_label_, {"text-2xl", "w-[400px]", "text-foreground"});
+        title_label_ = box_->create_widget<LabelWidget>("h1", "view-title", "Component Gallery");
+        title_label_->focusable = false;
+        add_utilities(title_label_, {"text-2xl", "text-foreground"});
         header->append(title_label_);
 
         backend_label_ = box_->create_widget<LabelWidget>(
             "label", "backend-status",
             std::string("Renderer ") +
                 flexui_examples::renderer_capability_label(box_->renderer_capabilities()));
-        add_utilities(backend_label_, {"text-[11px]", "w-[240px]",
+        backend_label_->focusable = false;
+        add_utilities(backend_label_, {"text-[11px]",
                                      "text-muted-foreground", "overflow-hidden",
                                      "whitespace-nowrap"});
         header->append(backend_label_);
         
-        auto* search = box_->create_widget<InputWidget>("input", "search-box");
-        static_cast<InputWidget*>(search->widget)->set_placeholder("Search...");
-        header->append(search);
+        search_ = box_->create_widget<InputWidget>("input", "search-box");
+        search_->set_attribute("aria-label", "Filter gallery components");
+        auto* search = search_->widget_as<InputWidget>();
+        search->set_placeholder("Filter components...");
+        search->set_change_callback([this](const std::string& text) { filter_gallery(text); });
+        header->append(search_);
         main->append(header);
 
         // View Container
         auto* container = box_->create("div", "view-container");
-        add_utilities(container, {"flex", "relative", "w-[860px]", "h-[800px]"});
         main->append(container);
 
         // Build all views
@@ -186,39 +188,30 @@ protected:
             if (i > 0) views_[i]->add_class("hidden");
         }
 
-        // Global event handler
-        box_->set_event_callback([this](Element& elem, const Event& e) {
-            if (e.type == EventType::MouseDown) {
-                for (int i = 0; i < 4; ++i) {
-                    if (nav_buttons_[i] == &elem) {
-                        this->switch_view(i);
-                        break;
-                    }
-                }
-            }
-        });
-
         return true;
     }
 
     void switch_view(int index) {
-        if (index < 0 || index >= 4) return;
+        if (index < 0 || index >= 4 || index == active_view_) return;
+        for (auto* focused = box_->focused_element(); focused; focused = focused->parent_elem()) {
+            if (focused == views_[active_view_] || focused == search_) {
+                flexui_examples::clear_focus_and_capture(box_.get());
+                break;
+            }
+        }
         active_view_ = index;
         
         static const char* titles[] = {"Component Gallery", "Calendar & Scheduling", "Data Management", "Interface Tabs"};
         static_cast<LabelWidget*>(title_label_->widget)->set_text(titles[index]);
+        search_->toggle_class("hidden", index != 0);
 
         for (int i = 0; i < 4; ++i) {
-            if (views_[i]) {
-                if (i == index) views_[i]->remove_class("hidden");
-                else views_[i]->add_class("hidden");
-            }
-            if (nav_buttons_[i]) {
-                if (i == index) nav_buttons_[i]->add_class("active");
-                else nav_buttons_[i]->remove_class("active");
-            }
+            views_[i]->toggle_class("hidden", i != index);
+            nav_buttons_[i]->toggle_class("active", i == index);
+            if (i == index) nav_buttons_[i]->set_attribute("aria-current", "page");
+            else nav_buttons_[i]->remove_attribute("aria-current");
         }
-        
+        box_->get_by_id("main-content")->set_scroll_offset(0, 0);
         box_->invalidate();
     }
 
@@ -233,7 +226,7 @@ protected:
 
     void on_resize(int w, int h) override {
         ::flex::GlfwApp::on_resize(w, h);
-        if (box_) box_->set_viewport((float)w, (float)h);
+        if (box_ && w > 0 && h > 0) box_->set_viewport((float)w, (float)h);
     }
 
     void on_mouse_button(int button, int action, int mods) override {
@@ -252,14 +245,15 @@ protected:
     }
 
     void on_key(int key, int action, int mods) override {
-        if (action == GLFW_PRESS) {
-            if (key >= GLFW_KEY_1 && key <= GLFW_KEY_4) {
-                switch_view(key - GLFW_KEY_1);
-            }
+        const int modifiers = glfw_to_mods(mods);
+        if (action == GLFW_PRESS && modifiers == 0 && key >= GLFW_KEY_1 && key <= GLFW_KEY_4 &&
+            !flexui_examples::box_wants_text_input(box_.get())) {
+            switch_view(key - GLFW_KEY_1);
+            return;
         }
         auto e = (action == GLFW_PRESS || action == GLFW_REPEAT)
-            ? Event::key_down(glfw_to_keycode(key), glfw_to_mods(mods))
-            : Event::key_up(glfw_to_keycode(key), glfw_to_mods(mods));
+            ? Event::key_down(glfw_to_keycode(key), modifiers, action == GLFW_REPEAT)
+            : Event::key_up(glfw_to_keycode(key), modifiers);
         box_->dispatch_event(e);
     }
 
@@ -268,10 +262,16 @@ protected:
         float y = 0.0f;
         cursor_position(x, y);
         auto e = flexUI::Event::mouse_wheel(x, y, (float)dx, (float)dy);
+        if (glfwGetKey(window(), GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS ||
+            glfwGetKey(window(), GLFW_KEY_RIGHT_SHIFT) == GLFW_PRESS) {
+            e.mods |= static_cast<int>(KeyMod::Shift);
+        }
         box_->dispatch_event(e);
     }
 
     void on_char(unsigned int codepoint) override {
+        if (codepoint > 0x10ffff || (codepoint >= 0xd800 && codepoint <= 0xdfff)) return;
+
         std::string utf8;
         if (codepoint < 0x80) utf8 += (char)codepoint;
         else if (codepoint < 0x800) {
@@ -279,6 +279,11 @@ protected:
             utf8 += (char)(0x80 | (codepoint & 0x3f));
         } else if (codepoint < 0x10000) {
             utf8 += (char)(0xe0 | (codepoint >> 12));
+            utf8 += (char)(0x80 | ((codepoint >> 6) & 0x3f));
+            utf8 += (char)(0x80 | (codepoint & 0x3f));
+        } else {
+            utf8 += (char)(0xf0 | (codepoint >> 18));
+            utf8 += (char)(0x80 | ((codepoint >> 12) & 0x3f));
             utf8 += (char)(0x80 | ((codepoint >> 6) & 0x3f));
             utf8 += (char)(0x80 | (codepoint & 0x3f));
         }
@@ -293,40 +298,38 @@ private:
     };
 
     flexUI::Box* ime_box() override { return box_.get(); }
-    bool should_render_frame() const override { return box_ && box_->is_dirty(); }
+    bool should_render_frame() const override {
+        return box_ && width() > 0 && height() > 0 && box_->is_dirty();
+    }
     Element* create_view_pane() {
         auto* view = box_->create("div");
         view->add_class("view-pane");
-        add_utilities(view, {"flex", "flex-col", "w-[860px]", "h-[800px]",
-                           "gap-6"});
         return view;
     }
 
-    Element* create_gallery_view_pane() {
-        auto* view = box_->create("div");
-        view->add_class("view-pane");
-        view->add_class("gallery-grid");
-        add_utilities(view, {"flex", "flex-row", "w-[860px]", "h-[800px]",
-                           "gap-5"});
-        return view;
-    }
-
-    Element* create_gallery_column() {
-        auto* col = box_->create("div");
-        col->add_class("col");
-        add_utilities(col, {"flex", "flex-col", "w-[420px]", "gap-5"});
-        return col;
+    void filter_gallery(std::string query) {
+        std::transform(query.begin(), query.end(), query.begin(), [](unsigned char ch) {
+            return static_cast<char>(std::tolower(ch));
+        });
+        const bool show_controls = std::string_view{
+            "ui components primary secondary button checkbox push status switch power textarea text area ime avatar"
+        }.find(query) != std::string_view::npos;
+        const bool show_metrics = std::string_view{
+            "system metrics progress bar badge system ok high load"
+        }.find(query) != std::string_view::npos;
+        gallery_controls_->toggle_class("hidden", !show_controls);
+        gallery_metrics_->toggle_class("hidden", !show_metrics);
+        search_empty_->toggle_class("hidden", show_controls || show_metrics);
     }
 
     Element* create_card(const char* title) {
         auto* card = box_->create("div");
         card->add_class("card");
-        add_utilities(card, {"flex", "flex-col", "w-[420px]", "p-5", "gap-4",
-                           "rounded-xl", "bg-card", "shadow-md"});
+        add_utilities(card, {"rounded-xl", "bg-card", "shadow-md"});
 
         auto* heading = box_->create("div");
         heading->add_class("card-title");
-        add_utilities(heading, {"text-base", "w-[380px]", "h-[20px]",
+        add_utilities(heading, {"text-base",
                               "text-muted-foreground"});
         heading->append(box_->create_widget<LabelWidget>("span", "", title));
         card->append(heading);
@@ -336,41 +339,33 @@ private:
     Element* create_card_row() {
         auto* row = box_->create("div");
         row->add_class("card-row");
-        add_utilities(row, {"flex", "flex-row", "items-center", "gap-3",
-                          "h-[40px]"});
         return row;
     }
 
     Element* create_avatar_row() {
         auto* row = box_->create("div");
         row->add_class("avatar-row");
-        add_utilities(row, {"flex", "flex-row", "items-center", "gap-3",
-                          "h-[64px]"});
         return row;
     }
 
     Element* create_tab_page(const char* id, const char* title) {
         auto* page = box_->create("div", id);
         page->add_class("tab-page");
-        add_utilities(page, {"absolute", "top-0", "left-0", "w-full", "p-5",
-                           "rounded-xl", "gap-4", "flex", "flex-col",
-                           "bg-card", "shadow-md"});
+        add_utilities(page, {"rounded-xl", "bg-card", "shadow-md"});
         page->append(box_->create_widget<LabelWidget>("h2", "", title));
         return page;
     }
 
     Element* create_section_heading(const char* text) {
         auto* heading = box_->create_widget<LabelWidget>("h2", "", text);
-        add_utilities(heading, {"text-2xl", "w-[400px]", "h-[40px]",
-                              "text-foreground"});
+        heading->focusable = false;
+        add_utilities(heading, {"text-2xl", "text-foreground", "h-[40px]"});
         return heading;
     }
 
     Element* build_gallery_view() {
-        auto* view = create_gallery_view_pane();
-
-        auto* col1 = create_gallery_column();
-        view->append(col1);
+        auto* view = create_view_pane();
+        view->add_class("gallery-grid");
 
         auto* card1 = create_card("UI Components");
 
@@ -390,7 +385,7 @@ private:
         auto* text_input = box_->create_widget<TextAreaWidget>("textarea", "");
         auto* taw = static_cast<TextAreaWidget*>(text_input->widget);
         taw->set_placeholder("Type with IME here...");
-        add_utilities(text_input, {"w-[360px]", "h-[80px]"});
+        add_utilities(text_input, {"w-full", "h-[80px]"});
         r3->append(text_input);
         card1->append(r3);
 
@@ -412,10 +407,8 @@ private:
         r4->append(a3);
         card1->append(r4);
 
-        col1->append(card1);
-
-        auto* col2 = create_gallery_column();
-        view->append(col2);
+        gallery_controls_ = card1;
+        view->append(card1);
 
         auto* card2 = create_card("System Metrics");
 
@@ -429,7 +422,15 @@ private:
         auto* b2 = box_->create_widget<BadgeWidget>("badge", "", "High Load"); b2->add_class("danger");
         badges->append(b2);
         card2->append(badges);
-        col2->append(card2);
+        gallery_metrics_ = card2;
+        view->append(card2);
+
+        search_empty_ = box_->create_widget<LabelWidget>("p", "gallery-empty", "No matching components.");
+        search_empty_->focusable = false;
+        search_empty_->set_attribute("role", "status");
+        add_utilities(search_empty_, {"text-muted-foreground"});
+        search_empty_->add_class("hidden");
+        view->append(search_empty_);
 
         return view;
     }
@@ -444,7 +445,7 @@ private:
     Element* build_data_view() {
         auto* view = create_view_pane();
         view->append(create_section_heading("User Database"));
-        auto* table = box_->create_widget<TableWidget>("table", "");
+        auto* table = box_->create_widget<TableWidget>("table", "data-table");
         auto* tw = static_cast<TableWidget*>(table->widget);
         tw->add_column("ID", 60.0f);
         tw->add_column("Name", 200.0f);
@@ -460,13 +461,15 @@ private:
         view->append(table);
 
         auto* task_header = box_->create("div");
-        add_utilities(task_header, {"flex", "flex-row", "items-center",
-                                  "justify-between", "w-[860px]", "h-[40px]"});
-        task_header->append(
-            box_->create_widget<LabelWidget>("h2", "", "Keyed Live Tasks"));
+        add_utilities(task_header, {"flex", "flex-wrap", "items-center", "gap-2",
+                                  "justify-between", "w-full"});
+        auto* task_title = box_->create_widget<LabelWidget>("h2", "", "Keyed Live Tasks");
+        task_title->focusable = false;
+        add_utilities(task_title, {"text-foreground"});
+        task_header->append(task_title);
 
         auto* task_actions = box_->create("div");
-        add_utilities(task_actions, {"flex", "flex-row", "items-center", "gap-2"});
+        add_utilities(task_actions, {"flex", "flex-wrap", "items-center", "gap-2"});
         auto* rotate = box_->create_widget<ButtonWidget>("button", "", "Rotate");
         auto* clear = box_->create_widget<ButtonWidget>("button", "", "Clear");
         auto* restore = box_->create_widget<ButtonWidget>("button", "", "Restore");
@@ -486,7 +489,7 @@ private:
         view->append(task_header);
 
         task_list_ = box_->create("div", "live-task-list");
-        add_utilities(task_list_, {"flex", "flex-col", "w-[860px]", "gap-2"});
+        add_utilities(task_list_, {"flex", "flex-col", "w-full", "gap-2"});
         view->append(task_list_);
         task_repeater_ = std::make_unique<UiKeyedRepeater>(*box_, *task_list_);
         tasks_ = initial_tasks_;
@@ -503,7 +506,7 @@ private:
                     "button", "task-" + item.key, item.label);
                 row->add_class("live-task-row");
                 add_utilities(row, {"flex", "flex-row", "items-center",
-                                  "w-[860px]", "h-[40px]", "px-3", "py-2",
+                                   "w-full", "h-[40px]", "px-3", "py-2",
                                   "rounded-md", "bg-card", "text-sm"});
                 row->on_click([this, key = item.key] { toggle_task(key); });
                 return row;
@@ -534,10 +537,7 @@ private:
 
     Element* build_tabs_view() {
         auto* view = box_->create("div");
-        view->add_class("view-pane");
         view->add_class("tabs-view");
-        add_utilities(view, {"flex", "flex-col", "w-[860px]", "h-[800px]",
-                           "gap-0"});
         
         auto* tabs_elem = box_->create_widget<TabsWidget>("tabs", "");
         auto* tw = static_cast<TabsWidget*>(tabs_elem->widget);
@@ -550,7 +550,7 @@ private:
                       "Unlike static labels, you can click and drag to SELECT this text.\n"
                       "This demonstrates how to achieve selectable content in flexUI.");
         taw->set_readonly(true);
-        add_utilities(selectable_text, {"w-[820px]", "h-[300px]", "bg-transparent"});
+        add_utilities(selectable_text, {"w-full", "h-[300px]", "bg-transparent"});
         page1->append(selectable_text);
         
         auto* page2 = create_tab_page("tab-page-2", "Advanced Components");
@@ -565,7 +565,6 @@ private:
         
         auto* content = box_->create("div", "tab-content");
         content->add_class("tab-content");
-        add_utilities(content, {"relative", "w-full", "h-[700px]"});
         content->append(page1);
         content->append(page2);
         content->append(page3);
@@ -579,6 +578,10 @@ private:
     Element* progress_elem_ = nullptr;
     Element* title_label_ = nullptr;
     Element* backend_label_ = nullptr;
+    Element* search_ = nullptr;
+    Element* search_empty_ = nullptr;
+    Element* gallery_controls_ = nullptr;
+    Element* gallery_metrics_ = nullptr;
     Element* task_list_ = nullptr;
     Element* nav_buttons_[4] = {nullptr};
     Element* views_[4] = {nullptr};

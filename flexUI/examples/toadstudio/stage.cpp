@@ -36,7 +36,7 @@ unsigned packed(Color value) {
          static_cast<unsigned>(value.b * 255 + .5f);
 }
 
-std::string klass(Xml n) { return n.attribute("class").value(); }
+std::string klass(Xml n) { return std::string(widget_kind(n)); }
 std::string id_of(Xml n) { return n.attribute("id").value(); }
 
 } // namespace
@@ -148,7 +148,7 @@ Workbench::Style Workbench::style(Xml node, float factor, bool hover) const {
       st.justify_between = value == "justify-between";
     }
   };
-  std::istringstream in(node.attribute("tw").value());
+  std::istringstream in(widget_classes(node));
   std::vector<std::pair<std::string, std::string>> overrides;
   for (std::string token; in >> token;) {
     const auto split = token.find(':');
@@ -412,7 +412,7 @@ void Workbench::stage(Rect r) {
     const Rect frame_body{shell_area_.x + zoom, bar.bottom(), shell_area_.w - 2 * zoom,
                           shell_area_.h - 34 * zoom};
     clip(frame_body, [&] {
-      if (auto tree = project_.root(render_doc).child("widget")) {
+      if (auto tree = first_widget(project_.root(render_doc))) {
         render_node(tree, render_doc, frame_body, scale);
       } else {
         const bool project = render_doc == "app.project.xml";
@@ -479,7 +479,7 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
   const Rect hitbox{std::max(box.x, clip_.x), std::max(box.y, clip_.y),
                     std::min(box.right(), clip_.right()) - std::max(box.x, clip_.x),
                     std::min(box.bottom(), clip_.bottom()) - std::max(box.y, clip_.y)};
-  if (hitbox.w > 2 && hitbox.h > 2) {
+  if (!id.empty() && hitbox.w > 2 && hitbox.h > 2) {
     stage_targets_.push_back({hitbox, sel, accepts && type != "Viewport", horizontal});
     if (accepts)
       drop_targets_.push_back({hitbox, sel, true});
@@ -492,7 +492,7 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
       choose(sel.doc, sel.id);
       if (double_click && !container(project_.selected()))
         edit_inline(sel);
-    }, nullptr, std::string_view(node.parent().name()) == "widget"
+    }, nullptr, visual_widget(node.parent())
                      ? std::optional<Selection>{sel} : std::nullopt);
     if (active)
       stage_selection_ = hitbox;
@@ -514,7 +514,7 @@ void Workbench::render_node(Xml node, const std::string &doc, Rect box, float fa
           on ? 0x105747 : raised, on ? mint : dim, border, 9 * factor);
       tx += 97 * factor;
     }
-    const auto routed = project_.root(current).child("widget");
+    const auto routed = first_widget(project_.root(current));
     render_node(routed, current, {inner.x, inner.y + 28 * factor, inner.w, inner.h - 28 * factor},
                 factor);
   } else if (accepts) {
@@ -779,7 +779,7 @@ void Workbench::draw_selection() {
   const Rect hud{x, y, total, 25};
   shape(hud, rgb(0x0a2135), 9, rgb(0x157c95), 1);
   const float title = std::min(130.0f, total * .31f);
-  const bool movable = std::string_view(project_.selected().parent().name()) == "widget";
+  const bool movable = visual_widget(project_.selected().parent());
   const float title_padding = movable ? 22 : 7;
   if (movable) {
     icon("move", {x + 6, y + 6, 13, 13}, cyan);

@@ -1,0 +1,44 @@
+{
+  "targets": {
+    "gcanvas": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas/pkg.json" }
+    },
+    "gcanvas_opengl": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_opengl/pkg.json" }
+    },
+    "gcanvas_vulkan": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_vulkan/pkg.json" }
+    },
+    "gcanvas_window": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_window/pkg.json" }
+    },
+    "gcanvas_vulkan_loader": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_vulkan_loader/pkg.json" }
+    },
+    "gcanvas_glad": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_glad/pkg.json" }
+    },
+    "gcanvas_glfw_desktop": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_glfw_desktop/pkg.json" }
+    },
+    "graphlayout": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/graphlayout/pkg.json" }
+    },
+    "gcanvas_opengles": {
+      "when": { "os": "android" },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_opengles/pkg.json" }
+    },
+    "gcanvas_android_egl": {
+      "when": { "os": "android" },
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_android_egl/pkg.json" }
+    }
+  }
+}

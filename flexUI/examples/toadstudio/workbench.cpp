@@ -233,7 +233,7 @@ void Workbench::field(Field id, Rect r, std::string placeholder, bool boxed, flo
 void Workbench::synchronize_selection() {
   const auto item = project_.selected();
   controls_.write(Rename, s_.selection.id);
-  controls_.write(Classes, item.attribute("tw").value());
+  controls_.write(Classes, widget_classes(item));
   std::string key = "text";
   if (const auto first = item.child("property"))
     key = first.attribute("name").value();
@@ -503,11 +503,11 @@ void Workbench::tree_rows(std::vector<TreeRow> &rows, const std::string &doc, Xm
                           std::string path) {
   const std::string tag = node.name();
   const std::string id = node.attribute("id").value();
-  if (tag == "widget" || tag == "object" || tag == "action") {
-    const auto type = node.attribute("class").as_string("Action");
+  if (!id.empty() && (visual_widget(node) || tag == "object" || tag == "action")) {
+    const auto type = tag == "action" ? "Action" : widget_kind(node);
     path = "node:" + doc + ":" + id;
     const bool viewport = std::string_view(type) == "Viewport";
-    const bool has = static_cast<bool>(node.child("widget")) || viewport;
+    const bool has = static_cast<bool>(first_widget(node)) || viewport;
     const std::string label = tag == "object"   ? "NV  #" + id
                               : tag == "action" ? "ϟ  #" + id
                                                 : std::string(type) + " #" + id;
@@ -539,7 +539,7 @@ void Workbench::tree_rows(std::vector<TreeRow> &rows, const std::string &doc, Xm
   for (Xml child : node.children()) {
     const auto name = std::string_view(child.name());
     if (name == "nonvisual" || name == "actions" || name == "object" || name == "action" ||
-        name == "widget")
+        visual_widget(child))
       tree_rows(rows, doc, child, depth, path);
   }
 }
@@ -656,7 +656,7 @@ void Workbench::sidebar(Rect r) {
   const Rect top{r.x + 11, r.y + 10, r.w - 22, 60};
   const auto item = project_.selected();
   if (item) {
-    const std::string role = item.attribute("class").as_string("Action");
+    const std::string role = std::string(std::string_view(item.name()) == "action" ? "Action" : widget_kind(item));
     shape({top.x, top.y, std::min(111.0f, width(role, 13, false, true) + 27), 22}, rgb(0x23254f), 4,
           rgb(0x474487), 1);
     label("<" + role + ">", {top.x + 5, top.y, 105, 22}, 13, 0xc4c1ff);
@@ -699,7 +699,7 @@ void Workbench::sidebar(Rect r) {
 }
 
 void Workbench::style_inspector(Rect r) {
-  if (std::string_view(project_.selected().name()) != "widget") {
+  if (!visual_widget(project_.selected())) {
     label("非可视组件使用属性与信号槽面板", {r.x + 8, r.y + 8, r.w - 16, 28}, 11, dim);
     button({r.x + 8, r.y + 45, r.w - 16, 30}, "查看属性", [this] { choose_tab(Tab::Properties); });
     return;
@@ -713,7 +713,7 @@ void Workbench::style_inspector(Rect r) {
         s_.variant == variants[i] ? indigo : bg, s_.variant == variants[i] ? white : dim, 0, 13);
   }
   const auto item = project_.selected();
-  const auto value = std::string(item.attribute("tw").value());
+  const auto value = std::string(widget_classes(item));
   std::map<std::string, std::string> groups;
   std::vector<std::string> default_tokens;
   std::istringstream tokens(value);
@@ -1176,37 +1176,7 @@ void Workbench::code(Rect r) {
       {r.right() - 29, r.y + 5, 23, 22}, "", [this] { s_.dock = Dock::Hidden; }, pane, dim, 0, 10,
       "Close code", "close");
   const float err_h = error ? 26 : 0;
-  const float number_size = s_.fonts.editor - 3;
-  const Rect gutter{r.x, r.y + header_height, std::max(44.0f, number_size * 2.7f + 10),
-                    r.h - header_height - err_h};
-  const Rect editor{gutter.right(), gutter.y, r.w - gutter.w - 4, std::max(1.0f, gutter.h)};
-  shape(gutter, rgb(0x10192b), 0, rgb(border), 1);
-  const auto source = code_text();
-  const auto viewport = controls_.code_viewport();
-  const int first = std::max(0, static_cast<int>(viewport.scroll / viewport.line_height));
-  const int lines = 1 + static_cast<int>(std::count(source.begin(), source.end(), '\n'));
-  const int last = std::min(lines, first + 2 + static_cast<int>(gutter.h / viewport.line_height));
-  const auto id_at = s_.code == Code::Xml && !s_.selection.id.empty()
-                         ? source.find("id=\"" + s_.selection.id + "\"")
-                         : std::string::npos;
-  const auto highlighted =
-      id_at == std::string::npos
-          ? -1
-          : static_cast<int>(std::count(source.begin(), source.begin() + id_at, '\n'));
-  clip(gutter, [&] {
-    for (int i = first; i < last; ++i) {
-      const auto y = editor.y + viewport.padding_top + i * viewport.line_height - viewport.scroll;
-      if (i == highlighted)
-        shape({gutter.x + 1, y, gutter.w - 2, viewport.line_height}, rgb(0x143a58), 3);
-      const auto number = std::to_string(i + 1);
-      const bool active = i == highlighted;
-      const float number_width = controls_.measure(number, "studio-code", number_size, false);
-      out_->draw_text(number, gutter.x + (gutter.w - number_width) / 2,
-                      y + (viewport.line_height - number_size) / 2, "studio-code", number_size,
-                      false, rgb(active ? cyan : dim));
-    }
-  });
-  field(CodePane, editor, "", false);
+  field(CodePane, {r.x + 1, r.y + header_height, r.w - 2, r.h - header_height - err_h}, "", false);
   if (error) {
     shape({r.x, r.bottom() - err_h, r.w, err_h}, rgb(0x453821));
     label(project_.active().error, {r.x + 10, r.bottom() - err_h, r.w - 20, err_h}, 13, amber);

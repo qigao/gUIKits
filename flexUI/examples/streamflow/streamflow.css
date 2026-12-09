@@ -785,6 +785,93 @@
   border-color: #3b82f6;
 }
 
+.preset-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#more-menu {
+  pointer-events: auto;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+}
+
+.compact #top-pill {
+  max-width: 100%;
+  gap: 3px;
+  padding: 4px;
+}
+
+.compact .nav-btn {
+  min-width: 0px;
+  padding: 0px 6px;
+}
+
+.compact #multi-toolbar {
+  max-width: 100%;
+  height: auto;
+  flex-wrap: wrap;
+}
+
+.compact #dock-overlay {
+  flex-direction: column;
+  padding: 58px 10px 12px;
+  gap: 8px;
+}
+
+.compact-panels {
+  display: flex;
+  flex: 1 1 0px;
+  flex-direction: row;
+  align-items: stretch;
+  min-height: 0px;
+}
+
+.compact .dock-left, .compact .dock-right {
+  max-width: 72%;
+  height: auto;
+}
+
+.compact .dock-right {
+  margin-left: auto;
+}
+
+.compact #palette-panel, .compact #inspector-drawer {
+  width: 100%;
+}
+
+.compact #canvas-controls {
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 3px;
+  padding: 4px;
+}
+
+.compact .ctrl-btn {
+  width: auto;
+  min-width: 0px;
+  padding: 0px 5px;
+}
+
+.compact .zoom-label {
+  width: 34px;
+}
+
+.compact .modal-backdrop {
+  padding: 10px;
+}
+
+.compact .modal-card {
+  max-width: 100%;
+  max-height: 100%;
+}
+
 #toast-bar {
   position: absolute;
   bottom: 20px;

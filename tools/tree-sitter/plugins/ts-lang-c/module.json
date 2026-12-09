@@ -2,6 +2,7 @@
   "targets": {
     "test_ts_lang_c": {
       "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
       "private": {
         "deps": [
           "tree_sitter",
@@ -27,6 +28,7 @@
     },
     "ts-lang-c": {
       "kind": "shared",
+      "when": { "os": ["windows", "linux", "macos"] },
       "private": {
         "deps": [
           "tree_sitter",

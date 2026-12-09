@@ -108,6 +108,11 @@ struct StreamFlowApp {
   std::string code_tab = "context";  // "context" | "command"
   bool show_dag_modal = false;
   bool show_project_modal = false;
+  bool show_more = false;
+  std::string pending_preset;
+  float previous_width = 1360.0f;
+  float previous_height = 820.0f;
+  static constexpr float kCompactWidth = 960.0f;
 
   std::string t(const char *zh, const char *en) const {
     return state.lang == Lang::Zh ? std::string(zh) : std::string(en);
@@ -116,6 +121,15 @@ struct StreamFlowApp {
   void notify() {
     if (mount) mount->mark_dirty();
   }
+
+  void edited() {
+    state.dirty = true;
+    notify();
+  }
+
+  float view_width() const { return box ? box->viewport_width() : 1360.0f; }
+  float view_height() const { return box ? box->viewport_height() : 820.0f; }
+  bool compact() const { return view_width() < kCompactWidth; }
 
   bool inspector_open() const {
     return state.find_node(state.selected_node_id) != nullptr ||
@@ -135,25 +149,37 @@ struct StreamFlowApp {
   }
 
   void fit_view() {
-    const float vw = box ? std::max(320.0f, box->viewport_width()) : 1360.0f;
-    const float vh = box ? std::max(240.0f, box->viewport_height()) : 820.0f;
-    const float left_inset = palette_open ? 266.0f : 24.0f;
-    const float right_inset = inspector_open() ? 416.0f : 24.0f;
-    canvas.fit_view(state, vw, vh, left_inset, right_inset);
+    const auto area = canvas_area();
+    canvas.fit_view(state, area.left, area.top, area.right, area.bottom);
     notify();
   }
 
+  struct CanvasArea {
+    float left, top, right, bottom;
+  };
+
+  CanvasArea canvas_area() const {
+    const float width = view_width();
+    const bool narrow = compact();
+    const float left = palette_open ? std::min(244.0f, width * 0.72f) + 22.0f : 18.0f;
+    const bool show_inspector = inspector_open() && (!narrow || !palette_open);
+    const float right = show_inspector ? std::min(392.0f, width * 0.72f) + 24.0f : 18.0f;
+    return {left, narrow ? 62.0f : 96.0f, width - right, view_height() - 66.0f};
+  }
+
   void visible_center_world(float &wx, float &wy) const {
-    const float vw = box ? std::max(320.0f, box->viewport_width()) : 1360.0f;
-    const float vh = box ? std::max(240.0f, box->viewport_height()) : 820.0f;
-    const float left_inset = palette_open ? 264.0f : 24.0f;
-    const float right_inset = inspector_open() ? 412.0f : 24.0f;
-    const float sx = left_inset + std::max(120.0f, vw - left_inset - right_inset) * 0.5f;
-    const float sy = 96.0f + std::max(120.0f, vh - 160.0f) * 0.5f;
-    canvas.screen_to_world(sx, sy, wx, wy);
+    const auto area = canvas_area();
+    canvas.screen_to_world((area.left + area.right) * 0.5f, (area.top + area.bottom) * 0.5f, wx, wy);
   }
 
   void tick(double dt) {
+    if (view_width() != previous_width || view_height() != previous_height) {
+      if (compact() && previous_width >= kCompactWidth) palette_open = false;
+      if (!compact()) show_more = false;
+      previous_width = view_width();
+      previous_height = view_height();
+      fit_view();
+    }
     if (state.live) {
       canvas.anim_time += dt;
     }
@@ -182,6 +208,12 @@ struct StreamFlowApp {
         target.widget_as<flexUI::TextAreaWidget>() != nullptr;
 
     if (event.key == flexUI::KeyCode::Escape) {
+      if (!pending_preset.empty() || show_more) {
+        pending_preset.clear();
+        show_more = false;
+        notify();
+        return true;
+      }
       if (show_dag_modal || show_project_modal) {
         show_dag_modal = false;
         show_project_modal = false;
@@ -195,7 +227,7 @@ struct StreamFlowApp {
       }
       return false;
     }
-    if (editing_text) return false;
+    if (editing_text || show_dag_modal || show_project_modal) return false;
 
     const bool ctrl = (event.mods & static_cast<int>(flexUI::KeyMod::Control)) != 0;
     if (ctrl && event.key == flexUI::KeyCode::Z) {
@@ -253,66 +285,88 @@ struct StreamFlowApp {
     const std::string conflict_id = state.first_conflict_node_id();
     const std::size_t multi_count = state.multi_nodes.size() + state.multi_shapes.size();
 
+    const bool narrow = compact();
+    auto layout_button = [&]() {
+      return v::button(t("自动排版", "Auto-Layout"))
+          .key("btn-layout")
+          .id("btn-layout")
+          .classes("nav-btn")
+          .on_click([this]() {
+            show_more = false;
+            state.auto_arrange_pipeline();
+            fit_view();
+          });
+    };
+    auto preview_button = [&]() {
+      return v::button(state.live ? t("暂停预览", "Pause Preview") : t("播放预览", "Resume Preview"))
+          .key("btn-live")
+          .id("btn-live")
+          .classes(state.live ? "nav-btn live-on" : "nav-btn live-off")
+          .on_click([this]() {
+            show_more = false;
+            state.live = !state.live;
+            notify();
+          });
+    };
+    auto language_button = [&]() {
+      return v::button(state.lang == Lang::Zh ? "EN" : "中文")
+          .key("btn-lang")
+          .id("btn-lang")
+          .classes("nav-btn lang-btn")
+          .on_click([this]() {
+            state.lang = (state.lang == Lang::Zh) ? Lang::En : Lang::Zh;
+            show_more = false;
+            notify();
+          });
+    };
     auto pill =
         v::div()
             .key("top-pill")
             .id("top-pill")
-            .child(v::div()
+            .when(!narrow, [&]() { return v::div()
                        .key("brand-pill")
                        .classes("brand-pill")
                        .child(svg_icon("b-svg", icon_brand_graph("#ffffff"), "sf-icon-sm"))
-                       .child(v::span().key("b-name").text(t("StreamFlow 编排画布", "StreamFlow"))))
-            .child(v::div().key("sep-1").classes("pill-sep"))
-            .child(v::button(proj_name)
+                       .child(v::span().key("b-name").text(t("StreamFlow 编排画布", "StreamFlow"))); })
+            .when(!narrow, [&]() { return v::div().key("sep-1").classes("pill-sep"); })
+            .child(v::button(narrow ? t("模板", "Templates") : proj_name)
                        .key("btn-projects")
                        .id("btn-projects")
                        .classes("nav-btn proj-btn")
                        .on_click([this]() {
+                         show_more = false;
                          show_project_modal = true;
                          notify();
                        }))
-            .child(v::div().key("sep-2").classes("pill-sep"))
+            .when(!narrow, [&]() { return v::div().key("sep-2").classes("pill-sep"); })
             .child(v::button(t("组件库", "Palette"))
                        .key("btn-palette")
                        .id("btn-palette")
                        .classes("nav-btn")
                        .on_click([this]() {
+                         show_more = false;
                          palette_open = !palette_open;
                          notify();
                        }))
-            .child(v::button(t("DAG & CLI", "DAG & CLI"))
+            .child(v::button(narrow ? t("导出", "Export") : "DAG & CLI")
                        .key("btn-dag")
                        .id("btn-dag")
                        .classes("nav-btn")
                        .on_click([this]() {
+                         show_more = false;
                          show_dag_modal = true;
                          notify();
                        }))
-            .child(v::button(t("自动排版", "Auto-Layout"))
-                       .key("btn-layout")
-                       .id("btn-layout")
-                       .classes("nav-btn")
-                       .on_click([this]() {
-                         state.auto_arrange_pipeline();
-                         fit_view();
-                       }))
-            .child(v::div().key("sep-3").classes("pill-sep"))
-            .child(v::button(state.live ? t("LIVE 推流中", "LIVE") : t("PAUSED 暂停", "PAUSED"))
-                       .key("btn-live")
-                       .id("btn-live")
-                       .classes(state.live ? "nav-btn live-on" : "nav-btn live-off")
-                       .on_click([this]() {
-                         state.live = !state.live;
-                         notify();
-                       }))
-            .child(v::button(state.lang == Lang::Zh ? "EN" : "中文")
-                       .key("btn-lang")
-                       .id("btn-lang")
-                       .classes("nav-btn lang-btn")
-                       .on_click([this]() {
-                         state.lang = (state.lang == Lang::Zh) ? Lang::En : Lang::Zh;
-                         notify();
-                       }));
+            .when(!narrow, layout_button)
+            .when(!narrow, preview_button)
+            .when(narrow, [&]() {
+              return v::button(t("更多", "More")).key("btn-more").id("btn-more").classes("nav-btn")
+                  .on_click([this]() {
+                    show_more = !show_more;
+                    notify();
+                  });
+            })
+            .when(!narrow, language_button);
 
     auto helper =
         v::div()
@@ -325,14 +379,15 @@ struct StreamFlowApp {
             .child(v::span()
                        .key("h-copy")
                        .classes("helper-copy")
-                       .text(t("拖拽端口连线 · 滚轮缩放 · 点击节点预览与调参",
-                               "Drag ports to wire · Scroll to zoom · Click node to inspect")))
+                       .text(narrow ? "" : t("拖拽端口连线 · 滚轮缩放 · 点击节点预览与调参",
+                                             "Drag ports to wire · Scroll to zoom · Click node to inspect")))
             .when(!conflict_id.empty(), [&]() {
-              return v::button(t("⚠ 协议冲突: H.265 → WebRTC", "⚠ Conflict: H.265 → WebRTC"))
+              return v::button(t("查看路由问题", "View Route Issue"))
                   .key("conflict-chip")
                   .id("conflict-chip")
                   .classes("conflict-chip")
                   .on_click([this, conflict_id]() {
+                    if (compact()) palette_open = false;
                     state.select_node(conflict_id);
                     notify();
                   });
@@ -342,7 +397,11 @@ struct StreamFlowApp {
         .key("top-bar-wrap")
         .id("top-bar-wrap")
         .child(std::move(pill))
-        .child(std::move(helper))
+        .when(!narrow || !conflict_id.empty(), [&]() { return std::move(helper); })
+        .when(narrow && show_more, [&]() {
+          return v::div().key("more-menu").id("more-menu")
+              .child(layout_button()).child(preview_button()).child(language_button());
+        })
         .when(multi_count > 0, [&]() {
           return v::div()
               .key("multi-toolbar")
@@ -432,6 +491,7 @@ struct StreamFlowApp {
                   state.add_node_from_template(entry_key, wx - PipelineState::kNodeWidth * 0.5f,
                                                wy - 70.0f);
                 }
+                if (compact()) palette_open = false;
                 notify();
               })
               .child(v::div()
@@ -651,7 +711,27 @@ struct StreamFlowApp {
                              notify();
                            }
                          })));
-    } else if (node.subtype == "core_gateway") {
+    } else if (node.category == NodeCategory::Router) {
+      for (const auto &output : node.out_ports) {
+        if (output.id == "out_http") continue;
+        auto choices = v::dropdown().key("route-select").classes("sf-dropdown")
+            .option(t("自动选择单一输入", "Use the only connected input"), "");
+        for (const auto &input : node.in_ports) {
+          choices.option(input.label, input.id);
+        }
+        const auto route = node.router_routes.find(output.id);
+        choices.value(route == node.router_routes.end() ? "" : route->second)
+            .on_change([this, node_id, output_id = output.id](const std::string &input_id) {
+              if (auto *n = state.find_node(node_id)) {
+                if (input_id.empty()) n->router_routes.erase(output_id);
+                else n->router_routes[output_id] = input_id;
+                edited();
+              }
+            });
+        scroll.child(v::div().key("route-" + output.id).classes("prop-group")
+            .child(v::span().key("l").classes("prop-label").text(output.label))
+            .child(std::move(choices)));
+      }
       scroll.child(
           v::div()
               .key("g-hook")
@@ -1204,7 +1284,7 @@ struct StreamFlowApp {
                           .on_click([this, shape_id, tk]() {
                             if (auto *s = state.find_shape(shape_id)) {
                               s->theme = tk;
-                              notify();
+                              edited();
                             }
                           }));
     }
@@ -1250,7 +1330,7 @@ struct StreamFlowApp {
                                          .on_change([this, shape_id](const std::string &val) {
                                            if (auto *s = state.find_shape(shape_id)) {
                                              s->text.set(state.lang, val);
-                                             notify();
+                                             edited();
                                            }
                                          })))
                    .child(v::div()
@@ -1265,7 +1345,7 @@ struct StreamFlowApp {
                                          .on_change([this, shape_id](const std::string &val) {
                                            if (auto *s = state.find_shape(shape_id)) {
                                              s->subtext.set(state.lang, val);
-                                             notify();
+                                             edited();
                                            }
                                          })))
                    .child(v::div()
@@ -1280,7 +1360,7 @@ struct StreamFlowApp {
                               .on_toggle([this, shape_id](bool checked) {
                                 if (auto *s = state.find_shape(shape_id)) {
                                   s->front_layer = checked;
-                                  notify();
+                                  edited();
                                 }
                               })))
         .child(v::div()
@@ -1389,40 +1469,57 @@ struct StreamFlowApp {
     };
     static const PresetCard kPresets[] = {
         {"default", "默认多协议流媒体工程", "Default Multi-Protocol Pipeline",
-         "RTMP + GB28181 双接入 → ZLMediaKit 路由 → AI/OSD 链 + 转码分支 → WebRTC / HLS / 录像",
-         "RTMP + GB28181 ingest -> ZLMediaKit router -> AI/OSD + Transcode -> WebRTC / HLS / Archive"},
+         "RTMP 经 AI/OSD 到 WebRTC，RTSP 经转码到 HLS 和录像",
+         "RTMP through AI/OSD to WebRTC, RTSP through transcode to HLS and archive"},
         {"gb_security", "GB28181 安防 AI 脱敏归档模板", "GB28181 Security AI & Privacy Archive",
          "国标监控接入 → YOLOv8 AI 检测 + ROI 隐私马赛克 → WebRTC 值守预览 + MP4 录像",
          "GB28181 ingest -> YOLOv8 AI + ROI Privacy Mask -> WebRTC Watch + MP4 Archive"},
         {"live_abr", "低延迟直播多码率分发模板", "Low-Latency Live ABR CDN",
-         "SRT 广电推流 → 水印 OSD + 720p H.264 转码 → WebRTC 极速播放 + HLS + CDN 转推",
-         "SRT broadcast ingest -> OSD + 720p H.264 -> WebRTC + HLS + RTMP CDN"},
+         "SRT 广电推流 → 水印 OSD + 720p H.264 转码 → HLS + CDN 转推",
+         "SRT broadcast ingest -> OSD + 720p H.264 -> HLS and RTMP CDN"},
         {"blank", "空白工程 (仅核心路由)", "Blank Pipeline (Core Router Only)",
          "保留核心 GOWVP & ZLMediaKit 媒体路由引擎，自由从左侧组件库搭建流媒体拓扑",
          "Starts with core GOWVP & ZLMediaKit router; drag or click nodes from palette"},
     };
 
     auto body = v::div().key("proj-body").classes("modal-body");
-    for (const auto &p : kPresets) {
-      const std::string pid = p.id;
-      body.child(
-          v::pressable()
-              .key("preset-" + pid)
-              .id("preset-" + pid)
-              .classes("preset-card")
-              .on_click([this, pid]() {
-                state.load_preset(pid);
-                show_project_modal = false;
-                fit_view();
-              })
-              .child(v::span()
-                         .key("pt")
-                         .classes("pal-card-title")
-                         .text(t(p.title_zh, p.title_en)))
-              .child(v::span()
-                         .key("pd")
-                         .classes("pal-card-desc")
-                         .text(t(p.desc_zh, p.desc_en))));
+    if (!pending_preset.empty()) {
+      body.child(v::span().key("replace-message").text(t("切换模板后，当前工程编辑将丢失。",
+                                                     "Switching templates discards edits to the current pipeline.")))
+          .child(v::div().key("replace-actions").classes("preset-actions")
+              .child(v::button(t("取消", "Cancel")).key("btn-preset-cancel").id("btn-preset-cancel")
+                  .classes("foot-btn").on_click([this]() {
+                    pending_preset.clear();
+                    notify();
+                  }))
+              .child(v::button(t("放弃编辑并切换", "Discard and Switch"))
+                  .key("btn-preset-confirm").id("btn-preset-confirm").classes("foot-btn danger")
+                  .on_click([this]() { switch_template(pending_preset); })));
+    } else {
+      for (const auto &p : kPresets) {
+        const std::string pid = p.id;
+        body.child(
+            v::pressable()
+                .key("preset-" + pid)
+                .id("preset-" + pid)
+                .classes("preset-card")
+                .on_click([this, pid]() {
+                  if (state.dirty) {
+                    pending_preset = pid;
+                    notify();
+                  } else {
+                    switch_template(pid);
+                  }
+                })
+                .child(v::span()
+                           .key("pt")
+                           .classes("pal-card-title")
+                           .text(t(p.title_zh, p.title_en)))
+                .child(v::span()
+                           .key("pd")
+                           .classes("pal-card-desc")
+                           .text(t(p.desc_zh, p.desc_en))));
+      }
     }
 
     return v::div()
@@ -1444,10 +1541,18 @@ struct StreamFlowApp {
                                          .id("btn-proj-close")
                                          .classes("icon-sm-btn")
                                          .on_click([this]() {
+                                           pending_preset.clear();
                                            show_project_modal = false;
                                            notify();
                                          })))
                    .child(std::move(body)));
+  }
+
+  void switch_template(const std::string &preset) {
+    state.load_preset(preset);
+    pending_preset.clear();
+    show_project_modal = false;
+    fit_view();
   }
 
   v::ViewNode render() {
@@ -1457,42 +1562,56 @@ struct StreamFlowApp {
     };
     canvas_cbs.input = [this](flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
                               flexUI::Element &elem) -> bool {
-      return canvas.handle_input(state, widget, event, elem, [this]() { notify(); });
+      return canvas.handle_input(state, widget, event, elem, [this]() {
+        if (compact() && inspector_open()) palette_open = false;
+        show_more = false;
+        notify();
+      });
     };
 
     FlowNode *sel_node = state.find_node(state.selected_node_id);
     GroupFrame *sel_frame = sel_node ? nullptr : state.find_frame(state.selected_frame_id);
     CanvasShape *sel_shape =
         (sel_node || sel_frame) ? nullptr : state.find_shape(state.selected_shape_id);
+    const bool narrow = compact();
+    const bool show_inspector = !narrow || !palette_open;
 
     auto dock_left = v::div()
                          .key("dock-left")
                          .classes("dock-left")
                          .when(palette_open, [&]() { return render_palette(); })
-                         .when(!palette_open,
+                         .when(!narrow && !palette_open,
                                [&]() { return v::div().key("dock-spacer").classes("dock-spacer"); })
-                         .child(render_canvas_controls());
+                         .when(!narrow, [&]() { return render_canvas_controls(); });
 
     auto dock_right =
         v::div()
             .key("dock-right")
             .classes("dock-right")
-            .when(sel_node != nullptr, [&]() { return render_node_inspector(*sel_node); })
-            .when(sel_frame != nullptr, [&]() { return render_frame_inspector(*sel_frame); })
-            .when(sel_shape != nullptr, [&]() { return render_shape_inspector(*sel_shape); });
+            .when(show_inspector && sel_node, [&]() { return render_node_inspector(*sel_node); })
+            .when(show_inspector && sel_frame, [&]() { return render_frame_inspector(*sel_frame); })
+            .when(show_inspector && sel_shape, [&]() { return render_shape_inspector(*sel_shape); });
+
+    auto dock = v::div().key("dock-overlay").id("dock-overlay");
+    if (narrow) {
+      dock.child(v::div().key("compact-panels").classes("compact-panels")
+                     .when(palette_open, [&]() { return std::move(dock_left); })
+                     .when(show_inspector && (sel_node || sel_frame || sel_shape),
+                           [&]() { return std::move(dock_right); }))
+          .child(render_canvas_controls());
+    } else {
+      dock.child(std::move(dock_left)).child(std::move(dock_right));
+    }
 
     return v::div()
         .key("sf-shell")
         .id("sf-shell")
+        .classes(narrow ? "compact" : "")
         .child(v::canvas(std::move(canvas_cbs), "canvas")
                    .key("pipeline-canvas")
                    .id("pipeline-canvas"))
         .child(render_top_bar())
-        .child(v::div()
-                   .key("dock-overlay")
-                   .id("dock-overlay")
-                   .child(std::move(dock_left))
-                   .child(std::move(dock_right)))
+        .child(std::move(dock))
         .when(show_dag_modal, [&]() { return render_dag_modal(); })
         .when(show_project_modal, [&]() { return render_project_modal(); })
         .when(!state.toast_message.empty(), [&]() {
@@ -1550,6 +1669,37 @@ void run_smoke(flexUI::GCanvasWindowHost &host, StreamFlowApp &app, v::ViewMount
     box.dispatch_event(up);
   };
 
+  if (app.compact()) {
+    app.tick(0.0);
+    flush_and_pump();
+    const auto *controls = box.query_selector("#canvas-controls");
+    require(controls && controls->absolute_y() > box.viewport_height() - 70 &&
+            controls->absolute_x() + controls->width() <= box.viewport_width(),
+            "Compact canvas controls should fit along the bottom");
+    click_id("btn-more");
+    flush_and_pump();
+    const auto *language = box.query_selector("#btn-lang");
+    require(language && language->absolute_x() >= 0 &&
+            language->absolute_x() + language->width() <= box.viewport_width(),
+            "Compact overflow clipped the language switch");
+    require(box.query_selector("#btn-layout"), "Compact menu omitted Auto-Layout");
+    click_id("btn-layout");
+    flush_and_pump();
+    require(!box.query_selector("#more-menu"), "Compact overflow did not close after using an action");
+    app.state.select_node("out_webrtc_1");
+    mount.mark_dirty();
+    flush_and_pump();
+    const auto *inspector = box.query_selector("#inspector-drawer");
+    require(inspector && inspector->height() > 100 && !box.query_selector("#palette-panel"),
+            "Compact selection should show only the inspector");
+    click_id("btn-palette");
+    flush_and_pump();
+    const auto *palette = box.query_selector("#palette-panel");
+    require(palette && palette->height() > 100 && !box.query_selector("#inspector-drawer"),
+            "Opening the compact palette should hide the inspector");
+    return;
+  }
+
   // 1. Initial mount & default multi-protocol preset integrity.
   flush_and_pump();
   app.fit_view();
@@ -1560,6 +1710,40 @@ void run_smoke(flexUI::GCanvasWindowHost &host, StreamFlowApp &app, v::ViewMount
   require(app.state.shapes.size() == 2, "Default preset should have 2 canvas shapes");
   require(box.query_selector("#pipeline-canvas") != nullptr, "Missing #pipeline-canvas");
   require(box.query_selector("#conflict-chip") == nullptr, "Default preset must have 0 conflicts");
+  require(app.state.resolve_stream_context("out_webrtc_1").base_stream_id == "cam01" &&
+          app.state.resolve_stream_context("out_record_1").base_stream_id == "ipc_east",
+          "Default buses did not follow their configured input ports");
+  require(!app.state.connect_ports("app_osd_2", "out_v", "app_ai_1", "in_v"),
+          "A cyclic rewire was accepted");
+  require(app.state.edges.size() == 9 &&
+          app.state.resolve_stream_context("out_webrtc_1").active_processors.size() == 2,
+          "Rejecting a cyclic rewire changed the existing route");
+  auto *frame = app.state.find_frame("frame_default_apps");
+  auto *member = app.state.find_node("app_ai_1");
+  auto *source = app.state.find_node("src_rtmp_1");
+  frame->lock_members = true;
+  const float member_x = member->x;
+  const float source_x = source->x;
+  float drag_x, drag_y;
+  app.canvas.world_to_screen(member->x + 90.0f, member->y + 40.0f, drag_x, drag_y);
+  auto drag_member = [&]() {
+    auto down = flexUI::Event::mouse_down(drag_x, drag_y, flexUI::MouseButton::Left);
+    auto move = flexUI::Event::mouse_move(drag_x + 24.0f, drag_y);
+    auto up = flexUI::Event::mouse_up(drag_x + 24.0f, drag_y, flexUI::MouseButton::Left);
+    box.dispatch_event(down);
+    box.dispatch_event(move);
+    box.dispatch_event(up);
+  };
+  drag_member();
+  require(member->x == member_x && app.state.selected_node_id == member->id,
+          "Locked frame member moved or became unselectable");
+  app.state.clear_selection();
+  app.state.multi_nodes = {member->id, source->id};
+  drag_member();
+  require(member->x == member_x && source->x != source_x,
+          "Multi-selection drag did not respect locked membership");
+  source->x = source_x;
+  frame->lock_members = false;
 
   // 2. Selecting WebRTC sink mounts #inspector-drawer, #stream-preview, and derived URI.
   app.state.select_node("out_webrtc_1");
@@ -1570,7 +1754,7 @@ void run_smoke(flexUI::GCanvasWindowHost &host, StreamFlowApp &app, v::ViewMount
   auto *uri_elem = box.get_by_id("prop-derived-uri");
   require(uri_elem != nullptr, "Missing derived URI input");
   auto *uri_input = uri_elem->widget_as<flexUI::InputWidget>();
-  require(uri_input && uri_input->text() == "webrtc://127.0.0.1:8000/live/cam01_ai_osd",
+  require(uri_input && uri_input->text() == "webrtc://127.0.0.1:8000/live/cam01_ai_osd_app_osd_2",
           "Unexpected derived WebRTC URI: " + (uri_input ? uri_input->text() : "<null>"));
 
   // 3. H.265 -> WebRTC protocol conflict detection & Bypass resolution.
@@ -1592,6 +1776,8 @@ void run_smoke(flexUI::GCanvasWindowHost &host, StreamFlowApp &app, v::ViewMount
   require(transcode->bypassed, "Bypass button did not toggle bypassed state");
   require(box.query_selector("#conflict-chip") == nullptr,
           "Bypassing H.265 transcoder did not clear WebRTC conflict");
+  require(app.state.connect_ports("app_osd_2", "out_v", "out_webrtc_1", "in_sink") &&
+          app.state.edges.size() == 9, "Rewiring should replace the previous input connection");
 
   // 4. Palette search & placing a new node (`app_privacy`).
   const std::size_t count_before_add = app.state.nodes.size();
@@ -1636,8 +1822,35 @@ void run_smoke(flexUI::GCanvasWindowHost &host, StreamFlowApp &app, v::ViewMount
   require(box.query_selector("#project-modal") != nullptr, "Project modal did not open");
   click_id("preset-gb_security");
   flush_and_pump();
+  require(box.query_selector("#btn-preset-confirm") && app.state.find_node(added_id),
+          "Dirty pipeline should be retained until template replacement is confirmed");
+  click_id("btn-preset-cancel");
+  flush_and_pump();
+  require(app.state.find_node(added_id), "Cancelling template replacement discarded edits");
+  click_id("preset-gb_security");
+  click_id("btn-preset-confirm");
+  flush_and_pump();
   require(box.query_selector("#project-modal") == nullptr, "Project modal did not close");
   require(app.state.nodes.size() == 8, "GB28181 security preset should have 8 nodes");
+  auto *mask = app.state.find_node("app_mask_1");
+  const auto *webrtc = app.state.find_node("out_rtc_1");
+  const auto before = app.state.compile_node_cli(*webrtc);
+  mask->params.privacy_region = "right-gate";
+  mask->params.mosaic_size = 28;
+  const auto cli = app.state.build_global_cli();
+  const auto publish = cli.find("\nffmpeg ");
+  require(before != app.state.compile_node_cli(*webrtc) &&
+          cli.find("x=iw*0.620000") != std::string::npos &&
+          cli.find("pixelize=w=28:h=28") != std::string::npos,
+          "Privacy region and block size did not reach the filtergraph");
+  require(publish != std::string::npos && cli.find("\nffmpeg ", publish + 1) == std::string::npos &&
+          cli.find("out_record") != std::string::npos && cli.find("out_webrtc") != std::string::npos,
+          "Shared branch should publish once while describing both sinks");
+  const auto gb_dag = nlohmann::json::parse(app.state.build_global_dag_json());
+  require(gb_dag["nodes"][4]["settings"]["mosaicSize"] == 28 &&
+          gb_dag["nodes"][7]["settings"]["segmentMinutes"] == 15 &&
+          gb_dag["nodes"][6]["streamPath"] == gb_dag["nodes"][7]["streamPath"],
+          "DAG export omitted configured settings or shared stream path");
   click_id("btn-layout");
   flush_and_pump();
   const Lang lang_before = app.state.lang;
@@ -1647,7 +1860,6 @@ void run_smoke(flexUI::GCanvasWindowHost &host, StreamFlowApp &app, v::ViewMount
   click_id("btn-lang");
   flush_and_pump();
   require(app.state.lang == lang_before, "Second language toggle did not restore language");
-  app.tick(0.016);
 }
 
 } // namespace
@@ -1657,7 +1869,8 @@ int main(int argc, char **argv) {
   try {
     using namespace streamflow;
     const std::string_view mode = argc > 1 ? argv[1] : "";
-    const bool smoke_test = (mode == "--smoke");
+    const bool compact_smoke = mode == "--compact-smoke";
+    const bool smoke_test = mode == "--smoke" || compact_smoke;
     const auto assets = std::filesystem::absolute(argv[0]).parent_path() / "streamflow_assets";
 
     flexUI::DesktopApplicationBuilder builder;
@@ -1667,8 +1880,8 @@ int main(int argc, char **argv) {
 
     flexUI::GCanvasWindowHostConfig config;
     config.window.title = "StreamFlow — GOWVP & ZLMediaKit Media Pipeline Canvas";
-    config.window.width = 1360;
-    config.window.height = 820;
+    config.window.width = compact_smoke ? 320 : 1360;
+    config.window.height = compact_smoke ? 680 : 820;
     config.window.visible = !smoke_test;
     config.window.backend = gcanvas::Backend::OpenGL;
     config.frame_mode = flexUI::GCanvasWindowHostFrameMode::Continuous;
@@ -1704,7 +1917,7 @@ int main(int argc, char **argv) {
       if (!closed || !pumped) {
         throw std::runtime_error("StreamFlow shutdown failed");
       }
-      std::cout << "FlexUI StreamFlow canvas, wiring, H.265/WebRTC conflict guard, 60fps preview, undo, and DAG compiler passed\n";
+      std::cout << "FlexUI StreamFlow " << (compact_smoke ? "compact layout" : "pipeline") << " smoke passed\n";
       return 0;
     }
 

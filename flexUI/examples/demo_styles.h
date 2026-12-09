@@ -35,8 +35,8 @@ const std::string DEMO_CSS = R"(
         font-size: 14;
         
         /* Layout */
-        width: 1200;
-        height: 900;
+        width: 100%;
+        height: 100%;
         display: flex;
         flex-direction: row; /* Sidebar + Main */
         --bg: 15, 23, 42, 255; /* Use --bg for background */
@@ -46,23 +46,29 @@ const std::string DEMO_CSS = R"(
        Structure: Sidebar & Main
        ========================================= */
     #sidebar {
-        width: 260;
-        height: 900;
-        padding: 20;
-        gap: 10;
+        width: 240px;
+        height: 100%;
+        box-sizing: border-box;
+        flex-shrink: 0;
+        padding: 20px;
+        gap: 10px;
         display: flex;
         flex-direction: column;
+        overflow-y: auto;
         --bg: 30, 41, 59, 255; /* slate-800 */
         box-shadow: 2 0 10 rgba(0,0,0,0.3);
     }
 
     #main-content {
-        width: 940; 
-        height: 900;
-        padding: 40;
-        gap: 24;
+        flex: 1 1 0px;
+        min-width: 0;
+        height: 100%;
+        box-sizing: border-box;
+        padding: 28px;
+        gap: 24px;
         display: flex;
         flex-direction: column;
+        overflow: auto;
         --bg: 15, 23, 42, 255;
     }
 
@@ -72,21 +78,40 @@ const std::string DEMO_CSS = R"(
         --text-color: var(--text-main);
         height: 60;
         padding: 0 0 20 0;
-        width: 220;
+        width: 100%;
+        box-sizing: border-box;
         display: flex;
         align-items: center;
     }
 
-    #view-container {
-        width: 860;
-        height: 800;
+    #view-header {
         display: flex;
-        position: relative;
+        flex-wrap: wrap;
+        align-items: center;
+        flex-shrink: 0;
+        width: 100%;
+        gap: 12px;
+    }
+
+    #view-title {
+        flex: 1 0 260px;
+        height: 36px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    #view-container {
+        width: 100%;
+        min-width: 0;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
     }
 
     .view-pane {
-        width: 860;
-        height: 800;
+        width: 100%;
+        min-width: 0;
+        flex-shrink: 0;
         display: flex;
         flex-direction: column;
         gap: 24;
@@ -96,18 +121,10 @@ const std::string DEMO_CSS = R"(
        Components: Cards
        ========================================= */
     .gallery-grid {
-        width: 860; /* 940 - 40*2 padding */
-        height: 800; /* enough space */
-        display: flex;
-        flex-direction: row;
-        gap: 20;
-    }
-
-    .col {
-        display: flex;
-        flex-direction: column;
-        gap: 20;
-        width: 420;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        align-items: start;
+        gap: 16px;
     }
 
     .card {
@@ -118,26 +135,23 @@ const std::string DEMO_CSS = R"(
         flex-direction: column;
         --bg: var(--bg-card);
         box-shadow: 0 4 6 rgba(0,0,0,0.2);
-        width: 420; /* Fixed width to avoid layout issues */
+        width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
     }
 
     .card-title {
         font-size: 16;
         --text-color: var(--text-muted);
         height: 20;
-        width: 380; /* Fixed width */
-    }
-
-    .wide-card {
-        width: 860;
     }
     
     .card-row {
         display: flex;
-        flex-direction: row;
+        flex-wrap: wrap;
         align-items: center;
         gap: 12;
-        height: 40; /* consistent row height */
+        min-height: 40px;
     }
 
     /* =========================================
@@ -172,7 +186,16 @@ const std::string DEMO_CSS = R"(
     }
 
     #backend-status {
+        flex: 0 1 224px;
+        min-width: 0;
+        max-width: 100%;
         --text-overflow: ellipsis;
+    }
+
+    #search-box {
+        width: 224px;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     input {
@@ -192,6 +215,7 @@ const std::string DEMO_CSS = R"(
     }
 
     textarea {
+        box-sizing: border-box;
         background-color: var(--bg-input);
         color: var(--text-main);
         border-width: 1px;
@@ -212,8 +236,10 @@ const std::string DEMO_CSS = R"(
        
     /* Sidebar Links (using Buttons style) */
     .nav-item {
-        width: 220;
+        width: 100%;
         height: 40;
+        flex-shrink: 0;
+        box-sizing: border-box;
         border-radius: 8;
         --bg: 255,255,255,0; /* transparent */
         --text-color: var(--text-muted);
@@ -228,7 +254,7 @@ const std::string DEMO_CSS = R"(
     }
 
     divider {
-        width: 220; /* Fixed width matching nav items */
+        width: 100%;
         height: 1;
         --bg: var(--border);
         margin: 10 0 10 0;
@@ -313,14 +339,19 @@ const std::string DEMO_CSS = R"(
     }
 
     badge {
+        min-width: 80px;
+        min-height: 26px;
+        box-sizing: border-box;
         padding: 4 10 4 10;
         border-radius: 12;
         font-size: 11;
         flex-grow: 0;
         flex-shrink: 0;
-        background-color: var(--danger);
-        --text-color: 255,255,255,255;
+        --badge-bg: var(--danger);
+        --badge-text: #ffffff;
     }
+
+    badge.success { --badge-bg: #166534; }
 
     avatar {
         width: 56;
@@ -335,10 +366,10 @@ const std::string DEMO_CSS = R"(
 
     .avatar-row {
         display: flex;
-        flex-direction: row;
+        flex-wrap: wrap;
         align-items: center;
         gap: 12;
-        height: 64;
+        min-height: 64px;
     }
 
     /* =========================================
@@ -372,7 +403,9 @@ const std::string DEMO_CSS = R"(
     
     table {
         width: 100%;
-        height: 240;
+        height: 240px;
+        min-height: 240px;
+        box-sizing: border-box;
         background-color: var(--bg-input);
         border-radius: 8;
         border-width: 1;
@@ -392,6 +425,7 @@ const std::string DEMO_CSS = R"(
 
     calendar {
         width: 320;
+        max-width: 100%;
         height: 340;
         background-color: var(--bg-input);
         border-radius: 8;
@@ -407,24 +441,16 @@ const std::string DEMO_CSS = R"(
        View Specific Controls
        ========================================= */
     .tabs-view {
-        width: 100%;
-        height: 100%;
-        display: flex;
-        flex-direction: column;
         gap: 0;
     }
 
     .tab-content {
         width: 100%;
-        height: 700;
-        position: relative;
     }
 
     .tab-page {
-        position: absolute;
-        top: 0;
-        left: 0;
         width: 100%;
+        box-sizing: border-box;
         padding: 20;
         border-radius: 12;
         gap: 16;
@@ -489,6 +515,18 @@ const std::string DEMO_CSS = R"(
         justify-content: center;
         z-index: 2000;
         visibility: hidden;
+    }
+
+    @media (max-width: 760px) {
+        #sidebar { width: 136px; padding: 12px; }
+        #main-content { padding: 16px; }
+        .gallery-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    @media (max-width: 420px) {
+        #sidebar { width: 100px; padding: 8px; }
+        #main-content { padding: 10px; }
+        .card { padding: 12px; }
     }
 
     /* Utility: Hidden */

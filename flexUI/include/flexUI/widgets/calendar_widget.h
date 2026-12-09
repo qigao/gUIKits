@@ -11,6 +11,7 @@
 #include "../group.h"
 #include "../render_command.h"
 #include "../shapes.h"
+#include <array>
 #include <string>
 #include <functional>
 #include <vector>
@@ -88,6 +89,7 @@ private:
   float cached_height_ = 0.0f;
   float cached_font_size_ = 0.0f;
   std::string cached_font_family_;
+  std::array<Color, 3> cached_palette_;
   std::vector<RenderCommand> static_commands_;
 };
 

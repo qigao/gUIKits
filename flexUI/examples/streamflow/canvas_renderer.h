@@ -67,8 +67,7 @@ struct CanvasController {
   }
 
   void zoom_by(float delta, float pivot_x, float pivot_y);
-  void fit_view(const PipelineState &state, float view_w, float view_h,
-                float left_inset, float right_inset);
+  void fit_view(const PipelineState &state, float left, float top, float right, float bottom);
 
   void paint_pipeline(const PipelineState &state, const flexUI::Element &elem,
                       flexUI::RenderCommandList &cmd) const;

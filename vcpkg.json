@@ -9,23 +9,30 @@
       "baseline": "5ee006c0f6b08462a0b1fe6005939b4ec57100a5"
     },
     "overlay-ports": [
-      "build/dependencies/vcpkg-cache-451cebd/ports"
+      "build/dependencies/vcpkg-cache-451cebd/ports",
+      "ned/ports"
     ]
   },
   "dependencies": [
-    "zlib",
-    "zstd",
+    { "name": "baresip-libre", "platform": "windows | linux | osx" },
+    "zlib", 
     "stb",
     "box2d",
     "cxxopts",
     "lexbor",
+    { "name": "libgit2", "default-features": false, "features": ["pcre2"], "platform": "windows | linux | osx" },
     { "name": "mir-jit", "platform": "linux | osx | android | (windows & x64)" },
+    "nanosvg",
+    { "name": "nativefiledialog-extended", "platform": "!android & !ios & !uwp" },
+    "ned-tree-sitter-grammars",
     "nlohmann-json",
     "openxlsx",
     "pugixml",
     "sdl2",
     "tree-sitter",
-    "tree-sitter-c"
+    "tree-sitter-c",
+    { "name": "vulkan-headers", "platform": "ios" },
+    { "name": "vulkan-memory-allocator", "platform": "ios" }
   ],
   "overrides": [
     {

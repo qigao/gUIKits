@@ -5,6 +5,7 @@
       "private": {
         "deps": [
           "flexUI_controller_toad",
+          "flexUI_daisyui",
           "flexchart"
         ],
         "includeDirs": [
@@ -81,44 +82,36 @@
     },
     "markdown_demo": {
       "kind": "executable",
+      "testOnly": false,
       "private": {
         "deps": [
-          "flexUI",
-          "flex_backend_opengl",
-          "gcanvas_glfw_desktop",
-          "gcanvas_glad",
-          "system_opengl"
-        ],
-        "includeDirs": [
-          "$vcpkg/include",
-          "$root/vendor/tinyfsm"
-        ],
-        "defines": {
-          "GLFW_DLL": null,
-          "HAS_ZSTD": "1"
-        }
+          "flexUI_gcanvas_window_host",
+          "ned_embed"
+        ]
       },
       "sources": {
         "files": [
           "markdown_demo.cpp"
         ]
       },
-      "variants": [
+      "preTasks": [
         {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            },
-            "libs": [
-              "imm32"
-            ]
-          }
+          "name": "stage_markdown_demo_font",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/ned/resources/fonts/SourceCodePro-Regular.ttf"],
+          "outputs": ["$builddir/bin/markdown_demo_assets/SourceCodePro-Regular.ttf"]
         }
-      ]
+      ],
+      "install": {
+        "assets": [
+          { "from": "$root/ned/resources/fonts/SourceCodePro-Regular.ttf", "to": "bin/markdown_demo_assets" }
+        ]
+      },
+      "test": {
+        "name": "test_flexui_markdown_demo",
+        "labels": ["flexui", "integration", "gpu", "ned"],
+        "args": ["--smoke"]
+      }
     },
     "opengl_demo": {
       "kind": "executable",

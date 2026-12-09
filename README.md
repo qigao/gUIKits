@@ -46,6 +46,15 @@ The migration proposals cover [Native Tailwind and backend effects](flexUI/docs/
 and the [XML component module schema](flexUI/docs/XML_COMPONENT_MODULE_SCHEMA_DESIGN.md).
 The application umbrella is [#1](https://github.com/qigao/stun/issues/1).
 
+## DaisyUI examples
+
+The [DaisyUI gallery](flexUI/examples/daisy_gallery/README.md) shows all 35 themes and 68 native component examples. The [Desktop Editor](flexUI/examples/desktop_editor/editor.xml) and [XML/Toad chart demo](flexUI/examples/desktop_xml_toad_demo.cpp) use the same opt-in `flexUI_daisyui` Slate library in existing applications.
+
+```powershell
+slate run --target flexui_daisy_gallery
+slate run --target flexui_desktop_editor
+```
+
 ## Major modules
 
 - `flexUI/`: declarative UI, widgets, CSS, text, events, and application/controller runtime.
@@ -70,20 +79,20 @@ compiler ABI and satisfy the versions recorded in their package metadata.
 
 ### Windows x64
 
-Put Slate, Ninja, re2c, pkgconf, Python 3.12+, Git, and curl on `PATH`.
+Put Slate, Ninja, CMake 3.24 or newer, re2c, pkgconf, Python 3.12+, Git, and curl on `PATH`.
 Use Qigao LLVM-MinGW and the `qigao-x64-windows-llvm-mingw` overlay
-triplet from vcpkg-cache v0.1.9. Set the compiler and vcpkg paths, and copy
+triplet and matching vcpkg from vcpkg-cache v0.1.9. Set the compiler and vcpkg paths, and copy
 `.env.example` to `.env`. Set each SDK root to its installed prefix.
 [LLVM-MinGW and vcpkg triplets](https://github.com/qigao/vcpkg-cache/tree/v0.1.9)
 
 ```powershell
 if (!(Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 $env:LLVM_MINGW_ROOT = 'C:/tools/llvm-mingw'
-$env:VCPKG_ROOT = 'C:/tools/vcpkg'
+$env:VCPKG_ROOT = 'C:/tools/qigao-vcpkg-04a9d8e'
 $env:VCPKG_CACHE_REPOSITORY_ROOT = 'C:/tools/vcpkg-cache'
 $env:LLVM_MINGW_HOST_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-host-toolchain.cmake"
-$env:LLVM_MINGW_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-toolchain.cmake"
-$env:QIGAO_PKGCONF_VERSION = pkgconf --version
+$env:LLVM_MINGW_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-product-toolchain.cmake"
+$env:QIGAO_PKGCONF_VERSION = (& pkgconf --version)
 $env:PATH = "$env:LLVM_MINGW_ROOT/bin;$env:PATH"
 
 slate exec restore-lemon
@@ -98,6 +107,10 @@ slate run --preset release-mingw --target flexui_desktop_editor -- --smoke
 Use `slate test --preset release-mingw --list` to see the registered tests,
 or add `--label charts`, `--label tango`, or `--label xml-runtime` to run
 a suite. GPU tests use a display and a compatible OpenGL or Vulkan driver.
+
+The default native Slate build includes NED's FlexUI workbench and its pinned LSP SDK.
+Use `ned` for the standalone application or link `ned_embed` to mount the editor in a FlexUI host.
+The [NED build guide](ned/README.md) covers both uses.
 
 `slate exec restore-lemon` installs the locked `Qigao.Lemon.Binary` package for
 the build host. Supply a GitHub Packages read token through `GH_TOKEN` for the

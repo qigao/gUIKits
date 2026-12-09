@@ -20,6 +20,7 @@ PROFILES = {
     "linux-clang-arm64": "linux-arm64",
     "macos-clang-arm64": "macos-arm64",
     "windows-llvm-mingw-x64": "windows-x64",
+    "windows-msvc-x64": "windows-x64",
     "android-x64": "android-x64",
     "android-arm64": "android-arm64",
 }
@@ -35,7 +36,8 @@ def acquire_archive(archives, name, package, profile):
                     f"{package['source_commit'][:12]}.tar")
     else:
         extension = "tar.gz" if name == "toad" else "tar"
-        filename = f"{name}-{package['version']}-{profile}.{extension}"
+        asset_profile = package.get("asset_profiles", {}).get(profile, profile)
+        filename = f"{name}-{package['version']}-{asset_profile}.{extension}"
     url = (f"https://github.com/{package['repository']}/releases/download/"
            f"v{package['version']}/{filename}")
     archive = archives / filename

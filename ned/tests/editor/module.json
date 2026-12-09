@@ -1,0 +1,79 @@
+{
+  "targets": {
+    "ned_diagnostics_store_test": {
+      "kind": "executable",
+      "sources": {
+        "files": ["diagnostics_store_test.cpp", "../../editor/services/diagnostics/diagnostics_store.cpp"]
+      },
+      "private": {"deps": ["tinytest"], "includeDirs": ["../../editor"]},
+      "test": {"labels": ["ned", "unit"]}
+    },
+    "ned_highlight_queries_test": {
+      "kind": "executable",
+      "sources": {"files": ["highlight_queries_test.cpp"]},
+      "private": {"deps": ["ned_embed", "tinytest"]},
+      "test": {"labels": ["ned", "unit"]}
+    },
+    "ned_hover_markdown_test": {
+      "kind": "executable",
+      "sources": {"files": ["hover_markdown_test.cpp", "../../editor/views/hover_markdown.cpp"]},
+      "private": {"deps": ["tinytest"], "includeDirs": ["../../editor"]},
+      "test": {"labels": ["ned", "unit"]}
+    },
+    "ned_lsp_definition_result_test": {
+      "kind": "executable",
+      "when": {"native": true},
+      "sources": {"files": ["lsp_definition_result_test.cpp"]},
+      "private": {"deps": ["ned_lsp_framework", "tinytest"]},
+      "options": {"cxxStd": "c++20"},
+      "test": {"labels": ["ned", "unit"]}
+    }
+  },
+  "forEach": [
+    {
+      "files": [
+        "capture_map_test.cpp",
+        "lsp_request_state_test.cpp",
+        "utf8_utils_test.cpp"
+      ],
+      "namePrefix": "ned_",
+      "target": {
+        "kind": "executable",
+        "private": {"deps": ["tinytest"], "includeDirs": ["../.."]},
+        "test": {"labels": ["ned", "unit"]}
+      }
+    },
+    {
+      "files": [
+        "editor_commands_test.cpp",
+        "editor_operations_test.cpp",
+        "embedded_editor_test.cpp",
+        "highlight_service_test.cpp",
+        "multi_cursor_test.cpp",
+        "save_service_test.cpp",
+        "text_buffer_test.cpp",
+        "undo_service_test.cpp"
+      ],
+      "namePrefix": "ned_",
+      "target": {
+        "kind": "executable",
+        "private": {"deps": ["ned_embed", "tinytest"], "includeDirs": [".."]},
+        "test": {"labels": ["ned", "unit"]}
+      }
+    },
+    {
+      "files": [
+        "editable_text_model_test.cpp",
+        "model_edit_operation_test.cpp",
+        "text_model_data_test.cpp",
+        "text_model_test.cpp"
+      ],
+      "namePrefix": "ned_",
+      "target": {
+        "kind": "executable",
+        "private": {"deps": ["ned_test_text_model", "tinytest"]},
+        "test": {"labels": ["ned", "unit"]}
+      }
+    }
+  ]
+}

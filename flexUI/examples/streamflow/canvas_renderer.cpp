@@ -475,16 +475,15 @@ void draw_flow_node(const PipelineState &state, const FlowNode &node, RenderComm
 
 void CanvasController::zoom_by(float delta, float pivot_x, float pivot_y) {
   const float prev = scale;
-  const float next = std::clamp(prev + delta, 0.32f, 1.65f);
+  const float next = std::clamp(prev + delta, 0.05f, 1.65f);
   const float ratio = next / prev;
   pan_x = pivot_x - (pivot_x - pan_x) * ratio;
   pan_y = pivot_y - (pivot_y - pan_y) * ratio;
   scale = next;
 }
 
-void CanvasController::fit_view(const PipelineState &state, float view_w, float view_h,
-                                float left_inset, float right_inset) {
-  if (view_w <= 40.0f || view_h <= 40.0f) return;
+void CanvasController::fit_view(const PipelineState &state, float left, float top, float right, float bottom) {
+  if (right <= left || bottom <= top) return;
   float min_x = std::numeric_limits<float>::infinity();
   float min_y = std::numeric_limits<float>::infinity();
   float max_x = -std::numeric_limits<float>::infinity();
@@ -508,18 +507,18 @@ void CanvasController::fit_view(const PipelineState &state, float view_w, float 
     max_y = std::max(max_y, s.y + s.h);
   }
   if (!std::isfinite(min_x)) {
-    pan_x = left_inset + 24.0f;
-    pan_y = 76.0f;
+    pan_x = left;
+    pan_y = top;
     scale = 0.85f;
     return;
   }
-  const float avail_w = std::max(200.0f, view_w - left_inset - right_inset - 48.0f);
-  const float avail_h = std::max(200.0f, view_h - 140.0f);
+  const float avail_w = std::max(1.0f, right - left);
+  const float avail_h = std::max(1.0f, bottom - top);
   const float world_w = std::max(100.0f, max_x - min_x);
   const float world_h = std::max(100.0f, max_y - min_y);
-  scale = std::clamp(std::min(avail_w / world_w, avail_h / world_h), 0.38f, 1.05f);
-  pan_x = left_inset + 24.0f + (avail_w - world_w * scale) * 0.5f - min_x * scale;
-  pan_y = 76.0f + (avail_h - world_h * scale) * 0.5f - min_y * scale;
+  scale = std::min({avail_w / world_w, avail_h / world_h, 1.05f});
+  pan_x = left + (avail_w - world_w * scale) * 0.5f - min_x * scale;
+  pan_y = top + (avail_h - world_h * scale) * 0.5f - min_y * scale;
 }
 
 void CanvasController::paint_pipeline(const PipelineState &state, const flexUI::Element &elem,
@@ -751,17 +750,19 @@ bool CanvasController::handle_input(PipelineState &state, flexUI::NativeCanvasWi
         } else {
           const bool in_multi = state.multi_nodes.count(it->id) > 0 && state.multi_nodes.size() > 1;
           if (!in_multi) state.select_node(it->id);
-          drag_mode = DragMode::DragNode;
           drag_target_id = it->id;
           init_x = it->x; init_y = it->y;
           batch_nodes.clear();
           if (in_multi) {
             for (const auto &nid : state.multi_nodes) {
-              if (const auto *n = state.find_node(nid)) batch_nodes.push_back({nid, {n->x, n->y}});
+              if (const auto *n = state.find_node(nid); n && !state.is_member_position_locked(*n)) {
+                batch_nodes.push_back({nid, {n->x, n->y}});
+              }
             }
-          } else {
+          } else if (!state.is_member_position_locked(*it)) {
             batch_nodes.push_back({it->id, {it->x, it->y}});
           }
+          if (!batch_nodes.empty()) drag_mode = DragMode::DragNode;
           widget.request_pointer_capture();
         }
         elem.mark_paint_dirty();
@@ -907,11 +908,13 @@ bool CanvasController::handle_input(PipelineState &state, flexUI::NativeCanvasWi
           float px = 0, py = 0;
           PipelineState::port_world_pos(node, false, i, px, py);
           if (std::hypot(wx - px, wy - py) <= 18.0f) {
-            if (state.connect_ports(wire_from_node, wire_from_port, node.id, node.in_ports[i].id)) {
-              state.show_toast(state.lang == Lang::Zh ? "已连接媒体流端口" : "Connected stream ports");
-              if (on_ui_changed) on_ui_changed();
-            }
-            break;
+            const bool connected = state.connect_ports(wire_from_node, wire_from_port, node.id, node.in_ports[i].id);
+            state.show_toast(connected
+                ? (state.lang == Lang::Zh ? "已连接媒体流端口" : "Connected stream ports")
+                : (state.lang == Lang::Zh ? "无法连接这两个端口" : "Cannot connect these ports"));
+            if (on_ui_changed) on_ui_changed();
+            elem.mark_paint_dirty();
+            return true;
           }
         }
       }
@@ -1020,11 +1023,9 @@ void CanvasController::paint_stream_preview(const PipelineState &state, const Fl
   cmd.restore(); // pop zoom crop
 
   // 2. ROI Privacy Mosaic overlay
-  if (ctx.has_privacy) {
-    float rx = w * 0.33f, ry = h * 0.36f, rw = w * 0.34f, rh = h * 0.28f;
-    if (ctx.privacy_region == "left-lane") { rx = w * 0.08f; ry = h * 0.44f; rw = w * 0.28f; rh = h * 0.32f; }
-    if (ctx.privacy_region == "right-gate") { rx = w * 0.62f; ry = h * 0.36f; rw = w * 0.28f; rh = h * 0.32f; }
-    const float cell = std::max(7.0f, static_cast<float>(ctx.privacy_mosaic_size) * 0.8f);
+  for (const auto &mask : ctx.privacy_masks) {
+    const float rx = w * mask.x, ry = h * mask.y, rw = w * mask.width, rh = h * mask.height;
+    const float cell = static_cast<float>(mask.block_size);
     for (float yy = ry; yy < ry + rh; yy += cell) {
       for (float xx = rx; xx < rx + rw; xx += cell) {
         const bool even = (static_cast<int>((xx - rx) / cell) + static_cast<int>((yy - ry) / cell)) % 2 == 0;

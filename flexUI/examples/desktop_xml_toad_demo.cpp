@@ -1,9 +1,11 @@
 #include <flexUI/application.h>
 #include <flexUI/application_toad.h>
+#include <flexUI/daisyui.h>
 #include <flexUI/render_command.h>
 #include <flexchart/bar/bar_parser.h>
 #include <flexchart/flexui_chart.h>
 
+#include <algorithm>
 #include <cstdlib>
 #include <iostream>
 #include <optional>
@@ -12,16 +14,23 @@
 int main() {
   constexpr auto ui = R"(
     <ui name="DesktopExample" xmlns:on="urn:flexui:event" xmlns:attr="urn:flexui:attribute">
-      <main id="content">
-        <button id="save" on:click="save_document">Save</button>
-        <chart id="sales" spec="sales" on:click="choose_month" attr:aria-label="Monthly revenue"/>
+      <main id="content" class="daisy-ui flex flex-col gap-3 p-4" data-theme="nord">
+        <button id="save" class="btn btn-primary" on:click="save_document">Save</button>
+        <chart id="sales" class="card w-full" spec="sales" on:click="choose_month"
+               attr:aria-label="Monthly revenue" />
       </main>
     </ui>
   )";
   constexpr auto stylesheet = R"(
-    #content { display: flex; flex-direction: column; padding: 16px; }
-    #save { width: 120px; height: 36px; }
-    #sales { display: block; width: 100%; height: 300px; --chart-accent: #2563eb; }
+    #content { background-color: var(--color-base-200); }
+    #save { width: 120px; box-sizing: border-box; }
+    #sales {
+      display: block;
+      box-sizing: border-box;
+      height: 300px;
+      --chart-accent: var(--color-primary);
+      --chart-axis-color: var(--daisy-muted);
+    }
   )";
   constexpr auto controller = R"(
     function save_document(event) {
@@ -71,7 +80,7 @@ int main() {
   flexUI::DesktopApplicationBuilder builder(nullptr);
   builder.xml_entry(ui)
       .widget_registry(std::move(registry))
-      .stylesheet(stylesheet)
+      .stylesheet(flexUI::daisyui_stylesheet(stylesheet))
       .script(controller, flexUI::make_toad_desktop_module_factory(script_options),
               "desktop-example");
 
@@ -83,9 +92,10 @@ int main() {
   }
 
   auto& box = built.application->box();
+  auto *content = box.get_by_id("content");
   auto *save = box.get_by_id("save");
   auto *chart = box.get_by_id("sales");
-  if (!save || !chart || !chart->widget || !built.application->controller()) {
+  if (!content || !save || !chart || !chart->widget || !built.application->controller()) {
     std::cerr << "application did not publish the required UI/controller state\n";
     return EXIT_FAILURE;
   }
@@ -102,7 +112,13 @@ int main() {
     box.update();
     flexUI::RenderCommandList commands(box.renderer_capabilities());
     chart->widget->emit_render_commands(*chart, commands);
-    return commands.signature();
+    return commands;
+  };
+  const auto draws_bar_with = [](const flexUI::RenderCommandList &commands, flexUI::Color color) {
+    return std::any_of(commands.commands().begin(), commands.commands().end(), [&](const auto &command) {
+      const auto *path = std::get_if<flexUI::FillPathCommand>(&command);
+      return path && path->paint.type == flexUI::Paint::Type::Solid && path->paint.color == color;
+    });
   };
   const auto find_jan = [&]() -> std::optional<flexUI::Event> {
     for (float y = 1; y < chart->height(); y += 3) {
@@ -117,11 +133,26 @@ int main() {
 
   box.set_viewport(640.0f, 380.0f);
   const auto wide = render();
+  const auto *theme = content->attribute("data-theme");
+  const auto primary = save->computed_style->get_variable_color("--color-primary", {});
+  const auto button_background = save->computed_style->get_variable_color("--button-bg", {});
+  if (!theme || *theme != "nord" || primary == flexUI::Color{} || primary != button_background) {
+    std::cerr << "The Nord theme did not style the native Save button\n";
+    return EXIT_FAILURE;
+  }
+  content->set_attribute("data-theme", "dracula");
+  const auto dark = render();
+  const auto dark_primary = chart->computed_style->get_variable_color("--color-primary", {});
+  if (!draws_bar_with(wide, primary) || dark_primary == primary || !draws_bar_with(dark, dark_primary)) {
+    std::cerr << "The chart did not repaint its first series from the DaisyUI theme\n";
+    return EXIT_FAILURE;
+  }
+  content->set_attribute("data-theme", "nord");
   if (!click(save->absolute_x() + 12, save->absolute_y() + 12) || save->text() != "Saved") {
     return EXIT_FAILURE;
   }
   box.set_viewport(320.0f, 380.0f);
-  if (render() == wide) {
+  if (render().signature() == wide.signature()) {
     std::cerr << "Chart did not reflow after resize\n";
     return EXIT_FAILURE;
   }
@@ -130,7 +161,7 @@ int main() {
     std::cerr << "Chart data point was not routed to Toad\n";
     return EXIT_FAILURE;
   }
-  const auto updated = render();
+  const auto updated = render().signature();
   const auto selected = chart->attribute("data-chart-selection");
   const auto replacement = find_jan();
   const auto item = replacement ? chart->widget->activated_item(*chart, *replacement) : std::nullopt;
@@ -143,11 +174,11 @@ int main() {
     return EXIT_FAILURE;
   }
   chart->set_attribute("data-chart-rows", "[{}]");
-  if (render() != updated || !chart->attribute("data-chart-error")) {
+  if (render().signature() != updated || !chart->attribute("data-chart-error")) {
     std::cerr << "Invalid chart data did not preserve the current plot\n";
     return EXIT_FAILURE;
   }
 
-  std::cout << "XML chart reflow, Toad selection and chart data replacement passed\n";
+  std::cout << "DaisyUI chart recoloring, XML reflow, Toad selection and chart data replacement passed\n";
   return EXIT_SUCCESS;
 }

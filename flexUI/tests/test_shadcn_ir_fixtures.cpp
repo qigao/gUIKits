@@ -808,12 +808,12 @@ spec("shadcn utility whitelist can emit tailwind-like css") {
 
     const std::string css =
         flexUI::shadcn_ir::emit_utility_css(whitelist, tokens);
-    require_contains(css, ".w-\\[1200px\\] {");
-    require_contains(css, "width: 1200px;");
-    require_contains(css, ".gap-2\\.5 {");
-    require_contains(css, "gap: 0.625rem;");
-    require_contains(css, ".h-\\[900px\\] {");
-    require_contains(css, "height: 900px;");
+    require_contains(css, ".w-full {");
+    require_contains(css, "width: 100%;");
+    require_contains(css, ".flex-wrap {");
+    require_contains(css, "flex-wrap: wrap;");
+    require_contains(css, ".h-\\[80px\\] {");
+    require_contains(css, "height: 80px;");
     require_contains(css, ".bg-card {");
     require_contains(css, "background-color: var(--card);");
   }

@@ -156,6 +156,21 @@ void CalendarWidget::emit_render_commands(const Element& elem, RenderCommandList
   render_selected_day(commands, elem);
 }
 
+namespace {
+
+const Color calendar_muted_default{0.39f, 0.39f, 0.39f, 1.0f};
+
+std::array<Color, 3> calendar_palette(const ComputedStyle* style) {
+  if (!style) {
+    return {Color::White, Color::Black, calendar_muted_default};
+  }
+  return {style->get_variable_color("--calendar-bg", Color::White),
+          style->get_variable_color("--calendar-text", Color::Black),
+          style->get_variable_color("--calendar-muted", calendar_muted_default)};
+}
+
+} // namespace
+
 bool CalendarWidget::static_cache_matches(const Element& elem) const {
   if (!static_cache_valid_ || cached_year_ != view_.year ||
       cached_month_ != view_.month || cached_width_ != elem.width() ||
@@ -165,7 +180,8 @@ bool CalendarWidget::static_cache_matches(const Element& elem) const {
   auto* style = elem.computed_style;
   const float font_size = style ? style->font_size : 0.0f;
   const std::string font_family = style ? style->font_family : std::string();
-  return cached_font_size_ == font_size && cached_font_family_ == font_family;
+  return cached_font_size_ == font_size && cached_font_family_ == font_family &&
+         cached_palette_ == calendar_palette(style);
 }
 
 void CalendarWidget::update_static_cache_key(const Element& elem) {
@@ -177,12 +193,11 @@ void CalendarWidget::update_static_cache_key(const Element& elem) {
   auto* style = elem.computed_style;
   cached_font_size_ = style ? style->font_size : 0.0f;
   cached_font_family_ = style ? style->font_family : std::string();
+  cached_palette_ = calendar_palette(style);
 }
 
 void CalendarWidget::render_static_layer(RenderCommandList& commands, const Element& elem) {
-  auto* style = elem.computed_style;
-  Color bg_color = {1.0f, 1.0f, 1.0f, 1.0f};
-  if (style) bg_color = style->get_variable_color("--calendar-bg", bg_color);
+  const Color bg_color = calendar_palette(elem.computed_style)[0];
   commands.draw_rect(0, 0, elem.width(), elem.height(), 8,
                      Paint::solid(bg_color), Paint::none(), 0);
 
@@ -193,6 +208,7 @@ void CalendarWidget::render_static_layer(RenderCommandList& commands, const Elem
 
 void CalendarWidget::render_header(RenderCommandList& commands, const Element& elem) {
   auto* style = elem.computed_style;
+  const auto palette = calendar_palette(style);
   float header_h = 48.0f, padding = 12.0f;
 
   // Prev arrow (filled triangle)
@@ -211,17 +227,17 @@ void CalendarWidget::render_header(RenderCommandList& commands, const Element& e
            nx, header_h / 2);
 
   if (commands.capabilities().path_drawing) {
-    commands.fill_path(prev_path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}));
+    commands.fill_path(prev_path, Paint::solid(palette[2]));
   }
   if (commands.capabilities().path_drawing) {
-    commands.fill_path(next_path, Paint::solid(Color{0.39f, 0.39f, 0.39f, 1.0f}));
+    commands.fill_path(next_path, Paint::solid(palette[2]));
   }
 
   std::string month_year = format_view_label();
   if (style) {
     const auto text_block = layout_text_block(
         style, month_year, 40.0f, 0.0f, std::max(0.0f, elem.width() - 80.0f),
-        header_h, Color{0.0f, 0.0f, 0.0f, 1.0f}, TextVerticalAlign::Middle);
+        header_h, palette[1], TextVerticalAlign::Middle);
     emit_text_block(commands, text_block);
   }
 }
@@ -229,6 +245,7 @@ void CalendarWidget::render_header(RenderCommandList& commands, const Element& e
 void CalendarWidget::render_weekdays(RenderCommandList& commands, const Element& elem) {
   auto* style = elem.computed_style;
   float header_h = 48.0f, weekday_h = 32.0f, cell_w = elem.width() / 7;
+  const auto muted = calendar_palette(style)[2];
   ComputedStyle text_style;
   const ComputedStyle* text_style_ptr = style;
   if (style) {
@@ -241,7 +258,7 @@ void CalendarWidget::render_weekdays(RenderCommandList& commands, const Element&
     if (text_style_ptr) {
       const auto text_block = layout_text_block(
           text_style_ptr, WEEKDAY_NAMES[i], i * cell_w, header_h, cell_w, weekday_h,
-          Color{0.39f, 0.39f, 0.39f, 1.0f}, TextVerticalAlign::Middle);
+          muted, TextVerticalAlign::Middle);
       emit_text_block(commands, text_block);
     }
   }
@@ -249,6 +266,7 @@ void CalendarWidget::render_weekdays(RenderCommandList& commands, const Element&
 
 void CalendarWidget::render_day_labels(RenderCommandList& commands, const Element& elem) {
   auto* style = elem.computed_style;
+  const auto foreground = calendar_palette(style)[1];
   const auto metrics = calendar_grid_metrics(elem);
   int first_day = day_of_week(view_.year, view_.month, 1);
   int days = days_in_month(view_.year, view_.month);
@@ -267,7 +285,7 @@ void CalendarWidget::render_day_labels(RenderCommandList& commands, const Elemen
       const auto text_block = layout_text_block(
           text_style_ptr, std::to_string(d), col * metrics.cell_w,
           metrics.start_y + row * metrics.cell_h, metrics.cell_w,
-          metrics.cell_h, Color{0.0f, 0.0f, 0.0f, 1.0f},
+          metrics.cell_h, foreground,
           TextVerticalAlign::Middle);
       emit_text_block(commands, text_block);
     }
@@ -309,7 +327,8 @@ void CalendarWidget::render_selected_day(RenderCommandList& commands, const Elem
     const auto text_block = layout_text_block(
         text_style_ptr, std::to_string(selected_.day), col * metrics.cell_w,
         metrics.start_y + row * metrics.cell_h, metrics.cell_w, metrics.cell_h,
-        Color{1.0f, 1.0f, 1.0f, 1.0f}, TextVerticalAlign::Middle);
+        text_style_ptr->get_variable_color("--calendar-selected-text", Color::White),
+        TextVerticalAlign::Middle);
     emit_text_block(commands, text_block);
   }
 }

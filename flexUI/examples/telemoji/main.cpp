@@ -1,8 +1,10 @@
-#include "chat.h"
+#include "app.h"
 #include "view.h"
 
 #include <flexUI/element.h>
+#ifndef TELEMOJI_MOBILE
 #include <flexUI/gcanvas_window_host.h>
+#endif
 #include <flexUI/text_util.h>
 #include <flexUI/widgets/input_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
@@ -13,7 +15,6 @@
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
-#include <thread>
 
 namespace telemoji {
 namespace {
@@ -71,7 +72,7 @@ constexpr auto css = R"(
   position: absolute;
   padding: 0;
   margin: 0;
-  font-family: sans-serif;
+  font-family: sans-serif, telemoji-cjk;
   font-size: 14px;
   border: none;
   color: #1d293d;
@@ -94,7 +95,7 @@ constexpr auto css = R"(
 
 class ComposerInput : public TextAreaWidget {
 public:
-  explicit ComposerInput(const std::function<bool()> &send) : send_(send) {}
+  explicit ComposerInput(std::function<bool()> send) : send_(std::move(send)) {}
 
   bool handle_event(const Event &event, Element &element) override {
     const bool enter = event.type == EventType::KeyDown &&
@@ -110,7 +111,7 @@ public:
   }
 
 private:
-  const std::function<bool()> &send_;
+  std::function<bool()> send_;
   bool composing_ = false;
 };
 
@@ -126,19 +127,105 @@ void register_fonts(Box &box) {
     use("sans-serif-bold", fonts / "segoeuib.ttf");
     use(flexUI::get_emoji_font_name(), fonts / "seguiemj.ttf");
   }
-#elif __APPLE__
+#elif defined(__ANDROID__)
+  use("sans-serif", "/system/fonts/Roboto-Regular.ttf");
+  use("sans-serif-bold", "/system/fonts/RobotoStatic-Regular.ttf");
+  use("telemoji-cjk", "/system/fonts/NotoSansCJK-Regular.ttc");
+#elif defined(__APPLE__) && !defined(TELEMOJI_MOBILE)
   use("sans-serif", "/System/Library/Fonts/Helvetica.ttc");
   use(get_emoji_font_name(), "/System/Library/Fonts/Apple Color Emoji.ttc");
-#else
+#elif !defined(TELEMOJI_MOBILE)
   use("sans-serif", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf");
   use("sans-serif-bold", "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf");
   use(get_emoji_font_name(), "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf");
 #endif
 }
 
+void load_preferences(const fs::path &file, Chat &chat) {
+  if (file.empty())
+    return;
+  std::error_code error;
+  if (fs::file_size(file, error) > 4096 || error)
+    return;
+  std::ifstream input(file, std::ios::binary);
+  if (!input)
+    return;
+  const auto settings = Json::parse(input, nullptr, false);
+  if (!settings.is_object())
+    return;
+  const auto read = [&](const char *key, bool &target) {
+    const auto item = settings.find(key);
+    if (item != settings.end() && item->is_boolean())
+      target = item->get<bool>();
+  };
+  read("dark", chat.dark);
+  read("largeEmoji", chat.preferences.large_emoji);
+  read("demoReplies", chat.preferences.demo_replies);
+  const auto status = value(settings, "emojiStatus");
+  const auto &statuses = chat.data.at("statuses");
+  if (std::any_of(statuses.begin(), statuses.end(), [&](const Json &entry) {
+        return value(entry, "emoji") == status;
+      }))
+    chat.status = status;
+}
+
+bool store_preferences(const fs::path &file, const Chat &chat) {
+  if (file.empty())
+    return true;
+  fs::path directory;
+  bool saved = false;
+  try {
+    fs::create_directories(file.parent_path());
+    const auto stamp = Clock::now().time_since_epoch().count();
+    const auto staging = file.parent_path() / (".telemoji-save-" + std::to_string(stamp));
+    if (!fs::create_directory(staging))
+      return false;
+    directory = staging;
+    const auto staged = directory / file.filename();
+    std::ofstream output(staged, std::ios::binary);
+    output << Json{{"dark", chat.dark}, {"largeEmoji", chat.preferences.large_emoji},
+                   {"demoReplies", chat.preferences.demo_replies}, {"emojiStatus", chat.status}}
+                  .dump(2)
+           << '\n';
+    output.close();
+    if (output) {
+      fs::rename(staged, file);
+      saved = true;
+    }
+  } catch (const std::exception &) {
+    // Preserve the previous settings file when staging or replacement fails.
+  }
+  if (!directory.empty()) {
+    std::error_code ignored;
+    fs::remove(directory / file.filename(), ignored);
+    fs::remove(directory, ignored);
+  }
+  return saved;
+}
+
+#ifndef TELEMOJI_MOBILE
+fs::path desktop_preferences_file() {
+#ifdef _WIN32
+  if (const auto *base = _wgetenv(L"LOCALAPPDATA"); base && *base)
+    return fs::path(base) / "Telemoji" / "settings.json";
+#elif __APPLE__
+  if (const auto *home = std::getenv("HOME"); home && *home)
+    return fs::path(home) / "Library" / "Application Support" / "Telemoji" / "settings.json";
+#else
+  if (const auto *base = std::getenv("XDG_CONFIG_HOME"); base && *base)
+    return fs::path(base) / "telemoji" / "settings.json";
+  if (const auto *home = std::getenv("HOME"); home && *home)
+    return fs::path(home) / ".config" / "telemoji" / "settings.json";
+#endif
+  return {};
+}
+#endif
+
 class HostView {
 public:
-  HostView(Chat &chat, Box &box) : view(chat, make_controls()), chat_(chat), box_(box) {
+  HostView(Chat &chat, Box &box, fs::path preferences_file)
+      : view(chat, make_controls()), chat_(chat), box_(box),
+        preferences_file_(std::move(preferences_file)) {
     canvas_ = box.query_selector("#view");
     if (!canvas_)
       throw std::runtime_error("Telemoji canvas didn't mount");
@@ -203,6 +290,22 @@ public:
     invalidate();
   }
 
+  int focused_field() const {
+    for (int i = 0; i < FieldCount; ++i)
+      if (elements_[i] == box_.focused_element()) return i;
+    return -1;
+  }
+
+  std::string field_text(Field field) const { return values_[field]->text_value(); }
+
+  void edit_field(Field field, std::string text, int cursor) {
+    encode_field(field, std::move(text));
+    if (auto *area = elements_[field]->widget_as<TextAreaWidget>())
+      area->set_cursor_position(cursor);
+    else if (auto *input = elements_[field]->widget_as<InputWidget>())
+      input->set_cursor_pos(static_cast<std::size_t>(cursor));
+  }
+
   void advance(Clock::time_point now) {
     const auto seconds =
         chat_.recording == Clock::time_point{}
@@ -230,6 +333,7 @@ public:
 private:
   Chat &chat_;
   Box &box_;
+  fs::path preferences_file_;
   Element *canvas_ = nullptr;
   std::array<Element *, FieldCount> elements_{};
   std::array<TextValueWidget *, FieldCount> values_{};
@@ -259,23 +363,88 @@ private:
                                        bold && !emoji, metrics)
                          ? metrics.width
                          : size * .52f * text.size();
+            },
+            [this] {
+              if (!store_preferences(preferences_file_, chat_))
+                chat_.notify("Could not save settings", "⚠️");
             }};
   }
 };
 
+DesktopApplicationBuilder make_builder(HostView *&ui) {
+  const auto send = [&ui] {
+    if (!ui)
+      return false;
+    ui->view.send();
+    ui->invalidate();
+    return true;
+  };
+  auto registry = WidgetRegistry::builtins();
+  auto surface = registry.register_widget("telemoji-view", [&ui](const UiNodeDefinition &) {
+    NativeCanvasWidget::Callbacks callbacks;
+    callbacks.paint = [&ui](const Element &element, RenderCommandList &commands) {
+      if (ui)
+        ui->view.paint(element.width(), element.height(), commands);
+    };
+    callbacks.input = [&ui](NativeCanvasWidget &widget, const Event &event, Element &) {
+      if (!ui)
+        return false;
+      const bool handled = ui->view.input(event);
+      if (handled)
+        ui->invalidate();
+      if (event.type == EventType::TouchStart)
+        widget.request_pointer_capture();
+      if (event.type == EventType::TouchEnd)
+        widget.release_pointer_capture();
+      return handled;
+    };
+    return std::make_unique<NativeCanvasWidget>(std::move(callbacks));
+  });
+  if (surface)
+    throw std::runtime_error(surface.message);
+  const auto input = registry.register_widget("telemoji-composer", [send](const UiNodeDefinition &) {
+    return std::make_unique<ComposerInput>(send);
+  });
+  if (input)
+    throw std::runtime_error(input.message);
+
+  DesktopApplicationBuilder builder;
+  builder.widget_registry(std::move(registry)).xml_entry(xml).stylesheet(css);
+  return builder;
+}
+
+void bind_shortcuts(Box &box, Chat &chat, HostView &ui) {
+  box.set_event_callback([&](Element &element, const Event &event) {
+    if (event.target != &element || !element.has_class("field") || event.type != EventType::KeyDown)
+      return;
+    if (event.key == KeyCode::Escape && chat.popup != Popup::None) {
+      chat.popup = Popup::None;
+      ui.invalidate();
+    }
+    if (chat.popup == Popup::Poll &&
+        (event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter)) {
+      ui.view.submit_poll();
+      ui.invalidate();
+    }
+  });
+}
+
+#ifndef TELEMOJI_MOBILE
 void verify_demo(Chat &chat, HostView &ui, GCanvasWindowHost &host) {
   const auto check = [](bool pass, const char *context) {
     if (!pass)
       throw std::runtime_error(context);
   };
   const auto pump = [&] {
-    check(static_cast<bool>(host.pump_once(0)), "FlexUI frame failed");
+    if (const auto frame = host.pump_once(0); !frame)
+      throw std::runtime_error(frame.error.message);
     ui.sync_fields();
-    check(static_cast<bool>(host.pump_once(0)), "FlexUI input layout failed");
+    if (const auto frame = host.pump_once(0); !frame)
+      throw std::runtime_error(frame.error.message);
   };
   pump();
-  check(ui.view.fields()[SearchChats].w > 0 && ui.view.fields()[Composer].w > 0,
-        "Desktop chat and sidebar didn't mount");
+  check(ui.view.fields()[SearchChats].w > 0 && ui.view.fields()[Composer].w == 0,
+        "The compact window did not start in the chat list");
   auto &box = host.application().box();
   const auto dispatch = [&](Event event) {
     check(static_cast<bool>(host.application().dispatch_event(event)), "FlexUI input failed");
@@ -286,6 +455,60 @@ void verify_demo(Chat &chat, HostView &ui, GCanvasWindowHost &host) {
     dispatch(Event::mouse_up(x, y));
     pump();
   };
+  const auto check_layout = [&](float width, float height) {
+    RenderCommandList commands(box.renderer_capabilities());
+    ui.view.paint(width, height, commands);
+    for (const auto &field : ui.view.fields()) {
+      if (field.w > 0 && field.h > 0)
+        check(field.x >= 0 && field.y >= 0 && field.right() <= width && field.bottom() <= height,
+              "A visible field extends outside the viewport");
+    }
+  };
+  const auto composer_text = [&] {
+    return box.query_selector("#composer")->widget_as<ComposerInput>()->text();
+  };
+  click(285, 32);
+  check(chat.popup == Popup::Settings && ui.view.fields()[SearchChats].w == 0,
+        "The settings button did not open a separate screen");
+  click(230, 234);
+  click(180, 346);
+  click(180, 410);
+  check(chat.dark && !chat.preferences.large_emoji && !chat.preferences.demo_replies,
+        "Settings did not apply changes immediately");
+  box.set_focus(box.query_selector("#view"));
+  dispatch(Event::key_down(KeyCode::Escape));
+  pump();
+  check(chat.popup == Popup::None && ui.view.fields()[SearchChats].w > 0,
+        "Escape did not return to the chats screen");
+
+  dispatch(Event::key_down(KeyCode::Tab));
+  dispatch(Event::key_down(KeyCode::Enter));
+  pump();
+  check(chat.popup == Popup::Settings, "The settings button was unreachable by keyboard");
+  dispatch(Event::key_down(KeyCode::Tab));
+  dispatch(Event::key_down(KeyCode::Space));
+  pump();
+  check(!chat.dark, "The theme control did not respond to the keyboard");
+  check_layout(1040, 350);
+  check(chat.popup == Popup::Settings && ui.view.fields()[SearchChats].w == 0,
+        "Opening settings over the split layout exposed background fields");
+  ui.invalidate();
+  pump();
+  dispatch(Event::key_down(KeyCode::Escape));
+  pump();
+
+  Chat silent_demo(chat.data);
+  silent_demo.preferences.demo_replies = false;
+  const auto message_count = silent_demo.messages().size();
+  silent_demo.send("A local test message");
+  silent_demo.advance(Clock::now() + 3s);
+  check(silent_demo.messages().size() == message_count + 1 && !silent_demo.typing(),
+        "Turning off demo replies still produced an automatic response");
+
+  chat.dark = false;
+  chat.preferences = {};
+  ui.invalidate();
+  pump();
   const auto search = ui.view.fields()[SearchChats];
   click(search.x + 6, search.y + 12);
   check(box.focused_element() == box.query_selector("#chat-search"),
@@ -294,11 +517,48 @@ void verify_demo(Chat &chat, HostView &ui, GCanvasWindowHost &host) {
   check(box.focused_element()->widget_as<InputWidget>()->text() == "Elena",
         "Native search input failed");
   ui.encode_field(SearchChats, "");
-  click(729, 22);
-  check(chat.preview == Preview::Mobile && ui.view.fields()[Composer].w == 0,
-        "Mobile mode didn't open its chat list");
-  click(586, 320);
-  check(chat.mobile_chat && ui.view.fields()[Composer].w > 0, "Mobile chat did not open");
+  pump();
+  click(120, 199);
+  check(chat.thread_open && ui.view.fields()[Composer].w > 0,
+        "Choosing a chat did not open its conversation");
+
+  ui.encode_field(Composer, "Draft for Elena");
+  check_layout(768, 620);
+  check(ui.view.fields()[SearchChats].w > 0 && ui.view.fields()[Composer].w > 0,
+        "The split layout did not fit at its breakpoint");
+  check_layout(767, 620);
+  check(ui.view.fields()[SearchChats].w == 0 && ui.view.fields()[Composer].w > 0,
+        "Narrowing the window did not preserve the open thread");
+  check_layout(320, 568);
+  check(chat.active == 0 && composer_text() == "Draft for Elena",
+        "Resizing changed the conversation or draft");
+  ui.invalidate();
+  pump();
+  click(24, 32);
+  check(!chat.thread_open && ui.view.fields()[SearchChats].w > 0 &&
+            ui.view.fields()[Composer].w == 0,
+        "Back did not open the compact chat list");
+  click(120, 269);
+  check(chat.active == 1 && ui.view.fields()[Composer].w > 0 && composer_text().empty(),
+        "Switching chats left the previous recipient's draft in the composer");
+  click(24, 32);
+  click(120, 199);
+  check(chat.active == 0 && chat.thread_open && composer_text() == "Draft for Elena",
+        "Returning to a conversation did not restore its draft");
+  check_layout(1040, 700);
+  check(ui.view.fields()[SearchChats].w > 0 && composer_text() == "Draft for Elena",
+        "Widening the window did not restore the sidebar and keep the draft");
+  ui.invalidate();
+  pump();
+  click(290, 32);
+  click(204, 81);
+  check(ui.view.fields()[SearchMessages].w > 0 &&
+            box.focused_element() == box.query_selector("#message-search"),
+        "Conversation search was unreachable in the narrow header");
+  click(298, 82);
+  check(ui.view.fields()[SearchMessages].w == 0, "Conversation search did not close");
+  ui.encode_field(Composer, "");
+
   const auto initial = chat.messages().size();
   const auto original = value(chat.messages().back(), "id");
   chat.reply = original;
@@ -332,10 +592,13 @@ void verify_demo(Chat &chat, HostView &ui, GCanvasWindowHost &host) {
   chat.erase(sent);
   check(value(chat.current(), "pinnedMessageId").empty(), "Deleted message remained pinned");
   chat.popup = Popup::Poll;
+  chat.poll_options = 4;
+  check_layout(568, 320);
+  check(ui.view.fields()[Question].w > 0 && ui.view.fields()[Option4].h >= 22 &&
+            ui.view.fields()[Composer].w == 0,
+        "The poll form did not fit inside a short viewport");
   ui.invalidate();
   pump();
-  check(ui.view.fields()[Question].w > 0 && ui.view.fields()[Composer].w == 0,
-        "Poll dialog did not isolate its fields");
   const auto fill = [&](Field field, const char *text) {
     const auto area = ui.view.fields()[field];
     click(area.x + 8, area.y + 12);
@@ -353,80 +616,87 @@ void verify_demo(Chat &chat, HostView &ui, GCanvasWindowHost &host) {
   chat.vote(poll, 1);
   check(chat.messages().back()["attachment"]["options"][1].value("votes", 0) == 1,
         "Vote was not counted");
-  click(704, 150);
+  pump();
+  click(290, 32);
+  click(204, 117);
   check(chat.popup == Popup::Call, "Voice call preview did not open");
   dispatch(Event::key_down(KeyCode::Escape));
   pump();
   check(chat.popup == Popup::None, "Voice call preview did not close");
-  std::cout << "Telemoji native desktop, mobile, reply, edit, reactions, receipts, pins and polls "
-               "passed\n";
+  std::cout << "Telemoji settings, responsive layouts, navigation, drafts, editor, and chat actions passed\n";
 }
 
+#endif
+
 } // namespace
+
+struct App::Impl {
+  Impl(Json data, fs::path file) : chat(std::move(data)), preferences_file(std::move(file)) {
+    load_preferences(preferences_file, chat);
+  }
+  Chat chat;
+  fs::path preferences_file;
+  HostView *ui = nullptr;
+  std::unique_ptr<HostView> display;
+};
+
+App::App(Json data, fs::path preferences_file)
+    : impl_(std::make_unique<Impl>(std::move(data), std::move(preferences_file))) {}
+App::~App() = default;
+
+DesktopApplicationBuilder App::builder() { return make_builder(impl_->ui); }
+
+void App::attach(Box &box) {
+  register_fonts(box);
+  impl_->display = std::make_unique<HostView>(impl_->chat, box, impl_->preferences_file);
+  impl_->ui = impl_->display.get();
+  bind_shortcuts(box, impl_->chat, *impl_->ui);
+}
+
+void App::advance() { impl_->ui->advance(Clock::now()); }
+void App::sync_fields() { impl_->ui->sync_fields(); }
+int App::focused_field() const { return impl_->ui->focused_field(); }
+std::string App::field_text(Field field) const { return impl_->ui->field_text(field); }
+void App::edit_field(Field field, std::string text, int cursor) {
+  impl_->ui->edit_field(field, std::move(text), cursor);
+}
+
+bool App::back() {
+  auto &chat = impl_->chat;
+  if (!chat.thread_open && chat.popup == Popup::None) return false;
+  impl_->ui->view.input(Event::key_down(KeyCode::Escape));
+  impl_->ui->invalidate();
+  return true;
+}
+
 } // namespace telemoji
 
+#ifndef TELEMOJI_MOBILE
 int main(int argc, char **argv) {
   using namespace telemoji;
   using namespace flexUI;
   try {
     const std::string mode = argc > 1 ? argv[1] : "";
     const bool test = mode == "--smoke";
+    const bool start_compact = test || mode == "--compact" || mode == "--mobile" || mode == "--mobile-chat";
     const fs::path asset = fs::absolute(argv[0]).parent_path() / "telemoji-data.json";
     std::ifstream stream(asset);
     if (!stream)
       throw std::runtime_error("Missing " + asset.string());
     Chat chat(Json::parse(stream));
-    if (mode == "--mobile" || mode == "--mobile-chat")
-      chat.preview = Preview::Mobile;
-    if (mode == "--mobile-chat")
-      chat.mobile_chat = true;
+    const auto preferences_file = test ? fs::path{} : desktop_preferences_file();
+    load_preferences(preferences_file, chat);
+    if (!start_compact || mode == "--mobile-chat")
+      chat.select(chat.active);
     if (mode == "--dark")
       chat.dark = true;
     HostView *ui = nullptr;
-    const std::function<bool()> send = [&] {
-      if (!ui)
-        return false;
-      ui->view.send();
-      ui->invalidate();
-      return true;
-    };
-    auto registry = WidgetRegistry::builtins();
-    auto surface = registry.register_widget("telemoji-view", [&](const UiNodeDefinition &) {
-      NativeCanvasWidget::Callbacks callbacks;
-      callbacks.paint = [&](const Element &element, RenderCommandList &commands) {
-        if (ui)
-          ui->view.paint(element.width(), element.height(), commands);
-      };
-      callbacks.input = [&](NativeCanvasWidget &widget, const Event &event, Element &) {
-        if (!ui)
-          return false;
-        const bool handled = ui->view.input(event);
-        if (handled)
-          ui->invalidate();
-        if (event.type == EventType::TouchStart)
-          widget.request_pointer_capture();
-        if (event.type == EventType::TouchEnd)
-          widget.release_pointer_capture();
-        return handled;
-      };
-      return std::make_unique<NativeCanvasWidget>(std::move(callbacks));
-    });
-    if (surface)
-      throw std::runtime_error(surface.message);
-    const auto input = registry.register_widget("telemoji-composer", [&](const UiNodeDefinition &) {
-      return std::make_unique<ComposerInput>(send);
-    });
-    if (input)
-      throw std::runtime_error(input.message);
-
-    DesktopApplicationBuilder builder;
-    builder.widget_registry(std::move(registry)).xml_entry(xml).stylesheet(css);
+    auto builder = make_builder(ui);
     GCanvasWindowHostConfig config;
     config.window.title = "Telemoji";
-    config.window.width = mode == "--compact" ? 408 : 1180;
-    config.window.height = 780;
+    config.window.width = test ? 320 : start_compact ? 408 : 1040;
+    config.window.height = test ? 568 : 700;
     config.window.visible = !test;
-    config.window.native_pixel_size = true;
     config.window.backend = gcanvas::Backend::OpenGL;
     config.frame_mode = GCanvasWindowHostFrameMode::Continuous;
     auto built = GCanvasWindowHost::create(config, std::move(builder));
@@ -436,22 +706,9 @@ int main(int argc, char **argv) {
     }
     auto &box = built.host->application().box();
     register_fonts(box);
-    HostView display(chat, box);
+    HostView display(chat, box, preferences_file);
     ui = &display;
-    box.set_event_callback([&](Element &element, const Event &event) {
-      if (!ui || event.target != &element || !element.has_class("field") ||
-          event.type != EventType::KeyDown)
-        return;
-      if (event.key == KeyCode::Escape && chat.popup != Popup::None) {
-        chat.popup = Popup::None;
-        ui->invalidate();
-      }
-      if (chat.popup == Popup::Poll &&
-          (event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter)) {
-        ui->view.submit_poll();
-        ui->invalidate();
-      }
-    });
+    bind_shortcuts(box, chat, display);
     if (test) {
       verify_demo(chat, display, *built.host);
       ui = nullptr;
@@ -473,3 +730,4 @@ int main(int argc, char **argv) {
     return 1;
   }
 }
+#endif

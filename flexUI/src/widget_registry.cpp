@@ -290,7 +290,7 @@ WidgetRegistry WidgetRegistry::builtins() {
       "div", "span",  "main", "section",  "article", "header", "footer",
       "nav", "aside", "form", "fieldset", "legend",  "p",      "a",
       "ul",  "ol",    "li",   "window",   "view",    "box",    "content",
-      "figure", "figcaption"};
+      "figure", "figcaption", "h1", "h2", "h3", "h4", "h5", "h6"};
   for (const auto *tag : kElementTags) {
     // Generic Elements already support scalar text and ordered children.
     // Preserve that explicit container contract, not an unknown-tag fallback.
@@ -367,14 +367,26 @@ WidgetRegistry WidgetRegistry::builtins() {
   require_registration(registry.register_widget("label", [](const UiNodeDefinition &node) {
     return std::make_unique<LabelWidget>(text_property(node));
   }, UiContentModel::Text));
-  require_registration(registry.register_widget("input", [](const UiNodeDefinition &node) {
-    auto widget = std::make_unique<InputWidget>(string_property(node, "placeholder"),
-                                                bool_property(node, "password"));
-    widget->set_text(string_property(node, "value"));
-    widget->set_readonly(bool_property(node, "readonly"));
-    widget->set_disabled(bool_property(node, "disabled"));
-    return widget;
-  }, UiContentModel::Empty));
+  {
+    UiNodeDescriptor input_schema{UiNodeKind::Widget, UiContentModel::Empty};
+    input_schema.properties = {
+        {"type", UiPropertyKind::String, false},
+        {"placeholder", UiPropertyKind::String, false},
+        {"value", UiPropertyKind::String, false},
+    };
+    require_registration(registry.register_widget("input", [](const UiNodeDefinition &node) {
+      auto type = string_property(node, "type");
+      std::transform(type.begin(), type.end(), type.begin(), [](unsigned char ch) {
+        return ch >= 'A' && ch <= 'Z' ? ch + ('a' - 'A') : ch;
+      });
+      auto widget = std::make_unique<InputWidget>(string_property(node, "placeholder"),
+                                                  type == "password" || bool_property(node, "password"));
+      widget->set_text(string_property(node, "value"));
+      widget->set_readonly(bool_property(node, "readonly"));
+      widget->set_disabled(bool_property(node, "disabled"));
+      return widget;
+    }, std::move(input_schema)));
+  }
   require_registration(registry.register_widget("checkbox", [](const UiNodeDefinition &node) {
     auto widget = std::make_unique<CheckboxWidget>(
         string_property(node, "label", text_property(node)), bool_property(node, "checked"));
@@ -428,29 +440,38 @@ WidgetRegistry WidgetRegistry::builtins() {
         throw std::invalid_argument("select '" + node.id +
                                     "' cannot declare both options attribute and <option> children");
       }
+      std::vector<SelectWidget::Option> items;
+      items.reserve(node.children.size());
       int child_selected_index = -1;
+      int first_enabled_index = -1;
       for (std::size_t index = 0; index < node.children.size(); ++index) {
         const auto &child = node.children[index];
-        std::string label = string_property(child, "label", text_property(child));
+        const auto text = text_property(child);
+        auto value = string_property(child, "value", text);
+        std::string label = string_property(child, "label", text);
         if (label.empty()) {
-          label = string_property(child, "value");
+          label = value;
         }
-        options.push_back(std::move(label));
+        const bool disabled = bool_property(child, "disabled");
+        items.push_back({std::move(label), std::move(value), disabled});
+        if (!disabled && first_enabled_index < 0) {
+          first_enabled_index = static_cast<int>(index);
+        }
         if (bool_property(child, "selected")) {
           child_selected_index = static_cast<int>(index);
         }
       }
+      auto widget = std::make_unique<SelectWidget>(options);
+      if (!items.empty()) {
+        widget->set_items(std::move(items));
+      }
       int selected_index = integer_property(node, "selected_index", child_selected_index);
       if (selected_index < 0 && find_property(node, "value")) {
-        const std::string target = string_property(node, "value");
-        for (std::size_t index = 0; index < options.size(); ++index) {
-          if (options[index] == target) {
-            selected_index = static_cast<int>(index);
-            break;
-          }
-        }
+        selected_index = widget->find_option_index(string_property(node, "value"));
+      } else if (!find_property(node, "selected_index") && selected_index < 0) {
+        selected_index = first_enabled_index;
       }
-      auto widget = std::make_unique<SelectWidget>(options, selected_index);
+      widget->set_selected_index(selected_index);
       widget->set_disabled(bool_property(node, "disabled"));
       return widget;
     }, std::move(select_schema)));

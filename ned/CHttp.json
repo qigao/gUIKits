@@ -1,0 +1,44 @@
+{
+  "targets": {
+    "chttp_client": {
+      "when": {
+        "features": "ned-chttp"
+      },
+      "provider": {
+        "path": "${envPath:NED_CHTTP_SDK_ROOT}/chttp/share/slate/chttp_client/pkg.json"
+      }
+    },
+    "asn1": {
+      "when": {
+        "features": "ned-chttp"
+      },
+      "provider": {
+        "path": "${envPath:SALTS_BASE_ROOT}/share/slate/asn1/pkg.json"
+      }
+    },
+    "uri_parser": {
+      "when": {
+        "features": "ned-chttp"
+      },
+      "provider": {
+        "path": "${envPath:SALTS_BASE_ROOT}/share/slate/uri_parser/pkg.json"
+      }
+    },
+    "cnet": {
+      "when": {
+        "features": "ned-chttp"
+      },
+      "provider": {
+        "path": "${envPath:NED_CHTTP_SDK_ROOT}/salts-cnet/share/slate/cnet/pkg.json"
+      }
+    },
+    "salts_crypto": {
+      "when": {
+        "features": "ned-chttp"
+      },
+      "provider": {
+        "path": "${envPath:NED_CHTTP_SDK_ROOT}/salts-cnet/share/slate/salts_crypto/pkg.json"
+      }
+    }
+  }
+}

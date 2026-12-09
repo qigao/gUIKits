@@ -1,8 +1,12 @@
 {
   "version": "0.1.0",
   "include": [
-    "slates/Platforms.json"
+    "slates/Platforms.json",
+    "slates/Android.json",
+    "slates/iOS.json",
+    "slates/NedLsp.json"
   ],
+  "moduleFiles": ["ned/CHttp.json"],
   "env": [
     "GCANVAS_SDK_ROOT",
     "NANOGUI_VCPKG_INSTALLED_DIR",
@@ -11,6 +15,7 @@
     "LLVM_MINGW_ROOT",
     "LEMON_ROOT",
     "SALTS_BASE_ROOT",
+    "NED_CHTTP_SDK_ROOT",
     "CMETA_ROOT",
     "SALTS_UTILS_ROOT",
     "TOAD_ROOT"
@@ -42,26 +47,17 @@
     "${envPath:SALTS_UTILS_ROOT}/share/slate/jinja/pkg.json",
     "${envPath:SALTS_UTILS_ROOT}/share/slate/mustache/pkg.json",
     "${envPath:TOAD_ROOT}/share/slate/toad_script/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas/pkg.json",
     "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_core/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_opengl/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_vulkan/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_window/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_svg/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_vulkan_loader/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_glad/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_glfw_desktop/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/graphlayout/pkg.json"
+    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_svg/pkg.json"
   ],
   "modules": [
     "slates",
     "charts",
     "flex",
     "flexUI",
-    "meta_editor",
     "shared",
-    "tango",
-    "TextEdit",
+    "tango", 
+    "ned",
     "tools",
     "vendor"
   ],
@@ -85,6 +81,14 @@
       "inherits": "release",
       "targetPlatform": "windows-x64",
       "toolchain": "llvm-mingw-x64"
+    },
+    "release-chttp": {
+      "inherits": "release",
+      "features": ["ned-chttp"]
+    },
+    "release-mingw-chttp": {
+      "inherits": "release-mingw",
+      "features": ["ned-chttp"]
     },
     "linux-asan": {
       "config": "vulkan",
@@ -145,6 +149,16 @@
       ],
       "variants": [{ "when": { "os": ["linux", "macos"] }, "program": "python3" }],
       "description": "Install the pinned native dependencies for the selected triplet"
+    },
+    "restore-ned-chttp": {
+      "program": "python",
+      "args": [
+        "$root/.github/scripts/restore-flexui-tango-sdk.py",
+        "--sdk-set", "ned-chttp",
+        "--archives", "$root/build/sdk-archives"
+      ],
+      "variants": [{"when": {"os": ["linux", "macos"]}, "program": "python3"}],
+      "description": "Restore the pinned CHttp client and Salts SDKs for NED"
     },
     "restore-sdks": {
       "program": "python",

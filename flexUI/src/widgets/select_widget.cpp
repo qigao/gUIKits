@@ -84,7 +84,7 @@ void SelectWidget::sync_host_semantics() {
   set_host_boolean_attribute("aria-disabled", disabled_);
   set_host_presence_attribute("disabled", disabled_);
   if (selected_index_ >= 0 && selected_index_ < static_cast<int>(options_.size())) {
-    set_host_attribute("data-value", options_[selected_index_]);
+    set_host_attribute("data-value", option_value(selected_index_));
   } else {
     clear_host_attribute("data-value");
   }
@@ -96,11 +96,46 @@ void SelectWidget::sync_host_semantics() {
 
 void SelectWidget::set_options(const std::vector<std::string>& options) {
   options_ = options;
+  metadata_.clear();
+  options_changed();
+}
 
-  // 验证 selected_index_
+void SelectWidget::set_items(std::vector<Option> items) {
+  std::vector<std::string> labels;
+  std::vector<OptionMetadata> metadata;
+  labels.reserve(items.size());
+  metadata.reserve(items.size());
+  for (auto& item : items) {
+    labels.push_back(std::move(item.label));
+    metadata.push_back({std::move(item.value), item.disabled});
+  }
+  options_.swap(labels);
+  metadata_.swap(metadata);
+  options_changed();
+}
+
+const std::string& SelectWidget::option_value(int index) const {
+  return metadata_.empty() ? options_[index] : metadata_[index].value;
+}
+
+int SelectWidget::find_option_index(std::string_view value) const {
+  for (int i = 0; i < static_cast<int>(options_.size()); ++i) {
+    if (option_value(i) == value)
+      return i;
+  }
+  return -1;
+}
+
+bool SelectWidget::option_enabled(int index) const {
+  return index >= 0 && index < static_cast<int>(options_.size()) &&
+         (metadata_.empty() || !metadata_[index].disabled);
+}
+
+void SelectWidget::options_changed() {
   if (selected_index_ >= static_cast<int>(options_.size())) {
     selected_index_ = -1;
   }
+  hovered_index_ = -1;
 
   dirty_ = true;
   if (auto* host = host_element()) {
@@ -133,10 +168,7 @@ void SelectWidget::set_expanded(bool expanded) {
   if (expanded_ != expanded) {
     expanded_ = expanded;
 
-    if (expanded_) {
-      target_dropdown_height_ = static_cast<float>(options_.size()) * 32.0f;  // 默认项高度
-    } else {
-      target_dropdown_height_ = 0.0f;
+    if (!expanded_) {
       hovered_index_ = -1;
     }
 
@@ -194,13 +226,19 @@ bool SelectWidget::handle_event(const Event& event, Element& elem) {
     case EventType::KeyDown:
       return handle_key_down(event, elem);
 
+    case EventType::FocusOut:
+      set_expanded(false);
+      return false;
+
     default:
       return false;
   }
 }
 
 void SelectWidget::update(float delta_ms, Element& elem) {
-  update_dropdown_animation(delta_ms);
+  const auto* style = elem.computed_style;
+  const float item_height = style ? style->get_variable_float("--item-height", 32.0f) : 32.0f;
+  update_dropdown_animation(delta_ms, expanded_ ? options_.size() * item_height : 0.0f);
   if (dirty_) {
     elem.mark_paint_dirty();
   }
@@ -219,13 +257,14 @@ void SelectWidget::render_select_box(RenderCommandList& commands, const Element&
 
   float width = elem.width();
   float height = style->get_variable_float("--item-height", 32.0f);
+  const float radius = style->border_radius[0] > 0.0f ? style->border_radius[0] : 4.0f;
 
   // 背景
-  commands.draw_rect(0, 0, width, height, 4, Paint::solid(bg_color), Paint::none(), 0);
+  commands.draw_rect(0, 0, width, height, radius, Paint::solid(bg_color), Paint::none(), 0);
 
   // 边框
   float stroke_width = (elem.has_state("focus") || expanded_) ? 2.0f : 1.0f;
-  commands.draw_rect(0, 0, width, height, 4, Paint::none(),
+  commands.draw_rect(0, 0, width, height, radius, Paint::none(),
                      Paint::solid(border_color), stroke_width);
 }
 
@@ -292,9 +331,7 @@ void SelectWidget::render_dropdown(RenderCommandList& commands, const Element& e
   Color selected_bg = style->get_variable_color("--dropdown-item-selected", {0.90f, 0.94f, 1.0f, 1.0f});
 
   float item_height = style->get_variable_float("--item-height", 32.0f);
-  const float interactive_height =
-      dropdown_height_ > 0.1f ? dropdown_height_ : target_dropdown_height_;
-  const OverlayRect dropdown_bounds = select_overlay_rect(elem, interactive_height);
+  const OverlayRect dropdown_bounds = select_overlay_rect(elem, dropdown_height_);
   float width = dropdown_bounds.w;
   float dropdown_x = dropdown_bounds.x;
   float dropdown_y = dropdown_bounds.y;
@@ -325,7 +362,9 @@ void SelectWidget::render_dropdown(RenderCommandList& commands, const Element& e
     const float text_width = std::max(0.0f, width - padding * 2.0f - 12.0f);
     const auto text_block = layout_text_block(
         style, options_[i], dropdown_x + padding, item_y, text_width,
-        item_height, text_color, TextVerticalAlign::Middle);
+        item_height, option_enabled(i) ? text_color : Color{text_color.r, text_color.g, text_color.b,
+                                                           text_color.a * 0.5f},
+        TextVerticalAlign::Middle);
     emit_text_block(commands, text_block);
   }
 }
@@ -354,19 +393,24 @@ bool SelectWidget::handle_mouse_down(const Event& event, Element& elem) {
 
   // 点击下拉列表中的选项
   const float interactive_height =
-      dropdown_height_ > 0.1f ? dropdown_height_ : target_dropdown_height_;
+      dropdown_height_ > 0.1f ? dropdown_height_ : options_.size() * item_height;
   const OverlayRect dropdown_bounds = select_overlay_rect(elem, interactive_height);
   if (expanded_ && hit_overlay(event.x, event.y, dropdown_bounds)) {
     int clicked_index =
         static_cast<int>((event.y - dropdown_bounds.y) / item_height);
 
     if (clicked_index >= 0 && clicked_index < static_cast<int>(options_.size())) {
-      select_option(clicked_index, elem);
-      set_expanded(false);
+      if (option_enabled(clicked_index)) {
+        set_selected_index(clicked_index);
+        set_expanded(false);
+      }
       return true;
     }
   }
 
+  if (expanded_) {
+    set_expanded(false);
+  }
   return false;
 }
 
@@ -376,7 +420,7 @@ bool SelectWidget::handle_mouse_move(const Event& event, Element& elem) {
 
   float item_height = style->get_variable_float("--item-height", 32.0f);
   const float interactive_height =
-      dropdown_height_ > 0.1f ? dropdown_height_ : target_dropdown_height_;
+      dropdown_height_ > 0.1f ? dropdown_height_ : options_.size() * item_height;
   const OverlayRect dropdown_bounds = select_overlay_rect(elem, interactive_height);
 
   if (hit_overlay(event.x, event.y, dropdown_bounds)) {
@@ -384,8 +428,9 @@ bool SelectWidget::handle_mouse_move(const Event& event, Element& elem) {
         static_cast<int>((event.y - dropdown_bounds.y) / item_height);
 
     if (new_hovered >= 0 && new_hovered < static_cast<int>(options_.size())) {
-      if (hovered_index_ != new_hovered) {
-        hovered_index_ = new_hovered;
+      const int hovered = option_enabled(new_hovered) ? new_hovered : -1;
+      if (hovered_index_ != hovered) {
+        hovered_index_ = hovered;
         dirty_ = true;
       }
       return true;
@@ -409,34 +454,34 @@ bool SelectWidget::handle_key_down(const Event& event, Element& elem) {
     case KeyCode::Enter:
     case KeyCode::KeypadEnter:
     case KeyCode::Space:
-      if (!event.repeat) toggle_dropdown(elem);
+      if (!event.repeat) {
+        if (expanded_ && option_enabled(hovered_index_)) {
+          set_selected_index(hovered_index_);
+          set_expanded(false);
+        } else {
+          toggle_dropdown(elem);
+        }
+      }
       return true;
 
     case KeyCode::Up:
-      if (expanded_) {
-        if (hovered_index_ > 0) {
-          hovered_index_--;
+    case KeyCode::Down: {
+      const int step = event.key == KeyCode::Up ? -1 : 1;
+      int start = expanded_ ? hovered_index_ : selected_index_;
+      if (start < 0 && step < 0)
+        start = static_cast<int>(options_.size());
+      for (int i = start + step; i >= 0 && i < static_cast<int>(options_.size()); i += step) {
+        if (!option_enabled(i)) continue;
+        if (expanded_) {
+          hovered_index_ = i;
           dirty_ = true;
+        } else {
+          set_selected_index(i);
         }
-      } else {
-        if (selected_index_ > 0) {
-          select_option(selected_index_ - 1, elem);
-        }
+        break;
       }
       return true;
-
-    case KeyCode::Down:
-      if (expanded_) {
-        if (hovered_index_ < static_cast<int>(options_.size()) - 1) {
-          hovered_index_++;
-          dirty_ = true;
-        }
-      } else {
-        if (selected_index_ < static_cast<int>(options_.size()) - 1) {
-          select_option(selected_index_ + 1, elem);
-        }
-      }
-      return true;
+    }
 
     case KeyCode::Escape:
       if (expanded_) {
@@ -452,10 +497,6 @@ bool SelectWidget::handle_key_down(const Event& event, Element& elem) {
   return false;
 }
 
-void SelectWidget::select_option(int index, Element& elem) {
-  set_selected_index(index);
-}
-
 void SelectWidget::toggle_dropdown(Element& elem) {
   (void)elem;
   set_expanded(!expanded_);
@@ -469,15 +510,15 @@ void SelectWidget::toggle_dropdown(Element& elem) {
 // 动画更新
 // ============================================================================
 
-void SelectWidget::update_dropdown_animation(float delta_ms) {
-  if (std::abs(dropdown_height_ - target_dropdown_height_) > 0.1f) {
+void SelectWidget::update_dropdown_animation(float delta_ms, float target_height) {
+  if (std::abs(dropdown_height_ - target_height) > 0.1f) {
     float speed = 1000.0f;  // 像素/秒
     float delta = speed * (delta_ms / 1000.0f);
 
-    if (dropdown_height_ < target_dropdown_height_) {
-      dropdown_height_ = std::min(dropdown_height_ + delta, target_dropdown_height_);
+    if (dropdown_height_ < target_height) {
+      dropdown_height_ = std::min(dropdown_height_ + delta, target_height);
     } else {
-      dropdown_height_ = std::max(dropdown_height_ - delta, target_dropdown_height_);
+      dropdown_height_ = std::max(dropdown_height_ - delta, target_height);
     }
 
     dirty_ = true;

@@ -72,5 +72,67 @@
         "windows-llvm-mingw-x64": "3ae8f64c08afc8367fc4da9b3da2d688796857264fe688387b5bf6ffcffc1d37"
       }
     }
+  },
+  "ned-chttp": {
+    "chttp": {
+      "repository": "qigao/chttp",
+      "version": "0.2.4",
+      "environment": "CHTTP_ROOT",
+      "sha256": {
+        "windows-msvc-x64": "66ffd4edc4d63b0ebe04c7aa94b6460b2b80ddba31ddf747e8f19052c2961b78",
+        "windows-llvm-mingw-x64": "79dc76a29c03962fde511a34b679ffd91e3cab6a08b98ab8506ef3fe90e9f754",
+        "linux-clang-x64": "db945c5e8c96c8243818c900745cb94b6eb2014b5836e379122044d43e9d2930",
+        "macos-clang-arm64": "3a92061c513af66d1bce0f339fb94ede828a45f24e16c05fcbc2b76ee5c9452a"
+      }
+    },
+    "salts-base": {
+      "repository": "qigao/salts-base",
+      "version": "0.1.17",
+      "environment": "SALTS_BASE_ROOT",
+      "sha256": {
+        "windows-msvc-x64": "2a58b5a9e027bbddd2cc9cebe3104747c32636598f345cec2c0fed58498c34a7",
+        "windows-llvm-mingw-x64": "3ae8f64c08afc8367fc4da9b3da2d688796857264fe688387b5bf6ffcffc1d37",
+        "linux-clang-x64": "423f31875b71daa7285ac18de85d9543dee1aa23961436bc96cafe31208fe437",
+        "macos-clang-arm64": "dc1f0b11091c665907f1c92fe00f04473e5fce5f2e1b9196c289c2d777839cae"
+      }
+    },
+    "cmeta": {
+      "repository": "qigao/cmeta",
+      "version": "0.1.15",
+      "environment": "CMETA_ROOT",
+      "sha256": {
+        "windows-msvc-x64": "39b49f5c517faea0f81f58bb10966a93200217524bdd8310a932521749cb73ed",
+        "windows-llvm-mingw-x64": "8f69a6c676e1baaf7cc1aece17f0b377bb0f1a0e90a505905613f1b2da47fb3c",
+        "linux-clang-x64": "44bd9a82d5fe4b06ff7d2bc03585641ae9c40c24f29889653ad4eb6219a2dc36",
+        "macos-clang-arm64": "4d9215b696d8d020bc45e5ff4bc1a30759001de0a8347212707716f99f1096df"
+      }
+    },
+    "salts-cnet": {
+      "repository": "qigao/salts-cnet",
+      "version": "0.1.29",
+      "environment": "SALTS_CNET_ROOT",
+      "asset_profiles": {
+        "windows-llvm-mingw-x64": "windows-x64",
+        "linux-clang-x64": "linux-x64",
+        "macos-clang-arm64": "macos-arm64"
+      },
+      "sha256": {
+        "windows-msvc-x64": "419b1e5d68a5f71242bd2a1464888d927925af54d2dde9f6d4503758d51984a6",
+        "windows-llvm-mingw-x64": "a319b359191abd245202278b9f25fb392fafaa870b226dd55be45609ccd9817c",
+        "linux-clang-x64": "39a95dbcbf2701327987509a7eb7120ae63cc45ebe80511355ce0c60fbac605f",
+        "macos-clang-arm64": "dff774c1d52f9e0d2b0aace3e4c1ea429ab6826d071d6894431f12bfe3d406b5"
+      }
+    },
+    "salts-utils": {
+      "repository": "qigao/salts-utils",
+      "version": "0.1.16",
+      "environment": "SALTS_UTILS_ROOT",
+      "sha256": {
+        "windows-msvc-x64": "1f67ff17107c186d40c240b4c7dd1d739fa75a18f95a7dd5dfd368288d41f868",
+        "windows-llvm-mingw-x64": "48bff5b10e7eaa0d382729c7e9c52a8f3e0db739b3be93ce7753d88e4190967e",
+        "linux-clang-x64": "1ab0d0268cd350ec0c5536b82984f9a5fb27404e3d921ff97b753865f0f4ae0d",
+        "macos-clang-arm64": "fcb247f326e2fca1e25c66c8b72b228bcad8c494a3aa760fdc500f7c870cff7b"
+      }
+    }
   }
 }

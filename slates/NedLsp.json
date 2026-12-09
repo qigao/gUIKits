@@ -1,0 +1,23 @@
+{
+  "tools": {
+    "embed-ned-highlight-queries": {
+      "program": "python",
+      "args": ["$root/ned/scripts/embed_highlight_queries.py"],
+      "variants": [{"when": {"os": ["linux", "macos"]}, "program": "python3"}]
+    },
+    "build-ned-lsp": {
+      "program": "cmake",
+      "env": {"CC": "clang", "CXX": "clang++"},
+      "variants": [
+        {
+          "when": {"os": "windows"},
+          "env": {
+            "CC": "${envPath:LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang.exe",
+            "CXX": "${envPath:LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang++.exe"
+          },
+          "envPrepend": {"PATH": ["${envPath:LLVM_MINGW_ROOT}/bin"]}
+        }
+      ]
+    }
+  }
+}

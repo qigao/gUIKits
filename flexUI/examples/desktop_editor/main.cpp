@@ -3,6 +3,7 @@
 #include <charts/ui/graph_edit_document.h>
 
 #include <flexUI/application_toad.h>
+#include <flexUI/daisyui.h>
 #include <flexUI/gcanvas_plugin_window_host.h>
 #include <flexUI/widgets/dropdown_widget.h>
 
@@ -194,7 +195,7 @@ flexUI::DesktopApplicationBuilder application_builder(
   flexUI::DesktopApplicationBuilder builder;
   builder.xml_entry(std::move(sources.xml))
       .widget_registry(std::move(registry))
-      .stylesheet(std::move(sources.css))
+      .stylesheet(flexUI::daisyui_stylesheet(sources.css))
       .script(std::move(sources.script),
               flexUI::make_toad_desktop_module_factory(script_options), "desktop-editor");
   for (auto &module : sources.modules)

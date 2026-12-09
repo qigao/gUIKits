@@ -1,0 +1,64 @@
+{
+  "targets": {
+    "daisy_nativefiledialog": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "nativefiledialog-extended" }
+    },
+    "flexui_daisy_gallery": {
+      "kind": "executable",
+      "testOnly": false,
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp", "catalog.cpp"] },
+      "private": {
+        "deps": ["flexUI_gcanvas_window_host", "flexUI_controller_toad", "flexUI_daisyui", "nlohmann_json", "pugixml", "daisy_nativefiledialog"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      },
+      "preTasks": [
+        {
+          "name": "stage_daisy_catalog",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/flexUI/assets/daisyui/catalog.json"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/catalog.json"]
+        },
+        {
+          "name": "stage_daisy_catalog_examples",
+          "builtin": "copy_if_different",
+          "inputs": ["components.xml"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/components.xml"]
+        },
+        {
+          "name": "stage_daisy_gallery_xml",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.xml"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.xml"]
+        },
+        {
+          "name": "stage_daisy_gallery_css",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.css"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.css"]
+        },
+        {
+          "name": "stage_daisy_gallery_toad",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.toad"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.toad"]
+        }
+      ],
+      "install": {
+        "assets": [
+          { "from": "$root/flexUI/assets/daisyui/catalog.json", "to": "bin/daisy_gallery_assets" },
+          { "from": "components.xml", "to": "bin/daisy_gallery_assets" },
+          { "from": "gallery.xml", "to": "bin/daisy_gallery_assets" },
+          { "from": "gallery.css", "to": "bin/daisy_gallery_assets" },
+          { "from": "gallery.toad", "to": "bin/daisy_gallery_assets" }
+        ]
+      },
+      "test": {
+        "name": "test_flexui_daisy_gallery",
+        "labels": ["flexui", "integration", "gpu", "toad"],
+        "args": ["--smoke"]
+      }
+    }
+  }
+}

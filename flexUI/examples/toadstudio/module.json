@@ -5,7 +5,7 @@
       "when": { "os": ["windows", "linux"] },
       "sources": { "files": ["main.cpp", "project.cpp", "workbench.cpp", "stage.cpp", "preview.cpp"] },
       "private": {
-        "deps": ["flexUI_gcanvas_window_host", "flexUI_controller_toad", "flexchart", "pugixml"],
+        "deps": ["flexUI_gcanvas_window_host", "flexUI_controller_toad", "flexchart", "pugixml", "ned_embed"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [

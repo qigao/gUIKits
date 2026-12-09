@@ -159,6 +159,7 @@
             <button id="contact-video" class="action secondary" focusable="true">
               <phone-icon class="icon" focusable="false">video</phone-icon><span>Video</span>
             </button>
+            <button id="contact-chat" class="action secondary" focusable="true"><span>Chat</span></button>
           </div>
           <button id="contact-delete" class="delete-contact" focusable="true">
             <phone-icon class="icon" focusable="false">trash</phone-icon><span>Delete contact</span>
@@ -174,7 +175,7 @@
 
         <section id="settings" class="screen hidden">
           <div class="screen-title-row"><span class="screen-title">Settings</span></div>
-          <span class="screen-subtitle">Choose a line for outgoing calls.</span>
+          <span class="screen-subtitle">Choose a line for calls and chat.</span>
           <div class="setting-stack">
             <button id="personal-line" class="setting-row" focusable="true">
               <phone-icon class="icon" focusable="false">line</phone-icon>
@@ -233,7 +234,7 @@
             </div>
             <div class="field equal-field">
               <span class="field-label">Password</span>
-              <input id="sip-password" class="search-field" placeholder="Session only" password="true" focusable="true"/>
+              <input id="sip-password" class="search-field" placeholder="Session only" type="password" focusable="true"/>
             </div>
           </div>
           <div class="field">
@@ -246,7 +247,7 @@
           </div>
           <div class="registration">
             <span class="field-label">Registration</span>
-            <span id="sip-registration" class="form-status" role="status">Demo mode · Not registered</span>
+            <span id="sip-registration" class="form-status" role="status">Not registered</span>
           </div>
           <div class="action-row">
             <button id="sip-save" class="action secondary" focusable="true"><span>Save</span></button>
@@ -255,21 +256,37 @@
           <button id="sip-unregister" class="small-action hidden" focusable="true"><span>Unregister</span></button>
         </section>
 
-        <section id="ptt-screen" class="screen ptt-screen hidden">
+        <section id="chat-screen" class="screen chat-screen hidden">
           <div class="screen-title-row between">
-            <span class="screen-title">Push to talk</span>
-            <button id="ptt-back" class="small-action hidden" focusable="true"><span>To call</span></button>
+            <span class="screen-title">Chat</span>
+            <button id="chat-back" class="small-action hidden" focusable="true"><span>To call</span></button>
           </div>
-          <div class="ptt-card">
-            <phone-icon class="ptt-wave" focusable="false">wave</phone-icon>
-            <span id="ptt-line" class="ptt-line">Personal channel</span>
-            <span id="ptt-status" class="ptt-state" role="status">Channel ready</span>
+          <div class="field-row between">
+            <span id="chat-line" class="screen-subtitle">Personal · Not registered</span>
+            <button id="chat-account" class="small-action" focusable="true"><span>SIP account</span></button>
           </div>
-          <ptt-paddle id="ptt-paddle" class="ptt-paddle" focusable="true" role="button">
-            <phone-icon class="ptt-mic" focusable="false">mic</phone-icon>
-            <span id="ptt-action" class="ptt-label">Hold to talk</span>
-          </ptt-paddle>
-          <span class="ptt-help">Press and hold the button or Space. Release to listen.</span>
+          <label class="field-label" for="chat-peer">Recipient</label>
+          <div class="field-row">
+            <input id="chat-peer" class="search-field chat-input" placeholder="sip:user@example.com" focusable="true"/>
+            <button id="chat-open" class="small-action" focusable="true"><span>Open</span></button>
+          </div>
+          <repeat id="chat-peers" class="chat-peers" items="$chat_peers" key="id" as="peer">
+            <button class="small-action chat-peer" focusable="true" bind:attr_aria-label="$peer.name" bind:class_selected="$peer.selected"><span bind:text="$peer.name"/></button>
+          </repeat>
+          <div id="chat-log" class="chat-log" role="log" aria-label="Conversation" tabindex="0">
+            <span id="chat-empty" class="screen-subtitle">Open a SIP address to start a conversation.</span>
+            <repeat id="chat-messages" class="chat-messages" items="$chat_messages" key="id" as="message">
+              <div class="chat-bubble" bind:class_outgoing="$message.outgoing">
+                <span class="chat-body" bind:text="$message.text"/>
+                <span class="chat-meta" bind:text="$message.status"/>
+              </div>
+            </repeat>
+          </div>
+          <div class="field-row">
+            <input id="chat-compose" class="search-field chat-input" placeholder="Message" focusable="true"/>
+            <button id="chat-send" class="action primary chat-send" focusable="true"><span>Send</span></button>
+          </div>
+          <span id="chat-status" class="form-status" role="status"/>
         </section>
 
         <section id="call-screen" class="screen hidden">
@@ -290,7 +307,7 @@
               <button id="call-keypad" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
             </div>
             <div class="control-row">
-              <button id="call-ptt" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">mic</phone-icon><span>Push to talk</span></button>
+              <button id="call-chat" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">chat</phone-icon><span>Chat</span></button>
               <button id="call-video" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">video</phone-icon><span>Video</span></button>
             </div>
           </div>
@@ -306,7 +323,7 @@
         <button id="nav-keypad" class="nav-button selected" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
         <button id="nav-recents" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">recents</phone-icon><span>Recents</span></button>
         <button id="nav-contacts" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">contacts</phone-icon><span>Contacts</span></button>
-        <button id="nav-ptt" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">mic</phone-icon><span>PTT</span></button>
+        <button id="nav-chat" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">chat</phone-icon><span>Chat</span></button>
       </nav>
     </div>
 

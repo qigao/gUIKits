@@ -1,0 +1,28 @@
+<ui name="NED">
+  <main id="workbench">
+    <div id="titlebar">
+      <label id="brand">NED</label>
+      <input id="path" aria-label="File or folder path" placeholder="File or folder path"/>
+      <button id="open">Open</button>
+      <button id="save">Save</button>
+      <button id="close" aria-label="Close active tab">Close tab</button>
+    </div>
+    <div id="workspace">
+      <div id="sidebar">
+        <label id="workspace-title">Files</label>
+        <input id="filter" aria-label="Filter current folder" placeholder="Filter files"/>
+        <ned-files id="files" aria-label="Workspace files" focusable="true"/>
+      </div>
+      <div id="editor-pane">
+        <tabs id="tabs" aria-label="Open documents"/>
+        <div id="findbar">
+          <input id="find" aria-label="Find in document" placeholder="Find in document"/>
+          <button id="find-button">Find next</button>
+        </div>
+        <ned-editor id="document" aria-label="Document editor" aria-multiline="true"
+                    role="textbox" focusable="true"/>
+      </div>
+    </div>
+    <label id="status" role="status">Open a file to start editing</label>
+  </main>
+</ui>

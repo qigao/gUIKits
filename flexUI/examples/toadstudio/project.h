@@ -136,6 +136,11 @@ private:
 };
 
 bool container(Xml node);
+bool visual_widget(Xml node);
+bool native_widget(Xml node);
+std::string_view widget_kind(Xml node);
+const char *widget_classes(Xml node);
+Xml first_widget(Xml owner);
 std::string prop(Xml node, std::string_view key);
 std::string binding_value(Xml node, std::string_view key);
 std::string node_label(Xml node);

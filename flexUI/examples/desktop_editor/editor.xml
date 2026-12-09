@@ -1,10 +1,10 @@
 <ui name="FlexUIDesktopEditor" xmlns:on="urn:flexui:event">
-  <main id="editor-shell">
-    <div id="toolbar">
+  <main id="editor-shell" class="daisy-ui flex flex-col" data-theme="business">
+    <div id="toolbar" class="flex items-center gap-4">
       <label id="title">FlexUI Desktop Editor</label>
-      <button id="graph-add-node">Add node</button>
-      <button id="graph-layout">Auto layout</button>
-      <dropdown id="graph-selection-layout" placeholder="Arrange selection"
+      <button id="graph-add-node" class="btn">Add node</button>
+      <button id="graph-layout" class="btn">Auto layout</button>
+      <dropdown id="graph-selection-layout" class="dropdown" placeholder="Arrange selection"
                 aria-label="Arrange selection" focusable="true">
         <option value="left">Align left</option>
         <option value="center-x">Align horizontal centers</option>
@@ -15,11 +15,11 @@
         <option value="distribute-x">Distribute horizontally</option>
         <option value="distribute-y">Distribute vertically</option>
       </dropdown>
-      <button id="save" on:click="save_document">Save</button>
+      <button id="save" class="btn btn-primary" on:click="save_document">Save</button>
     </div>
-    <textarea id="document">Build native desktop interfaces with XML, CSS, Toad, and gCanvas.</textarea>
-    <graph id="graph" focusable="true" />
-    <native-timeline id="timeline" />
+    <textarea id="document" class="textarea">Build native desktop interfaces with XML, CSS, Toad, and gCanvas.</textarea>
+    <graph id="graph" class="card" focusable="true" />
+    <native-timeline id="timeline" class="card" />
     <label id="runtime" role="status">OpenGL · Toad JIT · native DLL service</label>
   </main>
 </ui>

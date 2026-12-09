@@ -145,7 +145,7 @@ void remember(std::vector<std::string> &history, const std::string &text) {
 bool valid_connection(Xml root, std::string_view sender_id, std::string_view signal,
                       std::string_view receiver_id, const SlotCall &call) {
   const auto sender = by_id(root, sender_id);
-  const auto kind = std::string_view(sender.attribute("class").value());
+  const auto kind = widget_kind(sender);
   const auto sender_tag = std::string_view(sender.name());
   const bool click = (kind == "Button" || sender_tag == "action") && signal == "onClick";
   const bool text_change = (kind == "Input" || kind == "Select") && signal == "onChange(text)";
@@ -166,7 +166,7 @@ bool valid_connection(Xml root, std::string_view sender_id, std::string_view sig
   if (receiver_id == "$modal")
     return call.name == "close" && (call.argument == "true" || call.argument == "false");
   const auto receiver = by_id(root, receiver_id);
-  const auto receiver_kind = std::string_view(receiver.attribute("class").value());
+  const auto receiver_kind = widget_kind(receiver);
   if (receiver_kind == "HttpClient") return call.name == "reload" && call.argument.empty();
   if (receiver_kind == "DataTable")
     return (call.name == "filter" || call.name == "filterDepartment") &&
@@ -204,15 +204,52 @@ bool contains(std::string text, const std::string &query) {
   return fold(std::move(text)).find(fold(query)) != std::string::npos;
 }
 
+std::string_view widget_kind(Xml node) {
+  const std::string_view tag = node.name();
+  if (tag == "widget" || tag == "object")
+    return node.attribute("class").value();
+  if (tag == "div" || tag == "main" || tag == "section" || tag == "article" ||
+      tag == "nav" || tag == "header" || tag == "footer" || tag == "aside" ||
+      tag == "form" || tag == "fieldset")
+    return "Panel";
+  if (tag == "button") return "Button";
+  if (tag == "input") return "Input";
+  if (tag == "select") return "Select";
+  if (tag == "switch") return "Switch";
+  if (tag == "label" || tag == "span" || tag == "p" || tag == "legend" ||
+      (tag.size() == 2 && tag[0] == 'h' && tag[1] >= '1' && tag[1] <= '6'))
+    return "Label";
+  return {};
+}
+
+bool native_widget(Xml node) {
+  const std::string_view tag = node.name();
+  return tag != "widget" && tag != "object" && !widget_kind(node).empty();
+}
+
+bool visual_widget(Xml node) {
+  return std::string_view(node.name()) == "widget" || native_widget(node);
+}
+
+const char *widget_classes(Xml node) {
+  return node.attribute(native_widget(node) ? "class" : "tw").value();
+}
+
+Xml first_widget(Xml owner) {
+  for (auto node : owner.children())
+    if (visual_widget(node)) return node;
+  return {};
+}
+
 std::vector<Xml> widgets(Xml owner) {
   std::vector<Xml> result;
-  for (auto node : owner.children("widget"))
-    result.push_back(node);
+  for (auto node : owner.children())
+    if (visual_widget(node)) result.push_back(node);
   return result;
 }
 
 bool container(Xml node) {
-  const std::string_view kind = node.attribute("class").value();
+  const auto kind = widget_kind(node);
   return kind == "Panel" || kind == "Card" || kind == "SplitView" || kind == "Viewport" ||
          kind == "Window";
 }
@@ -220,7 +257,10 @@ bool container(Xml node) {
 std::string prop(Xml node, std::string_view key) {
   const auto name = std::string(key);
   const auto child = node.find_child_by_attribute("property", "name", name.c_str());
-  return child ? child.attribute("value").value() : node.attribute(name.c_str()).value();
+  if (child) return child.attribute("value").value();
+  if (const auto attr = node.attribute(name.c_str())) return attr.value();
+  if (key == "text" && native_widget(node)) return node.text().get();
+  return {};
 }
 
 std::string binding_value(Xml node, std::string_view key) {
@@ -235,6 +275,50 @@ std::string node_label(Xml node) {
       return value;
   }
   return node.attribute("id").value();
+}
+
+static std::string validate_visual_children(Xml owner) {
+  const std::string_view owner_tag = owner.name();
+  unsigned visual_roots = 0;
+  bool native_root = false;
+  for (auto node : owner.children()) {
+    if (((owner_tag == "input" || owner_tag == "select") &&
+         (node.type() == pugi::node_pcdata || node.type() == pugi::node_cdata)) &&
+        !trim(node.value()).empty())
+      return "Unsupported text inside <" + std::string(owner_tag) + ">";
+    if (node.type() != pugi::node_element) continue;
+    const std::string_view tag = node.name();
+    if (owner_tag == "select" && tag == "option") {
+      for (auto content : node.children()) {
+        if (content.type() == pugi::node_element)
+          return "An option in a visual document must contain text";
+      }
+      continue;
+    }
+    if ((owner_tag == "ui" && (tag == "imports" || tag == "nonvisual" || tag == "actions" ||
+                              tag == "connections")) ||
+        (owner_tag != "ui" && (tag == "property" || tag == "bind")))
+      continue;
+    if (!visual_widget(node) || owner_tag == "input" || owner_tag == "select" ||
+        owner_tag == "label") {
+      return "Unsupported <" + std::string(tag) + "> inside <" + std::string(owner_tag) + ">";
+    }
+    if (owner_tag == "ui") {
+      ++visual_roots;
+      native_root |= native_widget(node);
+      if (native_root && visual_roots > 1)
+        return "A native visual document requires one root control";
+    }
+    if (native_widget(node)) {
+      for (auto attr : node.attributes()) {
+        const std::string_view name = attr.name();
+        if (name.rfind("on:", 0) == 0 || name.rfind("bind:", 0) == 0)
+          return "Use ToadStudio connections and bindings for " + std::string(name);
+      }
+    }
+    if (auto error = validate_visual_children(node); !error.empty()) return error;
+  }
+  return {};
 }
 
 std::string token_group(std::string_view token) {
@@ -301,13 +385,19 @@ bool Document::update(std::string text, const Validate &validate) {
     return false;
   }
   error.clear();
+  if (type == "ui") {
+    error = validate_visual_children(root);
+    if (!error.empty()) return false;
+  }
   std::set<std::string> ids;
   if (type != "project") {
     for_nodes(root, [&](Xml node) {
       const auto tag = std::string_view(node.name());
-      if (tag != "widget" && tag != "object" && tag != "action")
+      if (!visual_widget(node) && tag != "object" && tag != "action" && tag != "option")
         return;
       const std::string id = node.attribute("id").value();
+      if (id.empty() && (native_widget(node) || tag == "option"))
+        return;
       if (!identifier(id))
         error = "Invalid component ID: " + id;
       else if (!ids.insert(id).second)
@@ -426,7 +516,7 @@ void Project::select(std::string doc, std::string id) {
   if (docs.find(doc) == docs.end())
     return;
   if (id.empty())
-    id = root(doc).child("widget").attribute("id").value();
+    id = first_widget(root(doc)).attribute("id").value();
   state.selection = {std::move(doc), std::move(id)};
 }
 
@@ -442,7 +532,7 @@ bool Project::edit_source(std::string text) {
   });
   ++revision;
   if (valid && !selected())
-    state.selection.id = root(state.selection.doc).child("widget").attribute("id").value();
+    state.selection.id = first_widget(root(state.selection.doc)).attribute("id").value();
   return valid;
 }
 
@@ -483,7 +573,7 @@ std::string Project::validate_references(std::string_view replacement, Xml candi
     const auto &document_name = name;
     const auto tree = document_root(name);
     for_nodes(tree, [&](Xml item) {
-      if (!error.empty() || std::string_view(item.name()) != "widget") return;
+      if (!error.empty() || !visual_widget(item)) return;
       const auto action = prop(item, "action");
       if (!action.empty()) {
         const auto local = by_id(tree, action);
@@ -554,6 +644,10 @@ bool Project::property(std::string key, std::string value) {
   if (key == "id") return rename(value);
   if (std::string_view(item.name()) == "action")
     attribute(item, key.c_str(), value);
+  else if (native_widget(item)) {
+    if (key == "text" && !item.attribute("text")) item.text().set(value.c_str());
+    else attribute(item, key.c_str(), value);
+  }
   else
     attribute(set_named(item, "property", "name", key), "value", value);
   return commit(doc);
@@ -576,9 +670,9 @@ bool Project::binding(std::string key, std::string value) {
 bool Project::set_classes(std::string tokens) {
   auto &doc = active();
   const auto item = selected();
-  if (!item || std::string_view(item.name()) != "widget" || !can_edit(doc))
+  if (!item || !visual_widget(item) || !can_edit(doc))
     return false;
-  attribute(item, "tw", trim(std::move(tokens)));
+  attribute(item, native_widget(item) ? "class" : "tw", trim(std::move(tokens)));
   return commit(doc);
 }
 
@@ -586,7 +680,7 @@ bool Project::set_style_group(std::string_view group, std::string token) {
   const auto item = selected();
   if (!item)
     return false;
-  auto tokens = words(item.attribute("tw").value());
+  auto tokens = words(widget_classes(item));
   const auto prefix = state.variant.empty() ? "" : state.variant + ":";
   tokens.erase(std::remove_if(tokens.begin(), tokens.end(),
                               [&](const std::string &existing) {
@@ -622,10 +716,10 @@ bool Project::insert(const Json &item, Selection target) {
     if (std::string_view(tree.name()) != "ui")
       return false;
     if (!destination)
-      destination = tree.child("widget");
+      destination = first_widget(tree);
     if (destination && !container(destination))
       destination = destination.parent();
-    if (!destination || std::string_view(destination.name()) != "widget")
+    if (!destination || !visual_widget(destination))
       destination = tree;
     child = destination.append_child("widget");
     attribute(child, "tw", item.value("tw", ""));
@@ -669,7 +763,7 @@ bool Project::referenced_outside_document(std::string_view id) const {
     if (name == state.selection.doc || node(name, id)) continue;
     bool used = false;
     for_nodes(doc.parsed.document_element(), [&](Xml item) {
-      if (std::string_view(item.name()) == "widget") used |= id == prop(item, "action");
+      if (visual_widget(item)) used |= id == prop(item, "action");
     });
     if (used) return true;
   }
@@ -749,8 +843,13 @@ bool Project::move(int direction) {
   auto item = selected();
   if (!item || !can_edit(doc))
     return false;
-  const auto sibling =
-      direction < 0 ? item.previous_sibling(item.name()) : item.next_sibling(item.name());
+  const auto step = [&](Xml node) {
+    return direction < 0 ? node.previous_sibling() : node.next_sibling();
+  };
+  auto sibling = step(item);
+  while (sibling && (visual_widget(item) ? !visual_widget(sibling)
+                                        : std::string_view(sibling.name()) != item.name()))
+    sibling = step(sibling);
   if (!sibling)
     return false;
   if (direction < 0)
@@ -767,24 +866,23 @@ Project::WidgetMove Project::resolve_widget_move(const Selection &source, const 
     return {};
   const auto item = node(source.doc, source.id);
   const auto anchor = node(target.doc, target.id);
-  if (std::string_view(item.name()) != "widget" ||
-      std::string_view(item.parent().name()) != "widget" ||
-      std::string_view(anchor.name()) != "widget" || item == anchor)
+  if (!visual_widget(item) || !visual_widget(item.parent()) || !visual_widget(anchor) ||
+      item == anchor)
     return {};
 
   const auto parent = drop == WidgetDrop::Inside ? anchor : anchor.parent();
-  if (std::string_view(parent.name()) != "widget" || !container(parent) ||
-      std::string_view(parent.attribute("class").value()) == "Viewport")
+  if (!visual_widget(parent) || !container(parent) || widget_kind(parent) == "Viewport")
     return {};
   for (auto ancestor = parent; ancestor; ancestor = ancestor.parent())
     if (ancestor == item)
       return {};
 
-  if (parent == item.parent() &&
-      ((drop == WidgetDrop::Before && item.next_sibling("widget") == anchor) ||
-       (drop == WidgetDrop::After && item.previous_sibling("widget") == anchor) ||
-       (drop == WidgetDrop::Inside && !item.next_sibling("widget"))))
-    return {};
+  if (parent == item.parent()) {
+    auto sibling = drop == WidgetDrop::After ? item.previous_sibling() : item.next_sibling();
+    while (sibling && !visual_widget(sibling))
+      sibling = drop == WidgetDrop::After ? sibling.previous_sibling() : sibling.next_sibling();
+    if (drop == WidgetDrop::Inside ? !sibling : sibling == anchor) return {};
+  }
   return {item, parent, anchor};
 }
 
@@ -818,7 +916,7 @@ bool Project::move_widget(const Selection &source, const Selection &target, Widg
 bool Project::wrap_row() {
   auto &doc = active();
   const auto item = selected();
-  if (std::string_view(item.name()) != "widget" || !can_edit(doc))
+  if (!visual_widget(item) || !can_edit(doc))
     return false;
   auto panel = item.parent().insert_child_before("widget", item);
   attribute(panel, "id", unique(root(state.selection.doc), "flexPanel"));
@@ -834,7 +932,7 @@ bool Project::wrap_row() {
 bool Project::toggle_axis() {
   if (!container(selected()))
     return false;
-  const std::string classes = selected().attribute("tw").value();
+  const std::string classes = widget_classes(selected());
   return set_style_group("axis",
                          classes.find("flex-col") != std::string::npos ? "flex-row" : "flex-col");
 }
@@ -966,8 +1064,12 @@ std::string Project::types() const {
     for (auto n : tree.child("actions").children("action"))
       emit(n, "Native");
     for_nodes(tree, [&](Xml n) {
-      if (std::string_view(n.name()) == "widget")
-        emit(n, "Native");
+      if (visual_widget(n) && n.attribute("id")) {
+        if (native_widget(n))
+          out << "  readonly " << n.attribute("id").value() << ": Native." << widget_kind(n) << ";\n";
+        else
+          emit(n, "Native");
+      }
     });
     out << "}\n";
   }

@@ -1,6 +1,8 @@
 {
   "modules": [
     "examples",
+    "examples/android_notes",
+    "examples/daisy_gallery",
     "examples/desktop_editor",
     "examples/inspector",
     "examples/nexusrtc",
@@ -16,6 +18,34 @@
     "tests"
   ],
   "targets": {
+    "flexUI_daisyui": {
+      "kind": "static",
+      "public": { "includeDirs": ["modules/daisyui/include"] },
+      "sources": { "files": ["$builddir/generated/flexUI/daisyui_stylesheet.cpp"] },
+      "preTasks": [
+        {
+          "name": "embed_daisyui_styles",
+          "tool": "embed-flexui-assets",
+          "inputs": [
+            "modules/daisyui/daisyui_stylesheet.cpp.in",
+            "assets/daisyui/themes.css",
+            "assets/daisy_components.css",
+            "$root/tools/slate/embed_flexui_assets.py"
+          ],
+          "outputs": ["$builddir/generated/flexUI/daisyui_stylesheet.cpp"],
+          "args": [
+            "$moduledir/modules/daisyui/daisyui_stylesheet.cpp.in",
+            "$builddir/generated/flexUI/daisyui_stylesheet.cpp",
+            "DAISYUI_THEMES_CPP", "$moduledir/assets/daisyui/themes.css",
+            "DAISYUI_COMPONENTS_CPP", "$moduledir/assets/daisy_components.css"
+          ]
+        }
+      ],
+      "install": {
+        "headers": [{ "from": "modules/daisyui/include", "to": "include" }],
+        "assets": [{ "from": "assets/daisyui/LICENSE", "to": "share/licenses/flexUI_daisyui" }]
+      }
+    },
     "flexUI_jinja_xml": {
       "kind": "static",
       "public": {
@@ -150,9 +180,9 @@
           "tool": "embed-flexui-assets",
           "args": [
             "$root/flexUI/src/default_style_assets.cpp.in",
-            "$root/tools/shadcn-ir/schema/utility_whitelist.json",
-            "$root/flexUI/assets/default_theme.css",
-            "$builddir/generated/flexUI/generated/default_style_assets.cpp"
+            "$builddir/generated/flexUI/generated/default_style_assets.cpp",
+            "FLEXUI_DEFAULT_UTILITY_WHITELIST_CPP", "$root/tools/shadcn-ir/schema/utility_whitelist.json",
+            "FLEXUI_DEFAULT_THEME_CPP", "$root/flexUI/assets/default_theme.css"
           ],
           "inputs": [
             "$root/flexUI/src/default_style_assets.cpp.in",

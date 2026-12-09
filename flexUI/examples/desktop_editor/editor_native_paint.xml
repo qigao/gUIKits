@@ -1,6 +1,6 @@
 <ui name="FlexUIDesktopEditorNativePaint" xmlns:on="urn:flexui:event">
-  <main id="editor-shell">
-    <div id="toolbar">
+  <main id="editor-shell" class="daisy-ui flex flex-col" data-theme="business">
+    <div id="toolbar" class="flex gap-4">
       <div id="preview-toolbar">
         <image id="preview" src="desktop_editor_assets/preview.ppm" focusable="false"
                native-paint="image-tint-strength-0 hover:image-tint-strength-100 image-tint-color-[#00ff00]"
@@ -33,9 +33,9 @@
         </div>
         <label id="preview-caption">Tint · Group · Blur</label>
       </div>
-      <button id="save" on:click="save_document">Save</button>
+      <button id="save" class="btn btn-primary" on:click="save_document">Save</button>
     </div>
-    <textarea id="document">Build native desktop interfaces with XML, Native Tailwind, Toad, and gCanvas.</textarea>
+    <textarea id="document" class="textarea">Build native desktop interfaces with XML, Native Tailwind, Toad, and gCanvas.</textarea>
     <label id="runtime">gCanvas · Slang material · isolated groups · Gaussian5 / Gaussian17 · Toad JIT</label>
   </main>
 </ui>

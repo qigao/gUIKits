@@ -27,6 +27,17 @@
         "args": ["--smoke"],
         "program": "${artifact:flexui_streamflow}"
       }
+    },
+    "flexui_streamflow_compact_smoke_test": {
+      "kind": "header_only",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "runtimeDeps": ["flexui_streamflow"],
+      "test": {
+        "name": "test_flexui_streamflow_smoke_compact",
+        "labels": ["flexui", "integration", "gpu"],
+        "args": ["--compact-smoke"],
+        "program": "${artifact:flexui_streamflow}"
+      }
     }
   }
 }

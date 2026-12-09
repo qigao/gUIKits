@@ -882,12 +882,7 @@ struct UiBindingRuntime::Impl {
             if (target.dropdown) target.dropdown->set_selected_value(target.previous);
             else if (target.tabs) target.tabs->set_active_id(target.previous);
             else if (target.select) {
-              const auto& opts = target.select->options();
-              int idx = -1;
-              for (std::size_t i = 0; i < opts.size(); ++i) {
-                if (opts[i] == target.previous) { idx = static_cast<int>(i); break; }
-              }
-              target.select->set_selected_index(idx);
+              target.select->set_selected_index(target.select->find_option_index(target.previous));
             }
           } else if constexpr (std::is_same_v<T, VisibleTarget>) {
             if (target.previous) {
@@ -1548,15 +1543,7 @@ bool UiBindingRuntime::update() {
                 }
               } else if (target.select) {
                 if (target.select->selected_value() != input->second) {
-                  const auto& opts = target.select->options();
-                  int found_index = -1;
-                  for (std::size_t idx = 0; idx < opts.size(); ++idx) {
-                    if (opts[idx] == input->second) {
-                      found_index = static_cast<int>(idx);
-                      break;
-                    }
-                  }
-                  target.select->set_selected_index(found_index);
+                  target.select->set_selected_index(target.select->find_option_index(input->second));
                 }
               }
             } else if constexpr (std::is_same_v<T, CustomPropertyTarget>) {

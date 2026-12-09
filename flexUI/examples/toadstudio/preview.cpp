@@ -37,6 +37,7 @@ constexpr auto css = R"(
 
 struct Control {
   std::string id, kind, text, text_binding, value_binding, action, document, options_source;
+  bool native_markup = false;
 };
 struct Link {
   std::string sender, signal, target, owner;
@@ -108,18 +109,36 @@ void append_page(Page &page, const Project &project, Xml parent, const std::stri
 void lower_widget(Page &page, const Project &project, Xml parent, Xml source,
                   const std::string &document, const std::string &scope, unsigned depth) {
   const std::string id = source.attribute("id").value();
-  Control control{scope + id, source.attribute("class").value(),
+  const bool native = native_widget(source);
+  Control control{id.empty() ? id : scope + id, std::string(widget_kind(source)),
                   prop(source, "text"), binding_value(source, "text"),
                   binding_value(source, "value"), prop(source, "action"), document,
-                  prop(source, "optionsFrom")};
-  auto element = parent.append_child(tag(control.kind));
-  element.append_attribute("id") = control.id.c_str();
-  const auto classes = std::string(source.attribute("tw").value()) +
+                  prop(source, "optionsFrom"), native};
+  auto element = parent.append_child(native ? source.name() : tag(control.kind));
+  if (!control.id.empty()) element.append_attribute("id") = control.id.c_str();
+  const auto classes = std::string(widget_classes(source)) +
       (control.kind == "DataTable" ? " rad-preview-table" :
        control.kind == "Chart" ? " rad-preview-chart" :
        container(source) ? "" : " rad-preview-control");
   element.append_attribute("class") = classes.c_str();
-  if (control.kind == "Chart") {
+  if (native) {
+    for (auto attribute : source.attributes()) {
+      const std::string_view name = attribute.name();
+      if (name == "id" || name == "class") continue;
+      std::string value = attribute.value();
+      if (!scope.empty() &&
+          (name == "for" || name == "aria-labelledby" || name == "aria-describedby" ||
+           name == "aria-controls" || name == "aria-owns")) {
+        std::istringstream refs(value);
+        value.clear();
+        for (std::string ref; refs >> ref;) {
+          if (!value.empty()) value += ' ';
+          value += scope + ref;
+        }
+      }
+      element.append_attribute(attribute.name()) = value.c_str();
+    }
+  } else if (control.kind == "Chart") {
     const auto spec = prop(source, "spec");
     flex::chart::AstProgram program;
     std::string error;
@@ -140,6 +159,10 @@ void lower_widget(Page &page, const Project &project, Xml parent, Xml source,
   } else if (control.kind == "Input") {
     element.append_attribute("placeholder") = prop(source, "placeholder").c_str();
     element.append_attribute("value") = prop(source, "value").c_str();
+    for (const auto *key : {"type", "password", "readonly", "disabled"}) {
+      const auto value = prop(source, key);
+      if (!value.empty()) element.append_attribute(key) = value.c_str();
+    }
   } else if (control.kind == "Switch") {
     element.text() = control.text.c_str();
     element.append_attribute("checked") = (prop(source, "checked") == "true") ? "true" : "false";
@@ -152,10 +175,16 @@ void lower_widget(Page &page, const Project &project, Xml parent, Xml source,
              control.kind == "Badge" || control.kind == "StatusBadge") {
     element.text() = control.text.c_str();
   }
-  page.controls.push_back(std::move(control));
-  for (auto child : source.children("widget"))
-    lower_widget(page, project, element, child, document, scope, depth);
-  if (std::string_view(source.attribute("class").value()) != "Viewport") return;
+  if (!control.id.empty()) page.controls.push_back(std::move(control));
+  for (auto child : source.children()) {
+    if (visual_widget(child))
+      lower_widget(page, project, element, child, document, scope, depth);
+    else if (native && (child.type() == pugi::node_pcdata || child.type() == pugi::node_cdata ||
+                         (std::string_view(source.name()) == "select" &&
+                          std::string_view(child.name()) == "option")))
+      element.append_copy(child);
+  }
+  if (widget_kind(source) != "Viewport") return;
   for (const auto &[name, manifest] : project.docs) {
     if (!manifest.error.empty()) continue;
     const auto window = project.root(name).child("windows")
@@ -198,7 +227,7 @@ void append_page(Page &page, const Project &project, Xml parent, const std::stri
   const auto root = project.root(document);
   if (std::string_view(root.name()) != "ui")
     throw std::runtime_error("Select a visual .ui.xml document");
-  for (auto child : root.children("widget"))
+  for (auto child : widgets(root))
     lower_widget(page, project, parent, child, document, scope, depth);
   for (auto source : root.child("connections").children("connection")) {
     const std::string receiver = source.attribute("receiver").value();
@@ -420,6 +449,12 @@ struct Preview::State {
         }
         input->set_change_callback([this, id](const std::string &value) { dispatch(id, "onChange(text)", value); });
       } else if (auto *select = host_element->widget_as<SelectWidget>()) {
+        if (control.native_markup && control.options_source.empty()) {
+          select->set_change_callback([this, id](int, const std::string &value) {
+            dispatch(id, "onChange(text)", value);
+          });
+          continue;
+        }
         std::vector<std::string> options = {control.text};
         if (!control.options_source.empty()) {
           const auto dot = control.options_source.find('.');

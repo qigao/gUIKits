@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embed the default FlexUI styles using the production C++ template."""
+"""Embed FlexUI text assets as portable C++ raw string literals."""
 
 from pathlib import Path
 import sys
@@ -15,10 +15,14 @@ def cpp_literals(path):
 
 
 def main():
-    template, whitelist, theme, output = map(Path, sys.argv[1:])
-    source = template.read_text(encoding="utf-8")
-    source = source.replace("@FLEXUI_DEFAULT_UTILITY_WHITELIST_CPP@", cpp_literals(whitelist))
-    source = source.replace("@FLEXUI_DEFAULT_THEME_CPP@", cpp_literals(theme))
+    template, output, *assets = sys.argv[1:]
+    source = Path(template).read_text(encoding="utf-8")
+    for name, asset in zip(assets[::2], assets[1::2], strict=True):
+        token = f"@{name}@"
+        if token not in source:
+            raise ValueError(f"Missing {token} in {template}")
+        source = source.replace(token, cpp_literals(Path(asset)))
+    output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(source, encoding="utf-8")
 

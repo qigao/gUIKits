@@ -6,6 +6,7 @@
         "deps": [
           "flexUI_gcanvas_plugin_window_host",
           "flexUI_controller_toad",
+          "flexUI_daisyui",
           "chart_ui",
           "salts",
           "native_threads"

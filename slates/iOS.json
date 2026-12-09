@@ -1,0 +1,40 @@
+{
+  "env": ["IPHONEOS_SDK_ROOT", "FLEXUI_IOS_VCPKG_ROOT", "TELEMOJI_GCANVAS_SOURCE_ROOT", "TELEMOJI_MOLTENVK_ROOT"],
+  "platforms": {
+    "ios-arm64": {
+      "os": "ios",
+      "arch": "arm64",
+      "toolchains": [{
+        "id": "iphoneos-clang-arm64",
+        "vcpkgTriplet": "arm64-ios",
+        "vcpkgRoot": "${envPath:FLEXUI_IOS_VCPKG_ROOT}"
+      }]
+    }
+  },
+  "toolchains": {
+    "iphoneos-clang-arm64": {
+      "driver": "clang",
+      "hostOs": "macos",
+      "triple": "arm64-apple-ios15.0",
+      "sysroot": "${envPath:IPHONEOS_SDK_ROOT}",
+      "cc": "clang",
+      "cxx": "clang++",
+      "ar": "ar",
+      "ld": "clang++"
+    }
+  },
+  "presets": {
+    "telemoji-ios": {
+      "inherits": "release",
+      "targetPlatform": "ios-arm64",
+      "toolchain": "iphoneos-clang-arm64"
+    }
+  },
+  "tools": {
+    "telemoji-ios": {
+      "program": "python3",
+      "args": ["-B", "$root/flexUI/examples/telemoji/ios/build_app.py"],
+      "description": "Build the Telemoji iOS device app with Slate and package its app bundle"
+    }
+  }
+}

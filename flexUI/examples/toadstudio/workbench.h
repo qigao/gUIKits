@@ -50,18 +50,11 @@ struct FieldPlacement {
   float font_size = 0;
 };
 
-struct CodeViewport {
-  float scroll = 0;
-  float padding_top = 8;
-  float line_height = 25;
-};
-
 struct Controls {
   std::function<std::string(Field)> read;
   std::function<void(Field, std::string)> write;
   std::function<void(Field)> focus;
   std::function<float(const std::string &, const char *, float, bool)> measure;
-  std::function<CodeViewport()> code_viewport;
   std::function<void()> save;
 };
 

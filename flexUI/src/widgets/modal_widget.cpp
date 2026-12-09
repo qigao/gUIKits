@@ -185,6 +185,14 @@ void ModalWidget::render_dialog(RenderCommandList& commands, const Element& elem
 
   if (opacity_ > 0.5f) {
     render_header(commands, elem, render_x, render_y, render_w);
+    if (style && !elem.text().empty()) {
+      Color text = style->get_variable_color("--modal-text", Color::Black);
+      text.a *= opacity_;
+      const auto body = layout_text_block(style, elem.text(), render_x + 20.0f,
+          render_y + 70.0f, std::max(0.0f, render_w - 40.0f),
+          std::max(0.0f, render_h - 82.0f), text, TextVerticalAlign::Top);
+      emit_text_block(commands, body);
+    }
   }
 }
 
@@ -236,6 +244,12 @@ void ModalWidget::render_header(RenderCommandList& commands, const Element& elem
 
 bool ModalWidget::handle_event(const Event& event, Element& elem) {
   if (!open_) return false;
+
+  if (event.type == EventType::KeyDown && event.key == KeyCode::Escape) {
+    close();
+    elem.mark_paint_dirty();
+    return true;
+  }
 
   if (event.type == EventType::MouseDown) {
     const auto bounds = current_dialog_bounds(elem);

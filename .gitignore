@@ -9,6 +9,8 @@ conan-cache/
 coverage.xml
 .vcpkg*
 vcpkg*
+!ned/ports/*/vcpkg.json
+ned/.build/
 .codegraph/
 .worktrees/
 
@@ -24,6 +26,7 @@ vcpkg*
 _ReSharper*
 *.log
 .cache/
+.gradle/
 
 # Compiled Object files
 *.slo
@@ -85,10 +88,18 @@ Thumbs.db
 projects/
 assets
 
-# flexUI's default theme is a reviewed build input embedded in the library.
+!flexUI/examples/android_notes/src/main/assets/
+flexUI/examples/android_notes/src/main/assets/*
+!flexUI/examples/android_notes/src/main/assets/notes.css
+!flexUI/examples/android_notes/src/main/assets/notes.toad
+!flexUI/examples/android_notes/src/main/assets/notes.xml
+
+# Reviewed FlexUI stylesheets.
 !flexUI/assets/
 flexUI/assets/*
 !flexUI/assets/default_theme.css
+!flexUI/assets/daisy_components.css
+!flexUI/assets/daisyui/
 
 # Security - Additional protection for keys anywhere in the tree
 license_encryption.key

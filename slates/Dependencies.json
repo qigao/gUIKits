@@ -10,7 +10,7 @@
       "kind": "header_only",
       "variants": [
         {
-          "when": { "os": "linux" },
+          "when": { "os": ["linux", "android", "ios"] },
           "public": {
             "requiredIncludeDirs": ["$vcpkg/include"],
             "libs": ["$vcpkgConfig/lib/liblexbor_static.a"]
@@ -26,7 +26,10 @@
       "when": { "os": ["windows", "macos"] },
       "provider": { "root": "$vcpkg", "port": "lexbor" }
     },
-    "miniz": { "provider": { "root": "$vcpkg", "port": "miniz" } },
+    "miniz": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "miniz" }
+    },
     "mir_static": {
       "provider": { "root": "$vcpkg", "port": "mir-jit" },
       "variants": [
@@ -35,16 +38,23 @@
     },
     "nlohmann_json": { "provider": { "root": "$vcpkg", "port": "nlohmann-json" } },
     "OpenXLSX": {
+      "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "root": "$vcpkg", "port": "openxlsx", "pc": "OpenXLSX", "static": true },
       "variants": [
         { "when": { "os": "windows" }, "runtimeDeps": ["boost_nowide", "miniz", "pugixml"] }
       ]
     },
     "pugixml": { "provider": { "root": "$vcpkg", "port": "pugixml" } },
-    "sdl2": { "provider": { "root": "$vcpkg", "port": "sdl2" } },
+    "sdl2": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "sdl2" }
+    },
     "stb": { "provider": { "root": "$vcpkg", "port": "stb" } },
     "tree_sitter": { "provider": { "root": "$vcpkg", "port": "tree-sitter" } },
-    "tree_sitter_c": { "provider": { "root": "$vcpkg", "port": "tree-sitter-c" } },
+    "tree_sitter_c": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "tree-sitter-c" }
+    },
     "zlib": { "provider": { "root": "$vcpkg", "port": "zlib" } },
     "zstd": { "provider": { "root": "$vcpkg", "port": "zstd" } }
   }

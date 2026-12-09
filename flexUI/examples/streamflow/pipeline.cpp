@@ -70,6 +70,158 @@ std::string join_strings(const std::vector<std::string> &items, const char *sep)
   return out;
 }
 
+const PortDef *find_port(const std::vector<PortDef> &ports, const std::string &id) {
+  const auto it = std::find_if(ports.begin(), ports.end(),
+                               [&](const PortDef &port) { return port.id == id; });
+  return it == ports.end() ? nullptr : &*it;
+}
+
+bool reaches_node(const std::vector<FlowEdge> &edges, const std::string &start,
+                  const std::string &target) {
+  std::vector<std::string> pending{start};
+  std::unordered_set<std::string> visited;
+  while (!pending.empty()) {
+    auto current = std::move(pending.back());
+    pending.pop_back();
+    if (current == target) return true;
+    if (!visited.insert(current).second) continue;
+    for (const auto &edge : edges) {
+      if (edge.from_node == current) pending.push_back(edge.to_node);
+    }
+  }
+  return false;
+}
+
+bool frame_contains_node(const GroupFrame &frame, const FlowNode &node) {
+  const float cx = node.x + PipelineState::kNodeWidth * 0.5f;
+  const float cy = node.y + 65.0f;
+  return cx >= frame.x && cx <= frame.x + frame.w && cy >= frame.y && cy <= frame.y + frame.h;
+}
+
+PrivacyMask make_privacy_mask(const NodeParams &params) {
+  const int block_size = std::clamp(params.mosaic_size, 6, 28);
+  if (params.privacy_region == "left-lane") return {0.08f, 0.44f, 0.28f, 0.32f, block_size};
+  if (params.privacy_region == "right-gate") return {0.62f, 0.36f, 0.28f, 0.32f, block_size};
+  return {0.33f, 0.36f, 0.34f, 0.28f, block_size};
+}
+
+std::string privacy_filter(const PrivacyMask &mask, std::size_t index) {
+  const std::string suffix = std::to_string(index) + "]";
+  const std::string base = "[base" + suffix;
+  const std::string roi = "[roi" + suffix;
+  const std::string mosaic = "[mosaic" + suffix;
+  const std::string x = std::to_string(mask.x);
+  const std::string y = std::to_string(mask.y);
+  const std::string size = std::to_string(mask.block_size);
+  return "split" + base + roi + ";" + roi +
+         "crop=w=iw*" + std::to_string(mask.width) + ":h=ih*" + std::to_string(mask.height) +
+         ":x=iw*" + x + ":y=ih*" + y + ",pixelize=w=" + size + ":h=" + size +
+         mosaic + ";" + base + mosaic + "overlay=x=main_w*" + x + ":y=main_h*" + y;
+}
+
+std::string escape_filter_option(const std::string &value) {
+  // Escape the option value, then escape that result for the enclosing filtergraph.
+  const auto escape = [](const std::string &text, const std::string &special) {
+    std::string result;
+    for (const char c : text) {
+      if (special.find(c) != std::string::npos) result += '\\';
+      result += c;
+    }
+    return result;
+  };
+  return escape(escape(value, "\\': \t\r\n"), "\\'[],;");
+}
+
+std::string shell_arg(const std::string &value) {
+  std::string quoted = "'";
+  for (const char c : value) {
+    if (c == '\'') quoted += "'\\''";
+    else quoted += c;
+  }
+  return quoted + "'";
+}
+
+std::string compile_publish_command(const StreamContext &ctx) {
+  if (ctx.active_processors.empty()) return {};
+  std::ostringstream out;
+  out << "ffmpeg -rtsp_transport tcp -i " << shell_arg("rtsp://127.0.0.1:554/live/" + ctx.base_stream_id)
+      << " -map 0:v:0 -map '0:a?'";
+  if (!ctx.ffmpeg_video_filters.empty()) {
+    out << " -vf " << shell_arg(join_strings(ctx.ffmpeg_video_filters, ","));
+  }
+  if (!ctx.ffmpeg_audio_filters.empty()) {
+    out << " -af " << shell_arg(join_strings(ctx.ffmpeg_audio_filters, ","));
+  }
+  out << " -c:v " << (ctx.codec == "H.265" ? "libx265" : "libx264")
+      << " -preset veryfast -b:v " << ctx.bitrate_kbps
+      << "k -c:a aac -f flv " << shell_arg("rtmp://127.0.0.1:1935/" + ctx.derived_stream_id);
+  return out.str();
+}
+
+std::string stream_endpoint(const FlowNode &node, const StreamContext &ctx) {
+  if (ctx.derived_stream_id.empty()) return {};
+  if (node.subtype == "out_webrtc") return "webrtc://127.0.0.1:" + std::to_string(node.params.ice_port) + "/" + ctx.derived_stream_id;
+  if (node.subtype == "out_hls") return "http://127.0.0.1:80/" + ctx.derived_stream_id + "/hls.m3u8";
+  if (node.subtype == "out_record") return "/data/zlm/record/" + ctx.derived_stream_id + "/";
+  if (node.subtype == "out_rtmp_cdn") {
+    const auto &url = node.params.cdn_url;
+    return url.empty() ? std::string{} : url + (url.back() == '/' ? "" : "/") + ctx.base_stream_id;
+  }
+  if (node.subtype == "src_rtmp") return "rtmp://127.0.0.1:1935/" + ctx.derived_stream_id;
+  if (node.subtype == "src_srt") return "srt://127.0.0.1:9000?streamid=#!::r=" + ctx.derived_stream_id + ",m=publish";
+  return "rtsp://127.0.0.1:554/" + ctx.derived_stream_id;
+}
+
+json node_settings(const FlowNode &node) {
+  const auto &p = node.params;
+  if (node.category == NodeCategory::Source) {
+    json settings = {{"streamId", p.stream_id}, {"fps", p.fps}, {"bitrateKbps", p.bitrate_kbps},
+                     {"scene", p.scene}};
+    if (node.subtype == "src_gb") {
+      settings["deviceId"] = p.device_id;
+      settings["transport"] = p.transport;
+    }
+    if (node.subtype == "src_srt") settings["latencyMs"] = p.srt_latency_ms;
+    return settings;
+  }
+  if (node.category == NodeCategory::Router) {
+    return {{"hookUrl", p.hook_url}, {"gopCache", p.gop_cache}, {"routes", node.router_routes}};
+  }
+  if (node.subtype == "app_ai") {
+    return {{"model", p.ai_model}, {"confidence", p.ai_conf}, {"drawBoxes", p.ai_draw_boxes},
+            {"classes", p.ai_classes}};
+  }
+  if (node.subtype == "app_osd") {
+    return {{"text", p.osd_text}, {"position", p.osd_position}, {"timestamp", p.osd_timestamp}};
+  }
+  if (node.subtype == "app_transcode") {
+    return {{"codec", p.codec}, {"resolution", p.resolution}, {"bitrateKbps", p.bitrate_kbps}};
+  }
+  if (node.subtype == "app_filter") {
+    return {{"filter", p.filter}, {"zoomCrop", p.zoom_crop}, {"audioGainDb", p.audio_gain_db}};
+  }
+  if (node.subtype == "app_privacy") {
+    return {{"region", p.privacy_region}, {"mosaicSize", p.mosaic_size}, {"label", p.mask_label}};
+  }
+  if (node.subtype == "out_webrtc") return {{"icePort", p.ice_port}};
+  if (node.subtype == "out_hls") return {{"segmentSeconds", p.hls_segment_sec}};
+  if (node.subtype == "out_record") {
+    return {{"segmentMinutes", p.segment_minutes}, {"retentionDays", p.retention_days}};
+  }
+  if (node.subtype == "out_rtmp_cdn") return {{"cdnUrl", p.cdn_url}};
+  return json::object();
+}
+
+std::string compile_sink(const FlowNode &node, const StreamContext &ctx) {
+  const auto endpoint = stream_endpoint(node, ctx);
+  std::string output = "# " + node.subtype + " " + json(endpoint).dump() + " " + node_settings(node).dump();
+  if (node.subtype == "out_rtmp_cdn" && !endpoint.empty()) {
+    output += "\nffmpeg -rtsp_transport tcp -i " + shell_arg("rtsp://127.0.0.1:554/" + ctx.derived_stream_id) +
+              " -c copy -f flv " + shell_arg(endpoint);
+  }
+  return output;
+}
+
 } // namespace
 
 const ColorTheme &frame_theme(const std::string &key) {
@@ -177,12 +329,16 @@ void PipelineState::load_preset(const std::string &preset_id) {
   edges.clear();
   clear_selection();
   undo_snapshot.reset();
+  toast_has_undo = false;
   dirty = false;
 
   if (preset_id == "blank") {
     project_name_zh = "新建空白编排工程";
     project_name_en = "Blank Pipeline Project";
-    show_toast(lang == Lang::Zh ? "已创建空白画布工程" : "Created blank pipeline canvas");
+    auto core = make_node_from_template("core_gateway", 392.0f, 170.0f);
+    core.locked = true;
+    nodes.push_back(std::move(core));
+    show_toast(lang == Lang::Zh ? "已创建空白工程" : "Created blank pipeline");
     return;
   }
 
@@ -199,9 +355,13 @@ void PipelineState::load_preset(const std::string &preset_id) {
     auto s2 = make_node_from_template("src_gb", 46.0f, 330.0f);
     s2.id = "gb_src_2";
     s2.title = {"周界红外枪机 #02", "Perimeter GB Bullet #02"};
+    s2.params.device_id = "34020000001320000002";
     auto core = make_node_from_template("core_gateway", 392.0f, 170.0f);
     core.id = "zlm_core_1";
     core.locked = true;
+    core.in_ports = {{"in_rtp", "RTP Camera #01", s1.accent},
+                     {"in_rtp_2", "RTP Camera #02", s2.accent}};
+    core.router_routes = {{"out_bus_1", "in_rtp"}, {"out_bus_2", "in_rtp_2"}};
     auto ai = make_node_from_template("app_ai", 762.0f, 86.0f);
     ai.id = "app_ai_1";
     auto mask = make_node_from_template("app_privacy", 762.0f, 275.0f);
@@ -215,8 +375,8 @@ void PipelineState::load_preset(const std::string &preset_id) {
     rec.id = "out_rec_1";
     nodes = {s1, s2, core, ai, mask, osd, rtc, rec};
     edges = {
-        {"eg1", s1.id, "out_rtp", core.id, "in_rtmp", hex_color(0xeab308)},
-        {"eg2", s2.id, "out_rtp", core.id, "in_rtsp", hex_color(0xeab308)},
+        {"eg1", s1.id, "out_rtp", core.id, "in_rtp", hex_color(0xeab308)},
+        {"eg2", s2.id, "out_rtp", core.id, "in_rtp_2", hex_color(0xeab308)},
         {"eg3", core.id, "out_bus_1", ai.id, "in_v", hex_color(0x8b5cf6)},
         {"eg4", ai.id, "out_v", mask.id, "in_v", hex_color(0xec4899)},
         {"eg5", mask.id, "out_v", osd.id, "in_v", hex_color(0x0d9488)},
@@ -241,6 +401,7 @@ void PipelineState::load_preset(const std::string &preset_id) {
     auto core = make_node_from_template("core_gateway", 392.0f, 180.0f);
     core.id = "zlm_core_1";
     core.locked = true;
+    core.router_routes = {{"out_bus_1", "in_srt"}, {"out_bus_2", "in_rtmp"}};
     auto tr = make_node_from_template("app_transcode", 762.0f, 96.0f);
     tr.id = "abr_trans";
     auto osd = make_node_from_template("app_osd", 762.0f, 320.0f);
@@ -253,7 +414,7 @@ void PipelineState::load_preset(const std::string &preset_id) {
     nodes = {s1, s2, core, tr, osd, hls, cdn};
     edges = {
         {"ea1", s1.id, "out_main", core.id, "in_rtmp", hex_color(0x3b82f6)},
-        {"ea2", s2.id, "out_main", core.id, "in_rtsp", hex_color(0x06b6d4)},
+        {"ea2", s2.id, "out_main", core.id, "in_srt", hex_color(0x06b6d4)},
         {"ea3", core.id, "out_bus_1", tr.id, "in_v", hex_color(0x0ea5e9)},
         {"ea4", tr.id, "out_v", osd.id, "in_v", hex_color(0x0d9488)},
         {"ea5", osd.id, "out_v", hls.id, "in_sink", hex_color(0xf59e0b)},
@@ -359,6 +520,7 @@ void PipelineState::load_preset(const std::string &preset_id) {
         {"out_bus_2", "分发流总线 B (Bus-B)", hex_color(0x0d9488)},
         {"out_http", "GOWVP Hook :15123", hex_color(0xf97316)},
     };
+    n.router_routes = {{"out_bus_1", "in_rtmp"}, {"out_bus_2", "in_rtsp"}};
     nodes.push_back(std::move(n));
   }
   {
@@ -563,7 +725,9 @@ FlowNode PipelineState::make_node_from_template(const std::string &tpl_key, floa
     n.badge = "CORE";
     n.accent = hex_color(0x8b5cf6);
     n.in_ports = {{"in_rtmp", "RTMP/SRT 接入", hex_color(0x3b82f6)},
-                  {"in_rtsp", "RTSP/RTP 接入", hex_color(0x10b981)}};
+                  {"in_rtsp", "RTSP 接入", hex_color(0x10b981)},
+                  {"in_rtp", "RTP 接入", hex_color(0xeab308)},
+                  {"in_srt", "SRT 接入", hex_color(0x06b6d4)}};
     n.out_ports = {{"out_bus_1", "主媒体总线 (Bus-A)", hex_color(0x8b5cf6)},
                    {"out_bus_2", "副分发总线 (Bus-B)", hex_color(0x0d9488)}};
   } else if (tpl_key == "app_ai") {
@@ -779,21 +943,24 @@ std::string PipelineState::add_shape_from_template(const std::string &shape_kind
 
 bool PipelineState::connect_ports(const std::string &from_node, const std::string &from_port,
                                   const std::string &to_node, const std::string &to_port) {
-  if (from_node.empty() || to_node.empty() || from_node == to_node) return false;
-  for (const auto &e : edges) {
-    if (e.from_node == from_node && e.from_port == from_port &&
-        e.to_node == to_node && e.to_port == to_port) {
-      return false;
-    }
+  const auto *source = find_node(from_node);
+  const auto *target = find_node(to_node);
+  const auto *output = source ? find_port(source->out_ports, from_port) : nullptr;
+  if (!output || from_port == "out_http" || !target || !find_port(target->in_ports, to_port) ||
+      reaches_node(edges, to_node, from_node)) return false;
+
+  auto existing = std::find_if(edges.begin(), edges.end(), [&](const FlowEdge &edge) {
+    return edge.to_node == to_node && edge.to_port == to_port;
+  });
+  if (existing == edges.end()) {
+    edges.push_back({"e_" + std::to_string(next_uid++), from_node, from_port, to_node, to_port,
+                     output->color});
+  } else {
+    if (existing->from_node == from_node && existing->from_port == from_port) return false;
+    existing->from_node = from_node;
+    existing->from_port = from_port;
+    existing->color = output->color;
   }
-  flexUI::Color col = hex_color(0x2563eb);
-  if (const auto *src = find_node(from_node)) {
-    col = src->accent;
-    for (const auto &p : src->out_ports) {
-      if (p.id == from_port) { col = p.color; break; }
-    }
-  }
-  edges.push_back({"e_" + std::to_string(next_uid++), from_node, from_port, to_node, to_port, col});
   dirty = true;
   return true;
 }
@@ -812,32 +979,68 @@ bool PipelineState::remove_edge(const std::string &edge_id) {
 }
 
 StreamContext PipelineState::resolve_stream_context(const std::string &target_node_id) const {
+  StreamContext ctx;
+  const auto *target = find_node(target_node_id);
+  const auto route_error = [&](const char *zh, const char *en) {
+    ctx.conflicts.emplace_back(lang == Lang::Zh ? zh : en);
+  };
+
   std::unordered_set<std::string> visited;
   std::vector<const FlowNode *> chain;
-  auto dfs = [&](auto &self, const std::string &nid) -> void {
-    if (!visited.insert(nid).second) return;
-    for (const auto &e : edges) {
-      if (e.to_node == nid) self(self, e.from_node);
+  std::string output_port;
+  for (const auto *node = target; node;) {
+    if (!visited.insert(node->id).second) {
+      route_error("媒体路由包含环路", "The stream route contains a cycle");
+      return ctx;
     }
-    if (const auto *node = find_node(nid)) chain.push_back(node);
-  };
-  dfs(dfs, target_node_id);
+    chain.push_back(node);
+    if (node->category == NodeCategory::Source) break;
 
-  StreamContext ctx;
-  bool has_source = false;
-  std::vector<std::string> slugs;
-  for (const auto *n : chain) {
-    if (n->category == NodeCategory::Source) {
-      if (!has_source) {
-        has_source = true;
-        ctx.base_stream_id = !n->params.stream_id.empty() ? n->params.stream_id
-                             : !n->stream_key.empty()     ? n->stream_key
-                                                          : "cam01";
-        ctx.fps = n->params.fps;
-        ctx.bitrate_kbps = n->params.bitrate_kbps;
-        ctx.scene = n->params.scene;
+    std::string input_port;
+    if (node->category == NodeCategory::Router) {
+      if (output_port.empty() && !node->out_ports.empty()) output_port = node->out_ports.front().id;
+      const auto route = node->router_routes.find(output_port);
+      if (route != node->router_routes.end()) input_port = route->second;
+    }
+
+    const FlowEdge *incoming = nullptr;
+    for (const auto &edge : edges) {
+      if (edge.to_node != node->id || (!input_port.empty() && edge.to_port != input_port)) continue;
+      if (incoming) {
+        route_error("上游流不明确，请为路由输出选择输入", "Choose an upstream input for the router output");
+        return ctx;
       }
-    } else if (n->category == NodeCategory::App) {
+      incoming = &edge;
+    }
+    if (!incoming) break;
+
+    const auto *upstream = find_node(incoming->from_node);
+    if (!find_port(node->in_ports, incoming->to_port) || !upstream ||
+        !find_port(upstream->out_ports, incoming->from_port) || incoming->from_port == "out_http") {
+      route_error("媒体路由包含无效端口", "The stream route contains an invalid port");
+      return ctx;
+    }
+    output_port = incoming->from_port;
+    node = upstream;
+  }
+  if (chain.empty() || chain.back()->category != NodeCategory::Source) {
+    route_error("请连接上游视频源", "Connect an upstream video source");
+    return ctx;
+  }
+
+  const auto &source = *chain.back();
+  ctx.base_stream_id = source.params.stream_id.empty() ? source.stream_key : source.params.stream_id;
+  if (ctx.base_stream_id.empty()) {
+    route_error("请设置视频源流 ID", "Set a stream ID for the source");
+    return ctx;
+  }
+  ctx.fps = source.params.fps;
+  ctx.bitrate_kbps = source.params.bitrate_kbps;
+  ctx.scene = source.params.scene;
+  std::vector<std::string> slugs;
+  for (auto it = chain.rbegin(); it != chain.rend(); ++it) {
+    const auto *n = *it;
+    if (n->category == NodeCategory::App) {
       if (n->bypassed) {
         ctx.bypassed_processors.push_back(n->title.pick(lang));
         continue;
@@ -851,18 +1054,21 @@ StreamContext PipelineState::resolve_stream_context(const std::string &target_no
         ctx.ai_model = n->params.ai_model;
         ctx.ai_conf = n->params.ai_conf;
         ctx.ai_draw_boxes = n->params.ai_draw_boxes;
-        char buf[160];
-        std::snprintf(buf, sizeof(buf), "dnn_detect=model=%s:confidence=%.2f",
-                      ctx.ai_model.c_str(), static_cast<double>(ctx.ai_conf));
-        ctx.ffmpeg_video_filters.emplace_back(buf);
+        ctx.ffmpeg_video_filters.push_back("dnn_detect=model=" + escape_filter_option(ctx.ai_model) +
+                                           ":confidence=" + std::to_string(ctx.ai_conf));
       } else if (n->subtype == "app_osd") {
         slugs.push_back("osd");
         ctx.has_osd = true;
         ctx.osd_text = n->params.osd_text;
         ctx.osd_position = n->params.osd_position;
         ctx.osd_timestamp = n->params.osd_timestamp;
-        ctx.ffmpeg_video_filters.push_back(
-            "drawtext=text='" + ctx.osd_text + "':x=w-tw-24:y=24:fontsize=24:fontcolor=white");
+        const std::string x = ctx.osd_position == "top-right" ? "w-tw-24" : "24";
+        const std::string y = ctx.osd_position == "bottom-left" ? "h-th-24" : "24";
+        if (!ctx.osd_text.empty()) {
+          ctx.ffmpeg_video_filters.push_back("drawtext=text=" + escape_filter_option(ctx.osd_text) +
+                                             ":expansion=none:x=" + x + ":y=" + y +
+                                             ":fontsize=24:fontcolor=white");
+        }
       } else if (n->subtype == "app_transcode") {
         ctx.codec = n->params.codec;
         ctx.resolution = n->params.resolution;
@@ -891,24 +1097,24 @@ StreamContext PipelineState::resolve_stream_context(const std::string &target_no
         }
       } else if (n->subtype == "app_privacy") {
         slugs.push_back("mask");
-        ctx.has_privacy = true;
-        ctx.privacy_region = n->params.privacy_region;
-        ctx.privacy_mosaic_size = n->params.mosaic_size;
-        ctx.privacy_label = n->params.mask_label;
-        ctx.ffmpeg_video_filters.emplace_back("delogo=x=iw*0.32:y=ih*0.34:w=iw*0.36:h=ih*0.32:show=0");
+        ctx.privacy_masks.push_back(make_privacy_mask(n->params));
+        ctx.ffmpeg_video_filters.push_back(privacy_filter(ctx.privacy_masks.back(), ctx.privacy_masks.size()));
       }
     }
   }
 
   ctx.derived_stream_id = "live/" + ctx.base_stream_id +
-                          (slugs.empty() ? "" : "_" + join_strings(slugs, "_"));
+                          (slugs.empty() ? "" : "_" + join_strings(slugs, "_") + "_" +
+                                                ctx.active_processors.back().id);
 
-  if (const auto *target = find_node(target_node_id);
-      target && target->subtype == "out_webrtc" && ctx.codec == "H.265") {
+  if (target->subtype == "out_webrtc" && ctx.codec == "H.265") {
     ctx.conflicts.push_back(
         lang == Lang::Zh
             ? "WebRTC 终端不支持 H.265 (HEVC) 视频编码，请改为 H.264 或旁路转码节点"
             : "WebRTC sink does not support H.265 (HEVC); switch codec to H.264 or bypass Transcode");
+  }
+  if (target->subtype == "out_rtmp_cdn" && target->params.cdn_url.empty()) {
+    route_error("请设置 CDN 推流地址", "Set a CDN publish URL");
   }
   return ctx;
 }
@@ -919,37 +1125,25 @@ bool PipelineState::edge_has_conflict(const FlowEdge &edge) const {
 
 std::string PipelineState::first_conflict_node_id() const {
   for (const auto &n : nodes) {
-    if (!resolve_stream_context(n.id).conflicts.empty()) return n.id;
+    if (n.category == NodeCategory::Output && !resolve_stream_context(n.id).conflicts.empty()) return n.id;
   }
   return {};
 }
 
 std::string PipelineState::build_node_uri(const FlowNode &node) const {
-  const auto ctx = resolve_stream_context(node.id);
-  if (node.subtype == "out_webrtc") return "webrtc://127.0.0.1:" + std::to_string(node.params.ice_port) + "/" + ctx.derived_stream_id;
-  if (node.subtype == "out_hls") return "http://127.0.0.1:80/" + ctx.derived_stream_id + ".live.flv";
-  if (node.subtype == "out_record") return "/data/zlm/record/" + ctx.derived_stream_id + "/2026-12-08.mp4";
-  if (node.subtype == "out_rtmp_cdn") return node.params.cdn_url + "/" + ctx.base_stream_id;
-  if (node.subtype == "src_rtmp") return "rtmp://127.0.0.1:1935/live/" + node.params.stream_id;
-  if (node.subtype == "src_srt") return "srt://127.0.0.1:9000?streamid=#!::r=live/" + node.params.stream_id + ",m=publish";
-  return "rtsp://127.0.0.1:554/" + ctx.derived_stream_id;
+  return stream_endpoint(node, resolve_stream_context(node.id));
 }
 
 std::string PipelineState::compile_node_cli(const FlowNode &node) const {
   const auto ctx = resolve_stream_context(node.id);
-  const std::string vf = ctx.ffmpeg_video_filters.empty()
-                             ? ""
-                             : ("-vf \"" + join_strings(ctx.ffmpeg_video_filters, ",") + "\" \\\n  ");
-  const std::string af = ctx.ffmpeg_audio_filters.empty()
-                             ? ""
-                             : ("-af \"" + join_strings(ctx.ffmpeg_audio_filters, ",") + "\" \\\n  ");
-  const char *vcodec = ctx.codec == "H.265" ? "libx265" : "libx264";
-  std::ostringstream oss;
-  oss << "# ZLMediaKit loopback -> merged filtergraph -> derived stream\n"
-      << "ffmpeg -rtsp_transport tcp -i \"rtsp://127.0.0.1:554/live/" << ctx.base_stream_id << "\" \\\n  "
-      << vf << af << "-c:v " << vcodec << " -preset veryfast -b:v " << ctx.bitrate_kbps << "k \\\n  "
-      << "-f flv \"rtmp://127.0.0.1:1935/" << ctx.derived_stream_id << "\"";
-  return oss.str();
+  if (!ctx.conflicts.empty()) return "# " + join_strings(ctx.conflicts, "\n# ");
+  std::string command = compile_publish_command(ctx);
+  if (node.category == NodeCategory::Output) {
+    if (!command.empty()) command += "\n\n";
+    command += compile_sink(node, ctx);
+  }
+  if (command.empty()) command = "# " + stream_endpoint(node, ctx);
+  return command;
 }
 
 std::string PipelineState::build_node_context_json(const FlowNode &node) const {
@@ -958,7 +1152,8 @@ std::string PipelineState::build_node_context_json(const FlowNode &node) const {
   for (const auto &p : ctx.active_processors) applied.push_back(p.badge);
   json j = {
       {"nodeId", node.id},
-      {"derivedStreamUri", build_node_uri(node)},
+      {"derivedStreamUri", stream_endpoint(node, ctx)},
+      {"settings", node_settings(node)},
       {"codec", ctx.codec},
       {"resolution", ctx.resolution},
       {"fps", ctx.fps},
@@ -973,16 +1168,21 @@ std::string PipelineState::build_node_context_json(const FlowNode &node) const {
 
 std::string PipelineState::build_global_cli() const {
   std::ostringstream oss;
-  bool any = false;
+  oss << "# POSIX shell commands. Run each ffmpeg line in its own process.\n"
+      << "# Configure ZLMediaKit playback and recording from the sink settings in the DAG JSON.\n";
+  std::unordered_set<std::string> published;
   for (const auto &n : nodes) {
     if (n.category != NodeCategory::Output) continue;
-    if (any) oss << "\n\n";
-    oss << "# === Sink: " << n.title.pick(lang) << " (" << build_node_uri(n) << ") ===\n"
-        << compile_node_cli(n);
-    any = true;
-  }
-  if (!any && !nodes.empty()) {
-    oss << compile_node_cli(nodes.back());
+    const auto ctx = resolve_stream_context(n.id);
+    oss << "\n# " << n.id << "\n";
+    if (!ctx.conflicts.empty()) {
+      oss << "# " << join_strings(ctx.conflicts, "\n# ") << '\n';
+      continue;
+    }
+    if (!ctx.active_processors.empty() && published.insert(ctx.derived_stream_id).second) {
+      oss << compile_publish_command(ctx) << '\n';
+    }
+    oss << compile_sink(n, ctx) << '\n';
   }
   return oss.str();
 }
@@ -994,13 +1194,22 @@ std::string PipelineState::build_global_dag_json() const {
     for (const auto *n : nodes_inside_frame(f)) enclosed.push_back(n->id);
     j_frames.push_back({{"id", f.id}, {"name", f.title.pick(lang)}, {"theme", f.theme},
                         {"bounds", {{"x", f.x}, {"y", f.y}, {"w", f.w}, {"h", f.h}}},
-                        {"enclosedNodeIds", enclosed}});
+                        {"enclosedNodeIds", enclosed}, {"lockMembers", f.lock_members}});
   }
   json j_nodes = json::array();
   for (const auto &n : nodes) {
-    j_nodes.push_back({{"id", n.id}, {"type", n.subtype}, {"name", n.title.pick(lang)},
-                       {"bypassed", n.bypassed}, {"position", {{"x", n.x}, {"y", n.y}}},
-                       {"codec", n.params.codec}, {"resolution", n.params.resolution}});
+    json entry = {{"id", n.id}, {"type", n.subtype}, {"name", n.title.pick(lang)},
+                  {"bypassed", n.bypassed}, {"position", {{"x", n.x}, {"y", n.y}}},
+                  {"codec", n.params.codec}, {"resolution", n.params.resolution},
+                  {"settings", node_settings(n)}};
+    if (n.category == NodeCategory::Output) {
+      const auto ctx = resolve_stream_context(n.id);
+      entry["sourceStreamId"] = ctx.base_stream_id;
+      entry["streamPath"] = ctx.derived_stream_id;
+      entry["endpoint"] = stream_endpoint(n, ctx);
+      entry["conflicts"] = ctx.conflicts;
+    }
+    j_nodes.push_back(std::move(entry));
   }
   json j_edges = json::array();
   for (const auto &e : edges) {
@@ -1056,11 +1265,7 @@ std::vector<std::string> PipelineState::node_summary_pills(const FlowNode &node)
 std::vector<FlowNode *> PipelineState::nodes_inside_frame(const GroupFrame &frame) {
   std::vector<FlowNode *> out;
   for (auto &n : nodes) {
-    const float cx = n.x + kNodeWidth * 0.5f;
-    const float cy = n.y + 65.0f;
-    if (cx >= frame.x && cx <= frame.x + frame.w && cy >= frame.y && cy <= frame.y + frame.h) {
-      out.push_back(&n);
-    }
+    if (frame_contains_node(frame, n)) out.push_back(&n);
   }
   return out;
 }
@@ -1068,13 +1273,15 @@ std::vector<FlowNode *> PipelineState::nodes_inside_frame(const GroupFrame &fram
 std::vector<const FlowNode *> PipelineState::nodes_inside_frame(const GroupFrame &frame) const {
   std::vector<const FlowNode *> out;
   for (const auto &n : nodes) {
-    const float cx = n.x + kNodeWidth * 0.5f;
-    const float cy = n.y + 65.0f;
-    if (cx >= frame.x && cx <= frame.x + frame.w && cy >= frame.y && cy <= frame.y + frame.h) {
-      out.push_back(&n);
-    }
+    if (frame_contains_node(frame, n)) out.push_back(&n);
   }
   return out;
+}
+
+bool PipelineState::is_member_position_locked(const FlowNode &node) const {
+  return std::any_of(frames.begin(), frames.end(), [&](const GroupFrame &frame) {
+    return frame.lock_members && frame_contains_node(frame, node);
+  });
 }
 
 std::vector<CanvasShape *> PipelineState::shapes_inside_frame(const GroupFrame &frame) {
@@ -1295,7 +1502,9 @@ void PipelineState::align_selected_left() {
   for (const auto &nid : multi_nodes) if (auto *n = find_node(nid)) min_x = std::min(min_x, n->x);
   for (const auto &sid : multi_shapes) if (auto *s = find_shape(sid)) min_x = std::min(min_x, s->x);
   if (!std::isfinite(min_x)) return;
-  for (const auto &nid : multi_nodes) if (auto *n = find_node(nid)) n->x = min_x;
+  for (const auto &nid : multi_nodes) {
+    if (auto *n = find_node(nid); n && !is_member_position_locked(*n)) n->x = min_x;
+  }
   for (const auto &sid : multi_shapes) if (auto *s = find_shape(sid)) s->x = min_x;
   dirty = true;
   show_toast(lang == Lang::Zh ? "已完成左对齐" : "Aligned left");
@@ -1306,7 +1515,9 @@ void PipelineState::align_selected_top() {
   for (const auto &nid : multi_nodes) if (auto *n = find_node(nid)) min_y = std::min(min_y, n->y);
   for (const auto &sid : multi_shapes) if (auto *s = find_shape(sid)) min_y = std::min(min_y, s->y);
   if (!std::isfinite(min_y)) return;
-  for (const auto &nid : multi_nodes) if (auto *n = find_node(nid)) n->y = min_y;
+  for (const auto &nid : multi_nodes) {
+    if (auto *n = find_node(nid); n && !is_member_position_locked(*n)) n->y = min_y;
+  }
   for (const auto &sid : multi_shapes) if (auto *s = find_shape(sid)) s->y = min_y;
   dirty = true;
   show_toast(lang == Lang::Zh ? "已完成顶部对齐" : "Aligned top");
@@ -1386,7 +1597,15 @@ bool PipelineState::undo_last_delete() {
   if (!undo_snapshot) return false;
   for (auto &f : undo_snapshot->frames) frames.push_back(std::move(f));
   for (auto &n : undo_snapshot->nodes) nodes.push_back(std::move(n));
-  for (auto &e : undo_snapshot->edges) edges.push_back(std::move(e));
+  for (auto &e : undo_snapshot->edges) {
+    const bool input_taken = std::any_of(edges.begin(), edges.end(), [&](const FlowEdge &current) {
+      return current.to_node == e.to_node && current.to_port == e.to_port;
+    });
+    if (!input_taken && find_node(e.from_node) && find_node(e.to_node) &&
+        !reaches_node(edges, e.to_node, e.from_node)) {
+      edges.push_back(std::move(e));
+    }
+  }
   for (auto &s : undo_snapshot->shapes) shapes.push_back(std::move(s));
   undo_snapshot.reset();
   dirty = true;
@@ -1399,6 +1618,10 @@ void PipelineState::auto_arrange_pipeline() {
   const float col_x[4] = {46.0f, 392.0f, 762.0f, 1152.0f};
   for (auto &n : nodes) {
     const int idx = static_cast<int>(n.category);
+    if (is_member_position_locked(n)) {
+      col_y[idx] = std::max(col_y[idx], n.y + estimate_node_height(n) + 46.0f);
+      continue;
+    }
     n.x = col_x[idx];
     n.y = col_y[idx];
     col_y[idx] += estimate_node_height(n) + 46.0f;

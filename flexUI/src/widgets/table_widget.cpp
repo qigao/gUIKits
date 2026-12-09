@@ -198,6 +198,8 @@ void TableWidget::update_render_cache_key(const Element& elem, bool path_drawing
 }
 
 void TableWidget::emit_render_commands(const Element& elem, RenderCommandList& commands) {
+  if (elem.width() <= 0.0f || elem.height() <= 0.0f) return;
+
   const bool path_drawing = commands.capabilities().path_drawing;
   if (render_cache_matches(elem, path_drawing)) {
     commands.append(render_cache_);
@@ -243,7 +245,7 @@ void TableWidget::render_header(RenderCommandList& commands, const Element& elem
   }
 
   commands.save();
-  commands.clip_rect(0, 0, elem.width(), header_height_);
+  commands.clip_rect(0, 0, elem.width(), std::min(elem.height(), header_height_));
   commands.draw_rect(0, 0, elem.width(), header_height_, 0,
                      Paint::solid(header_bg), Paint::none(), 0);
 
@@ -286,6 +288,9 @@ void TableWidget::render_header(RenderCommandList& commands, const Element& elem
 }
 
 void TableWidget::render_rows(RenderCommandList& commands, const Element& elem) {
+  const float visible_h = elem.height() - header_height_;
+  if (visible_h <= 0.0f) return;
+
   auto* style = elem.computed_style;
   
   Color text_color = {0.97f, 0.98f, 0.99f, 1.0f}; // slate-50
@@ -302,7 +307,6 @@ void TableWidget::render_rows(RenderCommandList& commands, const Element& elem) 
     divider_color = style->get_variable_color("--table-divider", divider_color);
   }
 
-  float visible_h = elem.height() - header_height_;
   int max_visible = static_cast<int>(visible_h / row_height_) + 1;
   int start_row = static_cast<int>(scroll_y_ / row_height_);
 
@@ -414,15 +418,19 @@ bool TableWidget::handle_event(const Event& event, Element& elem) {
   }
 
   if (event.type == EventType::MouseWheel) {
+    const float previous_x = scroll_x_;
+    const float previous_y = scroll_y_;
     if (event.mods & (int)KeyMod::Shift) { // Horizontal scroll
         float total_width = 0;
         for(const auto& c : columns_) total_width += c.width;
         float max_scroll_x = (std::max)(0.0f, total_width - elem.width());
         scroll_x_ = std::clamp(scroll_x_ - event.delta_y * 30, 0.0f, max_scroll_x);
     } else { // Vertical scroll
-        float max_scroll = (std::max)(0.0f, rows_.size() * row_height_ - (elem.height() - header_height_));
+        const float body_height = (std::max)(0.0f, elem.height() - header_height_);
+        float max_scroll = (std::max)(0.0f, rows_.size() * row_height_ - body_height);
         scroll_y_ = std::clamp(scroll_y_ - event.delta_y * 30, 0.0f, max_scroll);
     }
+    if (scroll_x_ == previous_x && scroll_y_ == previous_y) return false;
     invalidate_render_cache();
     elem.mark_paint_dirty();
     return true;

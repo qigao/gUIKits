@@ -617,12 +617,12 @@ struct ViewReconciler::Impl {
     case ViewKind::Select: {
       if (auto *w = dynamic_cast<SelectWidget *>(elem.widget)) {
         if (!prev.initialized || prev.options != node.options_list) {
-          std::vector<std::string> labels;
-          labels.reserve(node.options_list.size());
+          std::vector<SelectWidget::Option> options;
+          options.reserve(node.options_list.size());
           for (const auto &opt : node.options_list) {
-            labels.push_back(opt.label);
+            options.push_back({opt.label, opt.value, opt.disabled});
           }
-          w->set_options(labels);
+          w->set_items(std::move(options));
           prev.options = node.options_list;
           mutated = true;
         }
@@ -631,13 +631,10 @@ struct ViewReconciler::Impl {
           w->set_selected_index(*node.selected_index_value);
           mutated = true;
         } else if (node.string_value.has_value() && w->selected_value() != *node.string_value) {
-          const auto &opts = w->options();
-          for (std::size_t i = 0; i < opts.size(); ++i) {
-            if (opts[i] == *node.string_value) {
-              w->set_selected_index(static_cast<int>(i));
-              mutated = true;
-              break;
-            }
+          const int index = w->find_option_index(*node.string_value);
+          if (index >= 0) {
+            w->set_selected_index(index);
+            mutated = true;
           }
         }
         const bool dis = node.disabled_value.value_or(false);
