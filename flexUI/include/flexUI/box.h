@@ -294,6 +294,7 @@ public:
 
   // 事件（委托给 EventDispatcher）
   void dispatch_event(Event &event);
+  void emit_semantic_event(Element &target, Event event);
 
   using EventCallback = std::function<void(Element &, const Event &)>;
   void set_event_callback(EventCallback cb) { events_.set_event_callback(cb); }
@@ -457,6 +458,10 @@ private:
   TransitionManager transitions_;
   AnimationManager animations_;
   UiBindingRuntime bindings_;
+  mutable std::unordered_map<std::string, float> text_measure_cache_;
+  static bool cached_measure_text_cb(void* user, const std::string& text,
+                                     const std::string& family, float font_size,
+                                     bool bold, float& out_width);
 };
 
 } // namespace flexUI

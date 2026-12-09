@@ -1,0 +1,11 @@
+{
+  "include": ["editor/module.json"],
+  "targets": {
+    "ned_test_text_model": {
+      "kind": "static",
+      "testOnly": true,
+      "sources": {"files": ["monaco/text_model.cpp"]},
+      "public": {"deps": ["ned_embed"], "includeDirs": ["."]}
+    }
+  }
+}

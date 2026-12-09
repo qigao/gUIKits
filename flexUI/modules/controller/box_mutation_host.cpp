@@ -32,7 +32,7 @@ using SymbolSet = std::unordered_set<Symbol, SymbolHash>;
 using StringSet = std::unordered_set<std::string>;
 using InputMutation =
     std::variant<SetBindingInputNumberMutation, SetBindingInputBoolMutation,
-                 SetBindingInputStringMutation>;
+                 SetBindingInputStringMutation, SetBindingInputListMutation>;
 
 static_assert(noexcept(std::declval<AttributeMap&>().swap(
     std::declval<AttributeMap&>())));
@@ -147,9 +147,14 @@ public:
               inputs_changed = data.commit_existing_bool(value.name,
                                                           value.value) ||
                                inputs_changed;
-            } else {
+            } else if constexpr (std::is_same_v<
+                                     T, SetBindingInputStringMutation>) {
               inputs_changed = data.commit_existing_string(value.name,
                                                             value.value) ||
+                               inputs_changed;
+            } else {
+              inputs_changed = data.commit_existing_list(value.name,
+                                                          value.value) ||
                                inputs_changed;
             }
           },
@@ -253,7 +258,8 @@ MutationPrepareResult BoxMutationHost::prepare(
           using T = std::decay_t<decltype(value)>;
           if constexpr (std::is_same_v<T, SetBindingInputNumberMutation> ||
                         std::is_same_v<T, SetBindingInputBoolMutation> ||
-                        std::is_same_v<T, SetBindingInputStringMutation>) {
+                        std::is_same_v<T, SetBindingInputStringMutation> ||
+                        std::is_same_v<T, SetBindingInputListMutation>) {
             auto& data = box_.bindings().inputs();
             if (!data.contains(value.name)) {
               return prepare_error(MutationErrorCode::InvalidName, index,
@@ -267,8 +273,11 @@ MutationPrepareResult BoxMutationHost::prepare(
               } else if constexpr (std::is_same_v<
                                        T, SetBindingInputBoolMutation>) {
                 (void)data.boolean(value.name);
-              } else {
+              } else if constexpr (std::is_same_v<
+                                       T, SetBindingInputStringMutation>) {
                 (void)data.string(value.name);
+              } else {
+                (void)data.list(value.name);
               }
             } catch (const std::invalid_argument&) {
               return prepare_error(MutationErrorCode::InvalidType, index,

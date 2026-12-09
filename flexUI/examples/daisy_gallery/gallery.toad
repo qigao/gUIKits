@@ -1,0 +1,107 @@
+function text_effect(name, value) {
+  return map {mutations: list(map {type: "set_binding_string", name: name, value: value})};
+};
+
+function bool_effect(name, value) {
+  return map {mutations: list(map {type: "set_binding_bool", name: name, value: value})};
+};
+
+function browse_components(event) { return bool_effect("workspace", false); };
+function show_workspace(event) { return bool_effect("workspace", true); };
+function use_cupcake(event) { return text_effect("theme", "cupcake"); };
+function use_dracula(event) { return text_effect("theme", "dracula"); };
+function show_feedback(event) { return text_effect("feedback", "Action received."); };
+
+function accordion_effect(overview, advanced) {
+  return map {mutations: list(
+    map {type: "set_binding_bool", name: "accordion_overview", value: overview},
+    map {type: "set_binding_bool", name: "accordion_advanced", value: advanced}
+  )};
+};
+
+overview_open = true;
+advanced_open = false;
+
+fab_open = false;
+collapse_open = false;
+drawer_open = false;
+mega_open = false;
+toast_open = false;
+swapped = false;
+
+function toggle_value(value) {
+  if (value) { return false; };
+  return true;
+};
+
+function show_overview(event) {
+  overview_open = toggle_value(overview_open);
+  advanced_open = false;
+  return accordion_effect(overview_open, advanced_open);
+};
+
+function show_advanced(event) {
+  advanced_open = toggle_value(advanced_open);
+  overview_open = false;
+  return accordion_effect(overview_open, advanced_open);
+};
+
+function toggle_fab(event) {
+  fab_open = toggle_value(fab_open);
+  return bool_effect("fab_open", fab_open);
+};
+function toggle_collapse(event) {
+  collapse_open = toggle_value(collapse_open);
+  return bool_effect("collapse_open", collapse_open);
+};
+function toggle_drawer(event) {
+  drawer_open = toggle_value(drawer_open);
+  return bool_effect("drawer_open", drawer_open);
+};
+function toggle_mega(event) {
+  mega_open = toggle_value(mega_open);
+  return bool_effect("mega_open", mega_open);
+};
+function toggle_toast(event) {
+  toast_open = toggle_value(toast_open);
+  return bool_effect("toast_open", toast_open);
+};
+function toggle_swap(event) {
+  swapped = toggle_value(swapped);
+  if (swapped) { return text_effect("swap_label", "Sound on"); };
+  return text_effect("swap_label", "Sound off");
+};
+
+function confirm_preview(event) {
+  return map {mutations: list(
+    map {type: "set_binding_bool", name: "confirmed", value: true},
+    map {type: "set_binding_string", name: "status", value: "Preview confirmed for this session."}
+  )};
+};
+
+function reset_preferences(event) {
+  return map {mutations: list(
+    map {type: "set_binding_string", name: "workspace_name", value: "Design Studio"},
+    map {type: "set_binding_string", name: "workspace_view", value: "Overview"},
+    map {type: "set_binding_bool", name: "show_activity", value: true},
+    map {type: "set_binding_bool", name: "notifications", value: false},
+    map {type: "set_binding_bool", name: "confirmed", value: false},
+    map {type: "set_binding_string", name: "status", value: "Default preferences restored."}
+  )};
+};
+
+export("browse_components");
+export("show_workspace");
+export("use_cupcake");
+export("use_dracula");
+export("show_feedback");
+export("show_overview");
+export("show_advanced");
+export("toggle_fab");
+export("toggle_collapse");
+export("toggle_drawer");
+export("toggle_mega");
+export("toggle_toast");
+export("toggle_swap");
+export("confirm_preview");
+export("reset_preferences");

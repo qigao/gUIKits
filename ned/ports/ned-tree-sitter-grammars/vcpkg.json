@@ -1,0 +1,12 @@
+{
+  "name": "ned-tree-sitter-grammars",
+  "version-string": "1",
+  "port-version": 2,
+  "description": "NED's pinned Tree-sitter grammar sources, including TypeScript, TSX, XML, and Markdown.",
+  "dependencies": [
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    }
+  ]
+}

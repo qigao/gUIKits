@@ -9,26 +9,26 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 
-VERSION = "0.0.10"
-PRODUCER = "e873acbd73e67eecde0b217783a4f899f29d4c75"
-RELEASE = f"https://github.com/qigao/gCanvas/releases/download/v{VERSION}"
+HOST_PROFILES = {
+    "windows-x64": "windows-llvm-mingw-x64",
+    "linux-x64": "linux-clang-x64",
+    "linux-arm64": "linux-clang-arm64",
+    "macos-arm64": "macos-clang-arm64",
+}
+
+RELEASES = json.loads(
+    (Path(__file__).resolve().parents[2] / "slates/SDKReleases.json")
+    .read_text(encoding="utf-8")
+)
+GCANVAS = RELEASES["compatible"]["gcanvas"]
+VERSION = GCANVAS["version"]
+PRODUCER = GCANVAS["source_commit"]
+SHADER_DEPS = GCANVAS["shader_dependencies"]
+RELEASE = f"https://github.com/{GCANVAS['repository']}/releases/download/v{VERSION}"
 PACKAGES = {
-    "windows-x64": (
-        "windows-llvm-mingw-x64",
-        "3ebb91195ac61f4b385402dbaadec72f4117599a317a9f39634ba9655adeefc8",
-    ),
-    "linux-x64": (
-        "linux-clang-x64",
-        "b13584412247f0185a69ade0aad5856e52c3cfd52ecdc7804a05252cf0d9f374",
-    ),
-    "linux-arm64": (
-        "linux-clang-arm64",
-        "48e505d5c9bea859eeb71784324a9b9b2b0e30a13a452998e87b800fdc2ec952",
-    ),
-    "macos-arm64": (
-        "macos-clang-arm64",
-        "1efd3ddda32f5d3b060118c3bfffd4ff656ee0db0980848b43ea41c92b788943",
-    ),
+    host: (profile, GCANVAS["sha256"][profile])
+    for host, profile in HOST_PROFILES.items()
+    if profile in GCANVAS["sha256"]
 }
 
 
@@ -42,8 +42,8 @@ def verify_sdk(prefix, host):
         raise ValueError("unexpected SDK release or profile")
     dependencies = provenance.get("shader_dependencies", {})
     if (provenance.get("shader_runtime") is not True
-            or dependencies.get("salts-base", {}).get("version") != "0.1.8"
-            or dependencies.get("cmeta", {}).get("version") != "0.1.7"):
+            or dependencies.get("salts-base", {}).get("version") != SHADER_DEPS["salts-base"]
+            or dependencies.get("cmeta", {}).get("version") != SHADER_DEPS["cmeta"]):
         raise ValueError("unexpected gCanvas shader runtime dependencies")
     components = set(provenance["components"])
     required = {"gcanvas_core", "gcanvas_shader_runtime", "graphlayout"}

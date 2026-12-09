@@ -466,41 +466,41 @@ button span, button div, phone-icon { pointer-events: none; }
 .delete-contact span { color: #972546; font-size: 14px; height: 20px; font-weight: 700; }
 .delete-contact .icon { color: #a53052; width: 17px; height: 17px; }
 #contact-confirm-name { font-size: 14px; font-weight: 700; min-height: 23px; }
-.ptt-screen { justify-content: space-between; gap: 13px; }
-.ptt-card {
+.chat-screen { height: 100%; gap: 8px; }
+.chat-screen .chat-input { flex: 1 1 0px; min-width: 0; }
+.chat-screen .chat-send { flex: 0 0 72px; }
+#chat-line { flex: 1; min-width: 0; font-size: 12px; }
+.chat-peers { display: flex; gap: 6px; flex-shrink: 0; overflow-x: auto; }
+.chat-peer { max-width: 225px; flex-shrink: 0; }
+.chat-peer span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-peer.selected { background-color: #ebe4ff; border-color: #8671dc; }
+.chat-log {
+  flex: 1 1 0px;
+  min-height: 100px;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 176px;
-  border-radius: 23px;
-  background-color: #30225c;
-  background-image: linear-gradient(135deg, #25194d, #4a358b);
+  padding: 10px;
+  overflow-y: auto;
+  border: 1px solid #e5e1f0;
+  border-radius: 16px;
+  background-color: #f7f5fc;
 }
-.ptt-wave { width: 44px; height: 44px; color: #d6c6ff; }
-.ptt-line { font-size: 21px; color: #ffffff; font-weight: 700; height: 30px; }
-.ptt-state { font-size: 13px; color: #e5dcff; height: 22px; }
-.ptt-paddle {
-  height: 100px;
-  flex-shrink: 0;
+.chat-log:focus-visible { outline: 2px solid #5140ca; outline-offset: -2px; }
+.chat-messages { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
+.chat-bubble {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  border-radius: 22px;
-  border: 2px solid #4b37c7;
-  background-color: #4b37c7;
+  align-self: flex-start;
+  max-width: 90%;
+  padding: 8px 10px;
+  gap: 4px;
+  border-radius: 12px;
+  background-color: #ffffff;
+  border: 1px solid #e5e1f0;
 }
-.ptt-paddle:hover { background-color: #402caf; }
-.ptt-paddle:focus-visible { border-color: #261b6c; }
-.ptt-paddle.sending { background-color: #935829; border-color: #85471b; }
-.ptt-paddle.receiving { background-color: #2b7159; border-color: #285f4d; }
-.ptt-paddle span { pointer-events: none; }
-.ptt-mic { width: 29px; height: 29px; color: #ffffff; }
-.ptt-label { color: #ffffff; height: 23px; font-size: 16px; font-weight: 700; }
-.ptt-help { font-size: 12px; color: #615575; min-height: 32px; text-align: center; }
+.chat-bubble.outgoing { align-self: flex-end; background-color: #ebe4ff; }
+.chat-body { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-meta { font-size: 11px; color: #554b6a; overflow-wrap: anywhere; }
 
 .video-screen {
   width: 100%;

@@ -2,11 +2,12 @@
   "targets": {
     "test_ts_lang_c": {
       "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
       "private": {
         "deps": [
           "tree_sitter",
           "tree_sitter_c",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           ".."
@@ -27,6 +28,7 @@
     },
     "ts-lang-c": {
       "kind": "shared",
+      "when": { "os": ["windows", "linux", "macos"] },
       "private": {
         "deps": [
           "tree_sitter",

@@ -92,8 +92,22 @@ void BadgeWidget::render_text(RenderCommandList& commands, const Element& elem) 
   }
 
   if (style) {
+    ComputedStyle text_style = *style;
+    if (!style->has_text_align && style->text_align == TextAlign::Left) {
+      text_style.text_align = TextAlign::Center;
+    }
+    const float pad_top = style->padding[0];
+    const float pad_right = style->padding[1];
+    const float pad_bottom = style->padding[2];
+    const float pad_left = style->padding[3];
+    const bool use_pad_x = (pad_left + pad_right) < elem.width();
+    const bool use_pad_y = (pad_top + pad_bottom) < elem.height();
+    const float content_x = use_pad_x ? pad_left : 0.0f;
+    const float content_y = use_pad_y ? pad_top : 0.0f;
+    const float content_w = use_pad_x ? (elem.width() - pad_left - pad_right) : elem.width();
+    const float content_h = use_pad_y ? (elem.height() - pad_top - pad_bottom) : elem.height();
     const auto text_block = layout_text_block(
-        style, text_, 0.0f, 0.0f, elem.width(), elem.height(), text_color,
+        &text_style, text_, content_x, content_y, content_w, content_h, text_color,
         TextVerticalAlign::Middle);
     emit_text_block(commands, text_block);
   }

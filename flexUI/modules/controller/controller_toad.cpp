@@ -93,6 +93,10 @@ const char *event_kind_name(UiEventKind event) noexcept {
     return "composition_update";
   case UiEventKind::CompositionEnd:
     return "composition_end";
+  case UiEventKind::Change:
+    return "change";
+  case UiEventKind::Submit:
+    return "submit";
   }
   return nullptr;
 }
@@ -425,6 +429,78 @@ ScriptModuleError append_mutation(const toad_script_value_view_t &encoded,
       return error;
     }
     mutation = std::move(value);
+  } else if (type == "set_binding_list") {
+    if (auto field_error =
+            validate_fields(encoded, {"type", "name", "items"}, "set_binding_list mutation");
+        field_error) {
+      return field_error;
+    }
+    SetBindingInputListMutation value;
+    if (!required_string(encoded, "name", value.name, error)) {
+      return error;
+    }
+    const auto *items_field = find_field(encoded, "items");
+    if (items_field == nullptr || items_field->kind != TOAD_SCRIPT_VALUE_ARRAY) {
+      return invalid_effect("Toad effect field 'items' must be an array");
+    }
+    if (items_field->as.array.count > UiDataContext::kMaxListItems) {
+      return {ScriptModuleErrorCode::ResourceLimitExceeded,
+              "Toad set_binding_list exceeds maximum list item count"};
+    }
+    value.value.reserve(items_field->as.array.count);
+    for (std::size_t idx = 0; idx < items_field->as.array.count; ++idx) {
+      const auto &entry = items_field->as.array.items[idx];
+      if (entry.kind != TOAD_SCRIPT_VALUE_RECORD) {
+        return invalid_effect("Toad set_binding_list item[" + std::to_string(idx) +
+                              "] must be a record");
+      }
+      UiListItem item;
+      std::string fallback_id;
+      for (std::size_t f = 0; f < entry.as.record.count; ++f) {
+        const auto &field = entry.as.record.entries[f];
+        if (field.key.size == 0 || field.key.data == nullptr) {
+          return invalid_effect("Toad set_binding_list item field name must be non-empty");
+        }
+        std::string field_name(field.key.data, field.key.size);
+        switch (field.value.kind) {
+        case TOAD_SCRIPT_VALUE_STRING: {
+          if (field.value.as.string.size > 0 && field.value.as.string.data == nullptr) {
+            return invalid_effect("Toad set_binding_list item contains an invalid string view");
+          }
+          std::string str(field.value.as.string.data ? field.value.as.string.data : "",
+                          field.value.as.string.size);
+          if (field_name == "key") item.key = str;
+          else if (field_name == "id") fallback_id = str;
+          item.fields[std::move(field_name)] = std::move(str);
+          break;
+        }
+        case TOAD_SCRIPT_VALUE_BOOL:
+          item.fields[std::move(field_name)] = (field.value.as.boolean != 0);
+          break;
+        case TOAD_SCRIPT_VALUE_INT64: {
+          const double num = static_cast<double>(field.value.as.integer);
+          if (field_name == "key") item.key = std::to_string(field.value.as.integer);
+          else if (field_name == "id") fallback_id = std::to_string(field.value.as.integer);
+          item.fields[std::move(field_name)] = num;
+          break;
+        }
+        case TOAD_SCRIPT_VALUE_NUMBER:
+          if (!std::isfinite(field.value.as.number)) {
+            return invalid_effect("Toad set_binding_list numeric field must be finite");
+          }
+          item.fields[std::move(field_name)] = field.value.as.number;
+          break;
+        default:
+          return invalid_effect("Toad set_binding_list field '" + field_name +
+                                "' must be a string, boolean, or number");
+        }
+      }
+      if (item.key.empty() && !fallback_id.empty()) {
+        item.key = std::move(fallback_id);
+      }
+      value.value.push_back(std::move(item));
+    }
+    mutation = std::move(value);
   } else {
     return invalid_effect("unknown Toad mutation type '" + type + "'");
   }
@@ -603,7 +679,7 @@ public:
     std::array<toad_script_value_view_t, 1> arguments{};
     std::array<toad_script_record_entry_view_t, 2> target_entries{};
     std::array<toad_script_record_entry_view_t, 2> current_target_entries{};
-    std::array<toad_script_record_entry_view_t, 26> event_entries{};
+    std::array<toad_script_record_entry_view_t, 31> event_entries{};
     std::array<toad_script_record_entry_view_t, 5> completion_entries{};
     // Own all backing storage until the synchronous host call returns.
     std::vector<std::array<toad_script_record_entry_view_t, 3>> clause_entries;
@@ -654,7 +730,7 @@ private:
       const ScriptCallContext &context, std::array<toad_script_value_view_t, 1> &arguments,
       std::size_t &argument_count, std::array<toad_script_record_entry_view_t, 2> &target_entries,
       std::array<toad_script_record_entry_view_t, 2> &current_target_entries,
-      std::array<toad_script_record_entry_view_t, 26> &event_entries,
+      std::array<toad_script_record_entry_view_t, 31> &event_entries,
       std::array<toad_script_record_entry_view_t, 5> &completion_entries,
       std::vector<std::array<toad_script_record_entry_view_t, 3>> &clause_entries,
       std::vector<toad_script_value_view_t> &clause_values,
@@ -775,6 +851,7 @@ private:
     composition_clauses.kind = TOAD_SCRIPT_VALUE_ARRAY;
     composition_clauses.as.array = {clause_values.data(), clause_values.size()};
 
+    const auto &item = context.event->item;
     event_entries = {
         record_entry("kind", text_value(kind_name)),
         record_entry("target", target),
@@ -794,6 +871,7 @@ private:
         record_entry("repeat", bool_value(context.event->repeat)),
         record_entry("modifiers", integer_value(context.event->modifiers)),
         record_entry("text", text_value(context.event->text)),
+        record_entry("value", text_value(context.event->text)),
         record_entry("composition_text", text_value(context.event->composition_text)),
         record_entry("composition_caret", integer_value(context.event->composition_caret
             ? static_cast<std::int64_t>(*context.event->composition_caret) : -1)),
@@ -802,7 +880,11 @@ private:
         record_entry("handled", bool_value(context.event->handled)),
         record_entry("propagate", bool_value(context.event->propagate)),
         record_entry("target_valid", bool_value(static_cast<bool>(context.event->target))),
-        record_entry("current_target_valid", bool_value(static_cast<bool>(current_target)))};
+        record_entry("current_target_valid", bool_value(static_cast<bool>(current_target))),
+        record_entry("item_present", bool_value(item.has_value())),
+        record_entry("item_id", text_value(item ? std::string_view(item->id) : std::string_view{})),
+        record_entry("series_id", text_value(item ? std::string_view(item->series) : std::string_view{})),
+        record_entry("item_value", number_value(item ? item->value : 0.0))};
     arguments[0].kind = TOAD_SCRIPT_VALUE_RECORD;
     arguments[0].as.record = {event_entries.data(), event_entries.size()};
     argument_count = 1;

@@ -1,0 +1,45 @@
+{
+  "targets": {
+    "telemoji_ios_moltenvk": {
+      "kind": "header_only",
+      "when": { "os": "ios", "arch": "arm64" },
+      "public": {
+        "requiredIncludeDirs": ["$vcpkg/include"],
+        "libs": ["${envPath:TELEMOJI_MOLTENVK_ROOT}/libMoltenVK.a"],
+        "linkFlags": ["-framework", "Metal", "-framework", "QuartzCore",
+                      "-framework", "CoreGraphics", "-framework", "CoreFoundation",
+                      "-framework", "IOSurface", "-framework", "Foundation"]
+      }
+    },
+    "flexui_telemoji_ios_metal": {
+      "kind": "static",
+      "when": { "os": "ios", "arch": "arm64" },
+      "sources": { "files": [
+        "metal_surface.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/context_impl_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/font_impl_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/image_impl_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/material_renderer_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vertex.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vma.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vulkan_shared_info.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vulkan_utils.cpp"
+      ] },
+      "public": { "deps": ["gcanvas_core", "telemoji_ios_moltenvk"] },
+      "private": {
+        "deps": ["stb"],
+        "includeDirs": ["$vcpkg/include/freetype2", "$vcpkg/include/freetype", "$vcpkg/include/vma"]
+      }
+    },
+    "flexui_ios_telemoji": {
+      "kind": "executable",
+      "when": { "os": "ios", "arch": "arm64" },
+      "sources": { "files": ["ios_host.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "private": {
+        "deps": ["flexui_telemoji_mobile", "flex_render_engine_gcanvas", "flexui_telemoji_ios_metal"],
+        "linkFlags": ["-framework", "UIKit", "-framework", "CoreText"]
+      }
+    }
+  }
+}

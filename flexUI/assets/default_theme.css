@@ -97,3 +97,27 @@
 .md-table .md-td.md-align-left { text-align: left; }
 .md-table .md-td.md-align-center { text-align: center; }
 .md-table .md-td.md-align-right { text-align: right; }
+
+[data-slot="chart"] [data-slot="chart-legend-indicator"] {
+  background-color: var(--series-color, var(--muted));
+}
+
+[data-slot="chart"] > [data-slot="chart-tooltip"] {
+  left: var(--tooltip-x, 0px);
+  top: var(--tooltip-y, 0px);
+}
+
+.flexui-virtual-spacer {
+  width: 100%;
+  flex-shrink: 0;
+  height: var(--flexui-virtual-height, 0px);
+  pointer-events: none;
+}
+
+.flexui-virtual-window {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: var(--flexui-virtual-gap, 0px);
+}

@@ -20,8 +20,7 @@ bool matches(std::string text, std::string query);
 std::string duration(int seconds);
 Json *find(Json &array, std::string_view id);
 
-enum class Preview { Auto, Desktop, Mobile };
-enum class Popup { None, Status, Chat, Emoji, Attachment, Poll, Call };
+enum class Popup { None, Status, Chat, Emoji, Attachment, Poll, Call, Settings };
 enum Field {
   SearchChats,
   SearchMessages,
@@ -35,16 +34,21 @@ enum Field {
   FieldCount
 };
 
+struct Preferences {
+  bool large_emoji = true;
+  bool demo_replies = true;
+};
+
 struct Chat {
   explicit Chat(Json data);
 
   Json data;
   Json chats;
   int active = 0;
-  Preview preview = Preview::Auto;
   Popup popup = Popup::None;
   bool dark = false;
-  bool mobile_chat = false;
+  Preferences preferences;
+  bool thread_open = false;
   bool search_messages = false;
   std::string category = "All";
   std::string status;

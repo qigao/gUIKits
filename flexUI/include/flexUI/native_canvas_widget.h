@@ -17,7 +17,7 @@ namespace flexUI {
 /// input goes through the one Box EventDispatcher on the UI owner thread.
 /// Plugin code must not retain Element or RenderCommandList references beyond
 /// the callback; widget ownership remains with Box.
-class NativeCanvasWidget final : public Widget {
+class NativeCanvasWidget : public Widget {
 public:
   struct Callbacks {
     using Paint = std::function<void(const Element &, RenderCommandList &)>;
@@ -48,6 +48,13 @@ public:
     if (!callbacks_.paint) {
       throw std::invalid_argument("NativeCanvasWidget requires a paint callback");
     }
+  }
+
+  void set_callbacks(Callbacks callbacks) {
+    if (!callbacks.paint) {
+      throw std::invalid_argument("NativeCanvasWidget requires a paint callback");
+    }
+    callbacks_ = std::move(callbacks);
   }
 
   const char *type_name() const override { return "NativeCanvasWidget"; }

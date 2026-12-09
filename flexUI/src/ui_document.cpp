@@ -4,6 +4,7 @@
 #include <flexUI/element.h>
 #include <flexUI/widget_registry.h>
 #include <flexUI/widgets/image_widget.h>
+#include <flexUI/widgets/tabs_widget.h>
 #include <flexUI/tailwind_native.h>
 
 #include <flex/dsl/flex_parser.h>
@@ -387,6 +388,8 @@ static constexpr std::pair<std::string_view, UiEventKind> kUiEvents[] = {
     {"composition_start", UiEventKind::CompositionStart},
     {"composition_update", UiEventKind::CompositionUpdate},
     {"composition_end", UiEventKind::CompositionEnd},
+    {"change", UiEventKind::Change},
+    {"submit", UiEventKind::Submit},
 };
 
 bool resolve_event_kind(std::string_view name, UiEventKind &kind) {
@@ -456,10 +459,12 @@ UiDocumentError lower_event_bindings(const UiNodeDefinition &node,
                   std::make_move_iterator(node_bindings.begin()),
                   std::make_move_iterator(node_bindings.end()));
 
-  for (const auto &child : node.children) {
-    auto error = lower_event_bindings(child, limits, bindings);
-    if (error) {
-      return error;
+  if (node.tag != "repeat") {
+    for (const auto &child : node.children) {
+      auto error = lower_event_bindings(child, limits, bindings);
+      if (error) {
+        return error;
+      }
     }
   }
   return {};
@@ -500,6 +505,7 @@ bool is_binding_identifier(std::string_view value) {
 struct LoweredBinding {
   BindingDefinition definition;
   std::shared_ptr<const flex::MirExpressionProgram> mir_program;
+  UiNodeDefinition repeat_template;
   std::string source_property;
 };
 
@@ -544,7 +550,8 @@ UiDocumentError validate_binding_ownership(
 UiDocumentError lower_bindings(const UiNodeDefinition &node,
                                const UiDocumentLimits &limits,
                                std::vector<BindingDefinition> &definitions,
-                               std::vector<std::shared_ptr<const flex::MirExpressionProgram>> &programs) {
+                               std::vector<std::shared_ptr<const flex::MirExpressionProgram>> &programs,
+                               std::vector<UiNodeDefinition> &repeat_templates) {
   std::vector<LoweredBinding> node_bindings;
   for (const auto &[name, value] : node.properties) {
     if (name.rfind("bind.", 0) != 0) {
@@ -582,7 +589,8 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
     lowered.definition.expression = expression;
     lowered.definition.source_span = span;
 
-    if (target_name == "text" || target_name == "classes" ||
+    if (target_name == "text" || target_name == "value" ||
+        target_name == "selected" || target_name == "classes" ||
         target_name == "utilities") {
       if (!is_binding_identifier(expression)) {
         return make_error(UiDocumentErrorCode::InvalidBindingExpression,
@@ -591,6 +599,10 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
       }
       if (target_name == "text") {
         lowered.definition.target = UiBindingTargetKind::Text;
+      } else if (target_name == "value") {
+        lowered.definition.target = UiBindingTargetKind::Value;
+      } else if (target_name == "selected") {
+        lowered.definition.target = UiBindingTargetKind::Selected;
       } else if (target_name == "classes") {
         lowered.definition.target = UiBindingTargetKind::Classes;
       } else {
@@ -598,6 +610,32 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
       }
       lowered.definition.source = UiBindingSourceKind::StringInput;
       lowered.definition.dependencies = {expression};
+    } else if (target_name == "checked") {
+      if (!is_binding_identifier(expression)) {
+        return make_error(UiDocumentErrorCode::InvalidBindingExpression,
+                          "bool UI bindings require one input identifier",
+                          span.line, span.column);
+      }
+      lowered.definition.target = UiBindingTargetKind::Checked;
+      lowered.definition.source = UiBindingSourceKind::BoolInput;
+      lowered.definition.dependencies = {expression};
+    } else if (target_name == "visible" || target_name == "disabled") {
+      lowered.definition.target = target_name == "visible"
+                                      ? UiBindingTargetKind::Visible
+                                      : UiBindingTargetKind::Disabled;
+      lowered.definition.source = UiBindingSourceKind::BoolExpression;
+      lowered.definition.dependencies =
+          flex::MirExpressionProgram::collect_variables(expression);
+      auto mir_program = flex::MirExpressionProgram::compile(
+          expression, lowered.definition.dependencies);
+      if (!mir_program) {
+        return make_error(UiDocumentErrorCode::InvalidBindingExpression,
+                          "invalid MIR UI binding expression: " + expression,
+                          span.line, span.column);
+      }
+      lowered.mir_program =
+          std::shared_ptr<const flex::MirExpressionProgram>(std::move(mir_program));
+      lowered.definition.uses_jit = lowered.mir_program->uses_jit();
     } else if (target_name.rfind("class_", 0) == 0 &&
                target_name.size() > 6) {
       lowered.definition.target = UiBindingTargetKind::ClassToggle;
@@ -623,6 +661,175 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
     node_bindings.push_back(std::move(lowered));
   }
 
+  // Lower declarative <if cond="..."> directive into a Visible binding.
+  if (node.tag == "if") {
+    const auto cond_it = node.properties.find("cond");
+    const auto span_it = node.property_spans.find("cond");
+    const SourceSpan span =
+        span_it == node.property_spans.end() ? node.source : span_it->second;
+    if (cond_it == node.properties.end()) {
+      return make_error(UiDocumentErrorCode::InvalidProperty,
+                        "<if> requires a cond binding expression",
+                        span.line, span.column);
+    }
+    if (node.id.empty()) {
+      return make_error(UiDocumentErrorCode::RequiredElementId,
+                        "<if> directive requires an explicit element id",
+                        span.line, span.column);
+    }
+    if (definitions.size() + node_bindings.size() >= limits.max_bindings) {
+      return make_error(UiDocumentErrorCode::BindingLimitExceeded,
+                        "UI document exceeds maximum binding count",
+                        span.line, span.column);
+    }
+    const auto *source = std::get_if<std::string>(&cond_it->second);
+    const std::string expression =
+        source ? unwrap_binding_expression(*source) : std::string{};
+    if (expression.empty()) {
+      return make_error(UiDocumentErrorCode::InvalidBindingExpression,
+                        "<if> cond requires a $input or ${expression} value",
+                        span.line, span.column);
+    }
+    LoweredBinding lowered;
+    lowered.source_property = "cond";
+    lowered.definition.element_id = node.id;
+    lowered.definition.target = UiBindingTargetKind::Visible;
+    lowered.definition.source = UiBindingSourceKind::BoolExpression;
+    lowered.definition.expression = expression;
+    lowered.definition.source_span = span;
+    lowered.definition.dependencies =
+        flex::MirExpressionProgram::collect_variables(expression);
+    auto mir_program = flex::MirExpressionProgram::compile(
+        expression, lowered.definition.dependencies);
+    if (!mir_program) {
+      return make_error(UiDocumentErrorCode::InvalidBindingExpression,
+                        "invalid MIR <if> cond expression: " + expression,
+                        span.line, span.column);
+    }
+    lowered.mir_program =
+        std::shared_ptr<const flex::MirExpressionProgram>(std::move(mir_program));
+    lowered.definition.uses_jit = lowered.mir_program->uses_jit();
+    node_bindings.push_back(std::move(lowered));
+  }
+
+  // Lower declarative <repeat items="$list" key="..." as="..."> directive.
+  if (node.tag == "repeat") {
+    const auto items_it = node.properties.find("items");
+    const auto span_it = node.property_spans.find("items");
+    const SourceSpan span =
+        span_it == node.property_spans.end() ? node.source : span_it->second;
+    if (items_it == node.properties.end()) {
+      return make_error(UiDocumentErrorCode::InvalidProperty,
+                        "<repeat> requires an items=\"$list\" property",
+                        span.line, span.column);
+    }
+    if (node.id.empty()) {
+      return make_error(UiDocumentErrorCode::RequiredElementId,
+                        "<repeat> directive requires an explicit element id",
+                        span.line, span.column);
+    }
+    if (node.children.size() != 1) {
+      return make_error(UiDocumentErrorCode::InvalidNode,
+                        "<repeat> requires exactly one template child element",
+                        node.source.line, node.source.column);
+    }
+    if (definitions.size() + node_bindings.size() >= limits.max_bindings) {
+      return make_error(UiDocumentErrorCode::BindingLimitExceeded,
+                        "UI document exceeds maximum binding count",
+                        span.line, span.column);
+    }
+    const auto *source = std::get_if<std::string>(&items_it->second);
+    const std::string expression =
+        source ? unwrap_binding_expression(*source) : std::string{};
+    if (!is_binding_identifier(expression)) {
+      return make_error(UiDocumentErrorCode::InvalidBindingExpression,
+                        "<repeat> items requires one $list input identifier",
+                        span.line, span.column);
+    }
+    std::string key_field;
+    if (const auto key_it = node.properties.find("key"); key_it != node.properties.end()) {
+      if (const auto *k = std::get_if<std::string>(&key_it->second)) {
+        key_field = *k;
+      }
+    }
+    std::string alias = "item";
+    if (const auto as_it = node.properties.find("as"); as_it != node.properties.end()) {
+      if (const auto *a = std::get_if<std::string>(&as_it->second); a && !a->empty()) {
+        if (!is_binding_identifier(*a)) {
+          return make_error(UiDocumentErrorCode::InvalidProperty,
+                            "<repeat> as must be a valid identifier",
+                            node.source.line, node.source.column);
+        }
+        alias = *a;
+      }
+    }
+    bool repeat_virtual = false;
+    float repeat_item_height = 0.0f;
+    float repeat_gap = 0.0f;
+    std::size_t repeat_overscan = 3;
+    if (const auto virt_it = node.properties.find("virtual"); virt_it != node.properties.end()) {
+      if (const auto *b = std::get_if<bool>(&virt_it->second)) {
+        repeat_virtual = *b;
+      } else if (const auto *s = std::get_if<std::string>(&virt_it->second);
+                 s && (*s == "true" || *s == "false")) {
+        repeat_virtual = (*s == "true");
+      } else {
+        return make_error(UiDocumentErrorCode::InvalidProperty,
+                          "<repeat> virtual must be a boolean",
+                          node.source.line, node.source.column);
+      }
+    }
+    if (const auto ih_it = node.properties.find("item-height"); ih_it != node.properties.end()) {
+      if (const auto *f = std::get_if<float>(&ih_it->second); f && std::isfinite(*f) && *f > 0.0f) {
+        repeat_item_height = *f;
+      } else {
+        return make_error(UiDocumentErrorCode::InvalidProperty,
+                          "<repeat> item-height must be a positive finite number",
+                          node.source.line, node.source.column);
+      }
+    }
+    if (const auto gap_it = node.properties.find("gap"); gap_it != node.properties.end()) {
+      if (const auto *f = std::get_if<float>(&gap_it->second); f && std::isfinite(*f) && *f >= 0.0f) {
+        repeat_gap = *f;
+      } else {
+        return make_error(UiDocumentErrorCode::InvalidProperty,
+                          "<repeat> gap must be a non-negative finite number",
+                          node.source.line, node.source.column);
+      }
+    }
+    if (const auto os_it = node.properties.find("overscan"); os_it != node.properties.end()) {
+      if (const auto *f = std::get_if<float>(&os_it->second);
+          f && std::isfinite(*f) && *f >= 0.0f && *f <= 64.0f && std::floor(*f) == *f) {
+        repeat_overscan = static_cast<std::size_t>(*f);
+      } else {
+        return make_error(UiDocumentErrorCode::InvalidProperty,
+                          "<repeat> overscan must be an integer in [0, 64]",
+                          node.source.line, node.source.column);
+      }
+    }
+    if (repeat_virtual && repeat_item_height <= 0.0f) {
+      return make_error(UiDocumentErrorCode::InvalidProperty,
+                        "<repeat virtual=\"true\"> requires a positive item-height",
+                        node.source.line, node.source.column);
+    }
+    LoweredBinding lowered;
+    lowered.source_property = "items";
+    lowered.definition.element_id = node.id;
+    lowered.definition.target = UiBindingTargetKind::Repeat;
+    lowered.definition.source = UiBindingSourceKind::ListInput;
+    lowered.definition.expression = expression;
+    lowered.definition.dependencies = {expression};
+    lowered.definition.source_span = span;
+    lowered.definition.repeat_key_field = std::move(key_field);
+    lowered.definition.repeat_item_alias = std::move(alias);
+    lowered.definition.repeat_virtual = repeat_virtual;
+    lowered.definition.repeat_item_height = repeat_item_height;
+    lowered.definition.repeat_gap = repeat_gap;
+    lowered.definition.repeat_overscan = repeat_overscan;
+    lowered.repeat_template = node.children.front();
+    node_bindings.push_back(std::move(lowered));
+  }
+
   std::sort(node_bindings.begin(), node_bindings.end(),
             [](const LoweredBinding &left, const LoweredBinding &right) {
               if (left.definition.source_span.line !=
@@ -640,12 +847,15 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
   for (auto &binding : node_bindings) {
     definitions.push_back(std::move(binding.definition));
     programs.push_back(std::move(binding.mir_program));
+    repeat_templates.push_back(std::move(binding.repeat_template));
   }
 
-  for (const auto &child : node.children) {
-    auto error = lower_bindings(child, limits, definitions, programs);
-    if (error) {
-      return error;
+  if (node.tag != "repeat") {
+    for (const auto &child : node.children) {
+      auto error = lower_bindings(child, limits, definitions, programs, repeat_templates);
+      if (error) {
+        return error;
+      }
     }
   }
   return {};
@@ -842,7 +1052,10 @@ void apply_native_presentation(Element &element,
   if (p.font_size) style.font_size = *p.font_size;
   if (p.font_family) style.font_family = *p.font_family;
   if (p.text_color) style.text_color = *p.text_color;
-  if (p.text_align) style.text_align = *p.text_align;
+  if (p.text_align) {
+    style.text_align = *p.text_align;
+    style.has_text_align = true;
+  }
   if (p.z_index) element.set_z_index(*p.z_index);
 }
 
@@ -886,6 +1099,10 @@ void apply_properties(Element &element, const UiNodeDefinition &definition,
   }
   if (const auto *tab_index = find_property("tab_index")) {
     element.tab_index = static_cast<int>(std::get<float>(*tab_index));
+    element.set_attribute("tabindex", std::to_string(element.tab_index));
+    if (!find_property("focusable")) {
+      element.focusable = true;
+    }
   }
 
   for (const auto &[name, value] : definition.properties) {
@@ -952,7 +1169,7 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
   }
   if (widget) {
     element->widget = widget.get();
-    element->focusable = true;
+    element->focusable = definition.tag != "label";
   }
   apply_properties(*element, definition, include_event_attributes);
 
@@ -972,15 +1189,69 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
     tree.widgets.push_back({raw, std::move(widget)});
   }
 
-  for (const auto &child_definition : definition.children) {
-    Element *child = build_node(child_definition, tree,
-                                include_event_attributes, registry,
-                                build_error);
-    if (build_error) {
-      return nullptr;
+  const UiNodeDescriptor *descriptor =
+      registry ? registry->descriptor(definition.tag) : nullptr;
+  const bool skip_static_children =
+      (descriptor && (descriptor->consumes_children_as_model ||
+                      descriptor->is_template_container)) ||
+      definition.tag == "repeat";
+  std::vector<Element *> built_children;
+  if (!skip_static_children) {
+    built_children.reserve(definition.children.size());
+    for (const auto &child_definition : definition.children) {
+      Element *child = build_node(child_definition, tree,
+                                  include_event_attributes, registry,
+                                  build_error);
+      if (build_error) {
+        return nullptr;
+      }
+      if (!raw->append(child)) {
+        throw std::logic_error("failed to attach detached UI element");
+      }
+      built_children.push_back(child);
     }
-    if (!raw->append(child)) {
-      throw std::logic_error("failed to attach detached UI element");
+  }
+  if (auto *tabs = dynamic_cast<TabsWidget *>(raw->widget);
+      tabs && !definition.children.empty()) {
+    const auto read_string = [](const UiNodeDefinition &node, const char *key,
+                                std::string fallback = {}) -> std::string {
+      const auto it = node.properties.find(key);
+      if (it == node.properties.end()) return fallback;
+      const auto *s = std::get_if<std::string>(&it->second);
+      return s ? *s : fallback;
+    };
+    const auto read_bool = [](const UiNodeDefinition &node, const char *key) -> bool {
+      const auto it = node.properties.find(key);
+      if (it == node.properties.end()) return false;
+      const auto *b = std::get_if<bool>(&it->second);
+      return b ? *b : false;
+    };
+    int child_active_index = -1;
+    for (std::size_t i = 0; i < definition.children.size() && i < built_children.size(); ++i) {
+      const auto &child_def = definition.children[i];
+      std::string label = read_string(child_def, "title");
+      if (label.empty()) label = read_string(child_def, "label");
+      if (label.empty()) label = read_string(child_def, "text");
+      if (label.empty()) label = "Tab " + std::to_string(i + 1);
+      std::string tab_id = !child_def.id.empty()
+                               ? child_def.id
+                               : read_string(child_def, "value", "tab-" + std::to_string(i));
+      const bool disabled = read_bool(child_def, "disabled");
+      tabs->add_tab(label, tab_id, built_children[i], disabled);
+      if (read_bool(child_def, "active")) {
+        child_active_index = static_cast<int>(i);
+      }
+    }
+    const std::string active_id = read_string(definition, "active_id");
+    if (!active_id.empty()) {
+      tabs->set_active_id(active_id);
+    } else if (const auto it = definition.properties.find("active_index");
+               it != definition.properties.end()) {
+      if (const auto *idx = std::get_if<float>(&it->second)) {
+        tabs->set_active_index(static_cast<int>(*idx));
+      }
+    } else if (child_active_index >= 0) {
+      tabs->set_active_index(child_active_index);
     }
   }
   return raw;
@@ -1124,6 +1395,7 @@ struct CompiledUiProgram::Impl {
       event_binding_index;
   std::vector<BindingDefinition> bindings;
   std::vector<std::shared_ptr<const flex::MirExpressionProgram>> binding_programs;
+  std::vector<UiNodeDefinition> repeat_templates;
   std::vector<UiResourceDefinition> resources;
 };
 
@@ -1234,7 +1506,8 @@ UiDocumentCompileResult compile_ui_definition(
     impl->event_binding_index[flex::Symbol(binding.element_id)].push_back(index);
   }
   result.error = lower_bindings(impl->definition->root, limits,
-                                impl->bindings, impl->binding_programs);
+                                impl->bindings, impl->binding_programs,
+                                impl->repeat_templates);
   if (result.error) {
     return result;
   }
@@ -1756,6 +2029,7 @@ UiDocumentCompileResult compile_scoped_ui_components(
     std::vector<PendingOwnerNode> owner_pending;
     owner_pending.push_back({&subtree, UiScopedOwnedNode::kNoParent,
                        ownership.root_child_index});
+    std::size_t skipped_model_children = 0;
     while (!owner_pending.empty()) {
       const auto next = owner_pending.back();
       owner_pending.pop_back();
@@ -1777,11 +2051,17 @@ UiDocumentCompileResult compile_scoped_ui_components(
       }
       const auto owner_index = ownership.nodes.size();
       ownership.nodes.push_back(std::move(owned));
-      for (std::size_t i = next.node->children.size(); i > 0; --i) {
-        owner_pending.push_back({&next.node->children[i - 1], owner_index, i - 1});
+      if (descriptor->consumes_children_as_model || descriptor->is_template_container) {
+        for (const auto &model_child : next.node->children) {
+          skipped_model_children += count_nodes(model_child);
+        }
+      } else {
+        for (std::size_t i = next.node->children.size(); i > 0; --i) {
+          owner_pending.push_back({&next.node->children[i - 1], owner_index, i - 1});
+        }
       }
     }
-    if (ownership.nodes.size() != added) {
+    if (ownership.nodes.size() + skipped_model_children != added) {
       result.error = make_error(
           UiDocumentErrorCode::InvalidNode,
           "scoped provenance does not cover every compiled component node");
@@ -1955,15 +2235,14 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
     if (options.mode == UiMountMode::Root) {
       detached.root->set_attribute("data-flexui-theme-root");
       switch (box.theme_mode()) {
-    case ThemeMode::System:
-      detached.root->remove_attribute("data-theme");
-      break;
-    case ThemeMode::Light:
-      detached.root->set_attribute("data-theme", "light");
-      break;
-    case ThemeMode::Dark:
-      detached.root->set_attribute("data-theme", "dark");
-      break;
+        case ThemeMode::System:
+          break;
+        case ThemeMode::Light:
+          detached.root->set_attribute("data-theme", "light");
+          break;
+        case ThemeMode::Dark:
+          detached.root->set_attribute("data-theme", "dark");
+          break;
       }
     }
 
@@ -2021,8 +2300,50 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
                                             binding.expression);
           break;
         case UiBindingTargetKind::Value:
-          throw std::invalid_argument(
-              "compiled UI documents do not support widget value bindings");
+          box.bindings_.targets().bind_value(*element->second,
+                                             binding.expression);
+          break;
+        case UiBindingTargetKind::Checked:
+          box.bindings_.targets().bind_checked(*element->second,
+                                               binding.expression);
+          break;
+        case UiBindingTargetKind::Selected:
+          box.bindings_.targets().bind_selected(*element->second,
+                                                binding.expression);
+          break;
+        case UiBindingTargetKind::Visible:
+          if (binding_index >= program->impl_->binding_programs.size()) {
+            throw std::logic_error("compiled UI binding program table is incomplete");
+          }
+          box.bindings_.bind_compiled_visible(
+              *element->second, binding.dependencies,
+              program->impl_->binding_programs[binding_index]);
+          break;
+        case UiBindingTargetKind::Disabled:
+          if (binding_index >= program->impl_->binding_programs.size()) {
+            throw std::logic_error("compiled UI binding program table is incomplete");
+          }
+          box.bindings_.bind_compiled_disabled(
+              *element->second, binding.dependencies,
+              program->impl_->binding_programs[binding_index]);
+          break;
+        case UiBindingTargetKind::Repeat:
+          if (binding_index >= program->impl_->repeat_templates.size()) {
+            throw std::logic_error("compiled UI repeat template table is incomplete");
+          }
+          {
+            UiRepeatOptions repeat_opts;
+            repeat_opts.virtualized = binding.repeat_virtual;
+            repeat_opts.item_height = binding.repeat_item_height;
+            repeat_opts.gap = binding.repeat_gap;
+            repeat_opts.overscan = binding.repeat_overscan;
+            box.bindings_.bind_repeat(
+                box, *element->second, binding.expression,
+                binding.repeat_key_field, binding.repeat_item_alias,
+                program->impl_->repeat_templates[binding_index], registry,
+                repeat_opts);
+          }
+          break;
         case UiBindingTargetKind::Classes:
           box.bindings_.targets().bind_classes(*element->second,
                                                binding.expression);

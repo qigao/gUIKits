@@ -1,4 +1,4 @@
-<ui name="RelaySoftphone">
+<ui name="RelaySoftphone" xmlns:bind="urn:flexui:bind">
   <main id="viewport">
     <div id="phone">
       <header id="top-bar">
@@ -11,14 +11,14 @@
         </button>
       </header>
 
-      <section id="line-card">
+      <section id="line-card" bind:class_quiet="$dnd">
         <phone-icon class="line-art" focusable="false">rings</phone-icon>
         <div class="line-copy">
           <span class="line-label">ACTIVE LINE</span>
-          <span id="line-name" class="line-name">Personal</span>
+          <span id="line-name" class="line-name" bind:text="$line_name">Personal</span>
           <div class="line-detail">
             <div class="status-dot"/>
-            <span id="line-status">Line 1 · Demo mode</span>
+            <span id="line-status" bind:text="$line_status">Line 1 · Demo mode</span>
           </div>
         </div>
       </section>
@@ -99,56 +99,16 @@
         <section id="recents" class="screen hidden">
           <div class="screen-title-row"><span class="screen-title">Recents</span></div>
           <span class="screen-subtitle">Calls on this device</span>
-          <div class="records">
-            <button id="recent-0" class="record" focusable="true">
-              <span id="recent-avatar-0" class="record-avatar"/>
+          <repeat id="recents-list" class="records" items="$recents" key="id" as="recent">
+            <button class="record" focusable="true" bind:attr_aria-label="$recent.aria_label">
+              <span class="record-avatar" bind:text="$recent.initials"/>
               <div class="record-copy">
-                <span id="recent-name-0" class="record-name"/>
-                <span id="recent-detail-0" class="record-detail"/>
+                <span class="record-name" bind:text="$recent.name"/>
+                <span class="record-detail" bind:text="$recent.detail" bind:class_missed="$recent.missed"/>
               </div>
               <phone-icon class="record-action" focusable="false">call</phone-icon>
             </button>
-            <button id="recent-1" class="record" focusable="true">
-              <span id="recent-avatar-1" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="recent-name-1" class="record-name"/>
-                <span id="recent-detail-1" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
-            </button>
-            <button id="recent-2" class="record" focusable="true">
-              <span id="recent-avatar-2" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="recent-name-2" class="record-name"/>
-                <span id="recent-detail-2" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
-            </button>
-            <button id="recent-3" class="record" focusable="true">
-              <span id="recent-avatar-3" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="recent-name-3" class="record-name"/>
-                <span id="recent-detail-3" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
-            </button>
-            <button id="recent-4" class="record" focusable="true">
-              <span id="recent-avatar-4" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="recent-name-4" class="record-name"/>
-                <span id="recent-detail-4" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
-            </button>
-            <button id="recent-5" class="record" focusable="true">
-              <span id="recent-avatar-5" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="recent-name-5" class="record-name"/>
-                <span id="recent-detail-5" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">call</phone-icon>
-            </button>
-          </div>
+          </repeat>
         </section>
 
         <section id="contacts" class="screen hidden">
@@ -158,54 +118,22 @@
               <phone-icon class="icon" focusable="false">plus</phone-icon><span>Add</span>
             </button>
           </div>
-          <input id="search" class="search-field" placeholder="Search name or number" focusable="true"/>
-          <span id="no-contacts" class="screen-subtitle hidden">No matching contacts</span>
-          <div class="records">
-            <button id="contact-0" class="record" focusable="true">
-              <span id="contact-avatar-0" class="record-avatar"/>
+          <input id="search" class="search-field" placeholder="Search name or number" focusable="true" bind:value="$search_query"/>
+          <span id="no-contacts" class="screen-subtitle" bind:visible="$no_contacts" bind:text="$no_contacts_text">No matching contacts</span>
+          <repeat id="contacts-list" class="records" items="$contacts" key="id" as="contact">
+            <button class="record" focusable="true" bind:attr_aria-label="$contact.aria_label">
+              <span class="record-avatar" bind:text="$contact.initials"/>
               <div class="record-copy">
-                <span id="contact-name-0" class="record-name"/>
-                <span id="contact-detail-0" class="record-detail"/>
+                <span class="record-name" bind:text="$contact.name"/>
+                <span class="record-detail" bind:text="$contact.detail"/>
               </div>
               <phone-icon class="record-action" focusable="false">chevron</phone-icon>
             </button>
-            <button id="contact-1" class="record" focusable="true">
-              <span id="contact-avatar-1" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="contact-name-1" class="record-name"/>
-                <span id="contact-detail-1" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
-            </button>
-            <button id="contact-2" class="record" focusable="true">
-              <span id="contact-avatar-2" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="contact-name-2" class="record-name"/>
-                <span id="contact-detail-2" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
-            </button>
-            <button id="contact-3" class="record" focusable="true">
-              <span id="contact-avatar-3" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="contact-name-3" class="record-name"/>
-                <span id="contact-detail-3" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
-            </button>
-            <button id="contact-4" class="record" focusable="true">
-              <span id="contact-avatar-4" class="record-avatar"/>
-              <div class="record-copy">
-                <span id="contact-name-4" class="record-name"/>
-                <span id="contact-detail-4" class="record-detail"/>
-              </div>
-              <phone-icon class="record-action" focusable="false">chevron</phone-icon>
-            </button>
-          </div>
-          <div id="contact-pages" class="contact-pages hidden">
-            <button id="contact-prev" class="small-action" focusable="true"><span>Previous</span></button>
-            <span id="contact-page"/>
-            <button id="contact-next" class="small-action" focusable="true"><span>Next</span></button>
+          </repeat>
+          <div id="contact-pages" class="contact-pages" bind:visible="$show_contact_pages">
+            <button id="contact-prev" class="small-action" focusable="true" bind:visible="$has_prev_contact_page"><span>Previous</span></button>
+            <span id="contact-page" bind:text="$contact_page_label"/>
+            <button id="contact-next" class="small-action" focusable="true" bind:visible="$has_next_contact_page"><span>Next</span></button>
           </div>
         </section>
 
@@ -231,6 +159,7 @@
             <button id="contact-video" class="action secondary" focusable="true">
               <phone-icon class="icon" focusable="false">video</phone-icon><span>Video</span>
             </button>
+            <button id="contact-chat" class="action secondary" focusable="true"><span>Chat</span></button>
           </div>
           <button id="contact-delete" class="delete-contact" focusable="true">
             <phone-icon class="icon" focusable="false">trash</phone-icon><span>Delete contact</span>
@@ -246,7 +175,7 @@
 
         <section id="settings" class="screen hidden">
           <div class="screen-title-row"><span class="screen-title">Settings</span></div>
-          <span class="screen-subtitle">Choose a line for outgoing calls.</span>
+          <span class="screen-subtitle">Choose a line for calls and chat.</span>
           <div class="setting-stack">
             <button id="personal-line" class="setting-row" focusable="true">
               <phone-icon class="icon" focusable="false">line</phone-icon>
@@ -263,10 +192,10 @@
               <span class="setting-label">SIP server &amp; account</span>
               <phone-icon class="small-icon" focusable="false">chevron</phone-icon>
             </button>
-            <button id="dnd" class="setting-row" focusable="true">
+            <button id="dnd" class="setting-row" focusable="true" bind:class_selected="$dnd">
               <phone-icon class="icon" focusable="false">moon</phone-icon>
               <span class="setting-label">Do not disturb</span>
-              <span id="dnd-state" class="setting-state">Off</span>
+              <span id="dnd-state" class="setting-state" bind:text="$dnd_state">Off</span>
             </button>
           </div>
           <div class="demo-card">
@@ -305,7 +234,7 @@
             </div>
             <div class="field equal-field">
               <span class="field-label">Password</span>
-              <input id="sip-password" class="search-field" placeholder="Session only" password="true" focusable="true"/>
+              <input id="sip-password" class="search-field" placeholder="Session only" type="password" focusable="true"/>
             </div>
           </div>
           <div class="field">
@@ -318,7 +247,7 @@
           </div>
           <div class="registration">
             <span class="field-label">Registration</span>
-            <span id="sip-registration" class="form-status" role="status">Demo mode · Not registered</span>
+            <span id="sip-registration" class="form-status" role="status">Not registered</span>
           </div>
           <div class="action-row">
             <button id="sip-save" class="action secondary" focusable="true"><span>Save</span></button>
@@ -327,21 +256,37 @@
           <button id="sip-unregister" class="small-action hidden" focusable="true"><span>Unregister</span></button>
         </section>
 
-        <section id="ptt-screen" class="screen ptt-screen hidden">
+        <section id="chat-screen" class="screen chat-screen hidden">
           <div class="screen-title-row between">
-            <span class="screen-title">Push to talk</span>
-            <button id="ptt-back" class="small-action hidden" focusable="true"><span>To call</span></button>
+            <span class="screen-title">Chat</span>
+            <button id="chat-back" class="small-action hidden" focusable="true"><span>To call</span></button>
           </div>
-          <div class="ptt-card">
-            <phone-icon class="ptt-wave" focusable="false">wave</phone-icon>
-            <span id="ptt-line" class="ptt-line">Personal channel</span>
-            <span id="ptt-status" class="ptt-state" role="status">Channel ready</span>
+          <div class="field-row between">
+            <span id="chat-line" class="screen-subtitle">Personal · Not registered</span>
+            <button id="chat-account" class="small-action" focusable="true"><span>SIP account</span></button>
           </div>
-          <ptt-paddle id="ptt-paddle" class="ptt-paddle" focusable="true" role="button">
-            <phone-icon class="ptt-mic" focusable="false">mic</phone-icon>
-            <span id="ptt-action" class="ptt-label">Hold to talk</span>
-          </ptt-paddle>
-          <span class="ptt-help">Press and hold the button or Space. Release to listen.</span>
+          <label class="field-label" for="chat-peer">Recipient</label>
+          <div class="field-row">
+            <input id="chat-peer" class="search-field chat-input" placeholder="sip:user@example.com" focusable="true"/>
+            <button id="chat-open" class="small-action" focusable="true"><span>Open</span></button>
+          </div>
+          <repeat id="chat-peers" class="chat-peers" items="$chat_peers" key="id" as="peer">
+            <button class="small-action chat-peer" focusable="true" bind:attr_aria-label="$peer.name" bind:class_selected="$peer.selected"><span bind:text="$peer.name"/></button>
+          </repeat>
+          <div id="chat-log" class="chat-log" role="log" aria-label="Conversation" tabindex="0">
+            <span id="chat-empty" class="screen-subtitle">Open a SIP address to start a conversation.</span>
+            <repeat id="chat-messages" class="chat-messages" items="$chat_messages" key="id" as="message">
+              <div class="chat-bubble" bind:class_outgoing="$message.outgoing">
+                <span class="chat-body" bind:text="$message.text"/>
+                <span class="chat-meta" bind:text="$message.status"/>
+              </div>
+            </repeat>
+          </div>
+          <div class="field-row">
+            <input id="chat-compose" class="search-field chat-input" placeholder="Message" focusable="true"/>
+            <button id="chat-send" class="action primary chat-send" focusable="true"><span>Send</span></button>
+          </div>
+          <span id="chat-status" class="form-status" role="status"/>
         </section>
 
         <section id="call-screen" class="screen hidden">
@@ -362,7 +307,7 @@
               <button id="call-keypad" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
             </div>
             <div class="control-row">
-              <button id="call-ptt" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">mic</phone-icon><span>Push to talk</span></button>
+              <button id="call-chat" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">chat</phone-icon><span>Chat</span></button>
               <button id="call-video" class="call-option" focusable="true"><phone-icon class="icon" focusable="false">video</phone-icon><span>Video</span></button>
             </div>
           </div>
@@ -378,7 +323,7 @@
         <button id="nav-keypad" class="nav-button selected" focusable="true"><phone-icon class="icon" focusable="false">keypad</phone-icon><span>Keypad</span></button>
         <button id="nav-recents" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">recents</phone-icon><span>Recents</span></button>
         <button id="nav-contacts" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">contacts</phone-icon><span>Contacts</span></button>
-        <button id="nav-ptt" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">mic</phone-icon><span>PTT</span></button>
+        <button id="nav-chat" class="nav-button" focusable="true"><phone-icon class="icon" focusable="false">chat</phone-icon><span>Chat</span></button>
       </nav>
     </div>
 

@@ -11,6 +11,7 @@
 #include "../group.h"
 #include "../shapes.h"
 #include <string>
+#include <string_view>
 #include <functional>
 #include <vector>
 
@@ -35,6 +36,12 @@ class RenderCommandList;
  */
 class SelectWidget : public Widget {
 public:
+  struct Option {
+    std::string label;
+    std::string value;
+    bool disabled = false;
+  };
+
   explicit SelectWidget(const std::vector<std::string>& options = {},
                        int selected_index = -1);
 
@@ -53,13 +60,15 @@ public:
   // State access
   const std::vector<std::string>& options() const { return options_; }
   void set_options(const std::vector<std::string>& options);
+  void set_items(std::vector<Option> items);
+  int find_option_index(std::string_view value) const;
 
   int selected_index() const { return selected_index_; }
   void set_selected_index(int index);
 
   std::string selected_value() const {
     if (selected_index_ >= 0 && selected_index_ < static_cast<int>(options_.size())) {
-      return options_[selected_index_];
+      return option_value(selected_index_);
     }
     return "";
   }
@@ -85,11 +94,18 @@ private:
   bool handle_mouse_move(const Event& event, Element& elem);
   bool handle_key_down(const Event& event, Element& elem);
 
-  void select_option(int index, Element& elem);
+  const std::string& option_value(int index) const;
+  bool option_enabled(int index) const;
+  void options_changed();
   void toggle_dropdown(Element& elem);
-  void update_dropdown_animation(float delta_ms);
+  void update_dropdown_animation(float delta_ms, float target_height);
 
   std::vector<std::string> options_;
+  struct OptionMetadata {
+    std::string value;
+    bool disabled;
+  };
+  std::vector<OptionMetadata> metadata_;
   int selected_index_ = -1;
   int hovered_index_ = -1;
 
@@ -97,7 +113,6 @@ private:
   bool disabled_ = false;
 
   float dropdown_height_ = 0.0f;
-  float target_dropdown_height_ = 0.0f;
 
   ChangeCallback change_callback_;
 };

@@ -375,3 +375,103 @@ spec("FlexUI natural XML text is bounded and unambiguous") {
     check_equal(box.get_by_id("a")->text(), "Updated");
   }
 }
+
+spec("FlexUI XML components support prop defaults, implicit default slot, and optional slots") {
+  it("applies typed prop defaults, direct default-slot children, and optional named slots") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="ComponentDefaults">
+        <components>
+          <component name="Card">
+            <interface>
+              <prop name="title" type="string" required="true"/>
+              <prop name="tone" type="string" required="false" default="card-neutral"/>
+              <slot/>
+              <slot name="footer" required="false"/>
+            </interface>
+            <template>
+              <section id="frame" class="$props.tone">
+                <span id="heading">$props.title</span>
+                <slot/>
+                <slot name="footer"/>
+              </section>
+            </template>
+          </component>
+        </components>
+        <main id="root">
+          <Card id="summary" title="Summary">
+            <span id="summary-body">Default child content</span>
+          </Card>
+          <Card id="alert" title="Alert" tone="card-warn">
+            <fill name="default"><span id="alert-body">Warning details</span></fill>
+            <fill name="footer"><button id="alert-ack">Acknowledge</button></fill>
+          </Card>
+        </main>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    flexUI::Box box(nullptr);
+    const auto mounted =
+        flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+
+    auto *summary_frame = box.get_by_id("summary::frame");
+    auto *summary_heading = box.get_by_id("summary::heading");
+    auto *summary_body = box.get_by_id("summary-body");
+    check_not_null(summary_frame);
+    check_not_null(summary_heading);
+    check_not_null(summary_body);
+    if (!summary_frame || !summary_heading || !summary_body) return;
+    check_true(summary_frame->has_class("card-neutral"));
+    check_equal(summary_heading->text(), "Summary");
+    check_equal(summary_body->text(), "Default child content");
+    // Unfilled optional footer slot was erased cleanly: frame has heading + summary-body only.
+    check_equal(summary_frame->child_count(), std::size_t{2});
+
+    auto *alert_frame = box.get_by_id("alert::frame");
+    auto *alert_ack = box.get_by_id("alert-ack");
+    check_not_null(alert_frame);
+    check_not_null(alert_ack);
+    if (!alert_frame || !alert_ack) return;
+    check_true(alert_frame->has_class("card-warn"));
+    check_equal(alert_frame->child_count(), std::size_t{3});
+  }
+
+  it("rejects required prop with default value and mismatched default type") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto conflict = flexUI::compile_ui_xml(R"(
+      <ui name="BadComp">
+        <components>
+          <component name="Bad">
+            <interface>
+              <prop name="title" type="string" required="true" default="nope"/>
+            </interface>
+            <template><div id="inner"/></template>
+          </component>
+        </components>
+        <div id="root"/>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check_false(static_cast<bool>(conflict));
+    check(conflict.error.code == UiDocumentErrorCode::InvalidProperty);
+
+    const auto bad_type = flexUI::compile_ui_xml(R"(
+      <ui name="BadComp2">
+        <components>
+          <component name="Bad2">
+            <interface>
+              <prop name="count" type="integer" required="false" default="not-a-number"/>
+            </interface>
+            <template><div id="inner"/></template>
+          </component>
+        </components>
+        <div id="root"/>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check_false(static_cast<bool>(bad_type));
+    check(bad_type.error.code == UiDocumentErrorCode::InvalidProperty);
+  }
+}

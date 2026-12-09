@@ -1,11 +1,26 @@
 {
+  "modules": ["android", "ios"],
   "targets": {
+    "flexui_telemoji_mobile": {
+      "kind": "static",
+      "when": { "os": ["android", "ios"], "arch": "arm64" },
+      "sources": { "files": ["main.cpp", "chat.cpp", "view.cpp"] },
+      "public": {
+        "deps": ["flexUI_controller", "nlohmann_json"],
+        "includeDirs": ["."],
+        "defines": { "TELEMOJI_MOBILE": "1" }
+      },
+      "private": {
+        "deps": ["unicode", "pugixml"]
+      }
+    },
     "flexui_telemoji": {
       "kind": "executable",
+      "testOnly": false,
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "chat.cpp", "view.cpp"] },
       "private": {
-        "deps": ["flexUI_gcanvas_window_host", "sdk_salts_unicode"],
+        "deps": ["flexUI_gcanvas_window_host", "unicode"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -15,7 +30,12 @@
           "inputs": ["demo-data.json"],
           "outputs": ["$builddir/bin/telemoji-data.json"]
         }
-      ]
+      ],
+      "test": {
+        "name": "test_flexui_telemoji_smoke",
+        "labels": ["flexui", "integration", "gpu"],
+        "args": ["--smoke"]
+      }
     }
   }
 }

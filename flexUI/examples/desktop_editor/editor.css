@@ -1,83 +1,70 @@
 #editor-shell {
-  display: flex;
-  flex-direction: column;
   width: 880px;
   height: 560px;
   padding: 24px;
   gap: 16px;
-  background-color: #0f172a;
-  color: #e2e8f0;
+  background-color: var(--color-base-200);
+  color: var(--color-base-content);
 }
 
 #toolbar {
-  display: flex;
-  flex-direction: row;
   width: 832px;
   height: 44px;
-  gap: 16px;
 }
 
 #title {
-  width: 680px;
+  width: 230px;
   height: 36px;
   font-size: 22px;
-  color: #f8fafc;
+}
+
+#graph-add-node, #graph-layout {
+  width: 108px;
+  height: 36px;
+  box-sizing: border-box;
+}
+
+#graph-selection-layout {
+  width: 186px;
+  height: 36px;
+  box-sizing: border-box;
+  font-size: 13px;
+  --dropdown-max-height: 264;
+}
+
+#graph:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 #save {
   width: 136px;
   height: 36px;
+  box-sizing: border-box;
   text-align: center;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
-  background-color: #2563eb;
-  color: #ffffff;
-  border-radius: 8px;
-}
-
-#save:hover {
-  background-color: #3b82f6;
-}
-
-#save:active {
-  background-color: #1d4ed8;
 }
 
 #document {
   width: 832px;
-  height: 36px;
+  height: 68px;
+  min-height: 68px;
+  box-sizing: border-box;
   padding: 16px;
-  background-color: #111827;
-  color: #e5e7eb;
-  border-color: #334155;
-  border-width: 1px;
-  border-radius: 10px;
   font-size: 16px;
 }
 
-#graph {
+#graph, #timeline {
   width: 832px;
   height: 160px;
-  background-color: #172033;
-  border-color: #334155;
-  border-width: 1px;
-  border-radius: 8px;
-}
-
-#timeline {
-  width: 832px;
-  height: 160px;
-  background-color: #172033;
-  border-color: #334155;
-  border-width: 1px;
-  border-radius: 8px;
 }
 
 #runtime {
   width: 832px;
   height: 24px;
-  color: #94a3b8;
+  color: var(--daisy-muted);
   font-size: 13px;
 }
 

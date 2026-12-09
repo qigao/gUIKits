@@ -49,7 +49,10 @@ void RuleMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::v
             std::string cv = get_string_val(rec.get(color_field));
             if (cv.length() > 0 && cv[0] == '#') {
                 unsigned int hex = std::stoul(cv.substr(1), nullptr, 16);
-                c = Color(((hex >> 16) & 0xFF) / 255.0f, ((hex >> 8) & 0xFF) / 255.0f, (hex & 0xFF) / 255.0f);
+                const Color encoded(((hex >> 16) & 0xFF) / 255.0f, ((hex >> 8) & 0xFF) / 255.0f, (hex & 0xFF) / 255.0f);
+                c = ctx.series_color(cv, encoded);
+            } else if (!cv.empty()) {
+                c = ctx.series_color(cv);
             }
         }
         auto rule = ctx.arena.create<Shape>();

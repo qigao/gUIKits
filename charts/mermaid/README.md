@@ -9,8 +9,8 @@ This folder contains the C/C++ Mermaid chart engines used by the project.
 
 ## Build
 
-This project uses CMake. The top-level build already adds `charts/mermaid`.
-Build the full project as usual.
+This project uses Slate (`slate.json`). The top-level build already includes `charts` (`charts/mermaid/module.json`).
+Build the full project as usual with `slate build`.
 
 ## Flowchart component (Flex)
 

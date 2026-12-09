@@ -1,5 +1,8 @@
 #include <flexUI.h>
 #include <flexUI/native_canvas_widget.h>
+#include <flexUI/widgets/accordion_widget.h>
+#include <flexUI/widgets/dropdown_widget.h>
+#include <flexUI/widgets/table_widget.h>
 
 #include <tinytest.hpp>
 
@@ -20,6 +23,61 @@ private:
 } // namespace
 
 spec("FlexUI WidgetRegistry creates typed XML widget trees") {
+  it("honors HTML password, focus order, and option semantics in XML") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="HTML"><main>
+        <label id="caption">Credentials</label>
+        <input id="password" type="PASSWORD" value="0123"/>
+        <input id="legacy" password="true" tabindex="-1"/>
+        <button id="priority" tabindex="2">Priority</button>
+        <button id="disabled" disabled="disabled">Disabled</button>
+        <div hidden=""><button id="invisible" tabindex="1">Invisible</button></div>
+        <select id="tier">
+          <option value="free">Free</option>
+          <option value="staff" disabled="">Staff</option>
+          <option value="pro" selected="selected">Pro</option>
+        </select>
+      </main></ui>
+    )", registry, {});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+    flexUI::Box box(nullptr);
+    const auto mounted = flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(mounted));
+    if (!mounted) return;
+    auto *password = box.get_by_id("password");
+    auto *legacy = box.get_by_id("legacy");
+    auto *priority = box.get_by_id("priority");
+    auto *tier = box.get_by_id("tier");
+    auto *select = tier->widget_as<flexUI::SelectWidget>();
+    check(password->widget_as<flexUI::InputWidget>()->is_password());
+    check_equal(password->widget_as<flexUI::InputWidget>()->text(), "0123");
+    check(legacy->widget_as<flexUI::InputWidget>()->is_password());
+    check_false(box.get_by_id("caption")->focusable);
+    check_equal(priority->tab_index, 2);
+    check_equal(legacy->tab_index, -1);
+    check_equal(select->selected_value(), "pro");
+    check_equal(select->options()[2], "Pro");
+
+    auto tab = flexUI::Event::key_down(flexUI::KeyCode::Tab);
+    box.dispatch_event(tab);
+    check(tab.handled && box.focused_element() == priority);
+    tab = flexUI::Event::key_down(flexUI::KeyCode::Tab);
+    box.dispatch_event(tab);
+    check(tab.handled && box.focused_element() == password);
+    tab = flexUI::Event::key_down(flexUI::KeyCode::Tab);
+    box.dispatch_event(tab);
+    check(tab.handled && box.focused_element() == tier);
+
+    std::string changed;
+    select->set_change_callback([&](int, const std::string &value) { changed = value; });
+    auto up = flexUI::Event::key_down(flexUI::KeyCode::Up);
+    box.dispatch_event(up);
+    check(up.handled && select->selected_index() == 0);
+    check_equal(changed, "free");
+  }
+
   it("rejects invalid duplicate and empty factory registrations") {
     flexUI::WidgetRegistry registry;
     check(registry.register_element("div").code == flexUI::WidgetRegistryErrorCode::None);
@@ -169,12 +227,23 @@ spec("FlexUI WidgetRegistry creates typed XML widget trees") {
 spec("FlexUI registry preflight rejects invalid content before construction") {
   it("classifies built-in leaves text widgets composites and structural containers") {
     const auto registry = flexUI::WidgetRegistry::builtins();
-    for (const auto *tag : {"input", "image", "slider", "progress", "select", "spinner", "divider"}) {
+    for (const auto *tag : {"input", "image", "slider", "progress", "spinner", "divider"}) {
       const auto *schema = registry.descriptor(tag);
       check_not_null(schema);
       if (schema) {
         check(schema->kind == flexUI::UiNodeKind::Widget);
         check(schema->content == flexUI::UiContentModel::Empty);
+      }
+    }
+    for (const auto *tag : {"select", "dropdown"}) {
+      const auto *schema = registry.descriptor(tag);
+      check_not_null(schema);
+      if (schema) {
+        check(schema->kind == flexUI::UiNodeKind::Widget);
+        check(schema->content == flexUI::UiContentModel::Children);
+        check_true(schema->consumes_children_as_model);
+        check_true(schema->allows_child_tag("option"));
+        check_false(schema->allows_child_tag("button"));
       }
     }
     for (const auto *tag : {"label", "textarea", "badge", "checkbox", "radio", "switch", "markdown"}) {
@@ -568,5 +637,124 @@ spec("FlexUI typed native Props use the one Registry and XML compiler") {
         "<ui name=\"Legacy\"><legacy id=\"root\" arbitrary=\"42\"/></ui>", registry,
         flexUI::UiDocumentLimits{});
     check(static_cast<bool>(typed));
+  }
+}
+
+spec("FlexUI composite XML children hydrate native widget models") {
+  it("hydrates dropdown, select, tabs, accordion and table from declarative XML children") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Composite">
+        <div id="root">
+          <dropdown id="align" placeholder="Arrange">
+            <option value="left">Align left</option>
+            <option value="right" selected="true">Align right</option>
+            <option value="none" disabled="true">Disabled</option>
+          </dropdown>
+          <select id="tier">
+            <option>Basic</option>
+            <option selected="true">Pro</option>
+          </select>
+          <tabs id="settings">
+            <tab id="tab-general" title="General">
+              <label id="general-label">General body</label>
+            </tab>
+            <tab id="tab-audio" title="Audio" active="true">
+              <label id="audio-label">Audio body</label>
+            </tab>
+          </tabs>
+          <accordion id="faq" allow_multiple="true">
+            <accordion-item id="sec-1" title="First" expanded="true" content_height="80"/>
+            <accordion-item id="sec-2" title="Second"/>
+          </accordion>
+          <table id="grid">
+            <column field="name" title="Name" width="160"/>
+            <column field="status" width="90"/>
+          </table>
+        </div>
+      </ui>
+    )", registry, flexUI::UiDocumentLimits{});
+    check(static_cast<bool>(compiled));
+    if (!compiled) return;
+
+    flexUI::Box box(nullptr);
+    const auto instantiated =
+        flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry);
+    check(static_cast<bool>(instantiated));
+    if (!instantiated) return;
+
+    auto *align_elem = box.get_by_id("align");
+    check_not_null(align_elem);
+    check_equal(align_elem->child_count(), 0);
+    auto *dropdown = dynamic_cast<flexUI::DropdownWidget *>(align_elem->widget);
+    check_not_null(dropdown);
+    if (dropdown) {
+      check_equal(dropdown->options().size(), 3);
+      check_equal(dropdown->options()[0].label, "Align left");
+      check_equal(dropdown->options()[0].value, "left");
+      check_equal(dropdown->options()[2].disabled, true);
+      check_equal(dropdown->selected_value(), "right");
+      check_equal(dropdown->selected_index(), 1);
+    }
+
+    auto *tier_elem = box.get_by_id("tier");
+    check_not_null(tier_elem);
+    check_equal(tier_elem->child_count(), 0);
+    auto *select = dynamic_cast<flexUI::SelectWidget *>(tier_elem->widget);
+    check_not_null(select);
+    if (select) {
+      check_equal(select->options().size(), 2);
+      check_equal(select->selected_value(), "Pro");
+    }
+
+    auto *tabs_elem = box.get_by_id("settings");
+    check_not_null(tabs_elem);
+    check_equal(tabs_elem->child_count(), 2);
+    auto *tabs = dynamic_cast<flexUI::TabsWidget *>(tabs_elem->widget);
+    check_not_null(tabs);
+    if (tabs) {
+      check_equal(tabs->tabs().size(), 2);
+      check_equal(tabs->active_index(), 1);
+      check_equal(tabs->active_id(), "tab-audio");
+      check_false(box.get_by_id("tab-general")->is_visible());
+      check_true(box.get_by_id("tab-audio")->is_visible());
+      check_not_null(box.get_by_id("audio-label"));
+    }
+
+    auto *faq_elem = box.get_by_id("faq");
+    check_not_null(faq_elem);
+    check_equal(faq_elem->child_count(), 0);
+    auto *accordion = dynamic_cast<flexUI::AccordionWidget *>(faq_elem->widget);
+    check_not_null(accordion);
+    if (accordion) {
+      check_true(accordion->allow_multiple());
+      check_true(accordion->is_expanded("sec-1"));
+      check_false(accordion->is_expanded("sec-2"));
+    }
+
+    auto *grid_elem = box.get_by_id("grid");
+    check_not_null(grid_elem);
+    check_equal(grid_elem->child_count(), 0);
+    check_not_null(dynamic_cast<flexUI::TableWidget *>(grid_elem->widget));
+  }
+
+  it("rejects disallowed child tags and bindings on model children with exact source span") {
+    const auto registry = flexUI::WidgetRegistry::builtins();
+    const auto bad_child = flexUI::compile_ui_xml(
+        "<ui name=\"BadChild\">\n  <dropdown id=\"d\">\n    <button id=\"b\">Nope</button>\n  </dropdown>\n</ui>",
+        registry, flexUI::UiDocumentLimits{});
+    check_false(static_cast<bool>(bad_child));
+    check(bad_child.error.code == flexUI::UiDocumentErrorCode::InvalidNode);
+    check_equal(bad_child.error.line, 3);
+
+    const auto bad_binding = flexUI::compile_ui_xml(
+        "<ui name=\"BadBinding\" xmlns:on=\"urn:flexui:event\">\n"
+        "  <dropdown id=\"d\">\n"
+        "    <option id=\"o\" value=\"a\" on:click=\"clicked\">A</option>\n"
+        "  </dropdown>\n"
+        "</ui>",
+        registry, flexUI::UiDocumentLimits{});
+    check_false(static_cast<bool>(bad_binding));
+    check(bad_binding.error.code == flexUI::UiDocumentErrorCode::InvalidProperty);
   }
 }

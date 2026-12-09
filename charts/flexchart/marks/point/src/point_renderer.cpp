@@ -21,18 +21,11 @@ void PointMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::
         if (enc->channel == "color") color_field = enc->field;
     }
 
-    std::vector<Color> palette = {
-        Color(0.24f, 0.51f, 1.0f), Color(0.12f, 0.73f, 0.52f),
-        Color(1.0f, 0.75f, 0.04f), Color(1.0f, 0.34f, 0.2f),
-        Color(0.6f, 0.4f, 0.8f),   Color(0.0f, 0.8f, 0.8f)
-    };
-    std::map<std::string, Color> color_map;
-
     for (size_t i = 0; i < records.size(); ++i) {
         std::string x_val = get_string_val(records[i].get(x_field));
         float px = get_x_pos(x_val, ctx);
-        float val_y = (float)(get_double_val(records[i].get(y_field)));
-        float py = ctx.estimated_plot_h - (val_y * ctx.y_scale);
+        const auto val_y = get_double_val(records[i].get(y_field));
+        const auto py = ctx.estimated_plot_h - static_cast<float>(val_y * ctx.y_scale);
 
         float radius = 4.5f;
         if (!size_field.empty()) {
@@ -43,20 +36,10 @@ void PointMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::
         auto point_shape = ctx.arena.create<Shape>();
         point_shape->set_circle(radius);
 
-        Color base_color(0.24f, 0.51f, 1.0f);
-        if (!color_field.empty()) {
-            std::string cat = get_string_val(records[i].get(color_field));
-            if (color_map.find(cat) == color_map.end()) {
-                color_map[cat] = palette[color_map.size() % palette.size()];
-            }
-            base_color = color_map[cat];
-        }
-
-        RadialGradient grad(0.5f, 0.5f, 0.5f);
-        grad.fx = 0.35f; grad.fy = 0.35f;
-        grad.add_stop(0.0f, Color(base_color.r + 0.3f, base_color.g + 0.3f, base_color.b + 0.3f, 0.9f));
-        grad.add_stop(1.0f, Color(base_color.r, base_color.g, base_color.b, 0.7f));
-        point_shape->set_fill(grad);
+        const auto series = color_field.empty() ? std::string{} :
+            get_string_val(records[i].get(color_field));
+        point_shape->set_fill(ctx.series_color(series));
+        ctx.record_datum(*point_shape, records[i], x_val, series, val_y);
 
         point_shape->set_stroke(Color(1.0f, 1.0f, 1.0f), 1.0f);
         point_shape->set_position_absolute(true);

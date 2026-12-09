@@ -4,7 +4,8 @@
       "kind": "static",
       "public": {
         "deps": [
-          "sdk_salts_core",
+          "salts",
+          "native_threads",
           "flex_runtime"
         ],
         "includeDirs": [
@@ -36,12 +37,12 @@
           "tool": "lemon",
           "args": [
             "-q",
-            "-T$root/tools/lemon/lempar.c",
             "$builddir/generated/flex/modules/dsl/flex_parser_gen.y"
           ],
           "inputs": [
             "$builddir/generated/flex/modules/dsl/flex_parser_gen.y",
-            "$root/tools/lemon/lempar.c"
+            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
           ],
           "outputs": [
             "$builddir/generated/flex/modules/dsl/flex_parser_gen.c",

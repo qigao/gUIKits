@@ -5778,9 +5778,9 @@ spec("RenderManager draws CSS radial-gradient backgrounds with radial paint") {
     elem.computed_style->gradient.stop_count = 2;
     elem.computed_style->gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 0.0f)};
-    elem.computed_style->variables[Symbol("__flex_background_gradient_type")] = "radial";
-    elem.computed_style->variables[Symbol("__flex_background_radial_position")] = "right top";
-    elem.computed_style->variables[Symbol("__flex_background_radial_size")] = "closest-side";
+    elem.computed_style->background.gradient_type = "radial";
+    elem.computed_style->background.radial_position = "right top";
+    elem.computed_style->background.radial_size = "closest-side";
 
     render_manager.render_tree(&elem);
 
@@ -5809,9 +5809,9 @@ spec("RenderManager applies background position size and repeat to gradients") {
     elem.computed_style->gradient.stop_count = 2;
     elem.computed_style->gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
-    elem.computed_style->variables[Symbol("__flex_background_size")] = "40px 20px";
-    elem.computed_style->variables[Symbol("__flex_background_position")] = "center";
-    elem.computed_style->variables[Symbol("__flex_background_repeat")] = "no-repeat";
+    elem.computed_style->background.size = "40px 20px";
+    elem.computed_style->background.position = "center";
+    elem.computed_style->background.repeat = "no-repeat";
 
     render_manager.render_tree(&elem);
 
@@ -5843,12 +5843,9 @@ spec("RenderManager resolves four-value background-position offsets") {
         0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {
         1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
-    elem.computed_style->variables[Symbol("__flex_background_size")] =
-        "20px 10px";
-    elem.computed_style->variables[Symbol("__flex_background_position")] =
-        "right 10px bottom 5px";
-    elem.computed_style->variables[Symbol("__flex_background_repeat")] =
-        "no-repeat";
+    elem.computed_style->background.size = "20px 10px";
+    elem.computed_style->background.position = "right 10px bottom 5px";
+    elem.computed_style->background.repeat = "no-repeat";
 
     render_manager.render_tree(&elem);
 
@@ -5942,9 +5939,9 @@ spec("RenderManager treats background-size contain on gradients as positioning-a
         0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {
         1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
-    elem.computed_style->variables[Symbol("__flex_background_size")] = "contain";
-    elem.computed_style->variables[Symbol("__flex_background_position")] = "center";
-    elem.computed_style->variables[Symbol("__flex_background_repeat")] = "no-repeat";
+    elem.computed_style->background.size = "contain";
+    elem.computed_style->background.position = "center";
+    elem.computed_style->background.repeat = "no-repeat";
 
     render_manager.render_tree(&elem);
 
@@ -6111,7 +6108,7 @@ spec("RenderManager applies background-clip to background fills and gradients") 
     elem.computed_style->gradient.stop_count = 2;
     elem.computed_style->gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
-    elem.computed_style->variables[Symbol("__flex_background_repeat")] = "no-repeat";
+    elem.computed_style->background.repeat = "no-repeat";
 
     render_manager.render_tree(&elem);
 
@@ -6207,12 +6204,9 @@ spec("RenderManager uses background-origin for background positioning") {
         0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {
         1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
-    elem.computed_style->variables[Symbol("__flex_background_size")] =
-        "40px 20px";
-    elem.computed_style->variables[Symbol("__flex_background_position")] =
-        "left top";
-    elem.computed_style->variables[Symbol("__flex_background_repeat")] =
-        "no-repeat";
+    elem.computed_style->background.size = "40px 20px";
+    elem.computed_style->background.position = "left top";
+    elem.computed_style->background.repeat = "no-repeat";
 
     render_manager.render_tree(&elem);
 
@@ -8657,6 +8651,64 @@ spec("ButtonWidget shares line-through geometry with text layout semantics") {
         backend.texts.front().y + 10.0f * 0.5f - 10.0f * 0.3f;
     check(approx_eq(backend.lines.front().y1, expected_y, 0.001f));
     check(approx_eq(backend.lines.front().y2, expected_y, 0.001f));
+  }
+}
+
+spec("ButtonWidget centers text by default and respects explicit text-align and padding") {
+  it("runs") {
+    RecordingRenderer backend;
+    backend.begin_frame(800.0f, 600.0f, 1.0f);
+    Renderer renderer(&backend);
+
+    Element centered_elem;
+    centered_elem.set_layout_bounds(0.0f, 0.0f, 120.0f, 40.0f);
+    centered_elem.computed_style->font_size = 10.0f;
+    ButtonWidget centered_btn("OK");
+    render_widget(centered_btn, centered_elem, renderer);
+
+    Element left_elem;
+    left_elem.set_layout_bounds(0.0f, 50.0f, 120.0f, 40.0f);
+    left_elem.computed_style->font_size = 10.0f;
+    left_elem.computed_style->text_align = TextAlign::Left;
+    left_elem.computed_style->has_text_align = true;
+    left_elem.computed_style->padding[3] = 14.0f;
+    ButtonWidget left_btn("OK");
+    render_widget(left_btn, left_elem, renderer);
+
+    check(backend.texts.size() == 2);
+    if (backend.texts.size() != 2) {
+      return;
+    }
+    // Centered button places "OK" near middle of 120px box, not at x=0
+    check(backend.texts[0].x > 40.0f);
+    check(backend.texts[0].x < 70.0f);
+    // Explicit text-align: left respects padding-left=14
+    check(approx_eq(backend.texts[1].x, 14.0f, 0.001f));
+  }
+}
+
+spec("BadgeWidget centers text by default without CSS text-align") {
+  it("runs") {
+    RecordingRenderer backend;
+    backend.begin_frame(800.0f, 600.0f, 1.0f);
+    Renderer renderer(&backend);
+    RenderManager render_manager(&renderer);
+
+    Element elem;
+    elem.set_layout_bounds(20.0f, 30.0f, 60.0f, 24.0f);
+    BadgeWidget badge("AI");
+    elem.widget = &badge;
+    elem.computed_style->font_size = 10.0f;
+
+    render_manager.render_tree(&elem);
+
+    check(backend.texts.size() == 1);
+    if (backend.texts.size() != 1) {
+      return;
+    }
+    // 20 + (60 - ~12) / 2 ≈ 44, well right of left edge (20)
+    check(backend.texts.front().x > 35.0f);
+    check(backend.texts.front().x < 55.0f);
   }
 }
 

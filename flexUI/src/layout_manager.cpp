@@ -38,6 +38,28 @@ float parse_constraint_length(const std::string& value, float container_size,
   return detail::parse_css_length(value, make_length_context(elem, container_size));
 }
 
+std::optional<float> resolve_typed_css_size(const CssSize& size,
+                                            float container_size,
+                                            const Element* elem = nullptr) {
+  switch (size.kind) {
+  case CssSizeKind::Auto:
+    return std::nullopt;
+  case CssSizeKind::Length:
+    return std::isfinite(size.value) ? std::optional<float>(size.value)
+                                     : std::nullopt;
+  case CssSizeKind::Percentage:
+    return std::isfinite(size.value)
+               ? std::optional<float>(container_size * size.value / 100.0f)
+               : std::nullopt;
+  case CssSizeKind::Expression: {
+    const float parsed =
+        parse_constraint_length(size.expression, container_size, elem);
+    return std::isnan(parsed) ? std::nullopt : std::optional<float>(parsed);
+  }
+  }
+  return std::nullopt;
+}
+
 float clamp_dimension(float value,
                       const std::optional<float>& min_value,
                       const std::optional<float>& max_value) {
@@ -96,8 +118,13 @@ void apply_layout_constraints(Element* elem) {
     return style->box_sizing == BoxSizing::BorderBox ? specified
                                                      : specified + vertical_extras;
   };
-  auto parse_outer_constraint = [&](Symbol name, float container_size,
+  auto parse_outer_constraint = [&](const CssSize& typed_size, Symbol name,
+                                    float container_size,
                                     auto&& outer_for_spec) -> std::optional<float> {
+    if (const auto resolved =
+            resolve_typed_css_size(typed_size, container_size, elem)) {
+      return outer_for_spec(*resolved);
+    }
     const std::string raw = style->get_variable(name, "");
     if (raw.empty() || raw == "auto" || raw == "none") {
       return std::nullopt;
@@ -110,14 +137,14 @@ void apply_layout_constraints(Element* elem) {
     return outer_for_spec(specified);
   };
 
-  const auto min_width =
-      parse_outer_constraint(Symbol("min-width"), container_w, outer_width_for_spec);
-  const auto max_width =
-      parse_outer_constraint(Symbol("max-width"), container_w, outer_width_for_spec);
-  const auto min_height =
-      parse_outer_constraint(Symbol("min-height"), container_h, outer_height_for_spec);
-  const auto max_height =
-      parse_outer_constraint(Symbol("max-height"), container_h, outer_height_for_spec);
+  const auto min_width = parse_outer_constraint(
+      style->layout.min_width, Symbol("min-width"), container_w, outer_width_for_spec);
+  const auto max_width = parse_outer_constraint(
+      style->layout.max_width, Symbol("max-width"), container_w, outer_width_for_spec);
+  const auto min_height = parse_outer_constraint(
+      style->layout.min_height, Symbol("min-height"), container_h, outer_height_for_spec);
+  const auto max_height = parse_outer_constraint(
+      style->layout.max_height, Symbol("max-height"), container_h, outer_height_for_spec);
 
   if (min_width.has_value() || max_width.has_value()) {
     elem->set_layout_width(
@@ -825,7 +852,10 @@ void apply_grid_layout(Element* elem) {
 
   auto* style = elem->computed_style;
   float row_gap = style->gap;
-  if (!style->get_variable(Symbol("row-gap"), "").empty()) {
+  if (const auto typed =
+          resolve_typed_css_size(style->layout.row_gap, elem->layout_height(), elem)) {
+    row_gap = *typed;
+  } else if (!style->get_variable(Symbol("row-gap"), "").empty()) {
     const float parsed =
         parse_constraint_length(style->get_variable(Symbol("row-gap"), ""),
                                 elem->layout_height(), elem);
@@ -834,7 +864,10 @@ void apply_grid_layout(Element* elem) {
     }
   }
   float column_gap = style->gap;
-  if (!style->get_variable(Symbol("column-gap"), "").empty()) {
+  if (const auto typed =
+          resolve_typed_css_size(style->layout.column_gap, elem->layout_width(), elem)) {
+    column_gap = *typed;
+  } else if (!style->get_variable(Symbol("column-gap"), "").empty()) {
     const float parsed =
         parse_constraint_length(style->get_variable(Symbol("column-gap"), ""),
                                 elem->layout_width(), elem);
@@ -1232,8 +1265,8 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
                                   (parent_style->flex_direction == FlexDirection::Column ||
                                    parent_style->flex_direction == FlexDirection::ColumnReverse);
 
-  // display:none
-  if (style->display == Display::None) {
+  // display:none or HTML hidden attribute
+  if (style->display == Display::None || elem->has_attribute("hidden")) {
     elem->set_visible(false);
     return;
   }
@@ -1265,25 +1298,32 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
     elem->set_flex_direction(effective_direction);
     elem->set_justify_content(style->justify_content);
     elem->set_align_items(style->align_items);
-    const std::string flex_wrap = style->get_variable(Symbol("flex-wrap"), "");
-    if (flex_wrap == "wrap") {
-      elem->set_flex_wrap(FlexWrap::Wrap);
+    if (style->layout.has_flex_wrap) {
+      elem->set_flex_wrap(style->layout.flex_wrap);
     } else {
-      elem->set_flex_wrap(FlexWrap::NoWrap);
+      const std::string flex_wrap = style->get_variable(Symbol("flex-wrap"), "");
+      elem->set_flex_wrap(flex_wrap == "wrap" ? FlexWrap::Wrap : FlexWrap::NoWrap);
     }
   }
   float flex_gap = style->gap;
   if (style->display == Display::Flex) {
     const bool row_flow = style->flex_direction == FlexDirection::Row ||
                           style->flex_direction == FlexDirection::RowReverse;
-    const Symbol gap_symbol = row_flow ? Symbol("column-gap") : Symbol("row-gap");
-    const std::string gap_value = style->get_variable(gap_symbol, "");
-    if (!gap_value.empty()) {
-      const float parsed_gap =
-          parse_constraint_length(gap_value, row_flow ? container_w : container_h,
-                                  elem);
-      if (!std::isnan(parsed_gap)) {
-        flex_gap = parsed_gap;
+    const CssSize& typed_gap =
+        row_flow ? style->layout.column_gap : style->layout.row_gap;
+    if (const auto resolved = resolve_typed_css_size(
+            typed_gap, row_flow ? container_w : container_h, elem)) {
+      flex_gap = *resolved;
+    } else {
+      const Symbol gap_symbol = row_flow ? Symbol("column-gap") : Symbol("row-gap");
+      const std::string gap_value = style->get_variable(gap_symbol, "");
+      if (!gap_value.empty()) {
+        const float parsed_gap =
+            parse_constraint_length(gap_value, row_flow ? container_w : container_h,
+                                    elem);
+        if (!std::isnan(parsed_gap)) {
+          flex_gap = parsed_gap;
+        }
       }
     }
   }
@@ -1292,26 +1332,42 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
                     style->padding[2], style->padding[3]);
 
   // Flex item properties
-  float flex_grow = style->get_variable_float(Symbol("flex-grow"), 0.0f);
+  const float flex_grow =
+      style->layout.has_flex_grow
+          ? style->layout.flex_grow
+          : style->get_variable_float(Symbol("flex-grow"), 0.0f);
   const float default_flex_shrink = parent_is_flex ? 1.0f : 0.0f;
-  float flex_shrink =
-      style->get_variable_float(Symbol("flex-shrink"), default_flex_shrink);
-  const std::string flex_basis_value =
-      style->get_variable(Symbol("flex-basis"), "auto");
-  float flex_basis = style->get_variable_float(Symbol("flex-basis"), 0.0f);
+  const float flex_shrink =
+      style->layout.has_flex_shrink
+          ? style->layout.flex_shrink
+          : style->get_variable_float(Symbol("flex-shrink"), default_flex_shrink);
+  float flex_basis = 0.0f;
+  bool flex_basis_is_auto = true;
+  if (style->layout.has_flex_basis) {
+    flex_basis = style->layout.flex_basis;
+    flex_basis_is_auto = style->layout.flex_basis_auto;
+  } else {
+    const std::string flex_basis_value =
+        style->get_variable(Symbol("flex-basis"), "auto");
+    flex_basis = style->get_variable_float(Symbol("flex-basis"), 0.0f);
+    flex_basis_is_auto = flex_basis_value.empty() || flex_basis_value == "auto";
+  }
   elem->set_flex(flex_grow, flex_shrink, flex_basis);
-  elem->set_flex_basis_auto(flex_basis_value.empty() ||
-                            flex_basis_value == "auto");
-  auto align_self_value = style->get_variable(Symbol("align-self"), "");
+  elem->set_flex_basis_auto(flex_basis_is_auto);
   AlignSelf resolved_align_self = AlignSelf::Auto;
-  if (align_self_value == "flex-start" || align_self_value == "start") {
-    resolved_align_self = AlignSelf::Start;
-  } else if (align_self_value == "flex-end" || align_self_value == "end") {
-    resolved_align_self = AlignSelf::End;
-  } else if (align_self_value == "center") {
-    resolved_align_self = AlignSelf::Center;
-  } else if (align_self_value == "stretch") {
-    resolved_align_self = AlignSelf::Stretch;
+  if (style->layout.has_align_self) {
+    resolved_align_self = style->layout.align_self;
+  } else {
+    auto align_self_value = style->get_variable(Symbol("align-self"), "");
+    if (align_self_value == "flex-start" || align_self_value == "start") {
+      resolved_align_self = AlignSelf::Start;
+    } else if (align_self_value == "flex-end" || align_self_value == "end") {
+      resolved_align_self = AlignSelf::End;
+    } else if (align_self_value == "center") {
+      resolved_align_self = AlignSelf::Center;
+    } else if (align_self_value == "stretch") {
+      resolved_align_self = AlignSelf::Stretch;
+    }
   }
   if (resolved_align_self == AlignSelf::Auto && parent_style &&
       parent_style->align_items == AlignItems::Stretch) {
@@ -1351,8 +1407,13 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
     }
     return specified + vertical_extras;
   };
-  auto parse_outer_constraint = [&](Symbol name, float container_size,
+  auto parse_outer_constraint = [&](const CssSize& typed_size, Symbol name,
+                                    float container_size,
                                     auto&& outer_for_spec) -> std::optional<float> {
+    if (const auto resolved =
+            resolve_typed_css_size(typed_size, container_size, elem)) {
+      return outer_for_spec(*resolved);
+    }
     const std::string raw = style->get_variable(name, "");
     if (raw.empty() || raw == "auto" || raw == "none") {
       return std::nullopt;
@@ -1365,14 +1426,18 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
     return outer_for_spec(specified);
   };
 
-  const auto min_width = parse_outer_constraint(Symbol("min-width"), container_w, outer_width_for_spec);
-  const auto max_width = parse_outer_constraint(Symbol("max-width"), container_w, outer_width_for_spec);
-  const auto min_height =
-      parse_outer_constraint(Symbol("min-height"), container_h, outer_height_for_spec);
-  const auto max_height =
-      parse_outer_constraint(Symbol("max-height"), container_h, outer_height_for_spec);
+  const auto min_width = parse_outer_constraint(
+      style->layout.min_width, Symbol("min-width"), container_w, outer_width_for_spec);
+  const auto max_width = parse_outer_constraint(
+      style->layout.max_width, Symbol("max-width"), container_w, outer_width_for_spec);
+  const auto min_height = parse_outer_constraint(
+      style->layout.min_height, Symbol("min-height"), container_h, outer_height_for_spec);
+  const auto max_height = parse_outer_constraint(
+      style->layout.max_height, Symbol("max-height"), container_h, outer_height_for_spec);
   const float aspect_ratio =
-      parse_aspect_ratio_value(style->get_variable(Symbol("aspect-ratio"), ""));
+      style->layout.has_aspect_ratio
+          ? style->layout.aspect_ratio
+          : parse_aspect_ratio_value(style->get_variable(Symbol("aspect-ratio"), ""));
 
   auto height_from_width = [&](float outer_width) {
     if (!(aspect_ratio > 0.0f)) {
@@ -1502,8 +1567,11 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
     bool is_row = (style->display == Display::Flex) &&
                   (style->flex_direction == FlexDirection::Row ||
                    style->flex_direction == FlexDirection::RowReverse);
-    const bool wraps = style->display == Display::Flex &&
-                       style->get_variable(Symbol("flex-wrap"), "") == "wrap";
+    const bool wraps =
+        style->display == Display::Flex &&
+        (style->layout.has_flex_wrap
+             ? style->layout.flex_wrap == FlexWrap::Wrap
+             : style->get_variable(Symbol("flex-wrap"), "") == "wrap");
     int in_flow_count = 0;
 
     for (auto* node : elem->children()) {

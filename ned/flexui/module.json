@@ -1,0 +1,93 @@
+{
+  "targets": {
+    "ned_grammars": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "provider": {"root": "$vcpkg", "port": "ned-tree-sitter-grammars"}
+    },
+    "ned_embed": {
+      "kind": "static",
+      "when": {"os": ["windows", "linux", "macos"]},
+      "public": {"deps": ["flexUI_controller", "nlohmann_json", "tree_sitter"], "includeDirs": [".", ".."]},
+      "private": {"deps": ["ned_grammars"], "includeDirs": ["$builddir/generated/ned"]},
+      "variants": [
+        {"when": {"features": "ned-chttp"}, "private": {"deps": ["chttp_client"]}}
+      ],
+      "preTasks": [{
+        "name": "embed_highlight_queries", "tool": "embed-ned-highlight-queries",
+        "args": ["$root/ned/editor/services/highlight/queries", "$builddir/generated/ned/ned_query_sources.h"],
+        "inputs": [
+          "../scripts/embed_highlight_queries.py",
+          "../editor/services/highlight/queries/c.scm",
+          "../editor/services/highlight/queries/cpp.scm",
+          "../editor/services/highlight/queries/csharp.scm",
+          "../editor/services/highlight/queries/css.scm",
+          "../editor/services/highlight/queries/go.scm",
+          "../editor/services/highlight/queries/hcl.scm",
+          "../editor/services/highlight/queries/html.scm",
+          "../editor/services/highlight/queries/java.scm",
+          "../editor/services/highlight/queries/json.scm",
+          "../editor/services/highlight/queries/jsx.scm",
+          "../editor/services/highlight/queries/kotlin.scm",
+          "../editor/services/highlight/queries/markdown.scm",
+          "../editor/services/highlight/queries/markdown_inline.scm",
+          "../editor/services/highlight/queries/python.scm",
+          "../editor/services/highlight/queries/rb.scm",
+          "../editor/services/highlight/queries/rs.scm",
+          "../editor/services/highlight/queries/sh.scm",
+          "../editor/services/highlight/queries/toad.scm",
+          "../editor/services/highlight/queries/toml.scm",
+          "../editor/services/highlight/queries/tsx.scm",
+          "../editor/services/highlight/queries/xml.scm"
+        ],
+        "outputs": ["$builddir/generated/ned/ned_query_sources.h"]
+      }],
+      "sources": {"files": [
+        "editor_widget.cpp",
+        "workbench.cpp",
+        "../editor/buffer/text_buffer.cpp",
+        "../editor/editor_state.cpp",
+        "../editor/editor_operations.cpp",
+        "../editor/editor_view_state.cpp",
+        "../editor/editor_events.cpp",
+        "../editor/editor_commands.cpp",
+        "../editor/services/highlight/highlight_service.cpp",
+        "../editor/services/highlight/span_map.cpp",
+        "../editor/services/highlight/tree_sitter.cpp",
+        "../editor/services/highlight/highlight_queries.cpp",
+        "../editor/services/highlight/toad_grammar/generated/parser.c",
+        "../editor/services/highlight/toad_grammar/scanner.cpp",
+        "../editor/services/save_service.cpp",
+        "../files/document_file.cpp",
+        "../util/project_undo.cpp"
+      ]}
+    },
+    "ned": {
+      "kind": "executable",
+      "private": {"deps": ["ned_embed", "flexUI_gcanvas_window_host"]},
+      "sources": {"files": ["main.cpp"]},
+      "variants": [
+        {"when": {"os": "windows"}, "private": {"linkFlags": ["-municode"]}},
+        {"when": {"native": true}, "private": {"deps": ["ned_lsp_framework"]}}
+      ],
+      "preTasks": [
+        {"name": "stage_workbench_xml", "builtin": "copy_if_different",
+         "inputs": ["workbench.xml"], "outputs": ["$builddir/bin/ned_assets/workbench.xml"]},
+        {"name": "stage_workbench_css", "builtin": "copy_if_different",
+         "inputs": ["workbench.css"], "outputs": ["$builddir/bin/ned_assets/workbench.css"]},
+        {"name": "stage_workbench_font", "builtin": "copy_if_different",
+         "inputs": ["../resources/fonts/SourceCodePro-Regular.ttf"],
+         "outputs": ["$builddir/bin/ned_assets/SourceCodePro-Regular.ttf"]}
+      ],
+      "install": {"assets": [
+        {"from": "workbench.xml", "to": "bin/ned_assets"},
+        {"from": "workbench.css", "to": "bin/ned_assets"},
+        {"from": "../resources/fonts/SourceCodePro-Regular.ttf", "to": "bin/ned_assets"}
+      ]}
+    },
+    "ned_flexui_smoke": {
+      "kind": "header_only",
+      "test": {"name": "ned_flexui_smoke", "program": "${artifact:ned}",
+               "args": ["--smoke"], "labels": ["ned", "gpu"]}
+    }
+  }
+}

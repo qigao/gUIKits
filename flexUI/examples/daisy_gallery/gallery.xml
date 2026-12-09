@@ -1,0 +1,94 @@
+<ui name="DaisyGallery" xmlns:on="urn:flexui:event" xmlns:bind="urn:flexui:bind">
+  <main id="gallery" class="daisy-ui gallery flex flex-col w-full h-full">
+    <header class="appbar shrink-0">
+      <div class="page-width flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="brand-mark">F</span>
+          <span class="brand-name">FlexUI</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="theme" class="theme-label field-label">Theme</label>
+          <dropdown id="theme" class="dropdown theme-picker" aria-label="Theme" tabindex="0" bind:selected="$theme"/>
+        </div>
+      </div>
+    </header>
+
+    <div id="gallery-scroll" class="gallery-scroll flex-1 overflow-y-auto">
+      <div class="page-width page-content flex flex-col gap-4">
+        <header class="gallery-title flex flex-col gap-2">
+          <h1 class="intro-title">Component library</h1>
+          <p class="muted">Explore 68 DaisyUI components across 35 themes.</p>
+        </header>
+        <nav class="flex flex-wrap gap-2" aria-label="Gallery views">
+          <button id="browse" class="btn" bind:class_btn-primary="${!workspace}" on:click="browse_components">Components</button>
+          <button id="workspace" class="btn" bind:class_btn-primary="$workspace" on:click="show_workspace">Workspace example</button>
+        </nav>
+        <div id="catalog-host" bind:visible="${!workspace}"/>
+
+        <div id="workspace-grid" class="gallery-grid flex flex-wrap gap-4" bind:visible="$workspace">
+          <section id="preferences" class="card preferences flex flex-col gap-4 p-6">
+            <div class="flex flex-col gap-2">
+              <h2 class="card-title">Preferences</h2>
+              <p class="muted text-sm">Changes appear in the preview as you edit.</p>
+            </div>
+
+            <div class="field flex flex-col gap-2">
+              <label class="field-label" for="workspace-name">Workspace name</label>
+              <input id="workspace-name" class="input w-full" type="text" placeholder="Enter a workspace name"
+                     aria-label="Workspace name" bind:value="$workspace_name"/>
+            </div>
+            <div class="field flex flex-col gap-2">
+              <label class="field-label" for="workspace-view">Default view</label>
+              <select id="workspace-view" class="select w-full" aria-label="Default view" bind:selected="$workspace_view">
+                <option value="Overview">Overview</option>
+                <option value="Activity">Activity</option>
+                <option value="Files">Files</option>
+              </select>
+            </div>
+
+            <div class="options flex flex-col gap-2">
+              <checkbox id="show-activity" class="checkbox" bind:checked="$show_activity">Show recent activity</checkbox>
+              <switch id="notifications" class="toggle" bind:checked="$notifications">Desktop notifications</switch>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="apply" class="btn btn-primary" on:click="confirm_preview">Confirm preview</button>
+              <button id="reset" class="btn btn-ghost" on:click="reset_preferences">Reset</button>
+            </div>
+          </section>
+
+          <div id="overview" class="overview flex flex-col gap-4">
+            <section class="card flex flex-col gap-4 p-6">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="card-title">Workspace preview</h2>
+                <badge class="badge badge-success">Active</badge>
+              </div>
+              <div class="preview-summary flex flex-col gap-2">
+                <p id="preview-name" class="workspace-name" bind:text="$workspace_name"/>
+                <p id="preview-view" class="muted text-sm" bind:text="$workspace_view"/>
+                <div class="flex flex-wrap gap-2">
+                  <badge id="activity-badge" class="badge badge-info" bind:visible="$show_activity">Activity</badge>
+                  <badge id="notifications-badge" class="badge badge-info" bind:visible="$notifications">Notifications</badge>
+                </div>
+              </div>
+              <div class="flex flex-col gap-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="field-label">Storage used</span>
+                  <span class="muted text-sm">72%</span>
+                </div>
+                <progress class="progress w-full" value="72" aria-label="Storage used"/>
+              </div>
+            </section>
+
+            <section class="card flex flex-col gap-4 p-6">
+              <h2 class="card-title">Preview status</h2>
+              <p id="preview-status" class="alert text-sm" role="status"
+                 bind:class_alert-success="$confirmed" bind:text="$status"/>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+    <modal id="sample-modal" class="modal gallery-modal" title="Review complete" tabindex="-1">Your changes are ready to publish. Press Escape or close the dialog to return to the gallery.</modal>
+  </main>
+</ui>

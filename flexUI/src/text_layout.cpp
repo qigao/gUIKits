@@ -13,6 +13,22 @@ namespace flexUI {
 
 namespace {
 
+thread_local TextMeasureFn g_active_text_measure_fn = nullptr;
+thread_local void* g_active_text_measure_user = nullptr;
+
+bool try_measure_real_width(const ComputedStyle* style, const std::string& text,
+                            float& out_width) {
+  if (!g_active_text_measure_fn || !style || text.empty()) {
+    return false;
+  }
+  const float font_size = style->font_size > 0.0f ? style->font_size : 14.0f;
+  const bool bold = style->font_weight >= FontWeight::Bold;
+  const std::string family =
+      style->font_family.empty() ? "sans-serif" : style->font_family;
+  return g_active_text_measure_fn(g_active_text_measure_user, text, family,
+                                  font_size, bold, out_width);
+}
+
 std::string trim_copy(const std::string& value) {
   size_t start = 0;
   while (start < value.size() &&
@@ -744,13 +760,76 @@ std::string transform_text_for_layout(const ComputedStyle* style,
   }
 }
 
+ScopedTextMeasurer::ScopedTextMeasurer(TextMeasureFn fn, void* user) noexcept
+    : prev_fn_(g_active_text_measure_fn), prev_user_(g_active_text_measure_user) {
+  g_active_text_measure_fn = fn;
+  g_active_text_measure_user = user;
+}
+
+ScopedTextMeasurer::~ScopedTextMeasurer() noexcept {
+  g_active_text_measure_fn = prev_fn_;
+  g_active_text_measure_user = prev_user_;
+}
+
 float approximate_text_width(const ComputedStyle* style, const std::string& text) {
   if (!style) {
     return 0.0f;
   }
 
   const std::string transformed = transform_text_for_layout(style, text);
+  if (transformed.empty()) {
+    return 0.0f;
+  }
+
   const float font_size = style->font_size > 0.0f ? style->font_size : 14.0f;
+  const float spacing_width =
+      static_cast<float>(count_letter_spacing_gaps(transformed)) *
+      std::max(style->letter_spacing, 0.0f);
+  const float word_spacing_width =
+      static_cast<float>(count_word_spacing_gaps(transformed)) *
+      resolve_word_spacing(style);
+
+  // Prefer real renderer typeface measurement when a live Box measurer is active.
+  if (g_active_text_measure_fn != nullptr && !has_tabular_nums(style)) {
+    if (transformed.find('\t') == std::string::npos &&
+        transformed.find('\n') == std::string::npos &&
+        transformed.find('\r') == std::string::npos) {
+      float real_width = 0.0f;
+      if (try_measure_real_width(style, transformed, real_width)) {
+        return real_width + spacing_width + word_spacing_width;
+      }
+    } else {
+      float measured_total = 0.0f;
+      bool all_measured = true;
+      size_t run_start = 0u;
+      const float tab_size = std::max(style->tab_size, 0.0f);
+      float space_w = 0.0f;
+      const bool have_space_w = try_measure_real_width(style, " ", space_w);
+      for (size_t i = 0u; i <= transformed.size(); ++i) {
+        const bool is_end = (i == transformed.size());
+        const char ch = is_end ? '\0' : transformed[i];
+        if (is_end || ch == '\t' || ch == '\n' || ch == '\r') {
+          if (i > run_start) {
+            float seg_w = 0.0f;
+            if (!try_measure_real_width(style, transformed.substr(run_start, i - run_start),
+                                        seg_w)) {
+              all_measured = false;
+              break;
+            }
+            measured_total += seg_w;
+          }
+          if (!is_end && ch == '\t') {
+            measured_total += (have_space_w ? space_w : font_size * 0.35f) * tab_size;
+          }
+          run_start = i + 1u;
+        }
+      }
+      if (all_measured) {
+        return measured_total + spacing_width + word_spacing_width;
+      }
+    }
+  }
+
   const float multiplier = base_text_width_multiplier(style);
   float base_width = 0.0f;
 
@@ -793,12 +872,6 @@ float approximate_text_width(const ComputedStyle* style, const std::string& text
     }
   }
 
-  const float spacing_width =
-      static_cast<float>(count_letter_spacing_gaps(transformed)) *
-      std::max(style->letter_spacing, 0.0f);
-  const float word_spacing_width =
-      static_cast<float>(count_word_spacing_gaps(transformed)) *
-      resolve_word_spacing(style);
   return base_width + spacing_width + word_spacing_width;
 }
 
@@ -872,7 +945,37 @@ float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle*
       } else {
         const std::string font_name =
             style->font_family.empty() ? "Arial" : style->font_family;
-        if (word_spacing <= 0.0f && segment.text.find('\t') == std::string::npos) {
+        if (g_active_text_measure_fn != nullptr && letter_spacing > 0.0f) {
+          size_t cluster_cursor = 0u;
+          vstr cluster{};
+          const vstr segment_view =
+              vstr_from_buf(segment.text.data(), segment.text.size());
+          size_t emitted_in_segment = 0u;
+          while (cluster_cursor < segment.text.size()) {
+            const size_t cluster_start = cluster_cursor;
+            const unicode_status status =
+                unicode_grapheme_next(segment_view, &cluster_cursor, &cluster);
+            if (status != SALTS_UNICODE_OK) {
+              throw std::runtime_error(
+                  "Salts::Unicode failed to segment emitted text");
+            }
+            if (emitted_in_segment > 0u) {
+              current_x += letter_spacing;
+            }
+            const std::string glyph =
+                segment.text.substr(cluster_start, cluster_cursor - cluster_start);
+            if (glyph == "\t") {
+              current_x += approximate_text_width(&measure_style, glyph) + word_spacing;
+            } else if (grapheme_is_unicode_whitespace(cluster)) {
+              current_x += approximate_text_width(&measure_style, glyph) + word_spacing;
+            } else {
+              commands.draw_text(glyph, current_x, origin_y, font_name,
+                                 style->font_size, bold, draw_color);
+              current_x += approximate_text_width(&measure_style, glyph);
+            }
+            ++emitted_in_segment;
+          }
+        } else if (word_spacing <= 0.0f && segment.text.find('\t') == std::string::npos) {
           commands.draw_text(segment.text, current_x, origin_y, font_name,
                              style->font_size, bold, draw_color);
           current_x += approximate_text_width(&measure_style, segment.text);
@@ -921,7 +1024,8 @@ float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle*
         }
       }
 
-      if (segment_graphemes > 1u) {
+      if ((g_active_text_measure_fn == nullptr || segment.type == TextSegmentType::Emoji) &&
+          segment_graphemes > 1u) {
         current_x += letter_spacing *
                      static_cast<float>(segment_graphemes - 1u);
       }

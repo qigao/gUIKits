@@ -41,6 +41,18 @@ void visit_strings(const UiMutation &mutation, Visitor &&visitor) {
             std::is_same_v<T, SetBindingInputStringMutation>) {
           visitor(value.name);
           visitor(value.value);
+        } else if constexpr (
+            std::is_same_v<T, SetBindingInputListMutation>) {
+          visitor(value.name);
+          for (const auto &item : value.value) {
+            visitor(item.key);
+            for (const auto &[field_name, field_value] : item.fields) {
+              visitor(field_name);
+              if (const auto *str = std::get_if<std::string>(&field_value)) {
+                visitor(*str);
+              }
+            }
+          }
         } else if constexpr (std::is_same_v<T, SetStyleNumberMutation> ||
                              std::is_same_v<T, SetStyleColorMutation>) {
           visitor(value.target.id);
@@ -98,6 +110,30 @@ MutationResult validate_mutation(const UiMutation &mutation,
           if (value.name.empty()) {
             return fail(MutationErrorCode::InvalidName, index,
                         "binding input name must not be empty");
+          }
+        } else if constexpr (
+            std::is_same_v<T, SetBindingInputListMutation>) {
+          if (value.name.empty()) {
+            return fail(MutationErrorCode::InvalidName, index,
+                        "binding input name must not be empty");
+          }
+          if (value.value.size() > UiDataContext::kMaxListItems) {
+            return fail(MutationErrorCode::InvalidValue, index,
+                        "binding list input exceeds maximum item count");
+          }
+          for (const auto &item : value.value) {
+            for (const auto &[field_name, field_value] : item.fields) {
+              if (field_name.empty()) {
+                return fail(MutationErrorCode::InvalidName, index,
+                            "binding list field name must not be empty");
+              }
+              if (const auto *num = std::get_if<double>(&field_value)) {
+                if (!std::isfinite(*num)) {
+                  return fail(MutationErrorCode::InvalidNumber, index,
+                              "binding list numeric field must be finite");
+                }
+              }
+            }
           }
         } else {
           if (!value.target) {

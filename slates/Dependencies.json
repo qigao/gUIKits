@@ -1,12 +1,16 @@
 {
   "targets": {
     "box2d": { "provider": { "root": "$vcpkg", "port": "box2d" } },
+    "boost_nowide": {
+      "when": { "os": "windows" },
+      "provider": { "root": "$vcpkg", "port": "boost-nowide" }
+    },
     "cxxopts": { "provider": { "root": "$vcpkg", "port": "cxxopts" } },
     "lexbor": {
       "kind": "header_only",
       "variants": [
         {
-          "when": { "os": "linux" },
+          "when": { "os": ["linux", "android", "ios"] },
           "public": {
             "requiredIncludeDirs": ["$vcpkg/include"],
             "libs": ["$vcpkgConfig/lib/liblexbor_static.a"]
@@ -22,6 +26,10 @@
       "when": { "os": ["windows", "macos"] },
       "provider": { "root": "$vcpkg", "port": "lexbor" }
     },
+    "miniz": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "miniz" }
+    },
     "mir_static": {
       "provider": { "root": "$vcpkg", "port": "mir-jit" },
       "variants": [
@@ -29,24 +37,25 @@
       ]
     },
     "nlohmann_json": { "provider": { "root": "$vcpkg", "port": "nlohmann-json" } },
-    "pugixml": { "provider": { "root": "$vcpkg", "port": "pugixml" } },
-    "sdl2": { "provider": { "root": "$vcpkg", "port": "sdl2" } },
-    "stb": { "provider": { "root": "$vcpkg", "port": "stb" } },
-    "sdl2_main": {
-      "provider": { "root": "$root" },
-      "public": { "deps": ["sdl2"], "libs": ["$vcpkg/lib/libSDL2main.a"] }
-    },
-    "tree_sitter": { "provider": { "root": "$vcpkg", "port": "tree-sitter" } },
-    "tree_sitter_c": { "provider": { "root": "$vcpkg", "port": "tree-sitter-c" } },
-    "zlib": { "provider": { "root": "$vcpkg", "port": "zlib" } },
-    "zstd": { "provider": { "root": "$vcpkg", "port": "zstd" } },
-    "system_opengl": {
-      "kind": "header_only",
+    "OpenXLSX": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "openxlsx", "pc": "OpenXLSX", "static": true },
       "variants": [
-        { "when": { "os": "windows" }, "public": { "libs": ["opengl32"] } },
-        { "when": { "os": "linux" }, "public": { "libs": ["GL"] } },
-        { "when": { "os": "macos" }, "public": { "linkFlags": ["-framework", "OpenGL"] } }
+        { "when": { "os": "windows" }, "runtimeDeps": ["boost_nowide", "miniz", "pugixml"] }
       ]
-    }
+    },
+    "pugixml": { "provider": { "root": "$vcpkg", "port": "pugixml" } },
+    "sdl2": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "sdl2" }
+    },
+    "stb": { "provider": { "root": "$vcpkg", "port": "stb" } },
+    "tree_sitter": { "provider": { "root": "$vcpkg", "port": "tree-sitter" } },
+    "tree_sitter_c": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "tree-sitter-c" }
+    },
+    "zlib": { "provider": { "root": "$vcpkg", "port": "zlib" } },
+    "zstd": { "provider": { "root": "$vcpkg", "port": "zstd" } }
   }
 }

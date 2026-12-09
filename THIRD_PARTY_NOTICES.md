@@ -6,15 +6,13 @@ Bundled third-party components retain their upstream license terms.
 | Component | Repository path | Upstream license | Notes |
 | --- | --- | --- | --- |
 | TextEdit | `TextEdit/` | MIT | See `TextEdit/LICENSE`. |
-| OpenXLSX | `vendor/OpenXLSX/` | BSD-3-Clause | See `vendor/OpenXLSX/LICENSE.md`; bundled subcomponents retain their own notices. |
-| libDXFrw | `vendor/dxf/` | GPL-2.0-or-later | License terms are stated in the upstream source headers. |
-| MIR | `slates/ports/mir-jit/` | MIT | Port from qigao/vcpkg-cache. See `share/mir-jit/copyright` in the installed package. |
+| OpenXLSX | `vcpkg.json` | BSD-3-Clause | See `share/openxlsx/copyright` in the installed package. |
+| MIR | `slates/SharedPorts.json` | MIT | Restored from the qigao/vcpkg-cache port. See `share/mir-jit/copyright` in the installed package. |
 | NanoVG | `vendor/nanovg/nanovg/` | zlib | License notice is embedded in the upstream source. |
 | NanoVG Metal backend | `vendor/nanovg/metal/` | MIT | See `vendor/nanovg/metal/LICENSE`. |
 | Native File Dialog | `vendor/nfd/` | zlib | See `vendor/nfd/LICENSE`. |
-| pdfgen | `vendor/pdfgen/` | Unlicense / public-domain dedication | See `vendor/pdfgen/LICENSE`. |
 | TinyFSM | `vendor/tinyfsm/` | MIT | License text is embedded in `vendor/tinyfsm/tinyfsm.hpp`. |
-| SQLite Lemon parser generator | `tools/lemon/` | Public-domain dedication | The source headers explicitly disclaim copyright. |
+| SQLite Lemon parser generator | `slates/Lemon.lock.json` | Public-domain dedication | The vcpkg-cache tool package includes the license and the matching SQLite parser template. |
 
 Dependencies downloaded by vcpkg or another package manager are not relicensed
 by Stun and remain governed by their respective upstream licenses.

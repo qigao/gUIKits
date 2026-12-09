@@ -4,10 +4,10 @@
       "kind": "static",
       "public": {
         "deps": [
-          "sdk_cmeta",
-          "sdk_salts_unicode",
-          "sdk_salts_markdown_parser",
-          "sdk_salts_markdown_html"
+          "cmeta_cmeta",
+          "unicode",
+          "markdown_parser",
+          "markdown_html"
         ],
         "includeDirs": [
           "include"

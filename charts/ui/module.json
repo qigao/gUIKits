@@ -112,7 +112,7 @@
       "private": {
         "deps": [
           "chart_ui",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm",

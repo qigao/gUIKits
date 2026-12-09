@@ -17,63 +17,27 @@ import tempfile
 
 PROFILES = {
     "linux-clang-x64": "linux-x64",
+    "linux-clang-arm64": "linux-arm64",
     "macos-clang-arm64": "macos-arm64",
     "windows-llvm-mingw-x64": "windows-x64",
+    "windows-msvc-x64": "windows-x64",
     "android-x64": "android-x64",
     "android-arm64": "android-arm64",
 }
 
-PACKAGES = {
-    "salts-base": {
-        "repository": "qigao/salts-base",
-        "version": "0.1.8",
-        "environment": "SALTS_BASE_ROOT",
-        "sha256": {
-            "linux-clang-x64": "0414ecf3e6dfcefc61073c09b6ad5a41423eb1654572d8d6cfb9792d2212a585",
-            "macos-clang-arm64": "9c189b94732cfec35231d1ba262efdbb7414013b181a531fa1bae2caf2959dbe",
-            "windows-llvm-mingw-x64": "2e787586e418ed1943d680b56a90cd725e545e77bdd3203fcc5f81a6799c7a28",
-            "android-x64": "5ed83fe01f1add4b585d17a0b9b089a656131086bdaf8121483ee73d1df1e68f",
-            "android-arm64": "e754e5999543a3fd3080574777925414137add6499bd5c92155b4346aa87fe47"
-        }
-    },
-    "cmeta": {
-        "repository": "qigao/cmeta",
-        "version": "0.1.7",
-        "environment": "CMETA_ROOT",
-        "sha256": {
-            "linux-clang-x64": "87c8cafc020b38f674f56055a22684a1446af9f943cfaefab7f865f78088f92a",
-            "macos-clang-arm64": "9368f32607b4fe085db0229693c004dd6debcf22108f9038be914c8a8e6d28ae",
-            "windows-llvm-mingw-x64": "9a6432e909e0f8e305bf1e7870a2448794285ff216d7a78a0ef69d8b7434d274",
-            "android-x64": "e1d1e6b6d908f69e3e7d9bb141c04c0b5746e582256f7b17f92b5871e805c908",
-            "android-arm64": "3ea18285ab7f6959fd12692bfa22a030100807fdda6a2ab3bede46fbee49e15b"
-        }
-    },
-    "salts-utils": {
-        "repository": "qigao/salts-utils",
-        "version": "0.1.4",
-        "environment": "SALTS_UTILS_ROOT",
-        "sha256": {
-            "linux-clang-x64": "3b9a5dd2d22d0fac0d9ef69f54e052439c05dbbd84c1ef4f96ff9cca726b5bf7",
-            "macos-clang-arm64": "91eb30cf05c2dd55ca7f515bb59d73c888b3e87608db90911df95b1e9bdf4e34",
-            "windows-llvm-mingw-x64": "396c31ba32adcd36fd40d46785223a01fb4c1794e193035e3cae72561d17b665"
-        }
-    },
-    "toad": {
-        "repository": "qigao/ToadScript",
-        "version": "0.1.3",
-        "environment": "TOAD_ROOT",
-        "sha256": {
-            "linux-clang-x64": "df30cebc710b74366f0ad1f8ff9416e9f2240348964ec7d687df813eca67f40f",
-            "macos-clang-arm64": "836e61efa8b19d0710a4a0fa7df3c8427514f779a4d6d08e7b0264f3ebf95a25",
-            "windows-llvm-mingw-x64": "a7f91925fa608b238e63487c17ae5ed8f48bdcc48090780a3f125068a7724a13"
-        }
-    }
-}
+RELEASES = json.loads(
+    (pathlib.Path(__file__).resolve().parents[2] / "slates/SDKReleases.json")
+    .read_text(encoding="utf-8"))
 
 
 def acquire_archive(archives, name, package, profile):
-    extension = "tar.gz" if name == "toad" else "tar"
-    filename = f"{name}-{package['version']}-{profile}.{extension}"
+    if name == "gcanvas":
+        filename = (f"gcanvas-{package['version']}-slate-{profile}-"
+                    f"{package['source_commit'][:12]}.tar")
+    else:
+        extension = "tar.gz" if name == "toad" else "tar"
+        asset_profile = package.get("asset_profiles", {}).get(profile, profile)
+        filename = f"{name}-{package['version']}-{asset_profile}.{extension}"
     url = (f"https://github.com/{package['repository']}/releases/download/"
            f"v{package['version']}/{filename}")
     archive = archives / filename
@@ -115,25 +79,30 @@ def main():
     parser.add_argument("--sdk", required=True, type=pathlib.Path)
     parser.add_argument("--archives", required=True, type=pathlib.Path)
     parser.add_argument("--profile", required=True, choices=PROFILES)
-    parser.add_argument("--packages", nargs="+", choices=PACKAGES,
-                        default=["salts-base", "cmeta", "salts-utils"])
+    parser.add_argument("--sdk-set", default="compatible", choices=RELEASES)
+    parser.add_argument("--packages", nargs="+")
     parser.add_argument("--export-env", action="store_true")
     args = parser.parse_args()
-    for name in args.packages:
-        if args.profile not in PACKAGES[name]["sha256"]:
-            parser.error(f"{name} has no pinned published SDK for {args.profile}")
+    packages = RELEASES[args.sdk_set]
+    requested = args.packages or [
+        name for name in packages if name not in ("toad", "gcanvas")
+    ]
+    for name in requested:
+        if name not in packages or args.profile not in packages[name]["sha256"]:
+            parser.error(f"{name} has no pinned published SDK for {args.sdk_set}/{args.profile}")
     args.sdk = args.sdk.resolve()
     args.archives = args.archives.resolve()
     if args.sdk.exists():
         raise RuntimeError(f"SDK destination already exists: {args.sdk}")
     args.sdk.parent.mkdir(parents=True, exist_ok=True)
     args.archives.mkdir(parents=True, exist_ok=True)
-    receipt = {"schema": 1, "profile": args.profile, "packages": {}}
+    receipt = {"schema": 1, "profile": args.profile, "sdk_set": args.sdk_set,
+               "packages": {}}
     roots = {}
     with tempfile.TemporaryDirectory(prefix="stun-native-", dir=args.sdk.parent) as temporary:
         stage = pathlib.Path(temporary)
-        for name in args.packages:
-            package = PACKAGES[name]
+        for name in requested:
+            package = packages[name]
             archive, receipt["packages"][name] = acquire_archive(
                 args.archives, name, package, args.profile)
             destination = stage / name

@@ -1,0 +1,5 @@
+{
+  "revision": "451cebd63f5d2552ac343440d35ba6a01e554dc2",
+  "sha256": "8f1223e47516b283fac0508446eea161cf30b90eaee9987ae64944bcf7883bff",
+  "ports": ["mir-jit", "tree-sitter-cli"]
+}

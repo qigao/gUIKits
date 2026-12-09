@@ -169,6 +169,28 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     check(frame.tooltip->computed_style->display == flexUI::Display::Block);
     check(frame.tooltip->computed_style->get_variable(flex::Symbol("--tooltip-x")) ==
           "24px");
+    const auto x = frame.tooltip->absolute_x();
+    const auto y = frame.tooltip->absolute_y();
+    active.x = 48.0f;
+    active.y = 72.0f;
+    charts::ui::set_chart_tooltip_state(frame, active);
+    box.update();
+    check_true(std::abs(frame.tooltip->absolute_x() - x - 24.0f) < 0.01f);
+    check_true(std::abs(frame.tooltip->absolute_y() - y - 40.0f) < 0.01f);
+
+    auto invalid = active;
+    invalid.active = false;
+    invalid.text = "Invalid";
+    invalid.y = std::numeric_limits<float>::quiet_NaN();
+    bool rejected = false;
+    try {
+      charts::ui::set_chart_tooltip_state(frame, invalid);
+    } catch (const std::invalid_argument&) {
+      rejected = true;
+    }
+    check_true(rejected);
+    check_equal(frame.tooltip->text(), active.text);
+    check_equal(*frame.tooltip->attribute("data-state"), "active");
   }
 
   it("creates legend items and validates required state") {
@@ -309,6 +331,10 @@ spec("ChartFrame and native Plot share one XML publication transaction") {
     check(assembled.frame.root->computed_style->display == flexUI::Display::Flex);
     check(first->child_at(0)->computed_style->get_variable(
           flex::Symbol("--series-color")) == "#3b82f6");
+    check_true(color_near(first->child_at(0)->computed_style->background_color,
+                          flexUI::Color(59 / 255.0f, 130 / 255.0f, 246 / 255.0f, 1)));
+    const auto second_color = assembled.frame.legend->child_at(1)->child_at(0)->computed_style->background_color;
+    check_true(color_near(second_color, flexUI::Color(16 / 255.0f, 185 / 255.0f, 129 / 255.0f, 1)));
     charts::ui::set_chart_legend_highlighted(*first, true);
     box.update();
     check_equal(*first->attribute("data-state"), "highlighted");
@@ -707,6 +733,233 @@ spec("GraphCanvas M0 application-owned graph editing") {
 
 // M2a group tests reuse the production native GraphOrthogonal adapter and
 // existing TinyTest target. No fake router, second graph model or test project.
+spec("GraphCanvas layout and topology commands") {
+  it("aligns to a locked node and rejects a collision before publishing routes") {
+    using Axis = charts::ui::GraphSelectionAxis;
+    using Layout = charts::ui::GraphSelectionLayout;
+    GraphEditSnapshot source;
+    source.nodes = {{"a", 40, 20, 30, 20, true}, {"b", 90, 95, 20, 20},
+                    {"other", 215, 50, 30, 25}};
+    source.ports = {{"out", "a", gl::Side::South, 15, 20, true},
+                    {"in", "b", gl::Side::North, 10, 0, false}};
+    source.edges = {{"ab", "out", "in"}};
+    GraphEditDocument model;
+    check_true(static_cast<bool>(model.initialize(source)));
+    const auto before = model.snapshot();
+    check_true(static_cast<bool>(model.layout_selection({"b", "a"}, Axis::Horizontal, Layout::AlignCenter)));
+    const auto &aligned = model.snapshot();
+    check_equal(aligned.nodes[0].x, 40.0);
+    check_equal(aligned.nodes[1].x, 45.0);
+    check_equal(aligned.nodes[1].y, 95.0);
+    check_equal(aligned.nodes[2].x, 215.0);
+    check_equal(aligned.routes[0].points.back().x, 55.0);
+    check_equal(aligned.revision, before.revision + 1);
+    check_true(static_cast<bool>(model.layout_selection({"a", "b"}, Axis::Horizontal, Layout::AlignCenter)));
+    check_equal(model.undo_count(), 1U);
+    check_true(static_cast<bool>(model.undo()));
+    check_equal(model.snapshot().nodes[1].x, 90.0);
+    check_equal(model.snapshot().routes[0].points.back().x, 100.0);
+
+    source.nodes.push_back({"obstacle", 42, 92, 28, 25});
+    check_true(static_cast<bool>(model.initialize(std::move(source))));
+    const auto revision = model.snapshot().revision;
+    const auto blocked = model.layout_selection({"a", "b"}, Axis::Horizontal, Layout::AlignCenter);
+    check(blocked.error == GraphEditError::InvalidGeometry);
+    check_equal(model.snapshot().revision, revision);
+    check_equal(model.snapshot().nodes[1].x, 90.0);
+    check_equal(model.snapshot().routes[0].points.back().x, 100.0);
+    check_equal(model.undo_count(), 0U);
+  }
+
+  it("distributes unequal rectangles on either axis with fixed endpoints") {
+    using Axis = charts::ui::GraphSelectionAxis;
+    using Layout = charts::ui::GraphSelectionLayout;
+    GraphEditSnapshot source;
+    source.nodes = {{"a", 10, 15, 20, 30, true}, {"b", 50, 75, 40, 20},
+                    {"c", 200, 210, 30, 40, true}};
+    GraphEditDocument model;
+    check_true(static_cast<bool>(model.initialize(source)));
+    const std::vector<std::string> selected = {"c", "b", "a"};
+    check_true(static_cast<bool>(model.layout_selection(selected, Axis::Horizontal, Layout::Distribute)));
+    check_equal(model.snapshot().nodes[0].x, 10.0);
+    check_equal(model.snapshot().nodes[1].x, 95.0);
+    check_equal(model.snapshot().nodes[1].y, 75.0);
+    check_equal(model.snapshot().nodes[2].x, 200.0);
+    check_true(static_cast<bool>(model.layout_selection(selected, Axis::Vertical, Layout::Distribute)));
+    check_equal(model.snapshot().nodes[0].y, 15.0);
+    check_equal(model.snapshot().nodes[1].x, 95.0);
+    check_equal(model.snapshot().nodes[1].y, 117.5);
+    check_equal(model.snapshot().nodes[2].y, 210.0);
+    check_equal(model.undo_count(), 2U);
+    check_true(static_cast<bool>(model.undo()));
+    check_equal(model.snapshot().nodes[1].y, 75.0);
+
+    source.nodes[1].locked = true;
+    check_true(static_cast<bool>(model.initialize(std::move(source))));
+    const auto revision = model.snapshot().revision;
+    const auto blocked = model.layout_selection(selected, Axis::Horizontal, Layout::Distribute);
+    check(blocked.error == GraphEditError::LockedNode);
+    check_equal(model.snapshot().revision, revision);
+    check_equal(model.snapshot().nodes[1].x, 50.0);
+    check_equal(model.undo_count(), 0U);
+  }
+
+  it("arranges a connected graph atomically with exact locked coordinates") {
+    GraphEditDocument model;
+    auto data = example();
+    data.nodes[1].locked = true;
+    check_true(static_cast<bool>(model.initialize(std::move(data))));
+    const auto baseline = model.snapshot();
+    check_true(static_cast<bool>(model.begin_move("beta")));
+    check(model.auto_layout().error == GraphEditError::Busy);
+    model.cancel_move();
+    check(model.remove_nodes({"beta", "alpha"}).error == GraphEditError::LockedNode);
+    check_equal(model.snapshot().revision, baseline.revision);
+    check_equal(model.undo_count(), 0U);
+
+    check_true(static_cast<bool>(model.auto_layout()));
+    const auto arranged = model.snapshot();
+    check_equal(arranged.revision, baseline.revision + 1);
+    check_equal(arranged.nodes[0].x, baseline.nodes[0].x);
+    check_equal(arranged.nodes[0].y, baseline.nodes[0].y);
+    check(arranged.nodes[1].x < baseline.nodes[1].x);
+    check_equal(arranged.ports.size(), baseline.ports.size());
+    check_equal(arranged.edges[0].id, baseline.edges[0].id);
+    check_equal(arranged.routes[0].points.back().x, arranged.nodes[1].x);
+    check_true(static_cast<bool>(model.auto_layout()));
+    check_equal(model.undo_count(), 1U);
+    check_true(static_cast<bool>(model.undo()));
+    check_equal(model.snapshot().nodes[1].x, baseline.nodes[1].x);
+    check_true(static_cast<bool>(model.redo()));
+    check_equal(model.snapshot().nodes[1].x, arranged.nodes[1].x);
+  }
+
+  it("translates a collapsed nested group and reroutes its measured crossing link") {
+    GraphEditDocument model;
+    auto data = example();
+    data.nodes[0].locked = true;
+    charts::ui::GraphEditGroup outer;
+    outer.id = "outer";
+    outer.x = 32; outer.y = 20; outer.width = 170; outer.height = 105;
+    outer.collapsed = true;
+    outer.proxy_ports = {{"outer-out", "source", gl::Side::East, 170, 52}};
+    charts::ui::GraphEditGroup inner;
+    inner.id = "inner";
+    inner.parent_group_id = "outer";
+    inner.x = 8; inner.y = 6; inner.width = 150; inner.height = 90;
+    inner.member_node_ids = {"alpha"};
+    data.groups = {outer, inner};
+    check_true(static_cast<bool>(model.initialize(std::move(data))));
+    const auto original = model.snapshot();
+    check_true(static_cast<bool>(model.auto_layout()));
+    const auto &arranged = model.snapshot();
+    const auto &arranged_outer = arranged.groups[1];
+    check(arranged_outer.x != outer.x);
+    check_true(arranged_outer.collapsed);
+    check_equal(arranged.groups[0].x, inner.x);
+    check_equal(arranged.groups[0].y, inner.y);
+    check_equal(arranged.nodes[0].x - arranged_outer.x, original.nodes[0].x - outer.x);
+    check_equal(arranged.nodes[0].y - arranged_outer.y, original.nodes[0].y - outer.y);
+    check_equal(arranged.nodes[1].x, original.nodes[1].x);
+    check_equal(arranged.nodes[1].y, original.nodes[1].y);
+    check_equal(arranged.edges[0].source_port, std::string("source"));
+    check_equal(arranged.routes[0].points.front().x, arranged_outer.x + outer.width);
+    check_equal(arranged.routes[0].points.front().y, arranged_outer.y + 52);
+    check_equal(model.undo_count(), 1U);
+    check_true(static_cast<bool>(model.undo()));
+    check_equal(model.snapshot().groups[1].x, outer.x);
+    check_equal(model.snapshot().routes[0].points.front().x, outer.x + outer.width);
+  }
+
+  it("fits the view and deletes a picked link or a node selection through Box") {
+    auto document = std::make_shared<GraphEditDocument>();
+    check_true(static_cast<bool>(document->initialize(example())));
+    auto registry = flexUI::WidgetRegistry::builtins();
+    check_false(static_cast<bool>(charts::ui::register_graph_canvas_widget(registry, document)));
+    const auto compiled = flexUI::compile_ui_xml(
+        "<ui name=\"GraphCommands\"><main id=\"root\">"
+        "<graph id=\"graph\" /></main></ui>");
+    check_true(static_cast<bool>(compiled));
+    if (!compiled) return;
+    flexUI::Box box(nullptr);
+    check_true(static_cast<bool>(flexUI::UiDocumentInstantiator::instantiate(box, *compiled.program, registry)));
+    auto *root = box.get_by_id("root");
+    auto *graph = box.get_by_id("graph");
+    check_not_null(root);
+    check_not_null(graph);
+    if (!root || !graph) return;
+    box.set_viewport(832, 160);
+    box.load_css("#root, #graph { width: 832px; height: 160px; }");
+    box.update();
+    box.set_focus(graph);
+    const auto baseline = document->snapshot().revision;
+    const auto control = static_cast<int>(flexUI::KeyMod::Control);
+    const auto shift = static_cast<int>(flexUI::KeyMod::Shift);
+    const auto key = [&](flexUI::KeyCode code, int modifiers = 0) {
+      auto event = flexUI::Event::key_down(code, modifiers);
+      box.dispatch_event(event);
+      check_true(event.handled);
+    };
+    const auto click = [&](float x, float y, int modifiers = 0) {
+      auto down = flexUI::Event::mouse_down(x, y);
+      auto up = flexUI::Event::mouse_up(x, y);
+      down.mods = up.mods = modifiers;
+      box.dispatch_event(down);
+      box.dispatch_event(up);
+      check_true(down.handled);
+    };
+    key(flexUI::KeyCode::F);
+    check_equal(document->snapshot().revision, baseline);
+    check_equal(document->undo_count(), 0U);
+    flexUI::Element *alpha = nullptr, *beta = nullptr;
+    for (auto *raw : graph->children()) {
+      auto *part = static_cast<flexUI::Element *>(raw);
+      const auto *name = part->attribute("part");
+      if (name && *name == "node:alpha") alpha = part;
+      if (name && *name == "node:beta") beta = part;
+    }
+    check_not_null(alpha);
+    check_not_null(beta);
+    if (!alpha || !beta) return;
+    check(alpha->x() >= 23.0F);
+    check(beta->x() + beta->width() <= 809.0F);
+    const float zoom = alpha->width() / 125.0F;
+    check(zoom > 1.0F);
+    const auto &points = document->snapshot().routes[0].points;
+    std::size_t longest = 1;
+    for (std::size_t i = 2; i < points.size(); ++i) {
+      if (std::hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y) >
+          std::hypot(points[longest].x - points[longest - 1].x,
+                     points[longest].y - points[longest - 1].y)) longest = i;
+    }
+    const auto &a = points[longest - 1], &b = points[longest];
+    click(alpha->absolute_x() + static_cast<float>((a.x + b.x) / 2 - 55) * zoom,
+          alpha->absolute_y() + static_cast<float>((a.y + b.y) / 2 - 36) * zoom + 4.0F);
+    const auto *edge = graph->attribute("data-selected-edge");
+    check_true(edge && *edge == "edge-1");
+    key(flexUI::KeyCode::Delete);
+    check_equal(document->snapshot().nodes.size(), 2U);
+    check_equal(document->snapshot().ports.size(), 2U);
+    check_true(document->snapshot().edges.empty());
+    check_true(document->snapshot().routes.empty());
+    check_equal(document->undo_count(), 1U);
+    check(document->remove_edge("edge-1").error == GraphEditError::MissingEdge);
+    key(flexUI::KeyCode::Z, control);
+    check_equal(document->snapshot().routes.size(), 1U);
+
+    click(alpha->absolute_x() + alpha->width() / 2, alpha->absolute_y() + alpha->height() / 2);
+    click(beta->absolute_x() + beta->width() / 2, beta->absolute_y() + beta->height() / 2, shift);
+    key(flexUI::KeyCode::Delete);
+    check_true(document->snapshot().nodes.empty());
+    check_true(document->snapshot().ports.empty());
+    check_true(document->snapshot().routes.empty());
+    check_equal(document->undo_count(), 1U);
+    key(flexUI::KeyCode::Z, control);
+    check_equal(document->snapshot().nodes.size(), 2U);
+    check_equal(document->snapshot().routes.size(), 1U);
+  }
+}
+
 spec("GraphCanvas M2a stable group proxy and atomic history") {
   it("hides internal subgraph edges but preserves two external group endpoints") {
     GraphEditSnapshot input;
@@ -1253,7 +1506,7 @@ spec("GraphCanvas M2c nested hierarchy, local origins and outermost proxy") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"NestedGroup\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -1400,7 +1653,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphMarquee\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -1514,7 +1767,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphMarqueeAdditive\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -1627,7 +1880,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"CollapsedMarquee\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -1831,7 +2084,7 @@ spec("GraphCanvas M2j explicit measured group boundary port editing") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphBoundaryAuthor\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2074,7 +2327,7 @@ spec("GraphCanvas M2i measured multi-selection group authoring") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphMultiSelect\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2377,7 +2630,7 @@ spec("GraphCanvas M2h nested Ungroup preserves world transforms and history") {
         charts::ui::register_graph_canvas_widget(registry, document)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"NestedUngroup\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2450,7 +2703,7 @@ spec("GraphCanvas M2g keyboard node deletion through one Box owner") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphKeyboardDelete\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2547,7 +2800,7 @@ spec("GraphCanvas M2g keyboard node deletion through one Box owner") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphLockedDelete\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2739,7 +2992,7 @@ spec("GraphCanvas M2f in-place topology edits and history") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphTopologyLive\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2780,7 +3033,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
         charts::ui::register_graph_canvas_widget(registry, document)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphSemanticDynamic\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2853,7 +3106,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
         charts::ui::register_graph_canvas_widget(registry, document)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphSemanticLease\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2906,7 +3159,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
         charts::ui::register_graph_canvas_widget(registry, document)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphCaptureRetirement\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -2977,7 +3230,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
         charts::ui::register_graph_canvas_widget(registry, document)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphSemanticTwins\"><main id=\"root\">"
-        "<native-graph id=\"left\" /><native-graph id=\"right\" />"
+        "<graph id=\"left\" /><graph id=\"right\" />"
         "</main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
@@ -3357,7 +3610,7 @@ spec("GraphCanvas M2b compound group move and real Box gestures") {
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GroupMove\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -3920,7 +4173,7 @@ spec("GraphCanvas M1c optional mounted async owner-frame causality") {
             registry, model, charts::ui::GraphCanvasRoutingMode::AsyncCommit)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"GraphAsync\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -4011,7 +4264,7 @@ spec("GraphCanvas M1c optional mounted async owner-frame causality") {
               registry, model, charts::ui::GraphCanvasRoutingMode::AsyncCommit)));
       const auto compiled = flexUI::compile_ui_xml(
           "<ui name=\"GraphAsyncRetire\"><main id=\"root\">"
-          "<native-graph id=\"graph\" /></main></ui>");
+          "<graph id=\"graph\" /></main></ui>");
       check_true(static_cast<bool>(compiled));
       if (!compiled) return;
       flexUI::Box box(nullptr);
@@ -4048,7 +4301,7 @@ spec("GraphCanvas M0 uses real FlexUI Box-owned XML and EventDispatcher") {
         charts::ui::register_graph_canvas_widget(registry, model)));
     auto compiled = flexUI::compile_ui_xml(
       "<ui name=\"GraphCanvas\"><main id=\"root\">"
-      "<native-graph id=\"graph\" /></main></ui>");
+      "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);
@@ -4207,7 +4460,7 @@ spec("GraphCanvas M0 uses real FlexUI Box-owned XML and EventDispatcher") {
         registry_b, second)));
     const auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"TwoGraphs\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box_a(nullptr), box_b(nullptr);
@@ -4270,7 +4523,7 @@ spec("GraphCanvas M0 uses real FlexUI Box-owned XML and EventDispatcher") {
           charts::ui::register_graph_canvas_widget(registry, document)));
       auto compiled = flexUI::compile_ui_xml(
           "<ui name=\"GraphRetirement\"><main id=\"root\">"
-          "<native-graph id=\"graph\" /></main></ui>");
+          "<graph id=\"graph\" /></main></ui>");
       check_true(static_cast<bool>(compiled));
       if (!compiled) return;
       flexUI::Box box(nullptr);
@@ -4313,7 +4566,7 @@ spec("GraphCanvas M0 uses real FlexUI Box-owned XML and EventDispatcher") {
         charts::ui::register_graph_canvas_widget(registry, document)));
     auto compiled = flexUI::compile_ui_xml(
         "<ui name=\"OverCapacity\"><main id=\"root\">"
-        "<native-graph id=\"graph\" /></main></ui>");
+        "<graph id=\"graph\" /></main></ui>");
     check_true(static_cast<bool>(compiled));
     if (!compiled) return;
     flexUI::Box box(nullptr);

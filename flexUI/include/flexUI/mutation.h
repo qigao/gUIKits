@@ -1,5 +1,6 @@
 #pragma once
 
+#include "flexUI/binding_runtime.h"
 #include "flexUI/ui_handle.h"
 
 #include <cstddef>
@@ -68,13 +69,18 @@ struct SetBindingInputStringMutation {
   std::string value;
 };
 
+struct SetBindingInputListMutation {
+  std::string name;
+  UiListModel value;
+};
+
 using UiMutation =
     std::variant<SetTextMutation, SetAttributeMutation,
                  RemoveAttributeMutation, SetClassesMutation,
                  SetUtilitiesMutation, SetStyleNumberMutation,
                  SetBindingInputNumberMutation,
                  SetBindingInputBoolMutation, SetBindingInputStringMutation,
-                 SetStyleColorMutation>;
+                 SetBindingInputListMutation, SetStyleColorMutation>;
 
 struct MutationLimits {
   static constexpr std::size_t kDefaultMaxMutations = 256;

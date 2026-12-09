@@ -6,6 +6,7 @@
 #include <flexUI/renderer.h>
 #include <flexUI/layout_manager.h>
 #include <flexUI/render_manager.h>
+#include <flexUI/text_layout.h>
 #include <flexUI/view_pipeline.h>
 #include <flexUI/tailwindcss.h>
 #include <flexUI/detail/css_typed_value.h>
@@ -53,33 +54,8 @@ Color resolved_element_background(const Element& elem,
              : style.get_variable_color("--bg", style.background_color);
 }
 
-const Symbol& sticky_base_x_var() {
-  static const Symbol sym("__flex_sticky_base_x");
-  return sym;
-}
-
-const Symbol& sticky_base_y_var() {
-  static const Symbol sym("__flex_sticky_base_y");
-  return sym;
-}
-
 bool is_scroll_overflow(Overflow value) {
   return value == Overflow::Auto || value == Overflow::Scroll;
-}
-
-float parse_cached_position(const std::string& value, float fallback) {
-  if (value.empty()) {
-    return fallback;
-  }
-  char* end = nullptr;
-  const float parsed = std::strtof(value.c_str(), &end);
-  return end == value.c_str() ? fallback : parsed;
-}
-
-std::string format_cached_position(float value) {
-  std::ostringstream out;
-  out << value;
-  return out.str();
 }
 
 float element_content_width(const Element* elem) {
@@ -202,8 +178,9 @@ void snapshot_sticky_layout(Element* elem) {
 
   auto* style = elem->computed_style;
   if (style && style->position == Position::Sticky) {
-    style->variables[sticky_base_x_var()] = format_cached_position(elem->x());
-    style->variables[sticky_base_y_var()] = format_cached_position(elem->y());
+    elem->set_sticky_base(elem->x(), elem->y());
+  } else {
+    elem->clear_sticky_base();
   }
 
   for (auto* node : elem->children()) {
@@ -305,10 +282,8 @@ void adjust_sticky_layout(Element* elem) {
 
   auto* style = elem->computed_style;
   if (style && style->position == Position::Sticky) {
-    const float base_x = parse_cached_position(
-        style->get_variable(sticky_base_x_var(), ""), elem->x());
-    const float base_y = parse_cached_position(
-        style->get_variable(sticky_base_y_var(), ""), elem->y());
+    const float base_x = elem->has_sticky_base() ? elem->sticky_base_x() : elem->x();
+    const float base_y = elem->has_sticky_base() ? elem->sticky_base_y() : elem->y();
 
     elem->set_x(base_x);
     elem->set_y(base_y);
@@ -1037,10 +1012,12 @@ void Box::deactivate_subtree(Element* root) {
 }
 
 bool Box::register_font(const std::string& family, const std::string& path) {
+  text_measure_cache_.clear();
   return renderer_ && renderer_->register_font(family, path);
 }
 
 void Box::unregister_font(const std::string& family) {
+  text_measure_cache_.clear();
   if (renderer_) {
     renderer_->unregister_font(family);
   }
@@ -1049,6 +1026,48 @@ void Box::unregister_font(const std::string& family) {
 bool Box::measure_text(const std::string &text, const std::string &family,
                        float size, bool bold, flex::TextMetrics &metrics) const {
   return renderer_ && renderer_->measure_text(text, family, size, bold, metrics);
+}
+
+bool Box::cached_measure_text_cb(void* user, const std::string& text,
+                                 const std::string& family, float font_size,
+                                 bool bold, float& out_width) {
+  const auto* box = static_cast<const Box*>(user);
+  if (!box || !box->renderer_) {
+    return false;
+  }
+  // Cache short UI strings (labels, buttons, tokens) by (family|size|bold|text).
+  if (text.size() <= 160U) {
+    const int size_tenths = static_cast<int>(std::lround(font_size * 10.0f));
+    std::string key;
+    key.reserve(family.size() + text.size() + 20U);
+    key.append(family);
+    key.push_back('|');
+    key.append(std::to_string(size_tenths));
+    key.push_back(bold ? 'B' : 'R');
+    key.push_back('|');
+    key.append(text);
+    const auto found = box->text_measure_cache_.find(key);
+    if (found != box->text_measure_cache_.end()) {
+      out_width = found->second;
+      return true;
+    }
+    flex::TextMetrics metrics{};
+    if (!box->renderer_->measure_text(text, family, font_size, bold, metrics)) {
+      return false;
+    }
+    if (box->text_measure_cache_.size() >= 4096U) {
+      box->text_measure_cache_.clear();
+    }
+    box->text_measure_cache_.emplace(std::move(key), metrics.width);
+    out_width = metrics.width;
+    return true;
+  }
+  flex::TextMetrics metrics{};
+  if (!box->renderer_->measure_text(text, family, font_size, bold, metrics)) {
+    return false;
+  }
+  out_width = metrics.width;
+  return true;
 }
 
 void Box::set_variable(const std::string& name, const std::string& value) {
@@ -1831,13 +1850,18 @@ void Box::reindex_element_id(Element* elem, const std::string& old_id,
 void Box::set_root(Element* elem) {
   if (root_ && root_ != elem) {
     root_->remove_attribute("data-flexui-theme-root");
-    root_->remove_attribute("data-theme");
+    if (theme_mode_ != ThemeMode::System) {
+      root_->remove_attribute("data-theme");
+    }
   }
   root_ = elem;
   if (root_) {
     root_->set_attribute("data-flexui-theme-root");
   }
-  apply_theme_to_root();
+  // System mode leaves an explicitly authored theme on the new root intact.
+  if (theme_mode_ != ThemeMode::System) {
+    apply_theme_to_root();
+  }
   notify_utility_tree_changed();
   if (root_) root_->mark_style_dirty();
 }
@@ -1900,6 +1924,7 @@ bool Box::style_state_affects_selectors(Symbol state) const {
 }
 
 void Box::update() {
+  ScopedTextMeasurer text_measurer(&Box::cached_measure_text_cb, this);
   refresh_dynamic_widget_parts();
   {
     struct TreeBorrowScope {
@@ -1922,8 +1947,16 @@ void Box::invalidate() {
 }
 
 void Box::dispatch_event(Event& event) {
+  ScopedTextMeasurer text_measurer(&Box::cached_measure_text_cb, this);
   events_.dispatch(event, root_);
   refresh_dynamic_widget_parts();
+}
+
+void Box::emit_semantic_event(Element& target, Event event) {
+  if (!owns_element(&target)) {
+    return;
+  }
+  events_.emit_semantic_event(&target, event);
 }
 
 void Box::update_time(float delta_ms) {

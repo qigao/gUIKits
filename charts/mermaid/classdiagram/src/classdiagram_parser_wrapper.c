@@ -141,7 +141,7 @@ static json_value_t* serialize_members(ClassMember* m) {
         json_object_set_bool(obj, "isStatic", m->is_static);
         json_object_set_bool(obj, "isAbstract", m->is_abstract);
         json_object_set_bool(obj, "isMethod", m->is_method);
-        json_array_add(arr, obj);
+        (void)json_array_add_checked(arr, obj);
         m = m->next;
     }
     return arr;
@@ -153,8 +153,8 @@ static json_value_t* serialize_classes(ClassNode* n) {
         json_value_t* obj = json_create_object();
         json_object_set_string(obj, "name", n->name ? n->name : "");
         if (n->annotation) json_object_set_string(obj, "annotation", n->annotation);
-        json_object_add(obj, "members", serialize_members(n->members));
-        json_array_add(arr, obj);
+        (void)json_object_add_checked(obj, "members", serialize_members(n->members));
+        (void)json_array_add_checked(arr, obj);
         n = n->next;
     }
     return arr;
@@ -171,7 +171,7 @@ static json_value_t* serialize_relationships(ClassRelationship* r) {
         if (r->from_cardinality) json_object_set_string(obj, "fromCardinality", r->from_cardinality);
         if (r->to_cardinality) json_object_set_string(obj, "toCardinality", r->to_cardinality);
         json_object_set_bool(obj, "isDotted", r->is_dotted);
-        json_array_add(arr, obj);
+        (void)json_array_add_checked(arr, obj);
         r = r->next;
     }
     return arr;
@@ -184,8 +184,8 @@ char* classdiagram_to_json(ClassDiagram* diagram) {
     if (diagram->title) {
         json_object_set_string(root, "title", diagram->title);
     }
-    json_object_add(root, "classes", serialize_classes(diagram->classes));
-    json_object_add(root, "relationships", serialize_relationships(diagram->relationships));
+    (void)json_object_add_checked(root, "classes", serialize_classes(diagram->classes));
+    (void)json_object_add_checked(root, "relationships", serialize_relationships(diagram->relationships));
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

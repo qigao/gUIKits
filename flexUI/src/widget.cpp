@@ -1,6 +1,7 @@
 #include <flexUI/widget.h>
 #include <flexUI/box.h>
 #include <flexUI/element.h>
+#include <algorithm>
 
 namespace flexUI {
 
@@ -84,6 +85,48 @@ void Widget::set_host_state(const char* state, bool active) {
 void Widget::set_host_data_state(const char* active_value,
                                  const char* inactive_value, bool active) {
   set_host_attribute("data-state", active ? active_value : inactive_value);
+}
+
+Widget::ChangeObserverId Widget::add_change_observer(ChangeObserver observer) {
+  if (!observer) {
+    return 0;
+  }
+  const ChangeObserverId id = next_change_observer_id_++;
+  change_observers_.emplace_back(id, std::move(observer));
+  return id;
+}
+
+bool Widget::remove_change_observer(ChangeObserverId id) {
+  auto it = std::find_if(
+      change_observers_.begin(), change_observers_.end(),
+      [id](const auto& entry) { return entry.first == id; });
+  if (it == change_observers_.end()) {
+    return false;
+  }
+  change_observers_.erase(it);
+  return true;
+}
+
+void Widget::emit_host_change(const std::string& value) {
+  if (!change_observers_.empty()) {
+    const auto snapshot = change_observers_;
+    for (const auto& [_, observer] : snapshot) {
+      if (observer) {
+        observer(value);
+      }
+    }
+  }
+  if (!host_element_ || !host_element_->owner_box_) {
+    return;
+  }
+  host_element_->owner_box_->emit_semantic_event(*host_element_, Event::change(value));
+}
+
+void Widget::emit_host_submit(const std::string& value) {
+  if (!host_element_ || !host_element_->owner_box_) {
+    return;
+  }
+  host_element_->owner_box_->emit_semantic_event(*host_element_, Event::submit(value));
 }
 
 } // namespace flexUI

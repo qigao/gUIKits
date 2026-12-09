@@ -1,66 +1,128 @@
 /*
- * flexUI - Markdown Demo (GLFW)
+ * flexUI - Embedded NED Markdown editor with a live preview
  */
-#include <flexUI.h>
-#include "glfw_app.h"
-#include "host_input_bridge.h"
-#include <flexUI/box.h>
+#include <flexUI/gcanvas_window_host.h>
 #include <flexUI/widgets/markdown_widget.h>
-#include <flexUI/widgets/label_widget.h>
+#include <ned_embed.h>
+
+#include <algorithm>
+#include <chrono>
+#include <filesystem>
 #include <iostream>
 #include <memory>
-#include <string>
+#include <stdexcept>
+#include <string_view>
+#include <thread>
+#include <utility>
 
-using namespace flexUI;
+namespace {
 
-const char* DEMO_MARKDOWN = 
-"# flexUI Markdown Renderer\n"
-"\n"
-"This **MarkdownWidget** uses the canonical Stun C11 RichDoc parser.\n"
-"\n"
-"## Features:\n"
-"- **Fast**: Event-driven parsing.\n"
-"- **Flexible**: Uses flexUI element hierarchy.\n"
-"- **CSS Styled**: Everything can be styled via CSS.\n"
-"\n"
-"### Code Example:\n"
-"\n"
-"```c\n"
-"#include <stdio.h>\n"
-"\n"
-"int main(void) {\n"
-"    const char* msg = \"Hello, World!\";\n"
-"    printf(\"%s\\n\", msg);\n"
-"    return 0;\n"
-"}\n"
-"```\n"
-"\n"
-"### JSON Example:\n"
-"\n"
-"```json\n"
-"{\n"
-"  \"name\": \"flexUI\",\n"
-"  \"features\": [\"fast\", \"flexible\", \"modern\"],\n"
-"  \"version\": 1.0,\n"
-"  \"active\": true\n"
-"}\n"
-"```\n"
-"\n"
-"> This is a blockquote showing the support for block structures.\n"
-"\n"
-"---\n"
-"\n"
-"Enjoy using Markdown in your TUI applications!";
+namespace fs = std::filesystem;
 
-const char* MD_CSS = R"(
+constexpr auto demo_markdown = R"md(# flexUI Markdown Renderer
+
+Edit **Markdown** to update the preview.
+
+## Features
+
+- **Editing** with Tree-sitter highlighting
+- **Preview** rendered by `MarkdownWidget`
+- **Styling** through FlexUI CSS
+
+### C example
+
+```c
+#include <stdio.h>
+
+int main(void) {
+    printf("Hello, World!\n");
+    return 0;
+}
+```
+
+### JSON example
+
+```json
+{
+  "name": "flexUI",
+  "features": ["editing", "preview"],
+  "active": true
+}
+```
+
+> This is a blockquote showing support for block structures.
+
+---
+
+Enjoy using Markdown in your FlexUI applications!
+)md";
+
+constexpr auto demo_xml = R"(
+    <ui name="Markdown Demo">
+        <main id="root">
+            <section class="pane">
+                <div class="pane-label">Markdown source</div>
+                <ned-editor id="source" aria-label="Markdown source" focusable="true"/>
+            </section>
+            <section class="pane">
+                <div class="pane-label">Live preview</div>
+                <div id="preview" role="region" aria-label="Live preview" tabindex="0">
+                    <markdown id="markdown"/>
+                </div>
+            </section>
+        </main>
+    </ui>
+)";
+
+constexpr auto demo_css = R"(
     #root {
         width: 100%;
-        height: auto;
-        padding: 40px;
+        height: 100%;
         background-color: #1e2227;
         color: #abb2bf;
         display: flex;
+        gap: 1px;
+    }
+
+    .pane {
+        flex: 1 1 0px;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
         flex-direction: column;
+        background-color: #21252b;
+    }
+
+    .pane-label {
+        padding: 10px 16px;
+        border-bottom: 1px solid #3e4451;
+        color: #e1e7f3;
+        font-size: 14px;
+        font-weight: 700;
+        flex-shrink: 0;
+    }
+
+    #source, #preview { flex: 1; min-height: 0; }
+    #source {
+        background: #171a25;
+        font-size: 15px;
+        --ned-keyword: #82bfff;
+        --ned-type: #d4adf2;
+        --ned-constant: #f0b78b;
+        --ned-string: #a3d58e;
+        --ned-function: #76ced7;
+        --ned-comment: #99a6be;
+        --ned-punctuation: #8f9bb3;
+    }
+    #source:focus-visible, #preview:focus-visible {
+        outline: 2px solid #61afef;
+        outline-offset: -2px;
+    }
+    #preview { overflow: auto; padding: 16px 24px; }
+
+    @media (max-width: 840px) {
+        #root { flex-direction: column; }
+        #preview { padding: 12px 16px; }
     }
 
     #markdown {
@@ -73,33 +135,33 @@ const char* MD_CSS = R"(
         display: flex;
         flex-direction: row;
         align-items: center;
-        flex-wrap: nowrap;
+        flex-wrap: wrap;
         margin-bottom: 8px;
         flex-shrink: 0;
+        white-space: pre-wrap;
     }
 
-    .h1 { 
-        font-size: 34px; 
-        border-bottom: 2px solid #3e4451; 
-        padding-bottom: 15px; 
-        margin-top: 10px;
-        margin-bottom: 25px; 
-        font-weight: 700; 
-        color: #61afef; 
+    .h1 {
+        font-size: 28px;
+        border-bottom: 1px solid #3e4451;
+        padding-bottom: 12px;
+        margin-bottom: 16px;
+        font-weight: 700;
+        color: #61afef;
     }
-    .h2 { 
-        font-size: 26px; 
-        margin-top: 30px; 
-        margin-bottom: 15px; 
-        font-weight: 700; 
-        color: #98c379; 
+    .h2 {
+        font-size: 22px;
+        margin-top: 16px;
+        margin-bottom: 10px;
+        font-weight: 700;
+        color: #98c379;
     }
-    .h3 { 
-        font-size: 20px; 
-        margin-top: 25px; 
-        margin-bottom: 15px; 
-        font-weight: 700; 
-        color: #d19a66; 
+    .h3 {
+        font-size: 18px;
+        margin-top: 12px;
+        margin-bottom: 8px;
+        font-weight: 700;
+        color: #d19a66;
     }
 
     .md-quote {
@@ -119,11 +181,10 @@ const char* MD_CSS = R"(
         background-color: #1e1e2e;
         padding: 16px 20px 20px 20px;
         border-radius: 8px;
-        margin-top: 15px;
-        margin-bottom: 15px;
+        margin-bottom: 12px;
         border: 1px solid #45475a;
         color: #cdd6f4;
-        font-family: "Consolas";
+        font-family: NedMono;
         font-size: 14px;
         flex-shrink: 0;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
@@ -134,6 +195,8 @@ const char* MD_CSS = R"(
         flex-shrink: 0;
         height: 22px;
     }
+
+    .md-code-line span { flex-shrink: 0; white-space: pre; }
 
     /* One Dark Pro syntax highlighting */
     .hl-keyword { color: #c678dd; }
@@ -146,28 +209,25 @@ const char* MD_CSS = R"(
     .hl-plain { color: #abb2bf; }
 
     .md-code {
-        background-color: #ae3987ff;
+        background-color: #373244;
         padding: 2px 6px;
         border-radius: 4px;
-        color: #e06c75;
-        font-family: "Consolas";
+        color: #dfb9ee;
+        font-family: NedMono;
         flex-shrink: 0;
     }
 
     .md-ul, .md-ol {
         display: flex;
         flex-direction: column;
-        margin-bottom: 15px;
+        margin-bottom: 8px;
         padding-left: 20px;
         flex-shrink: 0;
     }
 
     .md-li {
         display: flex;
-        flex-direction: row;
-        align-items: center;
-        margin-bottom: 6px;
-        gap: 6px;
+        flex-direction: column;
         flex-shrink: 0;
     }
 
@@ -192,98 +252,126 @@ const char* MD_CSS = R"(
         flex-shrink: 0;
     }
     
-    span {
+    .md-p span, .md-header span {
         display: flex;
-        flex-shrink: 0;
+        min-width: 0;
+        white-space: pre-wrap;
     }
 )";
 
-class MarkdownDemoApp : public flex::GlfwApp {
-public:
-    MarkdownDemoApp() : flex::GlfwApp("flexUI Markdown Demo", 800, 600) {}
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
 
-protected:
-    bool on_init() override {
-        if (!load_font("Arial", "C:/Windows/Fonts/arial.ttf")) {
-            std::cerr << "Warning: Could not load Arial font." << std::endl;
-        }
-        if (!load_font("Consolas", "C:/Windows/Fonts/consola.ttf")) {
-            std::cerr << "Warning: Could not load Consolas font." << std::endl;
-        }
+void smoke_test(flexUI::GCanvasWindowHost& host, const ned::Document& document,
+                const flexUI::Element& source, const flexUI::Element& preview) {
+    auto frame = [&] {
+        auto result = host.pump_once(0);
+        if (!result) throw std::runtime_error(result.error.message);
+    };
+    frame();
+    require(source.width() > 200 && source.height() > 200 && preview.width() > 200,
+            "Source and preview did not get usable viewports");
+    const auto* scroller = preview.parent_elem();
+    require(scroller && scroller->can_scroll_y(), "Preview content cannot scroll");
 
-        box_ = std::make_unique<flexUI::Box>(renderer());
-        box_->set_viewport((float)width(), (float)height());
-        box_->load_css(MD_CSS);
-
-        auto* root = box_->create("div", "root");
-        box_->set_root(root);
-
-        auto* md_widget = box_->create_widget<flexUI::MarkdownWidget>("div", "markdown", DEMO_MARKDOWN);
-        root->append(md_widget);
-
-        return true;
+    auto has_syntax = [&](int row, ThemeSlot slot) {
+        const auto& spans = document.highlight.spansForLine(row);
+        return std::any_of(spans.begin(), spans.end(),
+                           [slot](const auto& span) { return span.slot == slot; });
+    };
+    auto highlighted = [&] {
+        return has_syntax(0, ThemeSlot::Keyword) && has_syntax(2, ThemeSlot::Constant);
+    };
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (!highlighted() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        frame();
     }
+    require(highlighted(), "NED did not highlight the Markdown heading and inline emphasis");
 
-    void on_update(float dt) override {
-        box_->update_time(dt * 1000.0f);
-    }
+    auto input = [&](flexUI::Event event) {
+        require(static_cast<bool>(host.application().dispatch_event(event)) && event.handled,
+                "Markdown demo did not handle input");
+    };
+    auto heading_is = [&](std::string_view title) {
+        return preview.child_count() > 0 && preview.child_at(0)->text() == title;
+    };
+    require(heading_is("flexUI Markdown Renderer"), "Initial Markdown preview did not render");
+    input(flexUI::Event::key_down(flexUI::KeyCode::End));
+    input(flexUI::Event::text_input(" (edited)"));
+    frame();
+    require(heading_is("flexUI Markdown Renderer (edited)"), "Preview did not reflect the edit");
+#ifdef __APPLE__
+    constexpr auto shortcut_mod = flexUI::KeyMod::Super;
+#else
+    constexpr auto shortcut_mod = flexUI::KeyMod::Control;
+#endif
+    input(flexUI::Event::key_down(flexUI::KeyCode::Z, static_cast<int>(shortcut_mod)));
+    frame();
+    require(heading_is("flexUI Markdown Renderer"), "Preview did not reflect undo");
 
-    void on_render() override {
-        box_->invalidate(); // Force repaint for demo
-        box_->update();
-    }
+    input(flexUI::Event::key_down(flexUI::KeyCode::Tab));
+    require(host.application().box().focused_element() == scroller,
+            "Tab did not focus the live preview");
+    input(flexUI::Event::key_down(flexUI::KeyCode::PageDown));
+    require(scroller->scroll_y() > 0, "Page Down did not scroll the live preview");
 
-    void on_resize(int w, int h) override {
-        flex::GlfwApp::on_resize(w, h);
-        if (box_) {
-            box_->set_viewport((float)w, (float)h);
-        }
-    }
+    require(static_cast<bool>(host.request_close()), "Could not close the smoke window");
+    frame();
+    std::cout << "Markdown highlighting, live preview, undo, and keyboard scrolling passed\n";
+}
 
-    void on_mouse_button(int button, int action, int mods) override {
-        double x, y;
-        glfwGetCursorPos(window(), &x, &y);
-        auto e = (action == GLFW_PRESS)
-            ? flexUI::Event::mouse_down((float)x, (float)y, glfw_to_button(button))
-            : flexUI::Event::mouse_up((float)x, (float)y, glfw_to_button(button));
-        box_->dispatch_event(e);
-    }
-
-    void on_cursor_pos(double x, double y) override {
-        auto e = flexUI::Event::mouse_move((float)x, (float)y);
-        box_->dispatch_event(e);
-    }
-
-    void on_scroll(double dx, double dy) override {
-        double x, y;
-        glfwGetCursorPos(window(), &x, &y);
-        auto e = flexUI::Event::mouse_wheel((float)x, (float)y, (float)dx, (float)dy);
-        box_->dispatch_event(e);
-    }
-
-    void on_char(unsigned int codepoint) override {
-        char buf[5] = {};
-        if (codepoint < 0x80) buf[0] = (char)codepoint;
-        else if (codepoint < 0x800) { buf[0] = 0xC0 | (codepoint >> 6); buf[1] = 0x80 | (codepoint & 0x3F); }
-        else { buf[0] = 0xE0 | (codepoint >> 12); buf[1] = 0x80 | ((codepoint >> 6) & 0x3F); buf[2] = 0x80 | (codepoint & 0x3F); }
-        flexui_examples::dispatch_text_input_if_focused(box_.get(), buf);
-    }
-
-    void on_key(int key, int action, int mods) override {
-        auto e = (action == GLFW_PRESS || action == GLFW_REPEAT)
-            ? flexUI::Event::key_down(glfw_to_keycode(key), glfw_to_mods(mods))
-            : flexUI::Event::key_up(glfw_to_keycode(key), glfw_to_mods(mods));
-        box_->dispatch_event(e);
-    }
-
-private:
-    flexUI::Box* host_box() override { return box_.get(); }
-    std::unique_ptr<flexUI::Box> box_;
-};
+} // namespace
 
 int main(int argc, char** argv) {
-    MarkdownDemoApp app;
-    if (!app.init()) return 1;
-    app.run();
-    return 0;
+    try {
+        const bool smoke = argc > 1 && std::string_view(argv[1]) == "--smoke";
+        auto registry = flexUI::WidgetRegistry::builtins();
+        if (const auto error = ned::register_editor_widget(registry))
+            throw std::runtime_error(error.message);
+        flexUI::DesktopApplicationBuilder builder(nullptr);
+        builder.widget_registry(std::move(registry)).xml_entry(demo_xml).stylesheet(demo_css);
+
+        flexUI::GCanvasWindowHostConfig config;
+        config.window.title = "FlexUI Markdown Demo";
+        config.window.width = 1180;
+        config.window.height = 740;
+        config.window.visible = !smoke;
+        config.window.backend = gcanvas::Backend::OpenGL;
+        // Advance NED's background highlighting results and caret blink while idle.
+        config.frame_mode = flexUI::GCanvasWindowHostFrameMode::Continuous;
+        auto result = flexUI::GCanvasWindowHost::create(config, std::move(builder));
+        if (!result) throw std::runtime_error(result.error.message + " " +
+            result.error.application_error.message + " " + result.error.application_error.ui_error.message);
+
+        auto& host = *result.host;
+        auto& box = host.application().box();
+        const auto font = fs::absolute(argv[0]).parent_path() / "markdown_demo_assets" / "SourceCodePro-Regular.ttf";
+        require(ned::register_editor_font(box, font), "Could not load the Markdown demo font");
+        auto* source = box.get_by_id("source");
+        auto* preview = box.get_by_id("markdown");
+        auto* editor = source ? source->widget_as<ned::EditorWidget>() : nullptr;
+        auto* markdown = preview ? preview->widget_as<flexUI::MarkdownWidget>() : nullptr;
+        require(editor && markdown, "Could not mount the editor and preview widgets");
+
+        auto document = std::make_shared<ned::Document>(box.clipboard_port(), fs::path{},
+            demo_markdown, "markdown");
+        markdown->set_markdown(document->state.join());
+        document->events.subscribeDidEdit([markdown, &state = document->state](const EditorEvents::DidEdit&) {
+            markdown->set_markdown(state.join());
+        });
+        editor->set_document(document);
+        box.set_focus(source);
+
+        if (smoke) {
+            smoke_test(host, *document, *source, *preview);
+        } else if (const auto run = host.run(); !run) {
+            throw std::runtime_error(run.error.message);
+        }
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr << "Markdown demo: " << error.what() << '\n';
+        return 1;
+    }
 }

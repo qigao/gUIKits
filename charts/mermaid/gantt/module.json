@@ -4,7 +4,7 @@
       "kind": "static",
       "public": {
         "deps": [
-          "sdk_salts_json_parser"
+          "json_parser"
         ],
         "includeDirs": [
           "include",
@@ -34,12 +34,12 @@
           "tool": "lemon",
           "args": [
             "-q",
-            "-T$root/tools/lemon/lempar.c",
             "$builddir/generated/charts/mermaid/gantt/gantt_parser_gen.y"
           ],
           "inputs": [
             "$builddir/generated/charts/mermaid/gantt/gantt_parser_gen.y",
-            "$root/tools/lemon/lempar.c"
+            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
           ],
           "outputs": [
             "$builddir/generated/charts/mermaid/gantt/gantt_parser_gen.c",
@@ -74,7 +74,7 @@
       "private": {
         "deps": [
           "gantt",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "defines": {
           "GOLDEN_DIR": "\"$root/charts/mermaid/golden/gantt\"",

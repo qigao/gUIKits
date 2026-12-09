@@ -46,6 +46,15 @@ The migration proposals cover [Native Tailwind and backend effects](flexUI/docs/
 and the [XML component module schema](flexUI/docs/XML_COMPONENT_MODULE_SCHEMA_DESIGN.md).
 The application umbrella is [#1](https://github.com/qigao/stun/issues/1).
 
+## DaisyUI examples
+
+The [DaisyUI gallery](flexUI/examples/daisy_gallery/README.md) shows all 35 themes and 68 native component examples. The [Desktop Editor](flexUI/examples/desktop_editor/editor.xml) and [XML/Toad chart demo](flexUI/examples/desktop_xml_toad_demo.cpp) use the same opt-in `flexUI_daisyui` Slate library in existing applications.
+
+```powershell
+slate run --target flexui_daisy_gallery
+slate run --target flexui_desktop_editor
+```
+
 ## Major modules
 
 - `flexUI/`: declarative UI, widgets, CSS, text, events, and application/controller runtime.
@@ -64,29 +73,29 @@ animation, numerical MIR, layout, and physics capabilities.
 ## Build with Slate
 
 The native build uses Slate, Ninja, and one vcpkg installation per compiler
-ABI. `slate exec restore-gcanvas` verifies and extracts the published gCanvas
-and GraphLayout SDK for the native platform. Slate imports its
-`share/slate/<target>/pkg.json` files. [gCanvas 0.0.4](https://github.com/qigao/gCanvas/releases/tag/v0.0.4)
+ABI. `slate.json` imports `share/slate/<target>/pkg.json` directly from gCanvas,
+SaltsBase, CMeta, SaltsUtils, and Toad. Use SDKs built for the same platform and
+compiler ABI and satisfy the versions recorded in their package metadata.
 
 ### Windows x64
 
-Put Slate, Ninja, re2c, pkgconf, Python 3.12+, Git, and curl on `PATH`.
+Put Slate, Ninja, CMake 3.24 or newer, re2c, pkgconf, Python 3.12+, Git, and curl on `PATH`.
 Use Qigao LLVM-MinGW and the `qigao-x64-windows-llvm-mingw` overlay
-triplet from vcpkg-cache v0.1.9. Set the compiler and vcpkg paths, and copy
-`.env.example` to `.env` for the default SDK and dependency directories.
+triplet and matching vcpkg from vcpkg-cache v0.1.9. Set the compiler and vcpkg paths, and copy
+`.env.example` to `.env`. Set each SDK root to its installed prefix.
 [LLVM-MinGW and vcpkg triplets](https://github.com/qigao/vcpkg-cache/tree/v0.1.9)
 
 ```powershell
 if (!(Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
 $env:LLVM_MINGW_ROOT = 'C:/tools/llvm-mingw'
-$env:VCPKG_ROOT = 'C:/tools/vcpkg'
+$env:VCPKG_ROOT = 'C:/tools/qigao-vcpkg-04a9d8e'
+$env:VCPKG_CACHE_REPOSITORY_ROOT = 'C:/tools/vcpkg-cache'
 $env:LLVM_MINGW_HOST_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-host-toolchain.cmake"
-$env:LLVM_MINGW_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-toolchain.cmake"
-$env:QIGAO_PKGCONF_VERSION = pkgconf --version
+$env:LLVM_MINGW_DEPENDENCY_TOOLCHAIN_FILE = "$env:LLVM_MINGW_ROOT/qigao-product-toolchain.cmake"
+$env:QIGAO_PKGCONF_VERSION = (& pkgconf --version)
 $env:PATH = "$env:LLVM_MINGW_ROOT/bin;$env:PATH"
 
-slate exec restore-gcanvas
-slate exec restore-sdks -- --sdk build/sdk/windows-llvm-mingw-x64 --profile windows-llvm-mingw-x64 --packages salts-base cmeta salts-utils toad
+slate exec restore-lemon
 slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host-triplet=qigao-x64-windows-llvm-mingw --overlay-triplets=C:/tools/vcpkg-cache/triplets
 
 slate doctor --preset release-mingw
@@ -99,6 +108,16 @@ Use `slate test --preset release-mingw --list` to see the registered tests,
 or add `--label charts`, `--label tango`, or `--label xml-runtime` to run
 a suite. GPU tests use a display and a compatible OpenGL or Vulkan driver.
 
+The default native Slate build includes NED's FlexUI workbench and its pinned LSP SDK.
+Use `ned` for the standalone application or link `ned_embed` to mount the editor in a FlexUI host.
+The [NED build guide](ned/README.md) covers both uses.
+
+`slate exec restore-lemon` installs the locked `Qigao.Lemon.Binary` package for
+the build host. Supply a GitHub Packages read token through `GH_TOKEN` for the
+download, or pass a cached package with `-- --archive path/to/package.nupkg`.
+If you use a different host or install location, set `LEMON_ROOT` to the
+payload root printed by the restore command.
+
 Stage the editor, its document plugin, and runtime DLLs with
 `slate install --preset release-mingw --target flexui_desktop_editor --components runtime --prefix build/editor`.
 
@@ -109,10 +128,14 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 ### Focused validation
 
 - Run the chart adapter tests against the published GraphLayout SDK with
-  `slate test --root .ci/graphlayout` after restoring gCanvas. The gCanvas
+  `slate test --root .ci/graphlayout` after `slate exec restore-gcanvas`. The gCanvas
   release matrix qualifies the GraphLayout algorithms.
-- Run Tango with `slate test --root .ci/tango` after setting `SALTS_BASE_ROOT`
-  to the platform SDK prefix.
+- For standalone Tango, restore SaltsBase with
+  `slate exec restore-sdks -- --sdk build/sdk/tango --profile windows-llvm-mingw-x64 --sdk-set tango`.
+  Use the corresponding `linux-clang-x64` or `macos-clang-arm64` profile on those hosts.
+  Point `SALTS_BASE_ROOT` at the restored `build/sdk/tango/salts-base` prefix,
+  then run `slate test --root .ci/tango`. The entry point imports the installed
+  `salts/pkg.json` and `unicode/pkg.json`.
 - Run the highlighter loader with `slate test --root flexUI/tests/highlighter_loader_contract`.
 - Linux CI uses `slate test --preset linux-asan --label xml-runtime` after
   restoring the Linux SDKs and vcpkg packages. The same preset supports the
@@ -121,13 +144,23 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 
 ### SDK pins
 
-The SDK restore commands verify the published archive digests and keep each
-SDK in a separate prefix. The gCanvas archive supplies its own renderer
-dependencies. The root `vcpkg.json` pins the remaining Stun dependencies.
+The main build requires SaltsBase's `markdown_html` and Toad's `toad_script`
+package exports, plus a gCanvas shader SDK that references the upstream
+`cmeta_cmeta` and `salts` packages. Until a matching release set is published,
+point the SDK roots at installations built from the upstream export changes.
+Standalone Tango uses the published SaltsBase 0.1.17 pin in
+[`slates/SDKReleases.json`](slates/SDKReleases.json).
 
-| SDK | Version | Environment root |
-| --- | --- | --- |
-| SaltsBase | 0.1.8 | `SALTS_BASE_ROOT` |
-| CMeta | 0.1.7 | `CMETA_ROOT` |
-| SaltsUtils | 0.1.4 | `SALTS_UTILS_ROOT` |
-| Toad | 0.1.3 | `TOAD_ROOT` |
+The root `vcpkg.json` pins the remaining native packages.
+`slate exec restore-dependencies` stages the MIR
+and Tree-sitter CLI overlays from the vcpkg-cache revision in
+[`slates/SharedPorts.json`](slates/SharedPorts.json) and then runs vcpkg.
+The C grammar is pinned to 0.24.1 for the shared Tree-sitter CLI 0.25.3.
+
+| SDK | Environment root |
+| --- | --- |
+| gCanvas | `GCANVAS_SDK_ROOT` |
+| SaltsBase | `SALTS_BASE_ROOT` |
+| CMeta | `CMETA_ROOT` |
+| SaltsUtils | `SALTS_UTILS_ROOT` |
+| Toad | `TOAD_ROOT` |

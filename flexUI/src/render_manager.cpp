@@ -66,36 +66,6 @@ bool starts_with_case_insensitive(const std::string& value,
   return true;
 }
 
-const Symbol& filter_drop_shadow_offset_x_var() {
-  static const Symbol sym("__flex_filter_drop_shadow_offset_x");
-  return sym;
-}
-
-const Symbol& filter_drop_shadow_offset_y_var() {
-  static const Symbol sym("__flex_filter_drop_shadow_offset_y");
-  return sym;
-}
-
-const Symbol& filter_drop_shadow_blur_var() {
-  static const Symbol sym("__flex_filter_drop_shadow_blur");
-  return sym;
-}
-
-const Symbol& filter_drop_shadow_color_var() {
-  static const Symbol sym("__flex_filter_drop_shadow_color");
-  return sym;
-}
-
-const Symbol& filter_opacity_var() {
-  static const Symbol sym("__flex_filter_opacity");
-  return sym;
-}
-
-const Symbol& background_origin_var() {
-  static const Symbol sym("__flex_background_origin");
-  return sym;
-}
-
 bool is_svg_source(const std::string& src) {
   const std::string trimmed = trim_copy(src);
   if (starts_with_case_insensitive(trimmed, "data:image/svg+xml") ||
@@ -1091,9 +1061,8 @@ BackgroundClipGeometry resolve_background_origin_geometry(
     float height, float radius) {
   BackgroundClip origin =
       style ? style->background_origin : BackgroundClip::PaddingBox;
-  if (style) {
-    origin = parse_background_box_value(
-        style->get_variable(background_origin_var(), ""), origin);
+  if (style && !style->background.origin.empty()) {
+    origin = parse_background_box_value(style->background.origin, origin);
   }
   origin = parse_background_box_value(layer_origin, origin);
   return resolve_background_box_geometry(style, width, height, radius, origin);
@@ -1170,14 +1139,12 @@ float resolve_blur_radius(const ComputedStyle* style, Symbol variable_name,
 bool resolve_filter_drop_shadow(const ComputedStyle* style, float width,
                                 float height, BoxShadow& shadow,
                                 const Element* elem = nullptr) {
-  if (!style) {
+  if (!style || !style->filter_drop_shadow.enabled) {
     return false;
   }
 
-  const std::string raw_offset_x =
-      trim_copy(style->get_variable(filter_drop_shadow_offset_x_var(), ""));
-  const std::string raw_offset_y =
-      trim_copy(style->get_variable(filter_drop_shadow_offset_y_var(), ""));
+  const std::string raw_offset_x = trim_copy(style->filter_drop_shadow.offset_x);
+  const std::string raw_offset_y = trim_copy(style->filter_drop_shadow.offset_y);
   if (raw_offset_x.empty() || raw_offset_y.empty()) {
     return false;
   }
@@ -1189,23 +1156,21 @@ bool resolve_filter_drop_shadow(const ComputedStyle* style, float width,
     return false;
   }
 
+  const std::string raw_blur = trim_copy(style->filter_drop_shadow.blur_radius);
   shadow.blur_radius =
-      resolve_blur_radius(style, filter_drop_shadow_blur_var(), width, height, elem);
-  shadow.color = style->get_variable_color(
-      filter_drop_shadow_color_var(), Color{0.0f, 0.0f, 0.0f, 1.0f});
+      raw_blur.empty()
+          ? 0.0f
+          : std::max(0.0f, parse_pseudo_length(raw_blur, std::max(width, height), elem));
+  shadow.color = style->filter_drop_shadow.color;
   shadow.inset = false;
   return true;
 }
 
 float resolve_filter_opacity(const ComputedStyle* style) {
-  if (!style) {
+  if (!style || !style->has_filter_opacity) {
     return 1.0f;
   }
-  const std::string raw = trim_copy(style->get_variable(filter_opacity_var(), ""));
-  if (raw.empty()) {
-    return 1.0f;
-  }
-  return std::clamp(std::strtof(raw.c_str(), nullptr), 0.0f, 1.0f);
+  return std::clamp(style->filter_opacity, 0.0f, 1.0f);
 }
 
 bool is_scroll_overflow(Overflow value) {
@@ -1287,7 +1252,9 @@ flex::Paint to_radial_gradient_paint(const ComputedStyle* style, float width,
   }
 
   const auto center = resolve_radial_center(
-      style->get_variable(Symbol("__flex_background_radial_position"), "center"),
+      style->background.radial_position.empty()
+          ? "center"
+          : style->background.radial_position,
       width, height, elem);
 
   flex::RadialGradient radial;
@@ -1297,8 +1264,9 @@ flex::Paint to_radial_gradient_paint(const ComputedStyle* style, float width,
   radial.fy = radial.cy;
   radial.radius = std::max(
       resolve_radial_radius(
-          style->get_variable(Symbol("__flex_background_radial_size"),
-                              "farthest-corner"),
+          style->background.radial_size.empty()
+              ? "farthest-corner"
+              : style->background.radial_size,
           radial.cx, radial.cy, width, height, elem),
       0.001f);
   for (int i = 0; i < style->gradient.stop_count; ++i) {
@@ -1341,8 +1309,7 @@ flex::Paint to_background_gradient_paint(const ComputedStyle* style, float width
     return Paint::none();
   }
 
-  const std::string gradient_type = style->get_variable(
-      Symbol("__flex_background_gradient_type"), "linear");
+  const std::string& gradient_type = style->background.gradient_type;
   if (gradient_type == "radial") {
     return to_radial_gradient_paint(style, width, height, elem);
   }
@@ -1377,14 +1344,14 @@ void draw_background_gradient(RenderCommandList& commands,
       resolve_background_origin_geometry(style, "", width, height, radius);
 
   const auto tile_size = resolve_background_size(
-      style->get_variable(Symbol("__flex_background_size"), ""), origin.width,
+      style->background.size, origin.width,
       origin.height, BackgroundIntrinsicMetrics{}, elem);
   float tile_width = std::max(tile_size.first, 0.001f);
   float tile_height = std::max(tile_size.second, 0.001f);
   const auto repeat_mode = parse_background_repeat(
-      style->get_variable(Symbol("__flex_background_repeat"), ""));
+      style->background.repeat);
   const auto position = resolve_background_position(
-      style->get_variable(Symbol("__flex_background_position"), ""),
+      style->background.position,
       origin.width - tile_width, origin.height - tile_height, elem);
   const auto x_axis = resolve_background_tile_axis(
       repeat_mode.x, origin.x, origin.width, clip.x, tile_width, position.first);

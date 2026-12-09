@@ -95,25 +95,30 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
     root->set_align_items(AlignItems::Stretch);
     root->set_padding(40.0f);
     
+    const auto fade_in = [&](Node* node, const std::string& id, float delay, float duration) {
+        if (!options.animate) return;
+        auto timeline = Timeline::create(id.c_str(), arena);
+        auto track = timeline->add_track("opacity");
+        track->add_keyframe(delay, 0.0f);
+        track->add_keyframe(delay + duration, 1.0f);
+        instance.add_timeline(timeline);
+        instance.play(id.c_str(), node);
+        node->set_opacity(0.0f);
+    };
+
     // 1. Title
     if (options.show_title && !chart->title.empty()) {
         auto title = arena.create<Text>();
         title->set_content(chart->title);
+        title->set_font_family(options.font_family);
         title->set_font_size(28.0f);
-        title->set_color(Color(0.12f, 0.14f, 0.17f));
+        title->set_color(options.title_color);
         title->set_font_weight(FontWeight::Bold);
         title->set_margin(0, 0, 20.0f, 0); 
         title->set_align_self(AlignSelf::Center);
         root->add_child(title);
 
-        // Entry Animation
-        auto tl = Timeline::create("title_fade", arena);
-        auto trk = tl->add_track("opacity");
-        trk->add_keyframe(0.0f, 0.0f);
-        trk->add_keyframe(0.8f, 1.0f);
-        instance.add_timeline(tl);
-        instance.play("title_fade", title);
-        title->set_opacity(0.0f);
+        fade_in(title, "title_fade", 0.0f, 0.8f);
     }
     
     // 2. Scan Type & Data
@@ -195,68 +200,6 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         if (tt != y_axis_def->properties.end()) y_ticks = (int)get_double_val(tt->second);
     }
 
-    // 3. Legend (Inserted before Plot)
-    std::vector<std::pair<std::string, Color>> legend_items;
-    std::vector<Color> palette = {
-        Color(0.24f, 0.51f, 1.0f), Color(0.12f, 0.73f, 0.52f),
-        Color(1.0f, 0.75f, 0.04f), Color(1.0f, 0.34f, 0.2f),
-        Color(0.6f, 0.4f, 0.8f),   Color(0.0f, 0.8f, 0.8f)
-    };
-    for (const auto& mark : chart->marks) {
-        std::string color_field;
-        for (const auto& enc : mark->encodings) if (enc->channel == "color") color_field = enc->field;
-        if (!color_field.empty()) {
-            auto ds = find_dataset(chart, mark->data_ref);
-            auto records = get_records(ds);
-            for (const auto& rec : records) {
-                std::string cat = get_string_val(rec.get(color_field));
-                if (!cat.empty()) {
-                    bool found = false;
-                    for (const auto& item : legend_items) if (item.first == cat) found = true;
-                    if (!found) legend_items.push_back({cat, palette[legend_items.size() % palette.size()]});
-                }
-            }
-        }
-    }
-
-    if (options.show_legend && !legend_items.empty()) {
-        auto legend_root = arena.create<Group>();
-        legend_root->set_layout(LayoutMode::Flex);
-        legend_root->set_flex_direction(FlexDirection::Row);
-        legend_root->set_justify_content(JustifyContent::Center);
-        legend_root->set_margin(0, 0, 20.0f, 0);
-        root->add_child(legend_root);
-        for (size_t i = 0; i < legend_items.size(); ++i) {
-            auto item = arena.create<Group>();
-            item->set_layout(LayoutMode::Flex);
-            item->set_flex_direction(FlexDirection::Row);
-            item->set_align_items(AlignItems::Center);
-            item->set_margin(0, 20.0f, 0, 20.0f); // More spacing
-            legend_root->add_child(item);
-            auto dot = arena.create<Shape>();
-            dot->set_circle(5.0f);
-            dot->set_fill(legend_items[i].second);
-            dot->set_margin(0, 5.0f, 0, 0);
-            item->add_child(dot);
-            auto text = arena.create<Text>();
-            text->set_content(legend_items[i].first);  // legend label text
-            text->set_font_size(12.0f);
-            text->set_color(Color(0.44f, 0.5f, 0.56f));
-            item->add_child(text);
-
-            // Entry Animation
-            std::string id = "leg_" + std::to_string(i);
-            auto tl = Timeline::create(id.c_str(), arena);
-            auto trk = tl->add_track("opacity");
-            float d = 0.4f + i * 0.1f;
-            trk->add_keyframe(d, 0.0f);
-            trk->add_keyframe(d + 0.3f, 1.0f);
-            instance.add_timeline(tl);
-            instance.play(id.c_str(), item);
-            item->set_opacity(0.0f);
-        }
-    }
-
     // 4. Content (Plot Area)
     auto content = arena.create<Group>();
     content->set_id("chart-content");
@@ -269,17 +212,24 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
     float padding = 40.0f;
     float yaxis_w = 60.0f;
     float yaxis_margin = 15.0f;
-    float available_plot_w = root_w - (padding * 2);
-    if (!has_pie) available_plot_w -= (yaxis_w + yaxis_margin);
+    const float available_plot_w = (std::max)(24.0f,
+        root_w - (padding * 2) - (has_pie ? 0.0f : yaxis_w + yaxis_margin));
     
     float occupied_h = 80.0f; // 2 * padding (top + bottom padding = 2 * 40.0)
-    if (!chart->title.empty()) occupied_h += 48.0f;
-    if (!legend_items.empty()) occupied_h += 32.0f;
+    if (options.show_title && !chart->title.empty()) occupied_h += 48.0f;
+    if (options.show_legend && std::any_of(chart->marks.begin(), chart->marks.end(),
+        [](const auto& mark) {
+            return mark->type == "pie" || mark->type == "arc" ||
+                std::any_of(mark->encodings.begin(), mark->encodings.end(),
+                    [](const auto& encoding) { return encoding->channel == "color"; });
+        })) {
+        occupied_h += 32.0f;
+    }
     float full_plot_h = (std::max)(100.0f, root_h - occupied_h);
     
     float baseline_offset = has_pie ? 0.0f : 40.0f;
     float effective_plot_h = full_plot_h - baseline_offset;
-    float y_max = (std::max)(100.0f, data_y_max * 1.1f);
+    const double y_max = (std::max)(100.0, static_cast<double>(data_y_max) * 1.1);
     float y_scale = effective_plot_h / y_max;
 
     if (!has_pie) {
@@ -293,8 +243,9 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         float by = full_plot_h - baseline_offset; // Baseline Y position
 
         for (int i = 0; i <= y_ticks; ++i) {
-            float val = i * (y_max / (float)y_ticks);
-            float py = by - (val * y_scale);
+            const double ratio = static_cast<double>(i) / y_ticks;
+            const double val = y_max * ratio;
+            const float py = by - static_cast<float>(ratio * effective_plot_h);
 
             auto label = arena.create<Text>();
             // Format: use decimal for small ranges, integer for large
@@ -303,10 +254,11 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
                 snprintf(buf, sizeof(buf), "%.1f", val);
                 label->set_content(buf);
             } else {
-                label->set_content(std::to_string((int)val));
+                label->set_content(format_chart_number(val));
             }
+            label->set_font_family(options.font_family);
             label->set_font_size(12.0f);
-            label->set_color(Color(0.44f, 0.5f, 0.56f));
+            label->set_color(options.axis_color);
 
             label->set_position_absolute(true);
             label->set_anchor(Anchor::Right);
@@ -314,24 +266,16 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
 
             yaxis->add_child(label);
 
-            // Entry Animation
-            std::string id = "ylbl_" + std::to_string(i);
-            auto tl = Timeline::create(id.c_str(), arena);
-            auto trk = tl->add_track("opacity");
-            float d = 0.6f + (y_ticks - i) * 0.1f;
-            trk->add_keyframe(d, 0.0f);
-            trk->add_keyframe(d + 0.4f, 1.0f);
-            instance.add_timeline(tl);
-            instance.play(id.c_str(), label);
-            label->set_opacity(0.0f);
+            fade_in(label, "ylbl_" + std::to_string(i), 0.6f + (y_ticks - i) * 0.1f, 0.4f);
         }
 
         // Y-axis title
         if (!y_axis_title.empty()) {
             auto ytitle = arena.create<Text>();
             ytitle->set_content(y_axis_title);
+            ytitle->set_font_family(options.font_family);
             ytitle->set_font_size(13.0f);
-            ytitle->set_color(Color(0.3f, 0.34f, 0.38f));
+            ytitle->set_color(options.axis_color);
             ytitle->set_position_absolute(true);
             ytitle->set_anchor(Anchor::Right);
             ytitle->set_position(yaxis_w - 5.0f, by + 15.0f);
@@ -371,7 +315,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         
         // Main Axes Lines (L-Shape)
         auto axes = arena.create<Shape>();
-        axes->set_stroke(Color(0.44f, 0.5f, 0.56f), 2.0f);
+        axes->set_stroke(options.axis_color, 2.0f);
         axes->set_fill(Color(0,0,0,0)); // Transparent fill
         axes->set_position_absolute(true);
         axes->set_position(0, 0);
@@ -385,7 +329,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         // Y-Axis Arrow (Top)
         auto y_arrow = arena.create<Shape>();
         y_arrow->set_path("M -4 10 L 0 0 L 4 10 Z"); // Upward triangle
-        y_arrow->set_fill(Color(0.44f, 0.5f, 0.56f));
+        y_arrow->set_fill(options.axis_color);
         y_arrow->set_position_absolute(true);
         y_arrow->set_position(0, 0);
         overlay_layer->add_child(y_arrow);
@@ -393,7 +337,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         // X-Axis Arrow (Right)
         auto x_arrow = arena.create<Shape>();
         x_arrow->set_path("M -10 -4 L 0 0 L -10 4 Z"); // Rightward triangle
-        x_arrow->set_fill(Color(0.44f, 0.5f, 0.56f));
+        x_arrow->set_fill(options.axis_color);
         x_arrow->set_position_absolute(true);
         x_arrow->set_position(available_plot_w, by);
         overlay_layer->add_child(x_arrow);
@@ -402,32 +346,26 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         if (has_numeric_x) {
             // Numeric x-axis ticks
             for (int i = 0; i <= x_ticks; ++i) {
-                float val = data_x_min + i * ((data_x_max - data_x_min) / (float)x_ticks);
+                const double span = static_cast<double>(data_x_max) - data_x_min;
+                const double val = data_x_min + i * (span / x_ticks);
                 float px = 10.0f + (inner_w * i / (float)x_ticks);
 
                 auto lbl = arena.create<Text>();
-                if ((data_x_max - data_x_min) < 10.0f) {
+                if (span < 10.0) {
                     char buf[32];
                     snprintf(buf, sizeof(buf), "%.1f", val);
                     lbl->set_content(buf);
                 } else {
-                    lbl->set_content(std::to_string((int)val));
+                    lbl->set_content(format_chart_number(val));
                 }
+                lbl->set_font_family(options.font_family);
                 lbl->set_font_size(12.0f);
-                lbl->set_color(Color(0.44f, 0.5f, 0.56f));
+                lbl->set_color(options.axis_color);
                 lbl->set_anchor(Anchor::Top);
                 lbl->set_position(px, full_plot_h - baseline_offset + 10.0f);
                 overlay_layer->add_child(lbl);
 
-                std::string anim_id = "xlab_" + std::to_string(i);
-                auto tl = Timeline::create(anim_id.c_str(), arena);
-                auto trk = tl->add_track("opacity");
-                float delay = 0.6f + i * 0.05f;
-                trk->add_keyframe(delay, 0.0f);
-                trk->add_keyframe(delay + 0.4f, 1.0f);
-                instance.add_timeline(tl);
-                instance.play(anim_id.c_str(), lbl);
-                lbl->set_opacity(0.0f);
+                fade_in(lbl, "xlab_" + std::to_string(i), 0.6f + i * 0.05f, 0.4f);
             }
         } else {
             // Categorical x-axis labels
@@ -435,21 +373,14 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
             for (size_t i = 0; i < x_labels.size(); ++i) {
                 auto lbl = arena.create<Text>();
                 lbl->set_content(x_labels[i]);
+                lbl->set_font_family(options.font_family);
                 lbl->set_font_size(12.0f);
-                lbl->set_color(Color(0.44f, 0.5f, 0.56f));
+                lbl->set_color(options.axis_color);
                 lbl->set_anchor(Anchor::Top);
                 lbl->set_position(10.0f + (i + 0.5f) * band_w, full_plot_h - baseline_offset + 10.0f);
                 overlay_layer->add_child(lbl);
 
-                std::string anim_id = "xlab_" + std::to_string(i);
-                auto tl = Timeline::create(anim_id.c_str(), arena);
-                auto trk = tl->add_track("opacity");
-                float delay = 0.6f + i * 0.05f;
-                trk->add_keyframe(delay, 0.0f);
-                trk->add_keyframe(delay + 0.4f, 1.0f);
-                instance.add_timeline(tl);
-                instance.play(anim_id.c_str(), lbl);
-                lbl->set_opacity(0.0f);
+                fade_in(lbl, "xlab_" + std::to_string(i), 0.6f + i * 0.05f, 0.4f);
             }
         }
 
@@ -457,15 +388,20 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         if (!x_axis_title.empty()) {
             auto xtitle = arena.create<Text>();
             xtitle->set_content(x_axis_title);
+            xtitle->set_font_family(options.font_family);
             xtitle->set_font_size(13.0f);
-            xtitle->set_color(Color(0.3f, 0.34f, 0.38f));
+            xtitle->set_color(options.axis_color);
             xtitle->set_anchor(Anchor::Top);
             xtitle->set_position(available_plot_w / 2.0f, full_plot_h - baseline_offset + 26.0f);
             overlay_layer->add_child(xtitle);
         }
     }
 
-    MarkRenderContext ctx{arena, marks_layer, overlay_layer, available_plot_w, effective_plot_h, y_scale, x_labels, &instance};
+    MarkRenderContext ctx{arena, marks_layer, overlay_layer, available_plot_w,
+                          effective_plot_h, y_scale, x_labels,
+                          options.animate ? &instance : nullptr};
+    ctx.accent = options.accent;
+    ctx.metadata = options.metadata;
     for (const auto& mark : chart->marks) {
         std::vector<Record> records;
         if (!mark->expr.empty() && !mark->ranges.empty()) {
@@ -483,6 +419,38 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         ctx.mark_index++;
     }
 
+    const auto& legend_items = ctx.series;
+    if (options.show_legend && !legend_items.empty()) {
+        auto legend_root = arena.create<Group>();
+        legend_root->set_layout(LayoutMode::Flex);
+        legend_root->set_flex_direction(FlexDirection::Row);
+        legend_root->set_justify_content(JustifyContent::Center);
+        legend_root->set_margin(0, 0, 20.0f, 0);
+        root->insert_child(legend_root, root->child_count() - 1);
+        for (size_t i = 0; i < legend_items.size(); ++i) {
+            auto item = arena.create<Group>();
+            item->set_layout(LayoutMode::Flex);
+            item->set_flex_direction(FlexDirection::Row);
+            item->set_align_items(AlignItems::Center);
+            item->set_margin(0, 20.0f, 0, 20.0f); // More spacing
+            legend_root->add_child(item);
+            auto dot = arena.create<Shape>();
+            dot->set_circle(5.0f);
+            dot->set_fill(legend_items[i].second);
+            dot->set_margin(0, 5.0f, 0, 0);
+            item->add_child(dot);
+            auto text = arena.create<Text>();
+            text->set_content(legend_items[i].first);  // legend label text
+            text->set_font_family(options.font_family);
+            text->set_font_size(12.0f);
+            text->set_color(options.axis_color);
+            item->add_child(text);
+
+            fade_in(item, "leg_" + std::to_string(i), 0.4f + i * 0.1f, 0.3f);
+        }
+    }
+
+    if (options.metadata) options.metadata->series = std::move(ctx.series);
     return root;
 }
 

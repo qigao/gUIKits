@@ -18,10 +18,12 @@
 #include <utility>
 #include <vector>
 
+#ifndef FLEX_EXPRESSION_INTERPRETED
 extern "C" {
 #include <mir-gen.h>
 #include <mir.h>
 }
+#endif
 
 namespace flex {
 namespace {
@@ -427,10 +429,12 @@ private:
     bool exceeded_ = false;
 };
 
+#ifndef FLEX_EXPRESSION_INTERPRETED
 struct MirCallTarget {
     MIR_item_t proto = nullptr;
     MIR_item_t import = nullptr;
 };
+#endif
 
 class Parser {
 public:
@@ -692,6 +696,43 @@ private:
     size_t pos_ = 0;
 };
 
+#ifdef FLEX_EXPRESSION_INTERPRETED
+double evaluate_ast(const AstNode& node, const double* values) {
+    const auto left = [&] { return evaluate_ast(*node.lhs, values); };
+    const auto right = [&] { return evaluate_ast(*node.rhs, values); };
+    switch (node.kind) {
+    case NodeKind::Number: return node.number;
+    case NodeKind::Variable: return values[node.variable];
+    case NodeKind::Neg: return -left();
+    case NodeKind::Not: return left() == 0;
+    case NodeKind::Add: return left() + right();
+    case NodeKind::Sub: return left() - right();
+    case NodeKind::Mul: return left() * right();
+    case NodeKind::Div: return left() / right();
+    case NodeKind::Mod: return std::fmod(left(), right());
+    case NodeKind::Pow: return std::pow(left(), right());
+    case NodeKind::Less: return left() < right();
+    case NodeKind::LessEqual: return left() <= right();
+    case NodeKind::Greater: return left() > right();
+    case NodeKind::GreaterEqual: return left() >= right();
+    case NodeKind::Equal: return left() == right();
+    case NodeKind::NotEqual: return left() != right();
+    case NodeKind::And: return left() != 0 && right() != 0;
+    case NodeKind::Or: return left() != 0 || right() != 0;
+    case NodeKind::Function: {
+        const auto* function = find_function(node.function_name);
+        const auto arg = [&](size_t index) { return evaluate_ast(*node.args[index], values); };
+        if (function->arity == 1)
+            return reinterpret_cast<double (*)(double)>(function->address)(arg(0));
+        if (function->arity == 2)
+            return reinterpret_cast<double (*)(double, double)>(function->address)(arg(0), arg(1));
+        return reinterpret_cast<double (*)(double, double, double)>(function->address)(
+            arg(0), arg(1), arg(2));
+    }
+    }
+    throw std::logic_error("Unknown expression node");
+}
+#else
 class MirEmitter {
 public:
     MirEmitter(MIR_context_t ctx, MIR_item_t func, MIR_reg_t values_reg,
@@ -912,16 +953,17 @@ private:
 };
 
 using MirFn = double (*)(double*);
+#endif
 
 } // namespace
 
 struct MirExpressionProgram::Impl {
+#ifdef FLEX_EXPRESSION_INTERPRETED
+    std::unique_ptr<AstNode> ast;
+#else
     MIR_context_t ctx = nullptr;
     MIR_item_t func = nullptr;
     MirFn jit_fn = nullptr;
-    std::vector<std::string> names;
-    std::vector<Symbol> symbols;
-    std::vector<double> values;
 
     ~Impl() {
         if (ctx) {
@@ -931,6 +973,10 @@ struct MirExpressionProgram::Impl {
             MIR_finish(ctx);
         }
     }
+#endif
+    std::vector<std::string> names;
+    std::vector<Symbol> symbols;
+    std::vector<double> values;
 };
 
 MirExpressionProgram::MirExpressionProgram() : impl_(std::make_unique<Impl>()) {}
@@ -960,6 +1006,9 @@ std::unique_ptr<MirExpressionProgram> MirExpressionProgram::compile(
         program->impl_->symbols.emplace_back(name);
     }
 
+#ifdef FLEX_EXPRESSION_INTERPRETED
+    program->impl_->ast = std::move(ast);
+#else
     static std::atomic<unsigned long long> module_index{0};
     std::ostringstream module_name;
     module_name << "flex_expr_mir_"
@@ -1003,6 +1052,7 @@ std::unique_ptr<MirExpressionProgram> MirExpressionProgram::compile(
     program->impl_->ctx = ctx;
     program->impl_->func = func;
     program->impl_->jit_fn = reinterpret_cast<MirFn>(func->addr);
+#endif
     return program;
 }
 
@@ -1083,6 +1133,9 @@ double MirExpressionProgram::evaluate_slots(const double* values, size_t count) 
         throw std::invalid_argument("MIR expression slots must not be null");
     }
 
+#ifdef FLEX_EXPRESSION_INTERPRETED
+    return evaluate_ast(*impl_->ast, values);
+#else
     // MIR treats the argument as read-only even though its C ABI uses double*.
     double* mutable_values = const_cast<double*>(values);
     if (impl_->jit_fn) {
@@ -1095,6 +1148,7 @@ double MirExpressionProgram::evaluate_slots(const double* values, size_t count) 
     result.d = 0.0;
     MIR_interp_arr(impl_->ctx, impl_->func, &result, 1, &arg);
     return result.d;
+#endif
 }
 
 float MirExpressionProgram::evaluate_slots(const std::vector<float>& values) {
@@ -1114,7 +1168,11 @@ const std::vector<std::string>& MirExpressionProgram::names() const {
 }
 
 bool MirExpressionProgram::uses_jit() const {
+#ifdef FLEX_EXPRESSION_INTERPRETED
+    return false;
+#else
     return impl_->jit_fn != nullptr;
+#endif
 }
 
 } // namespace flex

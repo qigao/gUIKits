@@ -1,0 +1,29 @@
+{
+  "targets": {
+    "ned_lsp_framework": {
+      "kind": "header_only",
+      "when": {"native": true},
+      "public": {
+        "includeDirs": ["$builddir/ned-lsp/sdk/include"],
+        "libs": ["$builddir/ned-lsp/sdk/lib/liblsp.a"]
+      },
+      "variants": [
+        {"when": {"os": "windows"}, "public": {"libs": ["ws2_32"]}}
+      ],
+      "preTasks": [
+        {
+          "name": "build_sdk",
+          "tool": "build-ned-lsp",
+          "args": ["-DNED_LSP_BUILD_ROOT=$builddir/ned-lsp", "-P", "$moduledir/sdk/build_sdk.cmake"],
+          "inputs": ["sdk/CMakeLists.txt", "sdk/build_sdk.cmake", "$root/slates/NedLsp.json"],
+          "outputs": [
+            "$builddir/ned-lsp/sdk/lib/liblsp.a",
+            "$builddir/ned-lsp/sdk/include/lsp/messages.h",
+            "$builddir/ned-lsp/sdk/include/lsp/types.h",
+            "$builddir/ned-lsp/sdk/include/lsp/version.h"
+          ]
+        }
+      ]
+    }
+  }
+}

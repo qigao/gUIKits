@@ -58,6 +58,23 @@ struct EditableTextMetrics {
   Color placeholder_color{0.5f, 0.5f, 0.5f, 1.0f};
 };
 
+using TextMeasureFn = bool (*)(void* user, const std::string& text,
+                               const std::string& family, float font_size,
+                               bool bold, float& out_width);
+
+class ScopedTextMeasurer {
+public:
+  ScopedTextMeasurer(TextMeasureFn fn, void* user) noexcept;
+  ~ScopedTextMeasurer() noexcept;
+
+  ScopedTextMeasurer(const ScopedTextMeasurer&) = delete;
+  ScopedTextMeasurer& operator=(const ScopedTextMeasurer&) = delete;
+
+private:
+  TextMeasureFn prev_fn_ = nullptr;
+  void* prev_user_ = nullptr;
+};
+
 std::string transform_text_for_layout(const ComputedStyle* style,
                                       const std::string& text);
 float approximate_text_width(const ComputedStyle* style, const std::string& text);

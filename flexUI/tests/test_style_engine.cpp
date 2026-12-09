@@ -4,6 +4,7 @@
 #include <flexUI/box.h>
 #include <flexUI/detail/css_render_transform.h>
 #include <flexUI/element.h>
+#include <flexUI/layout_manager.h>
 #include <flexUI/style_engine.h>
 #include <flexUI/style_property.h>
 #include <flexUI/transition.h>
@@ -4493,15 +4494,12 @@ spec("StyleEngine parses filter drop-shadow and blur into internal effect variab
     box.update();
 
     check(card->computed_style->get_variable(Symbol("--filter-blur")) == "6px");
-    check(card->computed_style->get_variable(
-              Symbol("__flex_filter_drop_shadow_offset_x")) == "2px");
-    check(card->computed_style->get_variable(
-              Symbol("__flex_filter_drop_shadow_offset_y")) == "4px");
-    check(card->computed_style->get_variable(
-              Symbol("__flex_filter_drop_shadow_blur")) == "3px");
+    check(card->computed_style->filter_drop_shadow.enabled);
+    check(card->computed_style->filter_drop_shadow.offset_x == "2px");
+    check(card->computed_style->filter_drop_shadow.offset_y == "4px");
+    check(card->computed_style->filter_drop_shadow.blur_radius == "3px");
     require_color(
-        card->computed_style->get_variable_color(
-            Symbol("__flex_filter_drop_shadow_color"), Color{}),
+        card->computed_style->filter_drop_shadow.color,
         10.0f / 255.0f, 20.0f / 255.0f, 30.0f / 255.0f, 0.5f);
   }
 }
@@ -4537,27 +4535,21 @@ spec("StyleEngine parses filter opacity and none resets internal effect variable
     box.update();
 
     check(percent->computed_style->get_variable(Symbol("--filter-blur")) == "6px");
-    check(percent->computed_style->get_variable(
-              Symbol("__flex_filter_opacity")) == "0.5");
-    check(percent->computed_style->get_variable(
-              Symbol("__flex_filter_drop_shadow_offset_x")) == "2px");
+    check(percent->computed_style->has_filter_opacity);
+    check(approx_eq(percent->computed_style->filter_opacity, 0.5f, 0.001f));
+    check(percent->computed_style->filter_drop_shadow.enabled);
+    check(percent->computed_style->filter_drop_shadow.offset_x == "2px");
 
-    check(number->computed_style->get_variable(
-              Symbol("__flex_filter_opacity")) == "0.25");
+    check(number->computed_style->has_filter_opacity);
+    check(approx_eq(number->computed_style->filter_opacity, 0.25f, 0.001f));
     check(number->computed_style->variables.find(Symbol("--filter-blur")) ==
           number->computed_style->variables.end());
-    check(number->computed_style->variables.find(
-              Symbol("__flex_filter_drop_shadow_offset_x")) ==
-          number->computed_style->variables.end());
+    check_false(number->computed_style->filter_drop_shadow.enabled);
 
-    check(reset->computed_style->variables.find(
-              Symbol("__flex_filter_opacity")) ==
-          reset->computed_style->variables.end());
+    check_false(reset->computed_style->has_filter_opacity);
     check(reset->computed_style->variables.find(Symbol("--filter-blur")) ==
           reset->computed_style->variables.end());
-    check(reset->computed_style->variables.find(
-              Symbol("__flex_filter_drop_shadow_offset_x")) ==
-          reset->computed_style->variables.end());
+    check_false(reset->computed_style->filter_drop_shadow.enabled);
   }
 }
 
@@ -5888,8 +5880,7 @@ spec("StyleEngine parses linear-gradient backgrounds into computed style") {
     check(approx_eq(gradient->computed_style->gradient.stops[1].offset, 1.0f, 0.001f));
     check(approx_eq(gradient->computed_style->gradient.stops[0].color.r, 1.0f, 0.001f));
     check(approx_eq(gradient->computed_style->gradient.stops[1].color.b, 1.0f, 0.001f));
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_gradient_type")) == "linear");
+    check(gradient->computed_style->background.gradient_type == "linear");
   }
 }
 
@@ -5916,18 +5907,12 @@ spec("StyleEngine parses radial-gradient background images and background tiling
     check(gradient->computed_style->gradient.stop_count == 2);
     check(approx_eq(gradient->computed_style->gradient.stops[0].offset, 0.0f, 0.001f));
     check(approx_eq(gradient->computed_style->gradient.stops[1].offset, 0.7f, 0.001f));
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_gradient_type")) == "radial");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_radial_position")) == "right top");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_radial_size")) == "farthest-corner");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_position")) == "center");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_size")) == "40px 20px");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_repeat")) == "no-repeat");
+    check(gradient->computed_style->background.gradient_type == "radial");
+    check(gradient->computed_style->background.radial_position == "right top");
+    check(gradient->computed_style->background.radial_size == "farthest-corner");
+    check(gradient->computed_style->background.position == "center");
+    check(gradient->computed_style->background.size == "40px 20px");
+    check(gradient->computed_style->background.repeat == "no-repeat");
     require_color(gradient->computed_style->background_color, 0x11 / 255.0f,
                   0x22 / 255.0f, 0x33 / 255.0f);
   }
@@ -5961,12 +5946,9 @@ spec("StyleEngine parses layered gradient background images and per-layer metada
     check(gradient->computed_style->has_gradient);
     check(gradient->computed_style->gradient.stop_count == 2);
     check(approx_eq(gradient->computed_style->gradient.angle, 90.0f, 0.001f));
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_position")) == "left top");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_size")) == "100% 100%");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_repeat")) == "space");
+    check(gradient->computed_style->background.position == "left top");
+    check(gradient->computed_style->background.size == "100% 100%");
+    check(gradient->computed_style->background.repeat == "space");
 
     const auto& first = gradient->computed_style->background_layers[0];
     check(first.gradient_type == "linear");
@@ -6011,13 +5993,10 @@ spec("StyleEngine merges background-position-x and background-position-y") {
     )");
     box.update();
 
-    check(panel->computed_style->get_variable(
-              Symbol("__flex_background_position")) ==
+    check(panel->computed_style->background.position ==
           "right 10px bottom 20px");
-    check(panel->computed_style->get_variable(
-              Symbol("__flex_background_position_x")) == "right 10px");
-    check(panel->computed_style->get_variable(
-              Symbol("__flex_background_position_y")) == "bottom 20px");
+    check(panel->computed_style->background.position_x == "right 10px");
+    check(panel->computed_style->background.position_y == "bottom 20px");
 
     check(layered->computed_style->background_layers.size() == 2);
     if (layered->computed_style->background_layers.size() != 2) {
@@ -6027,8 +6006,7 @@ spec("StyleEngine merges background-position-x and background-position-y") {
           "right 10px bottom 20px");
     check(layered->computed_style->background_layers[1].position ==
           "left top");
-    check(layered->computed_style->get_variable(
-              Symbol("__flex_background_position")) ==
+    check(layered->computed_style->background.position ==
           "right 10px bottom 20px");
   }
 }
@@ -6129,16 +6107,11 @@ spec("StyleEngine parses background shorthand with gradient tiling metadata") {
     box.update();
   
     check(gradient->computed_style->has_gradient);
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_gradient_type")) == "radial");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_radial_position")) == "right top");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_position")) == "center");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_size")) == "40px 20px");
-    check(gradient->computed_style->get_variable(
-                Symbol("__flex_background_repeat")) == "repeat no-repeat");
+    check(gradient->computed_style->background.gradient_type == "radial");
+    check(gradient->computed_style->background.radial_position == "right top");
+    check(gradient->computed_style->background.position == "center");
+    check(gradient->computed_style->background.size == "40px 20px");
+    check(gradient->computed_style->background.repeat == "repeat no-repeat");
     require_color(gradient->computed_style->background_color, 0x11 / 255.0f,
                   0x22 / 255.0f, 0x33 / 255.0f);
   }
@@ -6248,18 +6221,10 @@ spec("StyleEngine background shorthand resets prior image tiling metadata") {
     box.update();
   
     check_false(gradient->computed_style->has_gradient);
-    check(gradient->computed_style->variables.find(
-                Symbol("__flex_background_gradient_type")) ==
-            gradient->computed_style->variables.end());
-    check(gradient->computed_style->variables.find(
-                Symbol("__flex_background_position")) ==
-            gradient->computed_style->variables.end());
-    check(gradient->computed_style->variables.find(
-                Symbol("__flex_background_size")) ==
-            gradient->computed_style->variables.end());
-    check(gradient->computed_style->variables.find(
-                Symbol("__flex_background_repeat")) ==
-            gradient->computed_style->variables.end());
+    check(gradient->computed_style->background.gradient_type == "linear");
+    check(gradient->computed_style->background.position.empty());
+    check(gradient->computed_style->background.size.empty());
+    check(gradient->computed_style->background.repeat.empty());
     require_color(gradient->computed_style->background_color, 1.0f, 0.0f, 0.0f);
   }
 }
@@ -6342,8 +6307,7 @@ spec("StyleEngine parses background-origin boxes into computed style") {
 
     check(panel->computed_style->background_origin ==
           BackgroundClip::ContentBox);
-    check(panel->computed_style->get_variable(
-              Symbol("__flex_background_origin")) == "content-box");
+    check(panel->computed_style->background.origin == "content-box");
 
     check(layered->computed_style->background_layers.size() == 2);
     if (layered->computed_style->background_layers.size() == 2) {
@@ -6377,9 +6341,7 @@ spec("StyleEngine parses background-origin boxes into computed style") {
           BackgroundClip::PaddingBox);
     check(reset->computed_style->background_clip ==
           BackgroundClip::BorderBox);
-    check(reset->computed_style->variables.find(
-              Symbol("__flex_background_origin")) ==
-          reset->computed_style->variables.end());
+    check(reset->computed_style->background.origin.empty());
   }
 }
 
@@ -9643,5 +9605,77 @@ spec("StylePropertyRegistry exposes one canonical read-only catalog") {
     check(find_registered_style_property("color") ==
           find_registered_style_property("text-color"));
     check_null(find_registered_style_property("not-a-style-property"));
+  }
+}
+
+spec("ComputedStyle stores typed LayoutStyle fields for LayoutManager") {
+  it("populates typed flex and constraint fields and lays out without variable side channels") {
+    Box box(nullptr);
+    auto* root = box.create("div", "root");
+    auto* item = box.create("div", "item");
+    root->add_child(item);
+    box.set_root(root);
+    box.set_viewport(400.0f, 300.0f);
+
+    box.load_css(R"(
+      #root {
+        display: flex;
+        flex-wrap: wrap;
+        row-gap: 12px;
+        column-gap: 16px;
+        width: 400px;
+        height: 300px;
+      }
+      #item {
+        flex-grow: 2;
+        flex-shrink: 0.5;
+        flex-basis: 120px;
+        align-self: center;
+        min-width: 140px;
+        max-width: 240px;
+        min-height: 40px;
+        max-height: 180px;
+        aspect-ratio: 2 / 1;
+      }
+    )");
+    box.update();
+
+    check_not_null(root->computed_style);
+    check_not_null(item->computed_style);
+    if (!root->computed_style || !item->computed_style) return;
+
+    const auto& root_layout = root->computed_style->layout;
+    check(root_layout.has_flex_wrap);
+    check(root_layout.flex_wrap == FlexWrap::Wrap);
+    check(root_layout.row_gap.kind == CssSizeKind::Length);
+    check(approx_eq(root_layout.row_gap.value, 12.0f, 0.01f));
+    check(root_layout.column_gap.kind == CssSizeKind::Length);
+    check(approx_eq(root_layout.column_gap.value, 16.0f, 0.01f));
+
+    const auto& item_layout = item->computed_style->layout;
+    check(item_layout.has_flex_grow);
+    check(approx_eq(item_layout.flex_grow, 2.0f, 0.01f));
+    check(item_layout.has_flex_shrink);
+    check(approx_eq(item_layout.flex_shrink, 0.5f, 0.01f));
+    check(item_layout.has_flex_basis);
+    check(!item_layout.flex_basis_auto);
+    check(approx_eq(item_layout.flex_basis, 120.0f, 0.01f));
+    check(item_layout.has_align_self);
+    check(item_layout.align_self == AlignSelf::Center);
+    check(approx_eq(item_layout.min_width.value, 140.0f, 0.01f));
+    check(approx_eq(item_layout.max_width.value, 240.0f, 0.01f));
+    check(approx_eq(item_layout.min_height.value, 40.0f, 0.01f));
+    check(approx_eq(item_layout.max_height.value, 180.0f, 0.01f));
+    check(item_layout.has_aspect_ratio);
+    check(approx_eq(item_layout.aspect_ratio, 2.0f, 0.01f));
+
+    // Clearing variables must not break layout constraints driven by typed LayoutStyle.
+    root->computed_style->variables.clear();
+    item->computed_style->variables.clear();
+    LayoutManager::sync_to_flex(root, 400.0f, 300.0f);
+    LayoutManager::perform_layout(root);
+    check(item->layout_width() >= 140.0f - 0.5f);
+    check(item->layout_width() <= 240.0f + 0.5f);
+    check(approx_eq(item->layout_height(), item->layout_width() * 0.5f, 1.0f));
   }
 }

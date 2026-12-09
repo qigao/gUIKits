@@ -7,6 +7,7 @@
 
 #include <array>
 #include <functional>
+#include <unordered_map>
 #include <vector>
 
 namespace telemoji {
@@ -25,6 +26,7 @@ struct Controls {
   std::function<void(Field)> focus;
   std::function<void(std::string_view)> copy;
   std::function<float(const std::string &, float, bool, bool)> measure;
+  std::function<void()> save_preferences;
 };
 
 using Color = flexUI::Color;
@@ -53,25 +55,39 @@ private:
     int jumbo;
     float row_height() const { return tools + height + reactions; }
   };
+#ifdef TELEMOJI_MOBILE
+  struct IconShape {
+    enum class Kind { Path, Circle, Rectangle };
+    Kind kind;
+    std::string path;
+    Rect bounds;
+    float radius = 0;
+  };
+  std::unordered_map<std::string, std::vector<IconShape>> icons_;
+#endif
 
   Chat &chat_;
   Controls controls_;
+  std::vector<std::string> drafts_;
   flexUI::RenderCommandList *out_ = nullptr;
   std::vector<Action> actions_;
   std::vector<std::pair<Rect, std::string>> message_regions_;
   std::array<Rect, FieldCount> fields_{};
-  Rect window_, content_, sidebar_, conversation_, timeline_, list_, emoji_list_;
+  Rect window_, sidebar_, conversation_, timeline_, list_, emoji_list_;
   Rect profile_, chat_menu_, emoji_button_, attach_button_;
+  Rect settings_body_;
   Rect hit_clip_{};
   float mouse_x_ = -1, mouse_y_ = -1;
   float max_scroll_ = 0, list_max_ = 0, emoji_max_ = 0;
+  float settings_scroll_ = 0, settings_max_ = 0;
   float drag_x_ = 0, drag_y_ = 0;
   bool dragging_ = false, pressed_ = false;
-  bool mobile_ = false, frame_ = false, touch_dragged_ = false;
+  bool compact_ = false, touch_dragged_ = false;
   int focus_index_ = -1;
+  bool restore_settings_focus_ = false;
   std::string hovered_message_;
 
-  Color surface_, stage_, muted_bg_, line_, ink_, muted_, faint_, blue_, pale_, wallpaper_;
+  Color surface_, muted_bg_, line_, ink_, muted_, faint_, blue_, pale_, wallpaper_;
   void palette();
   void box(Rect r, Color fill, float radius = 0, Color stroke = {}, float border = 0);
   void gradient(Rect r, Color from, Color to, float radius);
@@ -89,16 +105,22 @@ private:
   void unclip();
   bool hovered(Rect r) const;
   void card(Rect r);
+  void popover(Rect r, std::string label, float radius = 16);
   void pill(std::string_view label, Rect r, Color fill, Color ink, float size = 11);
   void menu_row(Rect r, std::string_view icon, std::string title, std::function<void()> apply,
                 Color ink, std::string_view description = {});
   void toggle(Popup popup);
   void choose(int index);
+  void return_to_chats();
+  void toggle_message_search();
+  void cancel_edit();
   void insert(std::string emoji);
   void finish_voice();
-  void bar();
-  void frame();
   void side();
+  void open_settings();
+  void close_settings();
+  void show_settings();
+  void reveal_settings_action();
   void thread();
   float width_of(std::string_view text, float size, bool bold = false) const;
   std::vector<std::string> wrap(const std::string &text, float width, float size) const;

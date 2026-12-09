@@ -13,7 +13,8 @@
       },
       "private": {
         "deps": [
-          "sdk_salts_core"
+          "salts",
+          "native_threads"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -62,7 +63,7 @@
       },
       "private": {
         "deps": [
-          "sdk_toad_script"
+          "toad_script"
         ],
         "includeDirs": [
           "$vcpkg/include",

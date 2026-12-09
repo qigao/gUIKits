@@ -7,8 +7,9 @@
           "flex_render",
           "flex_animation",
           "flex_expression",
-          "sdk_salts_core",
-          "sdk_cmeta"
+          "salts",
+          "native_threads",
+          "cmeta_cmeta"
         ],
         "includeDirs": [
           "$root/flex/include",

@@ -703,6 +703,33 @@ spec("RenderCommandList replays backend-neutral commands") {
     check(!backend.stroke_paths.empty());
   }
 
+  it("keeps the table header inside its bounds when there is no room for rows") {
+    Box box(nullptr);
+    auto* host = box.create_widget<flexUI::TableWidget>("table", "table");
+    box.set_root(host);
+    auto* table = host->widget_as<flexUI::TableWidget>();
+    table->add_column("Column");
+    table->add_row({"Value"});
+
+    for (const auto& [height, expected_clips] : {
+             std::pair{0.0f, std::size_t{0}}, std::pair{24.0f, std::size_t{1}},
+             std::pair{100.0f, std::size_t{2}}}) {
+      host->set_layout_bounds(0, 0, 150, height);
+      RenderCommandList commands(box.renderer_capabilities());
+      table->emit_render_commands(*host, commands);
+      check_nothrow(commands.validate_snapshot());
+
+      std::size_t clip_count = 0;
+      for (const auto& command : commands.commands()) {
+        if (const auto* clip = std::get_if<ClipRectCommand>(&command)) {
+          ++clip_count;
+          check_less_equal(clip->y + clip->height, height);
+        }
+      }
+      check_equal(clip_count, expected_clips);
+    }
+  }
+
   it("rejects unsupported explicit draws against the live renderer before clearing") {
     RecordingRenderer backend;
     backend.retained_capable = true;

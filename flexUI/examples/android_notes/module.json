@@ -1,0 +1,16 @@
+{
+  "targets": {
+    "flexui_android_notes": {
+      "kind": "shared",
+      "when": { "os": "android", "arch": "arm64" },
+      "sources": { "files": ["notes_host.cpp"] },
+      "private": {
+        "deps": ["flexUI_controller_toad", "flexUI_daisyui",
+                 "flex_render_engine_gcanvas", "gcanvas_android_egl"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["android", "log", "dl"],
+        "linkFlags": ["-Wl,-z,max-page-size=16384"]
+      }
+    }
+  }
+}

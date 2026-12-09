@@ -1086,15 +1086,29 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
     stb_key = map_key_to_stb(static_cast<int>(logical_key), shift, ctrl);
   }
   if (stb_key != 0 && textedit_) {
+    const std::string previous = text_;
     textedit_->key(static_cast<int>(logical_key), shift, ctrl);
 
     text_input_common::finish_text_change(
         text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
+    if (text_ != previous) {
+      emit_host_change(text_);
+    }
     return true;
   }
 
   // Handle special keys not in stb_textedit
   switch (event.key) {
+    case KeyCode::Enter:
+    case KeyCode::KeypadEnter:
+      if (!event.repeat) {
+        if (submit_callback_) {
+          const auto value = text_;
+          submit_callback_(value);
+        }
+        emit_host_submit(text_);
+      }
+      return false;
     case KeyCode::A:
       if (textedit_ &&
           text_input_common::handle_select_all_shortcut(
@@ -1131,6 +1145,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
               [&]() {
                 text_input_common::finish_text_change(
                     text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
+                emit_host_change(text_);
               })) {
         return true;
       }
@@ -1151,6 +1166,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
               [&]() {
                 text_input_common::finish_text_change(
                     text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
+                emit_host_change(text_);
               })) {
         return true;
       }
@@ -1164,6 +1180,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
               [&]() {
                 text_input_common::finish_text_change(
                     text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
+                emit_host_change(text_);
               })) {
         return true;
       }
@@ -1177,6 +1194,7 @@ bool InputWidget::handle_key_down(const Event& event, Element& elem) {
               [&]() {
                 text_input_common::finish_text_change(
                     text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
+                emit_host_change(text_);
               })) {
         return true;
       }
@@ -1199,9 +1217,13 @@ bool InputWidget::handle_text_input(const Event& event, Element& elem) {
     composition_text_.clear();
     composition_caret_.reset();
     composition_clauses_.clear();
+    const std::string previous = text_;
     textedit_->insert_text(event.text);
     text_input_common::finish_text_change(
         text_, change_callback_, cursor_blink_time_, cursor_visible_, nullptr, &elem);
+    if (text_ != previous) {
+      emit_host_change(text_);
+    }
     return true;
   }
   return false;

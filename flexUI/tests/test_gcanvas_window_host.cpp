@@ -562,4 +562,63 @@ spec("FlexUI gCanvas window host owns the GPU desktop lifecycle") {
     check(built.host->request_close());
     check(built.host->pump_once(0.0));
   }
+
+  it("executes run frame hooks with bounded deltas and shuts down cleanly") {
+    auto config = host_config(gcanvas::Backend::OpenGL);
+    config.frame_mode = flexUI::GCanvasWindowHostFrameMode::Continuous;
+    config.continuous_interval_seconds = 0.005;
+    auto built = flexUI::GCanvasWindowHost::create(config, application_builder());
+    check(static_cast<bool>(built));
+    if (!built) {
+      return;
+    }
+
+    int before_calls = 0;
+    int after_calls = 0;
+    bool all_deltas_valid = true;
+    flexUI::GCanvasWindowHostFrameHooks hooks;
+    hooks.before_frame = [&](std::chrono::steady_clock::time_point, double dt) {
+      ++before_calls;
+      if (!std::isfinite(dt) || dt < 0.0 || dt > config.max_frame_delta_seconds) {
+        all_deltas_valid = false;
+      }
+    };
+    hooks.after_frame = [&] {
+      ++after_calls;
+      if (after_calls >= 2) {
+        check(built.host->request_close());
+      }
+    };
+
+    const auto ran = built.host->run(std::move(hooks));
+    check(static_cast<bool>(ran));
+    check(all_deltas_valid);
+    check(before_calls >= 2);
+    check(after_calls == 2);
+    check(built.host->application().state() ==
+          flexUI::DesktopApplicationState::Shutdown);
+  }
+
+  it("reports exceptions thrown from run frame hooks as FrameFailed") {
+    auto config = host_config(gcanvas::Backend::OpenGL);
+    config.frame_mode = flexUI::GCanvasWindowHostFrameMode::Continuous;
+    auto built = flexUI::GCanvasWindowHost::create(config, application_builder());
+    check(static_cast<bool>(built));
+    if (!built) {
+      return;
+    }
+
+    flexUI::GCanvasWindowHostFrameHooks hooks;
+    hooks.before_frame = [](std::chrono::steady_clock::time_point, double) {
+      throw std::runtime_error("simulated frame hook failure");
+    };
+    const auto ran = built.host->run(std::move(hooks));
+    check_false(static_cast<bool>(ran));
+    check(ran.error.code == flexUI::GCanvasWindowHostErrorCode::FrameFailed);
+    check(ran.error.message.find("simulated frame hook failure") !=
+          std::string::npos);
+
+    check(built.host->request_close());
+    check(built.host->pump_once(0.0));
+  }
 }

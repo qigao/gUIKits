@@ -1,0 +1,20 @@
+dark = false;
+saves = 0;
+
+function switch_theme(event) {
+  dark = !dark;
+  theme = "light";
+  if (dark) { theme = "dark"; };
+  return map {mutations: list(
+    map {type: "set_binding_string", name: "theme", value: theme})};
+};
+
+function save_note(event) {
+  saves = saves + 1;
+  return map {mutations: list(
+    map {type: "set_binding_number", name: "saves", value: saves},
+    map {type: "set_binding_string", name: "status", value: "Note saved on this device."})};
+};
+
+export("switch_theme");
+export("save_note");

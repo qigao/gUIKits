@@ -46,12 +46,12 @@
           "tool": "lemon",
           "args": [
             "-q",
-            "-T$root/tools/lemon/lempar.c",
             "$builddir/generated/charts/flexchart/marks/pie/pie_parser_gen.y"
           ],
           "inputs": [
             "$builddir/generated/charts/flexchart/marks/pie/pie_parser_gen.y",
-            "$root/tools/lemon/lempar.c"
+            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
           ],
           "outputs": [
             "$builddir/generated/charts/flexchart/marks/pie/pie_parser_gen.c",
@@ -115,7 +115,7 @@
         "deps": [
           "flexchart",
           "flexchart_pie",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm",
@@ -156,7 +156,7 @@
         "deps": [
           "flexchart",
           "flexchart_pie",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../../src",

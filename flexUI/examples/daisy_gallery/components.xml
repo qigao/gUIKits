@@ -1,0 +1,496 @@
+<section xmlns:on="urn:flexui:event" xmlns:bind="urn:flexui:bind" id="component-catalog" class="component-catalog flex flex-col gap-4">
+  <div class="flex items-center gap-3">
+    <label for="category" class="field-label">Category</label>
+    <select id="category" class="select category-picker" aria-label="Component category" bind:selected="$category">
+      <option value="all">All components</option>
+      <option value="actions">Actions</option>
+      <option value="display">Data display</option>
+      <option value="navigation">Navigation</option>
+      <option value="feedback">Feedback</option>
+      <option value="input">Data input</option>
+      <option value="layout">Layout</option>
+      <option value="mockup">Mockups</option>
+    </select>
+  </div>
+  <section id="category-actions" class="catalog-category flex flex-col gap-3">
+    <h2 class="card-title">Actions</h2>
+    <div class="catalog-grid gap-3">
+      <article id="component-button" class="specimen card">
+        <h3>Button</h3>
+        <div class="sample-row">
+          <button id="catalog-button-save" class="btn btn-primary" on:click="show_feedback">Save</button>
+          <button class="btn btn-ghost" disabled="true">Disabled</button>
+        </div>
+        <p id="catalog-button-feedback" class="muted text-sm" role="status" bind:text="$feedback"/>
+      </article>
+      <article id="component-dropdown" class="specimen card">
+        <h3>Dropdown</h3>
+        <dropdown id="catalog-dropdown" class="dropdown" placeholder="Export format" aria-label="Export format">
+          <option value="csv">CSV spreadsheet</option>
+          <option value="json">JSON data</option>
+          <option value="text">Plain text</option>
+        </dropdown>
+      </article>
+      <article id="component-fab" class="specimen card">
+        <h3>FAB and speed dial</h3>
+        <div class="fab">
+          <button id="sample-fab" class="btn btn-primary" on:click="toggle_fab">Add new</button>
+          <div id="catalog-fab-fab-open" class="sample-row" bind:visible="$fab_open">
+            <button id="catalog-fab-file" class="btn" on:click="show_feedback">File</button>
+            <button id="catalog-fab-folder" class="btn" on:click="show_feedback">Folder</button>
+          </div>
+        </div>
+      </article>
+      <article id="component-modal" class="specimen card">
+        <h3>Modal</h3>
+        <button id="open-modal" class="btn" aria-haspopup="dialog">Open dialog</button>
+      </article>
+      <article id="component-swap" class="specimen card">
+        <h3>Swap</h3>
+        <button id="sample-swap" class="btn swap" on:click="toggle_swap" bind:text="$swap_label"/>
+      </article>
+      <article id="component-theme-controller" class="specimen card">
+        <h3>Theme controller</h3>
+        <div class="sample-row theme-controller">
+          <button id="catalog-theme-controller-cupcake" class="btn" on:click="use_cupcake">Cupcake</button>
+          <button id="catalog-theme-controller-dracula" class="btn" on:click="use_dracula">Dracula</button>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section id="category-display" class="catalog-category flex flex-col gap-3">
+    <h2 class="card-title">Data display</h2>
+    <div class="catalog-grid gap-3">
+      <article id="component-accordion" class="specimen card">
+        <h3>Accordion</h3>
+        <div class="accordion flex flex-col gap-2">
+          <button id="accordion-overview" class="btn" aria-controls="accordion-overview-panel" on:click="show_overview">Overview</button>
+          <p id="accordion-overview-panel" class="collapse-content" bind:visible="$accordion_overview">See recent workspace activity.</p>
+          <button id="accordion-advanced" class="btn" aria-controls="accordion-advanced-panel" on:click="show_advanced">Advanced settings</button>
+          <p id="accordion-advanced-panel" class="collapse-content" bind:visible="$accordion_advanced">Manage access and notifications.</p>
+        </div>
+      </article>
+      <article id="component-aura" class="specimen card">
+        <h3>Aura</h3>
+        <button id="catalog-aura-publish" class="btn btn-primary aura" on:click="show_feedback">Publish</button>
+      </article>
+      <article id="component-avatar" class="specimen card">
+        <h3>Avatar</h3>
+        <div class="sample-row">
+          <avatar class="avatar" name="Sam Nguyen"/>
+          <avatar class="avatar avatar-accent" name="Alex Chen"/>
+        </div>
+      </article>
+      <article id="component-badge" class="specimen card">
+        <h3>Badge</h3>
+        <div class="sample-row">
+          <badge class="badge badge-info">Review</badge>
+          <badge class="badge badge-success">Ready</badge>
+          <badge class="badge badge-warning">Draft</badge>
+        </div>
+      </article>
+      <article id="component-card" class="specimen card">
+        <h3>Card</h3>
+        <section class="card card-body">
+          <h4>Release notes</h4>
+          <p class="muted text-sm">See what changed in this build.</p>
+          <button id="catalog-card-read-notes" class="btn" on:click="show_feedback">Read notes</button>
+        </section>
+      </article>
+      <article id="component-carousel" class="specimen card">
+        <h3>Carousel</h3>
+        <div class="carousel" tabindex="0" aria-label="Theme color carousel">
+          <div class="swatch carousel-item swatch-primary">Primary</div>
+          <div class="swatch carousel-item swatch-accent">Accent</div>
+          <div class="swatch carousel-item swatch-secondary">Secondary</div>
+        </div>
+      </article>
+      <article id="component-chat-bubble" class="specimen card">
+        <h3>Chat bubble</h3>
+        <div class="chat">
+          <p class="chat-bubble">Is the preview ready?</p>
+          <p class="chat-bubble chat-end">Ready for review.</p>
+        </div>
+      </article>
+      <article id="component-collapse" class="specimen card">
+        <h3>Collapse</h3>
+        <div class="collapse">
+          <button id="sample-collapse" class="btn" on:click="toggle_collapse">Release details</button>
+          <p id="catalog-collapse-collapse-open" class="collapse-content" bind:visible="$collapse_open">Includes the updated desktop styles.</p>
+        </div>
+      </article>
+      <article id="component-countdown" class="specimen card">
+        <h3>Countdown</h3>
+        <div class="sample-row">
+          <span id="catalog-countdown-countdown" class="countdown" bind:text="$countdown"/>
+          <button id="start-countdown" class="btn">Start 10 seconds</button>
+        </div>
+      </article>
+      <article id="component-diff" class="specimen card">
+        <h3>Diff</h3>
+        <div id="sample-diff-view" class="diff">
+          <span class="diff-before">Before</span>
+          <span class="diff-after-label">After</span>
+        </div>
+        <slider id="sample-diff" class="range w-full" min="15" max="85" value="50" step="1" aria-label="Comparison split" tabindex="0"/>
+      </article>
+      <article id="component-hover-3d" class="specimen card">
+        <h3>Hover 3D</h3>
+        <div class="hover-3d swatch swatch-primary" tabindex="0">Hover to tilt</div>
+      </article>
+      <article id="component-hover-gallery" class="specimen card">
+        <h3>Hover gallery</h3>
+        <div class="hover-gallery">
+          <div tabindex="0" class="swatch swatch-primary">P</div>
+          <div tabindex="0" class="swatch swatch-accent">A</div>
+          <div tabindex="0" class="swatch swatch-secondary">S</div>
+        </div>
+      </article>
+      <article id="component-kbd" class="specimen card">
+        <h3>Kbd</h3>
+        <div class="sample-row">
+          <span class="kbd">Ctrl</span>
+          <span>+</span>
+          <span class="kbd">S</span>
+        </div>
+      </article>
+      <article id="component-list" class="specimen card">
+        <h3>List</h3>
+        <ul class="list">
+          <li class="list-row">Design brief</li>
+          <li class="list-row">Release notes</li>
+          <li class="list-row">Test report</li>
+        </ul>
+      </article>
+      <article id="component-stat" class="specimen card">
+        <h3>Stat</h3>
+        <div class="stat">
+          <span class="muted text-sm">Open reviews</span>
+          <span class="stat-value">24</span>
+        </div>
+      </article>
+      <article id="component-status" class="specimen card">
+        <h3>Status</h3>
+        <div class="sample-row">
+          <span class="status status-success"/>
+          <span>Connected</span>
+        </div>
+      </article>
+      <article id="component-table" class="specimen card">
+        <h3>Table</h3>
+        <table id="sample-table" class="table w-full">
+          <column title="Item" width="120"/>
+          <column title="State" width="100"/>
+        </table>
+      </article>
+      <article id="component-text-rotate" class="specimen card">
+        <h3>Text rotate</h3>
+        <p id="sample-rotating-text" class="text-rotate" tabindex="0" bind:text="$rotating_text"/>
+      </article>
+      <article id="component-timeline" class="specimen card">
+        <h3>Timeline</h3>
+        <ol class="timeline">
+          <li>Draft created</li>
+          <li>Review requested</li>
+          <li>Approved</li>
+        </ol>
+      </article>
+    </div>
+  </section>
+  <section id="category-navigation" class="catalog-category flex flex-col gap-3">
+    <h2 class="card-title">Navigation</h2>
+    <div class="catalog-grid gap-3">
+      <article id="component-breadcrumbs" class="specimen card">
+        <h3>Breadcrumbs</h3>
+        <nav class="breadcrumbs sample-row" aria-label="Path">
+          <span>Projects</span>
+          <span>/</span>
+          <span>Design Studio</span>
+        </nav>
+      </article>
+      <article id="component-dock" class="specimen card">
+        <h3>Dock</h3>
+        <nav class="dock">
+          <button id="catalog-dock-home" class="btn btn-ghost" on:click="show_feedback">Home</button>
+          <button id="catalog-dock-search" class="btn btn-ghost" on:click="show_feedback">Search</button>
+        </nav>
+      </article>
+      <article id="component-link" class="specimen card">
+        <h3>Link</h3>
+        <button id="catalog-link-open-workspace-example" class="btn btn-link" on:click="show_workspace">Open workspace example</button>
+      </article>
+      <article id="component-megamenu" class="specimen card">
+        <h3>Megamenu</h3>
+        <div class="megamenu">
+          <button id="catalog-megamenu-explore-workspace" class="btn" on:click="toggle_mega">Explore workspace</button>
+          <nav id="catalog-megamenu-mega-open" bind:visible="$mega_open" class="menu sample-row">
+            <button id="catalog-megamenu-settings" class="btn btn-ghost" on:click="show_workspace">Settings</button>
+            <button id="catalog-megamenu-components" class="btn btn-ghost" on:click="browse_components">Components</button>
+          </nav>
+        </div>
+      </article>
+      <article id="component-menu" class="specimen card">
+        <h3>Menu</h3>
+        <nav class="menu">
+          <button id="catalog-menu-preferences" class="btn btn-ghost" on:click="show_workspace">Preferences</button>
+          <button id="catalog-menu-components" class="btn btn-ghost" on:click="browse_components">Components</button>
+        </nav>
+      </article>
+      <article id="component-navbar" class="specimen card">
+        <h3>Navbar</h3>
+        <nav class="navbar sample-row">
+          <span>Workspace</span>
+          <button id="catalog-navbar-settings" class="btn btn-ghost" on:click="show_workspace">Settings</button>
+        </nav>
+      </article>
+      <article id="component-pagination" class="specimen card">
+        <h3>Pagination</h3>
+        <pagination class="pagination w-full" total_pages="4" current_page="2" aria-label="Example pages"/>
+      </article>
+      <article id="component-steps" class="specimen card">
+        <h3>Steps</h3>
+        <ol class="steps sample-row">
+          <li class="step step-primary">Draft</li>
+          <li class="step step-primary">Review</li>
+          <li class="step">Publish</li>
+        </ol>
+      </article>
+      <article id="component-tabs" class="specimen card">
+        <h3>Tabs</h3>
+        <tabs class="tabs w-full">
+          <tab title="Details">
+            <p>General settings</p>
+          </tab>
+          <tab title="Activity">
+            <p>Recent updates</p>
+          </tab>
+        </tabs>
+      </article>
+    </div>
+  </section>
+  <section id="category-feedback" class="catalog-category flex flex-col gap-3">
+    <h2 class="card-title">Feedback</h2>
+    <div class="catalog-grid gap-3">
+      <article id="component-alert" class="specimen card">
+        <h3>Alert</h3>
+        <p class="alert alert-success" role="status">Your workspace is up to date.</p>
+      </article>
+      <article id="component-loading" class="specimen card">
+        <h3>Loading</h3>
+        <div class="sample-row">
+          <spinner class="loading"/>
+          <span>Loading activity</span>
+        </div>
+      </article>
+      <article id="component-progress" class="specimen card">
+        <h3>Progress</h3>
+        <progress class="progress w-full" value="60" aria-label="60 percent complete"/>
+      </article>
+      <article id="component-radial-progress" class="specimen card">
+        <h3>Radial progress</h3>
+        <radial-progress class="radial-progress" value="72" aria-label="72 percent complete"/>
+      </article>
+      <article id="component-skeleton" class="specimen card">
+        <h3>Skeleton</h3>
+        <div class="skeleton"/>
+        <div class="skeleton skeleton-short"/>
+      </article>
+      <article id="component-toast" class="specimen card">
+        <h3>Toast</h3>
+        <button id="catalog-toast-show-notification" class="btn" on:click="toggle_toast">Show notification</button>
+        <aside id="catalog-toast-toast-open" class="toast" bind:visible="$toast_open">
+          <p class="alert alert-info" role="status">Settings saved.</p>
+        </aside>
+      </article>
+      <article id="component-tooltip" class="specimen card">
+        <h3>Tooltip</h3>
+        <div class="tooltip">
+          <button id="catalog-tooltip-save" class="btn" aria-describedby="catalog-tooltip-message" on:click="show_feedback">Save</button>
+          <p id="catalog-tooltip-message" class="tooltip-content" role="tooltip">Shortcut Ctrl+S</p>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section id="category-input" class="catalog-category flex flex-col gap-3">
+    <h2 class="card-title">Data input</h2>
+    <div class="catalog-grid gap-3">
+      <article id="component-calendar" class="specimen card">
+        <h3>Calendar</h3>
+        <calendar class="calendar"/>
+      </article>
+      <article id="component-checkbox" class="specimen card">
+        <h3>Checkbox</h3>
+        <checkbox class="checkbox" checked="true">Include changelog</checkbox>
+      </article>
+      <article id="component-fieldset" class="specimen card">
+        <h3>Fieldset</h3>
+        <fieldset class="fieldset">
+          <legend class="field-label">Visibility</legend>
+          <checkbox class="checkbox">Show on profile</checkbox>
+        </fieldset>
+      </article>
+      <article id="component-file-input" class="specimen card">
+        <h3>File input</h3>
+        <div class="file-input">
+          <button id="browse-file" class="btn">Choose file</button>
+          <p id="file-selection" class="muted text-sm" role="status">No file selected</p>
+        </div>
+      </article>
+      <article id="component-filter" class="specimen card">
+        <h3>Filter</h3>
+        <div class="filter sample-row">
+          <radio id="filter-all" class="radio" group="sample-filter" checked="true">All</radio>
+          <radio id="filter-open" class="radio" group="sample-filter">Open</radio>
+        </div>
+        <p id="filter-result" class="muted text-sm" role="status" bind:text="$filter_result"/>
+      </article>
+      <article id="component-input" class="specimen card">
+        <h3>Input</h3>
+        <input class="input w-full" placeholder="Search items" aria-label="Search items"/>
+      </article>
+      <article id="component-label" class="specimen card">
+        <h3>Label</h3>
+        <label class="field-label" for="catalog-label-input">Email</label>
+        <input id="catalog-label-input" class="input w-full" placeholder="you@example.com" aria-label="Email"/>
+      </article>
+      <article id="component-otp" class="specimen card">
+        <h3>OTP</h3>
+        <input id="sample-otp" class="input otp w-full" placeholder="000000" aria-label="Six-digit verification code"/>
+        <p id="catalog-otp-otp-status" class="muted text-sm" role="status" bind:text="$otp_status"/>
+      </article>
+      <article id="component-radio" class="specimen card">
+        <h3>Radio</h3>
+        <div class="sample-row">
+          <radio class="radio" group="sample-radio" checked="true">Daily</radio>
+          <radio class="radio" group="sample-radio">Weekly</radio>
+        </div>
+      </article>
+      <article id="component-range" class="specimen card">
+        <h3>Range</h3>
+        <slider class="range w-full" min="0" max="100" step="1" value="45" aria-label="Example range" tabindex="0"/>
+      </article>
+      <article id="component-rating" class="specimen card">
+        <h3>Rating</h3>
+        <div class="rating sample-row" aria-label="Rating">
+          <radio class="radio" group="sample-rating">1</radio>
+          <radio class="radio" group="sample-rating">2</radio>
+          <radio class="radio" group="sample-rating" checked="true">3</radio>
+          <radio class="radio" group="sample-rating">4</radio>
+          <radio class="radio" group="sample-rating">5</radio>
+        </div>
+      </article>
+      <article id="component-select" class="specimen card">
+        <h3>Select</h3>
+        <select class="select w-full" aria-label="Sort order">
+          <option>Newest first</option>
+          <option>Oldest first</option>
+        </select>
+      </article>
+      <article id="component-textarea" class="specimen card">
+        <h3>Textarea</h3>
+        <textarea class="textarea w-full" placeholder="Add a note" aria-label="Add a note"/>
+      </article>
+      <article id="component-toggle" class="specimen card">
+        <h3>Toggle</h3>
+        <switch class="toggle" checked="true">Email reminders</switch>
+      </article>
+      <article id="component-validator" class="specimen card">
+        <h3>Validator</h3>
+        <input id="sample-validator" class="input validator w-full" placeholder="Use at least 3 characters" aria-label="Workspace identifier" bind:class_validator-error="$invalid"/>
+        <p id="catalog-validator-validation-status" class="muted text-sm" role="status" bind:text="$validation_status"/>
+      </article>
+    </div>
+  </section>
+  <section id="category-layout" class="catalog-category flex flex-col gap-3">
+    <h2 class="card-title">Layout</h2>
+    <div class="catalog-grid gap-3">
+      <article id="component-divider" class="specimen card">
+        <h3>Divider</h3>
+        <span>First section</span>
+        <divider class="divider w-full"/>
+        <span>Second section</span>
+      </article>
+      <article id="component-drawer" class="specimen card">
+        <h3>Drawer</h3>
+        <button id="catalog-drawer-toggle-sidebar" class="btn" on:click="toggle_drawer">Toggle sidebar</button>
+        <div class="drawer sample-row">
+          <aside id="catalog-drawer-drawer-open" class="drawer-side" bind:visible="$drawer_open">Files</aside>
+          <span>Editor</span>
+        </div>
+      </article>
+      <article id="component-footer" class="specimen card">
+        <h3>Footer</h3>
+        <footer class="footer sample-row">
+          <span>FlexUI</span>
+          <button id="catalog-footer-workspace" class="btn btn-link" on:click="show_workspace">Workspace</button>
+        </footer>
+      </article>
+      <article id="component-hero" class="specimen card">
+        <h3>Hero</h3>
+        <div class="hero">
+          <h4>Ship your next release</h4>
+          <button id="catalog-hero-get-started" class="btn btn-primary" on:click="show_feedback">Get started</button>
+        </div>
+      </article>
+      <article id="component-indicator" class="specimen card">
+        <h3>Indicator</h3>
+        <div class="indicator">
+          <button id="catalog-indicator-inbox" class="btn" on:click="show_feedback">Inbox</button>
+          <badge class="badge badge-error indicator-item">3</badge>
+        </div>
+      </article>
+      <article id="component-join" class="specimen card">
+        <h3>Join</h3>
+        <div class="join">
+          <button id="catalog-join-back" class="btn join-item" on:click="show_feedback">Back</button>
+          <button id="catalog-join-next" class="btn join-item" on:click="show_feedback">Next</button>
+        </div>
+      </article>
+      <article id="component-mask" class="specimen card">
+        <h3>Mask</h3>
+        <div class="mask mask-circle swatch swatch-primary">A</div>
+      </article>
+      <article id="component-stack" class="specimen card">
+        <h3>Stack</h3>
+        <div class="stack">
+          <div class="stack-layer"/>
+          <div class="stack-layer"/>
+          <div class="stack-top">Draft</div>
+        </div>
+      </article>
+    </div>
+  </section>
+  <section id="category-mockup" class="catalog-category flex flex-col gap-3">
+    <h2 class="card-title">Mockups</h2>
+    <div class="catalog-grid gap-3">
+      <article id="component-mockup-browser" class="specimen card">
+        <h3>Browser mockup</h3>
+        <div class="mockup-browser">
+          <p class="mockup-toolbar">studio.example</p>
+          <p class="mockup-content">Workspace</p>
+        </div>
+      </article>
+      <article id="component-mockup-code" class="specimen card">
+        <h3>Code mockup</h3>
+        <div class="mockup-code">
+          <p>$ slate build</p>
+          <p>Build finished</p>
+        </div>
+      </article>
+      <article id="component-mockup-phone" class="specimen card">
+        <h3>Phone mockup</h3>
+        <div class="mockup-phone">
+          <span class="mockup-camera"/>
+          <p>Activity</p>
+        </div>
+      </article>
+      <article id="component-mockup-window" class="specimen card">
+        <h3>Window mockup</h3>
+        <div class="mockup-window">
+          <p class="mockup-toolbar">Design Studio</p>
+          <p class="mockup-content">Your projects</p>
+        </div>
+      </article>
+    </div>
+  </section>
+</section>

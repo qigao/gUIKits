@@ -21,9 +21,10 @@
 namespace charts::ui {
 namespace {
 
-constexpr double kMinZoom = 0.5;
+constexpr double kMinZoom = 0.1;
 constexpr double kMaxZoom = 3.0;
 constexpr double kPortHitRadiusPx = 11.0;
+constexpr double kLinkHitRadiusPx = 6.0;
 constexpr double kDragStartThresholdPx = 4.0;
 // The Box borrower inspector currently caps each Widget at 1024 owned parts.
 // M0 is an intentionally bounded, fully materialized semantic graph.
@@ -33,6 +34,12 @@ std::atomic<std::uint64_t> next_graph_mount_generation{1};
 enum class GestureMode {
   Idle, ArmedNode, MoveNode, ArmedGroup, MoveGroup,
   ArmedMarquee, Marquee, Connect, BindBoundary, Pan
+};
+
+struct SelectionGuide {
+  GraphSelectionAxis axis;
+  GraphSelectionLayout operation;
+  std::uint64_t revision;
 };
 
 struct Interaction {
@@ -48,9 +55,11 @@ struct Interaction {
   std::vector<std::string> selected_nodes; // Stable multi-selection, never Element*.
   bool marquee_additive = false; // Shift+marquee, captured by one Box host.
   std::string selected_group;
+  std::string selected_edge;
   std::string source_port;
   std::string boundary_source_port; // User-picked original PortId.
   std::string status_message;
+  std::optional<SelectionGuide> selection_guide;
   double press_x = 0.0;
   double press_y = 0.0;
   double previous_x = 0.0;
@@ -89,6 +98,123 @@ const GraphEditSnapshot *visible_graph(const GraphEditDocument &model,
   const auto &committed = model.snapshot();
   if (committed.groups.empty()) return &committed;
   return model.visible_snapshot(projected) ? &projected : nullptr;
+}
+
+std::string hit_edge(const GraphEditDocument &model, const Interaction &state,
+                     double local_x, double local_y) {
+  GraphEditSnapshot projected;
+  const auto *visible = visible_graph(model, projected);
+  double x, y;
+  if (!visible || !state.view.to_world(local_x, local_y, x, y)) return {};
+  double distance = kLinkHitRadiusPx / state.view.zoom;
+  std::string_view selected;
+  for (const auto &route : visible->routes) {
+    for (std::size_t i = 1; i < route.points.size(); ++i) {
+      const auto &a = route.points[i - 1], &b = route.points[i];
+      // Validated orthogonal segments fill their axis-aligned bounds.
+      const double closest_x = std::clamp(x, std::min(a.x, b.x), std::max(a.x, b.x));
+      const double closest_y = std::clamp(y, std::min(a.y, b.y), std::max(a.y, b.y));
+      const double candidate = std::hypot(x - closest_x, y - closest_y);
+      if (candidate <= distance) {
+        distance = candidate;
+        selected = route.edge_id;
+      }
+    }
+  }
+  return std::string(selected);
+}
+
+bool fit_graph(const GraphEditDocument &model, GraphCanvasViewport &view,
+               const flexUI::Element &element) {
+  GraphEditSnapshot projected;
+  const auto *visible = visible_graph(model, projected);
+  if (!visible) return false;
+  const double infinity = std::numeric_limits<double>::infinity();
+  double left = infinity, top = infinity, right = -infinity, bottom = -infinity;
+  const auto include = [&](double x, double y) {
+    left = std::min(left, x);
+    right = std::max(right, x);
+    top = std::min(top, y);
+    bottom = std::max(bottom, y);
+  };
+  for (const auto &node : visible->nodes) {
+    include(node.x, node.y);
+    include(node.x + node.width, node.y + node.height);
+  }
+  for (const auto &group : model.snapshot().groups) {
+    if (group.collapsed || !model.group_is_visible(group.id)) continue;
+    GraphEditNode rect;
+    if (!model.group_world_rect(group.id, rect)) continue;
+    include(rect.x, rect.y);
+    include(rect.x + rect.width, rect.y + rect.height);
+  }
+  for (const auto &route : visible->routes)
+    for (const auto &point : route.points) include(point.x, point.y);
+  constexpr double margin = 24.0;
+  const double width = element.width(), height = element.height();
+  if (!std::isfinite(left) || !std::isfinite(width) || !std::isfinite(height) ||
+      width <= 2 * margin || height <= 2 * margin) return false;
+  const double zoom = std::clamp(std::min((width - 2 * margin) / (right - left),
+                                         (height - 2 * margin) / (bottom - top)),
+                                 kMinZoom, kMaxZoom);
+  view = {zoom, (width - (left + right) * zoom) / 2,
+                (height - (top + bottom) * zoom) / 2};
+  return true;
+}
+
+void paint_selection_guide(const GraphEditSnapshot &snapshot, const Interaction &state,
+                           flexUI::RenderCommandList &commands) {
+  if (!state.selection_guide || state.selection_guide->revision != snapshot.revision)
+    return;
+  const auto &guide = *state.selection_guide;
+  const bool horizontal = guide.axis == GraphSelectionAxis::Horizontal;
+  const auto origin = [horizontal](const GraphEditNode &node) {
+    return horizontal ? node.x : node.y;
+  };
+  const auto extent = [horizontal](const GraphEditNode &node) {
+    return horizontal ? node.width : node.height;
+  };
+  std::vector<const GraphEditNode *> nodes;
+  double cross_start = std::numeric_limits<double>::infinity();
+  double cross_end = -cross_start;
+  for (const auto &id : state.selected_nodes) {
+    const auto *node = find_node(snapshot, id);
+    if (!node) continue;
+    nodes.push_back(node);
+    const double cross = horizontal ? node->y : node->x;
+    cross_start = std::min(cross_start, cross);
+    cross_end = std::max(cross_end, cross + (horizontal ? node->height : node->width));
+  }
+  if (nodes.size() < 2) return;
+
+  const auto paint = flexUI::Paint::solid({0.49F, 0.78F, 1.0F, 0.85F});
+  const auto line = [&](double a, double u, double b, double v) {
+    double x0, y0, x1, y1;
+    if (state.view.to_local(horizontal ? a : u, horizontal ? u : a, x0, y0) &&
+        state.view.to_local(horizontal ? b : v, horizontal ? v : b, x1, y1))
+      commands.draw_line(static_cast<float>(x0), static_cast<float>(y0),
+                         static_cast<float>(x1), static_cast<float>(y1), paint, 1.0F);
+  };
+  const double pad = 8.0 / state.view.zoom;
+  if (guide.operation == GraphSelectionLayout::Distribute) {
+    std::sort(nodes.begin(), nodes.end(), [&](const auto *a, const auto *b) {
+      return origin(*a) < origin(*b);
+    });
+    const double rail = cross_start - pad;
+    for (std::size_t i = 1; i < nodes.size(); ++i) {
+      const double a = origin(*nodes[i - 1]) + extent(*nodes[i - 1]);
+      const double b = origin(*nodes[i]);
+      line(a, rail, b, rail);
+      line(a, rail - pad / 2, a, rail + pad / 2);
+      line(b, rail - pad / 2, b, rail + pad / 2);
+    }
+  } else {
+    const auto &node = *nodes.front();
+    double position = origin(node);
+    if (guide.operation == GraphSelectionLayout::AlignCenter) position += extent(node) / 2;
+    if (guide.operation == GraphSelectionLayout::AlignEnd) position += extent(node);
+    line(position, cross_start - pad, position, cross_end + pad);
+  }
 }
 
 bool is_group_proxy(const GraphEditDocument &model,
@@ -265,7 +391,11 @@ void build_semantic_parts(flexUI::NativeCanvasWidget &widget,
 
   host.set_attribute("role", "region");
   host.set_attribute("aria-label", "Interactive graph editor");
-  host.set_attribute("aria-keyshortcuts", "Control+Z Control+Y Control+G Control+Shift+G Shift+Click Shift+Drag Control+Alt+Drag ArrowUp ArrowDown ArrowLeft ArrowRight Delete Backspace");
+  host.set_attribute("aria-keyshortcuts",
+      "L F Control+A Control+Z Control+Y Control+G Control+Shift+G Shift+Click Shift+Drag "
+      "Control+Alt+Drag ArrowUp ArrowDown ArrowLeft ArrowRight Delete Backspace "
+      "Control+Shift+ArrowLeft Control+Shift+ArrowRight Control+Shift+ArrowUp "
+      "Control+Shift+ArrowDown Control+Shift+H Control+Shift+V Control+Alt+H Control+Alt+V");
   host.set_attribute("data-boundary-authoring", "explicit-measured");
   host.set_attribute("data-selection", "single-or-multiple");
   host.set_attribute("data-slot", "graph-canvas");
@@ -334,7 +464,7 @@ void build_semantic_parts(flexUI::NativeCanvasWidget &widget,
 // hold Element* in an application-side cache: dynamic removals can physically
 // retire a part between owner frames, invalidating any borrowed old pointer.
 void sync_semantic_parts(const GraphEditDocument &model,
-                         const Interaction &state, flexUI::Element &host) {
+                         Interaction &state, flexUI::Element &host) {
   GraphEditSnapshot projected;
   const auto *visible = visible_graph(model, projected);
   if (!visible) return;
@@ -358,6 +488,12 @@ void sync_semantic_parts(const GraphEditDocument &model,
     update_bounds(part, 0.0, 0.0, 0.0, 0.0);
     set_attr(part, "aria-hidden", "true");
   };
+
+  if (!state.selected_edge.empty() &&
+      std::none_of(snapshot.routes.begin(), snapshot.routes.end(),
+          [&](const GraphEditRoute &route) { return route.edge_id == state.selected_edge; }))
+    state.selected_edge.clear();
+  set_attr(host, "data-selected-edge", state.selected_edge);
 
   for (auto *raw : host.children()) {
     auto *part = dynamic_cast<flexUI::Element *>(raw);
@@ -472,6 +608,7 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
   const auto background = Paint::solid(Color{0.09F, 0.13F, 0.17F, 1.0F});
   const auto grid = Paint::solid(Color{0.19F, 0.24F, 0.31F, 0.5F});
   const auto link = Paint::solid(Color{0.40F, 0.71F, 0.61F, 1.0F});
+  const auto selected_link = Paint::solid(Color{0.98F, 0.76F, 0.43F, 1.0F});
   const auto light = Color{0.88F, 0.93F, 0.94F, 1.0F};
   const auto muted = Color{0.59F, 0.68F, 0.74F, 1.0F};
 
@@ -480,7 +617,8 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
   commands.clip_rect(0, 0, width, height);
 
   // A bounded visual grid, never an Element subtree or a second scene graph.
-  const double spacing = 32.0 * interaction.view.zoom;
+  double spacing = 32.0 * interaction.view.zoom;
+  while (spacing < 16.0) spacing *= 2.0;
   const double grid_start_x = std::fmod(interaction.view.pan_x, spacing);
   const double grid_start_y = std::fmod(interaction.view.pan_y, spacing);
   for (double x = grid_start_x; x < width; x += spacing)
@@ -516,6 +654,7 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
         "Arial", 11.0F, false, light);
   }
   for (const auto &route : snapshot.routes) {
+    const bool selected = route.edge_id == interaction.selected_edge;
     for (std::size_t i = 1; i < route.points.size(); ++i) {
       double x0, y0, x1, y1;
       if (!interaction.view.to_local(route.points[i - 1].x, route.points[i - 1].y,
@@ -524,7 +663,7 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
                                       x1, y1)) continue;
       commands.draw_line(static_cast<float>(x0), static_cast<float>(y0),
                          static_cast<float>(x1), static_cast<float>(y1),
-                         link, 2.0F);
+                         selected ? selected_link : link, selected ? 3.0F : 2.0F);
     }
   }
 
@@ -592,9 +731,10 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
       break;
     }
   }
+  paint_selection_guide(snapshot, interaction, commands);
   commands.restore();
 
-  commands.draw_text("GRAPH  |  drag nodes / ports / middle-pan / wheel-zoom",
+  commands.draw_text("Drag nodes or ports  |  Middle-drag to pan  |  Scroll to zoom  |  L: Layout  F: Fit  Del: Delete",
                      12.0F, 14.0F, "Arial", 10.0F, false, muted);
   if (model.has_preview()) {
     commands.draw_text("MOVE PREVIEW (uncommitted)", 12.0F, height - 8.0F,
@@ -606,6 +746,68 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
     commands.draw_text(interaction.status_message, 12.0F, height - 8.0F,
                        "Arial", 10.0F, false, muted);
   }
+}
+
+GraphEditStatus arrange_selection(Interaction &state, GraphEditDocument &document,
+                                  flexUI::Element &host, GraphSelectionAxis axis,
+                                  GraphSelectionLayout operation) {
+  const auto revision = document.snapshot().revision;
+  const auto result = state.mode != GestureMode::Idle || state.worker.pending()
+      ? GraphEditStatus{GraphEditError::Busy, "Finish the active graph gesture first"}
+      : document.layout_selection(state.selected_nodes, axis, operation);
+  if (result) {
+    const auto arranged = document.snapshot().revision;
+    state.selection_guide = SelectionGuide{axis, operation, arranged};
+    state.status_message = arranged == revision ? "Selection is already arranged" : "Selection arranged";
+  } else {
+    state.selection_guide.reset();
+    state.status_message = result.message;
+  }
+  host.mark_paint_dirty();
+  return result;
+}
+
+class GraphCanvasWidget final : public flexUI::NativeCanvasWidget {
+public:
+  GraphCanvasWidget(Callbacks callbacks, std::shared_ptr<Interaction> state)
+      : NativeCanvasWidget(std::move(callbacks)), state_(std::move(state)) {}
+
+  GraphEditStatus arrange(flexUI::Element &host, GraphSelectionAxis axis,
+                          GraphSelectionLayout operation) {
+    auto document = state_->document.lock();
+    if (!document) return {GraphEditError::Conflict, "The graph document has been retired"};
+    return arrange_selection(*state_, *document, host, axis, operation);
+  }
+
+private:
+  std::shared_ptr<Interaction> state_;
+};
+
+bool handle_layout_shortcut(const flexUI::Event &event, Interaction &state,
+                            GraphEditDocument &document, flexUI::Element &host) {
+  using Key = flexUI::KeyCode;
+  using Axis = GraphSelectionAxis;
+  using Layout = GraphSelectionLayout;
+  constexpr int control = static_cast<int>(flexUI::KeyMod::Control);
+  constexpr int shift = static_cast<int>(flexUI::KeyMod::Shift);
+  constexpr int alt = static_cast<int>(flexUI::KeyMod::Alt);
+  struct Binding { Key key; int modifiers; Axis axis; Layout operation; };
+  constexpr Binding bindings[] = {
+      {Key::Left,  control | shift, Axis::Horizontal, Layout::AlignStart},
+      {Key::Right, control | shift, Axis::Horizontal, Layout::AlignEnd},
+      {Key::Up,    control | shift, Axis::Vertical,   Layout::AlignStart},
+      {Key::Down,  control | shift, Axis::Vertical,   Layout::AlignEnd},
+      {Key::H,     control | shift, Axis::Horizontal, Layout::AlignCenter},
+      {Key::V,     control | shift, Axis::Vertical,   Layout::AlignCenter},
+      {Key::H,     control | alt,   Axis::Horizontal, Layout::Distribute},
+      {Key::V,     control | alt,   Axis::Vertical,   Layout::Distribute},
+  };
+  for (const auto &binding : bindings) {
+    if (event.key != binding.key || event.mods != binding.modifiers) continue;
+    if (!event.repeat) arrange_selection(state, document, host, binding.axis, binding.operation);
+    return true;
+  }
+  return false;
 }
 
 void cancel_pending(Interaction &state, flexUI::Element &element) {
@@ -652,6 +854,36 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
     // Escape/FocusOut can revoke it, and the frame callback drains it.
     if (state.routing_mode == GraphCanvasRoutingMode::AsyncCommit &&
         state.worker.pending()) return true;
+    if (state.mode == GestureMode::Idle &&
+        handle_layout_shortcut(event, state, model, element)) return true;
+    if (state.mode == GestureMode::Idle && event.key == KeyCode::A &&
+        event.mods == static_cast<int>(flexUI::KeyMod::Control)) {
+      GraphEditSnapshot projected;
+      const auto *visible = visible_graph(model, projected);
+      if (!visible) return false;
+      state.selected_nodes.clear();
+      for (const auto &node : visible->nodes)
+        if (find_node(model.snapshot(), node.id)) state.selected_nodes.push_back(node.id);
+      state.selected_node = state.selected_nodes.empty() ? "" : state.selected_nodes.back();
+      state.selected_group.clear();
+      state.selected_edge.clear();
+      state.selection_guide.reset();
+      state.status_message.clear();
+      element.mark_paint_dirty();
+      return true;
+    }
+    if (state.mode == GestureMode::Idle && event.mods == 0 &&
+        (event.key == KeyCode::L || event.key == KeyCode::F)) {
+      if (event.key == KeyCode::L) {
+        const auto result = model.auto_layout();
+        state.status_message = result ? "" : result.message;
+      } else {
+        state.status_message = fit_graph(model, state.view, element)
+            ? "" : "No graph bounds to fit in this view";
+      }
+      element.mark_paint_dirty();
+      return true;
+    }
     if (state.mode == GestureMode::Idle &&
         (event.mods & static_cast<int>(flexUI::KeyMod::Control)) &&
         (event.mods & static_cast<int>(flexUI::KeyMod::Shift)) &&
@@ -715,32 +947,27 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
         state.selected_node.clear();
         state.selected_nodes.clear();
         state.selected_group.clear();
+        state.selected_edge.clear();
+      }
+      state.status_message = result ? "" : result.message;
+      element.mark_paint_dirty();
+      return true;
+    }
+    if (state.mode == GestureMode::Idle &&
+        (event.key == KeyCode::Delete || event.key == KeyCode::Backspace) &&
+        (!state.selected_nodes.empty() || !state.selected_edge.empty())) {
+      const auto result = state.selected_edge.empty()
+          ? model.remove_nodes(state.selected_nodes) : model.remove_edge(state.selected_edge);
+      if (result) {
+        state.selected_node.clear();
+        state.selected_nodes.clear();
+        state.selected_edge.clear();
       }
       state.status_message = result ? "" : result.message;
       element.mark_paint_dirty();
       return true;
     }
     if (state.mode == GestureMode::Idle && !state.selected_node.empty()) {
-      // M2g: ordinary keyboard deletion uses the SAME original-node
-      // transaction as programmatic topology edits. Incident edges/ports
-      // and collapsed group proxy mappings are validated and retired as
-      // one snapshot; a locked node fails without losing its selection.
-      if (event.key == KeyCode::Delete || event.key == KeyCode::Backspace) {
-        if (state.selected_nodes.size() > 1) {
-          state.status_message = "Multiple deletion requires a distinct transaction";
-          element.mark_paint_dirty();
-          return true;
-        }
-        const auto result = model.remove_node(state.selected_node);
-        if (result) {
-          state.selected_node.clear();
-          state.selected_nodes.clear();
-          state.selected_group.clear();
-        }
-        state.status_message = result ? "" : result.message;
-        element.mark_paint_dirty();
-        return true;
-      }
       const double step = (event.mods & static_cast<int>(flexUI::KeyMod::Shift))
           ? 32.0 : 8.0;
       double dx = 0.0, dy = 0.0;
@@ -796,6 +1023,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       return true;
     }
     if (event.button != MouseButton::Left) return false;
+    state.selection_guide.reset();
     // Expanded group header is a reversible collapse affordance. Its content
     // geometry and all logical port identities remain untouched on failure.
     // The most deeply nested matching expanded header wins (smallest
@@ -822,6 +1050,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       // entire local subtree using the existing one-document transaction.
       state.selected_node.clear();
       state.selected_nodes.clear();
+      state.selected_edge.clear();
       state.selected_group = std::move(header_group);
       state.mode = GestureMode::ArmedGroup;
       state.status_message.clear();
@@ -865,6 +1094,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       return true;
     }
     if (const auto node = hit_node(model, state, x, y)) {
+      state.selected_edge.clear();
       if (is_group_proxy(model, node->id)) {
         state.selected_node.clear();
         state.selected_nodes.clear();
@@ -913,11 +1143,21 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       element.mark_paint_dirty();
       return true;
     }
+    const bool additive = (event.mods & static_cast<int>(flexUI::KeyMod::Shift)) != 0;
+    if (auto edge = additive ? std::string{} : hit_edge(model, state, x, y);
+        !edge.empty()) {
+      state.selected_edge = std::move(edge);
+      state.selected_node.clear();
+      state.selected_nodes.clear();
+      state.selected_group.clear();
+      state.status_message.clear();
+      element.mark_paint_dirty();
+      return true;
+    }
     // Blank primary down arms a Box-owned rubber-band gesture. Unlike an
     // eager blank deselect, this does NOT change stable selection until
     // MouseUp. Escape/FocusOut can cancel with no partial UI/document edit.
-    state.marquee_additive =
-        (event.mods & static_cast<int>(flexUI::KeyMod::Shift)) != 0;
+    state.marquee_additive = additive;
     state.mode = GestureMode::ArmedMarquee;
     state.status_message.clear();
     widget.request_pointer_capture();
@@ -980,6 +1220,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
     if (matching && (state.mode == GestureMode::ArmedMarquee ||
                      state.mode == GestureMode::Marquee)) {
       if (state.mode == GestureMode::Marquee) {
+        state.selected_edge.clear();
         auto selected = marquee_original_nodes(model, state, element);
         if (state.marquee_additive) {
           for (auto &id : selected)
@@ -999,6 +1240,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
         state.selected_node.clear();
         state.selected_nodes.clear();
         state.selected_group.clear();
+        state.selected_edge.clear();
       }
       state.status_message.clear();
     } else if (matching && state.mode == GestureMode::MoveNode) {
@@ -1191,7 +1433,7 @@ flexUI::WidgetRegistryError register_graph_canvas_widget(
             "GraphCanvas requires one application-owned graph document"};
   }
   return registry.register_widget(
-      "native-graph",
+      "graph",
       [document = std::move(document), mode](const flexUI::UiNodeDefinition &)
           -> std::unique_ptr<flexUI::Widget> {
         auto state = std::make_shared<Interaction>();
@@ -1239,9 +1481,17 @@ flexUI::WidgetRegistryError register_graph_canvas_widget(
           return name.substr(0, 5) == "node:" ||
                  name.substr(0, 5) == "port:";
         };
-        return std::make_unique<flexUI::NativeCanvasWidget>(std::move(callbacks));
+        return std::make_unique<GraphCanvasWidget>(std::move(callbacks), std::move(state));
       },
       flexUI::UiContentModel::Empty);
+}
+
+GraphEditStatus layout_graph_canvas_selection(flexUI::Element &host,
+                                              GraphSelectionAxis axis,
+                                              GraphSelectionLayout operation) {
+  auto *widget = dynamic_cast<GraphCanvasWidget *>(host.widget);
+  if (!widget) return {GraphEditError::InvalidInput, "The selected element is not a graph canvas"};
+  return widget->arrange(host, axis, operation);
 }
 
 } // namespace charts::ui

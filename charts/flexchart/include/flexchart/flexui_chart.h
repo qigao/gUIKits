@@ -1,10 +1,15 @@
 #pragma once
 
+#include <functional>
+#include <memory>
 #include <string>
+#include <string_view>
 
 namespace flexUI {
 class Box;
 class Element;
+class WidgetRegistry;
+struct WidgetRegistryError;
 }
 
 namespace flex::chart {
@@ -12,6 +17,13 @@ struct AstChart;
 }
 
 namespace flex::modules::chart {
+
+using ChartSpecResolver =
+    std::function<std::shared_ptr<const flex::chart::AstChart>(std::string_view)>;
+
+/// Registers a leaf XML <chart spec="..."/> using the host's chart catalog.
+flexUI::WidgetRegistryError register_chart_widget(flexUI::WidgetRegistry& registry,
+                                                  ChartSpecResolver resolve);
 
 struct ChartViewOptions {
   float width = 800.0f;

@@ -188,12 +188,18 @@ GCanvasPluginWindowHostResult GCanvasPluginWindowHost::pump_once(double delta_se
 }
 
 GCanvasPluginWindowHostResult GCanvasPluginWindowHost::run() {
+  return run(GCanvasWindowHostFrameHooks{});
+}
+
+GCanvasPluginWindowHostResult GCanvasPluginWindowHost::run(
+    GCanvasWindowHostFrameHooks hooks) {
   if (!is_owner_thread()) {
     return {fail(GCanvasPluginWindowHostErrorCode::WrongThread,
                  GCanvasPluginWindowHostStage::Runtime,
                  "gCanvas plugin composition loop must run on its owner thread")};
   }
-  return impl_->finish_window_result(impl_->window_host->run(), impl_->plugin_stop_timeout,
+  return impl_->finish_window_result(impl_->window_host->run(std::move(hooks)),
+                                     impl_->plugin_stop_timeout,
                                      GCanvasPluginWindowHostStage::Runtime);
 }
 

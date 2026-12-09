@@ -20,7 +20,9 @@
 #include <flexUI/widgets/textarea_widget.h>
 #include "renderer_capability_label.h"
 
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -311,7 +313,9 @@ void render_frame(DemoApp& app) {
     flexui_examples::media::sync_environment(app.box.get());
 
     const auto now = std::chrono::steady_clock::now();
-    const float dt = std::chrono::duration<float>(now - app.last_frame).count();
+    const float raw_dt = std::chrono::duration<float>(now - app.last_frame).count();
+    const float dt =
+        std::isfinite(raw_dt) && raw_dt > 0.0f ? (std::min)(raw_dt, 0.25f) : 0.0f;
     app.last_frame = now;
 
     app.progress += dt * 20.0f;

@@ -77,6 +77,7 @@ void SliderWidget::set_value(float value) {
         if (change_callback_) {
             change_callback_(value_);
         }
+        emit_host_change(std::to_string(value_));
     }
 }
 

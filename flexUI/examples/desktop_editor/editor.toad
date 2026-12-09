@@ -1,7 +1,7 @@
 save_target = null;
 save_in_flight = false;
 
-func save_document(event) {
+function save_document(event) {
   if (save_in_flight) {
     return null;
   };
@@ -22,7 +22,7 @@ func save_document(event) {
   };
 };
 
-func on_service_completion(value) {
+function on_service_completion(value) {
   if (save_target == null) {
     throw "save completion without a target";
   };
@@ -51,7 +51,7 @@ export("save_document");
 export("on_service_completion");
 
 preview_red = false;
-func preview_clicked(event) {
+function preview_clicked(event) {
   preview_red = !preview_red;
   if (preview_red) {
     return map {mutations: list(
@@ -74,7 +74,7 @@ export("preview_clicked");
 // The controller writes the event's routed group, never an individual child.
 // The typed override persists after hover leaves the subtree.
 group_dim = false;
-func group_clicked(event) {
+function group_clicked(event) {
   group_dim = !group_dim;
   if (group_dim) {
     return map {mutations: list(
@@ -92,7 +92,7 @@ export("group_clicked");
 // First click explicitly disables the hover-selected filter. The next click
 // enables it persistently. Only the routed group receives this mutation.
 gaussian_enabled = true;
-func gaussian_clicked(event) {
+function gaussian_clicked(event) {
   gaussian_enabled = !gaussian_enabled;
   if (gaussian_enabled) {
     return map {mutations: list(
@@ -110,7 +110,7 @@ export("gaussian_clicked");
 // The fourth swatch uses a logical radius rather than a fixed switch.
 // First click overrides hover with radius eight, next click with radius two.
 blur_wide = false;
-func blur_clicked(event) {
+function blur_clicked(event) {
   blur_wide = !blur_wide;
   if (blur_wide) {
     return map {mutations: list(

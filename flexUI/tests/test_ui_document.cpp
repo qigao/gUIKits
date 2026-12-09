@@ -512,12 +512,16 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     check_equal(compiled.program->bindings().size(), 2);
   }
 
-  it("rejects widget-only value bindings during document compilation") {
+  it("compiles widget value bindings during document compilation") {
     const auto compiled = flexUI::compile_ui_document(R"(
       ui Main { input editor { bind.value: $editor_text } }
     )");
-    check_false(static_cast<bool>(compiled));
-    check(compiled.error.code == UiDocumentErrorCode::UnknownBindingTarget);
+    check(static_cast<bool>(compiled));
+    if (compiled) {
+      check_equal(compiled.program->bindings().size(), 1);
+      check(compiled.program->bindings()[0].target == flexUI::UiBindingTargetKind::Value);
+      check_equal(compiled.program->bindings()[0].expression, "editor_text");
+    }
   }
 
   it("rejects unknown binding targets, invalid MIR, and binding limits") {

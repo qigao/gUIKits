@@ -6,6 +6,26 @@
 
 namespace flex {
 namespace chart {
+
+Color MarkRenderContext::series_color(const std::string& series, std::optional<Color> literal) {
+    if (series.empty()) return accent;
+    const Color palette[] = {accent, Color(0.12f, 0.73f, 0.52f),
+        Color(1.0f, 0.75f, 0.04f), Color(1.0f, 0.34f, 0.2f),
+        Color(0.6f, 0.4f, 0.8f), Color(0.0f, 0.8f, 0.8f)};
+    const auto [entry, inserted] = series_colors.try_emplace(
+        series, literal.value_or(palette[series_colors.size() % (sizeof(palette) / sizeof(*palette))]));
+    if (inserted) this->series.emplace_back(series, entry->second);
+    return entry->second;
+}
+
+void MarkRenderContext::record_datum(const Node& node, const Record& record,
+                                    const std::string& label,
+                                    const std::string& series, double value) {
+    if (!metadata || !std::isfinite(value)) return;
+    const auto id = record.fields.find("id");
+    metadata->data.push_back({&node,
+        id == record.fields.end() ? label : get_string_val(id->second), series, value});
+}
 namespace {
 
 constexpr size_t kMaxGeneratedRecords = 1'000'000;
@@ -28,6 +48,12 @@ std::string get_string_val(const AstValue& v) {
         return buf;
     }
     return "";
+}
+
+std::string format_chart_number(double value) {
+    char text[32];
+    std::snprintf(text, sizeof(text), std::abs(value) >= 1e7 ? "%.4g" : "%.0f", value);
+    return text;
 }
 
 double get_double_val(const AstValue& v) {

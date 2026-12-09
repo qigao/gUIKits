@@ -6,8 +6,10 @@
         "deps": [
           "flexUI_gcanvas_plugin_window_host",
           "flexUI_controller_toad",
+          "flexUI_daisyui",
           "chart_ui",
-          "sdk_salts_core"
+          "salts",
+          "native_threads"
         ],
         "includeDirs": [
           "$vcpkg/include",

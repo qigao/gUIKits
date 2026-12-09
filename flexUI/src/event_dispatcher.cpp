@@ -10,6 +10,9 @@
 #include <flexUI/element.h>
 #include <flexUI/event_dispatcher.h>
 #include <flexUI/widget.h>
+#include <flexUI/widgets/button_widget.h>
+#include <iterator>
+#include <optional>
 #include <unordered_set>
 #include <vector>
 
@@ -403,24 +406,66 @@ void EventDispatcher::dispatch(Event &event, Element *root) {
            event.type == EventType::CompositionStart ||
            event.type == EventType::CompositionUpdate || event.type == EventType::CompositionEnd) {
     target = focused_;
+  } else if (event.type == EventType::Change || event.type == EventType::Submit) {
+    target = event.target != nullptr ? event.target : focused_;
   }
 
   event.target = target;
 
-  // 处理状态变化
-  Element *click_target = handle_special_events(event, pointer_hit_target);
+  // A captured overlay gets first refusal before an obscured element gains focus.
+  const bool captured_press = event.type == EventType::MouseDown && target != pointer_hit_target;
+  Element *click_target = captured_press ? nullptr : handle_special_events(event, pointer_hit_target);
 
   // 事件冒泡
+  const auto focus_before_event = focus_revision_;
   if (target) {
     propagate_event(event, target);
+  }
+  if (captured_press && !event.handled && focus_revision_ == focus_before_event) {
+    handle_special_events(event, pointer_hit_target);
+  }
+
+  // Native button activation shares the pointer click callback and XML route.
+  const bool space_up = event.type == EventType::KeyUp && event.key == KeyCode::Space;
+  const bool space_armed = space_up && std::exchange(button_space_armed_, false);
+  const bool button_key = event.type == EventType::KeyDown &&
+      (event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter || event.key == KeyCode::Space);
+  const auto lock_modifiers = static_cast<int>(KeyMod::CapsLock) | static_cast<int>(KeyMod::NumLock);
+  const int modifiers = event.mods & ~lock_modifiers;
+  bool keyboard_click = false;
+  if ((button_key || space_armed) && target && focused_ == target && !event.handled &&
+      modifiers == 0 && focus_revision_ == focus_before_event) {
+    const auto* button = dynamic_cast<ButtonWidget*>(target->widget);
+    if (button && target->is_visible() && !button->is_disabled() && !button->is_loading() &&
+        !target->has_state("disabled") && !target->has_state("loading")) {
+      event.handled = true;
+      if (!event.repeat) {
+        if (button_key && event.key == KeyCode::Space) {
+          button_space_armed_ = true;
+        } else {
+          keyboard_click = true;
+          click_target = target;
+          if (const auto& callback = target->click_callback()) {
+            callback();
+          }
+        }
+      }
+    }
   }
 
   if (event.type == EventType::MouseWheel && !event.handled) {
     dispatch_scroll_to_ancestor(
         target, [&](Element *elem) { return scroll_from_wheel(elem, event); }, event);
   } else if (event.type == EventType::KeyDown && !event.handled) {
-    dispatch_scroll_to_ancestor(
-        target, [&](Element *elem) { return scroll_from_key(elem, event); }, event);
+    const auto shift = static_cast<int>(KeyMod::Shift);
+    if (event.key == KeyCode::Tab && (modifiers & ~shift) == 0) {
+      if (focus_revision_ == focus_before_event)
+        advance_focus(root, (modifiers & shift) != 0);
+      event.handled = focus_revision_ != focus_before_event;
+    } else {
+      dispatch_scroll_to_ancestor(
+          target, [&](Element *elem) { return scroll_from_key(elem, event); }, event);
+    }
   }
 
   // 更新捕获状态
@@ -435,7 +480,7 @@ void EventDispatcher::dispatch(Event &event, Element *root) {
     capturing_ = nullptr;
   }
 
-  if (click_target != nullptr && !event.handled) {
+  if (click_target != nullptr && (!event.handled || keyboard_click)) {
     Event click = event;
     click.type = EventType::Click;
     click.target = click_target;
@@ -443,6 +488,62 @@ void EventDispatcher::dispatch(Event &event, Element *root) {
     click.propagate = true;
     notify_framework_event(click, click_target);
   }
+}
+
+void EventDispatcher::advance_focus(Element *root, bool backwards) {
+  struct Candidate {
+    Element *element;
+    std::size_t order;
+  };
+  std::vector<Candidate> candidates;
+  std::vector<Element *> pending{root};
+  std::optional<std::size_t> focused_order;
+  std::size_t order = 0;
+  while (!pending.empty()) {
+    Element *element = pending.back();
+    pending.pop_back();
+    if (!element || !element->is_visible() || element->has_attribute("hidden") ||
+        element->has_attribute("inert"))
+      continue;
+    if (element == focused_)
+      focused_order = order;
+    if (element->focusable && element->tab_index >= 0 && !element->has_state("disabled") &&
+        !element->has_attribute("disabled"))
+      candidates.push_back({element, order});
+    ++order;
+    for (std::size_t i = element->child_count(); i > 0; --i)
+      pending.push_back(element->child_at(i - 1));
+  }
+  if (candidates.empty()) return;
+
+  std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate &a, const Candidate &b) {
+    const int left = a.element->tab_index;
+    const int right = b.element->tab_index;
+    return left > 0 && (right == 0 || left < right);
+  });
+  const auto current = std::find_if(candidates.begin(), candidates.end(), [&](const Candidate &item) {
+    return item.element == focused_;
+  });
+  if (current != candidates.end()) {
+    if (backwards)
+      set_focus((current == candidates.begin() ? candidates.back() : *std::prev(current)).element);
+    else
+      set_focus((std::next(current) == candidates.end() ? candidates.front() : *std::next(current)).element);
+    return;
+  }
+  if (focused_order) {
+    const Candidate *nearest = nullptr;
+    for (const auto &item : candidates) {
+      if (backwards ? item.order < *focused_order && (!nearest || item.order > nearest->order)
+                    : item.order > *focused_order && (!nearest || item.order < nearest->order))
+        nearest = &item;
+    }
+    if (nearest) {
+      set_focus(nearest->element);
+      return;
+    }
+  }
+  set_focus((backwards ? candidates.back() : candidates.front()).element);
 }
 
 Element *EventDispatcher::handle_special_events(Event &event, Element *pointer_hit_target) {
@@ -528,9 +629,29 @@ void EventDispatcher::notify_framework_event(const Event &event, Element *target
   }
 }
 
+void EventDispatcher::emit_semantic_event(Element *target, Event &event) {
+  if (!target) {
+    return;
+  }
+  BorrowedEventPointerScope guard(dispatch_depth_);
+  event.target = target;
+  for (Element *elem : get_ancestors(target)) {
+    if (event.handled && !event.propagate) {
+      break;
+    }
+    if (callback_) {
+      callback_(*elem, event);
+    }
+    if (framework_callback_) {
+      framework_callback_(*elem, event);
+    }
+  }
+}
+
 void EventDispatcher::set_focus(Element *elem) {
   if (focused_ == elem)
     return;
+  button_space_armed_ = false;
   ++focus_revision_;
 
   // Focus callbacks may synchronously run the application while the target

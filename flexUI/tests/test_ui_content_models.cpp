@@ -155,4 +155,38 @@ spec("FlexUI node content models have no construction side effects") {
     check_equal(value.source.column, 11);
     check_equal(value.source.length, 6);
   }
+
+  it("enforces allowed_child_tags and consumes_children_as_model invariants") {
+    UiNodeDescriptor schema{UiNodeKind::Widget, UiContentModel::Children};
+    schema.allowed_child_tags = {"option"};
+    schema.consumes_children_as_model = true;
+    check_true(schema.valid());
+
+    UiNodeDescriptor bad_empty_tag = schema;
+    bad_empty_tag.allowed_child_tags.push_back("");
+    check_false(bad_empty_tag.valid());
+
+    UiNodeDescriptor bad_dup_tag = schema;
+    bad_dup_tag.allowed_child_tags.push_back("option");
+    check_false(bad_dup_tag.valid());
+
+    UiNodeDescriptor bad_model_empty{UiNodeKind::Widget, UiContentModel::Empty};
+    bad_model_empty.consumes_children_as_model = true;
+    check_false(bad_model_empty.valid());
+
+    auto parent = node();
+    auto good_child = node();
+    good_child.tag = "option";
+    parent.children.push_back(good_child);
+    check_false(static_cast<bool>(schema.validate_content(parent)));
+
+    auto bad_child = node();
+    bad_child.tag = "button";
+    bad_child.source = {19, 5, 6};
+    parent.children.push_back(bad_child);
+    const auto err = schema.validate_content(parent);
+    check(err.code == UiDocumentErrorCode::InvalidNode);
+    check_equal(err.line, 19);
+    check_equal(err.column, 5);
+  }
 }

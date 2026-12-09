@@ -1,11 +1,48 @@
 {
   "targets": {
+    "softphone_libre": {
+      "when": { "os": ["linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "baresip-libre", "pc": "libre", "static": true }
+    },
+    "softphone_openssl": {
+      "when": { "os": "windows" },
+      "provider": { "root": "$vcpkg", "port": "openssl", "pc": "openssl", "static": true }
+    },
+    "softphone_libre_windows": {
+      "when": { "os": "windows" },
+      "provider": { "root": "$vcpkg" },
+      "public": {
+        "deps": ["softphone_openssl"],
+        "includeDirs": ["$vcpkg/include/re"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["re", "z", "winpthread", "qwave", "iphlpapi", "wsock32", "ws2_32", "dbghelp"]
+      }
+    },
+    "softphone_sip_messaging": {
+      "kind": "shared",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["sip_messaging.cpp"] },
+      "public": { "includeDirs": ["."] },
+      "private": { "defines": { "RELAY_SIP_EXPORTS": null } },
+      "variants": [
+        {
+          "when": { "os": "windows" },
+          "private": { "deps": ["softphone_libre_windows"], "defines": { "WIN32": null }, "libs": ["crypt32"] }
+        },
+        {
+          "when": { "os": ["linux", "macos"] },
+          "private": { "deps": ["softphone_libre"], "flags": ["-fvisibility=hidden"] }
+        },
+        { "when": { "os": "linux" }, "private": { "linkFlags": ["-Wl,--exclude-libs,ALL"] } }
+      ]
+    },
     "flexui_softphone": {
       "kind": "executable",
+      "testOnly": false,
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "icons.cpp", "profile.cpp"] },
       "private": {
-        "deps": ["flexUI_gcanvas_window_host"],
+        "deps": ["flexUI_gcanvas_window_host", "softphone_sip_messaging"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -33,7 +70,23 @@
           "inputs": ["local-preview.jpg"],
           "outputs": ["$builddir/bin/relay_assets/local-preview.jpg"]
         }
-      ]
+      ],
+      "test": {
+        "name": "test_flexui_softphone_chat",
+        "labels": ["flexui", "integration", "gpu"],
+        "args": ["--smoke"]
+      }
+    },
+    "flexui_softphone_sip_test": {
+      "kind": "header_only",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "runtimeDeps": ["flexui_softphone"],
+      "test": {
+        "name": "test_flexui_softphone_sip_loopback",
+        "labels": ["flexui", "integration", "gpu"],
+        "program": "python",
+        "args": ["$root/flexUI/examples/softphone/sip_loopback_test.py", "${artifact:flexui_softphone}"]
+      }
     }
   }
 }

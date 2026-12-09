@@ -84,6 +84,7 @@ struct ScriptEventSnapshot {
   double timestamp_ms = 0.0;
   bool handled = false;
   bool propagate = true;
+  std::optional<UiActivatedItem> item;
 };
 
 enum class ScriptCallbackKind {

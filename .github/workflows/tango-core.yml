@@ -8,7 +8,8 @@ on:
       - '.github/workflows/tango-core.yml'
       - '.github/actions/setup-slate/**'
       - '.ci/tango/**'
-      - 'slates/SaltsBase.json'
+      - 'slates/SDKReleases.json'
+      - 'slates/System.json'
   push:
     branches: [master]
     paths:
@@ -17,7 +18,8 @@ on:
       - '.github/workflows/tango-core.yml'
       - '.github/actions/setup-slate/**'
       - '.ci/tango/**'
-      - 'slates/SaltsBase.json'
+      - 'slates/SDKReleases.json'
+      - 'slates/System.json'
 
 permissions:
   contents: read
@@ -72,7 +74,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/stun-sdk-archives
-          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('.github/scripts/restore-flexui-tango-sdk.py') }}
+          key: stun-tango-sdk-${{ env.SDK_PROFILE }}-${{ hashFiles('slates/SDKReleases.json') }}
 
       - name: Restore canonical published SDK prefixes
         shell: bash
@@ -81,7 +83,7 @@ jobs:
           python .github/scripts/restore-flexui-tango-sdk.py \
             --sdk "$RUNNER_TEMP/stun-native-sdk" \
             --archives "$RUNNER_TEMP/stun-sdk-archives" \
-            --profile "$SDK_PROFILE" --packages salts-base --export-env
+            --profile "$SDK_PROFILE" --sdk-set tango --export-env
 
       - name: Build and run native Tango tests
         shell: bash

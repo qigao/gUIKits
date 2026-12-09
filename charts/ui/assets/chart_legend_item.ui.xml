@@ -3,7 +3,7 @@
   <span attr:data-slot="chart-legend-item" attr:role="listitem"
         attr:data-state="normal" class="flex items-center gap-2">
     <span attr:data-slot="chart-legend-indicator" attr:aria-hidden="true"
-          class="h-2 w-2 rounded-full bg-muted" />
+          class="h-2 w-2 rounded-full" />
     <span attr:data-slot="chart-legend-label" />
   </span>
 </ui>

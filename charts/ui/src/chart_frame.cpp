@@ -240,7 +240,7 @@ flexUI::Element* create_chart_legend_item(flexUI::Box& box,
   auto* indicator = box.create("span");
   indicator->set_attribute("data-slot", "chart-legend-indicator");
   indicator->set_attribute("aria-hidden", "true");
-  indicator->add_utilities("h-2 w-2 rounded-full bg-muted");
+  indicator->add_utilities("h-2 w-2 rounded-full");
   if (!css_color.empty()) {
     indicator->set_custom_property("--series-color", std::string(css_color));
   }
@@ -269,6 +269,8 @@ void set_chart_tooltip_state(ChartFrame& frame,
     throw std::invalid_argument(
         "chart tooltip coordinates must be provided as an x/y pair");
   }
+  const auto x = state.x ? pixel_value(*state.x) : std::string{};
+  const auto y = state.y ? pixel_value(*state.y) : std::string{};
 
   frame.tooltip->set_text(state.text);
   frame.tooltip->set_attribute("data-state",
@@ -276,8 +278,11 @@ void set_chart_tooltip_state(ChartFrame& frame,
   frame.tooltip->set_attribute("aria-hidden", state.active ? "false" : "true");
   frame.tooltip->toggle_utility("hidden", !state.active);
   if (state.x) {
-    frame.tooltip->set_custom_property("--tooltip-x", pixel_value(*state.x));
-    frame.tooltip->set_custom_property("--tooltip-y", pixel_value(*state.y));
+    frame.tooltip->set_custom_property("--tooltip-x", x);
+    frame.tooltip->set_custom_property("--tooltip-y", y);
+  } else {
+    frame.tooltip->remove_custom_property("--tooltip-x");
+    frame.tooltip->remove_custom_property("--tooltip-y");
   }
 }
 

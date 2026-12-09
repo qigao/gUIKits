@@ -1,9 +1,25 @@
 #include <flexUI/binding_runtime.h>
 
+#include <flexUI/box.h>
 #include <flexUI/element.h>
+#include <flexUI/keyed_repeater.h>
 #include <flexUI/style_property.h>
 #include <flexUI/text_value_widget.h>
+#include <flexUI/ui_document.h>
+#include <flexUI/virtual_window.h>
 #include <flexUI/widget.h>
+#include <flexUI/widget_registry.h>
+#include <flexUI/widgets/badge_widget.h>
+#include <flexUI/widgets/button_widget.h>
+#include <flexUI/widgets/checkbox_widget.h>
+#include <flexUI/widgets/dropdown_widget.h>
+#include <flexUI/widgets/input_widget.h>
+#include <flexUI/widgets/label_widget.h>
+#include <flexUI/widgets/select_widget.h>
+#include <flexUI/widgets/slider_widget.h>
+#include <flexUI/widgets/switch_widget.h>
+#include <flexUI/widgets/tabs_widget.h>
+#include <flexUI/widgets/textarea_widget.h>
 
 #include <flex/core/cmeta_types.h>
 #include <flex/core/expr_mir.h>
@@ -27,7 +43,7 @@ namespace flexUI {
 
 namespace {
 
-enum class InputKind : std::uint8_t { Number, Bool, String };
+enum class InputKind : std::uint8_t { Number, Bool, String, List };
 
 struct InputRecord {
   InputKind kind = InputKind::Number;
@@ -98,6 +114,91 @@ struct ValueTarget {
   std::shared_ptr<ValueObserverRegistration> observer;
 };
 
+struct WidgetChangeObserverRegistration {
+  explicit WidgetChangeObserverRegistration(Widget& target) : widget(target) {}
+
+  ~WidgetChangeObserverRegistration() {
+    if (id != 0) {
+      widget.remove_change_observer(id);
+    }
+  }
+
+  Widget& widget;
+  Widget::ChangeObserverId id = 0;
+};
+
+struct CheckedTarget {
+  CheckboxWidget* checkbox = nullptr;
+  SwitchWidget* toggle = nullptr;
+  bool previous = false;
+  std::shared_ptr<WidgetChangeObserverRegistration> observer;
+};
+
+struct SelectedTarget {
+  DropdownWidget* dropdown = nullptr;
+  SelectWidget* select = nullptr;
+  TabsWidget* tabs = nullptr;
+  std::string previous;
+  std::shared_ptr<WidgetChangeObserverRegistration> observer;
+};
+
+struct VisibleTarget {
+  bool previous = true;
+};
+
+struct DisabledTarget {
+  bool previous_disabled = false;
+  std::optional<std::string> previous_aria;
+};
+
+enum class RepeatBindingKind : std::uint8_t {
+  Text,
+  Classes,
+  ClassToggle,
+  Attribute,
+  Visible,
+  Disabled,
+};
+
+struct RepeatLocalBinding {
+  RepeatBindingKind kind = RepeatBindingKind::Text;
+  std::string target_name;
+  std::string field_name;
+};
+
+struct RepeatRowInstance {
+  Element* root = nullptr;
+  std::vector<std::pair<Element*, RepeatLocalBinding>> bindings;
+};
+
+struct RepeatState {
+  Box* box = nullptr;
+  Element* host = nullptr;
+  std::string key_field;
+  std::string item_alias;
+  UiNodeDefinition template_root;
+  std::optional<WidgetRegistry> registry;
+  std::size_t key_capacity = UiKeyedRepeater::kDefaultKeyCapacity;
+  bool virtualized = false;
+  float item_height = 0.0f;
+  float gap = 0.0f;
+  std::size_t overscan = 3;
+  Element* top_spacer = nullptr;
+  Element* window_container = nullptr;
+  Element* bottom_spacer = nullptr;
+  VirtualWindowSlice last_slice{};
+  float last_scroll_y = 0.0f;
+  float last_viewport_height = 0.0f;
+  bool slice_initialized = false;
+  std::unique_ptr<UiKeyedRepeater> repeater;
+  std::unordered_map<Element*, RepeatRowInstance> rows;
+  UiBindingTargets::RepeatItemClickCallback click_callback;
+};
+
+struct RepeatTarget {
+  std::shared_ptr<RepeatState> state;
+};
+
 struct CustomPropertyTarget {
   std::string name;
   std::optional<std::string> previous;
@@ -112,10 +213,134 @@ struct StyleNumberTarget {
 using BindingTarget =
     std::variant<ClassTarget, ClassListTarget, UtilityTarget,
                  UtilityListTarget, AttributeTarget, TextTarget, ValueTarget,
-                 CustomPropertyTarget, StyleNumberTarget>;
+                 CheckedTarget, SelectedTarget, VisibleTarget, DisabledTarget,
+                 RepeatTarget, CustomPropertyTarget, StyleNumberTarget>;
 
-enum class BindingSource : std::uint8_t { StringInput, BoolExpression,
-                                          NumberExpression };
+enum class BindingSource : std::uint8_t {
+  StringInput,
+  BoolInput,
+  ListInput,
+  BoolExpression,
+  NumberExpression,
+};
+
+std::string unwrap_item_binding(const std::string& raw,
+                                const std::string& alias) {
+  std::string expr;
+  if (raw.size() >= 3 && raw[0] == '$' &&
+      ((raw[1] == '{' && raw.back() == '}') ||
+       (raw[1] == '(' && raw.back() == ')'))) {
+    expr = raw.substr(2, raw.size() - 3);
+  } else if (raw.size() >= 2 && raw[0] == '$') {
+    expr = raw.substr(1);
+  } else {
+    return {};
+  }
+  const auto first = expr.find_first_not_of(" \t\r\n");
+  if (first == std::string::npos) return {};
+  const auto last = expr.find_last_not_of(" \t\r\n");
+  expr = expr.substr(first, last - first + 1);
+  const std::string prefix = alias + ".";
+  if (expr.rfind(prefix, 0) != 0 || expr.size() <= prefix.size()) {
+    return {};
+  }
+  return expr.substr(prefix.size());
+}
+
+void collect_repeat_row_bindings(const UiNodeDefinition& def, Element& elem,
+                                 const std::string& alias,
+                                 RepeatRowInstance& row) {
+  for (const auto& [name, value] : def.properties) {
+    if (name.rfind("bind.", 0) != 0) continue;
+    const auto* raw = std::get_if<std::string>(&value);
+    if (!raw) continue;
+    const std::string field = unwrap_item_binding(*raw, alias);
+    if (field.empty()) continue;
+    const std::string target = name.substr(5);
+    if (target == "text") {
+      row.bindings.emplace_back(
+          &elem, RepeatLocalBinding{RepeatBindingKind::Text, {}, field});
+    } else if (target == "classes") {
+      row.bindings.emplace_back(
+          &elem, RepeatLocalBinding{RepeatBindingKind::Classes, {}, field});
+    } else if (target == "visible") {
+      row.bindings.emplace_back(
+          &elem, RepeatLocalBinding{RepeatBindingKind::Visible, {}, field});
+    } else if (target == "disabled") {
+      row.bindings.emplace_back(
+          &elem, RepeatLocalBinding{RepeatBindingKind::Disabled, {}, field});
+    } else if (target.rfind("class_", 0) == 0 && target.size() > 6) {
+      row.bindings.emplace_back(
+          &elem,
+          RepeatLocalBinding{RepeatBindingKind::ClassToggle, target.substr(6), field});
+    } else if (target.rfind("attr_", 0) == 0 && target.size() > 5) {
+      row.bindings.emplace_back(
+          &elem,
+          RepeatLocalBinding{RepeatBindingKind::Attribute, target.substr(5), field});
+    }
+  }
+
+  // Walk non-widget-owned children in lockstep with def.children.
+  std::vector<Element*> app_children;
+  app_children.reserve(elem.children().size());
+  for (auto* child : elem.children()) {
+    auto* child_elem = static_cast<Element*>(child);
+    if (child_elem && !child_elem->is_widget_owned()) {
+      app_children.push_back(child_elem);
+    }
+  }
+  const std::size_t count = std::min(def.children.size(), app_children.size());
+  for (std::size_t i = 0; i < count; ++i) {
+    collect_repeat_row_bindings(def.children[i], *app_children[i], alias, row);
+  }
+}
+
+void project_element_text(Element& elem, const std::string& text) {
+  if (auto* label = dynamic_cast<LabelWidget*>(elem.widget)) {
+    if (label->text() != text) label->set_text(text);
+  } else if (auto* button = dynamic_cast<ButtonWidget*>(elem.widget)) {
+    if (button->text() != text) button->set_text(text);
+  } else if (auto* badge = dynamic_cast<BadgeWidget*>(elem.widget)) {
+    if (badge->text() != text) badge->set_text(text);
+  }
+  if (elem.text() != text) {
+    elem.set_text(text);
+  }
+}
+
+void project_element_disabled(Element& elem, bool disabled) {
+  if (disabled) {
+    elem.set_attribute("disabled");
+  } else {
+    elem.remove_attribute("disabled");
+  }
+  elem.set_attribute("aria-disabled", disabled ? "true" : "false");
+  elem.set_state("disabled", disabled);
+  if (auto* w = dynamic_cast<ButtonWidget*>(elem.widget)) {
+    if (w->is_disabled() != disabled) w->set_disabled(disabled);
+  } else if (auto* w = dynamic_cast<InputWidget*>(elem.widget)) {
+    if (w->is_disabled() != disabled) w->set_disabled(disabled);
+  } else if (auto* w = dynamic_cast<TextAreaWidget*>(elem.widget)) {
+    if (w->is_disabled() != disabled) w->set_disabled(disabled);
+  } else if (auto* w = dynamic_cast<CheckboxWidget*>(elem.widget)) {
+    if (w->is_disabled() != disabled) w->set_disabled(disabled);
+  } else if (auto* w = dynamic_cast<SwitchWidget*>(elem.widget)) {
+    if (w->is_disabled() != disabled) w->set_disabled(disabled);
+  } else if (auto* w = dynamic_cast<SliderWidget*>(elem.widget)) {
+    if (w->is_disabled() != disabled) w->set_disabled(disabled);
+  } else if (auto* w = dynamic_cast<SelectWidget*>(elem.widget)) {
+    if (w->is_disabled() != disabled) w->set_disabled(disabled);
+  }
+}
+
+std::string resolve_item_key(const UiListItem& item,
+                             const std::string& key_field) {
+  if (!key_field.empty()) {
+    const std::string from_field = item.field_string(key_field);
+    if (!from_field.empty()) return from_field;
+  }
+  return item.key;
+}
 
 std::string target_key(const Element& target, const BindingTarget& binding_target) {
   const auto address = reinterpret_cast<std::uintptr_t>(&target);
@@ -141,6 +366,16 @@ std::string target_key(const Element& target, const BindingTarget& binding_targe
           prefix = "text:";
         } else if constexpr (std::is_same_v<T, ValueTarget>) {
           prefix = "value:";
+        } else if constexpr (std::is_same_v<T, CheckedTarget>) {
+          prefix = "checked:";
+        } else if constexpr (std::is_same_v<T, SelectedTarget>) {
+          prefix = "selected:";
+        } else if constexpr (std::is_same_v<T, VisibleTarget>) {
+          prefix = "visible:";
+        } else if constexpr (std::is_same_v<T, DisabledTarget>) {
+          prefix = "disabled:";
+        } else if constexpr (std::is_same_v<T, RepeatTarget>) {
+          prefix = "repeat:";
         } else if constexpr (std::is_same_v<T, CustomPropertyTarget>) {
           prefix = "custom-property:";
           name = value.name;
@@ -156,6 +391,39 @@ std::string target_key(const Element& target, const BindingTarget& binding_targe
 }
 
 }  // namespace
+
+std::string UiListItem::field_string(const std::string& name,
+                                     const std::string& fallback) const {
+  const auto it = fields.find(name);
+  if (it == fields.end()) return fallback;
+  if (const auto* s = std::get_if<std::string>(&it->second)) return *s;
+  if (const auto* b = std::get_if<bool>(&it->second)) return *b ? "true" : "false";
+  if (const auto* n = std::get_if<double>(&it->second)) {
+    return std::isfinite(*n) ? format_number(*n, "") : fallback;
+  }
+  return fallback;
+}
+
+bool UiListItem::field_bool(const std::string& name, bool fallback) const {
+  const auto it = fields.find(name);
+  if (it == fields.end()) return fallback;
+  if (const auto* b = std::get_if<bool>(&it->second)) return *b;
+  if (const auto* n = std::get_if<double>(&it->second)) return *n != 0.0;
+  if (const auto* s = std::get_if<std::string>(&it->second)) {
+    return !s->empty() && *s != "false" && *s != "0";
+  }
+  return fallback;
+}
+
+double UiListItem::field_number(const std::string& name, double fallback) const {
+  const auto it = fields.find(name);
+  if (it == fields.end()) return fallback;
+  if (const auto* n = std::get_if<double>(&it->second)) {
+    return std::isfinite(*n) ? *n : fallback;
+  }
+  if (const auto* b = std::get_if<bool>(&it->second)) return *b ? 1.0 : 0.0;
+  return fallback;
+}
 
 struct UiDataContext::Impl {
   explicit Impl(std::function<void()> callback)
@@ -186,6 +454,7 @@ struct UiDataContext::Impl {
   std::unordered_map<flex::Symbol, InputRecord, flex::SymbolHash> records;
   std::unordered_map<flex::Symbol, double, flex::SymbolHash> numeric_values;
   std::unordered_map<flex::Symbol, std::string, flex::SymbolHash> string_values;
+  std::unordered_map<flex::Symbol, UiListModel, flex::SymbolHash> list_values;
   std::function<void()> invalidated;
   std::function<bool(flex::Symbol)> input_in_use;
   std::uint64_t global_revision = 0;
@@ -234,6 +503,30 @@ void UiDataContext::set_string(const std::string& name, std::string value) {
   }
   impl_->string_values[symbol] = std::move(value);
   impl_->commit(symbol, InputKind::String);
+}
+
+void UiDataContext::set_list(const std::string& name, UiListModel items) {
+  impl_->validate_name(name);
+  if (items.size() > kMaxListItems) {
+    throw std::invalid_argument("UI list input exceeds maximum item count: " + name);
+  }
+  for (const auto& item : items) {
+    for (const auto& [field_name, field_value] : item.fields) {
+      if (const auto* number = std::get_if<double>(&field_value)) {
+        if (!std::isfinite(*number)) {
+          throw std::invalid_argument("UI list numeric field must be finite: " + field_name);
+        }
+      }
+    }
+  }
+  impl_->validate_kind(name, InputKind::List);
+  const flex::Symbol symbol(name);
+  auto it = impl_->list_values.find(symbol);
+  if (it != impl_->list_values.end() && it->second == items) {
+    return;
+  }
+  impl_->list_values[symbol] = std::move(items);
+  impl_->commit(symbol, InputKind::List);
 }
 
 bool UiDataContext::commit_existing_number(const std::string& name,
@@ -291,6 +584,25 @@ bool UiDataContext::commit_existing_string(const std::string& name,
   return true;
 }
 
+bool UiDataContext::commit_existing_list(const std::string& name,
+                                         UiListModel& value) noexcept {
+  const flex::Symbol symbol(name);
+  auto record = impl_->records.find(symbol);
+  auto stored = impl_->list_values.find(symbol);
+  if (record == impl_->records.end() || stored == impl_->list_values.end() ||
+      record->second.kind != InputKind::List ||
+      value.size() > kMaxListItems ||
+      impl_->global_revision == std::numeric_limits<std::uint64_t>::max()) {
+    std::terminate();
+  }
+  if (stored->second == value) {
+    return false;
+  }
+  stored->second.swap(value);
+  record->second.version = ++impl_->global_revision;
+  return true;
+}
+
 bool UiDataContext::erase(const std::string& name) {
   const flex::Symbol symbol(name);
   if (impl_->input_in_use && impl_->input_in_use(symbol)) {
@@ -302,6 +614,7 @@ bool UiDataContext::erase(const std::string& name) {
   }
   impl_->numeric_values.erase(symbol);
   impl_->string_values.erase(symbol);
+  impl_->list_values.erase(symbol);
   ++impl_->global_revision;
   if (impl_->invalidated) {
     impl_->invalidated();
@@ -351,6 +664,18 @@ const std::string& UiDataContext::string(const std::string& name) const {
     throw std::invalid_argument("UI input is not a string: " + name);
   }
   return impl_->string_values.at(symbol);
+}
+
+const UiListModel& UiDataContext::list(const std::string& name) const {
+  const flex::Symbol symbol(name);
+  auto record = impl_->records.find(symbol);
+  if (record == impl_->records.end()) {
+    throw std::invalid_argument("UI input does not exist: " + name);
+  }
+  if (record->second.kind != InputKind::List) {
+    throw std::invalid_argument("UI input is not a list: " + name);
+  }
+  return impl_->list_values.at(symbol);
 }
 
 struct UiBindingRuntime::Impl {
@@ -410,7 +735,8 @@ struct UiBindingRuntime::Impl {
     for (const auto& name : names) {
       const flex::Symbol symbol(name);
       auto it = data.impl_->records.find(symbol);
-      if (it == data.impl_->records.end() || it->second.kind == InputKind::String) {
+      if (it == data.impl_->records.end() ||
+          (it->second.kind != InputKind::Number && it->second.kind != InputKind::Bool)) {
         throw std::invalid_argument(
             "MIR UI expression requires declared numeric or bool inputs: " + name);
       }
@@ -547,6 +873,52 @@ struct UiBindingRuntime::Impl {
           } else if constexpr (std::is_same_v<T, ValueTarget>) {
             target.observer.reset();
             target.widget->set_text_value(target.previous);
+          } else if constexpr (std::is_same_v<T, CheckedTarget>) {
+            target.observer.reset();
+            if (target.checkbox) target.checkbox->set_checked(target.previous);
+            else if (target.toggle) target.toggle->set_checked(target.previous);
+          } else if constexpr (std::is_same_v<T, SelectedTarget>) {
+            target.observer.reset();
+            if (target.dropdown) target.dropdown->set_selected_value(target.previous);
+            else if (target.tabs) target.tabs->set_active_id(target.previous);
+            else if (target.select) {
+              target.select->set_selected_index(target.select->find_option_index(target.previous));
+            }
+          } else if constexpr (std::is_same_v<T, VisibleTarget>) {
+            if (target.previous) {
+              binding.element->remove_attribute("hidden");
+            } else {
+              binding.element->set_attribute("hidden");
+            }
+            binding.element->set_visible(target.previous);
+          } else if constexpr (std::is_same_v<T, DisabledTarget>) {
+            project_element_disabled(*binding.element, target.previous_disabled);
+            if (target.previous_aria) {
+              binding.element->set_attribute("aria-disabled", *target.previous_aria);
+            } else {
+              binding.element->remove_attribute("aria-disabled");
+            }
+          } else if constexpr (std::is_same_v<T, RepeatTarget>) {
+            if (target.state) {
+              if (target.state->repeater) {
+                target.state->repeater->clear();
+                target.state->repeater.reset();
+              }
+              if (target.state->virtualized && target.state->host) {
+                if (target.state->top_spacer) {
+                  target.state->host->remove(target.state->top_spacer);
+                  target.state->top_spacer = nullptr;
+                }
+                if (target.state->window_container) {
+                  target.state->host->remove(target.state->window_container);
+                  target.state->window_container = nullptr;
+                }
+                if (target.state->bottom_spacer) {
+                  target.state->host->remove(target.state->bottom_spacer);
+                  target.state->bottom_spacer = nullptr;
+                }
+              }
+            }
           } else if constexpr (std::is_same_v<T, CustomPropertyTarget>) {
             if (target.previous) {
               binding.element->set_custom_property(target.name, *target.previous);
@@ -645,6 +1017,71 @@ UiBindingHandle UiBindingRuntime::bind_compiled_class(
       ClassTarget{class_name, target.class_names().count(class_name) > 0};
   binding.source = BindingSource::BoolExpression;
   impl_->attach_expression(dependencies, std::move(program), binding);
+  return impl_->add_binding(std::move(binding));
+}
+
+UiBindingHandle UiBindingRuntime::bind_compiled_visible(
+    Element& target,
+    const std::vector<std::string>& dependencies,
+    std::shared_ptr<const flex::MirExpressionProgram> program) {
+  if (!program || !program->uses_jit()) {
+    throw std::invalid_argument(
+        "shared MIR UI bindings require an immutable JIT artifact");
+  }
+  Impl::Binding binding;
+  binding.element = &target;
+  binding.target = VisibleTarget{target.is_visible()};
+  binding.source = BindingSource::BoolExpression;
+  impl_->attach_expression(dependencies, std::move(program), binding);
+  return impl_->add_binding(std::move(binding));
+}
+
+UiBindingHandle UiBindingRuntime::bind_compiled_disabled(
+    Element& target,
+    const std::vector<std::string>& dependencies,
+    std::shared_ptr<const flex::MirExpressionProgram> program) {
+  if (!program || !program->uses_jit()) {
+    throw std::invalid_argument(
+        "shared MIR UI bindings require an immutable JIT artifact");
+  }
+  const std::string* prev_aria = target.attribute("aria-disabled");
+  Impl::Binding binding;
+  binding.element = &target;
+  binding.target = DisabledTarget{
+      target.has_attribute("disabled") || target.has_state("disabled"),
+      prev_aria ? std::optional<std::string>(*prev_aria) : std::nullopt};
+  binding.source = BindingSource::BoolExpression;
+  impl_->attach_expression(dependencies, std::move(program), binding);
+  return impl_->add_binding(std::move(binding));
+}
+
+UiBindingHandle UiBindingRuntime::bind_repeat(
+    Box& box, Element& host, std::string list_input, std::string key_field,
+    std::string item_alias, const UiNodeDefinition& template_root,
+    const WidgetRegistry* registry, UiRepeatOptions options) {
+  impl_->require_input(list_input, InputKind::List);
+  auto state = std::make_shared<RepeatState>();
+  state->box = &box;
+  state->host = &host;
+  state->key_field = std::move(key_field);
+  state->item_alias = item_alias.empty() ? std::string("item") : std::move(item_alias);
+  state->template_root = template_root;
+  state->key_capacity = options.key_capacity;
+  state->virtualized = options.virtualized;
+  state->item_height = options.item_height;
+  state->gap = options.gap;
+  state->overscan = options.overscan;
+  if (registry) {
+    state->registry = *registry;
+  }
+
+  const flex::Symbol input_symbol(list_input);
+  Impl::Binding binding;
+  binding.element = &host;
+  binding.target = RepeatTarget{std::move(state)};
+  binding.source = BindingSource::ListInput;
+  binding.string_input = input_symbol;
+  binding.dependencies = {input_symbol};
   return impl_->add_binding(std::move(binding));
 }
 
@@ -810,6 +1247,113 @@ UiBindingHandle UiBindingTargets::bind_value(Element& target,
   return runtime_->impl_->add_binding(std::move(binding));
 }
 
+UiBindingHandle UiBindingTargets::bind_checked(Element& target,
+                                               std::string bool_input) {
+  runtime_->impl_->require_input(bool_input, InputKind::Bool);
+  auto* checkbox = target.widget ? dynamic_cast<CheckboxWidget*>(target.widget) : nullptr;
+  auto* toggle = target.widget ? dynamic_cast<SwitchWidget*>(target.widget) : nullptr;
+  if (!checkbox && !toggle) {
+    throw std::invalid_argument(
+        "bind_checked() requires a CheckboxWidget or SwitchWidget");
+  }
+  Widget& widget = checkbox ? static_cast<Widget&>(*checkbox) : static_cast<Widget&>(*toggle);
+  const bool previous = checkbox ? checkbox->is_checked() : toggle->is_checked();
+
+  const flex::Symbol input_symbol(bool_input);
+  UiBindingRuntime::Impl::Binding binding;
+  binding.element = &target;
+  binding.target = CheckedTarget{
+      checkbox, toggle, previous,
+      std::make_shared<WidgetChangeObserverRegistration>(widget)};
+  binding.source = BindingSource::BoolInput;
+  binding.string_input = input_symbol;
+  binding.dependencies = {input_symbol};
+
+  auto& observer = std::get<CheckedTarget>(binding.target).observer;
+  observer->id = widget.add_change_observer(
+      [runtime = runtime_, registration = std::weak_ptr(observer),
+       input = std::move(bool_input)](const std::string& value) {
+        if (!registration.expired() && !runtime->is_updating()) {
+          runtime->inputs().set_bool(input, value == "true" || value == "1");
+        }
+      });
+  return runtime_->impl_->add_binding(std::move(binding));
+}
+
+UiBindingHandle UiBindingTargets::bind_selected(Element& target,
+                                                std::string string_input) {
+  runtime_->impl_->require_input(string_input, InputKind::String);
+  auto* dropdown = target.widget ? dynamic_cast<DropdownWidget*>(target.widget) : nullptr;
+  auto* select = target.widget ? dynamic_cast<SelectWidget*>(target.widget) : nullptr;
+  auto* tabs = target.widget ? dynamic_cast<TabsWidget*>(target.widget) : nullptr;
+  if (!dropdown && !select && !tabs) {
+    throw std::invalid_argument(
+        "bind_selected() requires a DropdownWidget, SelectWidget, or TabsWidget");
+  }
+  Widget& widget = *target.widget;
+  std::string previous;
+  if (dropdown) previous = dropdown->selected_value();
+  else if (select) previous = select->selected_value();
+  else if (tabs) previous = tabs->active_id();
+
+  const flex::Symbol input_symbol(string_input);
+  UiBindingRuntime::Impl::Binding binding;
+  binding.element = &target;
+  binding.target = SelectedTarget{
+      dropdown, select, tabs, std::move(previous),
+      std::make_shared<WidgetChangeObserverRegistration>(widget)};
+  binding.source = BindingSource::StringInput;
+  binding.string_input = input_symbol;
+  binding.dependencies = {input_symbol};
+
+  auto& observer = std::get<SelectedTarget>(binding.target).observer;
+  observer->id = widget.add_change_observer(
+      [runtime = runtime_, registration = std::weak_ptr(observer),
+       input = std::move(string_input)](const std::string& value) {
+        if (!registration.expired() && !runtime->is_updating()) {
+          runtime->inputs().set_string(input, value);
+        }
+      });
+  return runtime_->impl_->add_binding(std::move(binding));
+}
+
+UiBindingHandle UiBindingTargets::bind_visible(Element& target,
+                                               std::string bool_expression) {
+  UiBindingRuntime::Impl::Binding binding;
+  binding.element = &target;
+  binding.target = VisibleTarget{target.is_visible()};
+  binding.source = BindingSource::BoolExpression;
+  runtime_->impl_->compile_expression(bool_expression, binding);
+  return runtime_->impl_->add_binding(std::move(binding));
+}
+
+UiBindingHandle UiBindingTargets::bind_disabled(Element& target,
+                                                std::string bool_expression) {
+  const std::string* prev_aria = target.attribute("aria-disabled");
+  UiBindingRuntime::Impl::Binding binding;
+  binding.element = &target;
+  binding.target = DisabledTarget{
+      target.has_attribute("disabled") || target.has_state("disabled"),
+      prev_aria ? std::optional<std::string>(*prev_aria) : std::nullopt};
+  binding.source = BindingSource::BoolExpression;
+  runtime_->impl_->compile_expression(bool_expression, binding);
+  return runtime_->impl_->add_binding(std::move(binding));
+}
+
+void UiBindingTargets::set_repeat_item_click_callback(
+    Element& repeat_host, RepeatItemClickCallback callback) {
+  for (auto& binding : runtime_->impl_->bindings) {
+    if (binding.element != &repeat_host) continue;
+    if (auto* repeat = std::get_if<RepeatTarget>(&binding.target)) {
+      if (repeat->state) {
+        repeat->state->click_callback = std::move(callback);
+        return;
+      }
+    }
+  }
+  throw std::invalid_argument("element does not have an active repeat binding");
+}
+
 UiBindingHandle UiBindingTargets::bind_custom_property(
     Element& target, std::string property, std::string string_input) {
   validate_custom_property_name(property);
@@ -910,6 +1454,9 @@ bool UiBindingRuntime::can_retire_target_set(
     // retirement contract rejects Widgets, so silently detaching an observer
     // here would violate component/widget lifecycle.
     if (std::holds_alternative<ValueTarget>(binding.target) ||
+        std::holds_alternative<CheckedTarget>(binding.target) ||
+        std::holds_alternative<SelectedTarget>(binding.target) ||
+        std::holds_alternative<RepeatTarget>(binding.target) ||
         impl_->owned_targets.count(binding.owned_target_key) == 0)
       return false;
   }
@@ -936,6 +1483,10 @@ void UiBindingRuntime::discard_retired_target_set(
   impl_->bindings.erase(kept, impl_->bindings.end());
 }
 
+bool UiBindingRuntime::is_updating() const noexcept {
+  return impl_->evaluation_depth != 0;
+}
+
 bool UiBindingRuntime::update() {
   if (impl_->evaluation_depth != 0)
     throw std::logic_error("UI Binding update cannot reenter itself");
@@ -947,7 +1498,17 @@ bool UiBindingRuntime::update() {
   ++impl_->update_count;
   bool changed = false;
   for (auto& binding : impl_->bindings) {
-    if (!impl_->dependencies_changed(binding)) {
+    const bool deps_changed = impl_->dependencies_changed(binding);
+    bool virtual_scroll_changed = false;
+    if (const auto* repeat = std::get_if<RepeatTarget>(&binding.target);
+        repeat && repeat->state && repeat->state->virtualized && repeat->state->host) {
+      const auto& st = *repeat->state;
+      virtual_scroll_changed =
+          !st.slice_initialized ||
+          std::fabs(st.host->scroll_y() - st.last_scroll_y) > 0.5f ||
+          std::fabs(st.host->height() - st.last_viewport_height) > 0.5f;
+    }
+    if (!deps_changed && !virtual_scroll_changed) {
       continue;
     }
 
@@ -968,12 +1529,191 @@ bool UiBindingRuntime::update() {
             } else if constexpr (std::is_same_v<T, TextTarget>) {
               binding.element->set_text(input->second);
             } else if constexpr (std::is_same_v<T, ValueTarget>) {
-              target.widget->set_text_value(input->second);
+              if (target.widget->text_value() != input->second) {
+                target.widget->set_text_value(input->second);
+              }
+            } else if constexpr (std::is_same_v<T, SelectedTarget>) {
+              if (target.dropdown) {
+                if (target.dropdown->selected_value() != input->second) {
+                  target.dropdown->set_selected_value(input->second);
+                }
+              } else if (target.tabs) {
+                if (target.tabs->active_id() != input->second) {
+                  target.tabs->set_active_id(input->second);
+                }
+              } else if (target.select) {
+                if (target.select->selected_value() != input->second) {
+                  target.select->set_selected_index(target.select->find_option_index(input->second));
+                }
+              }
             } else if constexpr (std::is_same_v<T, CustomPropertyTarget>) {
               binding.element->set_custom_property(target.name, input->second);
             }
           },
           binding.target);
+    } else if (binding.source == BindingSource::BoolInput) {
+      auto input = impl_->data.impl_->numeric_values.find(binding.string_input);
+      if (input == impl_->data.impl_->numeric_values.end()) {
+        throw std::runtime_error("UI bool binding input was removed while in use");
+      }
+      const bool flag = input->second != 0.0;
+      if (auto* target = std::get_if<CheckedTarget>(&binding.target)) {
+        if (target->checkbox && target->checkbox->is_checked() != flag) {
+          target->checkbox->set_checked(flag);
+        } else if (target->toggle && target->toggle->is_checked() != flag) {
+          target->toggle->set_checked(flag);
+        }
+      }
+    } else if (binding.source == BindingSource::ListInput) {
+      auto input = impl_->data.impl_->list_values.find(binding.string_input);
+      if (input == impl_->data.impl_->list_values.end()) {
+        throw std::runtime_error("UI list binding input was removed while in use");
+      }
+      if (auto* target = std::get_if<RepeatTarget>(&binding.target);
+          target && target->state) {
+        auto state = target->state;
+        const auto create_row = [state](Box& b, const UiListItem& item) -> Element* {
+          UiDocumentDefinition row_doc;
+          row_doc.name = "__repeat_row__";
+          row_doc.root = state->template_root;
+          UiMountOptions opts;
+          opts.mode = UiMountMode::DetachedFragment;
+          opts.id_policy = UiIdPolicy::LocalOnly;
+          UiDocumentInstantiateResult built =
+              UiDocumentInstantiator::instantiate(
+                  b, row_doc,
+                  state->registry ? *state->registry : WidgetRegistry::builtins(),
+                  opts);
+          if (!built) {
+            throw std::runtime_error("failed to instantiate <repeat> row: " +
+                                     built.error.message);
+          }
+          Element* row_root = built.tree.root;
+          RepeatRowInstance instance;
+          instance.root = row_root;
+          collect_repeat_row_bindings(state->template_root, *row_root,
+                                      state->item_alias, instance);
+          state->rows[row_root] = std::move(instance);
+          const std::string item_key = resolve_item_key(item, state->key_field);
+          row_root->set_attribute("data-repeat-key", item_key);
+          std::weak_ptr<RepeatState> weak_state = state;
+          row_root->on_click([weak_state, row_root]() {
+            if (auto locked = weak_state.lock(); locked && locked->click_callback) {
+              const auto* key_attr = row_root->attribute("data-repeat-key");
+              locked->click_callback(key_attr ? *key_attr : std::string{}, *row_root);
+            }
+          });
+          return row_root;
+        };
+        const auto project_row = [state](Element& row_root, const UiListItem& item) {
+          const std::string item_key = resolve_item_key(item, state->key_field);
+          const auto* current_key = row_root.attribute("data-repeat-key");
+          if (!current_key || *current_key != item_key) {
+            row_root.set_attribute("data-repeat-key", item_key);
+          }
+          const auto found = state->rows.find(&row_root);
+          if (found == state->rows.end()) return;
+          for (const auto& [target_elem, spec] : found->second.bindings) {
+            if (!target_elem) continue;
+            switch (spec.kind) {
+            case RepeatBindingKind::Text:
+              project_element_text(*target_elem, item.field_string(spec.field_name));
+              break;
+            case RepeatBindingKind::Classes:
+              target_elem->set_classes(item.field_string(spec.field_name));
+              break;
+            case RepeatBindingKind::ClassToggle:
+              target_elem->toggle_class(spec.target_name,
+                                        item.field_bool(spec.field_name));
+              break;
+            case RepeatBindingKind::Attribute:
+              target_elem->set_attribute(spec.target_name,
+                                         item.field_string(spec.field_name));
+              break;
+            case RepeatBindingKind::Visible: {
+              const bool vis = item.field_bool(spec.field_name);
+              if (vis) target_elem->remove_attribute("hidden");
+              else target_elem->set_attribute("hidden");
+              target_elem->set_visible(vis);
+              break;
+            }
+            case RepeatBindingKind::Disabled:
+              project_element_disabled(*target_elem, item.field_bool(spec.field_name));
+              break;
+            }
+          }
+        };
+
+        if (state->virtualized) {
+          if (!state->repeater) {
+            state->top_spacer = state->box->create("div");
+            state->top_spacer->add_class("flexui-virtual-spacer");
+            state->top_spacer->set_custom_property("--flexui-virtual-height", "0px");
+            state->window_container = state->box->create("div");
+            state->window_container->add_class("flexui-virtual-window");
+            if (state->gap > 0.0f) {
+              state->window_container->set_custom_property(
+                  "--flexui-virtual-gap", std::to_string(state->gap) + "px");
+            }
+            state->bottom_spacer = state->box->create("div");
+            state->bottom_spacer->add_class("flexui-virtual-spacer");
+            state->bottom_spacer->set_custom_property("--flexui-virtual-height", "0px");
+            state->host->append(state->top_spacer);
+            state->host->append(state->window_container);
+            state->host->append(state->bottom_spacer);
+            state->repeater = std::make_unique<UiKeyedRepeater>(
+                *state->box, *state->window_container, state->key_capacity);
+          }
+          const VirtualWindowSpec vspec{
+              input->second.size(), state->item_height, state->gap,
+              state->host->height(), state->host->scroll_y(), state->overscan};
+          const VirtualWindowSlice slice = compute_virtual_window(vspec);
+          state->last_scroll_y = state->host->scroll_y();
+          state->last_viewport_height = state->host->height();
+          if (!deps_changed && state->slice_initialized && slice == state->last_slice) {
+            continue;
+          }
+          state->last_slice = slice;
+          state->slice_initialized = true;
+          state->top_spacer->set_custom_property(
+              "--flexui-virtual-height", std::to_string(slice.top_spacer_height) + "px");
+          state->bottom_spacer->set_custom_property(
+              "--flexui-virtual-height", std::to_string(slice.bottom_spacer_height) + "px");
+
+          struct SlotItem {
+            std::size_t slot_index;
+            const UiListItem* item;
+          };
+          std::vector<SlotItem> window_items;
+          window_items.reserve(slice.visible_count());
+          for (std::size_t i = slice.first_index; i < slice.end_index; ++i) {
+            window_items.push_back({i - slice.first_index, &input->second[i]});
+          }
+          state->repeater->reconcile(
+              window_items,
+              [](const SlotItem& s) {
+                return "__vslot_" + std::to_string(s.slot_index);
+              },
+              [&create_row](Box& b, const SlotItem& s) -> Element* {
+                return create_row(b, *s.item);
+              },
+              [&project_row](Element& row_root, const SlotItem& s) {
+                project_row(row_root, *s.item);
+              });
+        } else {
+          if (!state->repeater) {
+            state->repeater = std::make_unique<UiKeyedRepeater>(
+                *state->box, *state->host, state->key_capacity);
+          }
+          state->repeater->reconcile(
+              input->second,
+              [&](const UiListItem& item) {
+                return resolve_item_key(item, state->key_field);
+              },
+              create_row,
+              project_row);
+        }
+      }
     } else {
       for (size_t i = 0; i < binding.numeric_inputs.size(); ++i) {
         binding.numeric_slots[i] = *binding.numeric_inputs[i];
@@ -988,6 +1728,13 @@ bool UiBindingRuntime::update() {
             using T = std::decay_t<decltype(target)>;
             if constexpr (std::is_same_v<T, ClassTarget>) {
               binding.element->toggle_class(target.name, result != 0.0);
+            } else if constexpr (std::is_same_v<T, VisibleTarget>) {
+              const bool vis = result != 0.0;
+              if (vis) binding.element->remove_attribute("hidden");
+              else binding.element->set_attribute("hidden");
+              binding.element->set_visible(vis);
+            } else if constexpr (std::is_same_v<T, DisabledTarget>) {
+              project_element_disabled(*binding.element, result != 0.0);
             } else if constexpr (std::is_same_v<T, UtilityTarget>) {
               binding.element->toggle_utility(target.name, result != 0.0);
             } else if constexpr (std::is_same_v<T, AttributeTarget>) {

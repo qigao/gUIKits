@@ -1,5 +1,6 @@
 #pragma once
 
+#include <graphlayout/layered.h>
 #include <graphlayout/orthogonal.h>
 
 #include <atomic>
@@ -99,6 +100,7 @@ enum class GraphEditError {
   Conflict,
   InternalInvariant,
   MissingGroup,
+  MissingEdge,
 };
 
 struct GraphEditStatus {
@@ -106,6 +108,9 @@ struct GraphEditStatus {
   std::string message;
   explicit operator bool() const noexcept { return error == GraphEditError::None; }
 };
+
+enum class GraphSelectionAxis { Horizontal, Vertical };
+enum class GraphSelectionLayout { AlignStart, AlignCenter, AlignEnd, Distribute };
 
 // Per-commit accounting counts real A* routes, not the full obstacle/route
 // postcondition validation (which M1a deliberately retains on the full graph).
@@ -168,6 +173,7 @@ public:
 
   GraphEditStatus connect(std::string source_port, std::string target_port,
                           std::string edge_id);
+  GraphEditStatus remove_edge(std::string_view edge_id);
   // M2f: application-owner topology edits. Every operation publishes a
   // validated logical snapshot through the same GraphLayout and creates ONE
   // Undo step. Removal also retires incident edges and dependent proxy
@@ -175,6 +181,7 @@ public:
   GraphEditStatus add_node(GraphEditNode node,
                            std::vector<GraphEditPort> ports = {});
   GraphEditStatus remove_node(std::string_view node_id);
+  GraphEditStatus remove_nodes(const std::vector<std::string> &node_ids);
   GraphEditStatus add_port(GraphEditPort port);
   GraphEditStatus remove_port(std::string_view port_id);
   GraphEditStatus add_group(GraphEditGroup group);
@@ -205,6 +212,15 @@ public:
   GraphEditStatus remove_group(std::string_view group_id);
   GraphEditStatus set_group_collapsed(std::string_view group_id,
                                       bool collapsed);
+  // Explicit layered placement of root nodes and rigid groups. Locks pin the
+  // containing unit. The candidate is routed and committed as one undoable edit.
+  GraphEditStatus auto_layout(
+      graphlayout::Direction direction = graphlayout::Direction::LeftToRight);
+  // Alignment uses the selection footprint or a selected locked anchor.
+  // Distribution keeps the first and last nodes fixed and equalizes edge gaps.
+  GraphEditStatus layout_selection(const std::vector<std::string> &node_ids,
+                                   GraphSelectionAxis axis,
+                                   GraphSelectionLayout operation);
   GraphEditStatus undo();
   GraphEditStatus redo();
 

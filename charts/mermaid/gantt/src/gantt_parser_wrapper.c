@@ -98,7 +98,7 @@ char* gantt_to_json(GanttDiagram* diagram) {
     if (diagram->axis_format) {
         json_object_set_string(root, "axisFormat", diagram->axis_format);
     }
-    json_object_add(root, "clickEvents", json_create_array());
+    (void)json_object_add_checked(root, "clickEvents", json_create_array());
     json_object_set_string(root, "dateFormat", diagram->date_format ? diagram->date_format : "");
     if (diagram->excludes) {
         json_object_set_string(root, "excludes", diagram->excludes);
@@ -141,16 +141,16 @@ char* gantt_to_json(GanttDiagram* diagram) {
                 json_object_set_string(t_obj, "status", status_str);
             }
             
-            json_array_add(tasks_arr, t_obj);
+            (void)json_array_add_checked(tasks_arr, t_obj);
             t = t->next;
         }
-        json_object_add(s_obj, "tasks", tasks_arr);
-        json_array_add(sections_arr, s_obj);
+        (void)json_object_add_checked(s_obj, "tasks", tasks_arr);
+        (void)json_array_add_checked(sections_arr, s_obj);
         s = s->next;
     }
-    json_object_add(root, "sections", sections_arr);
+    (void)json_object_add_checked(root, "sections", sections_arr);
     
-    json_object_add(root, "tasks", json_create_array());
+    (void)json_object_add_checked(root, "tasks", json_create_array());
     json_object_set_string(root, "title", diagram->title ? diagram->title : "");
     json_object_set_bool(root, "topAxis", diagram->top_axis ? true : false);
     json_object_set_string(root, "type", "gantt");

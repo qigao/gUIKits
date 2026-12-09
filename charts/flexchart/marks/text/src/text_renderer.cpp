@@ -32,12 +32,6 @@ void TextMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::v
     // Fall back text_field to y_field
     if (text_field.empty()) text_field = y_field;
 
-    std::vector<Color> palette = {
-        Color(0.24f, 0.51f, 1.0f), Color(0.12f, 0.73f, 0.52f),
-        Color(1.0f, 0.75f, 0.04f), Color(1.0f, 0.34f, 0.2f),
-        Color(0.6f, 0.4f, 0.8f),   Color(0.0f, 0.8f, 0.8f)
-    };
-
     int idx = 0;
     for (const auto& rec : records) {
         std::string x_val = get_string_val(rec.get(x_field));
@@ -47,13 +41,9 @@ void TextMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::v
         float px = get_x_pos(x_val, ctx);
         float py = ctx.estimated_plot_h - (y_val * ctx.y_scale);
 
-        Color c = palette[0];
-        if (!color_field.empty()) {
-            std::string cv = get_string_val(rec.get(color_field));
-            unsigned int h = 0;
-            for (size_t i = 0; i < cv.size(); i++) h = h * 31 + (unsigned char)cv[i];
-            c = palette[h % palette.size()];
-        }
+        const auto series = color_field.empty() ? std::string{} :
+            get_string_val(rec.get(color_field));
+        const Color c = ctx.series_color(series);
 
         auto text_node = ctx.arena.create<Text>();
         text_node->set_content(display_text);

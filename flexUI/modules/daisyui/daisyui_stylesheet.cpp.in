@@ -1,0 +1,18 @@
+#include <flexUI/daisyui.h>
+
+namespace flexUI {
+
+std::string daisyui_stylesheet(std::string_view application_css) {
+  constexpr std::string_view styles =
+@DAISYUI_THEMES_CPP@
+    "\n"
+@DAISYUI_COMPONENTS_CPP@
+    "\n";
+  std::string stylesheet;
+  stylesheet.reserve(styles.size() + application_css.size());
+  stylesheet.append(styles);
+  stylesheet.append(application_css);
+  return stylesheet;
+}
+
+} // namespace flexUI

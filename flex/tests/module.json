@@ -7,7 +7,7 @@
           "flex",
           "flex_render_engine_gcanvas",
           "gcanvas_window",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm",
@@ -41,7 +41,7 @@
       "private": {
         "deps": [
           "flex_runtime",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -75,7 +75,7 @@
       "private": {
         "deps": [
           "flex_runtime",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -109,7 +109,7 @@
       "private": {
         "deps": [
           "flex_animation",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ]
       },
       "sources": {
@@ -132,7 +132,7 @@
           "flex_backend_vulkan",
           "flex_backend_tui",
           "flex_backend_d2d",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$vcpkg/include"
@@ -158,7 +158,7 @@
       "private": {
         "deps": [
           "flex_runtime",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -199,7 +199,7 @@
         "deps": [
           "flex_binary",
           "flex",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -239,7 +239,7 @@
       "private": {
         "deps": [
           "flex_runtime",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -279,7 +279,7 @@
       "private": {
         "deps": [
           "flex_expression",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ]
       },
       "sources": {
@@ -304,7 +304,7 @@
           "flexUI",
           "flex_render_engine_gcanvas",
           "gcanvas_window",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "$root/vendor/tinyfsm",
@@ -348,7 +348,7 @@
       "private": {
         "deps": [
           "flex_render_engine_gcanvas",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ]
       },
       "sources": {
@@ -370,7 +370,7 @@
       "private": {
         "deps": [
           "flex",
-          "sdk_salts_tiny_test",
+          "tinytest",
           "flex_backend_opengl",
           "flex_backend_d2d"
         ],
@@ -412,7 +412,7 @@
       "private": {
         "deps": [
           "flex_compiler",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -452,7 +452,7 @@
       "private": {
         "deps": [
           "flex_runtime",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -493,7 +493,7 @@
       "private": {
         "deps": [
           "flex_render",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ]
       },
       "sources": {
@@ -513,7 +513,7 @@
       "private": {
         "deps": [
           "flex_runtime",
-          "sdk_salts_tiny_test"
+          "tinytest"
         ],
         "includeDirs": [
           "../include",
@@ -553,7 +553,7 @@
       "private": {
         "deps": [
           "flex",
-          "sdk_salts_tiny_test",
+          "tinytest",
           "flex_backend_tui",
           "flex_backend_opengl",
           "flex_backend_d2d"

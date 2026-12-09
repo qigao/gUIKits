@@ -1,0 +1,15 @@
+{
+  "targets": {
+    "flexui_android_telemoji": {
+      "kind": "shared",
+      "when": { "os": "android", "arch": "arm64" },
+      "sources": { "files": ["android_host.cpp"] },
+      "private": {
+        "deps": ["flexui_telemoji_mobile", "flex_render_engine_gcanvas", "gcanvas_android_egl"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["android", "log", "dl"],
+        "linkFlags": ["-Wl,-z,max-page-size=16384"]
+      }
+    }
+  }
+}

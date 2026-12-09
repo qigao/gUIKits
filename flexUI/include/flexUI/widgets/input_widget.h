@@ -131,6 +131,8 @@ public:
   // Callback
   using ChangeCallback = std::function<void(const std::string &text)>;
   void set_change_callback(ChangeCallback callback) { change_callback_ = callback; }
+  using SubmitCallback = std::function<void(const std::string &text)>;
+  void set_submit_callback(SubmitCallback callback) { submit_callback_ = std::move(callback); }
 
 private:
   friend class Box;
@@ -223,6 +225,7 @@ private:
   Color cached_text_color_;
   Color cached_border_color_;
   std::vector<RenderCommand> render_cache_;
+  SubmitCallback submit_callback_;
 };
 
 } // namespace flexUI

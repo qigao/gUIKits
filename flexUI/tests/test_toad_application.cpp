@@ -32,18 +32,18 @@ void run_application_lifecycle(flexUI::ToadExecutionMode mode) {
   )xml";
   constexpr std::string_view script_body = R"toad(
     saves=0;
-    func on_mount(){
+    function on_mount(){
       return map {mutations:list(
         map {type:"set_binding_number",name:"save_count",value:0})};
     };
-    func save_document(event){
+    function save_document(event){
       saves=saves+1;
       return map {mutations:list(
         map {type:"set_text",target:event.target,text:saved_text},
         map {type:"set_style_number",target:event.target,property:"opacity",value:0.35},
         map {type:"set_binding_number",name:"save_count",value:saves})};
     };
-    func on_unmount(){
+    function on_unmount(){
       if(saves<1){throw "unmount before save";};
       return null;
     };
@@ -96,8 +96,8 @@ void run_application_lifecycle(flexUI::ToadExecutionMode mode) {
   const auto active_generation = application.generation();
   const auto rejected = application.reload({
       std::string(replacement_xml), replacement_css,
-      "func on_mount(){throw \"candidate mount rejected\";};"
-      "func save_document(event){return null;};"
+      "function on_mount(){throw \"candidate mount rejected\";};"
+      "function save_document(event){return null;};"
       "export(\"on_mount\");export(\"save_document\");",
       "rejected-toad-reload"});
   check_false(static_cast<bool>(rejected));
@@ -190,7 +190,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
         saw_layout=false;
         saw_commit=false;
         saw_complete=false;
-        func on_key(event) {
+        function on_key(event) {
           if(event.key==65){
             if(state!=0 || saw_layout){throw "unexpected layout key";};
             if(event.key_name!="ф"){throw "native layout key name";};
@@ -235,7 +235,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           return map {mutations:list(
             map {type:"set_text",target:event.target,text:"Keyboard delivered"})};
         };
-        func on_text(event) {
+        function on_text(event) {
           if(!saw_layout || saw_commit || state!=0){throw "unexpected associated commit";};
           if(event.kind!="text_input"){throw "associated event kind";};
           if(event.key_input_id!=123){throw "associated commit ID";};
@@ -243,13 +243,13 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(event.key_name!=""){throw "text has physical key name";};
           saw_commit=true;return null;
         };
-        func on_complete(event) {
+        function on_complete(event) {
           if(!saw_commit || saw_complete || state!=0){throw "invalid key transaction order";};
           if(event.kind!="key_input_complete" || event.key_input_id!=123){throw "completion identity";};
           if(event.text!="" || event.composition_observed){throw "completion invented text or composition";};
           saw_complete=true;return null;
         };
-        func on_comp(event) {
+        function on_comp(event) {
           if(event.kind!="composition_update"){throw "composition kind";};
           if(event.key_input_id!=0){throw "composition has key association";};
           if(event.composition_text!="中文🙂a"){throw "preedit text";};
@@ -281,7 +281,7 @@ void run_keyboard_event_record(flexUI::ToadExecutionMode mode) {
           if(clauses.length()!=0){throw "absent clauses not empty";};
           state=5;return null;
         };
-        func unexpected_consumed(event) {
+        function unexpected_consumed(event) {
           throw "consumed widget event entered script";
         };
         export("on_key");
@@ -360,7 +360,7 @@ void run_unmount_failure(flexUI::ToadExecutionMode mode) {
   options.execution_mode = mode;
   flexUI::DesktopApplicationBuilder builder(nullptr);
   builder.xml_entry("<ui name=\"ToadUnmount\"><div id=\"root\"/></ui>")
-      .script("func on_unmount(){throw \"Toad unmount rejected\";};"
+      .script("function on_unmount(){throw \"Toad unmount rejected\";};"
               "export(\"on_unmount\");",
               flexUI::make_toad_desktop_module_factory(options));
   auto built = builder.build();

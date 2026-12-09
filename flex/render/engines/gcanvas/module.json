@@ -6,8 +6,7 @@
         "deps": [
           "flex_render",
           "gcanvas_core",
-          "gcanvas_svg",
-          "gcanvas_opengl"
+          "gcanvas_svg"
         ],
         "includeDirs": [
           "include"
@@ -18,11 +17,13 @@
           "renderer.cpp"
         ]
       },
-      "private": {
-        "defines": {
-          "FLEX_GCANVAS_HAS_OPENGL": "1"
+      "variants": [
+        {
+          "when": { "os": ["windows", "linux", "macos"] },
+          "public": { "deps": ["gcanvas_opengl"] },
+          "private": { "defines": { "FLEX_GCANVAS_HAS_OPENGL": "1" } }
         }
-      }
+      ]
     }
   }
 }

@@ -179,6 +179,8 @@ enum class UiEventKind {
   CompositionStart,
   CompositionUpdate,
   CompositionEnd,
+  Change,
+  Submit,
 };
 
 struct EventBinding {
@@ -191,6 +193,11 @@ struct EventBinding {
 enum class UiBindingTargetKind {
   Text,
   Value,
+  Checked,
+  Selected,
+  Visible,
+  Disabled,
+  Repeat,
   Classes,
   Utilities,
   ClassToggle,
@@ -198,6 +205,8 @@ enum class UiBindingTargetKind {
 
 enum class UiBindingSourceKind {
   StringInput,
+  BoolInput,
+  ListInput,
   BoolExpression,
 };
 
@@ -210,6 +219,12 @@ struct BindingDefinition {
   std::vector<std::string> dependencies;
   bool uses_jit = false;
   SourceSpan source_span;
+  std::string repeat_key_field;
+  std::string repeat_item_alias;
+  bool repeat_virtual = false;
+  float repeat_item_height = 0.0f;
+  float repeat_gap = 0.0f;
+  std::size_t repeat_overscan = 3;
 };
 
 /// Immutable result of structural parsing and event/binding lowering.

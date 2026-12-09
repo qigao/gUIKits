@@ -92,6 +92,7 @@ void CheckboxWidget::set_checked(bool checked) {
         if (change_callback_) {
             change_callback_(checked_);
         }
+        emit_host_change(checked_ ? "true" : "false");
     }
 }
 

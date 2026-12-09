@@ -19,6 +19,13 @@ namespace flexUI {
 // 前向声明
 class Element;
 
+// A native widget can identify the item hit by an activation on its host.
+struct UiActivatedItem {
+  std::string id;
+  std::string series;
+  double value = 0.0;
+};
+
 // ============================================================================
 // 事件类型
 // ============================================================================
@@ -66,6 +73,10 @@ enum class EventType {
   /// Synthesized after an unconsumed matching MouseDown/MouseUp activation.
   /// Appended to preserve the numeric values of existing native event kinds.
   Click,
+  /// Semantic widget value/selection change emitted by interactive controls.
+  Change,
+  /// Semantic form/input submission (e.g., pressing Enter in an InputWidget).
+  Submit,
 };
 
 enum class MouseButton {
@@ -376,6 +387,20 @@ struct Event {
   static Event composition_end() {
     Event e;
     e.type = EventType::CompositionEnd;
+    return e;
+  }
+
+  static Event change(std::string value) {
+    Event e;
+    e.type = EventType::Change;
+    e.text = std::move(value);
+    return e;
+  }
+
+  static Event submit(std::string value = {}) {
+    Event e;
+    e.type = EventType::Submit;
+    e.text = std::move(value);
     return e;
   }
 };

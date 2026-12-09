@@ -79,11 +79,11 @@ static json_value_t* kanban_node_to_json_recursive(KanbanNode* node) {
     while(child) {
         json_value_t* child_obj = kanban_node_to_json_recursive(child);
         if(child_obj) {
-            json_array_add(children_arr, child_obj);
+            (void)json_array_add_checked(children_arr, child_obj);
         }
         child = child->next;
     }
-    json_object_add(obj, "children", children_arr);
+    (void)json_object_add_checked(obj, "children", children_arr);
     
     // Then add other keys in alphabetical order: children, class, descr, icon, id, indent, type
     if(node->classes && node->classes[0]) {
@@ -120,13 +120,13 @@ char* kanban_to_json(KanbanDiagram* d) {
         while(node) {
             json_value_t* node_obj = kanban_node_to_json_recursive(node);
             if(node_obj) {
-                json_array_add(nodes_arr, node_obj);
+                (void)json_array_add_checked(nodes_arr, node_obj);
             }
             node = node->next;
         }
     }
     
-    json_object_add(root, "nodes", nodes_arr);
+    (void)json_object_add_checked(root, "nodes", nodes_arr);
     json_object_set_string(root, "type", "kanban");
     
     size_t len;

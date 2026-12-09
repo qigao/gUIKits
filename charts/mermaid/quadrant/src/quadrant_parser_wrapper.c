@@ -73,7 +73,7 @@ static json_value_t* serialize_points(QuadrantPoint* p) {
         }
         json_object_set_number(obj, "x", p->x);
         json_object_set_number(obj, "y", p->y);
-        json_array_add(arr, obj);
+        (void)json_array_add_checked(arr, obj);
         p = p->next;
     }
     return arr;
@@ -100,7 +100,7 @@ char* quadrant_to_json(QuadrantDiagram* diagram) {
         json_value_t* xAxis = json_create_object();
         if (diagram->xAxisLeft) json_object_set_string(xAxis, "left", diagram->xAxisLeft);
         if (diagram->xAxisRight) json_object_set_string(xAxis, "right", diagram->xAxisRight);
-        json_object_add(root, "xAxis", xAxis);
+        (void)json_object_add_checked(root, "xAxis", xAxis);
     }
 
     // Y-axis
@@ -108,7 +108,7 @@ char* quadrant_to_json(QuadrantDiagram* diagram) {
         json_value_t* yAxis = json_create_object();
         if (diagram->yAxisBottom) json_object_set_string(yAxis, "bottom", diagram->yAxisBottom);
         if (diagram->yAxisTop) json_object_set_string(yAxis, "top", diagram->yAxisTop);
-        json_object_add(root, "yAxis", yAxis);
+        (void)json_object_add_checked(root, "yAxis", yAxis);
     }
 
     // Quadrant labels
@@ -118,13 +118,13 @@ char* quadrant_to_json(QuadrantDiagram* diagram) {
     if (diagram->quadrant3Text) json_object_set_string(quadrants, "q3", diagram->quadrant3Text);
     if (diagram->quadrant4Text) json_object_set_string(quadrants, "q4", diagram->quadrant4Text);
     if (diagram->quadrant1Text || diagram->quadrant2Text || diagram->quadrant3Text || diagram->quadrant4Text) {
-        json_object_add(root, "quadrants", quadrants);
+        (void)json_object_add_checked(root, "quadrants", quadrants);
     } else {
         json_free(quadrants);
     }
 
     // Points
-    json_object_add(root, "points", serialize_points(diagram->points));
+    (void)json_object_add_checked(root, "points", serialize_points(diagram->points));
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);
