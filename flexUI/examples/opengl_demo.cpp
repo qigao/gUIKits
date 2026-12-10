@@ -5,7 +5,7 @@
 #include <GLFW/glfw3native.h>
 #include "win32_ime_helper.h"
 #endif
-#include <backends/opengl/init.h>
+#include <graphics/gcanvas.h>
 #include <flexUI/box.h>
 #include <flexUI/element.h>
 #include <flexUI/event.h>
@@ -88,11 +88,11 @@ constexpr const char* kCss = R"(
 }
 )";
 
-bool load_demo_fonts() {
+bool load_demo_fonts(stun::graphics::Renderer& renderer) {
     bool ok = false;
-    ok |= flex::opengl_backend::load_font("Arial", "C:/Windows/Fonts/arial.ttf");
-    ok |= flex::opengl_backend::load_font("Consolas", "C:/Windows/Fonts/consola.ttf");
-    ok |= flex::opengl_backend::load_font("Segoe UI", "C:/Windows/Fonts/segoeui.ttf");
+    ok |= renderer.register_font("Arial", "C:/Windows/Fonts/arial.ttf");
+    ok |= renderer.register_font("Consolas", "C:/Windows/Fonts/consola.ttf");
+    ok |= renderer.register_font("Segoe UI", "C:/Windows/Fonts/segoeui.ttf");
     return ok;
 }
 
@@ -210,19 +210,13 @@ public:
             return false;
         }
 
-        flex::opengl_backend::init();
-        flex::opengl_backend::register_backend();
-        load_demo_fonts();
-
-        opengl_canvas_.get_proc_address = [](void*, const char* name) {
-            return reinterpret_cast<flex::opengl_backend::OpenGLProcAddress>(
-                glfwGetProcAddress(name));
-        };
-        renderer_ = flex::opengl_backend::create_renderer(&opengl_canvas_);
+        renderer_ = stun::graphics::gcanvas::create_external_opengl_renderer(
+            [](void*, const char* name) { return glfwGetProcAddress(name); });
         if (!renderer_) {
             std::cerr << "OpenGL renderer creation failed\n";
             return false;
         }
+        load_demo_fonts(*renderer_);
 
         int width = 0;
         int height = 0;
@@ -467,8 +461,7 @@ private:
     }
 
     GLFWwindow* window_ = nullptr;
-    flex::opengl_backend::OpenGLCanvas opengl_canvas_;
-    std::unique_ptr<flex::Renderer> renderer_;
+    std::unique_ptr<stun::graphics::Renderer> renderer_;
     std::unique_ptr<flexUI::Box> box_;
     float content_scale_x_ = 1.0f;
     float content_scale_y_ = 1.0f;

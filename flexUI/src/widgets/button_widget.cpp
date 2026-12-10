@@ -183,9 +183,9 @@ bool ButtonWidget::emit_part_render_commands(
     if (!approx_equal(render_scale, 1.0f)) {
         const float cx = host.width() * 0.5f;
         const float cy = host.height() * 0.5f;
-        transform = flex::make_translation(cx, cy) *
-                    flex::make_scale(render_scale, render_scale) *
-                    flex::make_translation(-cx, -cy);
+        transform = stun::graphics::make_translation(cx, cy) *
+                    stun::graphics::make_scale(render_scale, render_scale) *
+                    stun::graphics::make_translation(-cx, -cy);
     }
 
     if (part_name == "label") {
@@ -582,7 +582,7 @@ void ButtonWidget::render_ripples(RenderCommandList& commands, const Transform& 
 }
 
 bool ButtonWidget::render_cache_matches(const Element& elem,
-                                        const flex::RendererCapabilities& caps) const {
+                                        const stun::graphics::RendererCapabilities& caps) const {
     const auto* style = elem.computed_style;
     if (!render_cache_valid_ || !style) {
         return false;
@@ -630,7 +630,7 @@ bool ButtonWidget::render_cache_matches(const Element& elem,
 }
 
 void ButtonWidget::update_render_cache_key(const Element& elem,
-                                           const flex::RendererCapabilities& caps) {
+                                           const stun::graphics::RendererCapabilities& caps) {
     const auto* style = elem.computed_style;
     if (!style) {
         render_cache_valid_ = false;
@@ -707,9 +707,9 @@ void ButtonWidget::emit_render_commands(const Element& elem, RenderCommandList& 
     if (render_scale != 1.0f) {
         float cx = elem.width() / 2;
         float cy = elem.height() / 2;
-        scale_transform = flex::make_translation(cx, cy) *
-                          flex::make_scale(render_scale, render_scale) *
-                          flex::make_translation(-cx, -cy);
+        scale_transform = stun::graphics::make_translation(cx, cy) *
+                          stun::graphics::make_scale(render_scale, render_scale) *
+                          stun::graphics::make_translation(-cx, -cy);
     }
 
     Transform local_transform = scale_transform;
@@ -820,8 +820,8 @@ bool ButtonWidget::handle_event(const Event& event, Element& elem) {
             if (event.button == MouseButton::Left) {
                 // Add ripple effect
                 if (style->get_variable("--ripple", "false") == "true") {
-                    const flex::Vec2 local_pos =
-                        detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+                    const stun::graphics::Vec2 local_pos =
+                        detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
                     float local_x = local_pos.x;
                     float local_y = local_pos.y;
                     add_ripple(local_x, local_y, elem);

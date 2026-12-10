@@ -12,7 +12,7 @@
 #include <flexUI/text_layout.h>
 #include <flexUI/widget.h>
 #include <flexUI/detail/css_length.h>
-#include <flex/runtime/group.h>
+#include <stun/tree/group.h>
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -86,12 +86,12 @@ bool is_svg_source(const std::string& src) {
 }
 
 RenderCommandList make_render_commands(
-    const flex::RendererCapabilities& capabilities) {
+    const stun::graphics::RendererCapabilities& capabilities) {
   return RenderCommandList(capabilities);
 }
 
 RenderCommandList make_render_commands(
-    const flex::RendererCapabilities& capabilities,
+    const stun::graphics::RendererCapabilities& capabilities,
     const Transform& transform_prefix) {
   return RenderCommandList(capabilities, transform_prefix);
 }
@@ -1177,7 +1177,7 @@ bool is_scroll_overflow(Overflow value) {
   return value == Overflow::Auto || value == Overflow::Scroll;
 }
 
-flex::Paint to_linear_gradient_paint(const LinearGradient& gradient) {
+stun::graphics::Paint to_linear_gradient_paint(const LinearGradient& gradient) {
   if (gradient.stop_count < 2) {
     return Paint::none();
   }
@@ -1187,7 +1187,7 @@ flex::Paint to_linear_gradient_paint(const LinearGradient& gradient) {
   const float dy = std::sin(radians);
   const float extent = 0.5f / std::max(std::fabs(dx), std::fabs(dy));
 
-  flex::LinearGradient linear;
+  stun::graphics::LinearGradient linear;
   linear.x1 = 0.5f - dx * extent;
   linear.y1 = 0.5f - dy * extent;
   linear.x2 = 0.5f + dx * extent;
@@ -1195,10 +1195,10 @@ flex::Paint to_linear_gradient_paint(const LinearGradient& gradient) {
   for (int i = 0; i < gradient.stop_count; ++i) {
     linear.add_stop(gradient.stops[i].offset, gradient.stops[i].color);
   }
-  return flex::Paint(linear);
+  return stun::graphics::Paint(linear);
 }
 
-flex::Paint to_linear_gradient_paint(const BackgroundImageLayer& layer) {
+stun::graphics::Paint to_linear_gradient_paint(const BackgroundImageLayer& layer) {
   return to_linear_gradient_paint(layer.gradient);
 }
 
@@ -1244,7 +1244,7 @@ float resolve_radial_radius(const std::string& size_value, float cx, float cy,
   return std::max(rx, ry);
 }
 
-flex::Paint to_radial_gradient_paint(const ComputedStyle* style, float width,
+stun::graphics::Paint to_radial_gradient_paint(const ComputedStyle* style, float width,
                                      float height,
                                      const Element* elem = nullptr) {
   if (!style || style->gradient.stop_count < 2) {
@@ -1257,7 +1257,7 @@ flex::Paint to_radial_gradient_paint(const ComputedStyle* style, float width,
           : style->background.radial_position,
       width, height, elem);
 
-  flex::RadialGradient radial;
+  stun::graphics::RadialGradient radial;
   radial.cx = center.first;
   radial.cy = center.second;
   radial.fx = radial.cx;
@@ -1272,10 +1272,10 @@ flex::Paint to_radial_gradient_paint(const ComputedStyle* style, float width,
   for (int i = 0; i < style->gradient.stop_count; ++i) {
     radial.add_stop(style->gradient.stops[i].offset, style->gradient.stops[i].color);
   }
-  return flex::Paint(radial);
+  return stun::graphics::Paint(radial);
 }
 
-flex::Paint to_radial_gradient_paint(const BackgroundImageLayer& layer, float width,
+stun::graphics::Paint to_radial_gradient_paint(const BackgroundImageLayer& layer, float width,
                                      float height,
                                      const Element* elem = nullptr) {
   if (!layer.has_gradient || layer.gradient.stop_count < 2) {
@@ -1286,7 +1286,7 @@ flex::Paint to_radial_gradient_paint(const BackgroundImageLayer& layer, float wi
       layer.radial_position.empty() ? "center" : layer.radial_position, width,
       height, elem);
 
-  flex::RadialGradient radial;
+  stun::graphics::RadialGradient radial;
   radial.cx = center.first;
   radial.cy = center.second;
   radial.fx = radial.cx;
@@ -1299,10 +1299,10 @@ flex::Paint to_radial_gradient_paint(const BackgroundImageLayer& layer, float wi
   for (int i = 0; i < layer.gradient.stop_count; ++i) {
     radial.add_stop(layer.gradient.stops[i].offset, layer.gradient.stops[i].color);
   }
-  return flex::Paint(radial);
+  return stun::graphics::Paint(radial);
 }
 
-flex::Paint to_background_gradient_paint(const ComputedStyle* style, float width,
+stun::graphics::Paint to_background_gradient_paint(const ComputedStyle* style, float width,
                                          float height,
                                          const Element* elem = nullptr) {
   if (!style || style->gradient.stop_count < 2) {
@@ -1316,7 +1316,7 @@ flex::Paint to_background_gradient_paint(const ComputedStyle* style, float width
   return to_linear_gradient_paint(style->gradient);
 }
 
-flex::Paint to_background_gradient_paint(const BackgroundImageLayer& layer,
+stun::graphics::Paint to_background_gradient_paint(const BackgroundImageLayer& layer,
                                          float width, float height,
                                          const Element* elem = nullptr) {
   if (!layer.has_gradient || layer.gradient.stop_count < 2) {
@@ -1661,7 +1661,7 @@ void draw_background_gradient_layer(RenderCommandList& commands,
 }
 
 void draw_background_image_layer(RenderCommandList& commands,
-                                 const flex::RendererCapabilities& caps,
+                                 const stun::graphics::RendererCapabilities& caps,
                                  const ComputedStyle* style,
                                  const BackgroundImageLayer& layer, float width,
                                  float height, float radius,
@@ -1756,12 +1756,12 @@ class RenderManager::VisualDirtyRecording {
   }
 
   void clear(Element& element) {
-    if (!element.is_dirty(flex::DirtyFlags::Visual)) return;
+    if (!element.is_dirty(stun::layout::DirtyFlags::Visual)) return;
     if (cleared_.size() >= RenderValidationLimits{}.max_commands) {
       throw std::length_error("render dirty record limit exceeded");
     }
     cleared_.push_back({&element, element.lifetime_token()});
-    element.clear_dirty(flex::DirtyFlags::Visual);
+    element.clear_dirty(stun::layout::DirtyFlags::Visual);
   }
 
   void commit() noexcept { cleared_.clear(); }
@@ -1769,7 +1769,7 @@ class RenderManager::VisualDirtyRecording {
  private:
   struct Entry {
     Element* element;
-    flex::Node::LifetimeToken lifetime;
+    stun::tree::Node::LifetimeToken lifetime;
   };
 
   std::vector<Entry> cleared_;
@@ -1777,7 +1777,7 @@ class RenderManager::VisualDirtyRecording {
 
 RenderCommandList RenderManager::build_frame_commands(
     const RenderFrame& frame,
-    const flex::RendererCapabilities& capabilities) {
+    const stun::graphics::RendererCapabilities& capabilities) {
   VisualDirtyRecording visual_dirty;
   RenderCommandList commands = make_render_commands(capabilities);
   commands.reserve(512);
@@ -1786,7 +1786,7 @@ RenderCommandList RenderManager::build_frame_commands(
   if (frame.root) {
     const Bounds viewport{0.0f, 0.0f, frame.viewport.width,
                           frame.viewport.height};
-    render_element(frame.root, flex::make_identity(), capabilities, viewport,
+    render_element(frame.root, stun::graphics::make_identity(), capabilities, viewport,
                    commands, visual_dirty);
     render_overlays(frame.root, capabilities, commands);
   }
@@ -1816,7 +1816,7 @@ void RenderManager::render_frame(const RenderFrame& frame) {
                           : std::chrono::high_resolution_clock::time_point{};
     const Bounds viewport{0.0f, 0.0f, frame.viewport.width,
                           frame.viewport.height};
-    render_element(frame.root, flex::make_identity(), caps, viewport,
+    render_element(frame.root, stun::graphics::make_identity(), caps, viewport,
                    frame_commands, visual_dirty);
     if (profile_enabled) {
       profile.tree_ms += elapsed_ms(tree_start);
@@ -1935,7 +1935,7 @@ void RenderManager::render_tree(Element* root) {
   const Bounds viewport = renderer_->viewport();
   RenderCommandList frame_commands = make_render_commands(caps);
   frame_commands.reserve(512);
-  render_element(root, flex::make_identity(), caps, viewport, frame_commands,
+  render_element(root, stun::graphics::make_identity(), caps, viewport, frame_commands,
                  visual_dirty);
   replay_render_commands(*renderer_, frame_commands);
   visual_dirty.commit();
@@ -1943,7 +1943,7 @@ void RenderManager::render_tree(Element* root) {
 
 void RenderManager::render_element(Element* elem,
                                    const Transform& parent_transform,
-                                   const flex::RendererCapabilities& caps,
+                                   const stun::graphics::RendererCapabilities& caps,
                                    const Bounds& viewport,
                                    RenderCommandList& frame_commands,
                                    VisualDirtyRecording& visual_dirty) {
@@ -2184,27 +2184,27 @@ void RenderManager::render_element(Element* elem,
     border_colors.fill(border_color);
   }
 
-  using flex::operator*;
+  using stun::graphics::operator*;
 
   Transform local_render_transform =
-      flex::make_translation(elem->x() + transform_x, elem->y() + transform_y);
+      stun::graphics::make_translation(elem->x() + transform_x, elem->y() + transform_y);
   if (caps.scaling &&
       (transform_scale_x != 1.0f || transform_scale_y != 1.0f)) {
     local_render_transform =
-        local_render_transform * flex::make_translation(origin_x, origin_y) *
-        flex::make_scale(transform_scale_x, transform_scale_y) *
-        flex::make_translation(-origin_x, -origin_y);
+        local_render_transform * stun::graphics::make_translation(origin_x, origin_y) *
+        stun::graphics::make_scale(transform_scale_x, transform_scale_y) *
+        stun::graphics::make_translation(-origin_x, -origin_y);
   }
   if (caps.rotation && transform_rotate != 0.0f) {
     local_render_transform =
-        local_render_transform * flex::make_translation(origin_x, origin_y) *
-        flex::create_transform(0.0f, 0.0f, transform_rotate, 1.0f, 1.0f) *
-        flex::make_translation(-origin_x, -origin_y);
+        local_render_transform * stun::graphics::make_translation(origin_x, origin_y) *
+        stun::graphics::create_transform(0.0f, 0.0f, transform_rotate, 1.0f, 1.0f) *
+        stun::graphics::make_translation(-origin_x, -origin_y);
   }
   if (style->has_transform_matrix) {
     local_render_transform =
-        local_render_transform * flex::make_translation(origin_x, origin_y) *
-        style->transform_matrix * flex::make_translation(-origin_x, -origin_y);
+        local_render_transform * stun::graphics::make_translation(origin_x, origin_y) *
+        style->transform_matrix * stun::graphics::make_translation(-origin_x, -origin_y);
   }
   const Transform element_render_transform =
       parent_transform * local_render_transform;
@@ -2278,7 +2278,7 @@ void RenderManager::render_element(Element* elem,
       resolve_filter_drop_shadow(style, elem->width(), elem->height(),
                                  filter_drop_shadow, elem);
   if (use_filter_blur) {
-    frame_commands.set_blur(flex::BlurFilter(filter_blur_radius));
+    frame_commands.set_blur(stun::graphics::BlurFilter(filter_blur_radius));
   }
 
   float radius = style->border_radius[0];
@@ -2308,7 +2308,7 @@ void RenderManager::render_element(Element* elem,
       frame_commands.clip_rect(0, 0, elem->width(), elem->height());
     }
 
-    flex::Shadow runtime_shadow;
+    stun::graphics::Shadow runtime_shadow;
     runtime_shadow.offset_x = shadow.offset_x;
     runtime_shadow.offset_y = shadow.offset_y;
     runtime_shadow.blur = shadow.blur_radius;
@@ -2319,7 +2319,7 @@ void RenderManager::render_element(Element* elem,
 
     const bool use_shadow_blur = caps.blur && shadow.blur_radius > 0.0f;
     if (use_shadow_blur) {
-      frame_commands.set_blur(flex::BlurFilter(shadow.blur_radius));
+      frame_commands.set_blur(stun::graphics::BlurFilter(shadow.blur_radius));
     }
 
     const float sx = shadow.offset_x - shadow.spread_radius;
@@ -2331,7 +2331,7 @@ void RenderManager::render_element(Element* elem,
 
     if (use_shadow_blur) {
       if (use_filter_blur) {
-        frame_commands.set_blur(flex::BlurFilter(filter_blur_radius));
+        frame_commands.set_blur(stun::graphics::BlurFilter(filter_blur_radius));
       } else {
         frame_commands.clear_blur();
       }
@@ -2364,7 +2364,7 @@ void RenderManager::render_element(Element* elem,
                             : std::chrono::high_resolution_clock::time_point{};
   // Background
   if (use_backdrop_blur) {
-    frame_commands.set_blur(flex::BlurFilter(backdrop_blur_radius));
+    frame_commands.set_blur(stun::graphics::BlurFilter(backdrop_blur_radius));
   }
   Color bg_color = elem->is_widget_owned()
                        ? style->background_color
@@ -2421,7 +2421,7 @@ void RenderManager::render_element(Element* elem,
   }
   if (use_backdrop_blur) {
     if (use_filter_blur) {
-      frame_commands.set_blur(flex::BlurFilter(filter_blur_radius));
+      frame_commands.set_blur(stun::graphics::BlurFilter(filter_blur_radius));
     } else {
       frame_commands.clear_blur();
     }
@@ -2750,7 +2750,7 @@ void RenderManager::render_element(Element* elem,
   if (scroll_content && (elem->scroll_x() > 0.0f || elem->scroll_y() > 0.0f)) {
     content_render_transform =
         content_render_transform *
-        flex::make_translation(-elem->scroll_x(), -elem->scroll_y());
+        stun::graphics::make_translation(-elem->scroll_x(), -elem->scroll_y());
   }
   if (active_render_profile) {
     add_profile_time(active_render_profile->content_ms, content_start);
@@ -2912,7 +2912,7 @@ void RenderManager::render_overlays(Element* elem) {
 }
 
 void RenderManager::render_overlays(
-    Element* elem, const flex::RendererCapabilities& caps,
+    Element* elem, const stun::graphics::RendererCapabilities& caps,
     RenderCommandList& frame_commands) {
   if (!elem || !elem->is_visible()) return;
 

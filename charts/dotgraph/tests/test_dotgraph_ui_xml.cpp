@@ -133,7 +133,7 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
         frame.viewport = {options.width, options.height, 1.0f};
         flexUI::RenderManager render_manager(nullptr);
         auto commands = render_manager.build_frame_commands(
-            frame, flex::RendererCapabilities{});
+            frame, stun::graphics::RendererCapabilities{});
         check_true(!commands.commands().empty());
 
     }

@@ -7,8 +7,7 @@
 #include <flexUI/widgets/tabs_widget.h>
 #include <flexUI/tailwind_native.h>
 
-#include <flex/dsl/flex_parser.h>
-#include <flex/core/expr_mir.h>
+#include <expression/mir_program.h>
 
 #include <algorithm>
 #include <cctype>
@@ -28,9 +27,6 @@
 namespace flexUI {
 
 namespace {
-
-using flex::parser::AstNode;
-using flex::parser::AstUiDocument;
 
 UiDocumentError make_error(UiDocumentErrorCode code, std::string message, int line = 0,
                            int column = 0) {
@@ -137,48 +133,6 @@ UiDocumentError validate_node_fields(
     }
     if (name.rfind("on.", 0) == 0 && name.size() == 3) {
       return make_error(UiDocumentErrorCode::InvalidProperty, "on. requires an event name");
-    }
-  }
-  return {};
-}
-
-UiDocumentError validate_node(const AstNode &node, const UiDocumentLimits &limits,
-                              std::size_t depth, std::size_t &node_count,
-                              std::unordered_set<std::string> &ids) {
-  if (depth > limits.max_depth) {
-    return make_error(UiDocumentErrorCode::DepthLimitExceeded,
-                      "UI document exceeds maximum tree depth");
-  }
-  if (++node_count > limits.max_nodes) {
-    return make_error(UiDocumentErrorCode::NodeLimitExceeded,
-                      "UI document exceeds maximum node count");
-  }
-  auto error =
-      validate_node_fields(node.type, node.id, node.properties, limits, ids);
-  if (error) {
-    return error;
-  }
-  for (const auto &duplicate : node.duplicate_properties) {
-    if (duplicate.name.rfind("on.", 0) == 0) {
-      return make_error(UiDocumentErrorCode::DuplicateEventBinding,
-                        "duplicate UI event binding on element '" + node.id +
-                            "': " + duplicate.name,
-                        duplicate.source.line, duplicate.source.column);
-    }
-    if (duplicate.name.rfind("bind.", 0) == 0) {
-      return make_error(UiDocumentErrorCode::DuplicateBindingTarget,
-                        "duplicate UI binding target on element '" + node.id +
-                            "': " + duplicate.name,
-                        duplicate.source.line, duplicate.source.column);
-    }
-  }
-  for (const auto &child : node.children) {
-    if (!child) {
-      return make_error(UiDocumentErrorCode::InvalidNode, "UI document contains a null child");
-    }
-    error = validate_node(*child, limits, depth + 1, node_count, ids);
-    if (error) {
-      return error;
     }
   }
   return {};
@@ -357,22 +311,6 @@ UiDocumentError lower_native_paint(UiNodeDefinition &node,
   return {};
 }
 
-UiNodeDefinition copy_node(const AstNode &source) {
-  UiNodeDefinition target;
-  target.tag = source.type;
-  target.id = source.id;
-  target.properties = source.properties;
-  for (const auto &[name, span] : source.property_spans) {
-    target.property_spans.emplace(
-        name, SourceSpan{span.line, span.column, span.length});
-  }
-  target.children.reserve(source.children.size());
-  for (const auto &child : source.children) {
-    target.children.push_back(copy_node(*child));
-  }
-  return target;
-}
-
 static constexpr std::pair<std::string_view, UiEventKind> kUiEvents[] = {
     {"click", UiEventKind::Click},
     {"mouse_move", UiEventKind::MouseMove},
@@ -504,7 +442,7 @@ bool is_binding_identifier(std::string_view value) {
 
 struct LoweredBinding {
   BindingDefinition definition;
-  std::shared_ptr<const flex::MirExpressionProgram> mir_program;
+  std::shared_ptr<const stun::expression::MirExpressionProgram> mir_program;
   UiNodeDefinition repeat_template;
   std::string source_property;
 };
@@ -550,7 +488,7 @@ UiDocumentError validate_binding_ownership(
 UiDocumentError lower_bindings(const UiNodeDefinition &node,
                                const UiDocumentLimits &limits,
                                std::vector<BindingDefinition> &definitions,
-                               std::vector<std::shared_ptr<const flex::MirExpressionProgram>> &programs,
+                               std::vector<std::shared_ptr<const stun::expression::MirExpressionProgram>> &programs,
                                std::vector<UiNodeDefinition> &repeat_templates) {
   std::vector<LoweredBinding> node_bindings;
   for (const auto &[name, value] : node.properties) {
@@ -625,8 +563,8 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                                       : UiBindingTargetKind::Disabled;
       lowered.definition.source = UiBindingSourceKind::BoolExpression;
       lowered.definition.dependencies =
-          flex::MirExpressionProgram::collect_variables(expression);
-      auto mir_program = flex::MirExpressionProgram::compile(
+          stun::expression::MirExpressionProgram::collect_variables(expression);
+      auto mir_program = stun::expression::MirExpressionProgram::compile(
           expression, lowered.definition.dependencies);
       if (!mir_program) {
         return make_error(UiDocumentErrorCode::InvalidBindingExpression,
@@ -634,7 +572,7 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                           span.line, span.column);
       }
       lowered.mir_program =
-          std::shared_ptr<const flex::MirExpressionProgram>(std::move(mir_program));
+          std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(mir_program));
       lowered.definition.uses_jit = lowered.mir_program->uses_jit();
     } else if (target_name.rfind("class_", 0) == 0 &&
                target_name.size() > 6) {
@@ -642,8 +580,8 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
       lowered.definition.source = UiBindingSourceKind::BoolExpression;
       lowered.definition.target_name = target_name.substr(6);
       lowered.definition.dependencies =
-          flex::MirExpressionProgram::collect_variables(expression);
-      auto mir_program = flex::MirExpressionProgram::compile(
+          stun::expression::MirExpressionProgram::collect_variables(expression);
+      auto mir_program = stun::expression::MirExpressionProgram::compile(
           expression, lowered.definition.dependencies);
       if (!mir_program) {
         return make_error(UiDocumentErrorCode::InvalidBindingExpression,
@@ -651,7 +589,7 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                           span.line, span.column);
       }
       lowered.mir_program =
-          std::shared_ptr<const flex::MirExpressionProgram>(std::move(mir_program));
+          std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(mir_program));
       lowered.definition.uses_jit = lowered.mir_program->uses_jit();
     } else {
       return make_error(UiDocumentErrorCode::UnknownBindingTarget,
@@ -698,8 +636,8 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
     lowered.definition.expression = expression;
     lowered.definition.source_span = span;
     lowered.definition.dependencies =
-        flex::MirExpressionProgram::collect_variables(expression);
-    auto mir_program = flex::MirExpressionProgram::compile(
+        stun::expression::MirExpressionProgram::collect_variables(expression);
+    auto mir_program = stun::expression::MirExpressionProgram::compile(
         expression, lowered.definition.dependencies);
     if (!mir_program) {
       return make_error(UiDocumentErrorCode::InvalidBindingExpression,
@@ -707,7 +645,7 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                         span.line, span.column);
     }
     lowered.mir_program =
-        std::shared_ptr<const flex::MirExpressionProgram>(std::move(mir_program));
+        std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(mir_program));
     lowered.definition.uses_jit = lowered.mir_program->uses_jit();
     node_bindings.push_back(std::move(lowered));
   }
@@ -1026,7 +964,7 @@ void apply_native_presentation(Element &element,
     style.top = p.y;
     style.right = NAN;
     style.bottom = NAN;
-    element.set_position_mode(flex::PositionMode::Absolute);
+    element.set_position_mode(stun::layout::PositionMode::Absolute);
     element.set_position_offsets(p.y, NAN, NAN, p.x);
     element.set_position(p.x, p.y);
   } else if (p.relative) {
@@ -1257,144 +1195,15 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
   return raw;
 }
 
-struct ParsedUiSource {
-  std::shared_ptr<const UiDocumentDefinition> definition;
-  std::vector<UiResourceDefinition> resources;
-  UiDocumentError error;
-
-  explicit operator bool() const {
-    return definition != nullptr && !static_cast<bool>(error);
-  }
-};
-
-enum class ResourceLowering { Omit, Include };
-
-ParsedUiSource parse_ui_source(std::string_view source,
-                               std::string_view document_name,
-                               const UiDocumentLimits &limits,
-                               ResourceLowering resource_lowering) {
-  ParsedUiSource result;
-  if (source.size() > limits.max_source_bytes) {
-    result.error = make_error(UiDocumentErrorCode::SourceTooLarge,
-                              "UI document source exceeds configured limit");
-    return result;
-  }
-  if (source.find('\0') != std::string_view::npos) {
-    result.error = make_error(UiDocumentErrorCode::ParseError,
-                              "UI document source must not contain embedded NUL bytes");
-    return result;
-  }
-  if (document_name.size() > limits.max_string_bytes) {
-    result.error = make_error(UiDocumentErrorCode::StringLimitExceeded,
-                              "requested UI document name exceeds the string limit");
-    return result;
-  }
-
-  const std::string owned_source(source);
-  auto program = flex::parser::parse(owned_source.c_str());
-  if (!program) {
-    result.error = make_error(UiDocumentErrorCode::ParseError, flex::parser::get_error(),
-                              flex::parser::get_error_line(), flex::parser::get_error_column());
-    return result;
-  }
-
-  std::unordered_set<std::string> document_names;
-  for (const auto &document : program->ui_documents) {
-    if (!document || document->name.empty()) {
-      result.error = make_error(UiDocumentErrorCode::DuplicateDocumentName,
-                                "UI document names must be non-empty and unique");
-      return result;
-    }
-    if (document->name.size() > limits.max_string_bytes) {
-      result.error = make_error(UiDocumentErrorCode::StringLimitExceeded,
-                                "UI document name exceeds the string limit");
-      return result;
-    }
-    if (!document_names.insert(document->name).second) {
-      result.error = make_error(UiDocumentErrorCode::DuplicateDocumentName,
-                                "UI document names must be non-empty and unique");
-      return result;
-    }
-  }
-  if (program->ui_documents.empty()) {
-    result.error =
-        make_error(UiDocumentErrorCode::MissingDocument, "source does not contain a ui document");
-    return result;
-  }
-
-  const AstUiDocument *selected = nullptr;
-  if (!document_name.empty()) {
-    for (const auto &document : program->ui_documents) {
-      if (document->name == document_name) {
-        selected = document.get();
-        break;
-      }
-    }
-    if (!selected) {
-      result.error = make_error(UiDocumentErrorCode::MissingDocument,
-                                "UI document not found: " + std::string(document_name));
-      return result;
-    }
-  } else if (program->ui_documents.size() == 1) {
-    selected = program->ui_documents.front().get();
-  } else {
-    result.error = make_error(UiDocumentErrorCode::AmbiguousDocument,
-                              "multiple UI documents require an explicit document name");
-    return result;
-  }
-
-  if (selected->children.size() != 1) {
-    result.error = make_error(UiDocumentErrorCode::InvalidRootCount,
-                              "UI document must contain exactly one root");
-    return result;
-  }
-
-  std::size_t node_count = 0;
-  std::unordered_set<std::string> ids;
-  result.error = validate_node(*selected->children.front(), limits, 1, node_count, ids);
-  if (result.error) {
-    return result;
-  }
-
-  if (resource_lowering == ResourceLowering::Include && program->assets) {
-    if (program->assets->assets.size() > limits.max_resources) {
-      result.error = make_error(
-          UiDocumentErrorCode::ResourceLimitExceeded,
-          "UI document exceeds maximum declared resource count");
-      return result;
-    }
-    result.resources.reserve(program->assets->assets.size());
-    for (const auto &asset : program->assets->assets) {
-      result.resources.push_back(
-          UiResourceDefinition{asset.type, asset.id, asset.path, asset.options});
-    }
-  }
-
-  auto definition = std::make_shared<UiDocumentDefinition>();
-  definition->name = selected->name;
-  definition->root = copy_node(*selected->children.front());
-  result.definition = std::move(definition);
-  return result;
-}
-
 } // namespace
-
-UiDocumentParseResult parse_ui_document(std::string_view source,
-                                        std::string_view document_name,
-                                        const UiDocumentLimits &limits) {
-  auto parsed = parse_ui_source(source, document_name, limits,
-                                ResourceLowering::Omit);
-  return UiDocumentParseResult{std::move(parsed.definition),
-                               std::move(parsed.error)};
-}
 
 struct CompiledUiProgram::Impl {
   std::shared_ptr<const UiDocumentDefinition> definition;
   std::vector<EventBinding> event_bindings;
-  std::unordered_map<flex::Symbol, std::vector<std::size_t>, flex::SymbolHash>
+  std::unordered_map<stun::graphics::Symbol, std::vector<std::size_t>, stun::graphics::SymbolHash>
       event_binding_index;
   std::vector<BindingDefinition> bindings;
-  std::vector<std::shared_ptr<const flex::MirExpressionProgram>> binding_programs;
+  std::vector<std::shared_ptr<const stun::expression::MirExpressionProgram>> binding_programs;
   std::vector<UiNodeDefinition> repeat_templates;
   std::vector<UiResourceDefinition> resources;
 };
@@ -1419,7 +1228,7 @@ CompiledUiProgram::event_bindings() const noexcept {
 
 const EventBinding *CompiledUiProgram::find_event_binding(
     std::string_view element_id, UiEventKind event) const noexcept {
-  const auto found = impl_->event_binding_index.find(flex::Symbol(element_id));
+  const auto found = impl_->event_binding_index.find(stun::graphics::Symbol(element_id));
   if (found == impl_->event_binding_index.end()) {
     return nullptr;
   }
@@ -1441,21 +1250,6 @@ CompiledUiProgram::bindings() const noexcept {
 const std::vector<UiResourceDefinition> &
 CompiledUiProgram::resources() const noexcept {
   return impl_->resources;
-}
-
-UiDocumentCompileResult compile_ui_document(std::string_view source,
-                                            std::string_view document_name,
-                                            const UiDocumentLimits &limits) {
-  auto parsed = parse_ui_source(source, document_name, limits,
-                                ResourceLowering::Include);
-  if (!parsed) {
-    UiDocumentCompileResult result;
-    result.error = std::move(parsed.error);
-    return result;
-  }
-
-  return compile_ui_definition(*parsed.definition, std::move(parsed.resources),
-                               limits);
 }
 
 UiDocumentCompileResult compile_ui_definition(
@@ -1503,7 +1297,7 @@ UiDocumentCompileResult compile_ui_definition(
   impl->event_binding_index.reserve(impl->event_bindings.size());
   for (std::size_t index = 0; index < impl->event_bindings.size(); ++index) {
     const auto &binding = impl->event_bindings[index];
-    impl->event_binding_index[flex::Symbol(binding.element_id)].push_back(index);
+    impl->event_binding_index[stun::graphics::Symbol(binding.element_id)].push_back(index);
   }
   result.error = lower_bindings(impl->definition->root, limits,
                                 impl->bindings, impl->binding_programs,

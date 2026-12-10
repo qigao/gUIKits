@@ -44,14 +44,14 @@ public:
         float header_h = 28.0f;
 
         if (event.type == EventType::MouseDown) {
-            const flex::Vec2 local_pos =
-                detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+            const stun::graphics::Vec2 local_pos =
+                detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
             float local_y = local_pos.y;
 
             if (local_y < header_h) {
                 dragging_ = true;
                 const auto parent_pos =
-                    detail::css_render_to_parent_content(&elem, flex::Vec2(event.x, event.y));
+                    detail::css_render_to_parent_content(&elem, stun::graphics::Vec2(event.x, event.y));
                 drag_offset_x_ = parent_pos.x - elem.x();
                 drag_offset_y_ = parent_pos.y - elem.y();
                 return true;
@@ -60,7 +60,7 @@ public:
             if (dragging_) {
                 elem.computed_style->position = Position::Absolute;
                 const auto parent_pos =
-                    detail::css_render_to_parent_content(&elem, flex::Vec2(event.x, event.y));
+                    detail::css_render_to_parent_content(&elem, stun::graphics::Vec2(event.x, event.y));
                 elem.computed_style->left = parent_pos.x - drag_offset_x_;
                 elem.computed_style->top = parent_pos.y - drag_offset_y_;
                 elem.mark_layout_dirty();

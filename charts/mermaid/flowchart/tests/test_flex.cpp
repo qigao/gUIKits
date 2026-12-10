@@ -2,8 +2,9 @@
 #include <string>
 
 #include "tinytest.h"
-#include "flex.h"
-#include "flex/runtime/svg.h"
+
+#include <charts/ui/scene_types.h>
+
 #include "flowchart_renderer.h"
 
 // 外部声明注册函数

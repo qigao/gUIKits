@@ -37,7 +37,7 @@
       "sources": { "files": ["ios_host.cpp"] },
       "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
       "private": {
-        "deps": ["flexui_telemoji_mobile", "flex_render_engine_gcanvas", "flexui_telemoji_ios_metal"],
+        "deps": ["flexui_telemoji_mobile", "stun_gcanvas_renderer", "flexui_telemoji_ios_metal"],
         "linkFlags": ["-framework", "UIKit", "-framework", "CoreText"]
       }
     }

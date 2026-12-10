@@ -284,7 +284,6 @@ public:
   ScriptController *controller() noexcept;
   const ScriptController *controller() const noexcept;
   const DesktopApplicationSources &sources() const noexcept;
-  bool uses_legacy_flex_compatibility() const noexcept;
   DesktopApplicationState state() const noexcept;
   /// Current application incarnation used in host-issued service tokens. This
   /// atomic query is safe from producer threads.
@@ -417,7 +416,7 @@ private:
 class DesktopApplicationBuilder final {
 public:
   /// @param renderer Borrowed renderer; null is valid for headless operation.
-  explicit DesktopApplicationBuilder(flex::Renderer *renderer = nullptr);
+  explicit DesktopApplicationBuilder(stun::graphics::Renderer *renderer = nullptr);
   ~DesktopApplicationBuilder();
 
   DesktopApplicationBuilder(const DesktopApplicationBuilder &) = delete;
@@ -467,14 +466,12 @@ public:
   DesktopApplicationBuilder &binding_input_number(std::string name, double value);
   DesktopApplicationBuilder &binding_input_list(std::string name, UiListModel value);
 
-  /// Explicit migration-only entry for the retired `.flex` UI syntax.
-  DesktopApplicationBuilder &legacy_flex_entry_compatibility(std::string source);
 
   DesktopApplicationBuilder &stylesheet(std::string source);
   DesktopApplicationBuilder &script(std::string source, ScriptModuleFactory factory,
                                     std::string module_name = "flexui-application");
   /// Replaces the borrowed renderer used by subsequently built candidates.
-  DesktopApplicationBuilder &renderer(flex::Renderer *renderer) noexcept;
+  DesktopApplicationBuilder &renderer(stun::graphics::Renderer *renderer) noexcept;
   DesktopApplicationBuilder &box_options(BoxOptions options);
   /// Borrowed host capability; retained across atomic application reload.
   DesktopApplicationBuilder &clipboard_port(clipboard::Port port);

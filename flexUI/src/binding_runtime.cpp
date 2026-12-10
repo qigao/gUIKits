@@ -21,8 +21,8 @@
 #include <flexUI/widgets/tabs_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
 
-#include <flex/core/cmeta_types.h>
-#include <flex/core/expr_mir.h>
+#include <graphics/cmeta_types.h>
+#include <expression/mir_program.h>
 
 #include <algorithm>
 #include <cmath>
@@ -436,13 +436,13 @@ struct UiDataContext::Impl {
   }
 
   void validate_kind(const std::string& name, InputKind kind) const {
-    auto it = records.find(flex::Symbol(name));
+    auto it = records.find(stun::graphics::Symbol(name));
     if (it != records.end() && it->second.kind != kind) {
       throw std::invalid_argument("UI input type cannot change: " + name);
     }
   }
 
-  std::uint64_t commit(flex::Symbol name, InputKind kind) {
+  std::uint64_t commit(stun::graphics::Symbol name, InputKind kind) {
     ++global_revision;
     records[name] = {kind, global_revision};
     if (invalidated) {
@@ -451,12 +451,12 @@ struct UiDataContext::Impl {
     return global_revision;
   }
 
-  std::unordered_map<flex::Symbol, InputRecord, flex::SymbolHash> records;
-  std::unordered_map<flex::Symbol, double, flex::SymbolHash> numeric_values;
-  std::unordered_map<flex::Symbol, std::string, flex::SymbolHash> string_values;
-  std::unordered_map<flex::Symbol, UiListModel, flex::SymbolHash> list_values;
+  std::unordered_map<stun::graphics::Symbol, InputRecord, stun::graphics::SymbolHash> records;
+  std::unordered_map<stun::graphics::Symbol, double, stun::graphics::SymbolHash> numeric_values;
+  std::unordered_map<stun::graphics::Symbol, std::string, stun::graphics::SymbolHash> string_values;
+  std::unordered_map<stun::graphics::Symbol, UiListModel, stun::graphics::SymbolHash> list_values;
   std::function<void()> invalidated;
-  std::function<bool(flex::Symbol)> input_in_use;
+  std::function<bool(stun::graphics::Symbol)> input_in_use;
   std::uint64_t global_revision = 0;
 };
 
@@ -471,7 +471,7 @@ void UiDataContext::set_number(const std::string& name, double value) {
     throw std::invalid_argument("UI numeric inputs must be finite");
   }
   impl_->validate_kind(name, InputKind::Number);
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto it = impl_->numeric_values.find(symbol);
   if (it != impl_->numeric_values.end() && it->second == value) {
     return;
@@ -483,7 +483,7 @@ void UiDataContext::set_number(const std::string& name, double value) {
 void UiDataContext::set_bool(const std::string& name, bool value) {
   impl_->validate_name(name);
   impl_->validate_kind(name, InputKind::Bool);
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   const double numeric = value ? 1.0 : 0.0;
   auto it = impl_->numeric_values.find(symbol);
   if (it != impl_->numeric_values.end() && it->second == numeric) {
@@ -496,7 +496,7 @@ void UiDataContext::set_bool(const std::string& name, bool value) {
 void UiDataContext::set_string(const std::string& name, std::string value) {
   impl_->validate_name(name);
   impl_->validate_kind(name, InputKind::String);
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto it = impl_->string_values.find(symbol);
   if (it != impl_->string_values.end() && it->second == value) {
     return;
@@ -520,7 +520,7 @@ void UiDataContext::set_list(const std::string& name, UiListModel items) {
     }
   }
   impl_->validate_kind(name, InputKind::List);
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto it = impl_->list_values.find(symbol);
   if (it != impl_->list_values.end() && it->second == items) {
     return;
@@ -531,7 +531,7 @@ void UiDataContext::set_list(const std::string& name, UiListModel items) {
 
 bool UiDataContext::commit_existing_number(const std::string& name,
                                            double value) noexcept {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   auto stored = impl_->numeric_values.find(symbol);
   if (record == impl_->records.end() || stored == impl_->numeric_values.end() ||
@@ -549,7 +549,7 @@ bool UiDataContext::commit_existing_number(const std::string& name,
 
 bool UiDataContext::commit_existing_bool(const std::string& name,
                                          bool value) noexcept {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   auto stored = impl_->numeric_values.find(symbol);
   if (record == impl_->records.end() || stored == impl_->numeric_values.end() ||
@@ -568,7 +568,7 @@ bool UiDataContext::commit_existing_bool(const std::string& name,
 
 bool UiDataContext::commit_existing_string(const std::string& name,
                                            std::string& value) noexcept {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   auto stored = impl_->string_values.find(symbol);
   if (record == impl_->records.end() || stored == impl_->string_values.end() ||
@@ -586,7 +586,7 @@ bool UiDataContext::commit_existing_string(const std::string& name,
 
 bool UiDataContext::commit_existing_list(const std::string& name,
                                          UiListModel& value) noexcept {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   auto stored = impl_->list_values.find(symbol);
   if (record == impl_->records.end() || stored == impl_->list_values.end() ||
@@ -604,7 +604,7 @@ bool UiDataContext::commit_existing_list(const std::string& name,
 }
 
 bool UiDataContext::erase(const std::string& name) {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   if (impl_->input_in_use && impl_->input_in_use(symbol)) {
     throw std::invalid_argument("cannot erase UI input while it is bound: " +
                                 name);
@@ -623,7 +623,7 @@ bool UiDataContext::erase(const std::string& name) {
 }
 
 bool UiDataContext::contains(const std::string& name) const {
-  return impl_->records.count(flex::Symbol(name)) > 0;
+  return impl_->records.count(stun::graphics::Symbol(name)) > 0;
 }
 
 std::uint64_t UiDataContext::revision() const {
@@ -631,7 +631,7 @@ std::uint64_t UiDataContext::revision() const {
 }
 
 double UiDataContext::number(const std::string& name) const {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   if (record == impl_->records.end()) {
     throw std::invalid_argument("UI input does not exist: " + name);
@@ -643,7 +643,7 @@ double UiDataContext::number(const std::string& name) const {
 }
 
 bool UiDataContext::boolean(const std::string& name) const {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   if (record == impl_->records.end()) {
     throw std::invalid_argument("UI input does not exist: " + name);
@@ -655,7 +655,7 @@ bool UiDataContext::boolean(const std::string& name) const {
 }
 
 const std::string& UiDataContext::string(const std::string& name) const {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   if (record == impl_->records.end()) {
     throw std::invalid_argument("UI input does not exist: " + name);
@@ -667,7 +667,7 @@ const std::string& UiDataContext::string(const std::string& name) const {
 }
 
 const UiListModel& UiDataContext::list(const std::string& name) const {
-  const flex::Symbol symbol(name);
+  const stun::graphics::Symbol symbol(name);
   auto record = impl_->records.find(symbol);
   if (record == impl_->records.end()) {
     throw std::invalid_argument("UI input does not exist: " + name);
@@ -684,12 +684,12 @@ struct UiBindingRuntime::Impl {
     Element* element = nullptr;
     BindingTarget target;
     BindingSource source = BindingSource::StringInput;
-    flex::Symbol string_input;
-    std::vector<flex::Symbol> dependencies;
+    stun::graphics::Symbol string_input;
+    std::vector<stun::graphics::Symbol> dependencies;
     std::vector<const double*> numeric_inputs;
     std::vector<double> numeric_slots;
     std::vector<std::uint64_t> observed_versions;
-    std::shared_ptr<const flex::MirExpressionProgram> program;
+    std::shared_ptr<const stun::expression::MirExpressionProgram> program;
     std::string owned_target_key;
     bool applied = false;
   };
@@ -697,7 +697,7 @@ struct UiBindingRuntime::Impl {
   explicit Impl(std::function<void()> invalidated)
       : invalidated_callback(std::move(invalidated)),
         data(invalidated_callback) {
-    data.impl_->input_in_use = [this](flex::Symbol input) {
+    data.impl_->input_in_use = [this](stun::graphics::Symbol input) {
       return std::any_of(bindings.begin(), bindings.end(),
                          [input](const Binding& binding) {
                            return std::find(binding.dependencies.begin(),
@@ -708,7 +708,7 @@ struct UiBindingRuntime::Impl {
   }
 
   const InputRecord& require_input(const std::string& name, InputKind kind) const {
-    const flex::Symbol symbol(name);
+    const stun::graphics::Symbol symbol(name);
     auto it = data.impl_->records.find(symbol);
     if (it == data.impl_->records.end()) {
       throw std::invalid_argument("UI binding references a missing input: " +
@@ -723,7 +723,7 @@ struct UiBindingRuntime::Impl {
 
   void attach_expression(
       const std::vector<std::string>& names,
-      std::shared_ptr<const flex::MirExpressionProgram> program,
+      std::shared_ptr<const stun::expression::MirExpressionProgram> program,
       Binding& binding) const {
     if (!program || program->names() != names) {
       throw std::invalid_argument(
@@ -733,7 +733,7 @@ struct UiBindingRuntime::Impl {
     binding.numeric_inputs.reserve(names.size());
     binding.numeric_slots.resize(names.size());
     for (const auto& name : names) {
-      const flex::Symbol symbol(name);
+      const stun::graphics::Symbol symbol(name);
       auto it = data.impl_->records.find(symbol);
       if (it == data.impl_->records.end() ||
           (it->second.kind != InputKind::Number && it->second.kind != InputKind::Bool)) {
@@ -747,15 +747,15 @@ struct UiBindingRuntime::Impl {
   }
 
   void compile_expression(const std::string& expression, Binding& binding) {
-    const auto names = flex::MirExpressionProgram::collect_variables(expression);
+    const auto names = stun::expression::MirExpressionProgram::collect_variables(expression);
     ++expression_compile_count;
-    auto program = flex::MirExpressionProgram::compile(expression, names);
+    auto program = stun::expression::MirExpressionProgram::compile(expression, names);
     if (!program) {
       throw std::invalid_argument("invalid MIR UI binding expression: " + expression);
     }
     attach_expression(
         names,
-        std::shared_ptr<const flex::MirExpressionProgram>(std::move(program)),
+        std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(program)),
         binding);
   }
 
@@ -1003,7 +1003,7 @@ void UiBindingRuntime::rollback_transaction(
 UiBindingHandle UiBindingRuntime::bind_compiled_class(
     Element& target, std::string class_name,
     const std::vector<std::string>& dependencies,
-    std::shared_ptr<const flex::MirExpressionProgram> program) {
+    std::shared_ptr<const stun::expression::MirExpressionProgram> program) {
   if (class_name.empty()) {
     throw std::invalid_argument("bound class name must not be empty");
   }
@@ -1023,7 +1023,7 @@ UiBindingHandle UiBindingRuntime::bind_compiled_class(
 UiBindingHandle UiBindingRuntime::bind_compiled_visible(
     Element& target,
     const std::vector<std::string>& dependencies,
-    std::shared_ptr<const flex::MirExpressionProgram> program) {
+    std::shared_ptr<const stun::expression::MirExpressionProgram> program) {
   if (!program || !program->uses_jit()) {
     throw std::invalid_argument(
         "shared MIR UI bindings require an immutable JIT artifact");
@@ -1039,7 +1039,7 @@ UiBindingHandle UiBindingRuntime::bind_compiled_visible(
 UiBindingHandle UiBindingRuntime::bind_compiled_disabled(
     Element& target,
     const std::vector<std::string>& dependencies,
-    std::shared_ptr<const flex::MirExpressionProgram> program) {
+    std::shared_ptr<const stun::expression::MirExpressionProgram> program) {
   if (!program || !program->uses_jit()) {
     throw std::invalid_argument(
         "shared MIR UI bindings require an immutable JIT artifact");
@@ -1075,7 +1075,7 @@ UiBindingHandle UiBindingRuntime::bind_repeat(
     state->registry = *registry;
   }
 
-  const flex::Symbol input_symbol(list_input);
+  const stun::graphics::Symbol input_symbol(list_input);
   Impl::Binding binding;
   binding.element = &host;
   binding.target = RepeatTarget{std::move(state)};
@@ -1102,7 +1102,7 @@ UiBindingHandle UiBindingTargets::bind_class(Element& target,
 
 UiBindingHandle UiBindingTargets::bind_classes(Element& target,
                                                std::string string_input) {
-  const flex::Symbol input_symbol(string_input);
+  const stun::graphics::Symbol input_symbol(string_input);
   runtime_->impl_->require_input(string_input, InputKind::String);
   const std::string* previous = target.attribute("class");
   UiBindingRuntime::Impl::Binding binding;
@@ -1135,7 +1135,7 @@ UiBindingHandle UiBindingTargets::bind_utility(Element& target,
 
 UiBindingHandle UiBindingTargets::bind_utilities(Element& target,
                                                  std::string string_input) {
-  const flex::Symbol input_symbol(string_input);
+  const stun::graphics::Symbol input_symbol(string_input);
   runtime_->impl_->require_input(string_input, InputKind::String);
   std::vector<std::string> previous_tokens(target.utility_names().begin(),
                                            target.utility_names().end());
@@ -1165,7 +1165,7 @@ UiBindingHandle UiBindingTargets::bind_attribute(Element& target,
   if (attribute == "class") {
     throw std::invalid_argument("use bind_classes() for the class attribute");
   }
-  const flex::Symbol input_symbol(string_input);
+  const stun::graphics::Symbol input_symbol(string_input);
   runtime_->impl_->require_input(string_input, InputKind::String);
   UiBindingRuntime::Impl::Binding binding;
   binding.element = &target;
@@ -1203,7 +1203,7 @@ UiBindingHandle UiBindingTargets::bind_attribute(
 
 UiBindingHandle UiBindingTargets::bind_text(Element& target,
                                             std::string string_input) {
-  const flex::Symbol input_symbol(string_input);
+  const stun::graphics::Symbol input_symbol(string_input);
   runtime_->impl_->require_input(string_input, InputKind::String);
   UiBindingRuntime::Impl::Binding binding;
   binding.element = &target;
@@ -1224,7 +1224,7 @@ UiBindingHandle UiBindingTargets::bind_value(Element& target,
         "bind_value() requires an editable text value widget");
   }
 
-  const flex::Symbol input_symbol(string_input);
+  const stun::graphics::Symbol input_symbol(string_input);
   UiBindingRuntime::Impl::Binding binding;
   binding.element = &target;
   binding.target =
@@ -1259,7 +1259,7 @@ UiBindingHandle UiBindingTargets::bind_checked(Element& target,
   Widget& widget = checkbox ? static_cast<Widget&>(*checkbox) : static_cast<Widget&>(*toggle);
   const bool previous = checkbox ? checkbox->is_checked() : toggle->is_checked();
 
-  const flex::Symbol input_symbol(bool_input);
+  const stun::graphics::Symbol input_symbol(bool_input);
   UiBindingRuntime::Impl::Binding binding;
   binding.element = &target;
   binding.target = CheckedTarget{
@@ -1296,7 +1296,7 @@ UiBindingHandle UiBindingTargets::bind_selected(Element& target,
   else if (select) previous = select->selected_value();
   else if (tabs) previous = tabs->active_id();
 
-  const flex::Symbol input_symbol(string_input);
+  const stun::graphics::Symbol input_symbol(string_input);
   UiBindingRuntime::Impl::Binding binding;
   binding.element = &target;
   binding.target = SelectedTarget{
@@ -1357,7 +1357,7 @@ void UiBindingTargets::set_repeat_item_click_callback(
 UiBindingHandle UiBindingTargets::bind_custom_property(
     Element& target, std::string property, std::string string_input) {
   validate_custom_property_name(property);
-  const flex::Symbol input_symbol(string_input);
+  const stun::graphics::Symbol input_symbol(string_input);
   runtime_->impl_->require_input(string_input, InputKind::String);
   const std::string* previous = target.custom_property(property);
   UiBindingRuntime::Impl::Binding binding;

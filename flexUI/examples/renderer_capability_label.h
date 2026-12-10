@@ -1,7 +1,7 @@
 #ifndef FLEXUI_EXAMPLES_RENDERER_CAPABILITY_LABEL_H
 #define FLEXUI_EXAMPLES_RENDERER_CAPABILITY_LABEL_H
 
-#include <flex/runtime/renderer.h>
+#include <graphics/renderer.h>
 #include <string>
 
 namespace flexui_examples {
@@ -10,7 +10,7 @@ inline const char* on_off(bool value) {
     return value ? "on" : "off";
 }
 
-inline std::string renderer_capability_label(const flex::RendererCapabilities& caps) {
+inline std::string renderer_capability_label(const stun::graphics::RendererCapabilities& caps) {
     const bool effects = caps.shadow || caps.blur;
     const bool transforms = caps.rotation || caps.scaling;
     return std::string("IMG:") + on_off(caps.raster_images) +

@@ -107,7 +107,7 @@ ThemeSnapshot render_theme_snapshot(flexUI::ThemeMode mode,
   render_frame.viewport = {viewport_width, 240.0f, 1.0f};
   flexUI::RenderManager render_manager(nullptr);
   auto commands = render_manager.build_frame_commands(
-      render_frame, flex::RendererCapabilities{});
+      render_frame, stun::graphics::RendererCapabilities{});
   return {
       frame.root->computed_style->background_color,
       frame.root->computed_style->text_color,
@@ -167,7 +167,7 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     check(*frame.tooltip->attribute("data-state") == "active");
     check(*frame.tooltip->attribute("aria-hidden") == "false");
     check(frame.tooltip->computed_style->display == flexUI::Display::Block);
-    check(frame.tooltip->computed_style->get_variable(flex::Symbol("--tooltip-x")) ==
+    check(frame.tooltip->computed_style->get_variable(stun::graphics::Symbol("--tooltip-x")) ==
           "24px");
     const auto x = frame.tooltip->absolute_x();
     const auto y = frame.tooltip->absolute_y();
@@ -268,7 +268,7 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     box.set_root(frame.root);
     box.update();
     check(frame.title->computed_style->get_variable(
-              flex::Symbol("--overflow-wrap")) == "anywhere");
+              stun::graphics::Symbol("--overflow-wrap")) == "anywhere");
     check_equal(*frame.title->attribute("data-slot"), "chart-title");
   }
 
@@ -330,7 +330,7 @@ spec("ChartFrame and native Plot share one XML publication transaction") {
     box.update();
     check(assembled.frame.root->computed_style->display == flexUI::Display::Flex);
     check(first->child_at(0)->computed_style->get_variable(
-          flex::Symbol("--series-color")) == "#3b82f6");
+          stun::graphics::Symbol("--series-color")) == "#3b82f6");
     check_true(color_near(first->child_at(0)->computed_style->background_color,
                           flexUI::Color(59 / 255.0f, 130 / 255.0f, 246 / 255.0f, 1)));
     const auto second_color = assembled.frame.legend->child_at(1)->child_at(0)->computed_style->background_color;
@@ -1693,7 +1693,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
     check_true(move.handled);
     check_equal(doc->snapshot().revision, rev);
     check_equal(doc->undo_count(), 0U);
-    flexUI::RenderCommandList drawing(flex::RendererCapabilities{});
+    flexUI::RenderCommandList drawing(stun::graphics::RendererCapabilities{});
     auto *canvas = static_cast<flexUI::NativeCanvasWidget *>(graph->widget);
     check_not_null(canvas);
     if (!canvas) return;
@@ -4214,7 +4214,7 @@ spec("GraphCanvas M1c optional mounted async owner-frame causality") {
     check_equal(model->snapshot().routes.size(), 1U);
     check_equal(model->undo_count(), 1U);
     check_equal(*graph->attribute("data-routing"), "committed");
-    flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+    flexUI::RenderCommandList commands(stun::graphics::RendererCapabilities{});
     auto *native = dynamic_cast<flexUI::NativeCanvasWidget *>(graph->widget);
     check_not_null(native);
     if (native) {
@@ -4442,7 +4442,7 @@ spec("GraphCanvas M0 uses real FlexUI Box-owned XML and EventDispatcher") {
     check_true(redo_key.handled);
     check_equal(node_by_id(*model, "alpha")->x, 95.0);
 
-    flexUI::RenderCommandList render(flex::RendererCapabilities{});
+    flexUI::RenderCommandList render(stun::graphics::RendererCapabilities{});
     native->emit_render_commands(*graph, render);
     check_true(render.commands().size() > 6);
   }

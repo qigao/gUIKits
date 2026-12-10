@@ -5,7 +5,7 @@
 #include "app.h"
 #include "metal_surface.h"
 
-#include <flex/render/engines/gcanvas.h>
+#include <graphics/gcanvas.h>
 #include <flexUI/text_util.h>
 
 #include <algorithm>
@@ -31,7 +31,7 @@ std::filesystem::path preferences_path() {
                    : std::filesystem::path{};
 }
 
-void register_system_font(flex::Renderer &renderer, const char *family, CFStringRef name) {
+void register_system_font(stun::graphics::Renderer &renderer, const char *family, CFStringRef name) {
   CTFontRef font = CTFontCreateWithName(name, 16, nullptr);
   if (!font) return;
   NSURL *url = CFBridgingRelease(CTFontCopyAttribute(font, kCTFontURLAttribute));
@@ -79,7 +79,7 @@ void register_system_font(flex::Renderer &renderer, const char *family, CFString
   UILabel *_error;
   std::unique_ptr<telemoji::App> _chat;
   std::unique_ptr<gcanvas::Context> _canvas;
-  std::unique_ptr<flex::Renderer> _renderer;
+  std::unique_ptr<stun::graphics::Renderer> _renderer;
   std::unique_ptr<flexUI::DesktopApplication> _app;
   CGSize _logicalSize;
   CGSize _drawableSize;
@@ -197,7 +197,7 @@ void register_system_font(flex::Renderer &renderer, const char *family, CFString
     config.metrics = metrics;
     config.host = telemoji::metal_surface_host((__bridge void *)layer);
     _canvas = gcanvas::vulkan::create_context(config);
-    _renderer = flex::render::engines::gcanvas::create_renderer(*_canvas);
+    _renderer = stun::graphics::gcanvas::create_renderer(*_canvas);
     register_system_font(*_renderer, "sans-serif", CFSTR("ArialMT"));
     register_system_font(*_renderer, "sans-serif-bold", CFSTR("Arial-BoldMT"));
     register_system_font(*_renderer, "telemoji-cjk", CFSTR("PingFangSC-Regular"));

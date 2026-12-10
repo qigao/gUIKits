@@ -1,0 +1,43 @@
+{
+  "targets": {
+    "stun_graphics": {
+      "kind": "header_only",
+      "public": { "includeDirs": ["include"] }
+    },
+    "stun_stb_sprintf": {
+      "kind": "static",
+      "public": { "deps": ["stb"] },
+      "sources": { "files": ["stb_sprintf.cpp"] }
+    },
+    "stun_vector_geometry": {
+      "kind": "header_only",
+      "public": { "deps": ["stun_graphics", "stun_stb_sprintf"] }
+    },
+    "stun_tango_renderer": {
+      "kind": "static",
+      "public": { "deps": ["stun_graphics", "tango"] },
+      "private": { "deps": ["unicode"] },
+      "sources": { "files": ["tango_renderer.cpp"] }
+    },
+    "stun_d2d_renderer": {
+      "kind": "static",
+      "when": { "os": "windows" },
+      "public": {
+        "deps": ["stun_graphics", "gcanvas_svg"],
+        "libs": ["d2d1", "dwrite", "windowscodecs", "ole32"]
+      },
+      "private": { "defines": { "NOMINMAX": null, "WIN32_LEAN_AND_MEAN": null } },
+      "sources": { "files": ["direct2d_renderer.cpp"] }
+    },
+    "stun_gcanvas_renderer": {
+      "kind": "static",
+      "public": { "deps": ["stun_graphics", "gcanvas_core", "gcanvas_svg"] },
+      "sources": { "files": ["gcanvas_renderer.cpp"] },
+      "variants": [{
+        "when": { "os": ["windows", "linux", "macos"] },
+        "public": { "deps": ["gcanvas_opengl"] },
+        "private": { "defines": { "STUN_GCANVAS_HAS_OPENGL": "1" } }
+      }]
+    }
+  }
+}

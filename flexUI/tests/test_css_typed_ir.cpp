@@ -1,6 +1,6 @@
 #include <flexUI/detail/css_typed_value.h>
 
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 #include <tinytest.hpp>
 
 #include <variant>
@@ -65,7 +65,7 @@ suite("FlexUI typed CSS declaration literals") {
         for (const auto* compiled : {&hex, &rgb, &hsl, &oklch, &mixed}) {
             check_true(compiled->has_value());
             check_true(cmeta_type_equal(compiled->type,
-                                        &flex::cmeta_type_color));
+                                        &stun::graphics::cmeta_type_color));
             check_true(std::holds_alternative<Color>(compiled->value));
         }
 

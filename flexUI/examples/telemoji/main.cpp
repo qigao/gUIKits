@@ -358,7 +358,7 @@ private:
               }
             },
             [this](const std::string &text, float size, bool bold, bool emoji) {
-              flex::TextMetrics metrics{};
+              stun::graphics::TextMetrics metrics{};
               return box_.measure_text(text, emoji ? get_emoji_font_name() : "sans-serif", size,
                                        bold && !emoji, metrics)
                          ? metrics.width

@@ -58,9 +58,9 @@ jobs:
             'flexUI/src/box.cpp' 'flexUI/src/render_manager.cpp' \
             'flexUI/src/transition.cpp' 'flexUI/src/style_property_registry.cpp' \
             'flexUI/src/style_property_impact.cpp' \
-            'flexUI/include/*' 'flex/include/*' \
+            'flexUI/include/*' 'shared/graphics/include/*' 'shared/tree/include/*' \
             'flexUI/tests/test_typed_animation.cpp' 'flexUI/tests/test_typed_transition.cpp' \
-            'flexUI/tests/typed_value_test_support.h' 'flex/tests/cmeta_types_peer.cpp' \
+            'flexUI/tests/typed_value_test_support.h' 'flexUI/tests/cmeta_types_peer.cpp' \
             'flexUI/tests/module.json' 'flexUI/module.json' \
             '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
@@ -70,12 +70,12 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'flex/render/engines/gcanvas/*' \
-            'flex/tests/test_gcanvas_renderer.cpp' 'flex/tests/module.json' \
+            'shared/graphics/*' \
+            'shared/tests/test_gcanvas_*.cpp' 'shared/tests/module.json' \
             'flexUI/tests/test_gcanvas_window_host.cpp' 'flexUI/tests/module.json' \
             'flexUI/src/gcanvas_window_host.cpp' 'flexUI/modules/desktop/*' \
             'flexUI/examples/desktop_editor/*' \
-            'flex/include/flex/core/renderer.h' 'flexUI/include/flexUI/renderer.h' \
+            'shared/graphics/include/graphics/renderer.h' 'flexUI/include/flexUI/renderer.h' \
             '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect headless XML and Streaming UI runtime changes
@@ -84,7 +84,7 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'flexUI/*' 'flex/*' 'charts/ui/*' 'charts/dotgraph/*' 'shared/markdown/*' \
+            'flexUI/*' 'shared/*' 'charts/ui/*' 'charts/dotgraph/*' \
             'tango/*' \
             '.github/workflows/tango-core.yml' \
             'vendor/mir/*' 'vendor/miniblas/*' 'vendor/tinyfsm/*' \
@@ -111,9 +111,8 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'flex/modules/expression/*' 'flex/modules/runtime/expr_c.cpp' \
-            'flex/include/flex/core/expr_c.h' 'flex/include/flex/core/expr_mir.h' \
-            'flex/include/flex/core/types.h' 'flex/tests/test_expr_c.c' \
+            'shared/expression/*' 'shared/graphics/include/graphics/types.h' \
+            'shared/tests/test_expr_c.c' 'shared/tests/module.json' \
             'vendor/mir/*' \
             'charts/mermaid/sankey/*' 'charts/mermaid/golden/sankey/*' \
             'charts/mermaid/block/*' 'charts/mermaid/golden/block/*' \
@@ -145,7 +144,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SDK_PROFILE: linux-clang-x64
       NANOGUI_VCPKG_INSTALLED_DIR: build/vcpkg-linux
-      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.12/linux-x64
+      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.14/linux-x64
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:

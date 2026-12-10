@@ -8,7 +8,7 @@
 #define FLEXUI_RENDER_COMMAND_H
 
 #include "render_frame.h"
-#include <flex/runtime/renderer.h>
+#include <graphics/renderer.h>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -21,9 +21,9 @@ namespace flexUI {
 
 class Renderer;
 class RenderCommandCache;
-using flex::Paint;
-using flex::PaintHandle;
-using flex::Transform;
+using stun::graphics::Paint;
+using stun::graphics::PaintHandle;
+using stun::graphics::Transform;
 
 struct BeginFrameCommand {
   RenderViewport viewport;
@@ -68,13 +68,13 @@ struct BeginLayerCommand {
 struct EndLayerCommand {};
 
 struct SetShadowCommand {
-  flex::Shadow shadow;
+  stun::graphics::Shadow shadow;
 };
 
 struct ClearShadowCommand {};
 
 struct SetBlurCommand {
-  flex::BlurFilter blur;
+  stun::graphics::BlurFilter blur;
 };
 
 struct ClearBlurCommand {};
@@ -196,8 +196,8 @@ struct RenderValidationLimits {
 class RenderCommandList {
 public:
   RenderCommandList() = delete;
-  explicit RenderCommandList(const flex::RendererCapabilities& capabilities);
-  RenderCommandList(const flex::RendererCapabilities& capabilities,
+  explicit RenderCommandList(const stun::graphics::RendererCapabilities& capabilities);
+  RenderCommandList(const stun::graphics::RendererCapabilities& capabilities,
                     const Transform& transform_prefix);
 
   void begin_frame(const RenderViewport& viewport);
@@ -218,10 +218,10 @@ public:
   bool has_layers() const;
   // A nonempty return freezes the selected physical local source for the
   // only layer. All other frames use the existing full-target profile.
-  std::optional<flex::LocalLayerSelection> validate_layers(Renderer& renderer) const;
-  void set_shadow(const flex::Shadow& shadow);
+  std::optional<stun::graphics::LocalLayerSelection> validate_layers(Renderer& renderer) const;
+  void set_shadow(const stun::graphics::Shadow& shadow);
   void clear_shadow();
-  void set_blur(const flex::BlurFilter& blur);
+  void set_blur(const stun::graphics::BlurFilter& blur);
   void clear_blur();
   void clip_rect(float x, float y, float width, float height);
   void reset_clip();
@@ -248,9 +248,9 @@ public:
   void validate_snapshot(
       RenderValidationScope scope = RenderValidationScope::Commands,
       const RenderValidationLimits& limits = {}) const;
-  void validate_backend_commands(const flex::RendererCapabilities& capabilities) const;
-  void validate_shadow_and_blur(const flex::RendererCapabilities& capabilities) const;
-  void validate_image_tints(const flex::RendererCapabilities& capabilities) const;
+  void validate_backend_commands(const stun::graphics::RendererCapabilities& capabilities) const;
+  void validate_shadow_and_blur(const stun::graphics::RendererCapabilities& capabilities) const;
+  void validate_image_tints(const stun::graphics::RendererCapabilities& capabilities) const;
   void draw_svg(std::string src, float x, float y, float width, float height);
   void draw_svg_data(std::string data, float x, float y, float width,
                      float height);
@@ -267,18 +267,18 @@ public:
   void append(const std::vector<RenderCommand>& commands);
   void append_with_transform_prefix(const std::vector<RenderCommand>& commands);
 
-  const flex::RendererCapabilities& capabilities() const { return capabilities_; }
+  const stun::graphics::RendererCapabilities& capabilities() const { return capabilities_; }
   const std::vector<RenderCommand>& commands() const { return commands_; }
 
 private:
   struct LayerReplayPlan {
-    std::optional<flex::LocalLayerSelection> selection;
-    std::vector<std::pair<std::size_t,flex::LocalPaintProof>> prepared;
+    std::optional<stun::graphics::LocalLayerSelection> selection;
+    std::vector<std::pair<std::size_t,stun::graphics::LocalPaintProof>> prepared;
   };
   LayerReplayPlan prepare_layers(Renderer& renderer) const;
   void add(RenderCommand command);
 
-  flex::RendererCapabilities capabilities_{};
+  stun::graphics::RendererCapabilities capabilities_{};
   Transform base_transform_prefix_{};
   Transform transform_prefix_{};
   std::vector<Transform> transform_prefix_stack_;

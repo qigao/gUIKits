@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Restore the exact published SDK graph used by existing native applications.
-
-The publisher SHA256 digests below identify the release archives. Slate uses
-each package from its own SDK prefix. All downloads use curl.
-"""
+"""Restore the pinned native application SDKs for Slate."""
 
 import argparse
 import hashlib
@@ -56,6 +52,58 @@ def acquire_archive(archives, name, package, profile):
     return archive, {"repository": package["repository"],
                      "version": package["version"], "url": url,
                      "sha256": actual}
+
+
+def prepare_toad_sdk(destination, profile, packages):
+    os_name, arch = PROFILES[profile].split("-", maxsplit=1)
+    rid = "android-arm64-v8a" if profile == "android-arm64" else PROFILES[profile]
+    prefix = destination / rid
+    provenance_path = prefix / "toad-sdk-manifest.json"
+    provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
+    release = packages["toad"]
+    expected = {"version": release["version"], "commit": release["source_commit"],
+                "profile": profile, "rid": rid}
+    for field, value in expected.items():
+        if provenance.get(field) != value:
+            raise RuntimeError(f"Unexpected Toad SDK {field} in {provenance_path}")
+
+    for dependency, package in (("SaltsBase", "salts-base"), ("CMeta", "cmeta"),
+                                ("SaltsUtils", "salts-utils")):
+        if provenance["dependencies"].get(dependency) != packages[package]["version"]:
+            raise RuntimeError(f"Toad SDK {dependency} does not match the pinned SDK version")
+
+    if os_name == "windows":
+        library = "lib/libtoad_script.dll.a"
+        runtime = "bin/toad_script.dll"
+    else:
+        library = "lib/libtoad_script.dylib" if os_name == "macos" else "lib/libtoad_script.so"
+        runtime = library
+    for path in ("include/toad/script.h", library, runtime):
+        if not (prefix / path).is_file():
+            raise RuntimeError(f"Missing Toad SDK file: {prefix / path}")
+
+    # Release archives ship the binaries and headers. Describe the dependencies
+    # through their separate pinned SDKs so every target stages the same DLLs.
+    metadata = prefix / "share/slate/toad_script/pkg.json"
+    metadata.parent.mkdir(parents=True, exist_ok=True)
+    metadata.write_text(json.dumps({
+        "name": "toad_script",
+        "version": release["version"],
+        "os": os_name,
+        "arch": arch,
+        "abi": "mingw" if os_name == "windows" else os_name,
+        "config": "release",
+        "linkage": "shared",
+        "public": {"includeDirs": ["../../../include"], "libs": [f"../../../{library}"]},
+        "runtimeBins": [f"../../../{runtime}"],
+        "runtimeDeps": ["salts", "salts_parser_regex", "data_bind"],
+        "dependencyVersions": {
+            "salts": packages["salts-base"]["version"],
+            "salts_parser_regex": packages["salts-base"]["version"],
+            "data_bind": packages["salts-utils"]["version"],
+        },
+    }, indent=2) + "\n", encoding="utf-8")
+    return rid
 
 
 def export_environment(roots):
@@ -111,7 +159,7 @@ def main():
                 bundle.extractall(destination, filter="data")
             relative = pathlib.Path(name)
             if name == "toad":
-                relative /= PROFILES[args.profile]
+                relative /= prepare_toad_sdk(destination, args.profile, packages)
             roots[package["environment"]] = args.sdk / relative
         (stage / "sdk-provenance.json").write_text(
             json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")

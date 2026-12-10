@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "flex/core/expr_c.h"
+#include "expression/expr_c.h"
 #include "kanban/kanban_ast.h"
 #include "kanban_parser_gen.h"
 

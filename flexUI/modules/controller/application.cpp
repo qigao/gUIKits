@@ -17,19 +17,13 @@
 namespace flexUI {
 namespace {
 
-enum class UiEntryFormat {
-  Xml,
-  LegacyFlexCompatibility,
-};
-
 struct ApplicationConfig {
-  flex::Renderer *renderer = nullptr;
+  stun::graphics::Renderer *renderer = nullptr;
   BoxOptions box_options;
   DesktopApplicationLimits limits;
   WidgetRegistry registry;
   ScriptModuleFactory script_factory;
   ApplicationCompletionWakeup completion_wakeup;
-  UiEntryFormat entry_format = UiEntryFormat::Xml;
   bool script_enabled = false;
   std::vector<DesktopScopedXmlComponent> scoped_components;
   std::vector<DesktopScopedBindingAlias> scoped_binding_aliases;
@@ -242,15 +236,6 @@ CandidateResult build_candidate(const ApplicationConfig &config, DesktopApplicat
                  DesktopApplicationStage::Configuration,
                  "desktop script module name must not be empty")};
   }
-  // The legacy Flex DSL cannot import XML modules. Reject instead of
-  // silently discarding source revisions or falling back to another loader.
-  if (config.entry_format != UiEntryFormat::Xml && !sources.xml_modules.empty()) {
-    return {{},
-            fail(DesktopApplicationErrorCode::InvalidConfiguration,
-                 DesktopApplicationStage::Configuration,
-                 "XML modules require an XML application entry")};
-  }
-
   try {
     // Repeating independently bounded component XML sources must not multiply
     // the application's compile-source budget by the instance count.
@@ -281,18 +266,13 @@ CandidateResult build_candidate(const ApplicationConfig &config, DesktopApplicat
     // definitions and host-supplied cross-file modules. The immutable source
     // catalog is part of THIS candidate, not a global source cache. A failed
     // hash/import/schema compile never reaches Box or Controller publication.
-    UiDocumentCompileResult compiled;
-    if (config.entry_format == UiEntryFormat::Xml) {
-      compiled = sources.xml_modules.empty()
-                     ? compile_ui_xml(sources.ui, config.registry,
-                                      config.limits.document)
-                     : compile_ui_xml(sources.ui, config.registry,
-                                      sources.xml_modules,
-                                      config.xml_sha256_provider,
-                                      config.limits.document);
-    } else {
-      compiled = compile_ui_document(sources.ui, {}, config.limits.document);
-    }
+    auto compiled = sources.xml_modules.empty()
+                        ? compile_ui_xml(sources.ui, config.registry,
+                                         config.limits.document)
+                        : compile_ui_xml(sources.ui, config.registry,
+                                         sources.xml_modules,
+                                         config.xml_sha256_provider,
+                                         config.limits.document);
     if (!compiled) {
       auto error = fail(DesktopApplicationErrorCode::UiCompileFailed,
                         DesktopApplicationStage::UiCompile, compiled.error.message);
@@ -318,12 +298,6 @@ CandidateResult build_candidate(const ApplicationConfig &config, DesktopApplicat
                        "binding aliases require a registered XML component")};
     }
     if (!config.scoped_components.empty()) {
-      if (config.entry_format != UiEntryFormat::Xml) {
-        return {{},
-                fail(DesktopApplicationErrorCode::InvalidConfiguration,
-                     DesktopApplicationStage::Configuration,
-                     "scoped XML components require an XML application entry")};
-      }
       std::vector<UiScopedComponent> instances;
       instances.reserve(config.scoped_components.size());
       for (const auto &component : config.scoped_components) {
@@ -600,7 +574,7 @@ struct DesktopApplication::Impl {
 };
 
 struct DesktopApplicationBuilder::Impl {
-  explicit Impl(flex::Renderer *renderer) {
+  explicit Impl(stun::graphics::Renderer *renderer) {
     config.renderer = renderer;
     config.registry = WidgetRegistry::builtins();
   }
@@ -789,10 +763,6 @@ const ScriptController *DesktopApplication::controller() const noexcept {
 
 const DesktopApplicationSources &DesktopApplication::sources() const noexcept {
   return impl_->active->sources;
-}
-
-bool DesktopApplication::uses_legacy_flex_compatibility() const noexcept {
-  return impl_->config.entry_format == UiEntryFormat::LegacyFlexCompatibility;
 }
 
 DesktopApplicationState DesktopApplication::state() const noexcept { return impl_->state; }
@@ -1088,11 +1058,6 @@ DesktopApplicationResult DesktopApplication::recompose_scoped_xml_components(
     return {fail(DesktopApplicationErrorCode::InvalidState,
                  DesktopApplicationStage::Configuration,
                  "scoped component recomposition requires the ready state")};
-  }
-  if (impl_->config.entry_format != UiEntryFormat::Xml) {
-    return {fail(DesktopApplicationErrorCode::InvalidConfiguration,
-                 DesktopApplicationStage::Configuration,
-                 "component recomposition requires a compiled XML application")};
   }
   if (generation() == std::numeric_limits<std::uint64_t>::max()) {
     return {fail(DesktopApplicationErrorCode::GenerationExhausted,
@@ -1406,7 +1371,7 @@ DesktopApplicationScopedResourceJoinResult DesktopApplication::join_scoped_servi
   }
 }
 
-DesktopApplicationBuilder::DesktopApplicationBuilder(flex::Renderer *renderer)
+DesktopApplicationBuilder::DesktopApplicationBuilder(stun::graphics::Renderer *renderer)
     : impl_(std::make_unique<Impl>(renderer)) {}
 
 DesktopApplicationBuilder::~DesktopApplicationBuilder() = default;
@@ -1418,7 +1383,6 @@ DesktopApplicationBuilder &
 DesktopApplicationBuilder::operator=(DesktopApplicationBuilder &&) noexcept = default;
 
 DesktopApplicationBuilder &DesktopApplicationBuilder::xml_entry(std::string source) {
-  impl_->config.entry_format = UiEntryFormat::Xml;
   impl_->sources.ui = std::move(source);
   return *this;
 }
@@ -1432,13 +1396,6 @@ DesktopApplicationBuilder &DesktopApplicationBuilder::xml_module_source(
 DesktopApplicationBuilder &DesktopApplicationBuilder::xml_module_sha256_provider(
     UiXmlSha256Provider provider) {
   impl_->config.xml_sha256_provider = provider;
-  return *this;
-}
-
-DesktopApplicationBuilder &
-DesktopApplicationBuilder::legacy_flex_entry_compatibility(std::string source) {
-  impl_->config.entry_format = UiEntryFormat::LegacyFlexCompatibility;
-  impl_->sources.ui = std::move(source);
   return *this;
 }
 
@@ -1499,7 +1456,7 @@ DesktopApplicationBuilder &DesktopApplicationBuilder::script(std::string source,
   return *this;
 }
 
-DesktopApplicationBuilder &DesktopApplicationBuilder::renderer(flex::Renderer *renderer) noexcept {
+DesktopApplicationBuilder &DesktopApplicationBuilder::renderer(stun::graphics::Renderer *renderer) noexcept {
   if (impl_) {
     impl_->config.renderer = renderer;
   }

@@ -1,0 +1,22 @@
+{
+  "targets": {
+    "stun_expression": {
+      "kind": "static",
+      "public": {
+        "includeDirs": ["include"],
+        "deps": ["stun_graphics"]
+      },
+      "sources": { "files": ["expr.cpp", "expr_c.cpp", "mir_program.cpp"] },
+      "variants": [
+        {
+          "when": { "os": "ios" },
+          "private": { "defines": { "STUN_EXPRESSION_INTERPRETED": "1" } }
+        },
+        {
+          "when": { "os": ["windows", "linux", "macos", "android", "freebsd", "netbsd", "openbsd", "dragonfly", "emscripten"] },
+          "private": { "deps": ["mir_static"] }
+        }
+      ]
+    }
+  }
+}

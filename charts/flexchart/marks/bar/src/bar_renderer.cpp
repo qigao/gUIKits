@@ -33,7 +33,7 @@ void BarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
     float inner_w = ctx.available_plot_w - 20.0f;
     float group_w = inner_w / (std::max)(1ULL, (unsigned long long)ctx.x_labels.size());
 
-    FLEX_LOGI("Rendering Bars (Mark %zu): group_w=%.2f", static_cast<size_t>(ctx.mark_index), static_cast<double>(group_w));
+    TLOG_INFOF("Rendering Bars (Mark {}): group_w={:.2f}", static_cast<size_t>(ctx.mark_index), static_cast<double>(group_w));
     for (size_t i = 0; i < ctx.x_labels.size(); ++i) {
         const auto& label_text = ctx.x_labels[i];
 
@@ -93,39 +93,21 @@ void BarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
             bar_shape->set_anchor(Anchor::Bottom);
 
             if (ctx.instance) {
-                std::string anim_id = "bar_grow_" + std::to_string(ctx.mark_index) + "_" + std::to_string(i);
-                auto timeline = Timeline::create(anim_id.c_str(), ctx.arena);
-                auto track = timeline->add_track("scaleY");
                 float delay = (i * 0.05f) + (ctx.mark_index * 0.2f);
-                track->add_keyframe(delay, 0.0f);
-                track->add_keyframe(delay + 0.6f, 1.0f, Easing::ease_out_cubic());
 
-                ctx.instance->add_timeline(timeline);
-                ctx.instance->play(anim_id.c_str(), bar_shape);
+                ctx.instance->animate(*bar_shape, stun::tree::PropertyID::ScaleY, delay, delay + 0.6f, 0.0f, 1.0f);
                 bar_shape->set_scale(1.0f, 0.0f);
             }
 
             group->add_child(bar_shape);
 
             if (ctx.instance) {
-                bar_shape->on_hover_enter([inst=ctx.instance, shape=bar_shape, mark_idx=ctx.mark_index, i](PointerEvent&) {
-                    std::string anim_id = "bar_hover_in_" + std::to_string(mark_idx) + "_" + std::to_string(i);
-                    auto timeline = Timeline::create(anim_id.c_str(), *inst->object_allocator());
-                    auto track = timeline->add_track("scale");
-                    track->add_keyframe(0.0f, 1.0f);
-                    track->add_keyframe(0.2f, 1.05f, Easing::ease_out());
-                    inst->add_timeline(timeline);
-                    inst->play(anim_id.c_str(), shape);
+                bar_shape->on_hover_enter([inst=ctx.instance, shape=bar_shape](PointerEvent&) {
+                    inst->animate(*shape, stun::tree::PropertyID::Scale, 0.0f, 0.2f, 1.0f, 1.05f);
                 });
 
-                bar_shape->on_hover_leave([inst=ctx.instance, shape=bar_shape, mark_idx=ctx.mark_index, i](PointerEvent&) {
-                    std::string anim_id = "bar_hover_out_" + std::to_string(mark_idx) + "_" + std::to_string(i);
-                    auto timeline = Timeline::create(anim_id.c_str(), *inst->object_allocator());
-                    auto track = timeline->add_track("scale");
-                    track->add_keyframe(0.0f, 1.05f);
-                    track->add_keyframe(0.2f, 1.0f, Easing::ease_out());
-                    inst->add_timeline(timeline);
-                    inst->play(anim_id.c_str(), shape);
+                bar_shape->on_hover_leave([inst=ctx.instance, shape=bar_shape](PointerEvent&) {
+                    inst->animate(*shape, stun::tree::PropertyID::Scale, 0.0f, 0.2f, 1.05f, 1.0f);
                 });
             }
         }

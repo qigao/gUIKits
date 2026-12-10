@@ -32,7 +32,7 @@ void RadarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::
         auto grid = ctx.arena.create<Shape>();
         std::string grid_path = "";
         for (size_t i = 0; i <= count; ++i) {
-            float angle = (float)(i * 2.0 * FLEX_PI / count) - FLEX_PI / 2.0f;
+            float angle = (float)(i * 2.0 * stun::graphics::geometry_pi / count) - stun::graphics::geometry_pi / 2.0f;
             float px = cx + r_max * step * std::cos(angle);
             float py = cy + r_max * step * std::sin(angle);
             char buf[64];
@@ -50,7 +50,7 @@ void RadarMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::
     auto data_poly = ctx.arena.create<Shape>();
     std::string data_path = "";
     for (size_t i = 0; i < count; ++i) {
-        float angle = (float)(i * 2.0 * FLEX_PI / count) - FLEX_PI / 2.0f;
+        float angle = (float)(i * 2.0 * stun::graphics::geometry_pi / count) - stun::graphics::geometry_pi / 2.0f;
         double val = get_double_val(records[i].get(y_field));
         float dist = (float)((val / 100.0) * r_max);
         float px = cx + dist * std::cos(angle);

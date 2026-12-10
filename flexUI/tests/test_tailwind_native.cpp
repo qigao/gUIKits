@@ -64,9 +64,9 @@ bool has_float(const tw::NativeRule* rule, Property property, float expected) {
 }
 
 bool has_color(const tw::NativeRule* rule, Property property,
-               const flex::Color& expected) {
+               const stun::graphics::Color& expected) {
   if (!rule || rule->declaration.property != property) return false;
-  const auto* value = std::get_if<flex::Color>(&rule->declaration.value);
+  const auto* value = std::get_if<stun::graphics::Color>(&rule->declaration.value);
   return value && native_float_near(value->r, expected.r) &&
          native_float_near(value->g, expected.g) &&
          native_float_near(value->b, expected.b) &&
@@ -76,8 +76,8 @@ bool has_color(const tw::NativeRule* rule, Property property,
 tw::NativeTheme theme_fixture() {
   tw::NativeTheme theme;
   theme.colors = {
-      {"brand", flex::Color(0.2f, 0.4f, 0.6f, 0.8f)},
-      {"A1_accent-2", flex::Color(0.8f, 0.3f, 0.1f, 1.0f)},
+      {"brand", stun::graphics::Color(0.2f, 0.4f, 0.6f, 0.8f)},
+      {"A1_accent-2", stun::graphics::Color(0.8f, 0.3f, 0.1f, 1.0f)},
   };
   return theme;
 }
@@ -155,10 +155,10 @@ spec("Native Tailwind paint values are compiled without a token catalog") {
     check(has_float(winner(*program.program, Property::ImageTintStrength, hover),
                     Property::ImageTintStrength, 0.75f));
     check(has_color(winner(*program.program, Property::ImageTintColor),
-                    Property::ImageTintColor, flex::Color{0.2f, 0.4f, 0.6f, 0.4f}));
+                    Property::ImageTintColor, stun::graphics::Color{0.2f, 0.4f, 0.6f, 0.4f}));
     const auto hex = tw::compile_native_class_list("image-tint-color-[#3698]");
     check(has_color(single_rule(hex), Property::ImageTintColor,
-                    flex::Color{51.0f/255, 102.0f/255, 153.0f/255, 136.0f/255}));
+                    stun::graphics::Color{51.0f/255, 102.0f/255, 153.0f/255, 136.0f/255}));
     for (const char* invalid : {"image-tint-strength-[1.0000000000000002]",
                                 "image-tint-strength-[-0.001]",
                                 "image-tint-strength-[20px]",
@@ -289,17 +289,17 @@ spec("Native Tailwind paint values are compiled without a token catalog") {
     struct Example {
       const char* source;
       Property property;
-      flex::Color expected;
+      stun::graphics::Color expected;
     };
     const Example examples[] = {
         {"bg-[#1aF]", Property::BackgroundColor,
-         flex::Color(17.0f / 255.0f, 170.0f / 255.0f, 1.0f, 1.0f)},
+         stun::graphics::Color(17.0f / 255.0f, 170.0f / 255.0f, 1.0f, 1.0f)},
         {"text-[#1aF8]", Property::TextColor,
-         flex::Color(17.0f / 255.0f, 170.0f / 255.0f, 1.0f, 136.0f / 255.0f)},
+         stun::graphics::Color(17.0f / 255.0f, 170.0f / 255.0f, 1.0f, 136.0f / 255.0f)},
         {"border-[#12aBcD]", Property::BorderColor,
-         flex::Color(18.0f / 255.0f, 171.0f / 255.0f, 205.0f / 255.0f, 1.0f)},
+         stun::graphics::Color(18.0f / 255.0f, 171.0f / 255.0f, 205.0f / 255.0f, 1.0f)},
         {"bg-[#12aBcD80]", Property::BackgroundColor,
-         flex::Color(18.0f / 255.0f, 171.0f / 255.0f, 205.0f / 255.0f,
+         stun::graphics::Color(18.0f / 255.0f, 171.0f / 255.0f, 205.0f / 255.0f,
                      128.0f / 255.0f)},
     };
     for (const auto& example : examples) {
@@ -326,11 +326,11 @@ spec("Native Tailwind paint values are compiled without a token catalog") {
     if (!result.program) return;
     check(result.program->rules().size() == 3);
     check(has_color(winner(*result.program, Property::BackgroundColor),
-                    Property::BackgroundColor, flex::Color(0.2f, 0.4f, 0.6f, 0.8f)));
+                    Property::BackgroundColor, stun::graphics::Color(0.2f, 0.4f, 0.6f, 0.8f)));
     check(has_color(winner(*result.program, Property::TextColor),
-                    Property::TextColor, flex::Color(0.8f, 0.3f, 0.1f, 1.0f)));
+                    Property::TextColor, stun::graphics::Color(0.8f, 0.3f, 0.1f, 1.0f)));
     check(has_color(winner(*result.program, Property::BorderColor),
-                    Property::BorderColor, flex::Color(0.2f, 0.4f, 0.6f, 0.8f)));
+                    Property::BorderColor, stun::graphics::Color(0.2f, 0.4f, 0.6f, 0.8f)));
   }
 
   it("multiplies color alpha without premultiplying RGB") {
@@ -351,11 +351,11 @@ spec("Native Tailwind paint values are compiled without a token catalog") {
       const auto result =
           tw::compile_native_class_list(example.source, theme_fixture());
       check(has_color(single_rule(result), example.property,
-                      flex::Color(0.2f, 0.4f, 0.6f, example.expected_alpha)));
+                      stun::graphics::Color(0.2f, 0.4f, 0.6f, example.expected_alpha)));
     }
     const auto hex = tw::compile_native_class_list("bg-[#12abcd80]/50");
     check(has_color(single_rule(hex), Property::BackgroundColor,
-                    flex::Color(18.0f / 255.0f, 171.0f / 255.0f,
+                    stun::graphics::Color(18.0f / 255.0f, 171.0f / 255.0f,
                                 205.0f / 255.0f, 64.0f / 255.0f)));
   }
 
@@ -364,7 +364,7 @@ spec("Native Tailwind paint values are compiled without a token catalog") {
                                "bg-transparent/[75%]"}) {
       const auto result = tw::compile_native_class_list(source);
       check(has_color(single_rule(result), Property::BackgroundColor,
-                      flex::Color(0.0f, 0.0f, 0.0f, 0.0f)));
+                      stun::graphics::Color(0.0f, 0.0f, 0.0f, 0.0f)));
     }
   }
 
@@ -392,7 +392,7 @@ spec("Native Tailwind themes are validated and frozen") {
 
   it("rejects duplicate names even when the colors are not referenced") {
     auto theme = theme_fixture();
-    theme.colors.push_back({"brand", flex::Color(1.0f, 0.0f, 0.0f, 1.0f)});
+    theme.colors.push_back({"brand", stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)});
     const auto result = tw::compile_native_class_list("opacity-25", theme);
     check(error_is(result, tw::NativeError::InvalidTheme));
   }
@@ -405,7 +405,7 @@ spec("Native Tailwind themes are validated and frozen") {
     };
     for (const char* name : invalid_names) {
       tw::NativeTheme theme;
-      theme.colors.push_back({name, flex::Color(0.2f, 0.3f, 0.4f, 1.0f)});
+      theme.colors.push_back({name, stun::graphics::Color(0.2f, 0.3f, 0.4f, 1.0f)});
       check(error_is(tw::compile_native_class_list("", theme),
                      tw::NativeError::InvalidTheme));
     }
@@ -414,15 +414,15 @@ spec("Native Tailwind themes are validated and frozen") {
   it("requires every RGBA channel to be finite and inside the unit interval") {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float infinity = std::numeric_limits<float>::infinity();
-    const flex::Color invalid_colors[] = {
-        flex::Color(-0.01f, 0.2f, 0.3f, 1.0f),
-        flex::Color(0.1f, 1.01f, 0.3f, 1.0f),
-        flex::Color(0.1f, 0.2f, -0.01f, 1.0f),
-        flex::Color(0.1f, 0.2f, 0.3f, 1.01f),
-        flex::Color(nan, 0.2f, 0.3f, 1.0f),
-        flex::Color(0.1f, infinity, 0.3f, 1.0f),
-        flex::Color(0.1f, 0.2f, nan, 1.0f),
-        flex::Color(0.1f, 0.2f, 0.3f, -infinity),
+    const stun::graphics::Color invalid_colors[] = {
+        stun::graphics::Color(-0.01f, 0.2f, 0.3f, 1.0f),
+        stun::graphics::Color(0.1f, 1.01f, 0.3f, 1.0f),
+        stun::graphics::Color(0.1f, 0.2f, -0.01f, 1.0f),
+        stun::graphics::Color(0.1f, 0.2f, 0.3f, 1.01f),
+        stun::graphics::Color(nan, 0.2f, 0.3f, 1.0f),
+        stun::graphics::Color(0.1f, infinity, 0.3f, 1.0f),
+        stun::graphics::Color(0.1f, 0.2f, nan, 1.0f),
+        stun::graphics::Color(0.1f, 0.2f, 0.3f, -infinity),
     };
     for (const auto& color : invalid_colors) {
       tw::NativeTheme theme;
@@ -442,14 +442,14 @@ spec("Native Tailwind themes are validated and frozen") {
       if (!result.program) return;
       program = result.program;
       theme.colors.front().name = "renamed";
-      theme.colors.front().value = flex::Color(1.0f, 0.0f, 0.0f, 1.0f);
+      theme.colors.front().value = stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f);
       theme.colors.clear();
       theme.colors.shrink_to_fit();
       source.assign(256, 'x');
     }
     check(program->rules().front().token == "bg-brand/50");
     check(has_color(winner(*program, Property::BackgroundColor),
-                    Property::BackgroundColor, flex::Color(0.2f, 0.4f, 0.6f, 0.4f)));
+                    Property::BackgroundColor, stun::graphics::Color(0.2f, 0.4f, 0.6f, 0.4f)));
   }
 }
 
@@ -614,9 +614,9 @@ spec("Native Tailwind conditions and precedence have independent semantics") {
   it("breaks equal numeric chunks by source spelling for valid theme names") {
     tw::NativeTheme theme;
     theme.colors = {
-        {"accent-02", flex::Color(1.0f, 0.0f, 0.0f, 1.0f)},
-        {"accent-2", flex::Color(0.0f, 1.0f, 0.0f, 1.0f)},
-        {"accent-10", flex::Color(0.0f, 0.0f, 1.0f, 1.0f)},
+        {"accent-02", stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)},
+        {"accent-2", stun::graphics::Color(0.0f, 1.0f, 0.0f, 1.0f)},
+        {"accent-10", stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)},
     };
     const auto tie = tw::compile_native_class_list("bg-accent-2 bg-accent-02", theme);
     check(tie.program != nullptr);
@@ -624,13 +624,13 @@ spec("Native Tailwind conditions and precedence have independent semantics") {
     check(tokens(*tie.program) ==
           std::vector<std::string>({"bg-accent-02", "bg-accent-2"}));
     check(has_color(winner(*tie.program, Property::BackgroundColor),
-                    Property::BackgroundColor, flex::Color(0.0f, 1.0f, 0.0f, 1.0f)));
+                    Property::BackgroundColor, stun::graphics::Color(0.0f, 1.0f, 0.0f, 1.0f)));
     const auto natural =
         tw::compile_native_class_list("bg-accent-10 bg-accent-2 bg-accent-02", theme);
     check(natural.program != nullptr);
     if (!natural.program) return;
     check(has_color(winner(*natural.program, Property::BackgroundColor),
-                    Property::BackgroundColor, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)));
+                    Property::BackgroundColor, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)));
   }
 }
 
@@ -797,8 +797,8 @@ spec("Native Tailwind compilation has explicit bounded resource use") {
   it("counts all supplied theme tokens and their names even when not referenced") {
     tw::NativeTheme theme;
     theme.colors = {
-        {"accent-2", flex::Color(0.1f, 0.2f, 0.3f, 1.0f)},
-        {"brand", flex::Color(0.3f, 0.2f, 0.1f, 1.0f)},
+        {"accent-2", stun::graphics::Color(0.1f, 0.2f, 0.3f, 1.0f)},
+        {"brand", stun::graphics::Color(0.3f, 0.2f, 0.1f, 1.0f)},
     };
     tw::NativeCompileLimits limits;
     limits.max_theme_tokens = 2;

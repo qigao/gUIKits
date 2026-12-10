@@ -1,5 +1,7 @@
 #pragma once
 
+#include <charts/ui/scene_types.h>
+
 #include <ir/unified_infographic.h>
 #include <parser/unified_parser.h>
 #include <string>
@@ -7,8 +9,6 @@
 #include <memory>
 
 namespace flex {
-class Instance;
-class Group;
 }
 
 namespace flex::modules::infographic {
@@ -32,8 +32,8 @@ public:
     std::string render_svg(const UnifiedInfographic& infographic);
     
     // Flex 运行时渲染
-    flex::Group* to_flex(const UnifiedInfographic& infographic, flex::Instance& instance);
-    flex::Group* to_flex(std::string_view source, flex::Instance& instance);
+    flex::Group* to_flex(const UnifiedInfographic& infographic, flex::PlotScene& instance);
+    flex::Group* to_flex(std::string_view source, flex::PlotScene& instance);
     
     // ========== 主题管理 ==========
     void set_theme(const Theme& theme);

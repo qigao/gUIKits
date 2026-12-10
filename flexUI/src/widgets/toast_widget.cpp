@@ -262,8 +262,8 @@ bool ToastWidget::handle_event(const Event& event, Element& elem) {
     float padding = 8.0f;
     float btn_x = elem.width() - padding - btn_size;
 
-    const flex::Vec2 local_pos =
-        detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+    const stun::graphics::Vec2 local_pos =
+        detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
     float local_x = local_pos.x;
     if (local_x >= btn_x) {
       hide();

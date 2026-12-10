@@ -85,8 +85,8 @@ suite("FlexUI typed TransitionManager core") {
         TransitionDef def;
         def.duration_ms = 100.0f;
         def.easing = EasingType::Linear;
-        const TransitionValue from{peer, flex::AnimValue{Color{1, 0, 0, 0.25f}}};
-        const TransitionValue to{peer, flex::AnimValue{Color{0, 0, 1, 0.75f}}};
+        const TransitionValue from{peer, TransitionStorage{Color{1, 0, 0, 0.25f}}};
+        const TransitionValue to{peer, TransitionStorage{Color{0, 0, 1, 0.75f}}};
         check_true(manager.start_typed(1, peer_property, from, to, def, 0.0f));
         const auto sampled = manager.get_color(1, *background, Color{}, 50.0f);
         ComputedStyle style;
@@ -126,8 +126,8 @@ suite("FlexUI typed TransitionManager core") {
         const Color to{0, 0, 1, 0.75f};
         check_true(manager.start_color(1, *background, from, to, def, 0.0f));
         for (const auto& type : incompatible_native_types(*background->type)) {
-            const TransitionValue malformed{&type, flex::AnimValue{from}};
-            const TransitionValue target{background->type, flex::AnimValue{to}};
+            const TransitionValue malformed{&type, TransitionStorage{from}};
+            const TransitionValue target{background->type, TransitionStorage{to}};
             check_false(manager.start_typed(
                 1, *background, malformed, target, def, 25.0f));
             const auto sampled = manager.get_color(1, *background, Color{}, 50.0f);

@@ -141,10 +141,10 @@ float measure_textarea_run(const std::string& text, const ComputedStyle& style,
   if (metrics.box) {
     const auto& family = emoji ? get_emoji_font_name() : metrics.font_family;
     const bool bold = style.font_weight >= FontWeight::Bold;
-    const auto measure = [&](const std::string& run, flex::TextMetrics& measured) {
+    const auto measure = [&](const std::string& run, stun::graphics::TextMetrics& measured) {
       return metrics.box->measure_text(run, family, metrics.font_size, bold, measured);
     };
-    flex::TextMetrics measured;
+    stun::graphics::TextMetrics measured;
     size_t tab = text.find('\t');
     if (tab == std::string::npos) {
       if (measure(text, measured)) {
@@ -343,7 +343,7 @@ float draw_textarea_segmented_with_shadows(
       const bool use_blur = commands.capabilities().blur && shadow.blur_radius > 0.0f;
       if (use_blur) {
         commands.save();
-        commands.set_blur(flex::BlurFilter(shadow.blur_radius));
+        commands.set_blur(stun::graphics::BlurFilter(shadow.blur_radius));
       }
       draw_textarea_segmented(commands, text, x + shadow.offset_x,
                               y + shadow.offset_y, style, metrics,
@@ -1112,8 +1112,8 @@ bool TextAreaWidget::handle_mouse_down(const Event& event, Element& elem) {
 
   const auto metrics = resolve_textarea_metrics(elem, style->font_size);
 
-  flex::Vec2 local_pos =
-      detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+  stun::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
   float rel_x = local_pos.x;
   float rel_y = local_pos.y;
 
@@ -1140,8 +1140,8 @@ bool TextAreaWidget::handle_mouse_move(const Event& event, Element& elem) {
 
     const auto metrics = resolve_textarea_metrics(elem, style->font_size);
 
-    flex::Vec2 local_pos =
-        detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+    stun::graphics::Vec2 local_pos =
+        detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
     float rel_x = local_pos.x;
     float rel_y = local_pos.y;
 

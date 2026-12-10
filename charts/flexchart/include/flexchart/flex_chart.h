@@ -1,13 +1,13 @@
 #pragma once
 
+#include <charts/ui/scene_types.h>
+
 #include "flexchart/chart_ast.h"
 #include <string>
 #include <string_view>
 #include <memory>
 
 namespace flex {
-class Instance;
-class Group;
 }
 
 namespace flex::modules::chart {
@@ -57,8 +57,8 @@ public:
     std::string to_svg(std::string_view source);
     
     // Flex 运行时渲染
-    flex::Group* to_flex(const flex::chart::AstChart& chart, flex::Instance& instance);
-    flex::Group* to_flex(std::string_view source, flex::Instance& instance);
+    flex::Group* to_flex(const flex::chart::AstChart& chart, flex::PlotScene& instance);
+    flex::Group* to_flex(std::string_view source, flex::PlotScene& instance);
     
     // 主题
     void set_theme(const Theme& theme);
@@ -73,7 +73,7 @@ class ChartComponent {
 public:
     static void register_component();
     [[deprecated("use create_flexui_chart for interactive UI")]]
-    static flex::Group* build(const flex::chart::AstChart& chart, flex::Instance& instance);
+    static flex::Group* build(const flex::chart::AstChart& chart, flex::PlotScene& instance);
 };
 
 } // namespace flex::modules::chart

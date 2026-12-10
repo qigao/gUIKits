@@ -7,13 +7,13 @@
 #include <variant>
 #include <vector>
 
-#include "flex.h"
-#include "flex/runtime/allocator.h"
-#include "flex/runtime/expr.h"
-#include "flex/runtime/group.h"
-#include "flex/runtime/shape.h"
-#include "flex/runtime/text.h"
-#include "flex/runtime/timeline.h"
+#include <charts/ui/scene_types.h>
+
+#include <expression/expr.h>
+
+
+
+
 #include "flexchart/chart_ast.h"
 #include "flexchart/chart_component.h"
 #include "flexchart/flexchart.h"
@@ -21,7 +21,6 @@
 
 
 namespace flex {
-class Instance;
 
 namespace chart {
 
@@ -41,7 +40,7 @@ struct MarkRenderContext {
   float estimated_plot_h; // Data area height
   float y_scale;
   const std::vector<std::string> &x_labels;
-  Instance *instance = nullptr; // For animations
+  PlotScene *instance = nullptr; // For animations
 
   std::map<std::string, float> stack_offsets; // Track stacking per category
   int mark_index = 0;                         // Current mark being rendered

@@ -62,16 +62,10 @@ void LineMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::v
         ctx.overlay->add_child(line_shape);
 
         if (ctx.instance) {
-            std::string anim_id = "line_reveal_" + std::to_string(ctx.mark_index);
-            auto timeline = Timeline::create(anim_id.c_str(), ctx.arena);
-            ctx.instance->add_timeline(timeline);
 
             line_shape->set_opacity(0.0f);
-            auto op_track = timeline->add_track("opacity");
-            op_track->add_keyframe(0.2f, 0.0f);
-            op_track->add_keyframe(1.2f, 1.0f, Easing::ease_out());
 
-            ctx.instance->play(anim_id.c_str(), line_shape);
+            ctx.instance->animate(*line_shape, stun::tree::PropertyID::Opacity, 0.2f, 1.2f, 0.0f, 1.0f);
         }
     }
 }

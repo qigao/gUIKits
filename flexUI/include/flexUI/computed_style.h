@@ -306,7 +306,7 @@ struct ComputedStyle {
   float transform_scale_y = 1.0f;
   float transform_rotate = 0;  // degrees
   bool has_transform_matrix = false;
-  flex::Transform transform_matrix{};
+  stun::graphics::Transform transform_matrix{};
   float transform_origin_x = 0.5f;
   float transform_origin_y = 0.5f;
   bool transform_origin_x_percent = true;

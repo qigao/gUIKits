@@ -7,7 +7,7 @@
 #ifndef FLEXUI_LAYOUT_MANAGER_H
 #define FLEXUI_LAYOUT_MANAGER_H
 
-#include <flex/runtime/group.h>
+#include <stun/tree/group.h>
 #include <optional>
 #include "types.h"
 
@@ -38,22 +38,22 @@ private:
       std::optional<float> used_height = std::nullopt);
 
   // 类型转换（内联实现）
-  static flex::PositionMode to_flex_position(Position p) {
+  static stun::layout::PositionMode to_flex_position(Position p) {
     switch (p) {
-      case Position::Static:   return flex::PositionMode::Static;
-      case Position::Relative: return flex::PositionMode::Relative;
-      case Position::Absolute: return flex::PositionMode::Absolute;
-      case Position::Fixed:    return flex::PositionMode::Fixed;
-      case Position::Sticky:   return flex::PositionMode::Relative;
-      default:                 return flex::PositionMode::Static;
+      case Position::Static:   return stun::layout::PositionMode::Static;
+      case Position::Relative: return stun::layout::PositionMode::Relative;
+      case Position::Absolute: return stun::layout::PositionMode::Absolute;
+      case Position::Fixed:    return stun::layout::PositionMode::Fixed;
+      case Position::Sticky:   return stun::layout::PositionMode::Relative;
+      default:                 return stun::layout::PositionMode::Static;
     }
   }
 
-  static flex::BoxSizing to_flex_box_sizing(BoxSizing b) {
+  static stun::layout::BoxSizing to_flex_box_sizing(BoxSizing b) {
     switch (b) {
-      case BoxSizing::ContentBox: return flex::BoxSizing::ContentBox;
-      case BoxSizing::BorderBox:  return flex::BoxSizing::BorderBox;
-      default:                    return flex::BoxSizing::ContentBox;
+      case BoxSizing::ContentBox: return stun::layout::BoxSizing::ContentBox;
+      case BoxSizing::BorderBox:  return stun::layout::BoxSizing::BorderBox;
+      default:                    return stun::layout::BoxSizing::ContentBox;
     }
   }
 };

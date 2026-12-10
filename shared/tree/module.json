@@ -1,0 +1,23 @@
+{
+  "targets": {
+    "stun_tree_types": {
+      "kind": "header_only",
+      "public": {
+        "includeDirs": ["include"],
+        "deps": ["stun_graphics", "stun_layout", "salts"]
+      }
+    },
+    "stun_tree": {
+      "kind": "static",
+      "public": { "deps": ["stun_tree_types"] },
+      "sources": { "files": ["node.cpp", "group.cpp"] }
+    },
+    "stun_scene": {
+      "kind": "static",
+      "public": { "deps": ["stun_tree", "stun_vector_geometry"] },
+      "sources": {
+        "files": ["component.cpp", "image.cpp", "scene.cpp", "shape.cpp", "svg.cpp", "text.cpp"]
+      }
+    }
+  }
+}

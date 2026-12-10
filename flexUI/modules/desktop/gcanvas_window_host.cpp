@@ -1,7 +1,7 @@
 #include "flexUI/gcanvas_window_host.h"
 
 #include "flexUI/host_bridge.h"
-#include "flex/render/engines/gcanvas.h"
+#include "graphics/gcanvas.h"
 
 #include <algorithm>
 #include <chrono>
@@ -125,7 +125,7 @@ struct GCanvasWindowHost::Impl {
   std::thread::id owner_thread;
   std::unique_ptr<gcanvas::Window> window;
   gcanvas::Context *context = nullptr;
-  std::unique_ptr<flex::Renderer> renderer;
+  std::unique_ptr<stun::graphics::Renderer> renderer;
   std::unique_ptr<DesktopApplication> application;
   std::unique_ptr<ApplicationServiceDispatcher> service_dispatcher;
   std::unique_ptr<GCanvasApplicationInputRouter> input;
@@ -531,11 +531,11 @@ GCanvasWindowHost::create(GCanvasWindowHostConfig config,
 
   try {
     impl->renderer =
-        flex::render::engines::gcanvas::create_renderer(*impl->context);
+        stun::graphics::gcanvas::create_renderer(*impl->context);
     if (impl->renderer == nullptr) {
       return {{}, fail(GCanvasWindowHostErrorCode::RendererCreationFailed,
                        GCanvasWindowHostStage::RendererCreation,
-                       "Flex gCanvas adapter returned a null renderer")};
+                       "gCanvas adapter returned a null renderer")};
     }
   } catch (const std::exception &exception) {
     return {{}, fail(GCanvasWindowHostErrorCode::RendererCreationFailed,

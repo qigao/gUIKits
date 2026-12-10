@@ -3,7 +3,7 @@
 #include "chart_component_internal.h"
 
 #include <charts/ui/chart_frame.h>
-#include <charts/ui/flex_node_plot_widget.h>
+#include <charts/ui/plot_widget.h>
 #include <flexUI/computed_style.h>
 #include <flexUI/element.h>
 #include <flexUI/render_command.h>
@@ -41,13 +41,13 @@ Plot build_plot(const domain::AstChart& source, float width, float height,
   auto spec = std::make_shared<domain::AstChart>(source);
   spec->width = std::to_string(width) + "px";
   spec->height = std::to_string(height) + "px";
-  auto instance = flex::Instance::create(width, height);
+  auto instance = flex::PlotScene::create(width, height);
   Plot plot;
   auto build_options = options;
   build_options.metadata = &plot.metadata;
   auto* group = domain::ChartComponent::build(spec, *instance, build_options);
   if (!group) throw std::runtime_error("FlexChart mark renderer returned no plot");
-  plot.widget = charts::ui::create_flex_node_plot_widget(instance, group, width, height);
+  plot.widget = charts::ui::create_plot_widget(instance, group, width, height);
   return plot;
 }
 

@@ -1,5 +1,5 @@
 #include <flexUI/render_command.h>
-#include <flex/core/render_value_validation.h>
+#include <graphics/render_value_validation.h>
 #include <flexUI/renderer.h>
 #include <algorithm>
 #include <cmath>
@@ -8,7 +8,7 @@
 
 namespace flexUI {
 
-using flex::operator*;
+using stun::graphics::operator*;
 
 namespace {
 
@@ -136,12 +136,12 @@ void hash_transform(uint64_t& hash, const Transform& transform) {
   }
 }
 
-void hash_color_stop(uint64_t& hash, const flex::ColorStop& stop) {
+void hash_color_stop(uint64_t& hash, const stun::graphics::ColorStop& stop) {
   hash_float(hash, stop.offset);
   hash_color(hash, stop.color);
 }
 
-void hash_linear_gradient(uint64_t& hash, const flex::LinearGradient& gradient) {
+void hash_linear_gradient(uint64_t& hash, const stun::graphics::LinearGradient& gradient) {
   hash_float(hash, gradient.x1);
   hash_float(hash, gradient.y1);
   hash_float(hash, gradient.x2);
@@ -152,7 +152,7 @@ void hash_linear_gradient(uint64_t& hash, const flex::LinearGradient& gradient) 
   }
 }
 
-void hash_radial_gradient(uint64_t& hash, const flex::RadialGradient& gradient) {
+void hash_radial_gradient(uint64_t& hash, const stun::graphics::RadialGradient& gradient) {
   hash_float(hash, gradient.cx);
   hash_float(hash, gradient.cy);
   hash_float(hash, gradient.radius);
@@ -171,7 +171,7 @@ void hash_paint(uint64_t& hash, const Paint& paint) {
   hash_radial_gradient(hash, paint.radial);
 }
 
-void hash_shadow(uint64_t& hash, const flex::Shadow& shadow) {
+void hash_shadow(uint64_t& hash, const stun::graphics::Shadow& shadow) {
   hash_float(hash, shadow.offset_x);
   hash_float(hash, shadow.offset_y);
   hash_float(hash, shadow.blur);
@@ -180,18 +180,18 @@ void hash_shadow(uint64_t& hash, const flex::Shadow& shadow) {
   hash_bool(hash, shadow.inset);
 }
 
-void hash_blur(uint64_t& hash, const flex::BlurFilter& blur) {
+void hash_blur(uint64_t& hash, const stun::graphics::BlurFilter& blur) {
   hash_float(hash, blur.radius);
 }
 
 Transform transform_with_offset(const Transform& transform, float x, float y) {
   Transform out = transform;
-  if (flex::is_translation_only(transform)) {
-    out.data[2] = flex::tx(transform) + x;
-    out.data[5] = flex::ty(transform) + y;
+  if (stun::graphics::is_translation_only(transform)) {
+    out.data[2] = stun::graphics::tx(transform) + x;
+    out.data[5] = stun::graphics::ty(transform) + y;
     return out;
   }
-  const flex::Vec2 world_pos = transform * flex::Vec2{x, y};
+  const stun::graphics::Vec2 world_pos = transform * stun::graphics::Vec2{x, y};
   out.data[2] = world_pos.x;
   out.data[5] = world_pos.y;
   return out;
@@ -445,11 +445,11 @@ build_retained_plan(const std::vector<RenderCommand>& commands) {
 } // namespace
 
 RenderCommandList::RenderCommandList(
-    const flex::RendererCapabilities& capabilities)
+    const stun::graphics::RendererCapabilities& capabilities)
     : capabilities_(capabilities) {}
 
 RenderCommandList::RenderCommandList(
-    const flex::RendererCapabilities& capabilities,
+    const stun::graphics::RendererCapabilities& capabilities,
     const Transform& transform_prefix)
     : capabilities_(capabilities),
       base_transform_prefix_(transform_prefix),
@@ -543,19 +543,19 @@ namespace {
 // proof at this command index. Unproven content chooses full before
 // admission. Clips never shrink source support.
 template <typename PreparePaint>
-std::optional<flex::LocalLayerSource> single_filter_source(
+std::optional<stun::graphics::LocalLayerSource> single_filter_source(
     const std::vector<RenderCommand>& commands, PreparePaint&& prepare_paint,
-    std::vector<std::pair<std::size_t,flex::LocalPaintProof>>& prepared) {
+    std::vector<std::pair<std::size_t,stun::graphics::LocalPaintProof>>& prepared) {
   struct State {
     Transform transform;
     float alpha = 1.0f;
-    std::optional<flex::Shadow> shadow;
-    std::optional<flex::BlurFilter> blur;
+    std::optional<stun::graphics::Shadow> shadow;
+    std::optional<stun::graphics::BlurFilter> blur;
   };
   State state;
   std::vector<State> saves;
   bool inside = false;
-  std::optional<flex::LocalLayerSource> source;
+  std::optional<stun::graphics::LocalLayerSource> source;
   for (std::size_t index=0; index<commands.size(); ++index) {
     const auto& command = commands[index];
     if (std::holds_alternative<BeginLayerCommand>(command)) {
@@ -573,11 +573,11 @@ std::optional<flex::LocalLayerSource> single_filter_source(
     } else if (const auto* t = std::get_if<SetTransformCommand>(&command)) {
       state.transform = t->transform;
     } else if (const auto* t = std::get_if<TranslateCommand>(&command)) {
-      state.transform = state.transform * flex::make_translation(t->x,t->y);
+      state.transform = state.transform * stun::graphics::make_translation(t->x,t->y);
     } else if (const auto* t = std::get_if<RotateCommand>(&command)) {
-      state.transform = state.transform * flex::create_transform(0,0,t->degrees,1,1);
+      state.transform = state.transform * stun::graphics::create_transform(0,0,t->degrees,1,1);
     } else if (const auto* t = std::get_if<ScaleCommand>(&command)) {
-      state.transform = state.transform * flex::make_scale(t->x,t->y);
+      state.transform = state.transform * stun::graphics::make_scale(t->x,t->y);
     } else if (const auto* effect=std::get_if<SetShadowCommand>(&command)) {
       state.shadow=effect->shadow;
     } else if (std::holds_alternative<ClearShadowCommand>(command)) {
@@ -627,7 +627,7 @@ std::optional<flex::LocalLayerSource> single_filter_source(
 
 } // namespace
 
-std::optional<flex::LocalLayerSelection> RenderCommandList::validate_layers(Renderer& renderer) const {
+std::optional<stun::graphics::LocalLayerSelection> RenderCommandList::validate_layers(Renderer& renderer) const {
   return prepare_layers(renderer).selection;
 }
 
@@ -692,18 +692,18 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
       (filters == 1 || variable_filters == 1)) {
     LayerReplayPlan plan;
     std::size_t remaining_quads=renderer.local_path_quad_budget();
-    const auto prepare = [&](const RenderCommand& command,const flex::Transform& transform,
-                             float alpha,const std::optional<flex::Shadow>& shadow,
-                             const std::optional<flex::BlurFilter>& blur)
-                             -> std::optional<flex::LocalPaintProof> {
+    const auto prepare = [&](const RenderCommand& command,const stun::graphics::Transform& transform,
+                             float alpha,const std::optional<stun::graphics::Shadow>& shadow,
+                             const std::optional<stun::graphics::BlurFilter>& blur)
+                             -> std::optional<stun::graphics::LocalPaintProof> {
       if (const auto* text = std::get_if<DrawTextCommand>(&command))
         return renderer.prepare_local_text(text->text,text->x,text->y,text->font,
             text->size,text->bold,transform,text->color,alpha,
-            shadow.value_or(flex::Shadow{}),blur.value_or(flex::BlurFilter{}));
+            shadow.value_or(stun::graphics::Shadow{}),blur.value_or(stun::graphics::BlurFilter{}));
       if (const auto* image=std::get_if<DrawImageCommand>(&command))
         return renderer.prepare_local_image(image->src,image->x,image->y,image->width,
             image->height,image->tint,transform,alpha,
-            shadow.value_or(flex::Shadow{}),blur.value_or(flex::BlurFilter{}));
+            shadow.value_or(stun::graphics::Shadow{}),blur.value_or(stun::graphics::BlurFilter{}));
       if (shadow || blur) return std::nullopt;
       if (const auto* fill=std::get_if<FillPathCommand>(&command))
         return renderer.prepare_local_path(fill->d,fill->paint,0.0f,transform,
@@ -740,7 +740,7 @@ RenderCommandList::LayerReplayPlan RenderCommandList::prepare_layers(Renderer& r
   return {};
 }
 
-void RenderCommandList::set_shadow(const flex::Shadow& shadow) {
+void RenderCommandList::set_shadow(const stun::graphics::Shadow& shadow) {
   add(SetShadowCommand{shadow});
 }
 
@@ -748,7 +748,7 @@ void RenderCommandList::clear_shadow() {
   add(ClearShadowCommand{});
 }
 
-void RenderCommandList::set_blur(const flex::BlurFilter& blur) {
+void RenderCommandList::set_blur(const stun::graphics::BlurFilter& blur) {
   add(SetBlurCommand{blur});
 }
 
@@ -855,7 +855,7 @@ void RenderCommandList::draw_image_tinted(std::string src, float x, float y,
       capabilities_.retained_mode) {
     throw std::logic_error("raster image tint is not admitted by this renderer");
   }
-  if (!flex::valid_image_tint(multiplier)) {
+  if (!stun::graphics::valid_image_tint(multiplier)) {
     throw std::invalid_argument("image tint multiplier must be finite normalized RGBA");
   }
   if (src.empty() || width <= 0.0f || height <= 0.0f) return;
@@ -863,7 +863,7 @@ void RenderCommandList::draw_image_tinted(std::string src, float x, float y,
 }
 
 void RenderCommandList::validate_backend_commands(
-    const flex::RendererCapabilities& caps) const {
+    const stun::graphics::RendererCapabilities& caps) const {
   validate_shadow_and_blur(caps);
   validate_image_tints(caps);
   if (caps.path_drawing && caps.raster_images && caps.svg_images &&
@@ -907,17 +907,17 @@ void RenderCommandList::validate_backend_commands(
 }
 
 void RenderCommandList::validate_shadow_and_blur(
-    const flex::RendererCapabilities& caps) const {
+    const stun::graphics::RendererCapabilities& caps) const {
   for (const auto& command : commands_) {
     if (const auto* shadow = std::get_if<SetShadowCommand>(&command)) {
-      if (!flex::render_values::valid_shadow(shadow->shadow)) {
+      if (!stun::graphics::render_values::valid_shadow(shadow->shadow)) {
         throw std::invalid_argument("render shadow values must be finite with non-negative blur");
       }
       if (!caps.shadow && !shadow->shadow.is_none() && shadow->shadow.color.a > 0.0f) {
         throw std::logic_error("shadow is not admitted by the replay renderer");
       }
     } else if (const auto* blur = std::get_if<SetBlurCommand>(&command)) {
-      if (!flex::render_values::valid_blur(blur->blur)) {
+      if (!stun::graphics::render_values::valid_blur(blur->blur)) {
         throw std::invalid_argument("render blur radius must be finite and non-negative");
       }
       if (!caps.blur && !blur->blur.is_none()) {
@@ -928,7 +928,7 @@ void RenderCommandList::validate_shadow_and_blur(
 }
 
 void RenderCommandList::validate_image_tints(
-    const flex::RendererCapabilities& capabilities) const {
+    const stun::graphics::RendererCapabilities& capabilities) const {
   if (std::none_of(commands_.begin(), commands_.end(), [](const auto& command) {
         const auto* image = std::get_if<DrawImageCommand>(&command);
         return image && image->tint.has_value();
@@ -963,7 +963,7 @@ void RenderCommandList::validate_image_tints(
       [&](const ClearBlurCommand&) { state.blur = false; },
       [&](const DrawImageCommand& cmd) {
         if (!cmd.tint) return;
-        if (!flex::valid_image_tint(*cmd.tint)) {
+        if (!stun::graphics::valid_image_tint(*cmd.tint)) {
           throw std::invalid_argument("invalid raster image tint snapshot");
         }
         if (state.shadow || state.blur) {
@@ -1188,7 +1188,7 @@ void RenderCommandList::replay_retained(Renderer& renderer,
     if (cached.retained && cached.handle) {
       renderer.remove_cached(cached.handle);
     }
-    flex::PaintHandle anchor = nullptr;
+    stun::graphics::PaintHandle anchor = nullptr;
     for (size_t next = index + 1; next < cache.entries_.size(); ++next) {
       const auto& entry = cache.entries_[next];
       if (plan[next].cacheable && entry.retained && entry.handle) {

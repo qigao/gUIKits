@@ -147,7 +147,7 @@ suite("Native Tailwind canonical style bridge") {
         Element element;
         ImageWidget image("fixture.png");
         element.set_layout_bounds(0, 0, 20, 20);
-        flex::RendererCapabilities caps;
+        stun::graphics::RendererCapabilities caps;
         caps.image_tint = true;
         element.style_ = *idle.style;
         RenderCommandList first(caps);

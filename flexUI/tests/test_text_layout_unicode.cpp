@@ -67,7 +67,7 @@ spec("Unicode segmented text command spacing") {
     style.font_size = 10.0f;
     style.word_spacing = 8.0f;
     const std::string text = std::string("A") + "\xC2\xA0" + "B";
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
     const float advance = emit_segmented_text_line(
         commands, &style, text, 2.0f, 20.0f, Color{0, 0, 0, 1}, false);
     check_within(advance, approximate_segmented_text_width(&style, text), 0.001f);

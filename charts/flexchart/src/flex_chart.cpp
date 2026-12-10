@@ -1,7 +1,8 @@
 #include "flexchart/flex_chart.h"
 #include "flexchart/chart_component.h"
 #include "flexchart/flexchart.h"
-#include <flex.h>
+
+#include <charts/ui/scene_types.h>
 #include <cctype>
 #include <algorithm>
 #include <stdexcept>
@@ -91,12 +92,12 @@ std::string FlexChart::to_svg(std::string_view source) {
     return to_svg(*result.chart);
 }
 
-flex::Group* FlexChart::to_flex(const flex::chart::AstChart& chart, flex::Instance& instance) {
+flex::Group* FlexChart::to_flex(const flex::chart::AstChart& chart, flex::PlotScene& instance) {
     return flex::chart::ChartComponent::build(
         std::make_shared<flex::chart::AstChart>(chart), instance);
 }
 
-flex::Group* FlexChart::to_flex(std::string_view source, flex::Instance& instance) {
+flex::Group* FlexChart::to_flex(std::string_view source, flex::PlotScene& instance) {
     auto result = parse(source);
     if (!result.success) return nullptr;
     return flex::chart::ChartComponent::build(result.chart, instance);
@@ -131,7 +132,7 @@ void ChartComponent::register_component() {
     flex::chart::ChartComponent::register_component();
 }
 
-flex::Group* ChartComponent::build(const flex::chart::AstChart& chart, flex::Instance& instance) {
+flex::Group* ChartComponent::build(const flex::chart::AstChart& chart, flex::PlotScene& instance) {
     return flex::chart::ChartComponent::build(
         std::make_shared<flex::chart::AstChart>(chart), instance);
 }

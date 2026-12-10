@@ -492,7 +492,7 @@ spec("FlexUI linked native canvas widget uses the one XML and Box event path") {
     check_null(box.capturing_element());
     check_equal(counters->releases, 1);
 
-    flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+    flexUI::RenderCommandList commands(stun::graphics::RendererCapabilities{});
     native->emit_render_commands(*canvas, commands);
     check_equal(counters->paints, 1);
 

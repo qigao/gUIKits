@@ -55,7 +55,7 @@
 #include <flexUI/element.h>
 #include <flexUI/widget.h>
 
-#include <flex/runtime/renderer.h>
+#include <graphics/renderer.h>
 
 #include <algorithm>
 #include <cmath>
@@ -74,7 +74,7 @@ Event ctrl_key(KeyCode key) {
 void render_widget(Widget& widget, const Element& elem, Renderer& renderer) {
   RenderCommandList commands(
       renderer.capabilities(),
-      flex::make_translation(elem.absolute_x(), elem.absolute_y()));
+      stun::graphics::make_translation(elem.absolute_x(), elem.absolute_y()));
   commands.save();
   commands.translate(elem.absolute_x(), elem.absolute_y());
   widget.emit_render_commands(elem, commands);
@@ -94,11 +94,11 @@ struct DrawRectCall {
   float y;
   float w;
   float h;
-  flex::Paint::Type fill_type;
-  flex::Color fill_color;
-  flex::LinearGradient fill_linear;
-  flex::RadialGradient fill_radial;
-  flex::Color stroke_color;
+  stun::graphics::Paint::Type fill_type;
+  stun::graphics::Color fill_color;
+  stun::graphics::LinearGradient fill_linear;
+  stun::graphics::RadialGradient fill_radial;
+  stun::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -106,9 +106,9 @@ struct DrawCircleCall {
   float cx;
   float cy;
   float radius;
-  flex::Paint::Type fill_type;
-  flex::Color fill_color;
-  flex::Color stroke_color;
+  stun::graphics::Paint::Type fill_type;
+  stun::graphics::Color fill_color;
+  stun::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -141,7 +141,7 @@ struct TextCall {
   float x;
   float y;
   float size;
-  flex::Color color;
+  stun::graphics::Color color;
   bool bold;
 };
 
@@ -150,29 +150,29 @@ struct LineCall {
   float y1;
   float x2;
   float y2;
-  flex::Paint::Type paint_type;
-  flex::Color color;
+  stun::graphics::Paint::Type paint_type;
+  stun::graphics::Color color;
   float width;
 };
 
 struct FillPathCall {
   std::string d;
-  flex::Paint::Type paint_type;
-  flex::Color color;
+  stun::graphics::Paint::Type paint_type;
+  stun::graphics::Color color;
 };
 
 struct StrokePathCall {
   std::string d;
-  flex::Paint::Type paint_type;
-  flex::Color color;
+  stun::graphics::Paint::Type paint_type;
+  stun::graphics::Color color;
   float width;
 };
 
 struct ShadowCall {
-  flex::Shadow shadow;
+  stun::graphics::Shadow shadow;
 };
 
-class RecordingRenderer final : public flex::Renderer {
+class RecordingRenderer final : public stun::graphics::Renderer {
 public:
   void begin_frame(float width, float height, float pixel_ratio) override {
     ++begin_frame_calls;
@@ -205,10 +205,10 @@ public:
     ty_ = 0.0f;
   }
 
-  void set_transform(const flex::Transform& transform) override {
+  void set_transform(const stun::graphics::Transform& transform) override {
     transforms.push_back(transform);
-    tx_ = flex::tx(transform);
-    ty_ = flex::ty(transform);
+    tx_ = stun::graphics::tx(transform);
+    ty_ = stun::graphics::ty(transform);
   }
 
   void translate(float x, float y) override {
@@ -226,60 +226,60 @@ public:
 
   void reset_clip() override {}
   void set_global_alpha(float alpha) override { alphas.push_back(alpha); }
-  void set_shadow(const flex::Shadow& shadow) override {
+  void set_shadow(const stun::graphics::Shadow& shadow) override {
     shadows.push_back({shadow});
   }
   void clear_shadow() override { ++clear_shadow_calls; }
-  void set_blur(const flex::BlurFilter& blur) override {
+  void set_blur(const stun::graphics::BlurFilter& blur) override {
     blur_radii.push_back(blur.radius);
   }
   void clear_blur() override { ++clear_blur_calls; }
-  void fill_path(const std::string& d, const flex::Paint& paint) override {
+  void fill_path(const std::string& d, const stun::graphics::Paint& paint) override {
     const auto color =
-        paint.type == flex::Paint::Type::Solid ? paint.color : flex::Color{};
+        paint.type == stun::graphics::Paint::Type::Solid ? paint.color : stun::graphics::Color{};
     fill_paths.push_back({d, paint.type, color});
   }
-  void stroke_path(const std::string& d, const flex::Paint& paint,
+  void stroke_path(const std::string& d, const stun::graphics::Paint& paint,
                    float width) override {
     const auto color =
-        paint.type == flex::Paint::Type::Solid ? paint.color : flex::Color{};
+        paint.type == stun::graphics::Paint::Type::Solid ? paint.color : stun::graphics::Color{};
     stroke_paths.push_back({d, paint.type, color, width});
   }
-  void draw_line(float x1, float y1, float x2, float y2, const flex::Paint& paint,
+  void draw_line(float x1, float y1, float x2, float y2, const stun::graphics::Paint& paint,
                  float width) override {
     const auto color =
-        paint.type == flex::Paint::Type::Solid ? paint.color : flex::Color{};
+        paint.type == stun::graphics::Paint::Type::Solid ? paint.color : stun::graphics::Color{};
     lines.push_back({x1 + tx_, y1 + ty_, x2 + tx_, y2 + ty_, paint.type, color,
                      width});
   }
 
   void draw_rect(float x, float y, float w, float h, float,
-                 const flex::Paint& fill, const flex::Paint& stroke, float stroke_width) override {
+                 const stun::graphics::Paint& fill, const stun::graphics::Paint& stroke, float stroke_width) override {
     const auto fill_color =
-        fill.type == flex::Paint::Type::Solid ? fill.color : flex::Color{};
+        fill.type == stun::graphics::Paint::Type::Solid ? fill.color : stun::graphics::Color{};
     const auto fill_linear =
-        fill.type == flex::Paint::Type::Linear ? fill.linear : flex::LinearGradient{};
+        fill.type == stun::graphics::Paint::Type::Linear ? fill.linear : stun::graphics::LinearGradient{};
     const auto fill_radial =
-        fill.type == flex::Paint::Type::Radial ? fill.radial : flex::RadialGradient{};
+        fill.type == stun::graphics::Paint::Type::Radial ? fill.radial : stun::graphics::RadialGradient{};
     const auto stroke_color =
-        stroke.type == flex::Paint::Type::Solid ? stroke.color : flex::Color{};
+        stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color : stun::graphics::Color{};
     rects.push_back(
         {x + tx_, y + ty_, w, h, fill.type, fill_color, fill_linear, fill_radial, stroke_color,
          stroke_width});
   }
 
-  void draw_circle(float cx, float cy, float radius, const flex::Paint& fill,
-                   const flex::Paint& stroke, float stroke_width) override {
+  void draw_circle(float cx, float cy, float radius, const stun::graphics::Paint& fill,
+                   const stun::graphics::Paint& stroke, float stroke_width) override {
     const auto fill_color =
-        fill.type == flex::Paint::Type::Solid ? fill.color : flex::Color{};
+        fill.type == stun::graphics::Paint::Type::Solid ? fill.color : stun::graphics::Color{};
     const auto stroke_color =
-        stroke.type == flex::Paint::Type::Solid ? stroke.color : flex::Color{};
+        stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color : stun::graphics::Color{};
     circles.push_back({cx + tx_, cy + ty_, radius, fill.type, fill_color,
                        stroke_color, stroke_width});
   }
-  void draw_ellipse(float, float, float, float, const flex::Paint&, const flex::Paint&, float) override {}
+  void draw_ellipse(float, float, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float) override {}
   void draw_text(const std::string& text, float x, float y, const std::string& font,
-                 float size, bool bold, const flex::Color& color) override {
+                 float size, bool bold, const stun::graphics::Color& color) override {
     texts.push_back({text, font, x + tx_, y + ty_, size, color, bold});
   }
   void draw_image(const std::string& src, float x, float y, float w, float h) override {
@@ -289,43 +289,43 @@ public:
     svgs.push_back({src, x + tx_, y + ty_, w, h});
   }
   void draw_svg_data(const std::string&, float, float, float, float) override {}
-  void clear(const flex::Color& color) override {
+  void clear(const stun::graphics::Color& color) override {
     ++clear_calls;
     clear_color = color;
   }
-  flex::Bounds viewport() const override { return viewport_; }
-  flex::RendererCapabilities capabilities() const override { return capabilities_; }
+  stun::graphics::Bounds viewport() const override { return viewport_; }
+  stun::graphics::RendererCapabilities capabilities() const override { return capabilities_; }
 
   bool supports_retained_mode() const override {
     return retained_mode_ && capabilities_.retained_mode;
   }
-  void remove_cached(flex::PaintHandle) override {}
-  flex::PaintHandle push_rect(float, float, float, float, float, const flex::Paint&,
-                              const flex::Paint&, float, const flex::Transform&, float) override {
+  void remove_cached(stun::graphics::PaintHandle) override {}
+  stun::graphics::PaintHandle push_rect(float, float, float, float, float, const stun::graphics::Paint&,
+                              const stun::graphics::Paint&, float, const stun::graphics::Transform&, float) override {
     ++retained_push_count;
-    return reinterpret_cast<flex::PaintHandle>(next_handle_++);
+    return reinterpret_cast<stun::graphics::PaintHandle>(next_handle_++);
   }
-  flex::PaintHandle push_circle(float, float, float, const flex::Paint&, const flex::Paint&, float,
-                                const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_circle(float, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
+                                const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_ellipse(float, float, float, float, const flex::Paint&, const flex::Paint&,
-                                 float, const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_ellipse(float, float, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&,
+                                 float, const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_polygon(int, float, const flex::Paint&, const flex::Paint&, float,
-                                 const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_polygon(int, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
+                                 const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_star(int, float, float, const flex::Paint&, const flex::Paint&, float,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_star(int, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
+                              const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_path(const std::string&, const flex::Paint&, const flex::Paint&, float,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_path(const std::string&, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
+                              const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  void update_transform(flex::PaintHandle, const flex::Transform&) override {}
+  void update_transform(stun::graphics::PaintHandle, const stun::graphics::Transform&) override {}
 
   std::vector<DrawRectCall> rects;
   std::vector<DrawCircleCall> circles;
@@ -340,7 +340,7 @@ public:
   std::vector<LineCall> lines;
   std::vector<FillPathCall> fill_paths;
   std::vector<StrokePathCall> stroke_paths;
-  std::vector<flex::Transform> transforms;
+  std::vector<stun::graphics::Transform> transforms;
   std::vector<float> alphas;
   std::vector<float> blur_radii;
   int begin_frame_calls = 0;
@@ -350,8 +350,8 @@ public:
   int clear_blur_calls = 0;
   int clear_shadow_calls = 0;
   float frame_pixel_ratio = 0.0f;
-  flex::Color clear_color{};
-  flex::RendererCapabilities capabilities_{};
+  stun::graphics::Color clear_color{};
+  stun::graphics::RendererCapabilities capabilities_{};
   int retained_push_count = 0;
 
 private:
@@ -362,7 +362,7 @@ private:
 
   float tx_ = 0.0f;
   float ty_ = 0.0f;
-  flex::Bounds viewport_{0.0f, 0.0f, 800.0f, 600.0f};
+  stun::graphics::Bounds viewport_{0.0f, 0.0f, 800.0f, 600.0f};
   uintptr_t next_handle_ = 1;
   std::vector<SavedOffset> save_stack_;
 };
@@ -394,7 +394,7 @@ std::vector<TextCall> render_plain_text(const ComputedStyle& style,
   return backend.texts;
 }
 
-void require_color(const flex::Color& color, float r, float g, float b,
+void require_color(const stun::graphics::Color& color, float r, float g, float b,
                    float a = 1.0f) {
   check(approx_eq(color.r, r, 0.001f));
   check(approx_eq(color.g, g, 0.001f));
@@ -578,7 +578,7 @@ spec("RenderManager owns backend frame lifecycle") {
     RenderFrame frame;
     frame.root = root;
     frame.viewport = {200.0f, 120.0f, 2.0f};
-    frame.clear_color = flex::Color{0.1f, 0.2f, 0.3f, 1.0f};
+    frame.clear_color = stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f};
     render_manager.render_frame(frame);
 
     check(backend.begin_frame_calls == 1);
@@ -615,7 +615,7 @@ spec("RenderManager owns backend frame lifecycle") {
     RenderFrame frame;
     frame.root = root;
     frame.viewport = {200.0f, 120.0f, 1.0f};
-    frame.clear_color = flex::Color{0.1f, 0.2f, 0.3f, 1.0f};
+    frame.clear_color = stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f};
 
     render_manager.render_frame(frame);
     render_manager.render_frame(frame);
@@ -624,7 +624,7 @@ spec("RenderManager owns backend frame lifecycle") {
     check(backend.clear_calls == 2);
     check(backend.end_frame_calls == 2);
 
-    frame.clear_color = flex::Color{0.2f, 0.2f, 0.3f, 1.0f};
+    frame.clear_color = stun::graphics::Color{0.2f, 0.2f, 0.3f, 1.0f};
     render_manager.render_frame(frame);
 
     check(backend.begin_frame_calls == 3);
@@ -655,7 +655,7 @@ spec("RenderManager owns backend frame lifecycle") {
     RenderFrame frame;
     frame.root = root;
     frame.viewport = {200.0f, 120.0f, 1.0f};
-    frame.clear_color = flex::Color{0.1f, 0.2f, 0.3f, 1.0f};
+    frame.clear_color = stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f};
     render_manager.render_frame(frame);
 
     check(backend.begin_frame_calls == 1);
@@ -668,7 +668,7 @@ spec("RenderManager owns backend frame lifecycle") {
     check(backend.clear_calls == 2);
     check(backend.retained_push_count == 1);
 
-    frame.clear_color = flex::Color{0.2f, 0.2f, 0.3f, 1.0f};
+    frame.clear_color = stun::graphics::Color{0.2f, 0.2f, 0.3f, 1.0f};
     render_manager.render_frame(frame);
 
     check(backend.begin_frame_calls == 3);
@@ -694,7 +694,7 @@ spec("RenderManager owns backend frame lifecycle") {
     RenderFrame frame;
     frame.root = &root;
     frame.viewport = {200.0f, 120.0f, 1.0f};
-    frame.clear_color = flex::Color{0.0f, 0.0f, 0.0f, 1.0f};
+    frame.clear_color = stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f};
 
     render_manager.render_frame(frame);
 
@@ -802,12 +802,12 @@ spec("Element emits backend-neutral render commands") {
     hidden_child.computed_style->display = Display::None;
     root.append(&hidden_child);
 
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
     root.emit_render_commands(commands);
 
     size_t save_count = 0;
     size_t restore_count = 0;
-    std::vector<flex::Transform> transforms;
+    std::vector<stun::graphics::Transform> transforms;
     std::vector<ClipRectCommand> clips;
     std::vector<float> alphas;
 
@@ -830,10 +830,10 @@ spec("Element emits backend-neutral render commands") {
     check(save_count == 2);
     check(restore_count == 2);
     check(transforms.size() == 2);
-    check(approx_eq(flex::tx(transforms[0]), 10.0f, 0.001f));
-    check(approx_eq(flex::ty(transforms[0]), 20.0f, 0.001f));
-    check(approx_eq(flex::tx(transforms[1]), 15.0f, 0.001f));
-    check(approx_eq(flex::ty(transforms[1]), 27.0f, 0.001f));
+    check(approx_eq(stun::graphics::tx(transforms[0]), 10.0f, 0.001f));
+    check(approx_eq(stun::graphics::ty(transforms[0]), 20.0f, 0.001f));
+    check(approx_eq(stun::graphics::tx(transforms[1]), 15.0f, 0.001f));
+    check(approx_eq(stun::graphics::ty(transforms[1]), 27.0f, 0.001f));
 
     check(alphas.size() == 1);
     check(approx_eq(alphas[0], 0.5f, 0.001f));
@@ -852,11 +852,11 @@ spec("Element emits backend-neutral render commands") {
     child.set_layout_bounds(5.0f, 7.0f, 20.0f, 10.0f);
     root.append(&child);
 
-    RenderCommandList commands(flex::RendererCapabilities{},
-                               flex::make_translation(100.0f, 200.0f));
+    RenderCommandList commands(stun::graphics::RendererCapabilities{},
+                               stun::graphics::make_translation(100.0f, 200.0f));
     root.emit_render_commands(commands);
 
-    std::vector<flex::Transform> transforms;
+    std::vector<stun::graphics::Transform> transforms;
     for (const auto& command : commands.commands()) {
       if (const auto* set_transform =
               std::get_if<SetTransformCommand>(&command)) {
@@ -866,10 +866,10 @@ spec("Element emits backend-neutral render commands") {
 
     check(transforms.size() == 2);
     if (transforms.size() == 2) {
-      check(approx_eq(flex::tx(transforms[0]), 110.0f, 0.001f));
-      check(approx_eq(flex::ty(transforms[0]), 220.0f, 0.001f));
-      check(approx_eq(flex::tx(transforms[1]), 115.0f, 0.001f));
-      check(approx_eq(flex::ty(transforms[1]), 227.0f, 0.001f));
+      check(approx_eq(stun::graphics::tx(transforms[0]), 110.0f, 0.001f));
+      check(approx_eq(stun::graphics::ty(transforms[0]), 220.0f, 0.001f));
+      check(approx_eq(stun::graphics::tx(transforms[1]), 115.0f, 0.001f));
+      check(approx_eq(stun::graphics::ty(transforms[1]), 227.0f, 0.001f));
     }
   }
 }
@@ -1356,14 +1356,14 @@ spec("ScrollView prefixes nested transforms inside scrolled content") {
     scroll.emit_render_commands(scroll_elem, commands);
     scroll.scroll_to(10.0f, 15.0f);
     scroll.begin_scroll(scroll_elem, commands);
-    commands.set_transform(flex::make_translation(2.0f, 3.0f));
+    commands.set_transform(stun::graphics::make_translation(2.0f, 3.0f));
     scroll.end_scroll(commands);
     commands.replay(renderer);
 
     check_false(backend.transforms.empty());
     if (!backend.transforms.empty()) {
-      check(approx_eq(flex::tx(backend.transforms.back()), -8.0f, 0.001f));
-      check(approx_eq(flex::ty(backend.transforms.back()), -12.0f, 0.001f));
+      check(approx_eq(stun::graphics::tx(backend.transforms.back()), -8.0f, 0.001f));
+      check(approx_eq(stun::graphics::ty(backend.transforms.back()), -12.0f, 0.001f));
     }
   }
 }
@@ -1716,9 +1716,9 @@ spec("RenderManager prefixes widget transforms with overflow scroll offset") {
 
     const auto transform = std::find_if(
         backend.transforms.begin(), backend.transforms.end(),
-        [](const flex::Transform& transform) {
-          return approx_eq(flex::tx(transform), 10.0f, 0.001f) &&
-                 approx_eq(flex::ty(transform), 40.0f, 0.001f);
+        [](const stun::graphics::Transform& transform) {
+          return approx_eq(stun::graphics::tx(transform), 10.0f, 0.001f) &&
+                 approx_eq(stun::graphics::ty(transform), 40.0f, 0.001f);
         });
     check(transform != backend.transforms.end());
   }
@@ -2645,7 +2645,7 @@ spec("TextShape segments emoji runs through shared text utilities") {
     TextShape shape(10.0f, 20.0f, "A🙂B");
     shape.set_font_size(16.0f);
     Renderer renderer(&backend);
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
     shape.draw(commands, Transform{}, 1.0f);
     commands.replay(renderer);
 
@@ -3782,8 +3782,8 @@ spec("RenderManager draws underline and line-through for plain text decorations"
 
     check(backend.texts.size() == 1);
     check(backend.lines.size() == 2);
-    check(backend.lines[0].paint_type == flex::Paint::Type::Solid);
-    check(backend.lines[1].paint_type == flex::Paint::Type::Solid);
+    check(backend.lines[0].paint_type == stun::graphics::Paint::Type::Solid);
+    check(backend.lines[1].paint_type == stun::graphics::Paint::Type::Solid);
     check(approx_eq(backend.lines[0].width, 3.0f, 0.001f));
     check(approx_eq(backend.lines[1].width, 3.0f, 0.001f));
     check(approx_eq(backend.lines[0].color.r, 51.0f / 255.0f, 0.001f));
@@ -3908,7 +3908,7 @@ spec("RenderManager draws overline and patterned text decorations") {
       return;
     }
     for (const auto& line : backend.lines) {
-      check(line.paint_type == flex::Paint::Type::Solid);
+      check(line.paint_type == stun::graphics::Paint::Type::Solid);
       check(approx_eq(line.width, 2.0f, 0.001f));
       check(approx_eq(line.color.r, 51.0f / 255.0f, 0.001f));
       check(approx_eq(line.color.g, 102.0f / 255.0f, 0.001f));
@@ -5691,8 +5691,8 @@ spec("RenderManager prefixes widget transforms with ancestor CSS transforms") {
 
     check_false(backend.transforms.empty());
     if (!backend.transforms.empty()) {
-      check(approx_eq(flex::tx(backend.transforms.front()), 20.0f, 0.001f));
-      check(approx_eq(flex::ty(backend.transforms.front()), 34.0f, 0.001f));
+      check(approx_eq(stun::graphics::tx(backend.transforms.front()), 20.0f, 0.001f));
+      check(approx_eq(stun::graphics::ty(backend.transforms.front()), 34.0f, 0.001f));
     }
   }
 }
@@ -5747,14 +5747,14 @@ spec("RenderManager draws CSS linear-gradient backgrounds with linear paint") {
     elem.computed_style->has_gradient = true;
     elem.computed_style->gradient.angle = 90.0f;
     elem.computed_style->gradient.stop_count = 2;
-    elem.computed_style->gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
-    elem.computed_style->gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+    elem.computed_style->gradient.stops[0] = {0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+    elem.computed_style->gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
 
     render_manager.render_tree(&elem);
 
     check_false(backend.rects.empty());
     const auto& fill = backend.rects.front();
-    check(fill.fill_type == flex::Paint::Type::Linear);
+    check(fill.fill_type == stun::graphics::Paint::Type::Linear);
     check(fill.fill_linear.stops.size() == 2);
     check(approx_eq(fill.fill_linear.x1, 0.0f, 0.001f));
     check(approx_eq(fill.fill_linear.y1, 0.5f, 0.001f));
@@ -5776,8 +5776,8 @@ spec("RenderManager draws CSS radial-gradient backgrounds with radial paint") {
     elem.set_layout_bounds(20.0f, 30.0f, 80.0f, 40.0f);
     elem.computed_style->has_gradient = true;
     elem.computed_style->gradient.stop_count = 2;
-    elem.computed_style->gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
-    elem.computed_style->gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 0.0f)};
+    elem.computed_style->gradient.stops[0] = {0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+    elem.computed_style->gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 0.0f)};
     elem.computed_style->background.gradient_type = "radial";
     elem.computed_style->background.radial_position = "right top";
     elem.computed_style->background.radial_size = "closest-side";
@@ -5786,7 +5786,7 @@ spec("RenderManager draws CSS radial-gradient backgrounds with radial paint") {
 
     check(backend.rects.size() >= 1);
     const auto& fill = backend.rects.back();
-    check(fill.fill_type == flex::Paint::Type::Radial);
+    check(fill.fill_type == stun::graphics::Paint::Type::Radial);
     check(approx_eq(fill.fill_radial.cx, 1.0f, 0.001f));
     check(approx_eq(fill.fill_radial.cy, 0.0f, 0.001f));
     check(approx_eq(fill.fill_radial.radius, 0.001f, 0.0001f));
@@ -5807,8 +5807,8 @@ spec("RenderManager applies background position size and repeat to gradients") {
     elem.computed_style->has_gradient = true;
     elem.computed_style->gradient.angle = 90.0f;
     elem.computed_style->gradient.stop_count = 2;
-    elem.computed_style->gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
-    elem.computed_style->gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+    elem.computed_style->gradient.stops[0] = {0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+    elem.computed_style->gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
     elem.computed_style->background.size = "40px 20px";
     elem.computed_style->background.position = "center";
     elem.computed_style->background.repeat = "no-repeat";
@@ -5817,7 +5817,7 @@ spec("RenderManager applies background position size and repeat to gradients") {
 
     auto it = std::find_if(backend.rects.begin(), backend.rects.end(),
                            [](const DrawRectCall& call) {
-                             return call.fill_type == flex::Paint::Type::Linear &&
+                             return call.fill_type == stun::graphics::Paint::Type::Linear &&
                                     std::fabs(call.w - 40.0f) <= 0.001f &&
                                     std::fabs(call.h - 20.0f) <= 0.001f;
                            });
@@ -5840,9 +5840,9 @@ spec("RenderManager resolves four-value background-position offsets") {
     elem.computed_style->gradient.angle = 90.0f;
     elem.computed_style->gradient.stop_count = 2;
     elem.computed_style->gradient.stops[0] = {
-        0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+        0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {
-        1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+        1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
     elem.computed_style->background.size = "20px 10px";
     elem.computed_style->background.position = "right 10px bottom 5px";
     elem.computed_style->background.repeat = "no-repeat";
@@ -5851,7 +5851,7 @@ spec("RenderManager resolves four-value background-position offsets") {
 
     auto it = std::find_if(backend.rects.begin(), backend.rects.end(),
                            [](const DrawRectCall& call) {
-                             return call.fill_type == flex::Paint::Type::Linear;
+                             return call.fill_type == stun::graphics::Paint::Type::Linear;
                            });
     check(it != backend.rects.end());
     if (it == backend.rects.end()) {
@@ -5883,9 +5883,9 @@ spec("RenderManager resolves background-repeat round and space geometry") {
     round.gradient.angle = 90.0f;
     round.gradient.stop_count = 2;
     round.gradient.stops[0] = {
-        0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+        0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     round.gradient.stops[1] = {
-        1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+        1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
 
     BackgroundImageLayer space = round;
     space.size = "20px 80px";
@@ -5898,7 +5898,7 @@ spec("RenderManager resolves background-repeat round and space geometry") {
     std::vector<DrawRectCall> space_tiles;
     std::vector<DrawRectCall> round_tiles;
     for (const auto& call : backend.rects) {
-      if (call.fill_type != flex::Paint::Type::Linear) {
+      if (call.fill_type != stun::graphics::Paint::Type::Linear) {
         continue;
       }
       if (approx_eq(call.w, 20.0f, 0.001f)) {
@@ -5936,9 +5936,9 @@ spec("RenderManager treats background-size contain on gradients as positioning-a
     elem.computed_style->gradient.angle = 90.0f;
     elem.computed_style->gradient.stop_count = 2;
     elem.computed_style->gradient.stops[0] = {
-        0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+        0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {
-        1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+        1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
     elem.computed_style->background.size = "contain";
     elem.computed_style->background.position = "center";
     elem.computed_style->background.repeat = "no-repeat";
@@ -5947,7 +5947,7 @@ spec("RenderManager treats background-size contain on gradients as positioning-a
 
     auto it = std::find_if(backend.rects.begin(), backend.rects.end(),
                            [](const DrawRectCall& call) {
-                             return call.fill_type == flex::Paint::Type::Linear;
+                             return call.fill_type == stun::graphics::Paint::Type::Linear;
                            });
     check(it != backend.rects.end());
     if (it == backend.rects.end()) {
@@ -6043,8 +6043,8 @@ spec("RenderManager draws layered gradient backgrounds from back to front") {
     top.repeat = "no-repeat";
     top.gradient.angle = 90.0f;
     top.gradient.stop_count = 2;
-    top.gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
-    top.gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+    top.gradient.stops[0] = {0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+    top.gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
 
     BackgroundImageLayer back;
     back.has_gradient = true;
@@ -6055,8 +6055,8 @@ spec("RenderManager draws layered gradient backgrounds from back to front") {
     back.size = "40px 20px";
     back.repeat = "no-repeat";
     back.gradient.stop_count = 2;
-    back.gradient.stops[0] = {0.0f, flex::Color(0.0f, 1.0f, 0.0f, 1.0f)};
-    back.gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 0.0f, 0.0f)};
+    back.gradient.stops[0] = {0.0f, stun::graphics::Color(0.0f, 1.0f, 0.0f, 1.0f)};
+    back.gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 0.0f, 0.0f)};
 
     elem.computed_style->background_layers = {top, back};
     elem.computed_style->has_gradient = true;
@@ -6069,13 +6069,13 @@ spec("RenderManager draws layered gradient backgrounds from back to front") {
       return;
     }
 
-    check(backend.rects[0].fill_type == flex::Paint::Type::Radial);
+    check(backend.rects[0].fill_type == stun::graphics::Paint::Type::Radial);
     check(approx_eq(backend.rects[0].x, 50.0f, 0.001f));
     check(approx_eq(backend.rects[0].y, 60.0f, 0.001f));
     check(approx_eq(backend.rects[0].w, 40.0f, 0.001f));
     check(approx_eq(backend.rects[0].h, 20.0f, 0.001f));
 
-    check(backend.rects[1].fill_type == flex::Paint::Type::Linear);
+    check(backend.rects[1].fill_type == stun::graphics::Paint::Type::Linear);
     check(approx_eq(backend.rects[1].x, 20.0f, 0.001f));
     check(approx_eq(backend.rects[1].y, 30.0f, 0.001f));
     check(approx_eq(backend.rects[1].w, 100.0f, 0.001f));
@@ -6106,8 +6106,8 @@ spec("RenderManager applies background-clip to background fills and gradients") 
     elem.computed_style->has_gradient = true;
     elem.computed_style->gradient.angle = 90.0f;
     elem.computed_style->gradient.stop_count = 2;
-    elem.computed_style->gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
-    elem.computed_style->gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+    elem.computed_style->gradient.stops[0] = {0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+    elem.computed_style->gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
     elem.computed_style->background.repeat = "no-repeat";
 
     render_manager.render_tree(&elem);
@@ -6121,7 +6121,7 @@ spec("RenderManager applies background-clip to background fills and gradients") 
 
     auto it = std::find_if(backend.rects.begin(), backend.rects.end(),
                            [](const DrawRectCall& call) {
-                             return call.fill_type == flex::Paint::Type::Linear;
+                             return call.fill_type == stun::graphics::Paint::Type::Linear;
                            });
     check(it != backend.rects.end());
     if (it == backend.rects.end()) {
@@ -6165,7 +6165,7 @@ spec("RenderManager applies CSS background-origin and clip boxes") {
 
     auto it = std::find_if(backend.rects.begin(), backend.rects.end(),
                            [](const DrawRectCall& call) {
-                             return call.fill_type == flex::Paint::Type::Linear;
+                             return call.fill_type == stun::graphics::Paint::Type::Linear;
                            });
     check(it != backend.rects.end());
     if (it == backend.rects.end()) {
@@ -6201,9 +6201,9 @@ spec("RenderManager uses background-origin for background positioning") {
     elem.computed_style->gradient.angle = 90.0f;
     elem.computed_style->gradient.stop_count = 2;
     elem.computed_style->gradient.stops[0] = {
-        0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+        0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
     elem.computed_style->gradient.stops[1] = {
-        1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+        1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
     elem.computed_style->background.size = "40px 20px";
     elem.computed_style->background.position = "left top";
     elem.computed_style->background.repeat = "no-repeat";
@@ -6212,7 +6212,7 @@ spec("RenderManager uses background-origin for background positioning") {
 
     auto it = std::find_if(backend.rects.begin(), backend.rects.end(),
                            [](const DrawRectCall& call) {
-                             return call.fill_type == flex::Paint::Type::Linear;
+                             return call.fill_type == stun::graphics::Paint::Type::Linear;
                            });
     check(it != backend.rects.end());
     if (it == backend.rects.end()) {
@@ -6304,7 +6304,7 @@ spec("RenderManager draws shorthand background gradients with tiled placement") 
 
     auto it = std::find_if(backend.rects.begin(), backend.rects.end(),
                            [](const DrawRectCall& call) {
-                             return call.fill_type == flex::Paint::Type::Radial &&
+                             return call.fill_type == stun::graphics::Paint::Type::Radial &&
                                     std::fabs(call.w - 40.0f) <= 0.001f &&
                                     std::fabs(call.h - 20.0f) <= 0.001f;
                            });
@@ -6347,12 +6347,12 @@ spec("RenderManager draws layered background shorthand gradients from back to fr
 
     require_color(backend.rects[0].fill_color, 0x11 / 255.0f, 0x22 / 255.0f,
                   0x33 / 255.0f);
-    check(backend.rects[1].fill_type == flex::Paint::Type::Radial);
+    check(backend.rects[1].fill_type == stun::graphics::Paint::Type::Radial);
     check(approx_eq(backend.rects[1].x, 50.0f, 0.001f));
     check(approx_eq(backend.rects[1].y, 60.0f, 0.001f));
     check(approx_eq(backend.rects[1].w, 40.0f, 0.001f));
     check(approx_eq(backend.rects[1].h, 20.0f, 0.001f));
-    check(backend.rects[2].fill_type == flex::Paint::Type::Linear);
+    check(backend.rects[2].fill_type == stun::graphics::Paint::Type::Linear);
     check(approx_eq(backend.rects[2].x, 20.0f, 0.001f));
     check(approx_eq(backend.rects[2].y, 30.0f, 0.001f));
     check(approx_eq(backend.rects[2].w, 100.0f, 0.001f));
@@ -6386,8 +6386,8 @@ spec("RenderManager draws layered url background images with tiling metadata") {
     gradient.repeat = "no-repeat";
     gradient.gradient.angle = 90.0f;
     gradient.gradient.stop_count = 2;
-    gradient.gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
-    gradient.gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+    gradient.gradient.stops[0] = {0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+    gradient.gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
 
     elem.computed_style->background_layers = {image, gradient};
 
@@ -6399,7 +6399,7 @@ spec("RenderManager draws layered url background images with tiling metadata") {
       return;
     }
 
-    check(backend.rects[0].fill_type == flex::Paint::Type::Linear);
+    check(backend.rects[0].fill_type == stun::graphics::Paint::Type::Linear);
     check(backend.images[0].src == "hero.png");
     check(approx_eq(backend.images[0].x, 58.0f, 0.001f));
     check(approx_eq(backend.images[0].y, 64.0f, 0.001f));
@@ -6583,8 +6583,8 @@ spec("RenderManager applies per-layer background-clip boxes") {
     top.clip = "border-box";
     top.gradient.angle = 90.0f;
     top.gradient.stop_count = 2;
-    top.gradient.stops[0] = {0.0f, flex::Color(1.0f, 0.0f, 0.0f, 1.0f)};
-    top.gradient.stops[1] = {1.0f, flex::Color(0.0f, 0.0f, 1.0f, 1.0f)};
+    top.gradient.stops[0] = {0.0f, stun::graphics::Color(1.0f, 0.0f, 0.0f, 1.0f)};
+    top.gradient.stops[1] = {1.0f, stun::graphics::Color(0.0f, 0.0f, 1.0f, 1.0f)};
 
     BackgroundImageLayer back = top;
     back.clip = "content-box";
@@ -8412,8 +8412,8 @@ spec("ButtonWidget skips scale transform when backend lacks scaling support") {
     const auto& first = backend.transforms.front();
     check(approx_eq(first.data[0], 1.0f, 0.001f));
     check(approx_eq(first.data[4], 1.0f, 0.001f));
-    check(approx_eq(flex::tx(first), 20.0f, 0.001f));
-    check(approx_eq(flex::ty(first), 30.0f, 0.001f));
+    check(approx_eq(stun::graphics::tx(first), 20.0f, 0.001f));
+    check(approx_eq(stun::graphics::ty(first), 30.0f, 0.001f));
   }
 }
 

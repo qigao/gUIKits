@@ -1,9 +1,10 @@
-#include "flex/runtime/component.h"
-#include "flex/core/svg.h"
+
+#include <charts/ui/scene_types.h>
+
 #include "dotgraph/flex_dotgraph.h"
 #include "dotgraph_renderer.h"
 #include "dotgraph/dotgraph_parser_wrapper.h"
-#include "flex/runtime/text.h"
+
 #include <iostream>
 #include <sstream>
 #include <unordered_map>

@@ -23,7 +23,7 @@ bool is_svg_source(const std::string& src) {
     return c0 == '.' && c1 == 's' && c2 == 'v' && c3 == 'g';
 }
 
-bool can_render_avatar_image(const flex::RendererCapabilities& caps,
+bool can_render_avatar_image(const stun::graphics::RendererCapabilities& caps,
                              const std::string& image_url) {
     if (image_url.empty()) return false;
     if (is_svg_source(image_url)) {
@@ -220,7 +220,7 @@ void AvatarWidget::update_shapes(const Element& elem) {
 }
 
 bool AvatarWidget::render_cache_matches(const Element& elem,
-                                        const flex::RendererCapabilities& caps) const {
+                                        const stun::graphics::RendererCapabilities& caps) const {
     const auto* style = elem.computed_style;
     if (!render_cache_valid_ || !style) {
         return false;
@@ -241,7 +241,7 @@ bool AvatarWidget::render_cache_matches(const Element& elem,
 }
 
 void AvatarWidget::update_render_cache_key(const Element& elem,
-                                           const flex::RendererCapabilities& caps) {
+                                           const stun::graphics::RendererCapabilities& caps) {
     const auto* style = elem.computed_style;
     if (!style) {
         render_cache_valid_ = false;

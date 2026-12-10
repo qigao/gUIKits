@@ -286,7 +286,7 @@ spec("gCanvas application router gates text and owner-thread state") {
     check_within(target.caret_y, editor->absolute_y() + caret_y + caret_h, 0.001);
     const auto paints_caret = [](flexUI::Element &element, float x, float y,
                                  float w, float h) {
-      flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+      flexUI::RenderCommandList commands(stun::graphics::RendererCapabilities{});
       element.widget->emit_render_commands(element, commands);
       return std::any_of(commands.commands().begin(), commands.commands().end(),
                          [&](const flexUI::RenderCommand &command) {
@@ -297,7 +297,7 @@ spec("gCanvas application router gates text and owner-thread state") {
       });
     };
     const auto paints = [](flexUI::Element &element, const std::string &text) {
-      flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+      flexUI::RenderCommandList commands(stun::graphics::RendererCapabilities{});
       element.widget->emit_render_commands(element, commands);
       return std::any_of(commands.commands().begin(), commands.commands().end(),
                          [&](const flexUI::RenderCommand &command) {
@@ -314,7 +314,7 @@ spec("gCanvas application router gates text and owner-thread state") {
     check_within(moved.caret_x, editor->absolute_x() + caret_x, 0.001);
     using Attr = gcanvas::composition_attribute;
     const auto paints_target = [](flexUI::Element &element) {
-      flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+      flexUI::RenderCommandList commands(stun::graphics::RendererCapabilities{});
       element.widget->emit_render_commands(element, commands);
       return std::any_of(commands.commands().begin(), commands.commands().end(),
                          [](const flexUI::RenderCommand &command) {

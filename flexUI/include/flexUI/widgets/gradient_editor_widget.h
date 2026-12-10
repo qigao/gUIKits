@@ -10,7 +10,7 @@
 #include "../widget.h"
 #include "../render_command.h"
 #include "../types.h"
-#include <flex/core/types.h>
+#include <graphics/types.h>
 #include <functional>
 #include <vector>
 
@@ -33,14 +33,14 @@ public:
     void set_type(GradientType t);
 
     // Get/set gradient
-    flex::LinearGradient linear_gradient() const { return linear_; }
-    flex::RadialGradient radial_gradient() const { return radial_; }
-    void set_gradient(const flex::LinearGradient& g);
-    void set_gradient(const flex::RadialGradient& g);
+    stun::graphics::LinearGradient linear_gradient() const { return linear_; }
+    stun::graphics::RadialGradient radial_gradient() const { return radial_; }
+    void set_gradient(const stun::graphics::LinearGradient& g);
+    void set_gradient(const stun::graphics::RadialGradient& g);
 
     // Color stops
     int stop_count() const;
-    flex::ColorStop get_stop(int index) const;
+    stun::graphics::ColorStop get_stop(int index) const;
     void set_stop_color(int index, const Color& color);
     void add_stop(float offset, const Color& color);
     void remove_stop(int index);
@@ -67,8 +67,8 @@ private:
     void notify_change();
 
     GradientType type_ = GradientType::Linear;
-    flex::LinearGradient linear_;
-    flex::RadialGradient radial_;
+    stun::graphics::LinearGradient linear_;
+    stun::graphics::RadialGradient radial_;
 
     int selected_stop_ = 0;
     int dragging_stop_ = -1;

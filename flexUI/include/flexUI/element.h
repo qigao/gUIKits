@@ -1,7 +1,7 @@
 /*
  * flexUI - Element (DOM Node)
  *
- * Element 继承 flex::Group，获得：
+ * Element 继承 stun::tree::Group，获得：
  * - 变换、脏标记、事件回调（来自 Node）
  * - 子节点管理、布局计算（来自 Group）
  *
@@ -17,7 +17,7 @@
 #include "computed_style.h"
 #include "style_property.h"
 #include "widget.h"
-#include <flex/runtime/group.h>
+#include <stun/tree/group.h>
 #include <algorithm>
 #include <memory>
 #include <stdexcept>
@@ -43,9 +43,9 @@ enum class ElementOwnership {
 };
 
 /**
- * Element - 继承 flex::Group 的 DOM 节点
+ * Element - 继承 stun::tree::Group 的 DOM 节点
  *
- * 继承自 flex::Group：
+ * 继承自 stun::tree::Group：
  * - x_, y_, scale_x_, scale_y_, rotation_, opacity_, visible_ (来自 Node)
  * - dirty_flags_ (来自 Node)
  * - children_, layout 属性 (来自 Group)
@@ -55,14 +55,14 @@ enum class ElementOwnership {
  * - computed_style (内嵌样式)
  * - widget (可选组件)
  */
-class Element : public flex::Group {
+class Element : public stun::tree::Group {
 public:
   // Arena 分配工厂
-  static Element* create(flex::ArenaAllocator& arena, Symbol tag, const std::string& id = "");
-  static Element* create(flex::ArenaAllocator& arena, const std::string& tag, const std::string& id = "");
+  static Element* create(stun::tree::ArenaAllocator& arena, Symbol tag, const std::string& id = "");
+  static Element* create(stun::tree::ArenaAllocator& arena, const std::string& tag, const std::string& id = "");
 
   // 类型标识
-  flex::NodeType type() const override { return flex::NodeType::Group; }
+  stun::tree::NodeType type() const override { return stun::tree::NodeType::Group; }
   const char* type_name() const override { return "Element"; }
 
   // ========== 身份 ==========
@@ -181,12 +181,12 @@ public:
   const std::string& text() const { return text_content_; }
 
   // ========== 树操作 (委托给 Group) ==========
-  void add_child(flex::Node::RawPtr child) {
+  void add_child(stun::tree::Node::RawPtr child) {
     auto* elem = dynamic_cast<Element*>(child);
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    flex::Group::add_child(elem);
+    stun::tree::Group::add_child(elem);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
@@ -197,17 +197,17 @@ public:
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    flex::Group::add_child(child);
+    stun::tree::Group::add_child(child);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
 
-  void insert_child(flex::Node::RawPtr child, size_t index) {
+  void insert_child(stun::tree::Node::RawPtr child, size_t index) {
     auto* elem = dynamic_cast<Element*>(child);
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    flex::Group::insert_child(elem, index);
+    stun::tree::Group::insert_child(elem, index);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
@@ -218,17 +218,17 @@ public:
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    flex::Group::insert_child(child, index);
+    stun::tree::Group::insert_child(child, index);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
 
-  void remove_child(flex::Node::RawPtr child) {
+  void remove_child(stun::tree::Node::RawPtr child) {
     auto* elem = dynamic_cast<Element*>(child);
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    flex::Group::remove_child(elem);
+    stun::tree::Group::remove_child(elem);
     mark_tree_structure_dirty();
   }
 
@@ -239,7 +239,7 @@ public:
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    flex::Group::remove_child_at(index);
+    stun::tree::Group::remove_child_at(index);
     mark_tree_structure_dirty();
   }
 
@@ -267,7 +267,7 @@ public:
     }
     std::unordered_set<Element*> unique;
     unique.reserve(children.size());
-    std::vector<flex::Node::RawPtr> prepared;
+    std::vector<stun::tree::Node::RawPtr> prepared;
     prepared.reserve(children.size());
     for (auto* child : children) {
       if (!child || child == this || child->is_widget_owned() ||
@@ -283,7 +283,7 @@ public:
 
     // This operation preallocates all child storage while the old tree is
     // untouched, and commits only through no-throw pointer/container swaps.
-    flex::Group::replace_children_prevalidated(prepared);
+    stun::tree::Group::replace_children_prevalidated(prepared);
     for (auto* child : children) child->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
@@ -343,7 +343,7 @@ public:
   // Absolute position (sum of all parent positions)
   float absolute_x() const {
     float ax = x();
-    for (flex::Node* p = parent(); p; p = p->parent()) {
+    for (stun::tree::Node* p = parent(); p; p = p->parent()) {
       ax += p->x();
       if (auto* elem = dynamic_cast<Element*>(p)) {
         ax -= elem->scroll_x_;
@@ -354,7 +354,7 @@ public:
 
   float absolute_y() const {
     float ay = y();
-    for (flex::Node* p = parent(); p; p = p->parent()) {
+    for (stun::tree::Node* p = parent(); p; p = p->parent()) {
       ay += p->y();
       if (auto* elem = dynamic_cast<Element*>(p)) {
         ay -= elem->scroll_y_;
@@ -516,9 +516,9 @@ public:
   void mark_paint_dirty();
 
   // 兼容性方法
-  bool dirty_style() const { return is_dirty(flex::DirtyFlags::Content); }
-  bool dirty_layout() const { return is_dirty(flex::DirtyFlags::Layout); }
-  bool dirty_paint() const { return is_dirty(flex::DirtyFlags::Visual); }
+  bool dirty_style() const { return is_dirty(stun::layout::DirtyFlags::Content); }
+  bool dirty_layout() const { return is_dirty(stun::layout::DirtyFlags::Layout); }
+  bool dirty_paint() const { return is_dirty(stun::layout::DirtyFlags::Visual); }
 
   // ========== 可见性检查 ==========
   bool is_visible() const {
@@ -541,7 +541,7 @@ public:
 
   // ========== 渲染 ==========
   void emit_render_commands(RenderCommandList& commands);
-  void render(flex::Renderer& renderer) override;
+  void render(stun::graphics::Renderer& renderer) override;
 
 public:
   // 公共默认构造函数（供旧代码使用 std::make_unique<Element>()）
@@ -558,21 +558,21 @@ private:
   friend class UiDocumentInstantiator;
   friend class Widget;
 
-  using flex::Group::add;
+  using stun::tree::Group::add;
 
   void mark_tree_structure_dirty();
   void sync_class_attribute();
 
   // Restore a cleared recording flag without running new invalidation callbacks.
   void restore_visual_dirty_flag() noexcept {
-    dirty_flags_ |= flex::DirtyFlags::Visual;
+    dirty_flags_ |= stun::layout::DirtyFlags::Visual;
   }
 
   Element* append_widget_part(Element* child) {
     if (!child || !child->is_widget_owned()) {
       return nullptr;
     }
-    flex::Group::add_child(child);
+    stun::tree::Group::add_child(child);
     child->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
     return child;

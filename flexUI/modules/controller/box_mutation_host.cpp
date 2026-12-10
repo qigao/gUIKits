@@ -4,7 +4,7 @@
 #include <flexUI/element.h>
 #include <flexUI/style_property.h>
 
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 
 #include <algorithm>
 #include <cctype>
@@ -203,7 +203,7 @@ public:
         element.registered_style_colors_.swap(*state.style_colors);
       }
       if (state.style_numbers || state.style_colors) {
-        element.mark_dirty(flex::DirtyFlags::Content);
+        element.mark_dirty(stun::layout::DirtyFlags::Content);
         box_.notify_dirty_style();
         detail::mark_style_impact(element, state.style_impact);
       }
@@ -442,7 +442,7 @@ MutationPrepareResult BoxMutationHost::prepare(
                                      "unknown registered style property: " + value.property);
               }
               if (!property->write ||
-                  !detail::style_property_accepts_type(*property, &flex::cmeta_type_color) ||
+                  !detail::style_property_accepts_type(*property, &stun::graphics::cmeta_type_color) ||
                   property->domain != detail::StylePropertyDomain::UnitInterval) {
                 return prepare_error(MutationErrorCode::InvalidType, index,
                                      "registered style property is not admitted as normalized RGBA: " +

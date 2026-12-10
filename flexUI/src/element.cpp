@@ -6,8 +6,7 @@
 #include "flexUI/box.h"
 #include "flexUI/render_command.h"
 #include "flexUI/renderer.h"
-#include <flex/core/cmeta_types.h>
-#include <flex/bridge/renderer.h>
+#include <graphics/cmeta_types.h>
 #include <cctype>
 #include <cmath>
 #include <stdexcept>
@@ -48,11 +47,11 @@ void mark_selector_scope_dirty(Element* elem) {
 }
 
 void emit_element_render_commands(Element& elem, RenderCommandList& commands,
-                                  const flex::Transform& parent_transform) {
+                                  const stun::graphics::Transform& parent_transform) {
   if (!elem.is_visible()) return;
 
-  using flex::operator*;
-  const flex::Transform local_transform =
+  using stun::graphics::operator*;
+  const stun::graphics::Transform local_transform =
       parent_transform * elem.local_transform();
 
   commands.save();
@@ -78,7 +77,7 @@ void emit_element_render_commands(Element& elem, RenderCommandList& commands,
 
 } // namespace
 
-Element* Element::create(flex::ArenaAllocator& arena, Symbol tag, const std::string& id) {
+Element* Element::create(stun::tree::ArenaAllocator& arena, Symbol tag, const std::string& id) {
   auto* elem = arena.create<Element>(tag);
   if (!id.empty()) {
     elem->set_element_id(id);
@@ -86,7 +85,7 @@ Element* Element::create(flex::ArenaAllocator& arena, Symbol tag, const std::str
   return elem;
 }
 
-Element* Element::create(flex::ArenaAllocator& arena, const std::string& tag, const std::string& id) {
+Element* Element::create(stun::tree::ArenaAllocator& arena, const std::string& tag, const std::string& id) {
   auto* elem = arena.create<Element>(Symbol(tag));
   elem->tag_str_ = tag;  // Store the tag string
   if (!id.empty()) {
@@ -450,7 +449,7 @@ bool Element::set_registered_style_number(
     return true;
   }
   registered_style_numbers_[property.id] = value;
-  mark_dirty(flex::DirtyFlags::Content);
+  mark_dirty(stun::layout::DirtyFlags::Content);
   if (owner_box_) {
     owner_box_->notify_dirty_style();
   }
@@ -464,7 +463,7 @@ bool Element::remove_registered_style_number(
   if (!property || registered_style_numbers_.erase(property_id) == 0) {
     return false;
   }
-  mark_dirty(flex::DirtyFlags::Content);
+  mark_dirty(stun::layout::DirtyFlags::Content);
   if (owner_box_) {
     owner_box_->notify_dirty_style();
   }
@@ -497,7 +496,7 @@ void Element::set_state(Symbol state, bool active) {
   if (native_paint_ && state == Symbol("hover")) {
     // The admitted native effect is paint-only and non-inherited. Reuse
     // Box's existing style computation without invalidating layout.
-    mark_dirty(flex::DirtyFlags::Content);
+    mark_dirty(stun::layout::DirtyFlags::Content);
     if (owner_box_) owner_box_->notify_dirty_style();
     mark_paint_dirty();
   }
@@ -517,7 +516,7 @@ void Element::set_text(const std::string& text) {
 // ============================================================================
 
 void Element::mark_style_dirty() {
-  mark_dirty(flex::DirtyFlags::Content | flex::DirtyFlags::Layout | flex::DirtyFlags::Visual);
+  mark_dirty(stun::layout::DirtyFlags::Content | stun::layout::DirtyFlags::Layout | stun::layout::DirtyFlags::Visual);
   if (owner_box_) {
     owner_box_->notify_dirty_style();
     owner_box_->notify_dirty_layout();
@@ -526,7 +525,7 @@ void Element::mark_style_dirty() {
 }
 
 void Element::mark_layout_dirty() {
-  mark_dirty(flex::DirtyFlags::Layout | flex::DirtyFlags::Bounds);
+  mark_dirty(stun::layout::DirtyFlags::Layout | stun::layout::DirtyFlags::Bounds);
   if (owner_box_) {
     owner_box_->notify_dirty_layout();
     owner_box_->notify_dirty_paint();  // Layout changes require repaint
@@ -534,17 +533,17 @@ void Element::mark_layout_dirty() {
 }
 
 void Element::mark_paint_dirty() {
-  mark_dirty(flex::DirtyFlags::Visual);
+  mark_dirty(stun::layout::DirtyFlags::Visual);
   if (owner_box_) {
     owner_box_->notify_dirty_paint();
   }
 }
 
 void Element::emit_render_commands(RenderCommandList& commands) {
-  emit_element_render_commands(*this, commands, flex::make_identity());
+  emit_element_render_commands(*this, commands, stun::graphics::make_identity());
 }
 
-void Element::render(flex::Renderer& renderer) {
+void Element::render(stun::graphics::Renderer& renderer) {
   Renderer wrapped_renderer(&renderer);
   RenderCommandList commands(wrapped_renderer.capabilities());
   emit_render_commands(commands);

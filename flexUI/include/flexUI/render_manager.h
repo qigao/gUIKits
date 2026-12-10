@@ -9,12 +9,7 @@
 
 #include "render_command.h"
 #include "render_frame.h"
-#include <flex/runtime/types.h>
-
-namespace flex {
-  class Renderer;
-  struct RendererCapabilities;
-}
+#include <graphics/types.h>
 
 namespace flexUI {
 
@@ -44,7 +39,7 @@ public:
    */
   RenderCommandList build_frame_commands(
       const RenderFrame& frame,
-      const flex::RendererCapabilities& capabilities);
+      const stun::graphics::RendererCapabilities& capabilities);
 
   // 渲染整个树
   void render_tree(Element* root);
@@ -54,12 +49,12 @@ public:
 
 private:
   class VisualDirtyRecording;
-  void render_element(Element* elem, const flex::Transform& parent_transform,
-                      const flex::RendererCapabilities& capabilities,
-                      const flex::Bounds& viewport, RenderCommandList& commands,
+  void render_element(Element* elem, const stun::graphics::Transform& parent_transform,
+                      const stun::graphics::RendererCapabilities& capabilities,
+                      const stun::graphics::Bounds& viewport, RenderCommandList& commands,
                       VisualDirtyRecording& visual_dirty);
   void render_overlays(Element* root,
-                       const flex::RendererCapabilities& capabilities,
+                       const stun::graphics::RendererCapabilities& capabilities,
                        RenderCommandList& commands);
 
   Renderer* renderer_;

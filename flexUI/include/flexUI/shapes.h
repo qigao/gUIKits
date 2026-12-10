@@ -60,7 +60,7 @@ public:
         if (!visible_ || (fill_.type == Paint::Type::None && stroke_.type == Paint::Type::None))
             return;
 
-        Transform world = parent * flex::make_translation(x_, y_);
+        Transform world = parent * stun::graphics::make_translation(x_, y_);
 
         // Apply alpha to fill/stroke
         Paint fill_with_alpha = fill_;
@@ -132,7 +132,7 @@ public:
     void draw(RenderCommandList& commands, const Transform& parent, float alpha) override {
         if (!visible_) return;
 
-        Transform world = parent * flex::make_translation(x_, y_);
+        Transform world = parent * stun::graphics::make_translation(x_, y_);
 
         Paint fill_with_alpha = fill_;
         Paint stroke_with_alpha = stroke_;
@@ -202,7 +202,7 @@ public:
     void draw(RenderCommandList& commands, const Transform& parent, float alpha) override {
         if (!visible_ || text_.empty()) return;
 
-        Transform world = parent * flex::make_translation(x_, y_);
+        Transform world = parent * stun::graphics::make_translation(x_, y_);
 
         Color color_with_alpha = color_;
         color_with_alpha.a *= alpha;
@@ -337,7 +337,7 @@ public:
     void draw(RenderCommandList& commands, const Transform& parent, float alpha) override {
         if (!visible_ || path_data_.empty()) return;
 
-        Transform world = parent * flex::make_translation(x_, y_);
+        Transform world = parent * stun::graphics::make_translation(x_, y_);
 
         Paint fill_with_alpha = fill_;
         Paint stroke_with_alpha = stroke_;

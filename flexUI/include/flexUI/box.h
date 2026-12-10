@@ -19,17 +19,13 @@
 #include "view_pipeline.h"
 #include "widget.h"
 #include <cstdint>
-#include <flex/runtime/renderer.h>
+#include <graphics/renderer.h>
 #include <functional>
 #include <map>
 #include <memory>
 #include <thread>
 #include <unordered_map>
 #include <unordered_set>
-
-namespace flex {
-class Renderer;
-}
 
 namespace flexUI {
 
@@ -142,8 +138,6 @@ struct BoxOptions {
   ThemeMode theme = ThemeMode::System;
   tailwind::UtilityJitOptions utility_limits{};
   clipboard::Port clipboard{};
-
-  static BoxOptions legacy_without_jit();
 };
 
 /**
@@ -156,7 +150,7 @@ struct BoxOptions {
  */
 class Box : private ViewPipelineHost {
 public:
-  explicit Box(flex::Renderer *renderer, BoxOptions options = {});
+  explicit Box(stun::graphics::Renderer *renderer, BoxOptions options = {});
   ~Box();
 
   Box(const Box &) = delete;
@@ -278,10 +272,10 @@ public:
   const MediaEnvironment &media_environment() const { return media_environment_; }
   void set_theme_mode(ThemeMode mode);
   ThemeMode theme_mode() const { return theme_mode_; }
-  flex::RendererCapabilities renderer_capabilities() const;
+  stun::graphics::RendererCapabilities renderer_capabilities() const;
   /// Query the active renderer's registered typeface in logical pixels.
   bool measure_text(const std::string &text, const std::string &family,
-                    float size, bool bold, flex::TextMetrics &metrics) const;
+                    float size, bool bold, stun::graphics::TextMetrics &metrics) const;
 
   // 更新
   void update();
@@ -364,7 +358,7 @@ private:
   void validate_utility_token(std::string_view token) const;
   void apply_theme_to_root();
   bool owns_element(const Element *element) const;
-  using OwnedNodeMap = std::unordered_map<const flex::Node *, const Element *>;
+  using OwnedNodeMap = std::unordered_map<const stun::tree::Node *, const Element *>;
   bool stage_owned_nodes(OwnedNodeMap &nodes) const;
   void deactivate_subtree(Element *root);
   bool retire_structural_subtree_impl(

@@ -130,7 +130,7 @@
       },
       "private": {
         "deps": [
-          "flex_render_engine_gcanvas"
+          "stun_gcanvas_renderer"
         ],
         "includeDirs": [
           "$vcpkg/include",

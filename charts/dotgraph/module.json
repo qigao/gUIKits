@@ -12,7 +12,7 @@
       },
       "private": {
         "deps": [
-          "flex_expression",
+          "stun_expression",
           "mustache",
           "stun_dotgraph_layout"
         ],
@@ -232,7 +232,7 @@
         "deps": [
           "flex_dotgraph_adapter",
           "chart_ui",
-          "flex",
+          "stun_scene",
           "tinytest"
         ],
         "includeDirs": [

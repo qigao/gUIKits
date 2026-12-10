@@ -129,19 +129,18 @@ adapter 保留现有 native-plugin authorizer 拒绝策略。Toad 的
 
 | 包 | 版本 | 公开 target / root |
 | --- | --- | --- |
-| [SaltsBase](https://github.com/qigao/salts-base/releases/tag/v0.1.8) | 0.1.8 | `Salts::Core` 等；`SALTS_BASE_ROOT` |
-| [CMeta](https://github.com/qigao/cmeta/releases/tag/v0.1.7) | 0.1.7 | `CMeta::CMeta` / `CMeta::Plugin`；`CMETA_ROOT` |
-| [SaltsUtils](https://github.com/qigao/salts-utils/releases/tag/v0.1.4) | 0.1.4 | `Salts::DataBind` 等；`SALTS_UTILS_ROOT` |
-| [ToadScript](https://github.com/qigao/ToadScript/releases/tag/v0.1.3) | 0.1.3 | `Toad::Script`；`TOAD_ROOT` |
+| [SaltsBase](https://github.com/qigao/salts-base/releases/tag/v0.1.17) | 0.1.17 | `salts` 等；`SALTS_BASE_ROOT` |
+| [CMeta](https://github.com/qigao/cmeta/releases/tag/v0.1.15) | 0.1.15 | `cmeta_cmeta` / `cmeta_plugin`；`CMETA_ROOT` |
+| [SaltsUtils](https://github.com/qigao/salts-utils/releases/tag/v0.1.16) | 0.1.16 | `data_bind` 等；`SALTS_UTILS_ROOT` |
+| [ToadScript](https://github.com/qigao/ToadScript/releases/tag/v0.1.6) | 0.1.6 | `toad_script`；`TOAD_ROOT` |
 
-Toad v0.1.3 的 producer commit 为 `c4cb667b90fac23902afa76fcdfb6540dd34a889`。
-其安装配置要求上述三个依赖的准确版本；使用官方导出图，不混入旧 Salts provider，
-不保留旧 package/target/header/function 别名。SDK roots 是安装前缀，不是源码目录。
+Toad v0.1.6 的发布提交为 `40b1247ba23b22d7d9a6483075a1b31ba33dfc8a`。
+`slate exec restore-sdks` 校验发布包及其依赖版本，为 `toad_script` 写入 Slate 导入配置。
+`slate run` 随应用部署 Toad 以及对应的 `salts`、`salts_parser_regex` 和 `data_bind` 运行库。
+SDK roots 指向安装前缀。
 
 现有生产源同步消费当前 SaltsBase 的 Core、线程、Unicode、文件和 Markdown 接口，
 反射来自独立 CMeta。正常应用不需要引入 CNet/CHttp 来满足 Toad Script 的依赖。
-实际 Linux Script DSO 需要 `libdata_bind.so` 与 `libsalts.so`，应从上述正式 SDK 前缀解析，
-不能以额外 source build 或替代 provider 修补依赖。
 
 Windows 使用 LLVM-MinGW；Linux/macOS 使用 clang。沿现有依赖缓存和真实应用工作流
 下载/构建，不增加 installer/consumer、header/compiler 探测或验收发布器。关闭 Toad

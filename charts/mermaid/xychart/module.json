@@ -5,7 +5,7 @@
       "public": {
         "deps": [
           "json_parser",
-          "flex_expression"
+          "stun_expression"
         ],
         "includeDirs": [
           "include",

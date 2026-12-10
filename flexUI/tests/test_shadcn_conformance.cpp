@@ -41,7 +41,7 @@
 #include <flexUI/widgets/listview_widget.h>
 #include <flexUI/widgets/slider_widget.h>
 #include <flexUI/widgets/tree_widget.h>
-#include <flex/runtime/renderer.h>
+#include <graphics/renderer.h>
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
@@ -69,8 +69,8 @@ struct DrawRectCall {
   float w;
   float h;
   float radius;
-  flex::Color fill_color;
-  flex::Color stroke_color;
+  stun::graphics::Color fill_color;
+  stun::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -78,8 +78,8 @@ struct DrawCircleCall {
   float cx;
   float cy;
   float radius;
-  flex::Color fill_color;
-  flex::Color stroke_color;
+  stun::graphics::Color fill_color;
+  stun::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -88,16 +88,16 @@ struct TextCall {
   float x;
   float y;
   float size;
-  flex::Color color;
+  stun::graphics::Color color;
 };
 
 struct PathCall {
   std::string path;
-  flex::Color stroke_color;
+  stun::graphics::Color stroke_color;
   float stroke_width;
 };
 
-class RecordingRenderer final : public flex::Renderer {
+class RecordingRenderer final : public stun::graphics::Renderer {
 public:
   void begin_frame(float width, float height, float) override {
     viewport_ = {0.0f, 0.0f, width, height};
@@ -126,9 +126,9 @@ public:
     ty_ = 0.0f;
   }
 
-  void set_transform(const flex::Transform& transform) override {
-    tx_ = flex::tx(transform);
-    ty_ = flex::ty(transform);
+  void set_transform(const stun::graphics::Transform& transform) override {
+    tx_ = stun::graphics::tx(transform);
+    ty_ = stun::graphics::ty(transform);
   }
 
   void translate(float x, float y) override {
@@ -141,83 +141,83 @@ public:
   void clip_rect(float, float, float, float) override {}
   void reset_clip() override {}
   void set_global_alpha(float) override {}
-  void set_shadow(const flex::Shadow&) override {}
+  void set_shadow(const stun::graphics::Shadow&) override {}
   void clear_shadow() override {}
-  void set_blur(const flex::BlurFilter&) override {}
+  void set_blur(const stun::graphics::BlurFilter&) override {}
   void clear_blur() override {}
-  void fill_path(const std::string&, const flex::Paint&) override {}
-  void stroke_path(const std::string& path, const flex::Paint& stroke,
+  void fill_path(const std::string&, const stun::graphics::Paint&) override {}
+  void stroke_path(const std::string& path, const stun::graphics::Paint& stroke,
                    float stroke_width) override {
     paths.push_back(
-        {path, stroke.type == flex::Paint::Type::Solid ? stroke.color
-                                                       : flex::Color{},
+        {path, stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color
+                                                       : stun::graphics::Color{},
          stroke_width});
   }
-  void draw_line(float, float, float, float, const flex::Paint&, float) override {}
+  void draw_line(float, float, float, float, const stun::graphics::Paint&, float) override {}
 
   void draw_rect(float x, float y, float w, float h, float radius,
-                 const flex::Paint& fill,
-                 const flex::Paint& stroke, float stroke_width) override {
+                 const stun::graphics::Paint& fill,
+                 const stun::graphics::Paint& stroke, float stroke_width) override {
     rects.push_back(
         {x + tx_, y + ty_, w, h, radius,
-         fill.type == flex::Paint::Type::Solid ? fill.color : flex::Color{},
-         stroke.type == flex::Paint::Type::Solid ? stroke.color : flex::Color{},
+         fill.type == stun::graphics::Paint::Type::Solid ? fill.color : stun::graphics::Color{},
+         stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color : stun::graphics::Color{},
          stroke_width});
   }
 
-  void draw_circle(float cx, float cy, float radius, const flex::Paint& fill,
-                   const flex::Paint& stroke, float stroke_width) override {
+  void draw_circle(float cx, float cy, float radius, const stun::graphics::Paint& fill,
+                   const stun::graphics::Paint& stroke, float stroke_width) override {
     circles.push_back(
         {cx + tx_, cy + ty_, radius,
-         fill.type == flex::Paint::Type::Solid ? fill.color : flex::Color{},
-         stroke.type == flex::Paint::Type::Solid ? stroke.color : flex::Color{},
+         fill.type == stun::graphics::Paint::Type::Solid ? fill.color : stun::graphics::Color{},
+         stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color : stun::graphics::Color{},
          stroke_width});
   }
-  void draw_ellipse(float, float, float, float, const flex::Paint&,
-                    const flex::Paint&, float) override {}
+  void draw_ellipse(float, float, float, float, const stun::graphics::Paint&,
+                    const stun::graphics::Paint&, float) override {}
   void draw_text(const std::string& text, float x, float y, const std::string&,
-                 float size, bool, const flex::Color& color) override {
+                 float size, bool, const stun::graphics::Color& color) override {
     texts.push_back({text, x + tx_, y + ty_, size, color});
   }
   void draw_image(const std::string&, float, float, float, float) override {}
   void draw_svg(const std::string&, float, float, float, float) override {}
   void draw_svg_data(const std::string&, float, float, float, float) override {}
-  void clear(const flex::Color&) override {}
-  flex::Bounds viewport() const override { return viewport_; }
-  flex::RendererCapabilities capabilities() const override { return capabilities_; }
+  void clear(const stun::graphics::Color&) override {}
+  stun::graphics::Bounds viewport() const override { return viewport_; }
+  stun::graphics::RendererCapabilities capabilities() const override { return capabilities_; }
   bool supports_retained_mode() const override { return false; }
-  void remove_cached(flex::PaintHandle) override {}
-  flex::PaintHandle push_rect(float, float, float, float, float, const flex::Paint&,
-                              const flex::Paint&, float, const flex::Transform&,
+  void remove_cached(stun::graphics::PaintHandle) override {}
+  stun::graphics::PaintHandle push_rect(float, float, float, float, float, const stun::graphics::Paint&,
+                              const stun::graphics::Paint&, float, const stun::graphics::Transform&,
                               float) override {
     return nullptr;
   }
-  flex::PaintHandle push_circle(float, float, float, const flex::Paint&,
-                                const flex::Paint&, float,
-                                const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_circle(float, float, float, const stun::graphics::Paint&,
+                                const stun::graphics::Paint&, float,
+                                const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_ellipse(float, float, float, float, const flex::Paint&,
-                                 const flex::Paint&, float,
-                                 const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_ellipse(float, float, float, float, const stun::graphics::Paint&,
+                                 const stun::graphics::Paint&, float,
+                                 const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_polygon(int, float, const flex::Paint&,
-                                 const flex::Paint&, float,
-                                 const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_polygon(int, float, const stun::graphics::Paint&,
+                                 const stun::graphics::Paint&, float,
+                                 const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_path(const std::string&, const flex::Paint&,
-                              const flex::Paint&, float,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_path(const std::string&, const stun::graphics::Paint&,
+                              const stun::graphics::Paint&, float,
+                              const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_star(int, float, float, const flex::Paint&,
-                              const flex::Paint&, float,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_star(int, float, float, const stun::graphics::Paint&,
+                              const stun::graphics::Paint&, float,
+                              const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  void update_transform(flex::PaintHandle, const flex::Transform&) override {}
+  void update_transform(stun::graphics::PaintHandle, const stun::graphics::Transform&) override {}
 
   std::vector<DrawRectCall> rects;
   std::vector<DrawCircleCall> circles;
@@ -229,11 +229,11 @@ private:
   float tx_ = 0.0f;
   float ty_ = 0.0f;
   std::vector<std::pair<float, float>> save_stack_;
-  flex::Bounds viewport_{};
-  flex::RendererCapabilities capabilities_{};
+  stun::graphics::Bounds viewport_{};
+  stun::graphics::RendererCapabilities capabilities_{};
 };
 
-bool color_matches(const flex::Color& actual, const json& expected) {
+bool color_matches(const stun::graphics::Color& actual, const json& expected) {
   return approx_eq(actual.r, expected[0].get<float>(), 0.001f) &&
          approx_eq(actual.g, expected[1].get<float>(), 0.001f) &&
          approx_eq(actual.b, expected[2].get<float>(), 0.001f) &&

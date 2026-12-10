@@ -1,4 +1,6 @@
 #pragma once
+
+#include <charts/ui/scene_types.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -7,9 +9,6 @@
 #include "flexchart/chart_ast.h"
 
 namespace flex {
-class Instance;
-class ArenaAllocator;
-class Group;
 
 namespace chart {
 

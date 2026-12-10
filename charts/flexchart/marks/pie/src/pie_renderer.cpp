@@ -34,11 +34,11 @@ void PieMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
     float cy = ctx.estimated_plot_h / 2.0f;
     float r = (std::min)(ctx.available_plot_w, ctx.estimated_plot_h) * 0.4f;
 
-    float start_angle = -FLEX_PI / 2.0f;
+    float start_angle = -stun::graphics::geometry_pi / 2.0f;
 
     for (size_t i = 0; i < records.size(); ++i) {
         double val = get_double_val(records[i].get(y_field));
-        float slice_angle = static_cast<float>((val / total) * 2.0 * FLEX_PI);
+        float slice_angle = static_cast<float>((val / total) * 2.0 * stun::graphics::geometry_pi);
         float end_angle = start_angle + slice_angle;
 
         float x1 = cx + r * std::cos(start_angle);
@@ -46,7 +46,7 @@ void PieMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
         float x2 = cx + r * std::cos(end_angle);
         float y2 = cy + r * std::sin(end_angle);
 
-        int large_arc = slice_angle > FLEX_PI ? 1 : 0;
+        int large_arc = slice_angle > stun::graphics::geometry_pi ? 1 : 0;
 
         char buf[256];
         stbsp_snprintf(buf, sizeof(buf), "M %.4f %.4f L %.4f %.4f A %.4f %.4f 0 %d 1 %.4f %.4f Z",
@@ -62,36 +62,18 @@ void PieMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::ve
         ctx.overlay->add_child(slice_shape);
 
         if (ctx.instance) {
-            std::string anim_id = "pie_entry_" + std::to_string(i);
-            auto timeline = Timeline::create(anim_id.c_str(), *ctx.instance->object_allocator());
-            auto track = timeline->add_track("scale");
             float delay = i * 0.1f;
-            track->add_keyframe(delay, 0.0f);
-            track->add_keyframe(delay + 0.5f, 1.0f, Easing::ease_out());
-            ctx.instance->add_timeline(timeline);
-            ctx.instance->play(anim_id.c_str(), slice_shape);
+            ctx.instance->animate(*slice_shape, stun::tree::PropertyID::Scale, delay, delay + 0.5f, 0.0f, 1.0f);
             slice_shape->set_scale(0.0f);
         }
 
         if (ctx.instance) {
             slice_shape->on_hover_enter([inst=ctx.instance, shape=slice_shape, i](PointerEvent&) {
-                std::string anim_id = "pie_hover_in_" + std::to_string(i);
-                auto timeline = Timeline::create(anim_id.c_str(), *inst->object_allocator());
-                auto track = timeline->add_track("scale");
-                track->add_keyframe(0.0f, 1.0f);
-                track->add_keyframe(0.15f, 1.05f, Easing::ease_out());
-                inst->add_timeline(timeline);
-                inst->play(anim_id.c_str(), shape);
+                inst->animate(*shape, stun::tree::PropertyID::Scale, 0.0f, 0.15f, 1.0f, 1.05f);
             });
 
             slice_shape->on_hover_leave([inst=ctx.instance, shape=slice_shape, i](PointerEvent&) {
-                std::string anim_id = "pie_hover_out_" + std::to_string(i);
-                auto timeline = Timeline::create(anim_id.c_str(), *inst->object_allocator());
-                auto track = timeline->add_track("scale");
-                track->add_keyframe(0.0f, 1.05f);
-                track->add_keyframe(0.15f, 1.0f, Easing::ease_out());
-                inst->add_timeline(timeline);
-                inst->play(anim_id.c_str(), shape);
+                inst->animate(*shape, stun::tree::PropertyID::Scale, 0.0f, 0.15f, 1.05f, 1.0f);
             });
         }
 

@@ -91,7 +91,7 @@
       },
       "public": {
         "deps": [
-          "flex",
+          "stun_scene",
           "chart_ui",
           "salts",
           "native_threads"

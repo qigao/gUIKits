@@ -110,7 +110,7 @@ void View::shape(Rect r, Color fill, float radius, Color stroke, float line) {
 void View::gradient(Rect r, Color from, Color to, float radius) {
   if (r.w <= 0 || r.h <= 0)
     return;
-  flex::LinearGradient paint(r.x / 100, r.y / 100, r.right() / 100, r.bottom() / 100);
+  stun::graphics::LinearGradient paint(r.x / 100, r.y / 100, r.right() / 100, r.bottom() / 100);
   paint.add_stop(0, from);
   paint.add_stop(1, to);
   out_->draw_rect(r.x, r.y, r.w, r.h, radius, flexUI::Paint(paint), flexUI::Paint::none(), 0);
@@ -303,7 +303,7 @@ void View::paint(float width, float height, flexUI::RenderCommandList &commands,
   if (room_.handset && width > 418) {
     const auto h = std::min(840.0f, height - 20);
     const Rect frame{(width - 396) / 2, (height - h) / 2, 396, h};
-    out_->set_shadow(flex::Shadow::drop(0, 24, 40, rgb(0, .55f)));
+    out_->set_shadow(stun::graphics::Shadow::drop(0, 24, 40, rgb(0, .55f)));
     shape(frame, rgb(0x263147), 40);
     out_->clear_shadow();
     app_ = frame.inset(6, 6);
@@ -811,7 +811,7 @@ void View::dock(Rect r) {
   const float factor = std::min(1.0f, (r.w - 12) / width);
   width *= factor;
   const Rect dock{r.x + (r.w - width) / 2, r.y + 4, width, button_h + 13};
-  out_->set_shadow(flex::Shadow::drop(0, 8, 18, rgb(0, .32f)));
+  out_->set_shadow(stun::graphics::Shadow::drop(0, 8, 18, rgb(0, .32f)));
   shape(dock, rgb(0x111a2c), 16, rgb(0x3c475c), 1);
   out_->clear_shadow();
   float x = dock.x + 10 * factor;
@@ -1105,7 +1105,7 @@ void View::modal(const Gallery &gallery) {
   const float desired = dial ? 348 : width < 560 ? 583 : 390;
   const float height = std::min(window_.h - 26, desired);
   const Rect r{(window_.w - width) / 2, (window_.h - height) / 2, width, height};
-  out_->set_shadow(flex::Shadow::drop(0, 18, 35, rgb(0, .50f)));
+  out_->set_shadow(stun::graphics::Shadow::drop(0, 18, 35, rgb(0, .50f)));
   shape(r, panel, 22, raised, 1);
   out_->clear_shadow();
   const Rect inner = r.inset(18, 15);

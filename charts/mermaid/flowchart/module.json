@@ -5,8 +5,8 @@
       "private": {
         "deps": [
           "mermaid_flowchart",
-          "flex_runtime",
-          "flex",
+          "chart_ui",
+          "stun_scene",
           "tinytest"
         ],
         "includeDirs": [
@@ -174,14 +174,15 @@
       "public": {
         "deps": [
           "json_parser",
-          "flex_runtime",
+          "stun_scene",
           "mustache",
           "mermaid_flowchart_generated"
         ]
       },
       "private": {
         "deps": [
-          "stun_mermaid_flowchart_layout"
+          "stun_mermaid_flowchart_layout",
+          "chart_ui"
         ],
         "includeDirs": [
           "src",

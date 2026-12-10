@@ -226,7 +226,7 @@ private:
               }
             },
             [this](const std::string &text, const char *family, float size, bool bold) {
-              flex::TextMetrics metrics{};
+              stun::graphics::TextMetrics metrics{};
               if (box_.measure_text(text, family, size, bold, metrics))
                 return metrics.width;
               return size * .55f * flexUI::utf8_scalar_count(text);

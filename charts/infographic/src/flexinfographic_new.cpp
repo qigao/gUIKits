@@ -70,13 +70,13 @@ std::string FlexInfographic::render_svg(const UnifiedInfographic& infographic) {
     return renderer->render(themed);
 }
 
-flex::Group* FlexInfographic::to_flex(const UnifiedInfographic& infographic, flex::Instance& instance) {
+flex::Group* FlexInfographic::to_flex(const UnifiedInfographic& infographic, flex::PlotScene& instance) {
     if (!has_theme_override_) return InfographicComponent::build(infographic, instance);
     auto themed = clone_with_theme(infographic, current_theme_);
     return InfographicComponent::build(themed, instance);
 }
 
-flex::Group* FlexInfographic::to_flex(std::string_view source, flex::Instance& instance) {
+flex::Group* FlexInfographic::to_flex(std::string_view source, flex::PlotScene& instance) {
     auto result = parse(std::string(source));
     if (!result.success) return nullptr;
     return to_flex(*result.infographic, instance);

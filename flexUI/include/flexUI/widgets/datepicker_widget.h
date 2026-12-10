@@ -81,7 +81,7 @@ public:
                                    Paint::solid({0.85f, 0.85f, 0.85f, 1}), 1);
         commands.save();
         commands.translate(x, y);
-        commands.push_transform_prefix(flex::make_translation(x, y));
+        commands.push_transform_prefix(stun::graphics::make_translation(x, y));
 
         calendar_.emit_render_commands(temp_elem, commands);
 
@@ -94,8 +94,8 @@ public:
     bool has_overlay() const override { return open_; }
 
     bool handle_event(const Event& event, Element& elem) override {
-        const flex::Vec2 local_pos =
-            detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+        const stun::graphics::Vec2 local_pos =
+            detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
         float lx = local_pos.x;
         float ly = local_pos.y;
 
@@ -207,7 +207,7 @@ private:
         style.transform_scale_y = 1.0f;
         style.transform_rotate = 0.0f;
         style.has_transform_matrix = false;
-        style.transform_matrix = flex::Transform{};
+        style.transform_matrix = stun::graphics::Transform{};
         return style;
     }
 

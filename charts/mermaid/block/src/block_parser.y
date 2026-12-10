@@ -19,7 +19,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include "flex/core/expr_c.h"
+#include "expression/expr_c.h"
 #include "block/block_ast.h"
 
 static int to_int(const char* s) {

@@ -20,7 +20,9 @@ namespace {
 
 std::shared_ptr<const flexUI::CompiledUiProgram> controller_program() {
   const auto compiled =
-      flexUI::compile_ui_document("ui Main { button save { on.click: \"save_document\" } }");
+      flexUI::compile_ui_xml(R"(<ui name="Main" xmlns:on="urn:flexui:event">
+  <button id="save" on:click="save_document"/>
+</ui>)");
   check(static_cast<bool>(compiled));
   return compiled.program;
 }
@@ -171,7 +173,7 @@ void run_tint_mutations(flexUI::ToadExecutionMode mode) {
 
   // Actual ImageWidget CPU command emission under the supplied profile.
   // This does not qualify a native backend or real window input.
-  flex::RendererCapabilities caps;
+  stun::graphics::RendererCapabilities caps;
   caps.image_tint = true;
   image->set_layout_bounds(0, 0, 16, 16);
   flexUI::RenderCommandList commands(caps);
@@ -747,8 +749,12 @@ spec("FlexUI Toad controller adapter") {
   }
 
   it("delivers semantic change and submit event kinds with value field to Toad") {
-    const auto compiled = flexUI::compile_ui_document(
-        "ui Main { div root { input query { on.change: \"on_change\", on.submit: \"on_submit\" } } }");
+    const auto compiled = flexUI::compile_ui_xml(
+        R"(<ui name="Main" xmlns:on="urn:flexui:event">
+  <div id="root">
+    <input id="query" on:change="on_change" on:submit="on_submit"/>
+  </div>
+</ui>)");
     check(static_cast<bool>(compiled));
     if (!compiled) return;
 

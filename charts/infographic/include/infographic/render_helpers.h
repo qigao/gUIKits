@@ -2,12 +2,13 @@
 
 #include <ir/unified_infographic.h>
 #include <icons.h>
-#include <flex/runtime/allocator.h>
-#include <flex/runtime/group.h>
-#include <flex/runtime/shape.h>
-#include <flex/runtime/text.h>
-#include <flex/runtime/svg.h>
-#include <flex/runtime/node.h>
+
+#include <charts/ui/scene_types.h>
+
+
+
+
+
 #include <string>
 
 namespace flex::modules::infographic {

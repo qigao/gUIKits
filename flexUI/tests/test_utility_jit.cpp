@@ -47,21 +47,21 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
   it("preserves class source text without breaking Symbol compatibility") {
     flexUI::Element elem;
     elem.add_class("rounded-md");
-    elem.add_class(flex::Symbol("legacy-only"));
+    elem.add_class(stun::graphics::Symbol("legacy-only"));
 
-    check(elem.has_class(flex::Symbol("rounded-md")));
-    check(elem.has_class(flex::Symbol("legacy-only")));
+    check(elem.has_class(stun::graphics::Symbol("rounded-md")));
+    check(elem.has_class(stun::graphics::Symbol("legacy-only")));
     check(elem.class_names().count("rounded-md") == 1);
     check(elem.class_names().count("legacy-only") == 0);
 
     elem.remove_class("rounded-md");
-    check_false(elem.has_class(flex::Symbol("rounded-md")));
-    elem.remove_class(flex::Symbol("legacy-only"));
-    check_false(elem.has_class(flex::Symbol("legacy-only")));
+    check_false(elem.has_class(stun::graphics::Symbol("rounded-md")));
+    elem.remove_class(stun::graphics::Symbol("legacy-only"));
+    check_false(elem.has_class(stun::graphics::Symbol("legacy-only")));
 
     elem.add_class("bg-primary");
-    elem.remove_class(flex::Symbol("bg-primary"));
-    check_false(elem.has_class(flex::Symbol("bg-primary")));
+    elem.remove_class(stun::graphics::Symbol("bg-primary"));
+    check_false(elem.has_class(stun::graphics::Symbol("bg-primary")));
     check(elem.class_names().count("bg-primary") == 0);
   }
 
@@ -120,7 +120,7 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
 
   it("atomically replaces the utility stylesheet used by the rectangle tree") {
     flexUI::tailwind::UtilityJit jit(utility_fixture());
-    flexUI::Box box(nullptr, flexUI::BoxOptions::legacy_without_jit());
+    flexUI::Box box(nullptr, flexUI::BoxOptions{flexUI::UtilityJitMode::Disabled});
     auto* root = box.create("div", "root");
     root->add_class("rounded-md");
     box.set_root(root);
@@ -144,7 +144,7 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
   }
 
   it("lets Box scan class changes and update the utility stylesheet") {
-    flexUI::Box box(nullptr, flexUI::BoxOptions::legacy_without_jit());
+    flexUI::Box box(nullptr, flexUI::BoxOptions{flexUI::UtilityJitMode::Disabled});
     auto* root = box.create("div", "root");
     auto* child = box.create("div", "child");
     child->set_classes("rounded-md unknown-utility");
@@ -204,7 +204,7 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
     media.prefers_dark_scheme = true;
     box.set_media_environment(media);
     box.update();
-    check_equal(root->computed_style->get_variable(flex::Symbol("--background")),
+    check_equal(root->computed_style->get_variable(stun::graphics::Symbol("--background")),
                     "#0f172a");
     check_within(root->computed_style->background_color.r,
                    0x0f / 255.0f, 0.001f);
@@ -250,7 +250,7 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
   }
 
   it("rejects explicit utilities when JIT is intentionally disabled") {
-    flexUI::Box box(nullptr, flexUI::BoxOptions::legacy_without_jit());
+    flexUI::Box box(nullptr, flexUI::BoxOptions{flexUI::UtilityJitMode::Disabled});
     auto* root = box.create("div", "root");
     check_throws_as(root->add_utility("flex"), std::logic_error);
   }

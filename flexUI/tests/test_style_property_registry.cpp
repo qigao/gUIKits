@@ -1,7 +1,7 @@
 #include <flexUI/detail/style_property_registry.h>
 #include <flexUI/element.h>
 
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 #include <tinytest.hpp>
 
 using namespace flexUI;
@@ -35,7 +35,7 @@ suite("FlexUI CMeta style property registry") {
         check_null(style_property_find("does-not-exist"));
 
         check_true(cmeta_type_equal(opacity->type, &cmeta_type_float));
-        check_true(cmeta_type_equal(color->type, &flex::cmeta_type_color));
+        check_true(cmeta_type_equal(color->type, &stun::graphics::cmeta_type_color));
     }
 
     it("publishes transition groups and dirty impact metadata") {
@@ -79,12 +79,12 @@ suite("FlexUI CMeta style property registry") {
 
         Color read_color{};
         check_true(style_property_read(
-            *background, style, &flex::cmeta_type_color, &read_color));
+            *background, style, &stun::graphics::cmeta_type_color, &read_color));
         check_within(read_color.g, 0.2f, 0.0001f);
 
         const Color new_color{0.8f, 0.7f, 0.6f, 1.0f};
         check_true(style_property_write(
-            *background, style, &flex::cmeta_type_color, &new_color));
+            *background, style, &stun::graphics::cmeta_type_color, &new_color));
         check_within(style.background_color.r, 0.8f, 0.0001f);
 
         check_false(style_property_write(
@@ -163,22 +163,22 @@ suite("FlexUI CMeta style property registry") {
         check_not_null(font_size);
 
         mark_style_property_dirty(element, *opacity);
-        check_true(element.is_dirty(flex::DirtyFlags::Visual));
-        check_false(element.is_dirty(flex::DirtyFlags::Layout));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::Visual));
+        check_false(element.is_dirty(stun::layout::DirtyFlags::Layout));
 
         element.clear_dirty();
         mark_style_property_dirty(element, *transform);
-        check_true(element.is_dirty(flex::DirtyFlags::Visual));
-        check_true(element.is_dirty(flex::DirtyFlags::Bounds));
-        check_true(element.is_dirty(flex::DirtyFlags::WorldBounds));
-        check_false(element.is_dirty(flex::DirtyFlags::Layout));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::Visual));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::Bounds));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::WorldBounds));
+        check_false(element.is_dirty(stun::layout::DirtyFlags::Layout));
 
         element.clear_dirty();
         mark_style_property_dirty(element, *font_size);
-        check_true(element.is_dirty(flex::DirtyFlags::Content));
-        check_true(element.is_dirty(flex::DirtyFlags::Bounds));
-        check_true(element.is_dirty(flex::DirtyFlags::Layout));
-        check_true(element.is_dirty(flex::DirtyFlags::Visual));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::Content));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::Bounds));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::Layout));
+        check_true(element.is_dirty(stun::layout::DirtyFlags::Visual));
     }
 
     it("covers the current stable transition property subset") {

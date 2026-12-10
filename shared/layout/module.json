@@ -1,0 +1,8 @@
+{
+  "targets": {
+    "stun_layout": {
+      "kind": "header_only",
+      "public": { "includeDirs": ["include"] }
+    }
+  }
+}

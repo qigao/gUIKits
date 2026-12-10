@@ -4,6 +4,7 @@ on:
     paths:
       - 'charts/**'
       - 'slate.json'
+      - 'slates/SDKReleases.json'
       - 'tools/slate/restore_gcanvas.py'
       - '.ci/graphlayout/**'
       - '.github/actions/setup-slate/**'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'charts/**'
       - 'slate.json'
+      - 'slates/SDKReleases.json'
       - 'tools/slate/restore_gcanvas.py'
       - '.ci/graphlayout/**'
       - '.github/actions/setup-slate/**'
