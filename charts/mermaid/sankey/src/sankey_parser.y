@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "flex/core/expr_c.h"
+#include "expression/expr_c.h"
 #include "sankey/sankey_ast.h"
 #include "sankey_parser_gen.h"
 

@@ -1,6 +1,6 @@
 # Flex UI Document 实施计划
 
-- 状态：P0/P1/P2 完成，P3 待实施
+- 状态：历史记录。当前文档入口见 [FlexUI XML 文档设计](FLEX_UI_DOCUMENT_DESIGN.md)。
 - 日期：2026-07-15
 - 设计依据：[FLEX_UI_DOCUMENT_DESIGN.md](FLEX_UI_DOCUMENT_DESIGN.md)
 

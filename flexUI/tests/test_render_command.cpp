@@ -34,7 +34,7 @@ struct RectCall {
   float y;
   float width;
   float height;
-  flex::Color fill_color;
+  stun::graphics::Color fill_color;
 };
 
 struct LineCall {
@@ -42,7 +42,7 @@ struct LineCall {
   float y1;
   float x2;
   float y2;
-  flex::Color color;
+  stun::graphics::Color color;
   float width;
 };
 
@@ -50,8 +50,8 @@ struct CircleCall {
   float cx;
   float cy;
   float radius;
-  flex::Color fill_color;
-  flex::Color stroke_color;
+  stun::graphics::Color fill_color;
+  stun::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -60,8 +60,8 @@ struct EllipseCall {
   float cy;
   float radius_x;
   float radius_y;
-  flex::Color fill_color;
-  flex::Color stroke_color;
+  stun::graphics::Color fill_color;
+  stun::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -69,7 +69,7 @@ struct TextCall {
   std::string text;
   float x;
   float y;
-  flex::Color color;
+  stun::graphics::Color color;
 };
 
 struct ClipCall {
@@ -81,7 +81,7 @@ struct ClipCall {
 
 struct PathCall {
   std::string d;
-  flex::Color color;
+  stun::graphics::Color color;
   float width;
 };
 
@@ -93,7 +93,7 @@ struct ImageCall {
   float height;
 };
 
-class RecordingRenderer final : public flex::Renderer {
+class RecordingRenderer final : public stun::graphics::Renderer {
 public:
   void begin_frame(float width, float height, float pixel_ratio) override {
     ++begin_frame_calls;
@@ -117,15 +117,15 @@ public:
         count + 2 * filters + 36 * variable_filters > (variable_gaussian_capable ? 40U : 5U))
       throw std::length_error("layer budget");
   }
-  std::optional<flex::LocalLayerSelection> select_local_gaussian_layer(
-      float, float, float, float, bool, float, const flex::LocalLayerSource& source) const override {
+  std::optional<stun::graphics::LocalLayerSelection> select_local_gaussian_layer(
+      float, float, float, float, bool, float, const stun::graphics::LocalLayerSource& source) const override {
     local_sources.push_back(source);
     if (deny_local) throw std::length_error("local budget");
     if (!choose_local) return std::nullopt;
-    return flex::LocalLayerSelection{1,2,30,40,100,80};
+    return stun::graphics::LocalLayerSelection{1,2,30,40,100,80};
   }
   void begin_local_gaussian_layer(float opacity, bool, float radius,
-                                 const flex::LocalLayerSelection& selection) override {
+                                 const stun::graphics::LocalLayerSelection& selection) override {
     local_begins.push_back(selection);
     variable_blurs.push_back(radius);
     layer_events.push_back(opacity);
@@ -141,7 +141,7 @@ public:
   }
   void end_layer() override { layer_events.push_back(-1.0f); }
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
-  void set_retained_insertion_anchor(flex::PaintHandle before) override {
+  void set_retained_insertion_anchor(stun::graphics::PaintHandle before) override {
     insertion_anchors.push_back(before);
   }
 
@@ -155,7 +155,7 @@ public:
     tx_ = 0.0f;
     ty_ = 0.0f;
   }
-  void set_transform(const flex::Transform& transform) override {
+  void set_transform(const stun::graphics::Transform& transform) override {
     transforms.push_back(transform);
   }
   void translate(float x, float y) override {
@@ -172,62 +172,62 @@ public:
   void reset_clip() override { ++reset_clip_calls; }
 
   void set_global_alpha(float alpha) override { alphas.push_back(alpha); }
-  void set_shadow(const flex::Shadow& shadow) override {
+  void set_shadow(const stun::graphics::Shadow& shadow) override {
     shadows.push_back(shadow);
   }
   void clear_shadow() override { ++clear_shadow_calls; }
-  void set_blur(const flex::BlurFilter& blur) override {
+  void set_blur(const stun::graphics::BlurFilter& blur) override {
     blurs.push_back(blur);
   }
   void clear_blur() override { ++clear_blur_calls; }
 
-  void fill_path(const std::string& d, const flex::Paint& paint) override {
+  void fill_path(const std::string& d, const stun::graphics::Paint& paint) override {
     fill_paths.push_back({d, paint.color, 0.0f});
   }
-  void stroke_path(const std::string& d, const flex::Paint& paint,
+  void stroke_path(const std::string& d, const stun::graphics::Paint& paint,
                    float width) override {
     stroke_paths.push_back({d, paint.color, width});
   }
   void draw_line(float x1, float y1, float x2, float y2,
-                 const flex::Paint& paint, float width) override {
+                 const stun::graphics::Paint& paint, float width) override {
     lines.push_back({x1 + tx_, y1 + ty_, x2 + tx_, y2 + ty_, paint.color,
                      width});
   }
 
   void draw_rect(float x, float y, float width, float height, float,
-                 const flex::Paint& fill, const flex::Paint&, float) override {
+                 const stun::graphics::Paint& fill, const stun::graphics::Paint&, float) override {
     rects.push_back({x + tx_, y + ty_, width, height, fill.color});
   }
-  void draw_circle(float cx, float cy, float radius, const flex::Paint& fill,
-                   const flex::Paint& stroke, float stroke_width) override {
+  void draw_circle(float cx, float cy, float radius, const stun::graphics::Paint& fill,
+                   const stun::graphics::Paint& stroke, float stroke_width) override {
     circles.push_back({cx + tx_, cy + ty_, radius, fill.color, stroke.color,
                        stroke_width});
   }
   void draw_ellipse(float cx, float cy, float radius_x, float radius_y,
-                    const flex::Paint& fill, const flex::Paint& stroke,
+                    const stun::graphics::Paint& fill, const stun::graphics::Paint& stroke,
                     float stroke_width) override {
     ellipses.push_back({cx + tx_, cy + ty_, radius_x, radius_y, fill.color,
                         stroke.color, stroke_width});
   }
   void draw_text(const std::string& text, float x, float y, const std::string&,
-                 float, bool, const flex::Color& color) override {
+                 float, bool, const stun::graphics::Color& color) override {
     texts.push_back({text, x + tx_, y + ty_, color});
   }
-  std::optional<flex::LocalPaintProof> prepare_local_text(
+  std::optional<stun::graphics::LocalPaintProof> prepare_local_text(
       const std::string& text,float x,float y,const std::string&,float,bool,
-      const flex::Transform& transform,const flex::Color& color,float,
-      const flex::Shadow& shadow,const flex::BlurFilter& blur) const override {
+      const stun::graphics::Transform& transform,const stun::graphics::Color& color,float,
+      const stun::graphics::Shadow& shadow,const stun::graphics::BlurFilter& blur) const override {
     if (!prove_text || ((!shadow.is_none() || !blur.is_none()) && !prove_effects))
       return std::nullopt;
     effect_shadows.push_back(shadow);
     effect_blurs.push_back(blur);
     ++text_proofs;
-    const auto origin=transform*flex::Vec2{x,y};
+    const auto origin=transform*stun::graphics::Vec2{x,y};
     const auto edges=proof_rect(transform,x,y,12,8);
     proof_transforms.push_back(transform);
     const float left=origin.x, top=origin.y;
-    return flex::LocalPaintProof{edges,
-      [text,left,top,this,color](flex::Renderer& target) {
+    return stun::graphics::LocalPaintProof{edges,
+      [text,left,top,this,color](stun::graphics::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong text proof owner");
         auto& renderer = static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_text_draws;
@@ -237,9 +237,9 @@ public:
   std::size_t local_path_quad_budget() const override {
     return prove_path ? 12U : 0U;
   }
-  std::optional<flex::LocalPaintProof> prepare_local_path(
-      const std::string& data,const flex::Paint& paint,float width,
-      const flex::Transform& transform,float alpha,std::size_t& budget) const override {
+  std::optional<stun::graphics::LocalPaintProof> prepare_local_path(
+      const std::string& data,const stun::graphics::Paint& paint,float width,
+      const stun::graphics::Transform& transform,float alpha,std::size_t& budget) const override {
     if (!prove_path) return std::nullopt;
     // Only the explicit square fixture below is supported by this recorder.
     if (data!="M0 0 L4 0 L4 4 L0 4 Z") return std::nullopt;
@@ -248,7 +248,7 @@ public:
     proof_transforms.push_back(transform);
     path_proof_alphas.push_back(alpha);
     const auto edges=proof_rect(transform,0,0,4,4);
-    return flex::LocalPaintProof{edges,[this,data,paint,width](flex::Renderer& target) {
+    return stun::graphics::LocalPaintProof{edges,[this,data,paint,width](stun::graphics::Renderer& target) {
       if (&target!=this) throw std::logic_error("wrong path proof owner");
       auto& renderer=static_cast<RecordingRenderer&>(target);
       ++renderer.prepared_path_draws;
@@ -256,31 +256,31 @@ public:
       else renderer.fill_path(data,paint);
     }};
   }
-  std::optional<flex::LocalPaintProof> prepare_local_rect(
-      float x,float y,float w,float h,float radius,const flex::Paint& fill,
-      const flex::Paint& stroke,float stroke_width,const flex::Transform& transform,
+  std::optional<stun::graphics::LocalPaintProof> prepare_local_rect(
+      float x,float y,float w,float h,float radius,const stun::graphics::Paint& fill,
+      const stun::graphics::Paint& stroke,float stroke_width,const stun::graphics::Transform& transform,
       float,std::size_t&) const override {
-    if ((!prove_affine_primitives && !flex::is_translation_only(transform)) ||
-        fill.type!=flex::Paint::Type::Solid || stroke.type!=flex::Paint::Type::None ||
+    if ((!prove_affine_primitives && !stun::graphics::is_translation_only(transform)) ||
+        fill.type!=stun::graphics::Paint::Type::Solid || stroke.type!=stun::graphics::Paint::Type::None ||
         !std::isfinite(radius) || radius<0 || radius>(std::min)(w,h) ||
         !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
       return std::nullopt;
-    return flex::LocalPaintProof{proof_rect(transform,x,y,w,h),
-      [this,x,y,w,h,radius,fill,stroke,stroke_width](flex::Renderer& target) {
+    return stun::graphics::LocalPaintProof{proof_rect(transform,x,y,w,h),
+      [this,x,y,w,h,radius,fill,stroke,stroke_width](stun::graphics::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong rectangle proof owner");
         auto& renderer=static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_rect_draws;
         renderer.draw_rect(x,y,w,h,radius,fill,stroke,stroke_width);
       }};
   }
-  std::optional<flex::LocalPaintProof> prepare_local_round_shape(
-      float cx,float cy,float rx,std::optional<float> ry,const flex::Paint& fill,
-      const flex::Paint& stroke,float width,const flex::Transform& transform,
+  std::optional<stun::graphics::LocalPaintProof> prepare_local_round_shape(
+      float cx,float cy,float rx,std::optional<float> ry,const stun::graphics::Paint& fill,
+      const stun::graphics::Paint& stroke,float width,const stun::graphics::Transform& transform,
       float,std::size_t&) const override {
     if (!prove_affine_primitives) return std::nullopt;
     const float radius_y=ry.value_or(rx);
-    return flex::LocalPaintProof{proof_rect(transform,cx-rx,cy-radius_y,rx*2,radius_y*2),
-      [this,cx,cy,rx,ry,fill,stroke,width](flex::Renderer& target) {
+    return stun::graphics::LocalPaintProof{proof_rect(transform,cx-rx,cy-radius_y,rx*2,radius_y*2),
+      [this,cx,cy,rx,ry,fill,stroke,width](stun::graphics::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong round proof owner");
         auto& renderer=static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_round_draws;
@@ -288,32 +288,32 @@ public:
         else renderer.draw_circle(cx,cy,rx,fill,stroke,width);
       }};
   }
-  std::optional<flex::LocalPaintProof> prepare_local_line(
-      float x1,float y1,float x2,float y2,const flex::Paint& paint,float width,
-      const flex::Transform& transform,float,std::size_t& budget) const override {
+  std::optional<stun::graphics::LocalPaintProof> prepare_local_line(
+      float x1,float y1,float x2,float y2,const stun::graphics::Paint& paint,float width,
+      const stun::graphics::Transform& transform,float,std::size_t& budget) const override {
     if (!prove_affine_primitives || y1!=y2 || x2<=x1) return std::nullopt;
     if (budget<3U) throw std::length_error("fixture line budget");
     budget-=3U;
     const float r=width*.5f;
-    return flex::LocalPaintProof{proof_rect(transform,x1-r,y1-r,x2-x1+width,width),
-      [this,x1,y1,x2,y2,paint,width](flex::Renderer& target) {
+    return stun::graphics::LocalPaintProof{proof_rect(transform,x1-r,y1-r,x2-x1+width,width),
+      [this,x1,y1,x2,y2,paint,width](stun::graphics::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong line proof owner");
         auto& renderer=static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_line_draws;
         renderer.draw_line(x1,y1,x2,y2,paint,width);
       }};
   }
-  std::optional<flex::LocalPaintProof> prepare_local_image(
+  std::optional<stun::graphics::LocalPaintProof> prepare_local_image(
       const std::string& src,float x,float y,float w,float h,
-      const std::optional<flex::Color>& tint,const flex::Transform& transform,float,
-      const flex::Shadow& shadow,const flex::BlurFilter& blur) const override {
+      const std::optional<stun::graphics::Color>& tint,const stun::graphics::Transform& transform,float,
+      const stun::graphics::Shadow& shadow,const stun::graphics::BlurFilter& blur) const override {
     if ((!shadow.is_none() || !blur.is_none()) && !prove_effects) return std::nullopt;
-    if ((!prove_affine_primitives && !flex::is_translation_only(transform)) ||
-        (tint && (!prove_tint || !flex::valid_image_tint(*tint))) ||
+    if ((!prove_affine_primitives && !stun::graphics::is_translation_only(transform)) ||
+        (tint && (!prove_tint || !stun::graphics::valid_image_tint(*tint))) ||
         src.empty() || !std::isfinite(w) || !std::isfinite(h) || w<=0 || h<=0)
       return std::nullopt;
-    return flex::LocalPaintProof{proof_rect(transform,x,y,w,h),
-      [this,src,x,y,w,h,tint](flex::Renderer& target) {
+    return stun::graphics::LocalPaintProof{proof_rect(transform,x,y,w,h),
+      [this,src,x,y,w,h,tint](stun::graphics::Renderer& target) {
         if (&target!=this) throw std::logic_error("wrong image proof owner");
         auto& renderer=static_cast<RecordingRenderer&>(target);
         ++renderer.prepared_image_draws;
@@ -327,7 +327,7 @@ public:
   }
   void draw_image_tinted(const std::string& src, float x, float y,
                          float width, float height,
-                         const flex::Color& multiplier) override {
+                         const stun::graphics::Color& multiplier) override {
     images.push_back({src, x + tx_, y + ty_, width, height});
     image_tints.push_back(multiplier);
   }
@@ -340,14 +340,14 @@ public:
     svg_data.push_back({data, x + tx_, y + ty_, width, height});
   }
 
-  void clear(const flex::Color& color) override {
+  void clear(const stun::graphics::Color& color) override {
     ++clear_calls;
     clear_color = color;
     if (after_clear) after_clear();
   }
-  flex::Bounds viewport() const override { return viewport_; }
-  flex::RendererCapabilities capabilities() const override {
-    flex::RendererCapabilities caps;
+  stun::graphics::Bounds viewport() const override { return viewport_; }
+  stun::graphics::RendererCapabilities capabilities() const override {
+    stun::graphics::RendererCapabilities caps;
     caps.retained_mode = retained_capable;
     caps.shadow = effects_capable;
     caps.blur = effects_capable;
@@ -365,58 +365,58 @@ public:
   }
 
   bool supports_retained_mode() const override { return retained_mode_; }
-  void remove_cached(flex::PaintHandle paint) override {
+  void remove_cached(stun::graphics::PaintHandle paint) override {
     removed_handles.push_back(paint);
   }
-  flex::PaintHandle push_rect(float, float, float, float, float,
-                              const flex::Paint&, const flex::Paint&, float,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_rect(float, float, float, float, float,
+                              const stun::graphics::Paint&, const stun::graphics::Paint&, float,
+                              const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  flex::PaintHandle push_circle(float, float, float, const flex::Paint&,
-                                const flex::Paint&, float,
-                                const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_circle(float, float, float, const stun::graphics::Paint&,
+                                const stun::graphics::Paint&, float,
+                                const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  flex::PaintHandle push_ellipse(float, float, float, float,
-                                 const flex::Paint&, const flex::Paint&, float,
-                                 const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_ellipse(float, float, float, float,
+                                 const stun::graphics::Paint&, const stun::graphics::Paint&, float,
+                                 const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  flex::PaintHandle push_polygon(int, float, const flex::Paint&,
-                                 const flex::Paint&, float,
-                                 const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_polygon(int, float, const stun::graphics::Paint&,
+                                 const stun::graphics::Paint&, float,
+                                 const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_star(int, float, float, const flex::Paint&,
-                              const flex::Paint&, float,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_star(int, float, float, const stun::graphics::Paint&,
+                              const stun::graphics::Paint&, float,
+                              const stun::graphics::Transform&, float) override {
     return nullptr;
   }
-  flex::PaintHandle push_path(const std::string&, const flex::Paint&,
-                              const flex::Paint&, float,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_path(const std::string&, const stun::graphics::Paint&,
+                              const stun::graphics::Paint&, float,
+                              const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  flex::PaintHandle push_text(const std::string&, const std::string&, float,
-                              bool, const flex::Color&,
-                              const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_text(const std::string&, const std::string&, float,
+                              bool, const stun::graphics::Color&,
+                              const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  flex::PaintHandle push_image(const std::string&, float, float,
-                               const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_image(const std::string&, float, float,
+                               const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  flex::PaintHandle push_svg(const std::string&, float, float,
-                             const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_svg(const std::string&, float, float,
+                             const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  flex::PaintHandle push_svg_data(const std::string&, float, float,
-                                  const flex::Transform&, float) override {
+  stun::graphics::PaintHandle push_svg_data(const std::string&, float, float,
+                                  const stun::graphics::Transform&, float) override {
     return record_push();
   }
-  void update_transform(flex::PaintHandle paint,
-                        const flex::Transform& transform) override {
+  void update_transform(stun::graphics::PaintHandle paint,
+                        const stun::graphics::Transform& transform) override {
     updated_handles.push_back(paint);
     updated_transforms.push_back(transform);
   }
@@ -431,20 +431,20 @@ public:
   bool local_capable = false, choose_local = true, deny_local = false;
   bool prove_text = false, prove_path = false, prove_affine_primitives = false;
   bool prove_tint = false, prove_effects = false;
-  mutable std::vector<flex::Shadow> effect_shadows;
-  mutable std::vector<flex::BlurFilter> effect_blurs;
+  mutable std::vector<stun::graphics::Shadow> effect_shadows;
+  mutable std::vector<stun::graphics::BlurFilter> effect_blurs;
   int prepared_rect_draws = 0, prepared_image_draws = 0;
   int prepared_round_draws = 0, prepared_line_draws = 0;
   mutable int text_proofs = 0;
   int prepared_text_draws = 0, prepared_path_draws = 0;
-  mutable std::vector<flex::Transform> proof_transforms;
+  mutable std::vector<stun::graphics::Transform> proof_transforms;
   mutable std::vector<float> path_proof_alphas;
-  mutable std::vector<flex::LocalLayerSource> local_sources;
-  std::vector<flex::LocalLayerSelection> local_begins;
+  mutable std::vector<stun::graphics::LocalLayerSource> local_sources;
+  std::vector<stun::graphics::LocalLayerSelection> local_begins;
   std::vector<float> variable_blurs;
   std::size_t gaussian_begins = 0;
   std::vector<float> layer_events;
-  std::vector<flex::Color> image_tints;
+  std::vector<stun::graphics::Color> image_tints;
   int begin_frame_calls = 0;
   int clear_calls = 0;
   std::function<void()> after_clear;
@@ -453,14 +453,14 @@ public:
   int clear_shadow_calls = 0;
   int clear_blur_calls = 0;
   float frame_pixel_ratio = 0.0f;
-  flex::Color clear_color{};
+  stun::graphics::Color clear_color{};
   std::vector<std::pair<float, float>> translations;
   std::vector<float> rotations;
   std::vector<std::pair<float, float>> scales;
-  std::vector<flex::Transform> transforms;
+  std::vector<stun::graphics::Transform> transforms;
   std::vector<float> alphas;
-  std::vector<flex::Shadow> shadows;
-  std::vector<flex::BlurFilter> blurs;
+  std::vector<stun::graphics::Shadow> shadows;
+  std::vector<stun::graphics::BlurFilter> blurs;
   std::vector<ClipCall> clips;
   std::vector<PathCall> fill_paths;
   std::vector<PathCall> stroke_paths;
@@ -472,18 +472,18 @@ public:
   std::vector<ImageCall> images;
   std::vector<ImageCall> svgs;
   std::vector<ImageCall> svg_data;
-  std::vector<flex::PaintHandle> pushed_handles;
-  std::vector<flex::PaintHandle> removed_handles;
-  std::vector<flex::PaintHandle> updated_handles;
-  std::vector<flex::PaintHandle> insertion_anchors;
-  std::vector<flex::Transform> updated_transforms;
+  std::vector<stun::graphics::PaintHandle> pushed_handles;
+  std::vector<stun::graphics::PaintHandle> removed_handles;
+  std::vector<stun::graphics::PaintHandle> updated_handles;
+  std::vector<stun::graphics::PaintHandle> insertion_anchors;
+  std::vector<stun::graphics::Transform> updated_transforms;
 
 private:
-  static flex::LocalLayerSource proof_rect(const flex::Transform& transform,
+  static stun::graphics::LocalLayerSource proof_rect(const stun::graphics::Transform& transform,
                                            float x,float y,float w,float h) {
-    const auto a=transform*flex::Vec2{x,y};
-    flex::LocalLayerSource edges{a.x,a.y,a.x,a.y};
-    for (const auto p : {flex::Vec2{x+w,y},flex::Vec2{x,y+h},flex::Vec2{x+w,y+h}}) {
+    const auto a=transform*stun::graphics::Vec2{x,y};
+    stun::graphics::LocalLayerSource edges{a.x,a.y,a.x,a.y};
+    for (const auto p : {stun::graphics::Vec2{x+w,y},stun::graphics::Vec2{x,y+h},stun::graphics::Vec2{x+w,y+h}}) {
       const auto q=transform*p;
       edges.left=(std::min)(edges.left,q.x);
       edges.top=(std::min)(edges.top,q.y);
@@ -492,8 +492,8 @@ private:
     }
     return edges;
   }
-  flex::PaintHandle record_push() {
-    auto handle = reinterpret_cast<flex::PaintHandle>(next_handle_++);
+  stun::graphics::PaintHandle record_push() {
+    auto handle = reinterpret_cast<stun::graphics::PaintHandle>(next_handle_++);
     pushed_handles.push_back(handle);
     return handle;
   }
@@ -501,11 +501,11 @@ private:
   float tx_ = 0.0f;
   float ty_ = 0.0f;
   uintptr_t next_handle_ = 1;
-  flex::Bounds viewport_{0.0f, 0.0f, 0.0f, 0.0f};
+  stun::graphics::Bounds viewport_{0.0f, 0.0f, 0.0f, 0.0f};
   std::vector<std::pair<float, float>> stack_;
 };
 
-void require_color(const flex::Color& color, float r, float g, float b,
+void require_color(const stun::graphics::Color& color, float r, float g, float b,
                    float a = 1.0f) {
   check(approx_eq(color.r, r));
   check(approx_eq(color.g, g));
@@ -584,7 +584,7 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderValidationLimits limits;
     limits.max_commands = frame.commands().size();
-    limits.max_payload_bytes = 2 * sizeof(flex::ColorStop) + 9;
+    limits.max_payload_bytes = 2 * sizeof(stun::graphics::ColorStop) + 9;
     limits.max_string_bytes = 5;
     limits.max_gradient_stops = 2;
     frame.validate_snapshot(RenderValidationScope::CompleteFrame, limits);
@@ -748,7 +748,7 @@ spec("RenderCommandList replays backend-neutral commands") {
         DrawSvgDataCommand{"<svg/>", 0, 0, 1, 1},
         RotateCommand{10},
         ScaleCommand{2, 1},
-        SetTransformCommand{flex::make_scale(2, 1)},
+        SetTransformCommand{stun::graphics::make_scale(2, 1)},
     };
     for (const auto& command : unsupported) {
       RenderCommandList frame(recording_caps);
@@ -766,7 +766,7 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList compatible(recording_caps);
     compatible.begin_frame({32, 32, 1});
-    compatible.set_transform(flex::make_translation(2, 3));
+    compatible.set_transform(stun::graphics::make_translation(2, 3));
     compatible.append({DrawImageCommand{"image.png", 0, 0, 0, 1},
                        StrokePathCommand{"M0,0 L1,1", solid, 0}});
     compatible.end_frame();
@@ -784,9 +784,9 @@ spec("RenderCommandList replays backend-neutral commands") {
     const float invalid = std::numeric_limits<float>::quiet_NaN();
     const float largest = std::numeric_limits<float>::max();
     const auto solid = Paint::solid({1, 1, 1, 1});
-    flex::LinearGradient gradient;
+    stun::graphics::LinearGradient gradient;
     gradient.add_stop(invalid, {1, 1, 1, 1});
-    auto projective = flex::make_identity();
+    auto projective = stun::graphics::make_identity();
     projective.data[6] = 0.5f;
 
     const std::vector<RenderCommand> rejected{
@@ -828,7 +828,7 @@ spec("RenderCommandList replays backend-neutral commands") {
     accepted.begin_frame({32, 32, 1});
     accepted.scale(-1, 1);
     // The backend keeps its own conventions for empty gradients and finite colors.
-    accepted.draw_rect(-2, 0, 8, 8, 0, Paint(flex::LinearGradient{}),
+    accepted.draw_rect(-2, 0, 8, 8, 0, Paint(stun::graphics::LinearGradient{}),
                        Paint::none(), 0);
     accepted.end_frame();
     accepted.replay(renderer);
@@ -856,33 +856,33 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList frame(renderer.capabilities());
     frame.begin_frame({32.0f, 32.0f, 1.0f});
-    frame.clear(flex::Color{0, 0, 0, 1});
+    frame.clear(stun::graphics::Color{0, 0, 0, 1});
 
     auto invalid_shadow = frame;
-    flex::Shadow shadow = flex::Shadow::drop(1, 2, 3, {0, 0, 0, 1});
+    stun::graphics::Shadow shadow = stun::graphics::Shadow::drop(1, 2, 3, {0, 0, 0, 1});
     shadow.spread = std::numeric_limits<float>::infinity();
     invalid_shadow.set_shadow(shadow);
     invalid_shadow.end_frame();
     check_rejected(invalid_shadow, true);
 
     auto invalid_blur = frame;
-    invalid_blur.set_blur(flex::BlurFilter{-1.0f});
+    invalid_blur.set_blur(stun::graphics::BlurFilter{-1.0f});
     invalid_blur.end_frame();
     check_rejected(invalid_blur, true);
 
     backend.effects_capable = false;
     auto unsupported_shadow = frame;
-    unsupported_shadow.set_shadow(flex::Shadow::drop(1, 2, 3, {0, 0, 0, 1}));
+    unsupported_shadow.set_shadow(stun::graphics::Shadow::drop(1, 2, 3, {0, 0, 0, 1}));
     unsupported_shadow.end_frame();
     check_rejected(unsupported_shadow, false);
 
     auto unsupported_blur = frame;
-    unsupported_blur.set_blur(flex::BlurFilter{2.0f});
+    unsupported_blur.set_blur(stun::graphics::BlurFilter{2.0f});
     unsupported_blur.end_frame();
     check_rejected(unsupported_blur, false);
 
-    frame.set_shadow(flex::Shadow::drop(1, 2, 3, {0, 0, 0, 0}));
-    frame.set_blur(flex::BlurFilter{0.0f});
+    frame.set_shadow(stun::graphics::Shadow::drop(1, 2, 3, {0, 0, 0, 0}));
+    frame.set_blur(stun::graphics::BlurFilter{0.0f});
     frame.end_frame();
     frame.replay(renderer);
     check_equal(backend.begin_frame_calls, 1);
@@ -895,7 +895,7 @@ spec("RenderCommandList replays backend-neutral commands") {
       const char* type_name() const override { return "effect-test"; }
 
       void emit_render_commands(const Element&, RenderCommandList& commands) override {
-        if (invalid) commands.set_blur(flex::BlurFilter{-1.0f});
+        if (invalid) commands.set_blur(stun::graphics::BlurFilter{-1.0f});
         if (extra_boundary) commands.end_frame();
       }
 
@@ -911,13 +911,13 @@ spec("RenderCommandList replays backend-neutral commands") {
     box.set_root(root);
     root->set_layout_bounds(0, 0, 32, 32);
     const RenderFrame frame{root, {32, 32, 1}, {0, 0, 0, 1}};
-    root->mark_dirty(flex::DirtyFlags::Visual);
+    root->mark_dirty(stun::layout::DirtyFlags::Visual);
     auto diagnostic = manager.build_frame_commands(frame, renderer.capabilities());
     check(!diagnostic.commands().empty());
-    check(root->is_dirty(flex::DirtyFlags::Visual));
+    check(root->is_dirty(stun::layout::DirtyFlags::Visual));
 
     check_throws_as(manager.render_frame(frame), std::invalid_argument);
-    check(root->is_dirty(flex::DirtyFlags::Visual));
+    check(root->is_dirty(stun::layout::DirtyFlags::Visual));
     check_equal(backend.begin_frame_calls, 0);
     check_equal(backend.clear_calls, 0);
 
@@ -925,7 +925,7 @@ spec("RenderCommandList replays backend-neutral commands") {
     widget->invalid = false;
     widget->extra_boundary = true;
     check_throws_as(manager.render_frame(frame), std::logic_error);
-    check(root->is_dirty(flex::DirtyFlags::Visual));
+    check(root->is_dirty(stun::layout::DirtyFlags::Visual));
     check_equal(backend.begin_frame_calls, 0);
     check_equal(backend.clear_calls, 0);
 
@@ -934,7 +934,7 @@ spec("RenderCommandList replays backend-neutral commands") {
     manager.render_frame(frame);
     check_equal(backend.begin_frame_calls, 1);
     check_equal(backend.clear_calls, 1);
-    check_false(root->is_dirty(flex::DirtyFlags::Visual));
+    check_false(root->is_dirty(stun::layout::DirtyFlags::Visual));
   }
 
   it("preserves later dirty flags and skips destroyed elements during visual rollback") {
@@ -948,13 +948,13 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_equal(root.append(child.get()), child.get());
     const RenderFrame frame{&root, {32, 32, 1}, {0, 0, 0, 1}};
 
-    backend.after_clear = [&] { child->mark_dirty(flex::DirtyFlags::Visual); };
+    backend.after_clear = [&] { child->mark_dirty(stun::layout::DirtyFlags::Visual); };
     manager.render_frame(frame);
-    check(child->is_dirty(flex::DirtyFlags::Visual));
-    check_false(root.is_dirty(flex::DirtyFlags::Visual));
+    check(child->is_dirty(stun::layout::DirtyFlags::Visual));
+    check_false(root.is_dirty(stun::layout::DirtyFlags::Visual));
 
     bool removed = false;
-    root.mark_dirty(flex::DirtyFlags::Visual);
+    root.mark_dirty(stun::layout::DirtyFlags::Visual);
     backend.after_clear = [&] {
       removed = root.remove(child.get());
       if (removed) child.reset();
@@ -963,7 +963,7 @@ spec("RenderCommandList replays backend-neutral commands") {
     check_throws_as(manager.render_frame(frame), std::runtime_error);
     check(removed);
     check_null(child.get());
-    check(root.is_dirty(flex::DirtyFlags::Visual));
+    check(root.is_dirty(stun::layout::DirtyFlags::Visual));
   }
 
   it("preflights isolated layers and preserves explicit nested command order") {
@@ -1086,7 +1086,7 @@ spec("RenderCommandList replays backend-neutral commands") {
       RenderCommandList list(renderer.capabilities());
       list.begin_frame({100,80,1});
       list.draw_rect(0,0,100,80,0,Paint::solid(Color{1,1,1,1}),Paint::none(),0);
-      list.set_transform(flex::make_translation(10,20));
+      list.set_transform(stun::graphics::make_translation(10,20));
       list.clip_rect(70,70,2,2); // parent clip does not bound the source
       list.begin_layer(.75f, false, 2.0f);
       list.save();
@@ -1144,7 +1144,7 @@ spec("RenderCommandList replays backend-neutral commands") {
       RenderCommandList frame(renderer.capabilities());
       frame.begin_frame({100,80,1});
       frame.draw_text("root",0,0,"ui",12,false,Color{1,1,1,1});
-      frame.set_transform(flex::make_translation(8,10));
+      frame.set_transform(stun::graphics::make_translation(8,10));
       frame.begin_layer(.75f,false,2.0f);
       frame.draw_rect(0,0,4,5,0,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
       frame.save();
@@ -1193,7 +1193,7 @@ spec("RenderCommandList replays backend-neutral commands") {
       RenderCommandList list(renderer.capabilities());
       list.begin_frame({100,80,1});
       list.draw_image("root.ppm",0,0,100,80);
-      list.set_transform(flex::make_translation(10,20));
+      list.set_transform(stun::graphics::make_translation(10,20));
       list.begin_layer(.75f,false,2.0f);
       if (kind != 1)
         list.draw_rect(2,3,8,6,2,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
@@ -1207,7 +1207,7 @@ spec("RenderCommandList replays backend-neutral commands") {
         list.draw_image_tinted("tint.ppm",2,3,8,6,Color{1,0,0,1});
       if (kind == 4) {
         // Perspective is not admitted by the affine renderer.
-        auto m=flex::make_translation(10,20);
+        auto m=stun::graphics::make_translation(10,20);
         m.data[6]=.25f;
         list.set_transform(m);
         list.draw_image("perspective.ppm",1,2,16,9);
@@ -1253,7 +1253,7 @@ spec("RenderCommandList replays backend-neutral commands") {
       list.begin_frame({100,80,1});
       list.draw_image("root.ppm",0,0,100,80);
       list.begin_layer(.75f,false,2.0f);
-      list.set_transform(flex::make_translation(10,20));
+      list.set_transform(stun::graphics::make_translation(10,20));
       list.draw_rect(2,3,8,6,2,Paint::solid(Color{1,0,0,1}),Paint::none(),0);
       list.save();
       list.translate(-3,4);
@@ -1303,7 +1303,7 @@ spec("RenderCommandList replays backend-neutral commands") {
     const auto make=[&](bool transformed_rect) {
       RenderCommandList list(renderer.capabilities());
       list.begin_frame({100,80,1});
-      list.set_transform(flex::make_translation(30,20));
+      list.set_transform(stun::graphics::make_translation(30,20));
       list.set_global_alpha(.8f);
       list.begin_layer(.75f,false,2.0f);
       list.save();
@@ -1380,10 +1380,10 @@ spec("RenderCommandList replays backend-neutral commands") {
     list.begin_frame({100,80,1});
     list.begin_layer(.75f,false,2);
     list.save();
-    auto shadow=flex::Shadow::drop(3,4,2,Color{1,0,0,.7f});
+    auto shadow=stun::graphics::Shadow::drop(3,4,2,Color{1,0,0,.7f});
     shadow.spread=-1;
     list.set_shadow(shadow);
-    list.set_blur(flex::BlurFilter(3));
+    list.set_blur(stun::graphics::BlurFilter(3));
     list.draw_text("shadow",12,12,"ui",12,false,Color{1,1,1,1});
     list.restore();
     list.draw_text("plain",20,20,"ui",12,false,Color{1,1,1,1});
@@ -1877,7 +1877,7 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList incompatible(renderer.capabilities());
     incompatible.begin_frame({100.0f, 100.0f, 1.0f});
-    incompatible.set_blur(flex::BlurFilter(2.0f));
+    incompatible.set_blur(stun::graphics::BlurFilter(2.0f));
     image.emit_render_commands(element, incompatible);
     incompatible.end_frame();
     const int before = backend.begin_frame_calls;
@@ -1897,9 +1897,9 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList commands(renderer.capabilities());
     commands.begin_frame(RenderViewport{160.0f, 90.0f, 1.5f});
-    commands.clear(flex::Color{0.2f, 0.3f, 0.4f, 1.0f});
+    commands.clear(stun::graphics::Color{0.2f, 0.3f, 0.4f, 1.0f});
     commands.save();
-    commands.set_transform(flex::make_translation(2.0f, 3.0f));
+    commands.set_transform(stun::graphics::make_translation(2.0f, 3.0f));
     commands.translate(8.0f, 6.0f);
     commands.rotate(15.0f);
     commands.scale(2.0f, 3.0f);
@@ -1907,35 +1907,35 @@ spec("RenderCommandList replays backend-neutral commands") {
     commands.clip_rect(0.0f, 0.0f, 40.0f, 30.0f);
     commands.reset_clip();
     commands.fill_path("M0 0 L4 0 Z",
-                       Paint::solid(flex::Color{0.3f, 0.4f, 0.5f, 1.0f}));
+                       Paint::solid(stun::graphics::Color{0.3f, 0.4f, 0.5f, 1.0f}));
     commands.stroke_path("M1 1 L5 1",
-                         Paint::solid(flex::Color{0.4f, 0.5f, 0.6f, 1.0f}),
+                         Paint::solid(stun::graphics::Color{0.4f, 0.5f, 0.6f, 1.0f}),
                          1.5f);
-    flex::Shadow shadow;
+    stun::graphics::Shadow shadow;
     shadow.offset_x = 1.0f;
     shadow.offset_y = 2.0f;
     shadow.blur = 3.0f;
-    shadow.color = flex::Color{0.0f, 0.0f, 0.0f, 0.5f};
+    shadow.color = stun::graphics::Color{0.0f, 0.0f, 0.0f, 0.5f};
     commands.set_shadow(shadow);
     commands.clear_shadow();
-    commands.set_blur(flex::BlurFilter(4.0f));
+    commands.set_blur(stun::graphics::BlurFilter(4.0f));
     commands.clear_blur();
     commands.draw_rect(1.0f, 2.0f, 20.0f, 10.0f, 3.0f,
-                       Paint::solid(flex::Color{0.5f, 0.6f, 0.7f, 1.0f}),
+                       Paint::solid(stun::graphics::Color{0.5f, 0.6f, 0.7f, 1.0f}),
                        Paint::none(), 0.0f);
     commands.draw_line(0.0f, 1.0f, 12.0f, 1.0f,
-                       Paint::solid(flex::Color{0.1f, 0.2f, 0.3f, 1.0f}),
+                       Paint::solid(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f}),
                        2.0f);
     commands.draw_circle(6.0f, 7.0f, 3.0f,
-                         Paint::solid(flex::Color{0.2f, 0.3f, 0.4f, 1.0f}),
-                         Paint::solid(flex::Color{0.5f, 0.6f, 0.7f, 1.0f}),
+                         Paint::solid(stun::graphics::Color{0.2f, 0.3f, 0.4f, 1.0f}),
+                         Paint::solid(stun::graphics::Color{0.5f, 0.6f, 0.7f, 1.0f}),
                          1.25f);
     commands.draw_ellipse(7.0f, 8.0f, 4.0f, 2.0f,
-                          Paint::solid(flex::Color{0.3f, 0.4f, 0.5f, 1.0f}),
-                          Paint::solid(flex::Color{0.6f, 0.7f, 0.8f, 1.0f}),
+                          Paint::solid(stun::graphics::Color{0.3f, 0.4f, 0.5f, 1.0f}),
+                          Paint::solid(stun::graphics::Color{0.6f, 0.7f, 0.8f, 1.0f}),
                           1.5f);
     commands.draw_text("ok", 4.0f, 5.0f, "Arial", 12.0f, false,
-                       flex::Color{0.8f, 0.9f, 1.0f, 1.0f});
+                       stun::graphics::Color{0.8f, 0.9f, 1.0f, 1.0f});
     commands.draw_image("image.png", 2.0f, 3.0f, 16.0f, 12.0f);
     commands.draw_svg("icon.svg", 3.0f, 4.0f, 10.0f, 8.0f);
     commands.draw_svg_data("<svg/>", 4.0f, 5.0f, 6.0f, 7.0f);
@@ -1962,8 +1962,8 @@ spec("RenderCommandList replays backend-neutral commands") {
     check(approx_eq(backend.scales[0].first, 2.0f));
     check(approx_eq(backend.scales[0].second, 3.0f));
     check(backend.transforms.size() == 1);
-    check(approx_eq(flex::tx(backend.transforms[0]), 2.0f));
-    check(approx_eq(flex::ty(backend.transforms[0]), 3.0f));
+    check(approx_eq(stun::graphics::tx(backend.transforms[0]), 2.0f));
+    check(approx_eq(stun::graphics::ty(backend.transforms[0]), 3.0f));
     check(backend.alphas.size() == 1);
     check(approx_eq(backend.alphas[0], 0.75f));
 
@@ -2043,7 +2043,7 @@ spec("RenderCommandList replays backend-neutral commands") {
     commands.rotate(0.0f);
     commands.scale(1.0f, 1.0f);
     commands.draw_rect(0.0f, 0.0f, 8.0f, 8.0f, 0.0f,
-                       Paint::solid(flex::Color{0.0f, 1.0f, 0.0f, 1.0f}),
+                       Paint::solid(stun::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}),
                        Paint::none(), 0.0f);
 
     commands.replay(renderer);
@@ -2060,40 +2060,40 @@ spec("RenderCommandList replays backend-neutral commands") {
     Renderer renderer(&backend);
 
     RenderCommandList commands(renderer.capabilities());
-    commands.fill_path("", Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}));
+    commands.fill_path("", Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}));
     commands.fill_path("M0 0 L1 1", Paint::none());
     commands.fill_path("M0 0 L1 1",
-                       Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 0.0f}));
+                       Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 0.0f}));
     commands.stroke_path("M0 0 L1 1",
-                         Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                         Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                          0.0f);
     commands.draw_rect(0.0f, 0.0f, 0.0f, 10.0f, 0.0f,
-                       Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                       Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                        Paint::none(), 0.0f);
     commands.draw_rect(0.0f, 0.0f, 10.0f, 10.0f, 0.0f,
                        Paint::none(), Paint::none(), 0.0f);
     commands.draw_line(1.0f, 1.0f, 1.0f, 1.0f,
-                       Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                       Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                        1.0f);
     commands.draw_circle(0.0f, 0.0f, 0.0f,
-                         Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                         Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                          Paint::none(), 0.0f);
     commands.draw_ellipse(0.0f, 0.0f, 4.0f, 0.0f,
-                          Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                          Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                           Paint::none(), 0.0f);
     commands.draw_text("", 0.0f, 0.0f, "Arial", 12.0f, false,
-                       flex::Color{1.0f, 1.0f, 1.0f, 1.0f});
+                       stun::graphics::Color{1.0f, 1.0f, 1.0f, 1.0f});
     commands.draw_text("hidden", 0.0f, 0.0f, "Arial", 12.0f, false,
-                       flex::Color{1.0f, 1.0f, 1.0f, 0.0f});
+                       stun::graphics::Color{1.0f, 1.0f, 1.0f, 0.0f});
     commands.draw_image("", 0.0f, 0.0f, 10.0f, 10.0f);
     commands.draw_svg("icon.svg", 0.0f, 0.0f, 0.0f, 10.0f);
     commands.draw_svg_data("<svg/>", 0.0f, 0.0f, 10.0f, 0.0f);
 
     commands.draw_rect(0.0f, 0.0f, 10.0f, 10.0f, 0.0f,
-                       Paint::solid(flex::Color{0.0f, 1.0f, 0.0f, 1.0f}),
+                       Paint::solid(stun::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}),
                        Paint::none(), 0.0f);
     commands.draw_text("ok", 0.0f, 0.0f, "Arial", 12.0f, false,
-                       flex::Color{1.0f, 1.0f, 1.0f, 1.0f});
+                       stun::graphics::Color{1.0f, 1.0f, 1.0f, 1.0f});
 
     commands.replay(renderer);
 
@@ -2115,14 +2115,14 @@ spec("RenderCommandList replays backend-neutral commands") {
     Renderer renderer(&backend);
 
     RenderCommandList commands(
-        flex::RendererCapabilities{},
-        flex::make_translation(20.0f, 30.0f));
+        stun::graphics::RendererCapabilities{},
+        stun::graphics::make_translation(20.0f, 30.0f));
     commands.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
     commands.save();
     commands.translate(5.0f, 6.0f);
-    commands.set_transform(flex::make_translation(2.0f, 3.0f));
+    commands.set_transform(stun::graphics::make_translation(2.0f, 3.0f));
     commands.draw_rect(1.0f, 2.0f, 10.0f, 8.0f, 0.0f,
-                       Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                       Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                        Paint::none(), 0.0f);
     commands.restore();
     commands.end_frame();
@@ -2130,8 +2130,8 @@ spec("RenderCommandList replays backend-neutral commands") {
     commands.replay(renderer);
 
     check(backend.transforms.size() == 1);
-    check(approx_eq(flex::tx(backend.transforms[0]), 22.0f));
-    check(approx_eq(flex::ty(backend.transforms[0]), 33.0f));
+    check(approx_eq(stun::graphics::tx(backend.transforms[0]), 22.0f));
+    check(approx_eq(stun::graphics::ty(backend.transforms[0]), 33.0f));
     check(backend.rects.size() == 1);
     check(approx_eq(backend.rects[0].x, 6.0f));
     check(approx_eq(backend.rects[0].y, 8.0f));
@@ -2141,21 +2141,21 @@ spec("RenderCommandList replays backend-neutral commands") {
     RecordingRenderer backend;
     Renderer renderer(&backend);
 
-    RenderCommandList commands(flex::RendererCapabilities{},
-                               flex::make_translation(10.0f, 20.0f));
-    commands.push_transform_prefix(flex::make_translation(3.0f, 4.0f));
-    commands.set_transform(flex::make_translation(1.0f, 2.0f));
+    RenderCommandList commands(stun::graphics::RendererCapabilities{},
+                               stun::graphics::make_translation(10.0f, 20.0f));
+    commands.push_transform_prefix(stun::graphics::make_translation(3.0f, 4.0f));
+    commands.set_transform(stun::graphics::make_translation(1.0f, 2.0f));
     commands.pop_transform_prefix();
-    commands.set_transform(flex::make_translation(5.0f, 6.0f));
+    commands.set_transform(stun::graphics::make_translation(5.0f, 6.0f));
 
     commands.replay(renderer);
 
     check(backend.transforms.size() == 2);
     if (backend.transforms.size() == 2) {
-      check(approx_eq(flex::tx(backend.transforms[0]), 14.0f));
-      check(approx_eq(flex::ty(backend.transforms[0]), 26.0f));
-      check(approx_eq(flex::tx(backend.transforms[1]), 15.0f));
-      check(approx_eq(flex::ty(backend.transforms[1]), 26.0f));
+      check(approx_eq(stun::graphics::tx(backend.transforms[0]), 14.0f));
+      check(approx_eq(stun::graphics::ty(backend.transforms[0]), 26.0f));
+      check(approx_eq(stun::graphics::tx(backend.transforms[1]), 15.0f));
+      check(approx_eq(stun::graphics::ty(backend.transforms[1]), 26.0f));
     }
   }
 
@@ -2163,24 +2163,24 @@ spec("RenderCommandList replays backend-neutral commands") {
     RecordingRenderer backend;
     Renderer renderer(&backend);
 
-    RenderCommandList commands(flex::RendererCapabilities{},
-                               flex::make_translation(7.0f, 8.0f));
-    commands.clear(flex::Color{1.0f, 0.0f, 0.0f, 1.0f});
-    commands.push_transform_prefix(flex::make_translation(30.0f, 40.0f));
+    RenderCommandList commands(stun::graphics::RendererCapabilities{},
+                               stun::graphics::make_translation(7.0f, 8.0f));
+    commands.clear(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f});
+    commands.push_transform_prefix(stun::graphics::make_translation(30.0f, 40.0f));
     check(commands.commands().size() == 1);
 
     commands.reset();
     check(commands.commands().empty());
 
-    commands.set_transform(flex::make_translation(1.0f, 2.0f));
+    commands.set_transform(stun::graphics::make_translation(1.0f, 2.0f));
     commands.end_frame();
     check(commands.commands().size() == 2);
     commands.replay(renderer);
 
     check(backend.transforms.size() == 1);
     if (backend.transforms.size() == 1) {
-      check(approx_eq(flex::tx(backend.transforms[0]), 8.0f));
-      check(approx_eq(flex::ty(backend.transforms[0]), 10.0f));
+      check(approx_eq(stun::graphics::tx(backend.transforms[0]), 8.0f));
+      check(approx_eq(stun::graphics::ty(backend.transforms[0]), 10.0f));
     }
   }
 
@@ -2190,25 +2190,25 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList first(renderer.capabilities());
     first.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
-    first.clear(flex::Color{0.1f, 0.2f, 0.3f, 1.0f});
+    first.clear(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f});
     first.draw_rect(1.0f, 2.0f, 20.0f, 10.0f, 3.0f,
-                    Paint::solid(flex::Color{0.5f, 0.6f, 0.7f, 1.0f}),
+                    Paint::solid(stun::graphics::Color{0.5f, 0.6f, 0.7f, 1.0f}),
                     Paint::none(), 0.0f);
     first.end_frame();
 
     RenderCommandList second(renderer.capabilities());
     second.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
-    second.clear(flex::Color{0.1f, 0.2f, 0.3f, 1.0f});
+    second.clear(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f});
     second.draw_rect(1.0f, 2.0f, 20.0f, 10.0f, 3.0f,
-                     Paint::solid(flex::Color{0.5f, 0.6f, 0.7f, 1.0f}),
+                     Paint::solid(stun::graphics::Color{0.5f, 0.6f, 0.7f, 1.0f}),
                      Paint::none(), 0.0f);
     second.end_frame();
 
     RenderCommandList changed(renderer.capabilities());
     changed.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
-    changed.clear(flex::Color{0.1f, 0.2f, 0.3f, 1.0f});
+    changed.clear(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f});
     changed.draw_rect(1.0f, 2.0f, 21.0f, 10.0f, 3.0f,
-                      Paint::solid(flex::Color{0.5f, 0.6f, 0.7f, 1.0f}),
+                      Paint::solid(stun::graphics::Color{0.5f, 0.6f, 0.7f, 1.0f}),
                       Paint::none(), 0.0f);
     changed.end_frame();
 
@@ -2224,13 +2224,13 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList first(renderer.capabilities());
     first.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
-    first.clear(flex::Color{0.1f, 0.2f, 0.3f, 1.0f});
-    first.set_transform(flex::make_translation(0.0f, 0.0f));
+    first.clear(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f});
+    first.set_transform(stun::graphics::make_translation(0.0f, 0.0f));
     first.draw_rect(1.0f, 2.0f, 20.0f, 10.0f, 3.0f,
-                    Paint::solid(flex::Color{0.5f, 0.6f, 0.7f, 1.0f}),
+                    Paint::solid(stun::graphics::Color{0.5f, 0.6f, 0.7f, 1.0f}),
                     Paint::none(), 0.0f);
     first.draw_text("ok", 4.0f, 5.0f, "Arial", 12.0f, false,
-                    flex::Color{0.8f, 0.9f, 1.0f, 1.0f});
+                    stun::graphics::Color{0.8f, 0.9f, 1.0f, 1.0f});
     first.end_frame();
     first.replay_retained(renderer, cache);
 
@@ -2246,13 +2246,13 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList moved(renderer.capabilities());
     moved.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
-    moved.clear(flex::Color{0.1f, 0.2f, 0.3f, 1.0f});
-    moved.set_transform(flex::make_translation(10.0f, 0.0f));
+    moved.clear(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f});
+    moved.set_transform(stun::graphics::make_translation(10.0f, 0.0f));
     moved.draw_rect(1.0f, 2.0f, 20.0f, 10.0f, 3.0f,
-                    Paint::solid(flex::Color{0.5f, 0.6f, 0.7f, 1.0f}),
+                    Paint::solid(stun::graphics::Color{0.5f, 0.6f, 0.7f, 1.0f}),
                     Paint::none(), 0.0f);
     moved.draw_text("ok", 4.0f, 5.0f, "Arial", 12.0f, false,
-                    flex::Color{0.8f, 0.9f, 1.0f, 1.0f});
+                    stun::graphics::Color{0.8f, 0.9f, 1.0f, 1.0f});
     moved.end_frame();
     moved.replay_retained(renderer, cache);
 
@@ -2260,8 +2260,8 @@ spec("RenderCommandList replays backend-neutral commands") {
     check(backend.updated_handles.size() == 2);
     check(backend.removed_handles.empty());
     if (backend.updated_transforms.size() == 2) {
-      check(approx_eq(flex::tx(backend.updated_transforms[0]), 10.0f));
-      check(approx_eq(flex::tx(backend.updated_transforms[1]), 14.0f));
+      check(approx_eq(stun::graphics::tx(backend.updated_transforms[0]), 10.0f));
+      check(approx_eq(stun::graphics::tx(backend.updated_transforms[1]), 14.0f));
     }
   }
 
@@ -2273,15 +2273,15 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList first(renderer.capabilities());
     first.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
-    first.clear(flex::Color{0.1f, 0.2f, 0.3f, 1.0f});
+    first.clear(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f});
     first.draw_rect(0.0f, 0.0f, 10.0f, 10.0f, 0.0f,
-                    Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                    Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                     Paint::none(), 0.0f);
     first.draw_rect(20.0f, 0.0f, 10.0f, 10.0f, 0.0f,
-                    Paint::solid(flex::Color{0.0f, 1.0f, 0.0f, 1.0f}),
+                    Paint::solid(stun::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}),
                     Paint::none(), 0.0f);
     first.draw_rect(40.0f, 0.0f, 10.0f, 10.0f, 0.0f,
-                    Paint::solid(flex::Color{0.0f, 0.0f, 1.0f, 1.0f}),
+                    Paint::solid(stun::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}),
                     Paint::none(), 0.0f);
     first.end_frame();
     first.replay_retained(renderer, cache);
@@ -2296,15 +2296,15 @@ spec("RenderCommandList replays backend-neutral commands") {
 
     RenderCommandList changed(renderer.capabilities());
     changed.begin_frame(RenderViewport{160.0f, 90.0f, 1.0f});
-    changed.clear(flex::Color{0.1f, 0.2f, 0.3f, 1.0f});
+    changed.clear(stun::graphics::Color{0.1f, 0.2f, 0.3f, 1.0f});
     changed.draw_rect(0.0f, 0.0f, 10.0f, 10.0f, 0.0f,
-                      Paint::solid(flex::Color{1.0f, 0.0f, 0.0f, 1.0f}),
+                      Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}),
                       Paint::none(), 0.0f);
     changed.draw_rect(20.0f, 0.0f, 12.0f, 10.0f, 0.0f,
-                      Paint::solid(flex::Color{0.0f, 1.0f, 0.0f, 1.0f}),
+                      Paint::solid(stun::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}),
                       Paint::none(), 0.0f);
     changed.draw_rect(40.0f, 0.0f, 10.0f, 10.0f, 0.0f,
-                      Paint::solid(flex::Color{0.0f, 0.0f, 1.0f, 1.0f}),
+                      Paint::solid(stun::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}),
                       Paint::none(), 0.0f);
     changed.end_frame();
     changed.replay_retained(renderer, cache);

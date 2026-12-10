@@ -124,8 +124,10 @@ private:
 };
 
 std::shared_ptr<const flexUI::CompiledUiProgram> controller_program() {
-  const auto compiled = flexUI::compile_ui_document(
-      "ui Main { button save { on.click: \"save_document\" } }");
+  const auto compiled = flexUI::compile_ui_xml(
+      R"(<ui name="Main" xmlns:on="urn:flexui:event">
+  <button id="save" on:click="save_document"/>
+</ui>)");
   check(static_cast<bool>(compiled));
   return compiled.program;
 }

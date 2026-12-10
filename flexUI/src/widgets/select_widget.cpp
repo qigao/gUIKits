@@ -379,8 +379,8 @@ bool SelectWidget::handle_mouse_down(const Event& event, Element& elem) {
 
   float item_height = style->get_variable_float("--item-height", 32.0f);
 
-  const flex::Vec2 local_pos =
-      detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+  const stun::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
   float local_x = local_pos.x;
   float local_y = local_pos.y;
 

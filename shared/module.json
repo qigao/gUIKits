@@ -1,6 +1,11 @@
 {
   "modules": [
+    "expression",
+    "graphics",
+    "layout",
     "markdown",
-    "markdown/tests"
+    "markdown/tests",
+    "tests",
+    "tree"
   ]
 }

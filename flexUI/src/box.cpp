@@ -13,9 +13,8 @@
 #include <flexUI/widgets/input_widget.h>
 #include <flexUI/widgets/tabs_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 #include "default_style_assets.h"
-#include <flex/bridge/renderer.h>
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <cmath>
@@ -375,17 +374,17 @@ bool start_reflected_transition(
   }
 
   if (detail::style_value_type_matches(property.type,
-                                       &flex::cmeta_type_color)) {
+                                       &stun::graphics::cmeta_type_color)) {
     Color previous_value;
     Color target_value;
     if (property.id == detail::StylePropertyId::BackgroundColor) {
       previous_value = previous_resolved_background;
       target_value = target_resolved_background;
     } else if (!detail::style_property_read(
-                   property, previous_style, &flex::cmeta_type_color,
+                   property, previous_style, &stun::graphics::cmeta_type_color,
                    &previous_value) ||
                !detail::style_property_read(
-                   property, target_style, &flex::cmeta_type_color,
+                   property, target_style, &stun::graphics::cmeta_type_color,
                    &target_value)) {
       return false;
     }
@@ -451,18 +450,18 @@ TransitionValue animation_base_value(
     float value = 0.0f;
     if (detail::style_property_read(property, style, &cmeta_type_float,
                                     &value)) {
-      return {&cmeta_type_float, flex::AnimValue{value}};
+      return {&cmeta_type_float, TransitionStorage{value}};
     }
   } else if (detail::style_value_type_matches(
-                 property.type, &flex::cmeta_type_color)) {
+                 property.type, &stun::graphics::cmeta_type_color)) {
     Color value;
     if (property.id == detail::StylePropertyId::BackgroundColor) {
       value = resolved_element_background(element, style);
     } else if (!detail::style_property_read(
-                   property, style, &flex::cmeta_type_color, &value)) {
+                   property, style, &stun::graphics::cmeta_type_color, &value)) {
       return {};
     }
-    return {&flex::cmeta_type_color, flex::AnimValue{value}};
+    return {&stun::graphics::cmeta_type_color, TransitionStorage{value}};
   }
   return {};
 }
@@ -552,13 +551,7 @@ void register_element_animations(Box& box, Element* elem,
 
 } // namespace
 
-BoxOptions BoxOptions::legacy_without_jit() {
-  BoxOptions options;
-  options.utility_jit = UtilityJitMode::Disabled;
-  return options;
-}
-
-Box::Box(flex::Renderer* renderer, BoxOptions options)
+Box::Box(stun::graphics::Renderer* renderer, BoxOptions options)
     : clipboard_(options.clipboard), theme_mode_(options.theme),
       bindings_([this]() {
         notify_dirty_style();
@@ -1024,7 +1017,7 @@ void Box::unregister_font(const std::string& family) {
 }
 
 bool Box::measure_text(const std::string &text, const std::string &family,
-                       float size, bool bold, flex::TextMetrics &metrics) const {
+                       float size, bool bold, stun::graphics::TextMetrics &metrics) const {
   return renderer_ && renderer_->measure_text(text, family, size, bold, metrics);
 }
 
@@ -1051,7 +1044,7 @@ bool Box::cached_measure_text_cb(void* user, const std::string& text,
       out_width = found->second;
       return true;
     }
-    flex::TextMetrics metrics{};
+    stun::graphics::TextMetrics metrics{};
     if (!box->renderer_->measure_text(text, family, font_size, bold, metrics)) {
       return false;
     }
@@ -1062,7 +1055,7 @@ bool Box::cached_measure_text_cb(void* user, const std::string& text,
     out_width = metrics.width;
     return true;
   }
-  flex::TextMetrics metrics{};
+  stun::graphics::TextMetrics metrics{};
   if (!box->renderer_->measure_text(text, family, font_size, bold, metrics)) {
     return false;
   }
@@ -1533,7 +1526,7 @@ BoxWidgetPartError Box::reconcile_widget_parts(
     next.reserve(desired.size());
     std::vector<std::unique_ptr<Element>> staged;
     staged.reserve(desired.size());
-    std::vector<flex::Node::RawPtr> children;
+    std::vector<stun::tree::Node::RawPtr> children;
     children.reserve(desired.size());
     std::unordered_set<Element *> retained;
     retained.reserve(desired.size());
@@ -1634,7 +1627,7 @@ BoxWidgetPartError Box::reconcile_widget_parts(
     // swaps ONLY after the allocation succeeded, preserving old topology
     // across bad_alloc. New nodes are still local unique_ptrs until success.
     for (auto &item : staged) item->owner_box_ = this;
-    host->flex::Group::replace_children_prevalidated(children);
+    host->stun::tree::Group::replace_children_prevalidated(children);
     for (auto &item : staged) elements_.push_back(std::move(item));
     widget.parts_.swap(next);
     // No external application callback, CMake/DLL runtime or new
@@ -1914,7 +1907,7 @@ void Box::set_media_environment(const MediaEnvironment& env) {
   if (root_) root_->mark_style_dirty();
 }
 
-flex::RendererCapabilities Box::renderer_capabilities() const {
+stun::graphics::RendererCapabilities Box::renderer_capabilities() const {
   if (!renderer_) return {};
   return renderer_->capabilities();
 }
@@ -2063,7 +2056,7 @@ void Box::compute_styles(Element* elem, bool parent_recomputed) {
                                time_ms_);
     notify_dirty_paint();
   }
-  elem->clear_dirty(flex::DirtyFlags::Content);
+  elem->clear_dirty(stun::layout::DirtyFlags::Content);
   for (auto* node : elem->children()) {
     if (auto* child = static_cast<Element*>(node)) compute_styles(child, true);
   }

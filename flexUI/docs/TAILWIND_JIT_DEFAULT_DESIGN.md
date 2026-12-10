@@ -115,7 +115,6 @@ struct BoxOptions {
     ThemeMode theme = ThemeMode::System;
     tailwind::UtilityJitOptions limits{};
 
-    static BoxOptions legacy_without_jit();
 };
 
 class Box {
@@ -136,7 +135,7 @@ flexUI::Box box(renderer);
 ```cpp
 flexUI::Box box(
     renderer,
-    flexUI::BoxOptions::legacy_without_jit());
+    flexUI::BoxOptions{flexUI::UtilityJitMode::Disabled});
 ```
 
 不提供进程级环境变量或编译期开关改变默认语义。需要兼容时，调用点必须显式
@@ -472,7 +471,7 @@ property 行为保持不变。
 迁移按 [实施计划](TAILWIND_JIT_DEFAULT_PLAN.md) 分阶段完成。每一阶段都必须保持
 可构建、可测试，不能暴露半实现公开 API。
 
-局部兼容回滚使用 `BoxOptions::legacy_without_jit()`，只应用于明确的未迁移调用点。
+需要关闭 JIT 的调用点使用 `BoxOptions{UtilityJitMode::Disabled}`。
 全局回滚应恢复 `BoxOptions` 的默认值并保留已经完成的 catalog/theme 内嵌能力；不通过
 运行时异常捕获自动切回无 JIT 模式。
 

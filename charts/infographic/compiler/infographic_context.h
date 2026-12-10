@@ -1,6 +1,6 @@
 #pragma once
 
-#include <flex/core/expr_c.h>
+#include <expression/expr_c.h>
 #include <ir/unified_infographic.h>
 #include "infographic_token.h"
 #include <memory>

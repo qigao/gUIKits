@@ -335,8 +335,8 @@ void CalendarWidget::render_selected_day(RenderCommandList& commands, const Elem
 
 bool CalendarWidget::handle_event(const Event& event, Element& elem) {
   const auto metrics = calendar_grid_metrics(elem);
-  const flex::Vec2 local_pos =
-      detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+  const stun::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
   float local_x = local_pos.x, local_y = local_pos.y;
 
   if (event.type == EventType::MouseMove) {

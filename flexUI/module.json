@@ -10,10 +10,12 @@
     "examples/streamflow",
     "examples/telemoji",
     "examples/toadstudio",
+    "examples/vector_gallery",
     "modules/controller",
     "modules/desktop",
     "modules/plugin_host",
     "modules/services",
+    "modules/tango",
     "modules/tailwindcss",
     "tests"
   ],
@@ -68,9 +70,9 @@
       "kind": "static",
       "public": {
         "deps": [
-          "flex_runtime",
-          "flex_render",
-          "flex_animation",
+          "stun_tree",
+          "stun_graphics",
+          "stun_layout",
           "flexUI_tailwindcss",
           "flexUI_tailwind_native",
           "salts",
@@ -87,7 +89,8 @@
       "private": {
         "deps": [
           "lexbor",
-          "flex_compiler",
+          "stun_expression",
+          "stun_stb_sprintf",
           "unicode",
           "tree_sitter",
           "pugixml",

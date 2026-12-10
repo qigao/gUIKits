@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 90
     env:
       NANOGUI_VCPKG_INSTALLED_DIR: build/vcpkg-mingw
-      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.12/windows-x64
+      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.14/windows-x64
       SALTS_BASE_ROOT: build/sdk/windows-llvm-mingw-x64/salts-base
       CMETA_ROOT: build/sdk/windows-llvm-mingw-x64/cmeta
       SALTS_UTILS_ROOT: build/sdk/windows-llvm-mingw-x64/salts-utils

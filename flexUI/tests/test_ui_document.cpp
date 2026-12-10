@@ -6,6 +6,7 @@
 
 #include <tinytest.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -19,30 +20,25 @@ namespace {
 
 const char *valid_document() {
   return R"(
-    ui MainWindow {
-      div root {
-        utility: "flex",
-        class: "app-shell",
-        role: "application",
-
-        button save {
-          text: "Save",
-          focusable: true,
-          tab_index: 2,
-          attr.label: "Save document",
-          on.click: "save_document",
-          disabled: false
-        }
-      }
-    }
+    <ui name="MainWindow" xmlns:on="urn:flexui:event" xmlns:attr="urn:flexui:attribute">
+      <div id="root" utility="flex" class="app-shell" role="application">
+        <button id="save"
+          text="Save"
+          focusable="true"
+          tabindex="2"
+          attr:label="Save document"
+          on:click="save_document"
+          disabled="false"/>
+      </div>
+    </ui>
   )";
 }
 
 } // namespace
 
 spec("Flex UI documents instantiate Box-owned Element trees") {
-  it("compiles an immutable program without replacing the parse API") {
-    const auto compiled = flexUI::compile_ui_document(valid_document());
+  it("compiles XML into an immutable program") {
+    const auto compiled = flexUI::compile_ui_xml(valid_document());
     check(static_cast<bool>(compiled));
     check_not_null(compiled.program.get());
     check_equal(compiled.program->name(), "MainWindow");
@@ -54,7 +50,7 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     check(static_cast<bool>(instantiated));
     check_equal(instantiated.tree.root, box.get_by_id("root"));
 
-    const auto parsed = flexUI::parse_ui_document(valid_document());
+    const auto parsed = flexUI::parse_ui_xml(valid_document());
     check(static_cast<bool>(parsed));
     check_equal(parsed.definition->name, compiled.program->name());
   }
@@ -119,13 +115,11 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
 
   it("lowers supported event properties with source spans") {
     const char *source =
-        "ui Main {\n"
-        "  button save {\n"
-        "    on.click: \"save_document\"\n"
-        "  }\n"
-        "}\n";
+        "<ui name=\"Main\" xmlns:on=\"urn:flexui:event\">\n"
+        "  <button id=\"save\" on:click=\"save_document\"/>\n"
+        "</ui>\n";
 
-    const auto compiled = flexUI::compile_ui_document(source);
+    const auto compiled = flexUI::compile_ui_xml(source);
     check(static_cast<bool>(compiled));
     check_equal(compiled.program->event_bindings().size(), 1);
 
@@ -133,8 +127,8 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     check(binding.event == flexUI::UiEventKind::Click);
     check_equal(binding.element_id, "save");
     check_equal(binding.handler, "save_document");
-    check_equal(binding.source.line, 3);
-    check_equal(binding.source.column, 5);
+    check_equal(binding.source.line, 2);
+    check_equal(binding.source.column, 4);
     check_equal(binding.source.length, 8);
 
     flexUI::Box box(nullptr);
@@ -146,13 +140,10 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("finds compiled handlers by element and event kind") {
-    const auto compiled = flexUI::compile_ui_document(R"(
-      ui Main {
-        button save {
-          on.click: "save_document",
-          on.key_down: "save_shortcut"
-        }
-      }
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:on="urn:flexui:event">
+        <button id="save" on:click="save_document" on:key_down="save_shortcut"/>
+      </ui>
     )");
     check(static_cast<bool>(compiled));
 
@@ -179,14 +170,14 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("distinguishes element ids with colliding symbols") {
-    check(flex::Symbol("costarring") == flex::Symbol("liquid"));
-    const auto compiled = flexUI::compile_ui_document(R"(
-      ui Main {
-        div root {
-          button costarring { on.click: "first_handler" }
-          button liquid { on.click: "second_handler" }
-        }
-      }
+    check(stun::graphics::Symbol("costarring") == stun::graphics::Symbol("liquid"));
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:on="urn:flexui:event">
+        <div id="root">
+          <button id="costarring" on:click="first_handler"/>
+          <button id="liquid" on:click="second_handler"/>
+        </div>
+      </ui>
     )");
     check(static_cast<bool>(compiled));
 
@@ -203,8 +194,10 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("keeps compiled handlers independent from compatibility attributes") {
-    const auto compiled = flexUI::compile_ui_document(R"(
-      ui Main { button save { on.click: "save_document" } }
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:on="urn:flexui:event">
+        <button id="save" on:click="save_document"/>
+      </ui>
     )");
     check(static_cast<bool>(compiled));
 
@@ -230,118 +223,108 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
 
   it("rejects unknown events and configured event limits during compilation") {
     const char *unknown_source = R"(
-      ui Main { button save { on.explode: "save_document" } }
+      <ui name="Main" xmlns:on="urn:flexui:event">
+        <button id="save" on:explode="save_document"/>
+      </ui>
     )";
-    const auto parsed = flexUI::parse_ui_document(unknown_source);
-    check(static_cast<bool>(parsed));
-
-    const auto unknown = flexUI::compile_ui_document(unknown_source);
+    const auto unknown = flexUI::compile_ui_xml(unknown_source);
     check_false(static_cast<bool>(unknown));
     check(unknown.error.code == UiDocumentErrorCode::UnknownEvent);
 
     flexUI::UiDocumentLimits limits;
     limits.max_event_bindings = 0;
-    const auto over_limit = flexUI::compile_ui_document(valid_document(), {}, limits);
+    const auto over_limit = flexUI::compile_ui_xml(valid_document(), limits);
     check_false(static_cast<bool>(over_limit));
     check(over_limit.error.code == UiDocumentErrorCode::EventBindingLimitExceeded);
   }
 
-  it("rejects a duplicate event binding at its later source location") {
-    const auto compiled = flexUI::compile_ui_document(
-        "ui Main {\n"
-        "  button save {\n"
-        "    on.click: \"save_document\",\n"
-        "    on.click: \"save_again\"\n"
-        "  }\n"
-        "}\n");
+  it("rejects a duplicate event binding at the owning XML element") {
+    const auto compiled = flexUI::compile_ui_xml(
+        "<ui name=\"Main\" xmlns:on=\"urn:flexui:event\">\n"
+        "  <button id=\"save\" on:click=\"save_document\" on:click=\"save_again\"/>\n"
+        "</ui>\n");
 
     check_false(static_cast<bool>(compiled));
     check(compiled.error.code == UiDocumentErrorCode::DuplicateEventBinding);
-    check_equal(compiled.error.line, 4);
-    check_equal(compiled.error.column, 5);
-    check_contains(compiled.error.message, "save");
+    check_equal(compiled.error.line, 2);
+    check_equal(compiled.error.column, 4);
+    check_contains(compiled.error.message, "on.click");
   }
 
-  it("preserves last-write-wins for duplicate ordinary properties") {
-    const auto parsed = flexUI::parse_ui_document(R"(
-      ui Main {
-        label status {
-          text: "Loading",
-          text: "Ready"
-        }
-      }
+  it("rejects duplicate ordinary XML attributes") {
+    const auto parsed = flexUI::parse_ui_xml(R"(
+      <ui name="Main">
+        <label id="status" text="Loading" text="Ready"/>
+      </ui>
     )");
 
-    check(static_cast<bool>(parsed));
-    const auto value = parsed.definition->root.properties.find("text");
-    check(value != parsed.definition->root.properties.end());
-    check_equal(std::get<std::string>(value->second), "Ready");
+    check_false(static_cast<bool>(parsed));
+    check(parsed.error.code == UiDocumentErrorCode::InvalidProperty);
   }
 
   it("keeps duplicate binding diagnostics stable at the unique-property limit") {
     flexUI::UiDocumentLimits limits;
     limits.max_properties_per_node = 1;
 
-    const auto duplicate_event = flexUI::compile_ui_document(
-        "ui Main {\n"
-        "  button save {\n"
-        "    on.click: \"save_document\",\n"
-        "    on.click: \"save_again\"\n"
-        "  }\n"
-        "}\n",
-        {}, limits);
+    const auto duplicate_event = flexUI::compile_ui_xml(
+        "<ui name=\"Main\" xmlns:on=\"urn:flexui:event\">\n"
+        "  <button id=\"save\" on:click=\"save_document\" on:click=\"save_again\"/>\n"
+        "</ui>\n", limits);
     check_false(static_cast<bool>(duplicate_event));
     check(duplicate_event.error.code ==
           UiDocumentErrorCode::DuplicateEventBinding);
-    check_equal(duplicate_event.error.line, 4);
+    check_equal(duplicate_event.error.line, 2);
 
-    const auto duplicate_binding = flexUI::compile_ui_document(
-        "ui Main {\n"
-        "  label status {\n"
-        "    bind.text: $status_text,\n"
-        "    bind.text: $replacement_text\n"
-        "  }\n"
-        "}\n",
-        {}, limits);
+    const auto duplicate_binding = flexUI::compile_ui_xml(
+        "<ui name=\"Main\" xmlns:bind=\"urn:flexui:binding\">\n"
+        "  <label id=\"status\" bind:text=\"$status_text\" bind:text=\"$replacement_text\"/>\n"
+        "</ui>\n", limits);
     check_false(static_cast<bool>(duplicate_binding));
     check(duplicate_binding.error.code ==
           UiDocumentErrorCode::DuplicateBindingTarget);
-    check_equal(duplicate_binding.error.line, 4);
+    check_equal(duplicate_binding.error.line, 2);
 
-    const auto ordinary = flexUI::parse_ui_document(R"(
-      ui Main { label status { text: "Loading", text: "Ready" } }
-    )", {}, limits);
-    check(static_cast<bool>(ordinary));
+    const auto ordinary = flexUI::parse_ui_xml(R"(
+      <ui name="Main">
+        <label id="status" text="Loading" text="Ready"/>
+      </ui>
+    )", limits);
+    check_false(static_cast<bool>(ordinary));
+    check(ordinary.error.code == UiDocumentErrorCode::InvalidProperty);
   }
 
   it("lowers typed string and MIR class bindings") {
     const char *source =
-        "ui Main {\n"
-        "  label status {\n"
-        "    bind.text: $status_text,\n"
-        "    bind.class_active: ${enabled}\n"
-        "  }\n"
-        "}\n";
+        "<ui name=\"Main\" xmlns:bind=\"urn:flexui:binding\">\n"
+        "  <label id=\"status\" bind:text=\"$status_text\" bind:class_active=\"${enabled}\"/>\n"
+        "</ui>\n";
 
-    const auto compiled = flexUI::compile_ui_document(source);
+    const auto compiled = flexUI::compile_ui_xml(source);
     info("compile error: code=%d message=%s at %d:%d",
          static_cast<int>(compiled.error.code), compiled.error.message.c_str(),
          compiled.error.line, compiled.error.column);
     check(static_cast<bool>(compiled));
     check_equal(compiled.program->bindings().size(), 2);
 
-    const auto &text = compiled.program->bindings()[0];
-    check(text.target == flexUI::UiBindingTargetKind::Text);
+    const auto &bindings = compiled.program->bindings();
+    const auto text_binding = std::find_if(bindings.begin(), bindings.end(), [](const auto &binding) {
+      return binding.target == flexUI::UiBindingTargetKind::Text;
+    });
+    check(text_binding != bindings.end());
+    const auto &text = *text_binding;
     check(text.source == flexUI::UiBindingSourceKind::StringInput);
     check_equal(text.element_id, "status");
     check_equal(text.expression, "status_text");
     check_equal(text.dependencies.size(), 1);
     check_equal(text.dependencies.front(), "status_text");
     check_false(text.uses_jit);
-    check_equal(text.source_span.line, 3);
+    check_equal(text.source_span.line, 2);
 
-    const auto &active = compiled.program->bindings()[1];
-    check(active.target == flexUI::UiBindingTargetKind::ClassToggle);
+    const auto active_binding = std::find_if(bindings.begin(), bindings.end(), [](const auto &binding) {
+      return binding.target == flexUI::UiBindingTargetKind::ClassToggle;
+    });
+    check(active_binding != bindings.end());
+    const auto &active = *active_binding;
     check(active.source == flexUI::UiBindingSourceKind::BoolExpression);
     check_equal(active.target_name, "active");
     check_equal(active.expression, "enabled");
@@ -350,17 +333,14 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("installs compiled bindings without recompiling MIR") {
-    auto compiled = flexUI::compile_ui_document(R"(
-      ui Main {
-        div root {
-          label status {
-            bind.text: $status_text,
-            bind.class_active: ${enabled}
-          }
-          div class_list { bind.classes: $status_classes }
-          div utility_list { bind.utilities: $status_utilities }
-        }
-      }
+    auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <div id="root">
+          <label id="status" bind:text="$status_text" bind:class_active="${enabled}"/>
+          <div id="class_list" bind:classes="$status_classes"/>
+          <div id="utility_list" bind:utilities="$status_utilities"/>
+        </div>
+      </ui>
     )");
     check(static_cast<bool>(compiled));
 
@@ -402,13 +382,10 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("rolls back a failed compiled binding installation") {
-    const auto compiled = flexUI::compile_ui_document(R"(
-      ui Main {
-        label status {
-          bind.text: $status_text,
-          bind.class_active: ${missing_flag}
-        }
-      }
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <label id="status" bind:text="$status_text" bind:class_active="${missing_flag}"/>
+      </ui>
     )");
     check(static_cast<bool>(compiled));
 
@@ -426,7 +403,7 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     check_false(static_cast<bool>(instantiated));
     check(instantiated.error.code ==
           UiDocumentErrorCode::BindingInstallFailed);
-    check_equal(instantiated.error.line, 5);
+    check_equal(instantiated.error.line, 3);
     check_null(box.root());
     check_null(box.get_by_id("status"));
     check_equal(box.get_by_id("existing"), existing);
@@ -443,69 +420,54 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     check_equal(existing->text(), "Seed");
   }
 
-  it("rejects a duplicate binding target at its later source location") {
-    const auto compiled = flexUI::compile_ui_document(
-        "ui Main {\n"
-        "  label status {\n"
-        "    bind.text: $status_text,\n"
-        "    bind.text: $replacement_text\n"
-        "  }\n"
-        "}\n");
+  it("rejects a duplicate binding target at the owning XML element") {
+    const auto compiled = flexUI::compile_ui_xml(
+        "<ui name=\"Main\" xmlns:bind=\"urn:flexui:binding\">\n"
+        "  <label id=\"status\" bind:text=\"$status_text\" bind:text=\"$replacement_text\"/>\n"
+        "</ui>\n");
 
     check_false(static_cast<bool>(compiled));
     check(compiled.error.code == UiDocumentErrorCode::DuplicateBindingTarget);
-    check_equal(compiled.error.line, 4);
-    check_equal(compiled.error.column, 5);
-    check_contains(compiled.error.message, "status");
+    check_equal(compiled.error.line, 2);
+    check_equal(compiled.error.column, 4);
+    check_contains(compiled.error.message, "bind.text");
   }
 
   it("rejects conflicting class-list ownership during compilation") {
-    const auto compiled = flexUI::compile_ui_document(
-        "ui Main {\n"
-        "  div status {\n"
-        "    bind.classes: $status_classes,\n"
-        "    bind.class_active: ${enabled}\n"
-        "  }\n"
-        "}\n");
+    const auto compiled = flexUI::compile_ui_xml(
+        "<ui name=\"Main\" xmlns:bind=\"urn:flexui:binding\">\n"
+        "  <div id=\"status\" bind:classes=\"$status_classes\" bind:class_active=\"${enabled}\"/>\n"
+        "</ui>\n");
 
     check_false(static_cast<bool>(compiled));
     check(compiled.error.code == UiDocumentErrorCode::BindingTargetConflict);
-    check_equal(compiled.error.line, 4);
-    check_equal(compiled.error.column, 5);
+    check_equal(compiled.error.line, 2);
+    check_equal(compiled.error.column, 4);
     check_contains(compiled.error.message, "status");
-    check_contains(compiled.error.message, "bind.class_active");
+    check_contains(compiled.error.message, "conflicts with existing class-list ownership");
 
-    const auto reverse = flexUI::compile_ui_document(R"(
-      ui Main {
-        div status {
-          bind.class_active: ${enabled},
-          bind.utilities: $status_utilities
-        }
-      }
+    const auto reverse = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <div id="status" bind:class_active="${enabled}" bind:utilities="$status_utilities"/>
+      </ui>
     )");
     check_false(static_cast<bool>(reverse));
     check(reverse.error.code == UiDocumentErrorCode::BindingTargetConflict);
 
-    const auto two_lists = flexUI::compile_ui_document(R"(
-      ui Main {
-        div status {
-          bind.classes: $status_classes,
-          bind.utilities: $status_utilities
-        }
-      }
+    const auto two_lists = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <div id="status" bind:classes="$status_classes" bind:utilities="$status_utilities"/>
+      </ui>
     )");
     check_false(static_cast<bool>(two_lists));
     check(two_lists.error.code == UiDocumentErrorCode::BindingTargetConflict);
   }
 
   it("allows independent class-token bindings on one element") {
-    const auto compiled = flexUI::compile_ui_document(R"(
-      ui Main {
-        div status {
-          bind.class_active: ${enabled},
-          bind.class_selected: ${selected}
-        }
-      }
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <div id="status" bind:class_active="${enabled}" bind:class_selected="${selected}"/>
+      </ui>
     )");
 
     check(static_cast<bool>(compiled));
@@ -513,8 +475,10 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("compiles widget value bindings during document compilation") {
-    const auto compiled = flexUI::compile_ui_document(R"(
-      ui Main { input editor { bind.value: $editor_text } }
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <input id="editor" bind:value="$editor_text"/>
+      </ui>
     )");
     check(static_cast<bool>(compiled));
     if (compiled) {
@@ -525,23 +489,29 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("rejects unknown binding targets, invalid MIR, and binding limits") {
-    const auto unknown = flexUI::compile_ui_document(R"(
-      ui Main { label status { bind.attribute: $status_text } }
+    const auto unknown = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <label id="status" bind:attribute="$status_text"/>
+      </ui>
     )");
     check_false(static_cast<bool>(unknown));
     check(unknown.error.code == UiDocumentErrorCode::UnknownBindingTarget);
 
-    const auto invalid_expression = flexUI::compile_ui_document(R"(
-      ui Main { label status { bind.class_active: ${enabled + } } }
+    const auto invalid_expression = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <label id="status" bind:class_active="${enabled + }"/>
+      </ui>
     )");
     check_false(static_cast<bool>(invalid_expression));
     check(invalid_expression.error.code == UiDocumentErrorCode::InvalidBindingExpression);
 
     flexUI::UiDocumentLimits limits;
     limits.max_bindings = 0;
-    const auto over_limit = flexUI::compile_ui_document(R"(
-      ui Main { label status { bind.text: $status_text } }
-    )", {}, limits);
+    const auto over_limit = flexUI::compile_ui_xml(R"(
+      <ui name="Main" xmlns:bind="urn:flexui:binding">
+        <label id="status" bind:text="$status_text"/>
+      </ui>
+    )", limits);
     info("binding limit error: code=%d message=%s at %d:%d",
          static_cast<int>(over_limit.error.code),
          over_limit.error.message.c_str(), over_limit.error.line,
@@ -551,7 +521,7 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
   }
 
   it("parses and installs one immutable UI definition") {
-    const auto parsed = flexUI::parse_ui_document(valid_document());
+    const auto parsed = flexUI::parse_ui_xml(valid_document());
     check(static_cast<bool>(parsed));
     check_not_null(parsed.definition.get());
     check_equal(parsed.definition->name, "MainWindow");
@@ -584,45 +554,39 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     check_false(save->has_attribute("disabled"));
   }
 
-  it("requires an explicit name when source contains multiple documents") {
-    const char *source = R"(
-      ui First { div first {} }
-      ui Second { div second {} }
-    )";
-
-    const auto ambiguous = flexUI::parse_ui_document(source);
-    check_false(static_cast<bool>(ambiguous));
-    check(ambiguous.error.code == UiDocumentErrorCode::AmbiguousDocument);
-
-    const auto selected = flexUI::parse_ui_document(source, "Second");
-    check(static_cast<bool>(selected));
-    check_equal(selected.definition->name, "Second");
-    check_equal(selected.definition->root.id, "second");
-  }
-
   it("rejects invalid root and identity contracts before touching a Box") {
-    const auto multiple_roots = flexUI::parse_ui_document(R"(
-      ui Broken { div first {} div second {} }
+    const auto multiple_roots = flexUI::parse_ui_xml(R"(
+      <ui name="Broken">
+        <div id="first"/>
+        <div id="second"/>
+      </ui>
     )");
     check_false(static_cast<bool>(multiple_roots));
     check(multiple_roots.error.code == UiDocumentErrorCode::InvalidRootCount);
 
-    const auto duplicate_id = flexUI::parse_ui_document(R"(
-      ui Broken { div root { span item {} span item {} } }
+    const auto duplicate_id = flexUI::parse_ui_xml(R"(
+      <ui name="Broken">
+        <div id="root">
+          <span id="item"/>
+          <span id="item"/>
+        </div>
+      </ui>
     )");
     check_false(static_cast<bool>(duplicate_id));
     check(duplicate_id.error.code == UiDocumentErrorCode::DuplicateElementId);
 
-    const auto alias_conflict = flexUI::parse_ui_document(R"(
-      ui Broken {
-        div root { class: "one", classes: "two" }
-      }
+    const auto alias_conflict = flexUI::parse_ui_xml(R"(
+      <ui name="Broken">
+        <div id="root" class="one" classes="two"/>
+      </ui>
     )");
     check_false(static_cast<bool>(alias_conflict));
     check(alias_conflict.error.code == UiDocumentErrorCode::InvalidProperty);
 
-    const auto invalid_type = flexUI::parse_ui_document(R"(
-      ui Broken { button save { focusable: "yes" } }
+    const auto invalid_type = flexUI::parse_ui_xml(R"(
+      <ui name="Broken">
+        <button id="save" focusable="yes"/>
+      </ui>
     )");
     check_false(static_cast<bool>(invalid_type));
     check(invalid_type.error.code == UiDocumentErrorCode::InvalidProperty);
@@ -632,44 +596,45 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     flexUI::UiDocumentLimits source_limits;
     source_limits.max_source_bytes = 4;
     const auto source_too_large =
-        flexUI::parse_ui_document("ui A { div root {} }", {}, source_limits);
+        flexUI::parse_ui_xml("<ui name=\"A\"><div id=\"root\"/></ui>", source_limits);
     check_false(static_cast<bool>(source_too_large));
     check(source_too_large.error.code == UiDocumentErrorCode::SourceTooLarge);
 
     flexUI::UiDocumentLimits node_limits;
     node_limits.max_nodes = 1;
-    const auto too_many_nodes = flexUI::parse_ui_document(R"(
-      ui A { div root { span child {} } }
-    )",
-                                                          {}, node_limits);
+    const auto too_many_nodes = flexUI::parse_ui_xml(R"(
+      <ui name="A">
+        <div id="root">
+          <span id="child"/>
+        </div>
+      </ui>
+    )", node_limits);
     check_false(static_cast<bool>(too_many_nodes));
     check(too_many_nodes.error.code == UiDocumentErrorCode::NodeLimitExceeded);
 
     flexUI::UiDocumentLimits name_limits;
     name_limits.max_string_bytes = 3;
-    const auto name_too_large = flexUI::parse_ui_document("ui Long { div id {} }", {}, name_limits);
+    const auto name_too_large = flexUI::parse_ui_xml("<ui name=\"Long\"><div id=\"id\"/></ui>", name_limits);
     check_false(static_cast<bool>(name_too_large));
     check(name_too_large.error.code == UiDocumentErrorCode::StringLimitExceeded);
 
-    std::string embedded_nul = "ui A { div root {} }";
+    std::string embedded_nul = "<ui name=\"A\"><div id=\"root\"/></ui>";
     embedded_nul.push_back('\0');
-    embedded_nul += "ui Hidden { div hidden {} }";
-    const auto truncated_source = flexUI::parse_ui_document(embedded_nul);
+    embedded_nul += "<ui name=\"Hidden\"><div id=\"hidden\"/></ui>";
+    const auto truncated_source = flexUI::parse_ui_xml(embedded_nul);
     check_false(static_cast<bool>(truncated_source));
     check(truncated_source.error.code == UiDocumentErrorCode::ParseError);
   }
 
   it("lowers declared resources into the immutable program") {
-    const auto compiled = flexUI::compile_ui_document(R"(
-      assets {
-        image logo: "images/logo.png" {
-          preload: true
-          scale: 2
-        }
-        font body: "fonts/body.ttf"
-      }
-
-      ui Main { div root {} }
+    const auto compiled = flexUI::compile_ui_xml(R"(
+      <ui name="Main">
+        <resources>
+          <resource type="image" id="logo" path="images/logo.png" preload="true" scale="2"/>
+          <resource type="font" id="body" path="fonts/body.ttf"/>
+        </resources>
+        <div id="root"/>
+      </ui>
     )");
     check(static_cast<bool>(compiled));
     check_equal(compiled.program->resources().size(), 2);
@@ -692,39 +657,22 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     flexUI::UiDocumentLimits limits;
     limits.max_resources = 1;
     const char *source = R"(
-      assets {
-        image logo: "images/logo.png"
-        font body: "fonts/body.ttf"
-      }
-
-      ui Main { div root {} }
+      <ui name="Main">
+        <resources>
+          <resource type="image" id="logo" path="images/logo.png"/>
+          <resource type="font" id="body" path="fonts/body.ttf"/>
+        </resources>
+        <div id="root"/>
+      </ui>
     )";
 
-    const auto parsed = flexUI::parse_ui_document(source, {}, limits);
-    check(static_cast<bool>(parsed));
-
-    const auto compiled = flexUI::compile_ui_document(source, {}, limits);
+    const auto compiled = flexUI::compile_ui_xml(source, limits);
     check_false(static_cast<bool>(compiled));
     check(compiled.error.code == UiDocumentErrorCode::ResourceLimitExceeded);
   }
 
-  it("selects a ui document when a sibling scene is present") {
-    const auto compiled = flexUI::compile_ui_document(R"(
-      scene Preview {
-        width: 320
-        height: 200
-        rect background { width: 320, height: 200 }
-      }
-
-      ui Inspector { div root {} }
-    )");
-    check(static_cast<bool>(compiled));
-    check_equal(compiled.program->name(), "Inspector");
-    check_equal(compiled.program->definition().root.id, "root");
-  }
-
   it("validates the target before committing detached elements") {
-    const auto parsed = flexUI::parse_ui_document(valid_document());
+    const auto parsed = flexUI::parse_ui_xml(valid_document());
     check(static_cast<bool>(parsed));
 
     flexUI::Box occupied(nullptr);
@@ -737,8 +685,10 @@ spec("Flex UI documents instantiate Box-owned Element trees") {
     check_equal(occupied.root(), existing);
     check_null(occupied.get_by_id("root"));
 
-    const auto unknown_utility = flexUI::parse_ui_document(R"(
-      ui BadUtility { div root { utility: "not-in-catalog" } }
+    const auto unknown_utility = flexUI::parse_ui_xml(R"(
+      <ui name="BadUtility">
+        <div id="root" utility="not-in-catalog"/>
+      </ui>
     )");
     check(static_cast<bool>(unknown_utility));
     flexUI::Box empty(nullptr);

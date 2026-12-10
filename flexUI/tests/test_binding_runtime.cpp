@@ -85,22 +85,22 @@ spec("Element exposes HTML-style class and custom property APIs") {
     element.add_classes(
         " flex items-center  data-[state=open]:bg-accent rounded-md ");
 
-    check(element.has_class(flex::Symbol("flex")));
-    check(element.has_class(flex::Symbol("items-center")));
-    check(element.has_class(flex::Symbol("data-[state=open]:bg-accent")));
+    check(element.has_class(stun::graphics::Symbol("flex")));
+    check(element.has_class(stun::graphics::Symbol("items-center")));
+    check(element.has_class(stun::graphics::Symbol("data-[state=open]:bg-accent")));
     check_equal(element.class_names().size(), 4);
 
     element.set_attribute("class", "grid gap-4 grid-cols-2");
-    check_false(element.has_class(flex::Symbol("flex")));
-    check(element.has_class(flex::Symbol("grid")));
+    check_false(element.has_class(stun::graphics::Symbol("flex")));
+    check(element.has_class(stun::graphics::Symbol("grid")));
     check(element.has_attribute("class"));
     check_equal(*element.attribute("class"), "gap-4 grid grid-cols-2");
 
     element.toggle_class("hidden", true);
-    check(element.has_class(flex::Symbol("hidden")));
+    check(element.has_class(stun::graphics::Symbol("hidden")));
     check(element.replace_class("hidden", "block"));
-    check_false(element.has_class(flex::Symbol("hidden")));
-    check(element.has_class(flex::Symbol("block")));
+    check_false(element.has_class(stun::graphics::Symbol("hidden")));
+    check(element.has_class(stun::graphics::Symbol("block")));
 
     element.remove_attribute("class");
     check(element.class_names().empty());
@@ -149,8 +149,8 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
                                            "progress * 200", "px");
 
     box.update();
-    check(label->has_class(flex::Symbol("active")));
-    check(label->has_class(flex::Symbol("has-progress")));
+    check(label->has_class(stun::graphics::Symbol("active")));
+    check(label->has_class(stun::graphics::Symbol("has-progress")));
     check_equal(*label->attribute("data-state"), "open");
     check_equal(label->text(), "Ready");
     check_equal(*label->custom_property("--progress"), "50px");
@@ -168,8 +168,8 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
     runtime.inputs().set_bool("enabled", false);
     runtime.inputs().set_string("title", "Paused");
     box.update();
-    check_false(label->has_class(flex::Symbol("active")));
-    check(label->has_class(flex::Symbol("has-progress")));
+    check_false(label->has_class(stun::graphics::Symbol("active")));
+    check(label->has_class(stun::graphics::Symbol("has-progress")));
     check_equal(*label->attribute("data-state"), "closed");
     check_equal(label->text(), "Paused");
     check_equal(*label->custom_property("--progress"), "100px");
@@ -199,13 +199,13 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
         runtime.targets().bind_class(*root, "visible", "visible");
     const auto text_binding = runtime.targets().bind_text(*root, "text");
     box.update();
-    check(root->has_class(flex::Symbol("visible")));
+    check(root->has_class(stun::graphics::Symbol("visible")));
     check_equal(root->text(), "bound");
 
     check(runtime.targets().unbind(class_binding.id));
     check(runtime.targets().unbind(text_binding.id));
-    check_false(root->has_class(flex::Symbol("visible")));
-    check(root->has_class(flex::Symbol("base")));
+    check_false(root->has_class(stun::graphics::Symbol("visible")));
+    check(root->has_class(stun::graphics::Symbol("base")));
     check_equal(root->text(), "original");
   }
 
@@ -221,9 +221,9 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
     const auto classes_binding =
         runtime.targets().bind_classes(*root, "classes");
     box.update();
-    check(root->has_class(flex::Symbol("flex")));
-    check(root->has_class(flex::Symbol("gap-4")));
-    check_false(root->has_class(flex::Symbol("base")));
+    check(root->has_class(stun::graphics::Symbol("flex")));
+    check(root->has_class(stun::graphics::Symbol("gap-4")));
+    check_false(root->has_class(stun::graphics::Symbol("base")));
     check(root->computed_style->display == flexUI::Display::Flex);
 
     runtime.inputs().set_string("classes", "hidden");
@@ -234,9 +234,9 @@ spec("UiBindingRuntime projects typed C++ inputs through MIR") {
                     std::invalid_argument);
 
     check(runtime.targets().unbind(classes_binding.id));
-    check(root->has_class(flex::Symbol("base")));
-    check(root->has_class(flex::Symbol("rounded-md")));
-    check_false(root->has_class(flex::Symbol("flex")));
+    check(root->has_class(stun::graphics::Symbol("base")));
+    check(root->has_class(stun::graphics::Symbol("rounded-md")));
+    check_false(root->has_class(stun::graphics::Symbol("flex")));
   }
 
   it("binds explicit utilities without creating a second target owner") {

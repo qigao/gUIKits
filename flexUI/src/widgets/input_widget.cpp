@@ -368,7 +368,7 @@ float draw_input_segmented_with_shadows(
       const bool use_blur = commands.capabilities().blur && shadow.blur_radius > 0.0f;
       if (use_blur) {
         commands.save();
-        commands.set_blur(flex::BlurFilter(shadow.blur_radius));
+        commands.set_blur(stun::graphics::BlurFilter(shadow.blur_radius));
       }
       draw_input_segmented(commands, text, x + shadow.offset_x,
                            y + shadow.offset_y, style, metrics, shadow.color);
@@ -1258,8 +1258,8 @@ bool InputWidget::handle_composition_end(const Event& event, Element& elem) {
 bool InputWidget::handle_mouse_down(const Event& event, Element& elem) {
   if (!textedit_) return false;
 
-  const flex::Vec2 local_pos =
-      detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+  const stun::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
   const size_t index = x_to_index(local_pos.x, elem);
   textedit_->set_cursor(static_cast<int>(index));
   drag_anchor_ = static_cast<int>(index);
@@ -1276,8 +1276,8 @@ bool InputWidget::handle_mouse_move(const Event& event, Element& elem) {
     const int old_cursor = textedit_->cursor();
     const int old_selection_start = textedit_->selection_start();
     const int old_selection_end = textedit_->selection_end();
-    const flex::Vec2 local_pos =
-        detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+    const stun::graphics::Vec2 local_pos =
+        detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
     const size_t index = x_to_index(local_pos.x, elem);
     textedit_->set_selection(drag_anchor_, static_cast<int>(index));
     if (textedit_->cursor() != old_cursor ||

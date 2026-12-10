@@ -6,8 +6,10 @@
 #include "dotgraph/flex_dotgraph.h"
 #include "dotgraph/flexui_dotgraph.h"
 #include "dotgraph_renderer.h"
-#include "flex/core/component.h"
-#include "flex/core/svg.h"
+
+#include <stun/tree/component.h>
+#include <stun/tree/svg.h>
+
 #include "flexUI/box.h"
 #include "flexUI/element.h"
 
@@ -274,14 +276,14 @@ spec("dotgraph") {
     group("Flex adapter") {
         it("preserves the standard Svg component for backend-neutral Flex") {
             flex::register_dotgraph_component();
-            flex::Props props;
+            stun::tree::Props props;
             props["code"] = std::string("digraph { A -> B; }");
             props["width"] = 320.0f;
             props["height"] = 200.0f;
 
-            auto node = flex::create_component_instance("dotgraph", props);
+            auto node = stun::tree::create_component_instance("dotgraph", props);
             check_not_null(node.get());
-            auto svg = std::dynamic_pointer_cast<flex::Svg>(node);
+            auto svg = std::dynamic_pointer_cast<stun::tree::Svg>(node);
             check_not_null(svg.get());
             check_false(svg->data().empty());
             check_true(std::fabs((svg->layout_width()) - (320.0f)) <= (1e-5f));

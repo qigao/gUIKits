@@ -2,7 +2,7 @@
 #include <cmath>
 #include <string_view>
 
-#include <flex.h>
+#include <charts/ui/scene_types.h>
 #include <flexinfographic.h>
 #include <flexui_infographic.h>
 #include <infographic_component.h>

@@ -2,11 +2,12 @@
 #include <layout_renderer.h>
 #include <layout/layout_engine.h>
 #include <render_helpers.h>
-#include <flex/runtime/group.h>
-#include <flex/runtime/shape.h>
-#include <flex/runtime/text.h>
-#include <flex/runtime/component.h>
-#include <flex.h>
+
+#include <charts/ui/scene_types.h>
+
+
+
+
 #include <cmath>
 #include <parser/unified_parser.h>
 #include <core/tlog.h>
@@ -33,7 +34,7 @@ void InfographicComponent::register_component() {
                 return nullptr;
             }
 
-            auto instance = flex::Instance::create(width, height);
+            auto instance = flex::PlotScene::create(width, height);
             flex::Group* root = InfographicComponent::build(*result.infographic, *instance,
                                                              width, height);
             if (!root) return nullptr;
@@ -43,17 +44,17 @@ void InfographicComponent::register_component() {
         });
 }
 
-flex::Group* InfographicComponent::build(const UnifiedInfographic& info, flex::Instance& instance) {
+flex::Group* InfographicComponent::build(const UnifiedInfographic& info, flex::PlotScene& instance) {
     return build(info, instance, 600.0f, 500.0f);
 }
 
-flex::Group* InfographicComponent::build(const UnifiedInfographic& info, flex::Instance& instance,
+flex::Group* InfographicComponent::build(const UnifiedInfographic& info, flex::PlotScene& instance,
                                          float width, float height) {
     return build(info, instance, width, height, {});
 }
 
 flex::Group* InfographicComponent::build(
-    const UnifiedInfographic& info, flex::Instance& instance, float width,
+    const UnifiedInfographic& info, flex::PlotScene& instance, float width,
     float height, const InfographicComponentBuildOptions& options) {
     flex::ArenaAllocator& arena = *instance.object_allocator();
     

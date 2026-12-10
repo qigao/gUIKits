@@ -30,7 +30,7 @@ public:
             drag_start_y_ = event.y;
 
             const auto parent_pos =
-                detail::css_render_to_parent_content(&elem, flex::Vec2(event.x, event.y));
+                detail::css_render_to_parent_content(&elem, stun::graphics::Vec2(event.x, event.y));
             offset_x_ = parent_pos.x - elem.x();
             offset_y_ = parent_pos.y - elem.y();
 
@@ -53,7 +53,7 @@ public:
 
             if (dragging_ && elem.computed_style) {
                 const auto parent_pos =
-                    detail::css_render_to_parent_content(&elem, flex::Vec2(event.x, event.y));
+                    detail::css_render_to_parent_content(&elem, stun::graphics::Vec2(event.x, event.y));
                 elem.computed_style->left = parent_pos.x - offset_x_;
                 elem.computed_style->top = parent_pos.y - offset_y_;
                 elem.mark_layout_dirty();

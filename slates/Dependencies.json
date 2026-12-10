@@ -1,6 +1,5 @@
 {
   "targets": {
-    "box2d": { "provider": { "root": "$vcpkg", "port": "box2d" } },
     "boost_nowide": {
       "when": { "os": "windows" },
       "provider": { "root": "$vcpkg", "port": "boost-nowide" }
@@ -45,17 +44,12 @@
       ]
     },
     "pugixml": { "provider": { "root": "$vcpkg", "port": "pugixml" } },
-    "sdl2": {
-      "when": { "os": ["windows", "linux", "macos"] },
-      "provider": { "root": "$vcpkg", "port": "sdl2" }
-    },
     "stb": { "provider": { "root": "$vcpkg", "port": "stb" } },
     "tree_sitter": { "provider": { "root": "$vcpkg", "port": "tree-sitter" } },
     "tree_sitter_c": {
       "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "root": "$vcpkg", "port": "tree-sitter-c" }
     },
-    "zlib": { "provider": { "root": "$vcpkg", "port": "zlib" } },
-    "zstd": { "provider": { "root": "$vcpkg", "port": "zstd" } }
+    "zlib": { "provider": { "root": "$vcpkg", "port": "zlib" } }
   }
 }

@@ -1,7 +1,7 @@
 #pragma once
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
-#include "backends/opengl/init.h"
+#include <graphics/gcanvas.h>
 #include <flexUI/host_bridge.h>
 #include "host_media_bridge.h"
 #include "win32_ime_helper.h"
@@ -9,7 +9,6 @@
 #define GLFW_EXPOSE_NATIVE_WIN32
 #include <GLFW/glfw3native.h>
 #endif
-#include <flex/bridge/renderer.h>
 #include <iostream>
 #include <fstream>
 #include <vector>
@@ -22,7 +21,7 @@ namespace flexUI {
 class Box;
 }
 
-namespace flex {
+namespace flexui_examples {
 
 class GlfwApp {
 public:
@@ -31,7 +30,6 @@ public:
 
     virtual ~GlfwApp() {
         renderer_.reset();
-        flex::opengl_backend::shutdown();
 #ifdef _WIN32
         if (window_ && original_wnd_proc) {
             flexui_examples::win32_ime::restore_window_proc(glfwGetWin32Window(window_), original_wnd_proc);
@@ -91,13 +89,8 @@ public:
 
         glfwSwapInterval(1);
 
-        flex::opengl_backend::init();
-        flex::opengl_backend::register_backend();
-        canvas_.get_proc_address = [](void*, const char* name) {
-            return reinterpret_cast<flex::opengl_backend::OpenGLProcAddress>(
-                glfwGetProcAddress(name));
-        };
-        renderer_ = flex::opengl_backend::create_renderer(&canvas_);
+        renderer_ = stun::graphics::gcanvas::create_external_opengl_renderer(
+            [](void*, const char* name) { return glfwGetProcAddress(name); });
 
         if (!renderer_) {
             std::cerr << "Renderer creation failed" << std::endl;
@@ -150,7 +143,7 @@ public:
     float mouse_y() const { return (float)mouse_y_; }
 
     // Accessors
-    Renderer* renderer() { return renderer_.get(); }
+    stun::graphics::Renderer* renderer() { return renderer_.get(); }
     GLFWwindow* window() { return window_; }
     int width() const { return width_; }
     int height() const { return height_; }
@@ -251,7 +244,7 @@ protected:
     }
 
     bool load_font(const char* name, const char* path) {
-        return flex::opengl_backend::load_font(name, path);
+        return renderer_->register_font(name, path);
     }
 
     void sync_ime_caret(flexUI::Box* box) {
@@ -388,8 +381,7 @@ private:
     double mouse_x_ = 0, mouse_y_ = 0;
 
     GLFWwindow* window_ = nullptr;
-    flex::opengl_backend::OpenGLCanvas canvas_;
-    std::unique_ptr<Renderer> renderer_;
+    std::unique_ptr<stun::graphics::Renderer> renderer_;
     std::string current_cursor_name_ = "default";
     std::string current_color_scheme_ = "normal";
     GLFWcursor* arrow_cursor_ = nullptr;
@@ -404,4 +396,4 @@ private:
 inline WNDPROC GlfwApp::original_wnd_proc = nullptr;
 #endif
 
-} // namespace flex
+} // namespace flexui_examples

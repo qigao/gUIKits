@@ -1042,7 +1042,7 @@ float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle*
       const bool use_blur = commands.capabilities().blur && shadow.blur_radius > 0.0f;
       if (use_blur) {
         commands.save();
-        commands.set_blur(flex::BlurFilter(shadow.blur_radius));
+        commands.set_blur(stun::graphics::BlurFilter(shadow.blur_radius));
       }
       emit_segments(x + shadow.offset_x, baseline_y + shadow.offset_y,
                     shadow.color);
@@ -1400,7 +1400,7 @@ void emit_text_block(RenderCommandList& commands, const TextLayoutBlock& block) 
       const bool use_blur = commands.capabilities().blur && shadow.blur_radius > 0.0f;
       if (use_blur) {
         commands.save();
-        commands.set_blur(flex::BlurFilter(shadow.blur_radius));
+        commands.set_blur(stun::graphics::BlurFilter(shadow.blur_radius));
       }
       emit_line_segments(line, shadow.color, shadow.offset_x,
                          shadow.offset_y);

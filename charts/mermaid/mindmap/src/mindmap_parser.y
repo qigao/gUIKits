@@ -13,7 +13,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
-#include "flex/core/expr_c.h"
+#include "expression/expr_c.h"
 #include "mindmap/mindmap_ast.h"
 
 static int parse_indent_val(const char* s) {

@@ -20,7 +20,7 @@ namespace flexUI {
 
 namespace {
 
-using flex::operator*;
+using stun::graphics::operator*;
 
 constexpr float kWheelScrollStep = 40.0f;
 constexpr float kScrollEpsilon = 0.001f;
@@ -280,13 +280,13 @@ bool dispatch_scroll_to_ancestor(Element *start, ScrollFn &&scroll_fn, Event &ev
 }
 
 Element *hit_test_element(Box *box, Element *elem, float x, float y,
-                          const flex::Transform &parent_transform) {
+                          const stun::graphics::Transform &parent_transform) {
   if (!elem || !elem->is_visible())
     return nullptr;
 
-  const flex::Transform element_transform =
+  const stun::graphics::Transform element_transform =
       parent_transform * detail::local_css_render_transform(elem);
-  const flex::Vec2 local_pos = flex::inverse(element_transform) * flex::Vec2(x, y);
+  const stun::graphics::Vec2 local_pos = stun::graphics::inverse(element_transform) * stun::graphics::Vec2(x, y);
   const bool inside = local_pos.x >= 0.0f && local_pos.x <= elem->width() && local_pos.y >= 0.0f &&
                       local_pos.y <= elem->height();
   const bool clip_children =
@@ -310,10 +310,10 @@ Element *hit_test_element(Box *box, Element *elem, float x, float y,
     }
   }
 
-  flex::Transform content_transform = element_transform;
+  stun::graphics::Transform content_transform = element_transform;
   if (elem->scroll_x() != 0.0f || elem->scroll_y() != 0.0f) {
     content_transform =
-        content_transform * flex::make_translation(-elem->scroll_x(), -elem->scroll_y());
+        content_transform * stun::graphics::make_translation(-elem->scroll_x(), -elem->scroll_y());
   }
 
   const auto &ch = elem->children();
@@ -711,7 +711,7 @@ void EventDispatcher::set_focus(Element *elem) {
 }
 
 Element *EventDispatcher::hit_test(Element *elem, float x, float y) {
-  Element *hit = hit_test_element(box_, elem, x, y, flex::Transform{});
+  Element *hit = hit_test_element(box_, elem, x, y, stun::graphics::Transform{});
   while (hit && hit->is_widget_owned()) {
     hit = hit->parent_elem();
   }

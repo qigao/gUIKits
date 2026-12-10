@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "flex/core/expr_c.h"
+#include "expression/expr_c.h"
 #include "quadrant/quadrant_ast.h"
 #include "quadrant_parser_gen.h"
 

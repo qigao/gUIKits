@@ -4,7 +4,7 @@
 #include <android/native_window_jni.h>
 #include <jni.h>
 
-#include <flex/render/engines/gcanvas.h>
+#include <graphics/gcanvas.h>
 #include <flexUI/text_util.h>
 #include <gcanvas/platform/android_egl.hpp>
 
@@ -46,7 +46,7 @@ public:
       config.host = surface_->host_callbacks();
       config.metrics = metrics(density);
       canvas_ = gcanvas::opengles::create_context(config);
-      renderer_ = flex::render::engines::gcanvas::create_renderer(*canvas_);
+      renderer_ = stun::graphics::gcanvas::create_renderer(*canvas_);
       renderer_->register_font(flexUI::get_emoji_font_name(), emoji_font_);
       auto result = chat_.builder().renderer(renderer_.get()).build();
       if (!result)
@@ -151,7 +151,7 @@ private:
   std::string emoji_font_;
   std::unique_ptr<gcanvas::android::AndroidEglHost> surface_;
   std::unique_ptr<gcanvas::Context> canvas_;
-  std::unique_ptr<flex::Renderer> renderer_;
+  std::unique_ptr<stun::graphics::Renderer> renderer_;
   std::unique_ptr<flexUI::DesktopApplication> application_;
   telemoji::Clock::time_point previous_{};
   int previous_field_ = -2;

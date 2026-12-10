@@ -2,13 +2,13 @@
 
 #include <ir/unified_infographic.h>
 #include <layout/layout_engine.h>
-#include <flex/runtime/allocator.h>
-#include <flex/runtime/group.h>
+
+#include <charts/ui/scene_types.h>
+
 #include <memory>
 #include <string>
 
 namespace flex {
-class Instance;
 }
 
 namespace flex::modules::infographic {
@@ -19,7 +19,7 @@ struct LayoutRenderContext {
     Group* root;
     float width;
     float height;
-    Instance* instance;
+    PlotScene* instance;
     const LayoutResult* layout = nullptr;
 };
 

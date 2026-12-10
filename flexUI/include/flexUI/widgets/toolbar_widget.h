@@ -161,8 +161,8 @@ public:
     bool has_overlay() const override { return dropdown_open_ >= 0; }
 
     bool handle_event(const Event& event, Element& elem) override {
-        const flex::Vec2 local_pos =
-            detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+        const stun::graphics::Vec2 local_pos =
+            detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
         float lx = local_pos.x;
         float ly = local_pos.y;
 

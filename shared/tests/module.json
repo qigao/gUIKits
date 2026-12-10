@@ -1,0 +1,94 @@
+{
+  "targets": {
+    "test_expr_c": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "stun_expression",
+          "tinytest"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_expr_c.c"
+        ]
+      },
+      "test": {
+        "name": "test_expr_c",
+        "labels": [
+          "shared",
+          "parser"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_gcanvas_renderer": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "stun_gcanvas_renderer",
+          "tinytest"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_renderer.cpp"
+        ]
+      },
+      "test": {
+        "name": "test_gcanvas_renderer",
+        "labels": [
+          "shared",
+          "measurement"
+        ],
+        "timeout": 30
+      }
+    },
+    "test_gcanvas_gpu": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "chart_ui",
+          "stun_gcanvas_renderer",
+          "gcanvas_window",
+          "tinytest"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "HAS_ZSTD": "1",
+          "FLEXUI_MIXED_GPU_TESTS": "1"
+        }
+      },
+      "sources": {
+        "files": [
+          "test_gcanvas_gpu.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "test": {
+        "name": "test_gcanvas_gpu",
+        "labels": [
+          "shared",
+          "gpu",
+          "opengl",
+          "vulkan"
+        ]
+      }
+    }
+  }
+}

@@ -1812,20 +1812,6 @@ spec("FlexUI desktop application publishes complete XML candidates") {
     check_false(clicked);
   }
 
-  it("keeps legacy Flex loading behind the compatibility entry") {
-    flexUI::DesktopApplicationBuilder builder(nullptr);
-    builder.legacy_flex_entry_compatibility("ui Legacy { button old { text: \"Old\" } }");
-
-    auto built = builder.build();
-    check(static_cast<bool>(built));
-    check_not_null(built.application.get());
-    if (!built) {
-      return;
-    }
-    check_true(built.application->uses_legacy_flex_compatibility());
-    check_not_null(
-        dynamic_cast<flexUI::ButtonWidget *>(built.application->box().get_by_id("old")->widget));
-  }
 }
 
 spec("FlexUI desktop application owns close and shutdown state") {
@@ -2985,7 +2971,7 @@ spec("Desktop XML components share one native ScriptController and Effects engin
       check_not_null(label);
       if (!label || !label->widget) return std::string{};
       label->set_layout_bounds(0.0f, 0.0f, 240.0f, 48.0f);
-      flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+      flexUI::RenderCommandList commands(stun::graphics::RendererCapabilities{});
       label->widget->emit_render_commands(*label, commands);
       std::string drawn;
       for (const auto &command : commands.commands()) {

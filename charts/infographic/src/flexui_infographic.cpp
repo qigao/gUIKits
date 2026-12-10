@@ -1,9 +1,10 @@
 #include <flexui_infographic.h>
 
 #include <charts/ui/chart_frame.h>
-#include <charts/ui/flex_node_plot_widget.h>
+#include <charts/ui/plot_widget.h>
 #include <charts/ui/infographic_frame.h>
-#include <flex.h>
+
+#include <charts/ui/scene_types.h>
 #include <flexUI/box.h>
 #include <infographic_component.h>
 #include <ir/unified_infographic.h>
@@ -33,7 +34,7 @@ FlexUiInfographicResult create_flexui_infographic(
   try {
     // Domain IR + native Flex plot are prepared before any UI is published.
     // A failed layout/mark builder must never leave a partial Box-owned shell.
-    auto instance = flex::Instance::create(options.width, options.height);
+    auto instance = flex::PlotScene::create(options.width, options.height);
     InfographicComponentBuildOptions build_options;
     build_options.show_background = false;
     build_options.show_title = false;
@@ -43,7 +44,7 @@ FlexUiInfographicResult create_flexui_infographic(
       return {nullptr, nullptr,
               "Infographic layout renderer returned no plot"};
     }
-    auto widget = charts::ui::create_flex_node_plot_widget(
+    auto widget = charts::ui::create_plot_widget(
         instance, legacy_plot, options.width, options.height, false);
 
     if (infographic.category == TemplateCategory::Chart) {

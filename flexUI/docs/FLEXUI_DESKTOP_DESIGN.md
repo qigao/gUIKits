@@ -1257,7 +1257,7 @@ FlexUI::Desktop
 
 ### 19.2 迁移路径
 
-1. 新增 `CompiledUiProgram`，保留 `parse_ui_document` 和 `UiDocumentInstantiator`。
+1. XML 入口使用 `compile_ui_xml` 生成 `CompiledUiProgram`，由 `UiDocumentInstantiator` 实例化。
 2. `on.*` 生成唯一 handler table，并由该表投影可变兼容 attribute；attribute 修改不反写事件表。
 3. controller 先接 fake module，不改变默认 Box 事件路径。
 4. Toad adapter 由显式 feature 和 application builder 启用。

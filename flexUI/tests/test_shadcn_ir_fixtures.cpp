@@ -687,7 +687,7 @@ spec("shadcn utility whitelist can emit tailwind-like css") {
     const fs::path schema_dir = ir_root() / "schema";
     const auto whitelist = load_json_file(schema_dir / "utility_whitelist.json");
 
-    flexUI::Box box(nullptr, flexUI::BoxOptions::legacy_without_jit());
+    flexUI::Box box(nullptr, flexUI::BoxOptions{flexUI::UtilityJitMode::Disabled});
     box.enable_utility_jit(whitelist);
     auto* root = box.create("div", "root");
     auto* button = box.create("button", "jit-button");

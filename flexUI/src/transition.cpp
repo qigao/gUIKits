@@ -3,7 +3,7 @@
  */
 
 #include <flexUI/transition.h>
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -22,7 +22,7 @@ bool transition_value_matches_type(const TransitionValue& value,
     if (detail::style_value_type_matches(type, &cmeta_type_float)) {
         return std::holds_alternative<float>(value.value);
     }
-    if (detail::style_value_type_matches(type, &flex::cmeta_type_color)) {
+    if (detail::style_value_type_matches(type, &stun::graphics::cmeta_type_color)) {
         return std::holds_alternative<Color>(value.value);
     }
     return false;
@@ -57,9 +57,9 @@ bool transition_float_equal(const void* lhs, const void* rhs) {
 bool transition_float_interpolate(const void* from, const void* to,
                                   float t, void* out) {
     if (!from || !to || !out) return false;
-    *static_cast<float*>(out) =
-        flex::animation::interpolate(*static_cast<const float*>(from),
-                                     *static_cast<const float*>(to), t);
+    const float first = *static_cast<const float*>(from);
+    const float last = *static_cast<const float*>(to);
+    *static_cast<float*>(out) = first + (last - first) * t;
     return true;
 }
 
@@ -78,13 +78,7 @@ bool transition_color_interpolate(const void* from, const void* to,
     if (!from || !to || !out) return false;
     const auto& a = *static_cast<const Color*>(from);
     const auto& b = *static_cast<const Color*>(to);
-    auto& result = *static_cast<Color*>(out);
-    result = {
-        flex::animation::interpolate(a.r, b.r, t),
-        flex::animation::interpolate(a.g, b.g, t),
-        flex::animation::interpolate(a.b, b.b, t),
-        flex::animation::interpolate(a.a, b.a, t),
-    };
+    *static_cast<Color*>(out) = color_lerp(a, b, t);
     return true;
 }
 
@@ -95,7 +89,7 @@ const TransitionValueOps kFloatTransitionOps = {
 };
 
 const TransitionValueOps kColorTransitionOps = {
-    &flex::cmeta_type_color,
+    &stun::graphics::cmeta_type_color,
     transition_color_equal,
     transition_color_interpolate,
 };
@@ -308,7 +302,7 @@ const TransitionValueOps* transition_type_ops(
     if (detail::style_value_type_matches(type, &cmeta_type_float)) {
         return &kFloatTransitionOps;
     }
-    if (detail::style_value_type_matches(type, &flex::cmeta_type_color)) {
+    if (detail::style_value_type_matches(type, &stun::graphics::cmeta_type_color)) {
         return &kColorTransitionOps;
     }
     return nullptr;
@@ -474,10 +468,10 @@ bool TransitionManager::start_float(
     if (!detail::style_value_type_matches(property.type, &cmeta_type_float)) {
         return false;
     }
-    const TransitionValue baseline{&cmeta_type_float, flex::AnimValue{previous_value}};
+    const TransitionValue baseline{&cmeta_type_float, TransitionStorage{previous_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
-    const TransitionValue target{&cmeta_type_float, flex::AnimValue{target_value}};
+    const TransitionValue target{&cmeta_type_float, TransitionStorage{target_value}};
     return start_typed(element_id, property, current, target, def,
                        current_time_ms);
 }
@@ -489,15 +483,15 @@ bool TransitionManager::start_color(
     const Color& target_value,
     const TransitionDef& def,
     float current_time_ms) {
-    if (!detail::style_value_type_matches(property.type, &flex::cmeta_type_color)) {
+    if (!detail::style_value_type_matches(property.type, &stun::graphics::cmeta_type_color)) {
         return false;
     }
     const TransitionValue baseline{
-        &flex::cmeta_type_color, flex::AnimValue{previous_value}};
+        &stun::graphics::cmeta_type_color, TransitionStorage{previous_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const TransitionValue target{
-        &flex::cmeta_type_color, flex::AnimValue{target_value}};
+        &stun::graphics::cmeta_type_color, TransitionStorage{target_value}};
     return start_typed(element_id, property, current, target, def,
                        current_time_ms);
 }
@@ -510,7 +504,7 @@ float TransitionManager::get_float(
     if (!detail::style_value_type_matches(property.type, &cmeta_type_float)) {
         return default_value;
     }
-    const TransitionValue baseline{&cmeta_type_float, flex::AnimValue{default_value}};
+    const TransitionValue baseline{&cmeta_type_float, TransitionStorage{default_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const auto* value = std::get_if<float>(&current.value);
@@ -522,11 +516,11 @@ Color TransitionManager::get_color(
     const detail::StylePropertyDesc& property,
     const Color& default_value,
     float current_time_ms) const {
-    if (!detail::style_value_type_matches(property.type, &flex::cmeta_type_color)) {
+    if (!detail::style_value_type_matches(property.type, &stun::graphics::cmeta_type_color)) {
         return default_value;
     }
     const TransitionValue baseline{
-        &flex::cmeta_type_color, flex::AnimValue{default_value}};
+        &stun::graphics::cmeta_type_color, TransitionStorage{default_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const auto* value = std::get_if<Color>(&current.value);
@@ -739,7 +733,7 @@ bool AnimationManager::start_float(
         typed.push_back(
             {point.offset,
              TransitionValue{&cmeta_type_float,
-                             flex::AnimValue{point.value}}});
+                             TransitionStorage{point.value}}});
     }
     return start_typed(element_id, property, typed, def, current_time_ms);
 }
@@ -771,7 +765,7 @@ float AnimationManager::get_float(
         return default_value;
     }
     const TransitionValue baseline{
-        &cmeta_type_float, flex::AnimValue{default_value}};
+        &cmeta_type_float, TransitionStorage{default_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const auto* value = std::get_if<float>(&current.value);
@@ -783,11 +777,11 @@ Color AnimationManager::get_color(
     const detail::StylePropertyDesc& property,
     const Color& default_value,
     float current_time_ms) const {
-    if (!detail::style_value_type_matches(property.type, &flex::cmeta_type_color)) {
+    if (!detail::style_value_type_matches(property.type, &stun::graphics::cmeta_type_color)) {
         return default_value;
     }
     const TransitionValue baseline{
-        &flex::cmeta_type_color, flex::AnimValue{default_value}};
+        &stun::graphics::cmeta_type_color, TransitionStorage{default_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const auto* value = std::get_if<Color>(&current.value);

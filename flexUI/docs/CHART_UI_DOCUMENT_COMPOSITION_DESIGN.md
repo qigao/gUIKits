@@ -365,7 +365,7 @@ node/edge/cluster 数量限制，输入字节上限 `DOTGRAPH_MAX_INPUT_BYTES` �
 - 新增重载允许调用方传入 `shared_ptr<const UiDocumentDefinition>`。传入非空自定义 definition
   后若契约不满足，明确失败，不 fallback 到内建模板。
 - 第一阶段不开放任意运行时文件路径；宿主可自行用受控文件 API 读取并调用
-  `parse_ui_document`，从而自行承担路径、权限与热重载策略。
+  `parse_ui_xml`，从而自行承担路径、权限与热重载策略。
 
 ## Tailwind JIT、主题与动态状态
 

@@ -1,7 +1,7 @@
 #pragma once
 
 #include <flexUI/style_property_id.h>
-#include <flex/core/types.h>
+#include <graphics/types.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -60,7 +60,7 @@ struct NativeCompileLimits {
 
 struct NativeColorToken {
   std::string name;
-  flex::Color value;
+  stun::graphics::Color value;
 };
 
 struct NativeTheme {
@@ -69,7 +69,7 @@ struct NativeTheme {
   std::vector<NativeColorToken> colors;
 };
 
-using NativeValue = std::variant<float, flex::Color>;
+using NativeValue = std::variant<float, stun::graphics::Color>;
 
 struct NativeDeclaration {
   flexUI::detail::StylePropertyId property = flexUI::detail::StylePropertyId::Unknown;

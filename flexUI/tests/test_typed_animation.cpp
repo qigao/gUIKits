@@ -3,7 +3,7 @@
 #include <limits>
 #include <flexUI/transition.h>
 
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 #include <tinytest.hpp>
 
 #include "typed_value_test_support.h"
@@ -35,7 +35,7 @@ suite("FlexUI typed AnimationManager core") {
         check(strength == style_property_descriptor(StylePropertyId::ImageTintStrength));
         check(color == style_property_descriptor(StylePropertyId::ImageTintColor));
         check_true(cmeta_type_equal(strength->type, &cmeta_type_float));
-        check_true(cmeta_type_equal(color->type, &flex::cmeta_type_color));
+        check_true(cmeta_type_equal(color->type, &stun::graphics::cmeta_type_color));
         check(strength->domain == StylePropertyDomain::UnitInterval);
         check(color->domain == StylePropertyDomain::UnitInterval);
         check_true((strength->flags & STYLE_PROPERTY_ANIMATABLE) != 0u);
@@ -61,8 +61,8 @@ suite("FlexUI typed AnimationManager core") {
 
         check_true(animations.start_float(1, *strength, opacity_points(), linear_animation(), 0.0f));
         const std::vector<TypedAnimationPoint> colors = {
-            {0.0f, {color->type, flex::AnimValue{Color{1, 0, 0, 1}}}},
-            {1.0f, {color->type, flex::AnimValue{Color{0, 0, 1, 0}}}},
+            {0.0f, {color->type, TransitionStorage{Color{1, 0, 0, 1}}}},
+            {1.0f, {color->type, TransitionStorage{Color{0, 0, 1, 0}}}},
         };
         check_true(animations.start_typed(1, *color, colors, linear_animation(), 0.0f));
         check_true(resolve_image_tint(style, transitions, animations, 1, 50.0f, multiplier));
@@ -84,7 +84,7 @@ suite("FlexUI typed AnimationManager core") {
         const Color bad{0.1f, 0.2f, 1.5f, 1.0f};
         check_false(style_property_write(*color, style, color->type, &bad));
         auto invalid_colors = colors;
-        invalid_colors.back().value.value = flex::AnimValue{bad};
+        invalid_colors.back().value.value = TransitionStorage{bad};
         check_false(animations.start_typed(1, *color, invalid_colors, linear_animation(), 25.0f));
         check_within(style.image_tint_strength, amount, 0.0001f);
         check_within(style.image_tint_color.b, tint.b, 0.0001f);
@@ -138,8 +138,8 @@ suite("FlexUI typed AnimationManager core") {
         property.type = peer;
         AnimationManager manager;
         const std::vector<TypedAnimationPoint> points = {
-            {0.0f, {peer, flex::AnimValue{Color{1, 0, 0, 0.25f}}}},
-            {1.0f, {peer, flex::AnimValue{Color{0, 0, 1, 0.75f}}}},
+            {0.0f, {peer, TransitionStorage{Color{1, 0, 0, 0.25f}}}},
+            {1.0f, {peer, TransitionStorage{Color{0, 0, 1, 0.75f}}}},
         };
         check_true(manager.start_typed(1, property, points, linear_animation(), 0.0f));
         const auto sampled = manager.get_color(1, *background, Color{}, 50.0f);
@@ -174,8 +174,8 @@ suite("FlexUI typed AnimationManager core") {
             1, *opacity, opacity_points(), linear_animation(), 0.0f));
         for (const auto& type : incompatible_native_types(*opacity->type)) {
             const std::vector<TypedAnimationPoint> points = {
-                {0.0f, {opacity->type, flex::AnimValue{0.0f}}},
-                {1.0f, {&type, flex::AnimValue{1.0f}}},
+                {0.0f, {opacity->type, TransitionStorage{0.0f}}},
+                {1.0f, {&type, TransitionStorage{1.0f}}},
             };
             check_false(manager.start_typed(
                 1, *opacity, points, linear_animation(), 25.0f));
@@ -251,16 +251,16 @@ suite("FlexUI typed AnimationManager core") {
         if (!opacity) return;
 
         std::vector<TypedAnimationPoint> mixed = {
-            {0.0f, {&cmeta_type_float, flex::AnimValue{0.0f}}},
-            {1.0f, {&flex::cmeta_type_color,
-                    flex::AnimValue{Color{1.0f, 1.0f, 1.0f, 1.0f}}}},
+            {0.0f, {&cmeta_type_float, TransitionStorage{0.0f}}},
+            {1.0f, {&stun::graphics::cmeta_type_color,
+                    TransitionStorage{Color{1.0f, 1.0f, 1.0f, 1.0f}}}},
         };
         check_false(manager.start_typed(
             4, *opacity, mixed, linear_animation(), 0.0f));
 
         std::vector<TypedAnimationPoint> unsorted = {
-            {1.0f, {&cmeta_type_float, flex::AnimValue{1.0f}}},
-            {0.0f, {&cmeta_type_float, flex::AnimValue{0.0f}}},
+            {1.0f, {&cmeta_type_float, TransitionStorage{1.0f}}},
+            {0.0f, {&cmeta_type_float, TransitionStorage{0.0f}}},
         };
         check_false(manager.start_typed(
             4, *opacity, unsorted, linear_animation(), 0.0f));
@@ -275,10 +275,10 @@ suite("FlexUI typed AnimationManager core") {
         if (!background) return;
 
         std::vector<TypedAnimationPoint> colors = {
-            {0.0f, {&flex::cmeta_type_color,
-                    flex::AnimValue{Color{1.0f, 0.0f, 0.0f, 0.25f}}}},
-            {1.0f, {&flex::cmeta_type_color,
-                    flex::AnimValue{Color{0.0f, 0.0f, 1.0f, 0.75f}}}},
+            {0.0f, {&stun::graphics::cmeta_type_color,
+                    TransitionStorage{Color{1.0f, 0.0f, 0.0f, 0.25f}}}},
+            {1.0f, {&stun::graphics::cmeta_type_color,
+                    TransitionStorage{Color{0.0f, 0.0f, 1.0f, 0.75f}}}},
         };
         check_true(manager.start_typed(
             5, *background, colors, linear_animation(), 0.0f));

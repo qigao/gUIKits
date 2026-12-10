@@ -45,7 +45,7 @@ public:
 
     bool handle_event(const Event& event, Element& elem) override {
         const auto parent_pos =
-            detail::css_render_to_parent_content(&elem, flex::Vec2(event.x, event.y));
+            detail::css_render_to_parent_content(&elem, stun::graphics::Vec2(event.x, event.y));
         if (event.type == EventType::MouseDown) {
             dragging_ = true;
             last_pos_ = (orientation_ == Orientation::Horizontal) ? parent_pos.x : parent_pos.y;

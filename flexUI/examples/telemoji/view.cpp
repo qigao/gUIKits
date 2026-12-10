@@ -139,7 +139,7 @@ void View::gradient(Rect r, Color from, Color to, float radius) {
   box(r, {(from.r + to.r) / 2, (from.g + to.g) / 2, (from.b + to.b) / 2,
           (from.a + to.a) / 2}, radius);
 #else
-  flex::LinearGradient fill(r.x / 100, r.y / 100, r.right() / 100, r.bottom() / 100);
+  stun::graphics::LinearGradient fill(r.x / 100, r.y / 100, r.right() / 100, r.bottom() / 100);
   fill.add_stop(0, from);
   fill.add_stop(1, to);
   out_->draw_rect(r.x, r.y, r.w, r.h, radius, flexUI::Paint(fill), flexUI::Paint::none(), 0);

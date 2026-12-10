@@ -12,7 +12,7 @@
 #define NOMINMAX
 #endif
 #endif
-#include "flex/runtime/types.h"
+#include "graphics/types.h"
 #include "render_command.h"
 #include <vector>
 #include <memory>
@@ -20,11 +20,11 @@
 namespace flexUI {
 
 // Re-export flex types
-using flex::Transform;
-using flex::Bounds;
-using flex::Color;
-using flex::operator*;
-using flex::Paint;
+using stun::graphics::Transform;
+using stun::graphics::Bounds;
+using stun::graphics::Color;
+using stun::graphics::operator*;
+using stun::graphics::Paint;
 
 /**
  * Drawable - Base class for anything that can be drawn
@@ -147,13 +147,13 @@ public:
     const Transform& transform() const { return transform_; }
 
     void set_rotation(float degrees) {
-        transform_ = flex::create_transform(x_, y_, degrees, scale_x_, scale_y_);
+        transform_ = stun::graphics::create_transform(x_, y_, degrees, scale_x_, scale_y_);
     }
 
     void set_scale(float sx, float sy) {
         scale_x_ = sx;
         scale_y_ = sy;
-        transform_ = flex::create_transform(x_, y_, rotation_, sx, sy);
+        transform_ = stun::graphics::create_transform(x_, y_, rotation_, sx, sy);
     }
 
     // Opacity
@@ -165,7 +165,7 @@ public:
         if (!visible_ || opacity_ <= 0) return;
 
         // Build world transform: parent * local_translation * transform
-        Transform local = flex::make_translation(x_, y_);
+        Transform local = stun::graphics::make_translation(x_, y_);
         Transform world = parent * local * transform_;
         float world_alpha = alpha * opacity_;
 
@@ -182,7 +182,7 @@ public:
         float min_x = 1e10f, min_y = 1e10f;
         float max_x = -1e10f, max_y = -1e10f;
 
-        Transform local = flex::make_translation(x_, y_) * transform_;
+        Transform local = stun::graphics::make_translation(x_, y_) * transform_;
 
         for (const auto& child : children_) {
             if (!child) continue;

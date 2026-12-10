@@ -47,7 +47,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "flex_backend_d2d"
+          "stun_d2d_renderer"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -106,11 +106,16 @@
         "assets": [
           { "from": "$root/ned/resources/fonts/SourceCodePro-Regular.ttf", "to": "bin/markdown_demo_assets" }
         ]
-      },
+      }
+    },
+    "markdown_demo_smoke_test": {
+      "kind": "header_only",
+      "runtimeDeps": ["markdown_demo"],
       "test": {
         "name": "test_flexui_markdown_demo",
         "labels": ["flexui", "integration", "gpu", "ned"],
-        "args": ["--smoke"]
+        "args": ["--smoke"],
+        "program": "${artifact:markdown_demo}"
       }
     },
     "opengl_demo": {
@@ -118,7 +123,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "flex_backend_opengl",
+          "stun_gcanvas_renderer",
           "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "system_opengl"
@@ -159,7 +164,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "flex_backend_opengl",
+          "stun_gcanvas_renderer",
           "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "system_opengl"
@@ -200,7 +205,7 @@
       "private": {
         "deps": [
           "flexUI",
-          "flex_backend_opengl",
+          "stun_gcanvas_renderer",
           "gcanvas_glfw_desktop",
           "gcanvas_glad",
           "nlohmann_json",

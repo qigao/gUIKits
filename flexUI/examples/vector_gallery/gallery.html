@@ -1,0 +1,137 @@
+<ui name="VectorGallery">
+  <main id="gallery" class="gallery" data-view="shapes">
+    <header class="masthead">
+      <div class="page masthead-content">
+        <h1>Vector gallery</h1>
+        <nav class="controls" aria-label="Gallery views">
+          <button id="show-shapes" class="control" aria-pressed="true">Shapes</button>
+          <button id="show-paths" class="control" aria-pressed="false">Path motion</button>
+          <button id="show-rough" class="control" aria-pressed="false">Rough styles</button>
+        </nav>
+      </div>
+    </header>
+    <div id="gallery-scroll" class="gallery-scroll">
+      <div class="page contents">
+        <section id="shapes" class="panel">
+          <header class="section-header">
+            <h2>Shape primitives</h2>
+            <p>Geometric forms, SVG paths, fills, and strokes.</p>
+          </header>
+          <div class="sample-grid">
+            <div class="sample"><vector-sample id="rectangle"/><span>Rectangle</span></div>
+            <div class="sample"><vector-sample id="circle"/><span>Circle</span></div>
+            <div class="sample"><vector-sample id="ellipse"/><span>Ellipse</span></div>
+            <div class="sample"><vector-sample id="line"/><span>Line</span></div>
+            <div class="sample"><vector-sample id="triangle"/><span>Triangle</span></div>
+            <div class="sample"><vector-sample id="pentagon"/><span>Pentagon</span></div>
+            <div class="sample"><vector-sample id="hexagon"/><span>Hexagon</span></div>
+            <div class="sample"><vector-sample id="octagon"/><span>Octagon</span></div>
+            <div class="sample"><vector-sample id="five-point-star"/><span>Five-point star</span></div>
+            <div class="sample"><vector-sample id="six-point-star"/><span>Six-point star</span></div>
+            <div class="sample"><vector-sample id="eight-point-star"/><span>Eight-point star</span></div>
+            <div class="sample"><vector-sample id="ring"/><span>Ring</span></div>
+            <div class="sample"><vector-sample id="path-right"/><span>Right path</span></div>
+            <div class="sample"><vector-sample id="path-left"/><span>Left path</span></div>
+            <div class="sample"><vector-sample id="path-up"/><span>Up path</span></div>
+            <div class="sample"><vector-sample id="path-down"/><span>Down path</span></div>
+            <div class="sample"><vector-sample id="rectangle-stroke"/><span>Rectangle stroke</span></div>
+            <div class="sample"><vector-sample id="circle-stroke"/><span>Circle stroke</span></div>
+            <div class="sample"><vector-sample id="fill-and-stroke"/><span>Fill and stroke</span></div>
+            <div class="sample"><vector-sample id="rounded-rectangle"/><span>Rounded rectangle</span></div>
+            <div class="sample"><vector-sample id="rough-rectangle"/><span>Rough rectangle</span></div>
+            <div class="sample"><vector-sample id="hachure"/><span>Hachure</span></div>
+            <div class="sample"><vector-sample id="crosshatch"/><span>Crosshatch</span></div>
+            <div class="sample"><vector-sample id="rough-star"/><span>Rough star</span></div>
+            <div class="sample"><vector-sample id="horizontal-line"/><span>Horizontal line</span></div>
+            <div class="sample"><vector-sample id="vertical-line"/><span>Vertical line</span></div>
+            <div class="sample"><vector-sample id="diagonal-line"/><span>Diagonal line</span></div>
+            <div class="sample"><vector-sample id="rough-line"/><span>Rough line</span></div>
+          </div>
+        </section>
+        <section id="paths" class="panel">
+          <header class="section-header section-actions">
+            <div>
+              <h2>Path motion</h2>
+              <p>Play an animation on each stage.</p>
+            </div>
+            <button id="reset-motion" class="control">Reset animations</button>
+          </header>
+          <div class="motion-grid">
+            <article class="motion-card">
+              <div class="motion-header">
+                <h3>Enemy patrol</h3>
+                <button id="play-patrol" class="control" aria-pressed="false">Loop</button>
+              </div>
+              <div id="patrol-stage" class="stage">
+                <div class="patrol-track"/>
+                <div id="patrol-marker" class="patrol-marker">
+                  <div class="eye"/><div class="eye"/>
+                </div>
+              </div>
+            </article>
+            <article class="motion-card">
+              <div class="motion-header">
+                <h3>Menu slide-in</h3>
+                <button id="play-menu" class="control">Play</button>
+              </div>
+              <div id="menu-stage" class="stage">
+                <div class="menu-target"/>
+                <div id="demo-menu" class="demo-menu">
+                  <span>New game</span><span>Load game</span><span>Settings</span>
+                </div>
+              </div>
+            </article>
+            <article class="motion-card">
+              <div class="motion-header">
+                <h3>Particle flow</h3>
+                <button id="play-particles" class="control">Play</button>
+              </div>
+              <div id="particles-stage" class="stage">
+                <div class="source-dot"/><div class="finish-dot"/>
+                <div id="particles" class="particles">
+                  <div id="first-particle" class="particle"/><div class="particle"/><div class="particle"/>
+                  <div class="particle"/><div class="particle"/><div class="particle"/>
+                  <div class="particle"/><div class="particle"/><div class="particle"/>
+                  <div class="particle"/>
+                </div>
+              </div>
+            </article>
+            <article class="motion-card">
+              <div class="motion-header">
+                <h3>Camera pan</h3>
+                <button id="play-camera" class="control">Play</button>
+              </div>
+              <div id="camera-stage" class="stage">
+                <div class="skyline"><div/><div/><div/><div/></div>
+                <div id="camera-marker" class="camera-marker"><div class="camera-lens"/></div>
+              </div>
+            </article>
+          </div>
+        </section>
+        <section id="rough" class="panel">
+          <header class="section-header">
+            <h2>Rough styles</h2>
+            <p>Change the stroke and fill of the same nine shapes.</p>
+          </header>
+          <div class="controls" aria-label="Rough style">
+            <button id="style-sketch" class="control" aria-pressed="true">Sketch</button>
+            <button id="style-rough" class="control" aria-pressed="false">Rough</button>
+            <button id="style-very-rough" class="control" aria-pressed="false">Very rough</button>
+            <button id="style-crosshatch" class="control" aria-pressed="false">Crosshatch</button>
+          </div>
+          <div class="sample-grid rough-grid">
+            <div class="sample"><vector-sample id="sketch-circle"/><span>Circle</span></div>
+            <div class="sample"><vector-sample id="sketch-ellipse"/><span>Ellipse</span></div>
+            <div class="sample"><vector-sample id="sketch-rectangle"/><span>Rectangle</span></div>
+            <div class="sample"><vector-sample id="sketch-triangle"/><span>Triangle</span></div>
+            <div class="sample"><vector-sample id="sketch-pentagon"/><span>Pentagon</span></div>
+            <div class="sample"><vector-sample id="sketch-hexagon"/><span>Hexagon</span></div>
+            <div class="sample"><vector-sample id="sketch-star"/><span>Star</span></div>
+            <div class="sample"><vector-sample id="sketch-ring"/><span>Ring</span></div>
+            <div class="sample"><vector-sample id="sketch-line"/><span>Line</span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</ui>

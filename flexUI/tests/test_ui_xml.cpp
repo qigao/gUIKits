@@ -125,34 +125,6 @@ spec("FlexUI XML adapter produces the shared immutable UI program") {
     check_equal(std::get<float>(resource.options.at("scale")), 2.0F);
   }
 
-  it("matches legacy frontend semantic lowering") {
-    const auto legacy = flexUI::compile_ui_document(R"(
-      assets { image logo: "images/logo.png" { preload: true scale: 2 } }
-      ui MainWindow {
-        div root {
-          class: "app-shell", utility: "flex", role: "application",
-          button save {
-            text: "Save", focusable: true, tab_index: 2,
-            attr.label: "Save document", on.click: "save_document",
-            bind.class_active: "${enabled}", disabled: false
-          }
-        }
-      }
-    )");
-    const auto xml = flexUI::compile_ui_xml(kXmlDocument);
-    check(static_cast<bool>(legacy));
-    check(static_cast<bool>(xml));
-
-    check_equal(xml.program->definition().root.id, legacy.program->definition().root.id);
-    check_equal(xml.program->event_bindings().size(), legacy.program->event_bindings().size());
-    check_equal(xml.program->event_bindings().front().handler,
-                legacy.program->event_bindings().front().handler);
-    check_equal(xml.program->bindings().size(), legacy.program->bindings().size());
-    check_equal(xml.program->bindings().front().expression,
-                legacy.program->bindings().front().expression);
-    check_equal(xml.program->resources().size(), legacy.program->resources().size());
-  }
-
   it("returns a parser-independent definition") {
     const auto parsed = flexUI::parse_ui_xml(kXmlDocument);
     check(static_cast<bool>(parsed));
@@ -216,6 +188,9 @@ spec("FlexUI XML adapter produces the shared immutable UI program") {
     const auto malformed = flexUI::compile_ui_xml("<ui name=\"Bad\"><div id=\"root\"></ui>");
     check_false(static_cast<bool>(malformed));
     check(malformed.error.code == UiDocumentErrorCode::ParseError);
+
+    const auto plain_text = flexUI::compile_ui_xml("ui Main { div root {} }");
+    check_false(static_cast<bool>(plain_text));
     check(malformed.error.line > 0);
 
     std::string embedded_nul = "<ui name=\"A\"><div id=\"root\"/></ui>";

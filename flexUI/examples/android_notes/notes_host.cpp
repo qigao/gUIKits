@@ -2,7 +2,7 @@
 #include <android/native_window_jni.h>
 #include <jni.h>
 
-#include <flex/render/engines/gcanvas.h>
+#include <graphics/gcanvas.h>
 #include <flexUI/application_toad.h>
 #include <flexUI/daisyui.h>
 #include <gcanvas/platform/android_egl.hpp>
@@ -51,7 +51,7 @@ public:
     config.host = surface_->host_callbacks();
     config.metrics = metrics(density);
     canvas_ = gcanvas::opengles::create_context(config);
-    renderer_ = flex::render::engines::gcanvas::create_renderer(*canvas_);
+    renderer_ = stun::graphics::gcanvas::create_renderer(*canvas_);
     flexUI::ToadControllerOptions toad_options;
     toad_options.execution_mode = flexUI::ToadExecutionMode::Interpreter;
     auto result = flexUI::DesktopApplicationBuilder(renderer_.get())
@@ -157,7 +157,7 @@ private:
   std::string xml_, css_, toad_, note_;
   std::unique_ptr<gcanvas::android::AndroidEglHost> surface_;
   std::unique_ptr<gcanvas::Context> canvas_;
-  std::unique_ptr<flex::Renderer> renderer_;
+  std::unique_ptr<stun::graphics::Renderer> renderer_;
   std::unique_ptr<flexUI::DesktopApplication> app_;
   bool presented_ = false;
 };

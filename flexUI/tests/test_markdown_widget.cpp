@@ -5,7 +5,7 @@
 #include <flexUI/element.h>
 #include <flexUI/widgets/markdown_widget.h>
 #include <flexUI/syntax_highlighter.h>
-#include <flex/bridge/renderer.h>
+#include <graphics/renderer.h>
 #include <algorithm>
 #include <memory>
 #include <stdexcept>

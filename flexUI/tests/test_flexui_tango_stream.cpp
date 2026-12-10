@@ -4,9 +4,9 @@
 #include <tinytest.hpp>
 #undef group
 
-#include <backends/tui/init.h>
-#include <backends/tui/transcript_window.h>
-#include <backends/tui/transcript_height_index.h>
+#include <graphics/tango.h>
+#include <flexUI/tango/transcript_window.h>
+#include <flexUI/tango/transcript_height_index.h>
 #include <flexUI/box.h>
 #include <flexUI/element.h>
 #include <flexUI/widgets/divider_widget.h>
@@ -240,7 +240,7 @@ spec("FlexUI decorative paths use the Tango capability profile") {
         std::unique_ptr<tui_buffer_t, decltype(&tui_buffer_destroy)> buffer(
             tui_buffer_create(40, 8), &tui_buffer_destroy);
         check(buffer != nullptr);
-        auto renderer = flex::tui_backend::create_buffer_renderer(buffer.get());
+        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
         check(renderer != nullptr);
         check_false(renderer->capabilities().path_drawing);
 
@@ -263,11 +263,11 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             tui_buffer_create(14, 8), &tui_buffer_destroy);
         check(buffer != nullptr);
         if (!buffer) return;
-        auto renderer = flex::tui_backend::create_buffer_renderer(buffer.get());
+        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
         check(renderer != nullptr);
         if (!renderer) return;
 
-        const flex::Color color(1.0f, 1.0f, 1.0f);
+        const stun::graphics::Color color(1.0f, 1.0f, 1.0f);
         const auto draw = [&](const std::string& str, int col, int row) {
             renderer->draw_text(str, static_cast<float>(col * 8),
                 static_cast<float>(row * 16), "", 14.0f, false, color);
@@ -331,9 +331,9 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         check(buffer != nullptr);
         if (!buffer) return;
 
-        auto renderer = flex::tui_backend::create_buffer_renderer(buffer.get());
+        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
         check(renderer != nullptr);
-        check(flex::tui_backend::create_buffer_renderer(nullptr) == nullptr);
+        check(stun::graphics::tango::create_buffer_renderer(nullptr) == nullptr);
         if (!renderer) return;
 
         flexUI::Box box(renderer.get());
@@ -416,13 +416,13 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         check(host->child_count() == 1u);
         if (host->child_count() == 1u) {
             const auto* p = host->child_at(0u);
-            check(p->has_class(flex::Symbol("md-p")));
+            check(p->has_class(stun::graphics::Symbol("md-p")));
             check(p->text() == "A中B");
         }
 
         box.invalidate();
         box.update();
-        // The real FlexUI RenderManager → flex_backend_tui → Tango cell
+        // The real FlexUI RenderManager → stun_tango_renderer → Tango cell
         // buffer must preserve the CJK wide-cell continuation.
         check(contains_visible_cells(buffer.get()));
 
@@ -481,7 +481,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         terminal->color_mode = TUI_COLOR_TRUECOLOR;
         terminal->write_output = mock_terminal_write;
 
-        auto renderer = flex::tui_backend::create_renderer(terminal);
+        auto renderer = stun::graphics::tango::create_renderer(terminal);
         check(renderer != nullptr);
         if (!renderer) {
             terminal->initialized = false;
@@ -945,7 +945,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         root->append(focus);
         box.set_root(root);
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 2u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 2u);
         check(window.slot_capacity() == 2u);
         const std::size_t initial_owned = box.owned_element_count();
         check(initial_owned <= 6u);
@@ -999,7 +999,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             check(emit(id, TUI_STREAM_END, 1u, {}) ==
                   TUI_TRANSCRIPT_OK);
         }
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show(transcript_state, 0u) == Status::Updated);
         check(window.show(transcript_state, 0u) == Status::Unchanged);
         check(viewport->child_count() == 2u);
@@ -1132,7 +1132,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         if (!root || !viewport) return;
         root->append(viewport);
         box.set_root(root);
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 3u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 3u);
         const std::size_t original_nodes = box.owned_element_count();
         auto* transcript = tui_transcript_create(3u, 8192u, 128u);
         check(transcript != nullptr);
@@ -1186,7 +1186,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             check(tui_transcript_destroy(transcript) == TUI_TRANSCRIPT_OK);
             return;
         }
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show(transcript, 0u) == Status::Updated);
         box.update();
         auto* host2 = window.visible_host(2u);
@@ -1303,7 +1303,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         if (!root || !viewport) return;
         root->append(viewport);
         box.set_root(root);
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 2u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 2u);
         box.update();
         window.enable_height_tracking(4u, 24.0f);
         window.enable_virtual_spacers();
@@ -1346,7 +1346,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             return;
         }
         check(window.show(transcript, 1u) ==
-              flex::tui_backend::TranscriptWindow::Status::Updated);
+              flexUI::tango::TranscriptWindow::Status::Updated);
         box.update();
         auto* host11 = window.visible_host(11u);
         auto* host12 = window.visible_host(12u);
@@ -1368,7 +1368,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             return;
         }
 
-        using Index = flex::tui_backend::TranscriptHeightIndex;
+        using Index = flexUI::tango::TranscriptHeightIndex;
         Index heights(4u, 24.0f);
         const float width = viewport->width();
         check(heights.sync(transcript, width) == Index::Status::Updated);
@@ -1440,7 +1440,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                             (height11 + 24.0)) < 0.01);
         }
         check(window.show(transcript, 1u) ==
-              flex::tui_backend::TranscriptWindow::Status::Updated);
+              flexUI::tango::TranscriptWindow::Status::Updated);
         box.update();
         check(live_index->lookup(12u)->measured);
         check(heights.record_height(12u, host12->height()));
@@ -1460,9 +1460,9 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         window.set_height_layout_revision(1u);
         const auto unchanged_source = window.show(transcript, 1u);
         check(unchanged_source ==
-                  flex::tui_backend::TranscriptWindow::Status::Unchanged ||
+                  flexUI::tango::TranscriptWindow::Status::Unchanged ||
               unchanged_source ==
-                  flex::tui_backend::TranscriptWindow::Status::Updated);
+                  flexUI::tango::TranscriptWindow::Status::Updated);
         check(live_index->layout_revision() == 1u);
         check(live_index->lookup(11u)->measured);
         const auto frozen_size = heights.size();
@@ -1497,7 +1497,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         const auto evicted_plan = heights.window_extent(11u, 2u);
         check(evicted_plan && std::fabs(evicted_plan->leading) < 0.01);
         check(window.show_tail(transcript) ==
-              flex::tui_backend::TranscriptWindow::Status::Updated);
+              flexUI::tango::TranscriptWindow::Status::Updated);
         check(viewport->child_count() == 4u);
         check(window.leading_spacer_height() > 24.0f);
         check(window.trailing_spacer_height() < 1.0f);
@@ -1511,9 +1511,9 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         check(!window.virtual_location(-1.0).has_value());
         const auto scrolled = window.show_at_scroll_offset(transcript, 0.0);
         check(scrolled ==
-                  flex::tui_backend::TranscriptWindow::Status::Updated ||
+                  flexUI::tango::TranscriptWindow::Status::Updated ||
               scrolled ==
-                  flex::tui_backend::TranscriptWindow::Status::Unchanged);
+                  flexUI::tango::TranscriptWindow::Status::Unchanged);
         check(window.visible_host(11u) != nullptr);
         check(window.visible_host(14u) == nullptr);
         check(window.leading_spacer_height() < 1.0f);
@@ -1534,9 +1534,9 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             const auto reposition = window.show_at_scroll_offset(
                 transcript, requested_y);
             check(reposition ==
-                      flex::tui_backend::TranscriptWindow::Status::Updated ||
+                      flexUI::tango::TranscriptWindow::Status::Updated ||
                   reposition ==
-                      flex::tui_backend::TranscriptWindow::Status::Unchanged);
+                      flexUI::tango::TranscriptWindow::Status::Unchanged);
             check(window.visible_host(11u) == current11);
             check(window.visible_host(12u) == current12);
             check(std::fabs(viewport->scroll_y() -
@@ -1545,7 +1545,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         const auto rejected_scroll = window.show_at_scroll_offset(
             transcript, std::numeric_limits<double>::quiet_NaN());
         check(rejected_scroll ==
-              flex::tui_backend::TranscriptWindow::Status::Invalid);
+              flexUI::tango::TranscriptWindow::Status::Invalid);
         check(window.visible_host(11u) == current11);
         check(window.visible_host(12u) == current12);
         check(viewport->child_count() == 4u);
@@ -1586,7 +1586,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         check(empty_session != nullptr);
         if (empty_session) {
             check(window.show(empty_session, 0u) ==
-                  flex::tui_backend::TranscriptWindow::Status::Updated);
+                  flexUI::tango::TranscriptWindow::Status::Updated);
             check(window.visible_count() == 0u);
             check(viewport->child_count() == 2u);
             check(std::fabs(window.leading_spacer_height()) < 1.0f);
@@ -1603,7 +1603,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         // Maximum private geometry-index capacity, with a real 256-message
         // native transcript. This rejects quadratic old-ID lookup growth
         // without requiring Box nodes for the 255 offscreen messages.
-        using Index = flex::tui_backend::TranscriptHeightIndex;
+        using Index = flexUI::tango::TranscriptHeightIndex;
         auto* transcript = tui_transcript_create(256u, 4096u, 64u);
         check(transcript != nullptr);
         if (!transcript) return;
@@ -1779,7 +1779,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         box.set_root(root);
         box.update();
 
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 1u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 1u);
         window.enable_height_tracking(2u, 400.0f);
         window.enable_virtual_spacers();
         const auto base_nodes = box.owned_element_count();
@@ -1820,7 +1820,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             check(tui_transcript_destroy(transcript) == TUI_TRANSCRIPT_OK);
             return;
         }
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show_tail(transcript) == Status::Updated);
         const auto* heights = window.tracked_heights();
         const auto estimated = window.virtual_location(200.0);
@@ -1828,7 +1828,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
               !estimated->message_measured &&
               std::fabs(estimated->local_y - 200.0) < 1.0);
 
-        flex::tui_backend::TranscriptScrollAnchor resolved{};
+        flexUI::tango::TranscriptScrollAnchor resolved{};
         const auto projected =
             window.show_at_scroll_offset(transcript, 200.0, &resolved);
         check(projected == Status::Updated ||
@@ -1847,7 +1847,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             check(std::fabs(viewport->scroll_y() -
                             (actual_host->y() + resolved.within_message_y))
                   < 2.5f);
-            flex::tui_backend::TranscriptScrollAnchor reversed{};
+            flexUI::tango::TranscriptScrollAnchor reversed{};
             const auto moved =
                 window.scroll_from_anchor(transcript, resolved, -8.0,
                                           &reversed);
@@ -1883,7 +1883,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         box.set_root(root);
         box.update();
 
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 2u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 2u);
         window.enable_height_tracking(3u, 24.0f);
         window.enable_virtual_spacers();
         auto* transcript = tui_transcript_create(3u, 8192u, 64u);
@@ -1939,7 +1939,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             return;
         }
 
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show_tail(transcript) == Status::Updated);
         const auto* heights = window.tracked_heights();
         check(heights && heights->lookup(1u) && heights->lookup(2u));
@@ -1985,7 +1985,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         // direct lookup. One step should remain within the measured GFM
         // block, preserving its message ID; reversing it restores its
         // message-local offset without rematerializing every history host.
-        flex::tui_backend::TranscriptScrollAnchor moved{};
+        flexUI::tango::TranscriptScrollAnchor moved{};
         const auto downward = window.scroll_by_offset(transcript, 16.0, &moved);
         check(downward == Status::Updated || downward == Status::Unchanged);
         check(moved.message_id == 1u && !moved.follow_tail);
@@ -2048,7 +2048,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
               std::fabs(deeper_anchor.within_message_y - 40.0f) < 2.5f);
         box.set_viewport(200.0f, 176.0f);
         box.update();
-        flex::tui_backend::TranscriptScrollAnchor deep_rebased{};
+        flexUI::tango::TranscriptScrollAnchor deep_rebased{};
         const auto deep_result = window.scroll_from_anchor(
             transcript, deeper_anchor, 0.0, &deep_rebased);
         check(deep_result == Status::Updated ||
@@ -2134,7 +2134,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             // coordinate masquerading as an exact character position.
             box.set_viewport(152.0f, 176.0f);
             box.update();
-            flex::tui_backend::TranscriptScrollAnchor wheel_anchor{};
+            flexUI::tango::TranscriptScrollAnchor wheel_anchor{};
             const auto fast_before_eviction =
                 window.in_message_scroll_fast_paths();
             const auto next_coordinate = window.scroll_from_anchor(
@@ -2247,7 +2247,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         box.set_root(root);
         box.update();
-        flex::tui_backend::TranscriptWindow window(
+        flexUI::tango::TranscriptWindow window(
             box, *viewport, 1u,
             {&staging, allocate, release});
         window.enable_height_tracking(2u, 24.0f);
@@ -2280,7 +2280,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                    "## First\n\nCJK 中 and emoji 😀.\n\n") ==
               TUI_TRANSCRIPT_OK);
         check(emit(11u, TUI_STREAM_END, {}) == TUI_TRANSCRIPT_OK);
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         trace("before-first-layout");
         check(window.show_tail(transcript) == Status::Updated);
         trace("after-first-layout");
@@ -2365,7 +2365,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         // added to the committed index by the coordinate lookup itself.
         trace("before-offset-rejection");
         staging.fail_next = true;
-        flex::tui_backend::TranscriptScrollAnchor rejected_anchor{};
+        flexUI::tango::TranscriptScrollAnchor rejected_anchor{};
         check(window.show_at_scroll_offset(
                   transcript, 100000.0, &rejected_anchor) ==
               Status::ResourceExhausted);
@@ -2492,7 +2492,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         box.set_root(root);
         box.update();
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 2u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 2u);
         window.enable_height_tracking(4u, 24.0f);
         window.enable_virtual_spacers();
         auto* transcript = tui_transcript_create(4u, 4096u, 64u);
@@ -2535,7 +2535,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                 emit(id, TUI_STREAM_END, {}) == TUI_TRANSCRIPT_OK;
             if (id == 2u && admitted) {
                 check(window.show(transcript, 0u) ==
-                      flex::tui_backend::TranscriptWindow::Status::Updated);
+                      flexUI::tango::TranscriptWindow::Status::Updated);
             }
         }
         check(admitted);
@@ -2552,7 +2552,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         }
         const auto handle1 = box.handle_for(*host1);
         const auto handle2 = box.handle_for(*host2);
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show_tail(transcript) == Status::Updated);
         check(window.visible_host(1u) == nullptr);
         check(window.visible_host(2u) == nullptr);
@@ -2594,7 +2594,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         box.set_root(root);
         box.update();
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 1u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 1u);
         window.enable_height_tracking(2u, 24.0f);
         window.enable_virtual_spacers();
         auto* transcript = tui_transcript_create(2u, 2048u, 64u);
@@ -2642,7 +2642,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             check(tui_transcript_destroy(transcript) == TUI_TRANSCRIPT_OK);
             return;
         }
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show_from_id(transcript, 11u) == Status::Updated);
         auto* host = window.visible_host(11u);
         check(host != nullptr);
@@ -2707,7 +2707,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         box.set_root(root);
         box.update();
 
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 1u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 1u);
         window.enable_height_tracking(1u, 24.0f);
         window.enable_virtual_spacers();
         const auto initial_elements = box.owned_element_count();
@@ -2754,7 +2754,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             check(tui_transcript_destroy(transcript) == TUI_TRANSCRIPT_OK);
             return;
         }
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         const auto good = [](Status s) {
             return s == Status::Updated || s == Status::Unchanged;
         };
@@ -2775,7 +2775,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         const float baseline_px = host->height();
         check(measured());
         check(std::isfinite(baseline_px) && baseline_px > 72.0f);
-        const flex::tui_backend::TranscriptScrollAnchor anchor{
+        const flexUI::tango::TranscriptScrollAnchor anchor{
             1u, 12.0f, false};
         check(good(window.show_preserving_anchor(transcript, anchor)));
         const auto stable = [&]() {
@@ -2874,7 +2874,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         box.set_root(root);
         box.update();
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 2u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 2u);
         window.enable_height_tracking(4u, 24.0f);
         window.enable_virtual_spacers();
         const auto initial_nodes = box.owned_element_count();
@@ -2907,7 +2907,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             }
             return true;
         };
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         constexpr std::size_t kTurns = 32u;
         const std::array<float, 4u> widths{{320.0f, 216.0f, 176.0f, 280.0f}};
         bool accepted = true;
@@ -2970,7 +2970,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                        window.visible_host(id) == current;
             if (!accepted) break;
             const std::uint64_t oldest = id > 4u ? id - 3u : 1u;
-            flex::tui_backend::TranscriptScrollAnchor mapped{};
+            flexUI::tango::TranscriptScrollAnchor mapped{};
             stage = "oldest-anchor-seek-plus8";
             const auto seek = window.scroll_from_anchor(
                 transcript, {oldest, 4.0f, false}, 8.0, &mapped);
@@ -3024,7 +3024,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                            window.visible_host(third_id) == nullptr;
                 if (!accepted) break;
                 const float second_local = second->height - 8.0f;
-                flex::tui_backend::TranscriptScrollAnchor forward_anchor{};
+                flexUI::tango::TranscriptScrollAnchor forward_anchor{};
                 stage = "cross-window-into-unmeasured-gfm";
                 const auto forward = window.scroll_from_anchor(
                     transcript, {second_id, second_local, false},
@@ -3043,7 +3043,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                            third_after && third_after->measured;
                 if (!accepted) break;
 
-                flex::tui_backend::TranscriptScrollAnchor backward_anchor{};
+                flexUI::tango::TranscriptScrollAnchor backward_anchor{};
                 stage = "cross-window-reverse-into-measured-gfm";
                 const auto backward = window.scroll_from_anchor(
                     transcript, forward_anchor, -16.0, &backward_anchor);
@@ -3119,7 +3119,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         box.set_root(root);
         box.update();
 
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 1u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 1u);
         window.enable_height_tracking(1u, 24.0f);
         window.enable_virtual_spacers();
         auto* transcript = tui_transcript_create(1u, 4096u, 64u);
@@ -3164,7 +3164,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             "Second paragraph with a longer wrapped GFM line.\n\n"
             "Third paragraph for scrollable height.\n\n";
         check(append(1u, gfm));
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show_tail(transcript) == Status::Updated);
         auto* host1 = window.visible_host(1u);
         check(host1 != nullptr);
@@ -3230,7 +3230,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         // the retained GFM host before moving +8px within that message.
         box.set_viewport(184.0f, 160.0f);
         box.update();
-        flex::tui_backend::TranscriptScrollAnchor resolved{};
+        flexUI::tango::TranscriptScrollAnchor resolved{};
         const auto moved = window.scroll_from_anchor(
             transcript, anchor, 8.0, &resolved);
         check(moved == Status::Updated || moved == Status::Unchanged);
@@ -3289,7 +3289,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         box.set_root(root);
         box.update();
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 1u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 1u);
         window.enable_height_tracking(1u, 24.0f);
         window.enable_virtual_spacers();
         auto* transcript = tui_transcript_create(1u, 4096u, 64u);
@@ -3298,11 +3298,11 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
 
         struct Owner {
             tui_transcript_t* transcript;
-            flex::tui_backend::TranscriptWindow* window;
+            flexUI::tango::TranscriptWindow* window;
             flexUI::Box* box;
             flexUI::Element* viewport;
-            flex::tui_backend::TranscriptScrollAnchor pending_anchor{};
-            flex::tui_backend::TranscriptScrollAnchor resolved{};
+            flexUI::tango::TranscriptScrollAnchor pending_anchor{};
+            flexUI::tango::TranscriptScrollAnchor resolved{};
             std::size_t accepted = 0u;
             std::size_t stale = 0u;
             std::size_t frames = 0u;
@@ -3344,7 +3344,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         const auto view = +[](const void* context, tui_buffer_t*) {
             auto& o = *const_cast<Owner*>(static_cast<const Owner*>(context));
             ++o.frames;
-            using Status = flex::tui_backend::TranscriptWindow::Status;
+            using Status = flexUI::tango::TranscriptWindow::Status;
             const Status result = o.apply_wheel
                 ? o.window->scroll_from_anchor(
                     o.transcript, o.pending_anchor, 16.0, &o.resolved)
@@ -3542,7 +3542,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         box.set_root(root);
         box.update();
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 2u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 2u);
         window.enable_height_tracking(3u, 400.0f);
         window.enable_virtual_spacers();
         auto* transcript = tui_transcript_create(3u, 4096u, 128u);
@@ -3582,7 +3582,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
             check(tui_transcript_destroy(transcript) == TUI_TRANSCRIPT_OK);
             return;
         }
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         check(window.show(transcript, 0u) == Status::Updated);
         const auto* index = window.tracked_heights();
         check(index && index->lookup(1u).has_value());
@@ -3633,7 +3633,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         root->append(viewport);
         box.set_root(root);
         box.update();
-        flex::tui_backend::TranscriptWindow window(box, *viewport, 2u);
+        flexUI::tango::TranscriptWindow window(box, *viewport, 2u);
         window.enable_height_tracking(4u, 24.0f);
         window.enable_virtual_spacers();
         const auto initial_owned = box.owned_element_count();
@@ -3658,7 +3658,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                 transcript, &event, data.data(), nullptr) ==
                 TUI_TRANSCRIPT_OK;
         };
-        using Status = flex::tui_backend::TranscriptWindow::Status;
+        using Status = flexUI::tango::TranscriptWindow::Status;
         bool qualified = true;
         std::size_t peak_owned = initial_owned;
         std::size_t peak_styles = 0u;
@@ -3729,9 +3729,9 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         const auto wheel_start = std::chrono::steady_clock::now();
         for (std::size_t turn = 0u; turn < kWheelTurns && wheel_ok; ++turn) {
             const bool backward = (turn & 1u) != 0u;
-            const flex::tui_backend::TranscriptScrollAnchor request{
+            const flexUI::tango::TranscriptScrollAnchor request{
                 125u, backward ? 12.0f : 4.0f, false};
-            flex::tui_backend::TranscriptScrollAnchor mapped{};
+            flexUI::tango::TranscriptScrollAnchor mapped{};
             const auto begin = std::chrono::steady_clock::now();
             const auto status = window.scroll_from_anchor(
                 transcript, request, backward ? -8.0 : 8.0, &mapped);
@@ -3806,7 +3806,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         if (!root || !viewport) return;
         root->append(viewport);
         box.set_root(root);
-        flex::tui_backend::TranscriptWindow window(box, *viewport, kVisible);
+        flexUI::tango::TranscriptWindow window(box, *viewport, kVisible);
         const std::size_t initial_owned = box.owned_element_count();
 
         auto* transcript = tui_transcript_create(kRetained, 512u, kMaxChunk);
@@ -3869,7 +3869,7 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
                 kVisible, static_cast<std::size_t>(id));
             const auto expected_retained = std::min<std::size_t>(
                 kRetained, static_cast<std::size_t>(id));
-            check(status == flex::tui_backend::TranscriptWindow::Status::Updated);
+            check(status == flexUI::tango::TranscriptWindow::Status::Updated);
             check(window.slot_capacity() == kVisible);
             check(window.visible_count() == expected_visible);
             check(viewport->child_count() == expected_visible);
@@ -4011,9 +4011,9 @@ spec("FlexUI MarkdownWidget through Tango async transport and cell renderer") {
         check(widget->markdown() == source);
         check(host->child_count() == 3u);
         if (host->child_count() == 3u) {
-            check(host->child_at(0u)->has_class(flex::Symbol("h1")));
-            check(host->child_at(1u)->has_class(flex::Symbol("md-table")));
-            check(host->child_at(2u)->has_class(flex::Symbol("md-code-block")));
+            check(host->child_at(0u)->has_class(stun::graphics::Symbol("h1")));
+            check(host->child_at(1u)->has_class(stun::graphics::Symbol("md-table")));
+            check(host->child_at(2u)->has_class(stun::graphics::Symbol("md-code-block")));
         }
         flexUI::Box reference(nullptr);
         auto* root_reference = reference.create("div", "reference");

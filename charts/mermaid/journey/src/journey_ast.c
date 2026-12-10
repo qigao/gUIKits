@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
-#include "flex/core/expr_c.h"
+#include "expression/expr_c.h"
 #include "journey/journey_ast.h"
 #include "json_parser.h"
 

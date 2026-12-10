@@ -98,7 +98,7 @@ P1、P2、P3 是 charts 迁移的硬前置。P6、P7、P8 在 P5 完成后可以
 - [x] 在 `box.h` 增加 `UtilityJitMode`、`ThemeMode` 和 `BoxOptions`。
 - [x] 保持 `Box(flex::Renderer*)` 调用源码兼容。
 - [x] 默认 `BoxOptions` 使用 BuiltIn JIT 和 System theme。
-- [x] 增加命名明确的 `BoxOptions::legacy_without_jit()`。
+- [x] 使用 `BoxOptions{UtilityJitMode::Disabled}` 显式关闭 JIT。
 - [x] 保留 `enable_utility_jit()`、`disable_utility_jit()` 和 custom catalog 能力。
 - [x] 在头文件文档中说明构造失败条件和默认 cascade 顺序。
 
@@ -174,7 +174,7 @@ legacy path 可重复验证。
 - [ ] 检查 NanoVG、Direct2D、TUI、Markdown 和 shadcn IR demos 的 Box 默认行为。
 - [x] 检查 Meta Editor 的 Box 创建点和 CSS cascade；现有 class 均为 semantic class。
 - [x] 检查 TextEdit 的 layout-only Box 测试。
-- [ ] 只有确有兼容阻塞的调用点才使用 `legacy_without_jit()`，并记录移除条件。
+- [ ] 记录需要通过 `UtilityJitMode::Disabled` 关闭 JIT 的调用点。
 - [x] 将新 UI 的 semantic class 逐步迁移到 `data-slot` / `part`。
 - [x] 运行所有 flexUI examples 的可构建 smoke 验证。
 

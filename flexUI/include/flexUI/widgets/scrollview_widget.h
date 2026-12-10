@@ -53,7 +53,7 @@ public:
         commands.clip_rect(0, 0, view_width_, view_height_);
         commands.translate(-scroll_x_, -scroll_y_);
         commands.push_transform_prefix(
-            flex::make_translation(-scroll_x_, -scroll_y_));
+            stun::graphics::make_translation(-scroll_x_, -scroll_y_));
     }
 
     void end_scroll(RenderCommandList& commands) {
@@ -65,8 +65,8 @@ public:
     bool has_scroll() const { return max_scroll_x_ > 0 || max_scroll_y_ > 0; }
 
     bool handle_event(const Event& event, Element& elem) override {
-        const flex::Vec2 local_pos =
-            detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+        const stun::graphics::Vec2 local_pos =
+            detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
         float lx = local_pos.x;
         float ly = local_pos.y;
 

@@ -297,8 +297,8 @@ void PaginationWidget::emit_render_commands(const Element& elem, RenderCommandLi
 bool PaginationWidget::handle_event(const Event& event, Element& elem) {
     switch (event.type) {
         case EventType::MouseMove: {
-            const flex::Vec2 local_pos =
-                detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+            const stun::graphics::Vec2 local_pos =
+                detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
             float local_x = local_pos.x;
             float local_y = local_pos.y;
             int index = hit_test(local_x, local_y, elem);

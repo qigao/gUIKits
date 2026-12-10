@@ -6,7 +6,6 @@
 #include <GLFW/glfw3.h>
 #include <flexUI.h>
 #include "glfw_app.h"
-#include <flex/bridge/renderer.h>
 #include <flexUI/box.h>
 #include <flexUI/element.h>
 #include <flexUI/shadcn_ir.h>
@@ -73,9 +72,9 @@ void add_utilities(flexUI::Element* elem,
 
 } // namespace
 
-class VisualDemo : public ::flex::GlfwApp {
+class VisualDemo : public flexui_examples::GlfwApp {
 public:
-    VisualDemo() : ::flex::GlfwApp("flexUI Visual Demo", 1200, 900) {}
+    VisualDemo() : GlfwApp("flexUI Visual Demo", 1200, 900) {}
 
 protected:
     bool on_init() override {
@@ -225,7 +224,7 @@ protected:
     }
 
     void on_resize(int w, int h) override {
-        ::flex::GlfwApp::on_resize(w, h);
+        GlfwApp::on_resize(w, h);
         if (box_ && w > 0 && h > 0) box_->set_viewport((float)w, (float)h);
     }
 

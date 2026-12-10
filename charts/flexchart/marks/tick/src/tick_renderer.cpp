@@ -63,14 +63,8 @@ void TickMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::v
         ctx.overlay->add_child(tick_shape);
 
         if (ctx.instance) {
-            std::string anim_id = "tick_" + std::to_string(ctx.mark_index) + "_" + std::to_string(idx);
-            auto tl = Timeline::create(anim_id.c_str(), ctx.arena);
-            auto trk = tl->add_track("opacity");
             float delay = 0.5f + idx * 0.1f;
-            trk->add_keyframe(delay, 0.0f);
-            trk->add_keyframe(delay + 0.4f, 1.0f);
-            ctx.instance->add_timeline(tl);
-            ctx.instance->play(anim_id.c_str(), tick_shape);
+            ctx.instance->animate(*tick_shape, stun::tree::PropertyID::Opacity, delay, delay + 0.4f, 0.0f, 1.0f);
             tick_shape->set_opacity(0.0f);
         }
         idx++;

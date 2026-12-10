@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <mustache.h>
 #include "dotgraph_template.h"
-#include "flex/runtime/expr.h"
+#include <expression/expr.h>
 #include <iostream>
 #include <stdexcept>
 
@@ -23,7 +23,7 @@
 namespace dotgraph {
 
 // ============================================================================
-// Geometry evaluator — thin layer over flex::Expr with shape variable bindings
+// Geometry evaluator — thin layer over stun::expression::Expr with shape variable bindings
 // ============================================================================
 
 class GeometryEval {
@@ -67,10 +67,10 @@ public:
         return expr_.eval_points(pairs);
     }
 
-    static std::string fmt_d(double v) { return flex::Expr::format_number(v); }
+    static std::string fmt_d(double v) { return stun::expression::Expr::format_number(v); }
 
 private:
-    flex::Expr expr_;
+    stun::expression::Expr expr_;
 };
 
 // ============================================================================

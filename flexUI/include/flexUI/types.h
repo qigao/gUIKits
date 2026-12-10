@@ -2,26 +2,27 @@
  * flexUI - Core Types
  *
  * 基础类型定义（颜色、枚举等）
- * Uses flex:: types for unified type system across flex and flexUI.
+ * Uses the shared drawing types.
  */
 
 #ifndef FLEXUI_TYPES_H
 #define FLEXUI_TYPES_H
 
 #include <cstdint>
-#include "flex/runtime/types.h"
+#include <graphics/types.h>
+#include <layout/types.h>
 
 namespace flexUI {
 
 // ============================================================================
-// 颜色 - Use flex::Color directly
+// 颜色 - Use stun::graphics::Color directly
 // ============================================================================
-// flex::Color uses float (0.0-1.0) for r,g,b,a
+// stun::graphics::Color uses float (0.0-1.0) for r,g,b,a
 // This replaces the old uint8_t based Color
 
-using Color = flex::Color;
-using Symbol = flex::Symbol;
-using SymbolHash = flex::SymbolHash;
+using Color = stun::graphics::Color;
+using Symbol = stun::graphics::Symbol;
+using SymbolHash = stun::graphics::SymbolHash;
 
 // Helper to create Color from uint8_t values (0-255)
 inline Color color_from_u8(uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255) {
@@ -36,7 +37,7 @@ inline void color_to_u8(const Color& c, uint8_t& r, uint8_t& g, uint8_t& b, uint
     a = static_cast<uint8_t>(c.a * 255.0f);
 }
 
-// Lerp helper (flex::Color doesn't have this)
+// Lerp helper (stun::graphics::Color doesn't have this)
 inline Color color_lerp(const Color& a, const Color& b, float t) {
     return Color(
         a.r + (b.r - a.r) * t,
@@ -134,14 +135,14 @@ enum class FontStyle {
 };
 
 // ============================================================================
-// Flexbox 枚举 - Use flex:: types directly
+// Shared Flexbox layout enums
 // ============================================================================
 
-using FlexDirection = flex::FlexDirection;
-using JustifyContent = flex::JustifyContent;
-using AlignItems = flex::AlignItems;
-using AlignSelf = flex::AlignSelf;
-using FlexWrap = flex::FlexWrap;
+using FlexDirection = stun::layout::FlexDirection;
+using JustifyContent = stun::layout::JustifyContent;
+using AlignItems = stun::layout::AlignItems;
+using AlignSelf = stun::layout::AlignSelf;
+using FlexWrap = stun::layout::FlexWrap;
 
 // ============================================================================
 // 过渡/动画

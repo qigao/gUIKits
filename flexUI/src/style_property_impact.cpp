@@ -16,8 +16,8 @@ void mark_style_impact(Element& element, std::uint32_t impact) noexcept {
     // Text measurement changes invalidate content-derived bounds in addition
     // to layout. mark_layout_dirty() owns the Box layout + paint notification.
     if (text_layout) {
-        element.mark_dirty(flex::DirtyFlags::Content |
-                           flex::DirtyFlags::Bounds);
+        element.mark_dirty(stun::layout::DirtyFlags::Content |
+                           stun::layout::DirtyFlags::Bounds);
     }
 
     if (layout) {
@@ -27,7 +27,7 @@ void mark_style_impact(Element& element, std::uint32_t impact) noexcept {
     // Hit-test changes need fresh bounds/world-bounds even when they do not
     // participate in layout (for example transform-family properties).
     if (hit_test) {
-        element.mark_dirty(flex::DirtyFlags::Bounds);
+        element.mark_dirty(stun::layout::DirtyFlags::Bounds);
     }
 
     // Keep Visual explicit. mark_layout_dirty() notifies Box painting but does

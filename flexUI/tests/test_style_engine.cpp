@@ -35,7 +35,7 @@
 #include <flexUI/widgets/splitter_widget.h>
 #include <flexUI/widgets/switch_widget.h>
 #include <flexUI/widgets/table_widget.h>
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 #include <flexUI/widgets/tabs_widget.h>
 #include <flexUI/widgets/textarea_widget.h>
 #include <flexUI/widgets/timepicker_widget.h>
@@ -783,20 +783,20 @@ spec("SliderWidget exposes stable semantic parts to CSS") {
     box.dispatch_event(hover_thumb);
     check(box.hovered_element() == slider_elem);
 
-    slider_elem->clear_dirty(flex::DirtyFlags::Visual);
+    slider_elem->clear_dirty(stun::layout::DirtyFlags::Visual);
     check_false(slider_elem->dirty_paint());
     slider->set_value(75.0f);
     check(slider_elem->dirty_paint());
     box.update();
     check(approx_eq(slider->fill_element()->width(), 90.0f, 0.001f));
 
-    slider_elem->clear_dirty(flex::DirtyFlags::Visual);
+    slider_elem->clear_dirty(stun::layout::DirtyFlags::Visual);
     slider->set_max(150.0f);
     check(slider_elem->dirty_paint());
     box.update();
     check(approx_eq(slider->fill_element()->width(), 60.0f, 0.001f));
 
-    slider_elem->clear_dirty(flex::DirtyFlags::Visual);
+    slider_elem->clear_dirty(stun::layout::DirtyFlags::Visual);
     slider->set_disabled(true);
     check(slider_elem->dirty_paint());
     check(slider_elem->has_attribute("disabled"));
@@ -832,7 +832,7 @@ spec("ProgressBarWidget exposes semantic track and fill parts") {
     check(approx_eq(progress->fill_element()->height(), 6.0f, 0.001f));
     check(approx_eq(progress->fill_element()->width(), 50.0f, 0.001f));
 
-    progress_elem->clear_dirty(flex::DirtyFlags::Visual);
+    progress_elem->clear_dirty(stun::layout::DirtyFlags::Visual);
     check_false(progress_elem->dirty_paint());
     progress->set_value(60.0f);
     check(progress_elem->dirty_paint());
@@ -1202,7 +1202,7 @@ spec("Composite navigation widgets map pointer positions through CSS transforms"
     )");
     box.update();
 
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
     pagination->emit_render_commands(*pagination_elem, commands);
     breadcrumb->emit_render_commands(*breadcrumb_elem, commands);
 
@@ -1264,7 +1264,7 @@ spec("List widgets map pointer positions through CSS transforms") {
     )");
     box.update();
 
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
     list->emit_render_commands(*list_elem, commands);
 
     const float y = list_elem->absolute_y() + 70.0f;
@@ -1436,7 +1436,7 @@ spec("Structured widgets map pointer positions through CSS transforms") {
     )");
     box.update();
 
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
     sidebar->emit_render_commands(*sidebar_elem, commands);
 
     calendar->handle_event(Event::mouse_down(90.0f, 125.0f), *calendar_elem);
@@ -1525,12 +1525,12 @@ spec("Drag resize widgets map movement through parent CSS transforms") {
     box.update();
 
     const auto drag_down =
-        detail::css_render_world_transform(drag_elem) * flex::Vec2(5.0f, 5.0f);
+        detail::css_render_world_transform(drag_elem) * stun::graphics::Vec2(5.0f, 5.0f);
     drag->handle_event(Event::mouse_down(drag_down.x, drag_down.y),
                        *drag_elem);
     const auto drag_move =
         detail::css_render_content_world_transform(root) *
-        flex::Vec2(25.0f, 25.0f);
+        stun::graphics::Vec2(25.0f, 25.0f);
     drag->handle_event(Event::mouse_move(drag_move.x, drag_move.y),
                        *drag_elem);
     drag->handle_event(Event::mouse_up(drag_move.x, drag_move.y), *drag_elem);
@@ -1539,12 +1539,12 @@ spec("Drag resize widgets map movement through parent CSS transforms") {
 
     const auto panel_down =
         detail::css_render_world_transform(panel_elem) *
-        flex::Vec2(10.0f, 10.0f);
+        stun::graphics::Vec2(10.0f, 10.0f);
     panel->handle_event(Event::mouse_down(panel_down.x, panel_down.y),
                         *panel_elem);
     const auto panel_move =
         detail::css_render_content_world_transform(root) *
-        flex::Vec2(70.0f, 30.0f);
+        stun::graphics::Vec2(70.0f, 30.0f);
     panel->handle_event(Event::mouse_move(panel_move.x, panel_move.y),
                         *panel_elem);
     panel->handle_event(Event::mouse_up(panel_move.x, panel_move.y),
@@ -1554,12 +1554,12 @@ spec("Drag resize widgets map movement through parent CSS transforms") {
 
     const auto split_down =
         detail::css_render_world_transform(splitter_elem) *
-        flex::Vec2(4.0f, 10.0f);
+        stun::graphics::Vec2(4.0f, 10.0f);
     splitter->handle_event(Event::mouse_down(split_down.x, split_down.y),
                            *splitter_elem);
     const auto split_move =
         detail::css_render_content_world_transform(root) *
-        flex::Vec2(splitter_elem->x() + 24.0f, splitter_elem->y() + 10.0f);
+        stun::graphics::Vec2(splitter_elem->x() + 24.0f, splitter_elem->y() + 10.0f);
     splitter->handle_event(Event::mouse_move(split_move.x, split_move.y),
                            *splitter_elem);
     splitter->handle_event(Event::mouse_up(split_move.x, split_move.y),
@@ -1604,11 +1604,11 @@ spec("Drag widgets map movement through scrolled parent content coordinates") {
     check(root->set_scroll_offset(0.0f, 40.0f));
 
     const auto down =
-        detail::css_render_world_transform(drag_elem) * flex::Vec2(5.0f, 5.0f);
+        detail::css_render_world_transform(drag_elem) * stun::graphics::Vec2(5.0f, 5.0f);
     drag->handle_event(Event::mouse_down(down.x, down.y), *drag_elem);
     const auto move =
         detail::css_render_content_world_transform(root) *
-        flex::Vec2(25.0f, 85.0f);
+        stun::graphics::Vec2(25.0f, 85.0f);
     drag->handle_event(Event::mouse_move(move.x, move.y), *drag_elem);
     drag->handle_event(Event::mouse_up(move.x, move.y), *drag_elem);
 
@@ -1678,7 +1678,7 @@ spec("Overlay widgets anchor and hit-test through CSS transforms") {
     )");
     box.update();
 
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
 
     date->handle_event(Event::mouse_down(date_elem->absolute_x() + 50.0f,
                                          date_elem->absolute_y() + 50.0f),
@@ -1810,10 +1810,10 @@ spec("Overlay widgets anchor to scaled CSS render bounds") {
     )");
     box.update();
 
-    RenderCommandList commands(flex::RendererCapabilities{});
+    RenderCommandList commands(stun::graphics::RendererCapabilities{});
 
     const auto search_hit =
-        detail::css_render_world_transform(search_elem) * flex::Vec2(50.0f, 16.0f);
+        detail::css_render_world_transform(search_elem) * stun::graphics::Vec2(50.0f, 16.0f);
     search->handle_event(Event::mouse_down(search_hit.x, search_hit.y), *search_elem);
     check(search->has_overlay());
     search->emit_overlay_commands(*search_elem, commands);
@@ -1832,7 +1832,7 @@ spec("Overlay widgets anchor to scaled CSS render bounds") {
 
     const auto dropdown_hit =
         detail::css_render_world_transform(dropdown_elem) *
-        flex::Vec2(50.0f, 16.0f);
+        stun::graphics::Vec2(50.0f, 16.0f);
     dropdown->handle_event(Event::mouse_down(dropdown_hit.x, dropdown_hit.y),
                            *dropdown_elem);
     check(dropdown->is_open());
@@ -1844,7 +1844,7 @@ spec("Overlay widgets anchor to scaled CSS render bounds") {
     check(dropdown->selected_index() == 1);
 
     const auto select_hit =
-        detail::css_render_world_transform(select_elem) * flex::Vec2(50.0f, 16.0f);
+        detail::css_render_world_transform(select_elem) * stun::graphics::Vec2(50.0f, 16.0f);
     select->handle_event(Event::mouse_down(select_hit.x, select_hit.y), *select_elem);
     check(select->is_expanded());
     select->update(200.0f, *select_elem);
@@ -5759,10 +5759,10 @@ spec("StyleEngine applies absolute and fixed positioning from CSS") {
     )");
     box.update();
   
-    check(absolute->position_mode() == flex::PositionMode::Absolute);
+    check(absolute->position_mode() == stun::layout::PositionMode::Absolute);
     check(approx_eq(absolute->x(), 15.0f, 0.1f));
     check(approx_eq(absolute->y(), 10.0f, 0.1f));
-    check(fixed->position_mode() == flex::PositionMode::Fixed);
+    check(fixed->position_mode() == stun::layout::PositionMode::Fixed);
     check(approx_eq(fixed->x(), 440.0f, 0.1f));
     check(approx_eq(fixed->y(), 350.0f, 0.1f));
   }
@@ -6733,10 +6733,10 @@ spec("StyleEngine compiles color and shadow keyframes into typed tracks") {
       return;
     }
     check(cmeta_type_equal(background->property->type,
-                           &flex::cmeta_type_color));
+                           &stun::graphics::cmeta_type_color));
     check(cmeta_type_equal(blur->property->type, &cmeta_type_float));
     check(cmeta_type_equal(shadow_color->property->type,
-                           &flex::cmeta_type_color));
+                           &stun::graphics::cmeta_type_color));
     check(background->keyframes.size() == 2);
     check(blur->keyframes.size() == 2);
     check(shadow_color->keyframes.size() == 2);
@@ -7710,8 +7710,8 @@ spec("StyleEngine applies box-sizing from CSS") {
   
     check(border->computed_style->box_sizing == BoxSizing::BorderBox);
     check(content->computed_style->box_sizing == BoxSizing::ContentBox);
-    check(border->box_sizing() == flex::BoxSizing::BorderBox);
-    check(content->box_sizing() == flex::BoxSizing::ContentBox);
+    check(border->box_sizing() == stun::layout::BoxSizing::BorderBox);
+    check(content->box_sizing() == stun::layout::BoxSizing::ContentBox);
   }
 }
 

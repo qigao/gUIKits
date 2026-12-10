@@ -138,8 +138,8 @@ public:
         }
 
         if (event.type == EventType::MouseDown) {
-             const flex::Vec2 local_pos =
-                 detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+             const stun::graphics::Vec2 local_pos =
+                 detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
              float lx = local_pos.x;
              if (lx > elem.width() - 15) { 
                   dragging_ = true;
@@ -150,8 +150,8 @@ public:
         }
         
         if (event.type == EventType::MouseMove && dragging_) {
-             const flex::Vec2 local_pos =
-                 detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+             const stun::graphics::Vec2 local_pos =
+                 detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
              float h = elem.height();
              float max_scroll = std::max(0.0f, get_content_height() - h);
              float dy = local_pos.y - drag_start_y_;

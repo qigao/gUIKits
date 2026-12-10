@@ -26,7 +26,7 @@ Tailwind 绘制属性。后续迁移见[原生样式与后端效果设计](TAILW
    `tools/shadcn-ir/schema/utility_whitelist.json`；构建时将其内嵌，运行时多个 Box
    共享同一个不可变 `UtilityCatalog`，但 active token、revision 和 stylesheet 仍由
    各 Box 独立拥有。应用随后加载的 CSS 位于 JIT slot 之后，可以正常覆盖 utility。
-   兼容调用点必须显式使用 `BoxOptions::legacy_without_jit()`，默认构造不读取源码树
+   可通过 `BoxOptions{UtilityJitMode::Disabled}` 显式关闭 JIT。默认构造不读取源码树
    或当前工作目录。
 
 2.2 C++ binding runtime

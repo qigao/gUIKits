@@ -10,7 +10,7 @@
 #include <flexUI/detail/css_typed_value.h>
 #include <flexUI/detail/tailwind_style_apply.h>
 #include <flexUI/transition.h>
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 #include <lexbor/css/css.h>
 #include <lexbor/css/rule.h>
 #include <lexbor/css/selectors/selectors.h>
@@ -389,7 +389,7 @@ public:
     for (const auto& [property_id, value] : elem->registered_style_colors()) {
       if (const auto* property = detail::style_property_descriptor(property_id)) {
         (void)detail::style_property_write(
-            *property, *elem->computed_style, &flex::cmeta_type_color, &value);
+            *property, *elem->computed_style, &stun::graphics::cmeta_type_color, &value);
       }
     }
 
@@ -1002,15 +1002,15 @@ private:
                                          &scalar)) {
           return false;
         }
-        value = {&cmeta_type_float, flex::AnimValue{scalar}};
+        value = {&cmeta_type_float, TransitionStorage{scalar}};
       } else if (detail::style_value_type_matches(
-                     property.type, &flex::cmeta_type_color)) {
+                     property.type, &stun::graphics::cmeta_type_color)) {
         Color color;
         if (!detail::style_property_read(
-                property, style, &flex::cmeta_type_color, &color)) {
+                property, style, &stun::graphics::cmeta_type_color, &color)) {
           return false;
         }
-        value = {&flex::cmeta_type_color, flex::AnimValue{color}};
+        value = {&stun::graphics::cmeta_type_color, TransitionStorage{color}};
       } else {
         return false;
       }
@@ -1175,7 +1175,7 @@ private:
       const bool color_target = std::all_of(
           targets.begin(), targets.end(), [](const auto* target) {
             return target && detail::style_value_type_matches(
-                                 target->type, &flex::cmeta_type_color);
+                                 target->type, &stun::graphics::cmeta_type_color);
           });
       if (color_target && property != "box-shadow" &&
           !detail::parse_css_color_literal(value).is_concrete()) {

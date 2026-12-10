@@ -1,0 +1,36 @@
+{
+  "targets": {
+    "flexui_vector_gallery": {
+      "kind": "executable",
+      "testOnly": false,
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp", "specimens.cpp"] },
+      "private": { "deps": ["flexUI_gcanvas_window_host", "stun_vector_geometry"] },
+      "preTasks": [
+        {
+          "name": "stage_vector_gallery_html",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.html"],
+          "outputs": ["$builddir/bin/vector_gallery_assets/gallery.html"]
+        },
+        {
+          "name": "stage_vector_gallery_css",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.css"],
+          "outputs": ["$builddir/bin/vector_gallery_assets/gallery.css"]
+        }
+      ],
+      "install": {
+        "assets": [
+          { "from": "gallery.html", "to": "bin/vector_gallery_assets" },
+          { "from": "gallery.css", "to": "bin/vector_gallery_assets" }
+        ]
+      },
+      "test": {
+        "name": "test_flexui_vector_gallery",
+        "labels": ["flexui", "integration", "gpu"],
+        "args": ["--smoke"]
+      }
+    }
+  }
+}

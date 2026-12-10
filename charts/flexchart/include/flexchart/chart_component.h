@@ -1,7 +1,7 @@
 #pragma once
 
-#include <flex/runtime/component.h>
-#include <flex/runtime/group.h>
+#include <charts/ui/scene_types.h>
+
 #include "flexchart/chart_ast.h"
 #include <memory>
 #include <string>
@@ -9,7 +9,6 @@
 #include <vector>
 
 namespace flex {
-    class Instance; // Forward declaration
 
 namespace chart {
 
@@ -50,9 +49,9 @@ public:
      * @param instance The flex instance (provides allocator and animation controller).
      * @return A Group node containing the chart representation.
      */
-    static flex::Group* build(const std::shared_ptr<AstChart>& chart, flex::Instance& instance);
+    static flex::Group* build(const std::shared_ptr<AstChart>& chart, flex::PlotScene& instance);
     static flex::Group* build(const std::shared_ptr<AstChart>& chart,
-                              flex::Instance& instance,
+                              flex::PlotScene& instance,
                               const ChartComponentBuildOptions& options);
 };
 

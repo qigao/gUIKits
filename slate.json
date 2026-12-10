@@ -53,7 +53,6 @@
   "modules": [
     "slates",
     "charts",
-    "flex",
     "flexUI",
     "shared",
     "tango", 
@@ -122,7 +121,7 @@
       "program": "python",
       "args": [
         "$root/tools/slate/restore_gcanvas.py",
-        "$root/build/dependencies/gcanvas-sdk-0.0.12",
+        "$root/build/dependencies/gcanvas-sdk-0.0.14",
         "--host",
         "${host:rid}"
       ],
@@ -137,7 +136,7 @@
           "program": "python3"
         }
       ],
-      "description": "Restore the published gCanvas and GraphLayout 0.0.12 Slate SDK"
+      "description": "Restore the pinned gCanvas and GraphLayout Slate SDK"
     },
     "restore-dependencies": {
       "program": "python",

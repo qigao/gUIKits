@@ -1,11 +1,11 @@
 #pragma once
 
 #include <ir/unified_infographic.h>
-#include <flex/runtime/group.h>
+
+#include <charts/ui/scene_types.h>
 #include <string>
 
 namespace flex {
-class Instance;
 }
 
 namespace flex::modules::infographic {
@@ -19,12 +19,12 @@ class InfographicComponent {
 public:
     static void register_component();
     /** @deprecated Use create_flexui_infographic for interactive UI. */
-    static flex::Group* build(const UnifiedInfographic& infographic, flex::Instance& instance);
+    static flex::Group* build(const UnifiedInfographic& infographic, flex::PlotScene& instance);
     /** @deprecated Use create_flexui_infographic for interactive UI. */
-    static flex::Group* build(const UnifiedInfographic& infographic, flex::Instance& instance,
+    static flex::Group* build(const UnifiedInfographic& infographic, flex::PlotScene& instance,
                               float width, float height);
     static flex::Group* build(const UnifiedInfographic& infographic,
-                              flex::Instance& instance, float width,
+                              flex::PlotScene& instance, float width,
                               float height,
                               const InfographicComponentBuildOptions& options);
 };

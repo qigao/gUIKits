@@ -1,6 +1,6 @@
 #include <flexUI/detail/style_property_registry.h>
 
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 
 #include <array>
 #include <cmath>
@@ -114,15 +114,15 @@ const std::array<StylePropertyDesc, 29> kProperties = {{
      kVisibilityImpact, nullptr,
      read_member<Visibility, &ComputedStyle::visibility>,
      write_member<Visibility, &ComputedStyle::visibility>},
-    {StylePropertyId::BackgroundColor, "background-color", &flex::cmeta_type_color,
+    {StylePropertyId::BackgroundColor, "background-color", &stun::graphics::cmeta_type_color,
      kAnim, kPaint, nullptr,
      read_member<Color, &ComputedStyle::background_color>,
      write_member<Color, &ComputedStyle::background_color>},
-    {StylePropertyId::TextColor, "color", &flex::cmeta_type_color,
+    {StylePropertyId::TextColor, "color", &stun::graphics::cmeta_type_color,
      kAnim | STYLE_PROPERTY_INHERITED, kPaint, nullptr,
      read_member<Color, &ComputedStyle::text_color>,
      write_member<Color, &ComputedStyle::text_color>},
-    {StylePropertyId::BorderColor, "border-color", &flex::cmeta_type_color,
+    {StylePropertyId::BorderColor, "border-color", &stun::graphics::cmeta_type_color,
      kAnim, kPaint, nullptr,
      read_member<Color, &ComputedStyle::border_color>,
      write_uniform_border_color},
@@ -162,7 +162,7 @@ const std::array<StylePropertyDesc, 29> kProperties = {{
      kPaint, nullptr,
      read_member<float, &ComputedStyle::outline_offset>,
      write_member<float, &ComputedStyle::outline_offset>},
-    {StylePropertyId::OutlineColor, "outline-color", &flex::cmeta_type_color, kAnim,
+    {StylePropertyId::OutlineColor, "outline-color", &stun::graphics::cmeta_type_color, kAnim,
      kPaint, nullptr,
      read_member<Color, &ComputedStyle::outline_color>,
      write_member<Color, &ComputedStyle::outline_color>},
@@ -174,11 +174,11 @@ const std::array<StylePropertyDesc, 29> kProperties = {{
      kPaint, nullptr,
      read_member<float, &ComputedStyle::ring_offset>,
      write_member<float, &ComputedStyle::ring_offset>},
-    {StylePropertyId::RingColor, "ring-color", &flex::cmeta_type_color, kAnim,
+    {StylePropertyId::RingColor, "ring-color", &stun::graphics::cmeta_type_color, kAnim,
      kPaint, nullptr,
      read_member<Color, &ComputedStyle::ring_color>,
      write_member<Color, &ComputedStyle::ring_color>},
-    {StylePropertyId::RingOffsetColor, "ring-offset-color", &flex::cmeta_type_color,
+    {StylePropertyId::RingOffsetColor, "ring-offset-color", &stun::graphics::cmeta_type_color,
      kAnim, kPaint, nullptr,
      read_member<Color, &ComputedStyle::ring_offset_color>,
      write_member<Color, &ComputedStyle::ring_offset_color>},
@@ -190,14 +190,14 @@ const std::array<StylePropertyDesc, 29> kProperties = {{
      kAnim, kPaint, "box-shadow", read_shadow_blur, write_shadow_blur},
     {StylePropertyId::BoxShadowSpread, "box-shadow-spread", &cmeta_type_float,
      kAnim, kPaint, "box-shadow", read_shadow_spread, write_shadow_spread},
-    {StylePropertyId::BoxShadowColor, "box-shadow-color", &flex::cmeta_type_color,
+    {StylePropertyId::BoxShadowColor, "box-shadow-color", &stun::graphics::cmeta_type_color,
      kAnim, kPaint, "box-shadow", read_shadow_color, write_shadow_color},
     {StylePropertyId::ImageTintStrength, "image-tint-strength", &cmeta_type_float,
      kAnim, kPaint, "image-tint",
      read_member<float, &ComputedStyle::image_tint_strength>,
      write_member<float, &ComputedStyle::image_tint_strength>,
      StylePropertyDomain::UnitInterval},
-    {StylePropertyId::ImageTintColor, "image-tint-color", &flex::cmeta_type_color,
+    {StylePropertyId::ImageTintColor, "image-tint-color", &stun::graphics::cmeta_type_color,
      kAnim, kPaint, "image-tint",
      read_member<Color, &ComputedStyle::image_tint_color>,
      write_member<Color, &ComputedStyle::image_tint_color>,
@@ -323,7 +323,7 @@ bool style_property_accepts_value(const StylePropertyDesc& property,
         if (style_value_type_matches(property.type, &cmeta_type_float)) {
             return unit(*static_cast<const float*>(value));
         }
-        if (style_value_type_matches(property.type, &flex::cmeta_type_color)) {
+        if (style_value_type_matches(property.type, &stun::graphics::cmeta_type_color)) {
             const auto& color = *static_cast<const Color*>(value);
             return unit(color.r) && unit(color.g) && unit(color.b) && unit(color.a);
         }
@@ -375,7 +375,7 @@ bool style_property_color_from_doubles(const StylePropertyDesc& property,
     }
     const Color candidate{static_cast<float>(r), static_cast<float>(g),
                           static_cast<float>(b), static_cast<float>(a)};
-    if (!style_property_accepts_value(property, &flex::cmeta_type_color, &candidate))
+    if (!style_property_accepts_value(property, &stun::graphics::cmeta_type_color, &candidate))
         return false;
     out = candidate;
     return true;

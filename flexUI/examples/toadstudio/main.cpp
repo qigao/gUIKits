@@ -535,7 +535,7 @@ private:
             [this](Field field, std::string value) { write(field, std::move(value)); },
             [this](Field field) { focus_ = field; },
             [this](const std::string &text, const char *font, float size, bool bold) {
-              flex::TextMetrics metrics{};
+              stun::graphics::TextMetrics metrics{};
               return box_.measure_text(text, font, size, bold, metrics)
                          ? metrics.width
                          : size * .55f * flexUI::utf8_scalar_count(text);
@@ -865,7 +865,7 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
                 resolve_line_height(&style) >= (source ? 25 : 21),
             "Code typography is too small");
     const auto measure = [&](const std::string &text) {
-      flex::TextMetrics metrics;
+      stun::graphics::TextMetrics metrics;
       require(box.measure_text(text, style.font_family, style.font_size, false, metrics),
               "Code font could not be measured");
       return metrics.width;
@@ -1082,7 +1082,7 @@ void verify(GCanvasWindowHost &host, App &app, Project &project, const fs::path 
                 element->computed_style->font_family == "studio-cjk",
             "Preview widget did not inherit the bundled CJK font");
     const auto &style = *element->computed_style;
-    flex::TextMetrics metrics;
+    stun::graphics::TextMetrics metrics;
     require(runtime_box().measure_text("编辑用户", style.font_family, 24,
                                       style.font_weight >= FontWeight::Bold, metrics) &&
                 std::abs(metrics.width - 96.0f) < 1.0f && metrics.height > 0,

@@ -77,7 +77,7 @@ struct UiDocumentDefinition {
   UiNodeDefinition root;
 };
 
-/// Parser-independent description of one resource declared by an `assets` block.
+/// Parser-independent description of one declared resource.
 struct UiResourceDefinition {
   std::string type;
   std::string id;
@@ -93,8 +93,6 @@ struct UiDocumentLimits {
   std::size_t max_string_bytes = 64U * 1024U;
   std::size_t max_event_bindings = 10000;
   std::size_t max_bindings = 10000;
-  /// Applies when producing a CompiledUiProgram; legacy parse results do not
-  /// own resources.
   std::size_t max_resources = 4096;
   // Aggregate retained native paint programs in the compiled document.
   std::size_t max_native_paint_bytes = 8U * 1024U * 1024U;
@@ -105,8 +103,6 @@ enum class UiDocumentErrorCode {
   SourceTooLarge,
   ParseError,
   MissingDocument,
-  AmbiguousDocument,
-  DuplicateDocumentName,
   InvalidRootCount,
   NodeLimitExceeded,
   DepthLimitExceeded,
@@ -263,9 +259,6 @@ private:
       UiDocumentDefinition definition,
       std::vector<UiResourceDefinition> resources,
       const UiDocumentLimits &limits);
-  friend UiDocumentCompileResult compile_ui_document(std::string_view source,
-                                                      std::string_view document_name,
-                                                      const UiDocumentLimits &limits);
 };
 
 /// Compiler-produced identity of one node within an assembled scoped
@@ -334,31 +327,10 @@ struct UiDocumentInstantiateResult {
   explicit operator bool() const { return tree.root != nullptr && !static_cast<bool>(error); }
 };
 
-/// Parses and semantically validates one named `ui` block.
-///
-/// @param source Flex DSL source. Properties inside UI nodes must be comma-separated.
-/// @param document_name Document to select; may be empty only when source has exactly one UI block.
-/// @param limits Resource limits applied before and during semantic validation.
-/// @return A const definition on success, otherwise a structured error with parser location when
-/// available.
-UiDocumentParseResult parse_ui_document(std::string_view source,
-                                        std::string_view document_name = {},
-                                        const UiDocumentLimits &limits = {});
-
-/// Parses and semantically lowers one named `ui` block into an immutable program.
-///
-/// The legacy parse result remains available for callers that only need the
-/// parser-independent definition.
-UiDocumentCompileResult compile_ui_document(std::string_view source,
-                                            std::string_view document_name = {},
-                                            const UiDocumentLimits &limits = {});
-
 /// Semantically lowers a parser-independent definition into an immutable program.
 ///
 /// The definition and resources are accepted by value so the resulting program
-/// cannot be changed through aliases retained by the caller. This is the shared
-/// semantic boundary for source-format adapters such as XML and the temporary
-/// legacy Flex DSL frontend.
+/// cannot be changed through aliases retained by the caller.
 UiDocumentCompileResult compile_ui_definition(
     UiDocumentDefinition definition,
     std::vector<UiResourceDefinition> resources = {},

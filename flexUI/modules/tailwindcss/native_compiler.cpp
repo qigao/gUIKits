@@ -46,7 +46,7 @@ bool valid_name(std::string_view name) noexcept {
   return name != "inherit" && name != "current" && name != "transparent";
 }
 
-bool valid_color(const flex::Color& color) noexcept {
+bool valid_color(const stun::graphics::Color& color) noexcept {
   for (float value : {color.r, color.g, color.b, color.a}) {
     if (!std::isfinite(value) || value < 0.0f || value > 1.0f) return false;
   }
@@ -191,7 +191,7 @@ int hex_digit(char c) noexcept {
   return -1;
 }
 
-bool hex_color(std::string_view text, flex::Color& value) noexcept {
+bool hex_color(std::string_view text, stun::graphics::Color& value) noexcept {
   if (text.empty() || text.front() != '#') return false;
   text.remove_prefix(1);
   const bool short_form = text.size() == 3 || text.size() == 4;
@@ -204,15 +204,15 @@ bool hex_color(std::string_view text, flex::Color& value) noexcept {
     if (high < 0 || low < 0) return false;
     channels[i] = static_cast<unsigned>(high * 16 + low);
   }
-  value = flex::Color(channels[0] / 255.0f, channels[1] / 255.0f,
+  value = stun::graphics::Color(channels[0] / 255.0f, channels[1] / 255.0f,
                       channels[2] / 255.0f, channels[3] / 255.0f);
   return true;
 }
 
-using ThemeColors = std::map<std::string_view, const flex::Color*>;
+using ThemeColors = std::map<std::string_view, const stun::graphics::Color*>;
 
 NativeError color_value(std::string_view text, const ThemeColors& colors,
-                        flex::Color& value) {
+                        stun::graphics::Color& value) {
   std::size_t slash = std::string_view::npos;
   unsigned bracket_depth = 0;
   for (std::size_t i = 0; i < text.size(); ++i) {
@@ -232,7 +232,7 @@ NativeError color_value(std::string_view text, const ThemeColors& colors,
     if (literal.front() != '#') return NativeError::UnsupportedValue;
     if (!hex_color(literal, value)) return NativeError::InvalidValue;
   } else if (color == "transparent") {
-    value = flex::Color(0.0f, 0.0f, 0.0f, 0.0f);
+    value = stun::graphics::Color(0.0f, 0.0f, 0.0f, 0.0f);
   } else {
     if (!valid_name(color)) return NativeError::UnsupportedValue;
     const auto it = colors.find(color);
@@ -365,7 +365,7 @@ NativeError compile_rule(const Token& token, const ThemeColors& colors,
     } else {
       return NativeError::UnsupportedUtility;
     }
-    flex::Color color;
+    stun::graphics::Color color;
     error = color_value(value, colors, color);
     rule.declaration.value = color;
   }

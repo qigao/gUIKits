@@ -278,7 +278,7 @@
       "kind": "static",
       "public": {
         "deps": [
-          "flex",
+          "stun_scene",
           "chart_ui"
         ],
         "includeDirs": [

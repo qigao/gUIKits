@@ -48,34 +48,16 @@ void PointMarkRenderer::render(const std::shared_ptr<AstMark>& mark, const std::
         ctx.overlay->add_child(point_shape);
 
         if (ctx.instance) {
-            std::string anim_id = "point_pop_" + std::to_string(ctx.mark_index) + "_" + std::to_string(i);
-            auto timeline = Timeline::create(anim_id.c_str(), ctx.arena);
-            auto track = timeline->add_track("scale");
             float delay = i * 0.02f;
-            track->add_keyframe(delay, 0.0f);
-            track->add_keyframe(delay + 0.5f, 1.0f, Easing::bounce_out());
-            ctx.instance->add_timeline(timeline);
-            ctx.instance->play(anim_id.c_str(), point_shape);
+            ctx.instance->animate(*point_shape, stun::tree::PropertyID::Scale, delay, delay + 0.5f, 0.0f, 1.0f);
             point_shape->set_scale(0.0f);
 
-            point_shape->on_hover_enter([inst=ctx.instance, shape=point_shape, mark_idx=ctx.mark_index, i](PointerEvent&) {
-                std::string anim_id = "point_hover_in_" + std::to_string(mark_idx) + "_" + std::to_string(i);
-                auto timeline = Timeline::create(anim_id.c_str(), *inst->object_allocator());
-                auto track = timeline->add_track("scale");
-                track->add_keyframe(0.0f, 1.0f);
-                track->add_keyframe(0.15f, 1.3f, Easing::ease_out());
-                inst->add_timeline(timeline);
-                inst->play(anim_id.c_str(), shape);
+            point_shape->on_hover_enter([inst=ctx.instance, shape=point_shape](PointerEvent&) {
+                inst->animate(*shape, stun::tree::PropertyID::Scale, 0.0f, 0.15f, 1.0f, 1.3f);
             });
 
-            point_shape->on_hover_leave([inst=ctx.instance, shape=point_shape, mark_idx=ctx.mark_index, i](PointerEvent&) {
-                std::string anim_id = "point_hover_out_" + std::to_string(mark_idx) + "_" + std::to_string(i);
-                auto timeline = Timeline::create(anim_id.c_str(), *inst->object_allocator());
-                auto track = timeline->add_track("scale");
-                track->add_keyframe(0.0f, 1.3f);
-                track->add_keyframe(0.15f, 1.0f, Easing::ease_out());
-                inst->add_timeline(timeline);
-                inst->play(anim_id.c_str(), shape);
+            point_shape->on_hover_leave([inst=ctx.instance, shape=point_shape](PointerEvent&) {
+                inst->animate(*shape, stun::tree::PropertyID::Scale, 0.0f, 0.15f, 1.3f, 1.0f);
             });
         }
 

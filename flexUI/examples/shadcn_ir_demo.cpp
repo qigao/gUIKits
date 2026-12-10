@@ -1978,9 +1978,9 @@ std::string trim_for_panel(const std::string& text, size_t limit) {
 
 }  // namespace
 
-class ShadcnIRDemo final : public ::flex::GlfwApp {
+class ShadcnIRDemo final : public flexui_examples::GlfwApp {
  public:
-  ShadcnIRDemo() : ::flex::GlfwApp("flexUI shadcn IR Demo", 1280, 860) {}
+  ShadcnIRDemo() : GlfwApp("flexUI shadcn IR Demo", 1280, 860) {}
 
  protected:
   bool on_init() override {
@@ -2005,7 +2005,7 @@ class ShadcnIRDemo final : public ::flex::GlfwApp {
   }
 
   void on_resize(int w, int h) override {
-    ::flex::GlfwApp::on_resize(w, h);
+    GlfwApp::on_resize(w, h);
     if (box_) {
       box_->set_viewport(static_cast<float>(w), static_cast<float>(h));
     }

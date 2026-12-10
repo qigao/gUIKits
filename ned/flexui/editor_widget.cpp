@@ -79,7 +79,7 @@ private:
 
   int width_in_columns(std::string_view glyph, int column) const {
     if (glyph.front() == '\t') return EditorUtils::kTabSize - column % EditorUtils::kTabSize;
-    flex::TextMetrics metrics{};
+    stun::graphics::TextMetrics metrics{};
     if (glyph.size() > 1 && element_.owner_box_ &&
         element_.owner_box_->measure_text(std::string(glyph), code_font, font_size(element_), false, metrics))
       return std::max(0, static_cast<int>(std::lround(metrics.width / cell_)));
@@ -230,7 +230,7 @@ float EditorWidget::line_height(const flexUI::Element& element) const {
 }
 
 float EditorWidget::glyph_width(const flexUI::Element& element) const {
-  flex::TextMetrics metrics{};
+  stun::graphics::TextMetrics metrics{};
   if (element.owner_box_ && element.owner_box_->measure_text("M", code_font, font_size(element), false, metrics)
       && metrics.width > 0)
     return metrics.width;

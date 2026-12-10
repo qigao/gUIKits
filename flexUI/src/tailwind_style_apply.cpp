@@ -1,7 +1,7 @@
 #include <flexUI/detail/tailwind_style_apply.h>
 
 #include <flexUI/detail/style_property_registry.h>
-#include <flex/core/cmeta_types.h>
+#include <graphics/cmeta_types.h>
 
 #include <cmath>
 #include <new>
@@ -32,7 +32,7 @@ bool valid_value(float value) noexcept {
     return normalized_channel(value);
 }
 
-bool valid_value(const flex::Color& value) noexcept {
+bool valid_value(const stun::graphics::Color& value) noexcept {
     return normalized_channel(value.r) && normalized_channel(value.g) &&
            normalized_channel(value.b) && normalized_channel(value.a);
 }
@@ -42,9 +42,9 @@ const cmeta_type_desc* value_type() noexcept {
     if constexpr (std::is_same_v<T, float>) {
         return &cmeta_type_float;
     } else {
-        static_assert(std::is_same_v<T, flex::Color>,
+        static_assert(std::is_same_v<T, stun::graphics::Color>,
                       "Every native value requires its canonical CMeta type");
-        return &flex::cmeta_type_color;
+        return &stun::graphics::cmeta_type_color;
     }
 }
 

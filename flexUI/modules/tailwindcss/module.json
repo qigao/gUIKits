@@ -3,9 +3,9 @@
     "flexUI_tailwind_native": {
       "kind": "static",
       "public": {
+        "deps": ["stun_graphics"],
         "includeDirs": [
-          "$root/flexUI/include",
-          "$root/flex/include"
+          "$root/flexUI/include"
         ]
       },
       "sources": {
@@ -16,7 +16,9 @@
       "install": {
         "headers": [
           { "from": "$root/flexUI/include", "to": "include" },
-          { "from": "$root/flex/include", "to": "include" }
+          { "from": "$root/shared/graphics/include", "to": "include" },
+          { "from": "$root/shared/layout/include", "to": "include" },
+          { "from": "$root/shared/tree/include", "to": "include" }
         ]
       }
     },

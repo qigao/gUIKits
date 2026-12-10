@@ -1592,7 +1592,7 @@
       "sources": {
         "files": [
           "test_style_property_registry.cpp",
-          "$root/flex/tests/cmeta_types_peer.cpp"
+          "cmeta_types_peer.cpp"
         ]
       },
       "variants": [
@@ -1959,7 +1959,7 @@
       "sources": {
         "files": [
           "test_typed_animation.cpp",
-          "$root/flex/tests/cmeta_types_peer.cpp"
+          "cmeta_types_peer.cpp"
         ]
       },
       "variants": [
@@ -2003,7 +2003,7 @@
       "sources": {
         "files": [
           "test_typed_transition.cpp",
-          "$root/flex/tests/cmeta_types_peer.cpp"
+          "cmeta_types_peer.cpp"
         ]
       },
       "variants": [
@@ -2485,8 +2485,7 @@
       "kind": "executable",
       "private": {
         "deps": [
-          "flexUI",
-          "flex_backend_tui",
+          "flexUI_tango",
           "tango",
           "tinytest",
           "native_threads"

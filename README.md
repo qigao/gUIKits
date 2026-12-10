@@ -1,7 +1,7 @@
 # Stun
 
-Stun is a native C/C++ UI and charting stack built around **FlexUI**, **Flex**,
-and **gCanvas**. Current applications use XML, the existing CSS/Tailwind utility
+Stun is a native C/C++ UI and charting stack built around **FlexUI**, **gCanvas**,
+and **Tango**. Current applications use XML, the existing CSS/Tailwind utility
 catalog, and Toad controllers without requiring a browser runtime.
 
 FlexUI supports typed Native Tailwind paint and gCanvas Shader/Material
@@ -22,10 +22,15 @@ Gaussian blur. The broader authoring and effect contracts are tracked in
   renderer access, and GPU resources in the native host.
 - **FlexUI** owns the Element tree, computed style, widgets, layout, and application
   candidate publication. A failed reload must leave the active instance intact.
+  Its Flexbox calculation lives in the shared `stun_layout` target, and its CSS
+  Grid implementation lives in FlexUI.
 - **Salts::Unicode** supplies strict UTF-8 scanning, versioned Unicode properties,
   and text boundaries. FlexUI owns typography and editing policy above them.
 - **gCanvas** owns canvas/window/GPU drawing resources and consumes rendering
   commands; application semantics remain in FlexUI.
+- **Tango** provides the terminal renderer for the optional `flexUI_tango` target.
+  The application owns its terminal and input loop. For headless rendering,
+  it can supply a Tango cell buffer instead.
 
 The current implementation and remaining work follow these ownership rules.
 
@@ -58,17 +63,13 @@ slate run --target flexui_desktop_editor
 ## Major modules
 
 - `flexUI/`: declarative UI, widgets, CSS, text, events, and application/controller runtime.
-- `flex/`: expression, animation, scene/runtime, and rendering capabilities. Native
-  capabilities remain useful independently of the legacy `.flex` source DSL.
+- `shared/`: graphics adapters, scene primitives, layout, and expression evaluation.
 - gCanvas and GraphLayout provide native canvas, window, and graph layout libraries. [Standalone repository](https://github.com/qigao/gCanvas)
 - `shared/markdown/`: the Stun forwarding adapter for SaltsBase's canonical C11
   Markdown parser, plus the UI/CMeta semantic projection.
 - `charts/`: domain chart languages/renderers and reusable XML ChartFrame shells via `UiDocument` Fragment/Slot composition; plot/widgets remain native. See the [Mermaid documentation](charts/mermaid/README.md) and [chart composition design](flexUI/docs/CHART_UI_DOCUMENT_COMPOSITION_DESIGN.md).
 - `tango/`: terminal UI support.
 
-The legacy `.flex` source path remains during migration. Its deletion requires
-consumer and install-tree validation; it is separate from retaining native Flex
-animation, numerical MIR, layout, and physics capabilities.
 
 ## Build with Slate
 
@@ -96,6 +97,8 @@ $env:QIGAO_PKGCONF_VERSION = (& pkgconf --version)
 $env:PATH = "$env:LLVM_MINGW_ROOT/bin;$env:PATH"
 
 slate exec restore-lemon
+slate exec restore-gcanvas
+slate exec restore-sdks -- --sdk build/sdk/windows-llvm-mingw-x64 --profile windows-llvm-mingw-x64 --packages salts-base cmeta salts-utils toad
 slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host-triplet=qigao-x64-windows-llvm-mingw --overlay-triplets=C:/tools/vcpkg-cache/triplets
 
 slate doctor --preset release-mingw

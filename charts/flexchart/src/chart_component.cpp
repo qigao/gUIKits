@@ -1,13 +1,14 @@
 #include "flexchart/chart_component.h"
 #include "chart_component_internal.h"
 #include "flexchart/mark_renderer_registry.h"
-#include "flex/runtime/group.h"
-#include "flex/runtime/text.h"
-#include "flex/runtime/shape.h"
-#include "flex/runtime/component.h"
-#include "flex.h"
-#include "flex/core/debug.h"
-#include "flex/runtime/timeline.h"
+
+#include <charts/ui/scene_types.h>
+
+
+
+
+
+
 #include "flexchart/flexchart.h"
 #include <fstream>
 #include <sstream>
@@ -36,7 +37,7 @@ void ChartComponent::register_component() {
         AstProgram program;
         std::string error;
         if (!parse_chart(content.c_str(), &program, error)) {
-             FLEX_LOGE("Chart parse error: %s", error.c_str());
+             TLOG_ERRORF("Chart parse error: {}", error.c_str());
              return nullptr;
         }
 
@@ -44,9 +45,9 @@ void ChartComponent::register_component() {
         auto chart_ast = std::dynamic_pointer_cast<AstChart>(program.views[0]);
         if (!chart_ast) return nullptr;
 
-        // Build the chart into a flex node tree using a component-local Instance.
+        // Build the chart into a flex node tree using a component-local PlotScene.
         // The instance lifetime is tied to the returned Group via shared_ptr.
-        Instance::SharedPtr inst = Instance::create(800.0f, 600.0f);
+        auto inst = PlotScene::create(800.0f, 600.0f);
         Group* root = ChartComponent::build(chart_ast, *inst);
         if (!root) return nullptr;
 
@@ -56,12 +57,12 @@ void ChartComponent::register_component() {
 }
 
 Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
-                             Instance& instance) {
+                             PlotScene& instance) {
     return build(chart, instance, {});
 }
 
 Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
-                             Instance& instance,
+                             PlotScene& instance,
                              const ChartComponentBuildOptions& options) {
     ensure_builtin_mark_renderers_linked();
     ArenaAllocator& arena = *instance.object_allocator();
@@ -81,7 +82,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
             if (end >= 2 && s[end-1] == 'x' && s[end-2] == 'p') end -= 2;
             return std::stof(s.substr(0, end));
         } catch (...) {
-            FLEX_LOGW("Chart: could not parse size '%s', using default %.0f", s.c_str(), static_cast<double>(default_px));
+            TLOG_WARNF("Chart: could not parse size '{}', using default {:.0f}", s.c_str(), static_cast<double>(default_px));
             return default_px;
         }
     };
@@ -95,14 +96,9 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
     root->set_align_items(AlignItems::Stretch);
     root->set_padding(40.0f);
     
-    const auto fade_in = [&](Node* node, const std::string& id, float delay, float duration) {
+    const auto fade_in = [&](Node* node, float delay, float duration) {
         if (!options.animate) return;
-        auto timeline = Timeline::create(id.c_str(), arena);
-        auto track = timeline->add_track("opacity");
-        track->add_keyframe(delay, 0.0f);
-        track->add_keyframe(delay + duration, 1.0f);
-        instance.add_timeline(timeline);
-        instance.play(id.c_str(), node);
+        instance.animate(*node, stun::tree::PropertyID::Opacity, delay, delay + duration, 0.0f, 1.0f);
         node->set_opacity(0.0f);
     };
 
@@ -118,7 +114,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
         title->set_align_self(AlignSelf::Center);
         root->add_child(title);
 
-        fade_in(title, "title_fade", 0.0f, 0.8f);
+        fade_in(title, 0.0f, 0.8f);
     }
     
     // 2. Scan Type & Data
@@ -266,7 +262,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
 
             yaxis->add_child(label);
 
-            fade_in(label, "ylbl_" + std::to_string(i), 0.6f + (y_ticks - i) * 0.1f, 0.4f);
+            fade_in(label, 0.6f + (y_ticks - i) * 0.1f, 0.4f);
         }
 
         // Y-axis title
@@ -365,7 +361,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
                 lbl->set_position(px, full_plot_h - baseline_offset + 10.0f);
                 overlay_layer->add_child(lbl);
 
-                fade_in(lbl, "xlab_" + std::to_string(i), 0.6f + i * 0.05f, 0.4f);
+                fade_in(lbl, 0.6f + i * 0.05f, 0.4f);
             }
         } else {
             // Categorical x-axis labels
@@ -380,7 +376,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
                 lbl->set_position(10.0f + (i + 0.5f) * band_w, full_plot_h - baseline_offset + 10.0f);
                 overlay_layer->add_child(lbl);
 
-                fade_in(lbl, "xlab_" + std::to_string(i), 0.6f + i * 0.05f, 0.4f);
+                fade_in(lbl, 0.6f + i * 0.05f, 0.4f);
             }
         }
 
@@ -446,7 +442,7 @@ Group* ChartComponent::build(const std::shared_ptr<AstChart>& chart,
             text->set_color(options.axis_color);
             item->add_child(text);
 
-            fade_in(item, "leg_" + std::to_string(i), 0.4f + i * 0.1f, 0.3f);
+            fade_in(item, 0.4f + i * 0.1f, 0.3f);
         }
     }
 

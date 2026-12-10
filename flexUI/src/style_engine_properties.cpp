@@ -3065,7 +3065,7 @@ public:
     style->transform_scale_y = 1.0f;
     style->transform_rotate = 0.0f;
     style->has_transform_matrix = false;
-    style->transform_matrix = flex::Transform{};
+    style->transform_matrix = stun::graphics::Transform{};
 
     size_t i = 0;
     while (i < value.size()) {
@@ -3117,7 +3117,7 @@ public:
       } else if (function_name == "rotate" || function_name == "rotatez") {
         style->transform_rotate = parse_angle_degrees(args[0]);
       } else if (function_name == "matrix" && args.size() == 6) {
-        flex::Transform matrix;
+        stun::graphics::Transform matrix;
         matrix.data[0] = std::stof(args[0]);
         matrix.data[1] = std::stof(args[2]);
         matrix.data[2] = parse_length(args[4]);
@@ -3139,10 +3139,10 @@ public:
     sync_uniform_transform_scale(style);
   }
 
-  flex::Transform make_skew_transform(const std::string& x_angle,
+  stun::graphics::Transform make_skew_transform(const std::string& x_angle,
                                       const std::string& y_angle) {
     constexpr float kPi = 3.14159265358979323846f;
-    flex::Transform transform;
+    stun::graphics::Transform transform;
     if (!trim_copy(x_angle).empty()) {
       transform.data[1] =
           std::tan(parse_angle_degrees(x_angle) * kPi / 180.0f);
@@ -3155,8 +3155,8 @@ public:
   }
 
   void append_transform_matrix(ComputedStyle* style,
-                               const flex::Transform& transform) {
-    using flex::operator*;
+                               const stun::graphics::Transform& transform) {
+    using stun::graphics::operator*;
     style->transform_matrix =
         style->has_transform_matrix ? style->transform_matrix * transform
                                     : transform;

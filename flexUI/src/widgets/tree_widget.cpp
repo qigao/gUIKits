@@ -292,8 +292,8 @@ TreeNode* TreeWidget::hit_test(float y, TreeNode* root, float& current_y, int de
 }
 
 bool TreeWidget::handle_event(const Event& event, Element& elem) {
-  const flex::Vec2 local_pos =
-      detail::css_render_to_local(&elem, flex::Vec2(event.x, event.y));
+  const stun::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
   float local_y = local_pos.y + scroll_y_;
 
   if (event.type == EventType::MouseDown) {

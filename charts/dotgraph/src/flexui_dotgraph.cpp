@@ -2,8 +2,8 @@
 #include "dotgraph/dotgraph_parser_wrapper.h"
 #include "dotgraph_renderer.h"
 #include "flexui_dotgraph_validation.h"
-#include "flex/core/text.h"
 
+#include <charts/ui/scene_types.h>
 #include <exception>
 #include <memory>
 #include <string>

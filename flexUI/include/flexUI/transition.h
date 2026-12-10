@@ -11,8 +11,8 @@
 
 #include <flexUI/types.h>
 #include <flexUI/detail/style_property_registry.h>
-#include <flex/animation.h>
-#include <flex/core/types.h>
+#include <graphics/types.h>
+#include <variant>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -188,10 +188,12 @@ std::vector<TransitionDef> parse_transition_list(const std::string& value);
 // Active Transition State
 // ============================================================================
 
+using TransitionStorage = std::variant<float, std::string, Color, stun::graphics::Vec2>;
+
 struct TransitionValue {
     // Metadata is borrowed; copying a value only owns its AnimValue storage.
     const cmeta_type_desc* type = nullptr;
-    flex::AnimValue value{};
+    TransitionStorage value{};
 
     bool has_value() const noexcept { return type != nullptr; }
 };
