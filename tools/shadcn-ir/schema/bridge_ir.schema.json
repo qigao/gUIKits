@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flexui.dev/schema/bridge_ir.schema.json",
+  "$id": "https://guikits.dev/schema/bridge_ir.schema.json",
   "title": "BridgeIR",
   "type": "object",
   "additionalProperties": false,

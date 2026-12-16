@@ -1,0 +1,26 @@
+{
+  "aria": { "enabled": true, "decal": { "show": true } },
+  "title": { "text": "Outlier Comparison (ECharts 6.1.0 Axis Break)" },
+  "toolbox": {
+    "show": true,
+    "feature": {
+      "magicType": { "type": ["line", "bar"] },
+      "dataView": { "show": true },
+      "restore": { "show": true },
+      "saveAsImage": { "show": true }
+    }
+  },
+  "xAxis": { "type": "category", "data": ["Base", "Mid", "Target", "Outlier"] },
+  "yAxis": {
+    "type": "value",
+    "breaks": [{ "start": 120, "end": 900, "gap": "8%" }]
+  },
+  "series": [
+    {
+      "name": "Requests",
+      "type": "bar",
+      "label": { "show": true },
+      "data": [45, 72, 95, 1080]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Restore the pinned gCanvas and GraphLayout Slate SDK for this host."""
+"""Restore the pinned gView desktop Slate SDK for this host."""
 
 import argparse
 import hashlib
@@ -17,11 +17,12 @@ HOST_PROFILES = {
 }
 
 RELEASES = json.loads(
-    (Path(__file__).resolve().parents[2] / "slates/SDKReleases.json")
+    (Path(__file__).resolve().parents[2] / "tools/slates/SDKReleases.json")
     .read_text(encoding="utf-8")
 )
 GCANVAS = RELEASES["compatible"]["gcanvas"]
 VERSION = GCANVAS["version"]
+ASSET_PREFIX = GCANVAS["asset_prefix"]
 PRODUCER = GCANVAS["source_commit"]
 SHADER_DEPS = GCANVAS["shader_dependencies"]
 RELEASE = f"https://github.com/{GCANVAS['repository']}/releases/download/v{VERSION}"
@@ -46,9 +47,9 @@ def verify_sdk(prefix, host):
             or dependencies.get("cmeta", {}).get("version") != SHADER_DEPS["cmeta"]):
         raise ValueError("unexpected gCanvas shader runtime dependencies")
     components = set(provenance["components"])
-    required = {"gcanvas_core", "gcanvas_shader_runtime", "graphlayout"}
-    if not required.issubset(components):
-        raise ValueError("shader runtime or GraphLayout SDK package missing")
+    required = {"gcanvas_core", "gcanvas_shader_runtime", "graphlayout", "tango", "tango_test_headers"}
+    if missing := required - components:
+        raise ValueError(f"missing SDK packages: {', '.join(sorted(missing))}")
     components.update(("gcanvas_glad", "gcanvas_glfw_desktop", "gcanvas_vulkan_loader"))
     for name in sorted(components):
         path = prefix / "share" / "slate" / name / "pkg.json"
@@ -70,13 +71,14 @@ def restore(root, host):
     destination = root.resolve() / host
     destination.parent.mkdir(parents=True, exist_ok=True)
     if not destination.exists():
-        filename = f"gcanvas-{VERSION}-slate-{profile}-{PRODUCER[:12]}.tar"
+        filename = f"{ASSET_PREFIX}-{VERSION}-slate-{profile}-{PRODUCER[:12]}.tar"
         with TemporaryDirectory(dir=destination.parent) as temporary:
             directory = Path(temporary)
             archive = directory / filename
             subprocess.run(
                 ["curl", "--fail", "--silent", "--show-error", "--location",
                  "--proto", "=https", "--proto-redir", "=https", "--retry", "3",
+                 "--connect-timeout", "15", "--max-time", "300",
                  "--output", str(archive), f"{RELEASE}/{filename}"],
                 check=True,
             )
@@ -103,8 +105,8 @@ def main():
     try:
         destination = restore(args.root, args.host)
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
-        raise SystemExit(f"gCanvas SDK {VERSION} for {args.host}: {error}") from error
-    print(f"gCanvas SDK {VERSION} is available in {destination}")
+        raise SystemExit(f"gView SDK {VERSION} for {args.host}: {error}") from error
+    print(f"gView SDK {VERSION} is available in {destination}")
 
 
 if __name__ == "__main__":

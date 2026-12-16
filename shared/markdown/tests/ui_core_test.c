@@ -14,12 +14,12 @@
 } while (0)
 
 static int test_live_cmeta_reflection(void) {
-    stun_ui_runtime_state model = {0};
-    CHECK(stun_ui_runtime_state_init(&model, 120.f, 40.f) == STUN_UI_OK);
+    ui_runtime_state model = {0};
+    CHECK(ui_runtime_state_init(&model, 120.f, 40.f) == UI_OK);
     CHECK(model.revision == 1u);
 
     cmeta_object_ref borrowed = CMETA_OBJECT_REF_INIT;
-    CHECK(stun_ui_runtime_state_borrow(&model, &borrowed) == CMETA_OK);
+    CHECK(ui_runtime_state_borrow(&model, &borrowed) == CMETA_OK);
 
     cmeta_object_field_binding binding = CMETA_OBJECT_FIELD_BINDING_INIT;
     CHECK(cmeta_object_field_bind(&borrowed, "scroll_row", &binding) == CMETA_OK);
@@ -28,21 +28,21 @@ static int test_live_cmeta_reflection(void) {
     CHECK(cmeta_object_field_read_admitted(&binding, &borrowed_value) == CMETA_OK);
     CHECK(borrowed_value != NULL && *(const int *)borrowed_value == 0);
 
-    CHECK(stun_ui_runtime_state_set_scroll(&model, 12) == STUN_UI_OK);
+    CHECK(ui_runtime_state_set_scroll(&model, 12) == UI_OK);
     CHECK(model.revision == 2u);
     CHECK(cmeta_object_field_read_admitted(&binding, &borrowed_value) == CMETA_OK);
     CHECK(*(const int *)borrowed_value == 12);
 
-    CHECK(stun_ui_runtime_state_set_scroll(&model, 12) == STUN_UI_OK);
+    CHECK(ui_runtime_state_set_scroll(&model, 12) == UI_OK);
     CHECK(model.revision == 2u); /* Unchanged value is not dirty. */
-    CHECK(stun_ui_runtime_state_set_scroll(&model, -1) ==
-          STUN_UI_INVALID_ARGUMENT);
+    CHECK(ui_runtime_state_set_scroll(&model, -1) ==
+          UI_INVALID_ARGUMENT);
     CHECK(model.revision == 2u && model.scroll_row == 12);
 
-    CHECK(stun_ui_runtime_state_set_viewport(&model, 90.f, 30.f) == STUN_UI_OK);
+    CHECK(ui_runtime_state_set_viewport(&model, 90.f, 30.f) == UI_OK);
     CHECK(model.revision == 3u);
-    CHECK(stun_ui_runtime_state_set_viewport(&model, NAN, 30.f) ==
-          STUN_UI_INVALID_ARGUMENT);
+    CHECK(ui_runtime_state_set_viewport(&model, NAN, 30.f) ==
+          UI_INVALID_ARGUMENT);
     CHECK(model.viewport_width == 90.f && model.revision == 3u);
 
     cmeta_object_field_binding width = CMETA_OBJECT_FIELD_BINDING_INIT;
@@ -54,37 +54,37 @@ static int test_live_cmeta_reflection(void) {
     CHECK(cmeta_object_field_read(&borrowed, "focused_index", &field_data,
                                   &borrowed_value) == CMETA_OK);
     CHECK(*(const int *)borrowed_value == -1);
-    CHECK(stun_ui_runtime_state_set_focus(&model, 3) == STUN_UI_OK);
+    CHECK(ui_runtime_state_set_focus(&model, 3) == UI_OK);
     CHECK(*(const int *)borrowed_value == 3);
     CHECK(model.revision == 4u);
 
     cmeta_object_release(&borrowed);
-    CHECK(stun_ui_runtime_state_data() != NULL);
+    CHECK(ui_runtime_state_data() != NULL);
     model.revision = UINT64_MAX;
-    CHECK(stun_ui_runtime_state_set_scroll(&model, 7) ==
-          STUN_UI_CAPACITY_EXCEEDED);
+    CHECK(ui_runtime_state_set_scroll(&model, 7) ==
+          UI_CAPACITY_EXCEEDED);
     CHECK(model.scroll_row == 12 && model.revision == UINT64_MAX);
     return 0;
 }
 
 static int test_layout_ir(void) {
-    const stun_ui_rect rects[] = {
-        { 100u, STUN_UI_PARENT_NONE, 0.f, 0.f, 80.f, 24.f },
+    const ui_rect rects[] = {
+        { 100u, UI_PARENT_NONE, 0.f, 0.f, 80.f, 24.f },
         { 101u, 0u, 0.f, 0.f, 20.f, 24.f },
         { 102u, 0u, 20.f, 0.f, 60.f, 24.f },
     };
-    stun_ui_rect_view scene = {rects, 3u};
-    CHECK(stun_ui_rect_view_validate(&scene, 3u) == STUN_UI_OK);
-    CHECK(stun_ui_rect_view_validate(&scene, 2u) ==
-          STUN_UI_CAPACITY_EXCEEDED);
+    ui_rect_view scene = {rects, 3u};
+    CHECK(ui_rect_view_validate(&scene, 3u) == UI_OK);
+    CHECK(ui_rect_view_validate(&scene, 2u) ==
+          UI_CAPACITY_EXCEEDED);
 
-    const stun_ui_rect duplicate[] = {
-        { 100u, STUN_UI_PARENT_NONE, 0.f, 0.f, 80.f, 24.f },
+    const ui_rect duplicate[] = {
+        { 100u, UI_PARENT_NONE, 0.f, 0.f, 80.f, 24.f },
         { 100u, 0u, 1.f, 0.f, 5.f, 5.f },
     };
-    scene = (stun_ui_rect_view){duplicate, 2u};
-    CHECK(stun_ui_rect_view_validate(&scene, 2u) ==
-          STUN_UI_INVALID_ARGUMENT);
+    scene = (ui_rect_view){duplicate, 2u};
+    CHECK(ui_rect_view_validate(&scene, 2u) ==
+          UI_INVALID_ARGUMENT);
 
     return 0;
 }

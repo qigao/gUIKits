@@ -112,6 +112,19 @@ void Node::update_world_transform() {
     }
 }
 
+void Node::apply_render_transform(Renderer& renderer) const {
+    if (position_mode() == PositionMode::Fixed) {
+        renderer.reset_clip();
+        renderer.set_transform(world_transform());
+        return;
+    }
+
+    const auto& local = local_transform();
+    renderer.translate(graphics::tx(local), graphics::ty(local));
+    if (rotation_ != 0.0f) renderer.rotate(rotation_);
+    if (scale_x_ != 1.0f || scale_y_ != 1.0f) renderer.scale(scale_x_, scale_y_);
+}
+
 void Node::set_id(const std::string& id) {
     if (id_ == id) {
         return;

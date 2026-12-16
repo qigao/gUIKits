@@ -1,0 +1,96 @@
+{
+  "targets": {
+    "gUIkits_controller": {
+      "kind": "static",
+      "install": { "packageDeps": true },
+      "public": {
+        "deps": [
+          "gUIkits",
+          "gUIkits_services"
+        ],
+        "includeDirs": [
+          "$root/gUIkits/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "salts",
+          "native_threads"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "application.cpp",
+          "application_command.cpp",
+          "application_completion.cpp",
+          "application_service_requests.cpp",
+          "application_service_dispatcher.cpp",
+          "application_host_bridge.cpp",
+          "controller.cpp",
+          "mutation.cpp",
+          "box_mutation_host.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "gUIkits_controller_toad": {
+      "kind": "static",
+      "install": { "packageDeps": true },
+      "public": {
+        "deps": [
+          "gUIkits_controller"
+        ],
+        "includeDirs": [
+          "$root/gUIkits/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "toad_script"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": { 
+          "TOAD_SCRIPT_USE_SHARED": null
+        }
+      },
+      "sources": {
+        "files": [
+          "application_toad.cpp",
+          "controller_toad.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "title": { "text": "Service Traffic Chord (ECharts 6.1.0)" },
+  "legend": { "show": true },
+  "series": [
+    {
+      "type": "chord",
+      "padAngle": 4,
+      "lineStyle": { "color": "gradient", "opacity": 0.5 },
+      "data": [
+        { "name": "Gateway" },
+        { "name": "Auth" },
+        { "name": "Billing" },
+        { "name": "Search" }
+      ],
+      "links": [
+        { "source": "Gateway", "target": "Auth", "value": 34 },
+        { "source": "Gateway", "target": "Search", "value": 48 },
+        { "source": "Auth", "target": "Billing", "value": 22 },
+        { "source": "Search", "target": "Billing", "value": 18 },
+        { "source": "Billing", "target": "Gateway", "value": 14 }
+      ]
+    }
+  ]
+}

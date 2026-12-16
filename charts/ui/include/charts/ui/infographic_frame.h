@@ -3,7 +3,7 @@
 #include <memory>
 #include <string>
 
-namespace flexUI {
+namespace gUIkits {
 class Box;
 class Element;
 class Widget;
@@ -20,10 +20,10 @@ struct InfographicFrameOptions {
 };
 
 struct InfographicFrame {
-  flexUI::Element* root = nullptr;
-  flexUI::Element* title = nullptr;
-  flexUI::Element* surface = nullptr;
-  flexUI::Element* plot = nullptr;
+  gUIkits::Element* root = nullptr;
+  gUIkits::Element* title = nullptr;
+  gUIkits::Element* surface = nullptr;
+  gUIkits::Element* plot = nullptr;
 
   explicit operator bool() const noexcept {
     return root != nullptr && surface != nullptr && plot != nullptr;
@@ -35,7 +35,7 @@ struct InfographicFrame {
 /// if template compilation, all required slots, layout and widget binding
 /// succeed. No BytesVM, browser DOM, or fallback imperative UI path.
 InfographicFrame create_infographic_frame_with_plot(
-    flexUI::Box& box, const InfographicFrameOptions& options,
-    std::unique_ptr<flexUI::Widget> prepared_plot);
+    gUIkits::Box& box, const InfographicFrameOptions& options,
+    std::unique_ptr<gUIkits::Widget> prepared_plot);
 
 } // namespace charts::ui

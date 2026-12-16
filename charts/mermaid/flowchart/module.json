@@ -1,196 +1,24 @@
 {
   "targets": {
-    "flowchart_flex_test": {
-      "kind": "executable",
-      "private": {
-        "deps": [
-          "mermaid_flowchart",
-          "chart_ui",
-          "stun_scene",
-          "tinytest"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
-      },
-      "sources": {
-        "files": [
-          "tests/test_flex.cpp"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ],
-      "test": {
-        "name": "flowchart_flex_test",
-        "labels": [
-          "charts"
-        ]
-      }
-    },
-    "flowchart_linkstyle_test": {
-      "kind": "executable",
-      "private": {
-        "deps": [
-          "mermaid_flowchart"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
-        ],
-        "defines": {
-          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/flowchart\"",
-          "HAS_ZSTD": "1"
-        }
-      },
-      "sources": {
-        "files": [
-          "tests/test_linkstyle.cpp",
-          "tests/test_curves.cpp"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ],
-      "test": {
-        "name": "flowchart_linkstyle_test",
-        "labels": [
-          "charts",
-          "flowchart"
-        ],
-        "timeout": 30,
-        "args": [
-          "$builddir/flowchart-linkstyle.svg"
-        ]
-      }
-    },
-    "flowchart_renderer_test": {
-      "kind": "executable",
-      "private": {
-        "deps": [
-          "mermaid_flowchart"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
-      },
-      "sources": {
-        "files": [
-          "tests/test_renderer.cpp"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ],
-      "test": {
-        "name": "flowchart_renderer_test",
-        "labels": [
-          "charts"
-        ]
-      }
-    },
-    "flowchart_test": {
-      "kind": "executable",
-      "private": {
-        "deps": [
-          "mermaid_flowchart",
-          "tinytest",
-          "json_parser"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
-        ],
-        "defines": {
-          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/flowchart\"",
-          "HAS_ZSTD": "1",
-          "JSON_V2_CONTRACT": "\"$root/charts/mermaid/flowchart/tests/json-v2-contract.json\""
-        }
-      },
-      "sources": {
-        "files": [
-          "tests/test_parser.c",
-          "tests/test_json_v2.c"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ],
-      "test": {
-        "name": "flowchart_test",
-        "labels": [
-          "charts",
-          "flowchart"
-        ],
-        "timeout": 120
-      }
-    },
     "mermaid_flowchart": {
       "kind": "static",
       "public": {
         "deps": [
           "json_parser",
-          "stun_scene",
+          "scene",
           "mustache",
           "mermaid_flowchart_generated"
         ]
       },
       "private": {
         "deps": [
-          "stun_mermaid_flowchart_layout",
+          "mermaid_flowchart_layout",
           "chart_ui"
         ],
         "includeDirs": [
           "src",
           "$root/vendor/tinyfsm"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
+        ]
       },
       "sources": {
         "files": [
@@ -198,6 +26,7 @@
           "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.c",
           "src/flowchart_parser_wrapper.c",
           "src/flowchart_renderer.cpp",
+          "src/guikits_flowchart.cpp",
           "src/flowchart_curve.cpp",
           "src/flex_flowchart.cpp"
         ]
@@ -216,7 +45,7 @@
         }
       ]
     },
-    "stun_mermaid_flowchart_layout": {
+    "mermaid_flowchart_layout": {
       "kind": "static",
       "public": {
         "deps": [
@@ -287,9 +116,159 @@
           ]
         }
       ]
+    }
+  },
+  "tests": {
+    "flowchart_flex_test": {
+      "private": {
+        "deps": [
+          "mermaid_flowchart",
+          "chart_ui",
+          "scene",
+          "tinytest"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "tests/test_flex.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "name": "flowchart_flex_test",
+      "labels": [
+        "charts"
+      ]
     },
-    "stun_flowchart_ast_smoke": {
-      "kind": "executable",
+    "flowchart_linkstyle_test": {
+      "private": {
+        "deps": [
+          "mermaid_flowchart"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/flowchart\""
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_linkstyle.cpp",
+          "tests/test_curves.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "name": "flowchart_linkstyle_test",
+      "labels": [
+        "charts",
+        "flowchart"
+      ],
+      "timeout": 30,
+      "args": [
+        "$builddir/flowchart-linkstyle.svg"
+      ]
+    },
+    "flowchart_renderer_test": {
+      "private": {
+        "deps": [
+          "mermaid_flowchart"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "tests/test_renderer.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "name": "flowchart_renderer_test",
+      "labels": [
+        "charts"
+      ]
+    },
+    "flowchart_test": {
+      "private": {
+        "deps": [
+          "mermaid_flowchart",
+          "tinytest",
+          "json_parser"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/flowchart\"",
+          "JSON_V2_CONTRACT": "\"$root/charts/mermaid/flowchart/tests/json-v2-contract.json\""
+        }
+      },
+      "sources": {
+        "files": [
+          "tests/test_parser.c",
+          "tests/test_json_v2.c"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "name": "flowchart_test",
+      "labels": [
+        "charts",
+        "flowchart"
+      ],
+      "timeout": 120
+    },
+    "flowchart_ast_smoke": {
       "private": {
         "deps": [
           "mermaid_flowchart_generated"
@@ -298,7 +277,7 @@
           "src"
         ],
         "defines": {
-          "STUN_FLOWCHART_PARSER_ONLY": "1"
+          "FLOWCHART_PARSER_ONLY": "1"
         }
       },
       "sources": {
@@ -308,14 +287,6 @@
           "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.c",
           "src/flowchart_parser_wrapper.c"
         ]
-      },
-      "test": {
-        "name": "stun_flowchart_ast_smoke",
-        "labels": [
-          "charts",
-          "flowchart"
-        ],
-        "timeout": 30
       },
       "variants": [
         {
@@ -331,10 +302,15 @@
             }
           }
         }
-      ]
+      ],
+      "name": "flowchart_ast_smoke",
+      "labels": [
+        "charts",
+        "flowchart"
+      ],
+      "timeout": 30
     },
-    "stun_flowchart_json_failures": {
-      "kind": "executable",
+    "flowchart_json_failures": {
       "private": {
         "deps": [
           "mermaid_flowchart"
@@ -358,17 +334,15 @@
           "tests/test_json_failures.c"
         ]
       },
-      "test": {
-        "name": "stun_flowchart_json_failures",
-        "labels": [
-          "charts",
-          "flowchart"
-        ],
-        "timeout": 30
-      },
       "when": {
         "os": "linux"
-      }
+      },
+      "name": "flowchart_json_failures",
+      "labels": [
+        "charts",
+        "flowchart"
+      ],
+      "timeout": 30
     }
   }
 }

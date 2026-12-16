@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Real XTest-to-GLFW X11 pointer grab acceptance for the existing desktop editor.
 
-Run under X11 with python-xlib using `slate exec test-x11-input -- --exe PATH`.
-The script launches the linked production editor, moves the X server pointer
+Run under X11 with python-xlib using `slate test --filter test_guikits_desktop_editor_smoke_x11_input`.
+The script launches the desktop editor integration executable, moves the X server pointer
 OUTSIDE that window during an active XGrabPointer and releases the real XTest
 button there. There are NO app.dispatch_event() shortcuts or fake grab flags.
 """
@@ -96,7 +96,7 @@ def wait_for_real_window(disp, deadline):
 
 def run(exe):
     if not exe.is_file():
-        raise NativeInputFailure(f"missing real production executable: {exe}")
+        raise NativeInputFailure(f"missing desktop editor integration executable: {exe}")
     if not os.environ.get("DISPLAY"):
         raise NativeInputFailure("real X11 DISPLAY required; no headless bypass")
 
@@ -105,12 +105,12 @@ def run(exe):
     pressed = False
     try:
         proc = subprocess.Popen(
-            [str(exe), "--smoke-x11-input"],
+            [str(exe), "x11-input"],
             cwd=str(exe.parent), stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, bufsize=0,
             close_fds=True)
         output = NativeOutput(proc)
-        ready = output.until("STUN_X11_INPUT_READY ", 8.0)
+        ready = output.until("X11_INPUT_READY ", 8.0)
         fields = ready.split()
         if len(fields) != 5:
             raise NativeInputFailure(f"invalid native host CSS geometry: {ready}")
@@ -148,7 +148,7 @@ def run(exe):
         xtest.fake_input(disp, X.ButtonPress, 1)
         disp.sync()
         pressed = True
-        output.until("STUN_X11_INPUT_GRABBED", 5.0)
+        output.until("X11_INPUT_GRABBED", 5.0)
 
         # A *different client* must be denied a competing real X server
         # grab, not merely observe a local gCanvas capture boolean.
@@ -174,10 +174,10 @@ def run(exe):
         # after processing this outside-window MouseUp: selection must
         # contain BOTH original nodes, no change to graph/Undo, and the
         # native grab must already be released before plugin shutdown.
-        output.until("STUN_X11_INPUT_RELEASED", 5.0)
+        output.until("X11_INPUT_RELEASED", 5.0)
         if real_x11_grab_status(disp, disp.screen().root) != X.GrabSuccess:
             raise NativeInputFailure("X server retained grab after outside-window MouseUp")
-        output.until("STUN_X11_INPUT_PASS:", 5.0)
+        output.until("X11_INPUT_PASS:", 5.0)
         if proc.wait(timeout=5) != 0:
             raise NativeInputFailure("native editor failed despite reported X11 input completion")
         print("X11 OUTSIDE INPUT PASS: XTest ButtonRelease outside the native window "

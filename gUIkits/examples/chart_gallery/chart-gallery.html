@@ -1,0 +1,50 @@
+<ui name="ChartGallery" xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:binding">
+  <main id="gallery">
+    <header id="gallery-header">
+      <h1>Chart gallery</h1>
+      <nav id="families" aria-label="Chart families">
+        <button id="show-gchart" class="control" aria-pressed="true">gChart</button>
+        <button id="show-infographic" class="control" aria-pressed="false">Infographic</button>
+        <button id="show-mermaid" class="control" aria-pressed="false">Mermaid</button>
+        <button id="show-dotgraph" class="control" aria-pressed="false">DotGraph</button>
+      </nav>
+    </header>
+    <div id="gallery-body">
+      <nav id="sample-list" aria-label="Chart categories"></nav>
+      <section id="workspace" aria-labelledby="sample-title">
+        <header id="preview-header">
+          <h2 id="sample-title">Basic &amp; Trend</h2>
+          <p id="sample-subtitle">9 charts</p>
+          <button id="close-source" class="control is-hidden">Back to charts</button>
+        </header>
+        <p id="chart-error" class="is-hidden" role="status"></p>
+        <div id="chart-stage" class="layout-grid" role="region" aria-label="Chart previews" tabindex="0"
+             on:click="select_chart_point"></div>
+        <section id="toad-playground-panel" class="is-hidden" aria-label="Toad Scripted ECharts Playground">
+          <article class="chart-card is-active">
+            <div class="chart-card-header">
+              <span class="chart-card-title">Toad Scripted ECharts (JS-like setOption / appendData / dispatchAction / theme)</span>
+              <div class="chart-card-actions">
+                <button id="toad-btn-kline" class="card-btn" on:click="toad_set_kline">K-Line</button>
+                <button id="toad-btn-bar" class="card-btn" on:click="toad_set_bar">Bar</button>
+                <button id="toad-btn-area" class="card-btn" on:click="toad_set_area">Area</button>
+                <button id="toad-btn-tick" class="card-btn" on:click="toad_append_tick">+ Tick</button>
+                <button id="toad-btn-zoom" class="card-btn" on:click="toad_toggle_zoom">Zoom 50%</button>
+                <button id="toad-btn-theme" class="card-btn" on:click="toad_cycle_theme">Theme</button>
+                <button id="toad-btn-live" class="card-btn" aria-pressed="false"
+                        bind:text="$toad_live_label" on:click="toad_toggle_live">Live: Off</button>
+              </div>
+            </div>
+            <div class="chart-card-body">
+              <chart id="toad-playground" class="toad-chart-plot" bind:value="$toad_chart_cmd"
+                     on:click="select_chart_point" />
+            </div>
+            <p id="toad-cmd-preview" bind:text="$toad_cmd_label"></p>
+          </article>
+        </section>
+        <p id="chart-selection" class="is-hidden" role="status" bind:text="$chart_selection"></p>
+        <textarea id="sample-source" class="is-hidden" aria-label="Chart source" readonly="true"/>
+      </section>
+    </div>
+  </main>
+</ui>

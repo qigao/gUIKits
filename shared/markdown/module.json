@@ -1,6 +1,6 @@
 {
   "targets": {
-    "stun_ui_core": {
+    "ui_core": {
       "kind": "static",
       "public": {
         "deps": [
@@ -18,12 +18,7 @@
           "src/ui_core.c",
           "src/markdown_adapter.c"
         ]
-      },
-      "private": {
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
-      }
+      } 
     }
   }
 }

@@ -1,5 +1,5 @@
-#ifndef STUN_MARKDOWN_C11_H
-#define STUN_MARKDOWN_C11_H
+#ifndef UI_MARKDOWN_C11_H
+#define UI_MARKDOWN_C11_H
 
 #include <stun/ui_core.h>
 
@@ -9,7 +9,7 @@ extern "C" {
 
 /* Stun API over the single SaltsBase C11 Markdown grammar.
  *
- * Since Stun PR #231, MarkdownWidget calls stun_md_parse() directly. There
+ * Since Stun PR #231, MarkdownWidget calls ui_markdown_parse() directly. There
  * is no alternate C++/MD4C parser or error fallback in that production path.
  * Other consumers (including Tango) retain separate migration boundaries.
  *
@@ -21,25 +21,25 @@ extern "C" {
  * CommonMark/GFM feature and compatibility claims must be established by
  * independent fixtures; this API does not promise universal conformance.
  */
-typedef md_document stun_md_document;
+typedef md_document ui_markdown_document;
 
 /* Bounded node and source admission; zero budgets are invalid.
  * Input is an exact-length byte sequence, not a NUL-terminated string.
  * ASCII syntax delimiters are recognized without modifying UTF-8 payloads.
  * Strict Unicode validation remains at the Salts::Unicode admission boundary.
  */
-stun_ui_status stun_md_parse(const char *input, size_t length,
+ui_status ui_markdown_parse(const char *input, size_t length,
                             size_t max_nodes, size_t max_source_bytes,
-                            stun_md_document **out);
+                            ui_markdown_document **out);
 
 /* No-fail cleanup; NULL is accepted. */
-void stun_md_document_destroy(stun_md_document *doc);
+void ui_markdown_document_destroy(ui_markdown_document *doc);
 
 /* Borrowed immutable view. Empty view returned for NULL. */
-stun_ui_rich_document_view stun_md_document_view(const stun_md_document *doc);
+ui_rich_document_view ui_markdown_document_view(const ui_markdown_document *doc);
 
 #ifdef __cplusplus
 }
 #endif
 
-#endif /* STUN_MARKDOWN_C11_H */
+#endif /* UI_MARKDOWN_C11_H */

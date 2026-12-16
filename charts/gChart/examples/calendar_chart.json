@@ -1,0 +1,25 @@
+{
+  "title": { "text": "2025 Q1 Activity Calendar" },
+  "visualMap": {
+    "min": 0,
+    "max": 100,
+    "orient": "horizontal",
+    "left": "center",
+    "bottom": 8
+  },
+  "calendar": {
+    "range": ["2025-01-01", "2025-03-31"],
+    "cellSize": [18, 18]
+  },
+  "series": [
+    {
+      "type": "heatmap",
+      "coordinateSystem": "calendar",
+      "data": [
+        ["2025-01-06", 28], ["2025-01-15", 72], ["2025-01-24", 44],
+        ["2025-02-03", 91], ["2025-02-14", 65], ["2025-02-26", 83],
+        ["2025-03-05", 50], ["2025-03-18", 96], ["2025-03-27", 77]
+      ]
+    }
+  ]
+}

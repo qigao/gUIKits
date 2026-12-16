@@ -1,9 +1,9 @@
 #include <charts/ui/graph_canvas_widget.h>
 
-#include <flexUI/element.h>
-#include <flexUI/event.h>
-#include <flexUI/native_canvas_widget.h>
-#include <flexUI/render_command.h>
+#include <gUIkits/element.h>
+#include <gUIkits/event.h>
+#include <gUIkits/native_canvas_widget.h>
+#include <gUIkits/render_command.h>
 
 #include <algorithm>
 #include <array>
@@ -80,7 +80,7 @@ struct Interaction {
   }
 };
 
-bool inside(const flexUI::Element &elem, double x, double y) {
+bool inside(const gUIkits::Element &elem, double x, double y) {
   return x >= 0.0 && y >= 0.0 &&
          x <= static_cast<double>(elem.width()) &&
          y <= static_cast<double>(elem.height());
@@ -125,7 +125,7 @@ std::string hit_edge(const GraphEditDocument &model, const Interaction &state,
 }
 
 bool fit_graph(const GraphEditDocument &model, GraphCanvasViewport &view,
-               const flexUI::Element &element) {
+               const gUIkits::Element &element) {
   GraphEditSnapshot projected;
   const auto *visible = visible_graph(model, projected);
   if (!visible) return false;
@@ -163,7 +163,7 @@ bool fit_graph(const GraphEditDocument &model, GraphCanvasViewport &view,
 }
 
 void paint_selection_guide(const GraphEditSnapshot &snapshot, const Interaction &state,
-                           flexUI::RenderCommandList &commands) {
+                           gUIkits::RenderCommandList &commands) {
   if (!state.selection_guide || state.selection_guide->revision != snapshot.revision)
     return;
   const auto &guide = *state.selection_guide;
@@ -187,7 +187,7 @@ void paint_selection_guide(const GraphEditSnapshot &snapshot, const Interaction 
   }
   if (nodes.size() < 2) return;
 
-  const auto paint = flexUI::Paint::solid({0.49F, 0.78F, 1.0F, 0.85F});
+  const auto paint = gUIkits::Paint::solid({0.49F, 0.78F, 1.0F, 0.85F});
   const auto line = [&](double a, double u, double b, double v) {
     double x0, y0, x1, y1;
     if (state.view.to_local(horizontal ? a : u, horizontal ? u : a, x0, y0) &&
@@ -342,7 +342,7 @@ struct MarqueeBounds {
 // move outside the canvas while its host holds capture; clamp the preview to
 // the host rather than creating unbounded or foreign-Element geometry.
 MarqueeBounds marquee_bounds(const Interaction &state,
-                             const flexUI::Element &host) noexcept {
+                             const gUIkits::Element &host) noexcept {
   const double width = std::max(0.0, static_cast<double>(host.width()));
   const double height = std::max(0.0, static_cast<double>(host.height()));
   const double x0 = std::clamp(state.press_x, 0.0, width);
@@ -355,7 +355,7 @@ MarqueeBounds marquee_bounds(const Interaction &state,
 
 std::vector<std::string> marquee_original_nodes(
     const GraphEditDocument &model, const Interaction &state,
-    const flexUI::Element &host) {
+    const gUIkits::Element &host) {
   GraphEditSnapshot visible;
   if (!model.visible_snapshot(visible)) return {};
   const auto bounds = marquee_bounds(state, host);
@@ -376,8 +376,8 @@ std::vector<std::string> marquee_original_nodes(
   return selected;
 }
 
-void build_semantic_parts(flexUI::NativeCanvasWidget &widget,
-                          flexUI::Element &host, const GraphEditDocument &model,
+void build_semantic_parts(gUIkits::NativeCanvasWidget &widget,
+                          gUIkits::Element &host, const GraphEditDocument &model,
                           Interaction &state) {
   const auto &snapshot = model.snapshot();
   std::size_t group_parts = snapshot.groups.size();
@@ -464,12 +464,12 @@ void build_semantic_parts(flexUI::NativeCanvasWidget &widget,
 // hold Element* in an application-side cache: dynamic removals can physically
 // retire a part between owner frames, invalidating any borrowed old pointer.
 void sync_semantic_parts(const GraphEditDocument &model,
-                         Interaction &state, flexUI::Element &host) {
+                         Interaction &state, gUIkits::Element &host) {
   GraphEditSnapshot projected;
   const auto *visible = visible_graph(model, projected);
   if (!visible) return;
   const auto &snapshot = *visible;
-  const auto update_bounds = [](flexUI::Element &part, double x, double y,
+  const auto update_bounds = [](gUIkits::Element &part, double x, double y,
                                 double w, double h) {
     if (!std::isfinite(x) || !std::isfinite(y) ||
         !std::isfinite(w) || !std::isfinite(h)) return;
@@ -479,12 +479,12 @@ void sync_semantic_parts(const GraphEditDocument &model,
         part.width() != pw || part.height() != ph)
       part.set_layout_bounds(px, py, pw, ph);
   };
-  const auto set_attr = [](flexUI::Element &part,
+  const auto set_attr = [](gUIkits::Element &part,
                            const char *name, const std::string &value) {
     const auto *current = part.attribute(name);
     if (!current || *current != value) part.set_attribute(name, value);
   };
-  const auto hidden = [&](flexUI::Element &part) {
+  const auto hidden = [&](gUIkits::Element &part) {
     update_bounds(part, 0.0, 0.0, 0.0, 0.0);
     set_attr(part, "aria-hidden", "true");
   };
@@ -496,7 +496,7 @@ void sync_semantic_parts(const GraphEditDocument &model,
   set_attr(host, "data-selected-edge", state.selected_edge);
 
   for (auto *raw : host.children()) {
-    auto *part = dynamic_cast<flexUI::Element *>(raw);
+    auto *part = dynamic_cast<gUIkits::Element *>(raw);
     if (!part || !part->is_widget_owned()) continue;
     const auto *name = part->attribute("part");
     if (!name) continue;
@@ -554,7 +554,7 @@ void sync_semantic_parts(const GraphEditDocument &model,
   set_attr(host, "data-routing", state.routing_state);
 }
 
-std::vector<flexUI::WidgetSemanticPart>
+std::vector<gUIkits::WidgetSemanticPart>
 desired_graph_semantics(const GraphEditDocument &model) {
   const auto &snapshot = model.snapshot();
   std::size_t total = snapshot.nodes.size() + snapshot.ports.size() +
@@ -563,7 +563,7 @@ desired_graph_semantics(const GraphEditDocument &model) {
     total += group.proxy_ports.size();
   if (total > kMaxSemanticParts)
     throw std::length_error("GraphCanvas dynamic part budget exceeded");
-  std::vector<flexUI::WidgetSemanticPart> desired;
+  std::vector<gUIkits::WidgetSemanticPart> desired;
   desired.reserve(total);
   for (const auto &node : snapshot.nodes) {
     desired.push_back({"node:" + node.id, "graph-node",
@@ -600,10 +600,10 @@ desired_graph_semantics(const GraphEditDocument &model) {
 }
 
 void paint_canvas(const GraphEditDocument &model, const Interaction &interaction,
-                  const flexUI::Element &element,
-                  flexUI::RenderCommandList &commands) {
-  using flexUI::Color;
-  using flexUI::Paint;
+                  const gUIkits::Element &element,
+                  gUIkits::RenderCommandList &commands) {
+  using gUIkits::Color;
+  using gUIkits::Paint;
   const float width = element.width(), height = element.height();
   const auto background = Paint::solid(Color{0.09F, 0.13F, 0.17F, 1.0F});
   const auto grid = Paint::solid(Color{0.19F, 0.24F, 0.31F, 0.5F});
@@ -749,7 +749,7 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
 }
 
 GraphEditStatus arrange_selection(Interaction &state, GraphEditDocument &document,
-                                  flexUI::Element &host, GraphSelectionAxis axis,
+                                  gUIkits::Element &host, GraphSelectionAxis axis,
                                   GraphSelectionLayout operation) {
   const auto revision = document.snapshot().revision;
   const auto result = state.mode != GestureMode::Idle || state.worker.pending()
@@ -767,12 +767,12 @@ GraphEditStatus arrange_selection(Interaction &state, GraphEditDocument &documen
   return result;
 }
 
-class GraphCanvasWidget final : public flexUI::NativeCanvasWidget {
+class GraphCanvasWidget final : public gUIkits::NativeCanvasWidget {
 public:
   GraphCanvasWidget(Callbacks callbacks, std::shared_ptr<Interaction> state)
       : NativeCanvasWidget(std::move(callbacks)), state_(std::move(state)) {}
 
-  GraphEditStatus arrange(flexUI::Element &host, GraphSelectionAxis axis,
+  GraphEditStatus arrange(gUIkits::Element &host, GraphSelectionAxis axis,
                           GraphSelectionLayout operation) {
     auto document = state_->document.lock();
     if (!document) return {GraphEditError::Conflict, "The graph document has been retired"};
@@ -783,14 +783,14 @@ private:
   std::shared_ptr<Interaction> state_;
 };
 
-bool handle_layout_shortcut(const flexUI::Event &event, Interaction &state,
-                            GraphEditDocument &document, flexUI::Element &host) {
-  using Key = flexUI::KeyCode;
+bool handle_layout_shortcut(const gUIkits::Event &event, Interaction &state,
+                            GraphEditDocument &document, gUIkits::Element &host) {
+  using Key = gUIkits::KeyCode;
   using Axis = GraphSelectionAxis;
   using Layout = GraphSelectionLayout;
-  constexpr int control = static_cast<int>(flexUI::KeyMod::Control);
-  constexpr int shift = static_cast<int>(flexUI::KeyMod::Shift);
-  constexpr int alt = static_cast<int>(flexUI::KeyMod::Alt);
+  constexpr int control = static_cast<int>(gUIkits::KeyMod::Control);
+  constexpr int shift = static_cast<int>(gUIkits::KeyMod::Shift);
+  constexpr int alt = static_cast<int>(gUIkits::KeyMod::Alt);
   struct Binding { Key key; int modifiers; Axis axis; Layout operation; };
   constexpr Binding bindings[] = {
       {Key::Left,  control | shift, Axis::Horizontal, Layout::AlignStart},
@@ -810,7 +810,7 @@ bool handle_layout_shortcut(const flexUI::Event &event, Interaction &state,
   return false;
 }
 
-void cancel_pending(Interaction &state, flexUI::Element &element) {
+void cancel_pending(Interaction &state, gUIkits::Element &element) {
   if (state.routing_mode != GraphCanvasRoutingMode::AsyncCommit ||
       (!state.worker.pending() && !state.routing_pending)) return;
   state.worker.cancel();
@@ -821,7 +821,7 @@ void cancel_pending(Interaction &state, flexUI::Element &element) {
 }
 
 void cancel(Interaction &state, GraphEditDocument &document,
-            flexUI::NativeCanvasWidget &widget, flexUI::Element &element) {
+            gUIkits::NativeCanvasWidget &widget, gUIkits::Element &element) {
   if (state.mode == GestureMode::MoveNode ||
       state.mode == GestureMode::MoveGroup) document.cancel_move();
   state.mode = GestureMode::Idle;
@@ -833,11 +833,11 @@ void cancel(Interaction &state, GraphEditDocument &document,
 }
 
 bool handle_input(Interaction &state, GraphEditDocument &model,
-                  flexUI::NativeCanvasWidget &widget,
-                  const flexUI::Event &event, flexUI::Element &element) {
-  using flexUI::EventType;
-  using flexUI::KeyCode;
-  using flexUI::MouseButton;
+                  gUIkits::NativeCanvasWidget &widget,
+                  const gUIkits::Event &event, gUIkits::Element &element) {
+  using gUIkits::EventType;
+  using gUIkits::KeyCode;
+  using gUIkits::MouseButton;
   if (event.type == EventType::FocusOut) {
     if (state.mode != GestureMode::Idle) cancel(state, model, widget, element);
     cancel_pending(state, element);
@@ -857,7 +857,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
     if (state.mode == GestureMode::Idle &&
         handle_layout_shortcut(event, state, model, element)) return true;
     if (state.mode == GestureMode::Idle && event.key == KeyCode::A &&
-        event.mods == static_cast<int>(flexUI::KeyMod::Control)) {
+        event.mods == static_cast<int>(gUIkits::KeyMod::Control)) {
       GraphEditSnapshot projected;
       const auto *visible = visible_graph(model, projected);
       if (!visible) return false;
@@ -885,8 +885,8 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       return true;
     }
     if (state.mode == GestureMode::Idle &&
-        (event.mods & static_cast<int>(flexUI::KeyMod::Control)) &&
-        (event.mods & static_cast<int>(flexUI::KeyMod::Shift)) &&
+        (event.mods & static_cast<int>(gUIkits::KeyMod::Control)) &&
+        (event.mods & static_cast<int>(gUIkits::KeyMod::Shift)) &&
         event.key == KeyCode::G) {
       // M2h: the existing GraphCanvas pointer selection identifies one
       // stable GroupId. Ungroup through the SAME native document owner;
@@ -903,8 +903,8 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       return true;
     }
     if (state.mode == GestureMode::Idle &&
-        (event.mods & static_cast<int>(flexUI::KeyMod::Control)) &&
-        !(event.mods & static_cast<int>(flexUI::KeyMod::Shift)) &&
+        (event.mods & static_cast<int>(gUIkits::KeyMod::Control)) &&
+        !(event.mods & static_cast<int>(gUIkits::KeyMod::Shift)) &&
         event.key == KeyCode::G) {
       if (state.selected_nodes.size() < 2) return false;
       // Stable bounded group identity for this one authoring transaction.
@@ -936,7 +936,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       element.mark_paint_dirty();
       return true;
     }
-    if (state.mode == GestureMode::Idle && (event.mods & static_cast<int>(flexUI::KeyMod::Control))) {
+    if (state.mode == GestureMode::Idle && (event.mods & static_cast<int>(gUIkits::KeyMod::Control))) {
       GraphEditStatus result;
       if (event.key == KeyCode::Z) result = model.undo();
       else if (event.key == KeyCode::Y) result = model.redo();
@@ -968,7 +968,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       return true;
     }
     if (state.mode == GestureMode::Idle && !state.selected_node.empty()) {
-      const double step = (event.mods & static_cast<int>(flexUI::KeyMod::Shift))
+      const double step = (event.mods & static_cast<int>(gUIkits::KeyMod::Shift))
           ? 32.0 : 8.0;
       double dx = 0.0, dy = 0.0;
       if (event.key == KeyCode::Left) dx = -step;
@@ -1061,8 +1061,8 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
     // Ctrl+Alt drag begins at one VISIBLE ORIGINAL port, then ends on
     // an explicitly measured side of the currently selected expanded group.
     // No inferred nearest PortId or hidden semantic Element is ever bound.
-    const int boundary_mods = static_cast<int>(flexUI::KeyMod::Control) |
-                              static_cast<int>(flexUI::KeyMod::Alt);
+    const int boundary_mods = static_cast<int>(gUIkits::KeyMod::Control) |
+                              static_cast<int>(gUIkits::KeyMod::Alt);
     if ((event.mods & boundary_mods) == boundary_mods &&
         !state.selected_group.empty()) {
       auto original = hit_port(model, state, x, y, true);
@@ -1106,7 +1106,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
         return true;
       }
       state.selected_group.clear(); // A node click supersedes prior group selection.
-      if (event.mods & static_cast<int>(flexUI::KeyMod::Shift)) {
+      if (event.mods & static_cast<int>(gUIkits::KeyMod::Shift)) {
         // Shift+Click is selection-only, never an implicit drag. A multi-
         // selection is a short list of stable original NodeIds, not UI parts.
         const auto found = std::find(state.selected_nodes.begin(),
@@ -1143,7 +1143,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
       element.mark_paint_dirty();
       return true;
     }
-    const bool additive = (event.mods & static_cast<int>(flexUI::KeyMod::Shift)) != 0;
+    const bool additive = (event.mods & static_cast<int>(gUIkits::KeyMod::Shift)) != 0;
     if (auto edge = additive ? std::string{} : hit_edge(model, state, x, y);
         !edge.empty()) {
       state.selected_edge = std::move(edge);
@@ -1367,7 +1367,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
 }
 
 void poll_routing(Interaction &state, GraphEditDocument &document,
-                  flexUI::Element &element) {
+                  gUIkits::Element &element) {
   if (state.routing_mode != GraphCanvasRoutingMode::AsyncCommit) return;
   auto result = state.worker.poll(); // zero-time wait, on UI owner thread.
   if (!result) return;
@@ -1425,17 +1425,17 @@ bool GraphCanvasViewport::zoom_at(double local_x, double local_y,
   return changed;
 }
 
-flexUI::WidgetRegistryError register_graph_canvas_widget(
-    flexUI::WidgetRegistry &registry, std::shared_ptr<GraphEditDocument> document,
+gUIkits::WidgetRegistryError register_graph_canvas_widget(
+    gUIkits::WidgetRegistry &registry, std::shared_ptr<GraphEditDocument> document,
     GraphCanvasRoutingMode mode) {
   if (!document) {
-    return {flexUI::WidgetRegistryErrorCode::InvalidFactory,
+    return {gUIkits::WidgetRegistryErrorCode::InvalidFactory,
             "GraphCanvas requires one application-owned graph document"};
   }
   return registry.register_widget(
       "graph",
-      [document = std::move(document), mode](const flexUI::UiNodeDefinition &)
-          -> std::unique_ptr<flexUI::Widget> {
+      [document = std::move(document), mode](const gUIkits::UiNodeDefinition &)
+          -> std::unique_ptr<gUIkits::Widget> {
         auto state = std::make_shared<Interaction>();
         state->document = document;
         state->routing_mode = mode;
@@ -1443,27 +1443,27 @@ flexUI::WidgetRegistryError register_graph_canvas_widget(
             next_graph_mount_generation.fetch_add(1, std::memory_order_relaxed);
         if (state->mount_generation == 0)
           throw std::overflow_error("GraphCanvas mount generation exhausted");
-        flexUI::NativeCanvasWidget::Callbacks callbacks;
+        gUIkits::NativeCanvasWidget::Callbacks callbacks;
         callbacks.paint = [document, state](
-            const flexUI::Element &element, flexUI::RenderCommandList &commands) {
+            const gUIkits::Element &element, gUIkits::RenderCommandList &commands) {
           paint_canvas(*document, *state, element, commands);
         };
         callbacks.input = [document, state](
-            flexUI::NativeCanvasWidget &widget, const flexUI::Event &event,
-            flexUI::Element &element) {
+            gUIkits::NativeCanvasWidget &widget, const gUIkits::Event &event,
+            gUIkits::Element &element) {
           return handle_input(*state, *document, widget, event, element);
         };
         if (mode == GraphCanvasRoutingMode::AsyncCommit) {
-          callbacks.frame = [document, state](float, flexUI::Element &elem) {
+          callbacks.frame = [document, state](float, gUIkits::Element &elem) {
             poll_routing(*state, *document, elem);
           };
         }
-        callbacks.mount = [document, state](flexUI::NativeCanvasWidget &widget,
-                                            flexUI::Element &host) {
+        callbacks.mount = [document, state](gUIkits::NativeCanvasWidget &widget,
+                                            gUIkits::Element &host) {
           build_semantic_parts(widget, host, *document, *state);
         };
-        callbacks.sync_semantics = [document, state](flexUI::NativeCanvasWidget &,
-                                                     flexUI::Element &host) {
+        callbacks.sync_semantics = [document, state](gUIkits::NativeCanvasWidget &,
+                                                     gUIkits::Element &host) {
           sync_semantic_parts(*document, *state, host);
         };
         // The Box alone reconciles dynamic semantic leaves after
@@ -1483,10 +1483,10 @@ flexUI::WidgetRegistryError register_graph_canvas_widget(
         };
         return std::make_unique<GraphCanvasWidget>(std::move(callbacks), std::move(state));
       },
-      flexUI::UiContentModel::Empty);
+      gUIkits::UiContentModel::Empty);
 }
 
-GraphEditStatus layout_graph_canvas_selection(flexUI::Element &host,
+GraphEditStatus layout_graph_canvas_selection(gUIkits::Element &host,
                                               GraphSelectionAxis axis,
                                               GraphSelectionLayout operation) {
   auto *widget = dynamic_cast<GraphCanvasWidget *>(host.widget);

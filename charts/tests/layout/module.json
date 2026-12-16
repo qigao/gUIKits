@@ -1,7 +1,6 @@
 {
-  "targets": {
-    "stun_graphlayout_chart_adapter_tests": {
-      "kind": "executable",
+  "tests": {
+    "graphlayout_chart_adapter_tests": {
       "private": {
         "deps": [
           "graphlayout"
@@ -20,15 +19,12 @@
           "../../mermaid/flowchart/src/flowchart_layout.cpp"
         ]
       },
-      "test": {
-        "name": "StunGraphChartAdaptersTests",
-        "labels": [
-          "charts"
-        ]
-      }
+      "name": "StunGraphChartAdaptersTests",
+      "labels": [
+        "charts"
+      ]
     },
-    "stun_graphlayout_infographic_tests": {
-      "kind": "executable",
+    "graphlayout_infographic_tests": {
       "private": {
         "deps": [
           "graphlayout"
@@ -44,15 +40,12 @@
           "../../infographic/src/ir/unified_infographic.cpp"
         ]
       },
-      "test": {
-        "name": "StunGraphInfographicAdapterTests",
-        "labels": [
-          "charts"
-        ]
-      }
+      "name": "StunGraphInfographicAdapterTests",
+      "labels": [
+        "charts"
+      ]
     },
-    "stun_graphlayout_mindmap_tests": {
-      "kind": "executable",
+    "graphlayout_mindmap_tests": {
       "private": {
         "deps": [
           "graphlayout"
@@ -67,15 +60,12 @@
           "../../mermaid/mindmap/src/mindmap_layout.cpp"
         ]
       },
-      "test": {
-        "name": "StunGraphMindmapAdapterTests",
-        "labels": [
-          "charts"
-        ]
-      }
+      "name": "StunGraphMindmapAdapterTests",
+      "labels": [
+        "charts"
+      ]
     },
-    "stun_graphlayout_tree_renderer_tests": {
-      "kind": "executable",
+    "graphlayout_tree_renderer_tests": {
       "private": {
         "includeDirs": [
           "stubs"
@@ -87,12 +77,10 @@
           "../../infographic/tree/src/tree_layout_renderer.cpp"
         ]
       },
-      "test": {
-        "name": "StunGraphTreeRendererTests",
-        "labels": [
-          "charts"
-        ]
-      }
+      "name": "StunGraphTreeRendererTests",
+      "labels": [
+        "charts"
+      ]
     }
   }
 }

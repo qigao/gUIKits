@@ -16,10 +16,7 @@
         "includeDirs": [
           "$root/vendor/tinyfsm",
           "$vcpkg/include"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
+        ]
       },
       "variants": [
         {

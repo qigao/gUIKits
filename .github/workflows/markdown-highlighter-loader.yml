@@ -3,10 +3,19 @@ name: Markdown highlighter loader portability
 on:
   pull_request:
     paths:
-      - "flexUI/src/highlighters/**"
-      - "flexUI/src/syntax_highlighter.cpp"
-      - "flexUI/include/flexUI/syntax_highlighter.h"
-      - "flexUI/tests/highlighter_loader_contract/**"
+      - "gUIkits/src/highlighters/**"
+      - "gUIkits/src/syntax_highlighter.cpp"
+      - "gUIkits/include/gUIkits/syntax_highlighter.h"
+      - "gUIkits/tests/highlighter_loader_contract/**"
+      - ".github/workflows/markdown-highlighter-loader.yml"
+      - ".github/actions/setup-slate/**"
+  push:
+    branches: [master]
+    paths:
+      - "gUIkits/src/highlighters/**"
+      - "gUIkits/src/syntax_highlighter.cpp"
+      - "gUIkits/include/gUIkits/syntax_highlighter.h"
+      - "gUIkits/tests/highlighter_loader_contract/**"
       - ".github/workflows/markdown-highlighter-loader.yml"
       - ".github/actions/setup-slate/**"
   workflow_dispatch:
@@ -22,6 +31,7 @@ jobs:
   highlighter-loader:
     name: DSO loader / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          slate test --root flexUI/tests/highlighter_loader_contract 2>&1 | tee build/highlighter-loader.log
+          slate test --root gUIkits/tests/highlighter_loader_contract 2>&1 | tee build/highlighter-loader.log
       - name: Preserve exact-head DSO evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -69,6 +79,7 @@ jobs:
   highlighter-tsan:
     name: Highlighter ownership / Linux TSan
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          slate test --root flexUI/tests/highlighter_loader_contract --preset tsan \
+          slate test --root gUIkits/tests/highlighter_loader_contract --preset tsan \
             2>&1 | tee build/highlighter-loader-tsan.log
       - name: Preserve exact-head TSan evidence
         if: always()

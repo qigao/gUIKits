@@ -1,4 +1,4 @@
-"""Import FlexUI's DaisyUI presets and identify the documented components."""
+"""Import gUIkits's DaisyUI presets and identify the documented components."""
 
 import argparse
 import base64
@@ -14,7 +14,7 @@ import urllib.request
 VERSION = "5.8.3"
 INTEGRITY = "BCMsfKOgxxYWt4tYezGkn9VR/4IUqtnPFRSBvBjavI3n8sfk2t0CE1oGk4yQJSsd5x6beT1oGZt/WUvVeEP40g=="
 PACKAGE = f"https://registry.npmjs.org/daisyui/-/daisyui-{VERSION}.tgz"
-OUTPUT = Path(__file__).resolve().parents[2] / "flexUI/assets/daisyui"
+OUTPUT = Path(__file__).resolve().parents[2] / "gUIkits/assets/daisyui"
 
 COMPONENT_NAMES = {
     "chat": "chat-bubble",

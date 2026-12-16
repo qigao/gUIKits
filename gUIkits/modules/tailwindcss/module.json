@@ -1,0 +1,48 @@
+{
+  "targets": {
+    "gUIkits_tailwind_native": {
+      "kind": "static",
+      "public": {
+        "deps": ["graphics"],
+        "includeDirs": [
+          "$root/gUIkits/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "native_compiler.cpp"
+        ]
+      },
+      "install": {
+        "headers": [
+          { "from": "$root/gUIkits/include", "to": "include" },
+          { "from": "$root/shared/graphics/include", "to": "include" },
+          { "from": "$root/shared/layout/include", "to": "include" },
+          { "from": "$root/shared/tree/include", "to": "include" }
+        ]
+      }
+    },
+    "gUIkits_tailwindcss": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "nlohmann_json"
+        ],
+        "includeDirs": [
+          "$root/gUIkits/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "compiler.cpp",
+          "utility_jit.cpp"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "$vcpkg/include"
+        ]
+      }
+    }
+  }
+}

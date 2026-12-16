@@ -12,7 +12,7 @@ import tempfile
 
 
 def restore_overlay(root):
-    lock = json.loads((root / "slates/SharedPorts.json").read_text(encoding="utf-8"))
+    lock = json.loads((root / "tools/slates/SharedPorts.json").read_text(encoding="utf-8"))
     revision = lock["revision"]
     archive_root = f"vcpkg-cache-{revision}"
     target = root / "build/dependencies" / f"vcpkg-cache-{revision[:7]}"
@@ -35,7 +35,7 @@ def restore_overlay(root):
         subprocess.run([
             "curl", "--fail", "--silent", "--show-error", "--location",
             "--proto", "=https", "--proto-redir", "=https",
-            "--connect-timeout", "15", "--max-time", "300",
+            "--retry", "3", "--connect-timeout", "15", "--max-time", "300",
             f"https://codeload.github.com/qigao/vcpkg-cache/tar.gz/{revision}",
             "--output", str(archive),
         ], check=True)

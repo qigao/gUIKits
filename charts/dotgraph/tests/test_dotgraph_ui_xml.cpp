@@ -1,10 +1,10 @@
-#include <dotgraph/flexui_dotgraph.h>
+#include <dotgraph/guikits_dotgraph.h>
 
-#include <flexUI/box.h>
-#include <flexUI/element.h>
-#include <flexUI/render_command.h>
-#include <flexUI/render_manager.h>
-#include <flexUI/widget.h>
+#include <gUIkits/box.h>
+#include <gUIkits/element.h>
+#include <gUIkits/render_command.h>
+#include <gUIkits/render_manager.h>
+#include <gUIkits/widget.h>
 #include <tinytest.hpp>
 
 #include <cmath>
@@ -70,12 +70,12 @@ dotgraph::LayoutSnapshot sample_graph() {
 
 spec("DOT Graph composes semantic node edge cluster Elements via XML") {
     it("keeps real CSS selectors, widgets and visual layer geometry") {
-        flexUI::Box box(nullptr);
-        dotgraph::FlexUiDotGraphOptions options;
+        gUIkits::Box box(nullptr);
+        dotgraph::GuiKitsDotGraphOptions options;
         options.width = 400.0f;
         options.height = 260.0f;
         const auto snapshot = sample_graph();
-        auto* root = dotgraph::create_flexui_dotgraph(box, snapshot, options);
+        auto* root = dotgraph::create_guikits_dotgraph(box, snapshot, options);
         check_not_null(root);
         check_null(box.root());
         check_equal(root->tag(), "dotgraph");
@@ -113,7 +113,7 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
         check_equal(*cluster->attribute("data-slot"), "dotgraph-cluster");
         check_equal(*node_a->attribute("data-shape"), "diamond");
         check(node_a->utility_names().count("absolute") == 1);
-        check(root->computed_style->position == flexUI::Position::Relative);
+        check(root->computed_style->position == gUIkits::Position::Relative);
         check(box.missing_utility_tokens().empty());
         check_true(std::fabs(node_a->style_.background_color.r -
                              0x22 / 255.0f) <= 0.001f);
@@ -128,10 +128,10 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
 
         // Real native shape and edge Widgets must issue backend-neutral
         // render commands; selector-only tests would miss a blank canvas.
-        flexUI::RenderFrame frame;
+        gUIkits::RenderFrame frame;
         frame.root = root;
         frame.viewport = {options.width, options.height, 1.0f};
-        flexUI::RenderManager render_manager(nullptr);
+        gUIkits::RenderManager render_manager(nullptr);
         auto commands = render_manager.build_frame_commands(
             frame, stun::graphics::RendererCapabilities{});
         check_true(!commands.commands().empty());
@@ -139,15 +139,15 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
     }
 
     it("refuses a second global node ID without leaving orphan Elements") {
-        flexUI::Box box(nullptr);
+        gUIkits::Box box(nullptr);
         auto* page = box.create("main", "page");
         box.set_root(page);
         auto graph = sample_graph();
-        auto* first = dotgraph::create_flexui_dotgraph(box, graph);
+        auto* first = dotgraph::create_guikits_dotgraph(box, graph);
         check_not_null(first);
         page->append(first);
         const auto before = box.owned_element_count();
-        check_throws_as(dotgraph::create_flexui_dotgraph(box, graph),
+        check_throws_as(dotgraph::create_guikits_dotgraph(box, graph),
                         std::invalid_argument);
         check_equal(box.root(), page);
         check_equal(page->child_count(), 1U);
@@ -157,46 +157,46 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
     }
 
     it("rejects duplicate nodes and nonfinite layout before Box adoption") {
-        flexUI::Box box(nullptr);
+        gUIkits::Box box(nullptr);
         auto* page = box.create("main", "page");
         box.set_root(page);
         const auto before = box.owned_element_count();
 
         auto duplicate = sample_graph();
         duplicate.nodes.push_back(duplicate.nodes.front());
-        check_throws_as(dotgraph::create_flexui_dotgraph(box, duplicate),
+        check_throws_as(dotgraph::create_guikits_dotgraph(box, duplicate),
                         std::invalid_argument);
         check_equal(box.owned_element_count(), before);
         check_equal(page->child_count(), 0U);
 
         auto bad = sample_graph();
         bad.nodes.front().x = std::numeric_limits<double>::quiet_NaN();
-        check_throws_as(dotgraph::create_flexui_dotgraph(box, bad),
+        check_throws_as(dotgraph::create_guikits_dotgraph(box, bad),
                         std::invalid_argument);
         check_equal(box.owned_element_count(), before);
 
         auto bad_edge = sample_graph();
         bad_edge.edges.front().points[0].x =
             std::numeric_limits<double>::infinity();
-        check_throws_as(dotgraph::create_flexui_dotgraph(box, bad_edge),
+        check_throws_as(dotgraph::create_guikits_dotgraph(box, bad_edge),
                         std::invalid_argument);
         check_equal(box.owned_element_count(), before);
         check_equal(page->child_count(), 0U);
     }
 
     it("recovers cleanly after a rejected graph and preserves Box ownership") {
-        flexUI::Box box(nullptr);
+        gUIkits::Box box(nullptr);
         auto* page = box.create("main", "existing");
         box.set_root(page);
-        dotgraph::FlexUiDotGraphOptions invalid;
+        dotgraph::GuiKitsDotGraphOptions invalid;
         invalid.width = -1.0f;
         check_throws_as(
-            dotgraph::create_flexui_dotgraph(box, sample_graph(), invalid),
+            dotgraph::create_guikits_dotgraph(box, sample_graph(), invalid),
             std::invalid_argument);
         check_equal(box.owned_element_count(), 1U);
         check_equal(page->child_count(), 0U);
 
-        auto* root = dotgraph::create_flexui_dotgraph(box, sample_graph());
+        auto* root = dotgraph::create_guikits_dotgraph(box, sample_graph());
         check_not_null(root);
         check_equal(box.root(), page);
         page->append(root);

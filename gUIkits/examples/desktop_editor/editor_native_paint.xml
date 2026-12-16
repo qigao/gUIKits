@@ -1,0 +1,41 @@
+<ui name="gUIkitsDesktopEditorNativePaint" xmlns:on="urn:guikits:event">
+  <main id="editor-shell" class="daisy-ui flex flex-col" data-theme="business">
+    <div id="toolbar" class="flex gap-4">
+      <div id="preview-toolbar">
+        <image id="preview" src="desktop_editor_assets/preview.ppm" focusable="false"
+               native-paint="image-tint-strength-0 hover:image-tint-strength-100 image-tint-color-[#00ff00]"
+               on:click="preview_clicked"/>
+        <div id="layer-swatch">
+          <div id="layer-group" focusable="false"
+               native-paint="group-opacity-50 hover:group-opacity-75"
+               on:click="group_clicked">
+            <div id="layer-red"/>
+            <div id="layer-blue" native-paint="group-opacity-50"/>
+          </div>
+        </div>
+        <div id="gaussian-swatch">
+          <div id="gaussian-group" focusable="false"
+               native-paint="group-opacity-75 group-gaussian5-off hover:group-gaussian5-on"
+               on:click="gaussian_clicked">
+            <div id="gaussian-red"/>
+            <div id="gaussian-blue" native-paint="group-opacity-50"/>
+            <div id="gaussian-impulse"/>
+          </div>
+        </div>
+        <div id="blur-swatch">
+          <div id="blur-group" focusable="false"
+               native-paint="group-opacity-75 group-blur-0 hover:group-blur-4"
+               on:click="blur_clicked">
+            <div id="blur-red"/>
+            <div id="blur-blue" native-paint="group-opacity-50"/>
+            <div id="blur-impulse"/>
+          </div>
+        </div>
+        <label id="preview-caption">Tint · Group · Blur</label>
+      </div>
+      <button id="save" class="btn btn-primary" on:click="save_document">Save</button>
+    </div>
+    <textarea id="document" class="textarea">Build native desktop interfaces with XML, Native Tailwind, Toad, and gCanvas.</textarea>
+    <label id="runtime">gCanvas · Slang material · isolated groups · Gaussian5 / Gaussian17 · Toad JIT</label>
+  </main>
+</ui>

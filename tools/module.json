@@ -1,5 +1,0 @@
-{
-  "modules": [
-    "tree-sitter/plugins/ts-lang-c"
-  ]
-}

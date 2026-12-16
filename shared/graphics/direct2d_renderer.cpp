@@ -7,7 +7,9 @@
 #include <cctype>
 #include <cmath>
 #include <cstdint>
+#include <locale>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -15,8 +17,9 @@
 #include <vector>
 
 #ifdef _WIN32
-#include <windows.h>
-#include <d2d1helper.h>
+  #include <d2d1helper.h>
+  #include <windows.h>
+
 #endif
 
 #ifndef M_PI
@@ -28,46 +31,33 @@ namespace stun::graphics::d2d {
 #ifdef _WIN32
 namespace {
 
-float clamp01(float value) {
-  return std::clamp(value, 0.0f, 1.0f);
+float clamp01(float value) { return std::clamp(value, 0.0f, 1.0f); }
+
+D2D1_COLOR_F to_d2d_color(const Color &color, float alpha_scale = 1.0f) {
+  return D2D1::ColorF(clamp01(color.r), clamp01(color.g), clamp01(color.b),
+                      clamp01(color.a * alpha_scale));
 }
 
-D2D1_COLOR_F to_d2d_color(const Color& color, float alpha_scale = 1.0f) {
-  return D2D1::ColorF(
-      clamp01(color.r),
-      clamp01(color.g),
-      clamp01(color.b),
-      clamp01(color.a * alpha_scale));
+D2D1_MATRIX_3X2_F to_d2d_matrix(const Transform &transform) {
+  return D2D1::Matrix3x2F(transform.data[0], transform.data[3], transform.data[1],
+                          transform.data[4], transform.data[2], transform.data[5]);
 }
 
-D2D1_MATRIX_3X2_F to_d2d_matrix(const Transform& transform) {
-  return D2D1::Matrix3x2F(
-      transform.data[0],
-      transform.data[3],
-      transform.data[1],
-      transform.data[4],
-      transform.data[2],
-      transform.data[5]);
-}
-
-Vec2 transform_point(const Transform& transform, float x, float y) {
+Vec2 transform_point(const Transform &transform, float x, float y) {
   return transform * Vec2{x, y};
 }
 
-D2D1_RECT_F transformed_rect(const Transform& transform, float x, float y, float w, float h) {
+D2D1_RECT_F transformed_rect(const Transform &transform, float x, float y, float w, float h) {
   Vec2 p1 = transform_point(transform, x, y);
   Vec2 p2 = transform_point(transform, x + w, y);
   Vec2 p3 = transform_point(transform, x, y + h);
   Vec2 p4 = transform_point(transform, x + w, y + h);
 
-  return D2D1::RectF(
-      std::min({p1.x, p2.x, p3.x, p4.x}),
-      std::min({p1.y, p2.y, p3.y, p4.y}),
-      std::max({p1.x, p2.x, p3.x, p4.x}),
-      std::max({p1.y, p2.y, p3.y, p4.y}));
+  return D2D1::RectF(std::min({p1.x, p2.x, p3.x, p4.x}), std::min({p1.y, p2.y, p3.y, p4.y}),
+                     std::max({p1.x, p2.x, p3.x, p4.x}), std::max({p1.y, p2.y, p3.y, p4.y}));
 }
 
-std::wstring to_wstring(const std::string& value) {
+std::wstring to_wstring(const std::string &value) {
   if (value.empty()) {
     return {};
   }
@@ -83,9 +73,11 @@ std::wstring to_wstring(const std::string& value) {
   return result;
 }
 
-void arc_to_center(float x1, float y1, float x2, float y2, float rx, float ry, float phi,
-                   bool large_arc, bool sweep, float* out_cx, float* out_cy,
-                   float* out_theta1, float* out_dtheta) {
+void arc_to_center(float x1, float y1, float x2, float y2, float *io_rx, float *io_ry, float phi,
+                   bool large_arc, bool sweep, float *out_cx, float *out_cy, float *out_theta1,
+                   float *out_dtheta) {
+  float rx = *io_rx;
+  float ry = *io_ry;
   if (rx == 0 || ry == 0) {
     *out_cx = x1;
     *out_cy = y1;
@@ -145,8 +137,7 @@ void arc_to_center(float x1, float y1, float x2, float y2, float rx, float ry, f
   };
 
   const float theta1 = angle(1.0f, 0.0f, (x1p - cxp) / rx, (y1p - cyp) / ry);
-  float dtheta =
-      angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
+  float dtheta = angle((x1p - cxp) / rx, (y1p - cyp) / ry, (-x1p - cxp) / rx, (-y1p - cyp) / ry);
 
   if (!sweep && dtheta > 0.0f) {
     dtheta -= 2.0f * static_cast<float>(M_PI);
@@ -155,13 +146,15 @@ void arc_to_center(float x1, float y1, float x2, float y2, float rx, float ry, f
     dtheta += 2.0f * static_cast<float>(M_PI);
   }
 
+  *io_rx = rx;
+  *io_ry = ry;
   *out_cx = cx;
   *out_cy = cy;
   *out_theta1 = theta1;
   *out_dtheta = dtheta;
 }
 
-void arc_segment_to_bezier(ID2D1GeometrySink* sink, float cx, float cy, float rx, float ry,
+void arc_segment_to_bezier(ID2D1GeometrySink *sink, float cx, float cy, float rx, float ry,
                            float cos_phi, float sin_phi, float theta1, float dtheta) {
   const float t = std::tan(dtheta / 4.0f);
   const float alpha = std::sin(dtheta) * (std::sqrt(4.0f + 3.0f * t * t) - 1.0f) / 3.0f;
@@ -181,13 +174,12 @@ void arc_segment_to_bezier(ID2D1GeometrySink* sink, float cx, float cy, float rx
   const float dx2 = -rx * cos_phi * sin_t2 - ry * sin_phi * cos_t2;
   const float dy2 = -rx * sin_phi * sin_t2 + ry * cos_phi * cos_t2;
 
-  sink->AddBezier(D2D1::BezierSegment(
-      D2D1::Point2F(x1 + alpha * dx1, y1 + alpha * dy1),
-      D2D1::Point2F(x2 - alpha * dx2, y2 - alpha * dy2),
-      D2D1::Point2F(x2, y2)));
+  sink->AddBezier(D2D1::BezierSegment(D2D1::Point2F(x1 + alpha * dx1, y1 + alpha * dy1),
+                                      D2D1::Point2F(x2 - alpha * dx2, y2 - alpha * dy2),
+                                      D2D1::Point2F(x2, y2)));
 }
 
-void draw_arc(ID2D1GeometrySink* sink, float x1, float y1, float x2, float y2, float rx, float ry,
+void draw_arc(ID2D1GeometrySink *sink, float x1, float y1, float x2, float y2, float rx, float ry,
               float x_axis_rotation, bool large_arc, bool sweep) {
   if (x1 == x2 && y1 == y2) {
     return;
@@ -205,7 +197,7 @@ void draw_arc(ID2D1GeometrySink* sink, float x1, float y1, float x2, float y2, f
   float cy = 0.0f;
   float theta1 = 0.0f;
   float dtheta = 0.0f;
-  arc_to_center(x1, y1, x2, y2, rx, ry, phi, large_arc, sweep, &cx, &cy, &theta1, &dtheta);
+  arc_to_center(x1, y1, x2, y2, &rx, &ry, phi, large_arc, sweep, &cx, &cy, &theta1, &dtheta);
 
   rx = std::abs(rx);
   ry = std::abs(ry);
@@ -222,7 +214,7 @@ void draw_arc(ID2D1GeometrySink* sink, float x1, float y1, float x2, float y2, f
   }
 }
 
-Microsoft::WRL::ComPtr<ID2D1PathGeometry> build_path_geometry(const std::string& d) {
+Microsoft::WRL::ComPtr<ID2D1PathGeometry> build_path_geometry(const std::string &d) {
   init();
   if (!d2d_factory() || d.empty()) {
     return {};
@@ -267,14 +259,28 @@ Microsoft::WRL::ComPtr<ID2D1PathGeometry> build_path_geometry(const std::string&
     }
   };
 
-  auto parse_num = [&]() -> float {
+  auto parse_num = [&](float &out) -> bool {
     skip_ws();
     const size_t start = i;
     if (i < d.size() && (d[i] == '-' || d[i] == '+')) {
       ++i;
     }
-    while (i < d.size() && ((d[i] >= '0' && d[i] <= '9') || d[i] == '.')) {
-      ++i;
+    bool has_digit = false;
+    bool has_dot = false;
+    while (i < d.size()) {
+      if (d[i] >= '0' && d[i] <= '9') {
+        has_digit = true;
+        ++i;
+      } else if (d[i] == '.' && !has_dot) {
+        has_dot = true;
+        ++i;
+      } else {
+        break;
+      }
+    }
+    if (!has_digit) {
+      i = start;
+      return false;
     }
     if (i < d.size() && (d[i] == 'e' || d[i] == 'E')) {
       const size_t e_start = i;
@@ -290,10 +296,14 @@ Microsoft::WRL::ComPtr<ID2D1PathGeometry> build_path_geometry(const std::string&
         i = e_start;
       }
     }
-    if (start == i) {
-      return 0.0f;
+    std::istringstream input(d.substr(start, i - start));
+    input.imbue(std::locale::classic());
+    float value = 0.0f;
+    if (!(input >> value) || !std::isfinite(value)) {
+      return false;
     }
-    return std::stof(d.substr(start, i - start));
+    out = value;
+    return true;
   };
 
   while (i < d.size()) {
@@ -302,6 +312,7 @@ Microsoft::WRL::ComPtr<ID2D1PathGeometry> build_path_geometry(const std::string&
       break;
     }
 
+    const size_t iter_start = i;
     if (std::isalpha(static_cast<unsigned char>(d[i]))) {
       cmd = d[i++];
     }
@@ -309,182 +320,203 @@ Microsoft::WRL::ComPtr<ID2D1PathGeometry> build_path_geometry(const std::string&
       break;
     }
 
+    bool malformed = false;
     switch (cmd) {
-      case 'M':
-      case 'm': {
-        const bool relative = (cmd == 'm');
-        cx = parse_num();
-        cy = parse_num();
+    case 'M':
+    case 'm': {
+      const bool relative = (cmd == 'm');
+      float nx = 0.0f;
+      float ny = 0.0f;
+      if (!parse_num(nx) || !parse_num(ny)) {
+        malformed = true;
+        break;
+      }
+      if (relative) {
+        nx += cx;
+        ny += cy;
+      }
+      cx = nx;
+      cy = ny;
+      close_figure(D2D1_FIGURE_END_OPEN);
+      sink->BeginFigure(D2D1::Point2F(cx, cy), D2D1_FIGURE_BEGIN_FILLED);
+      figure_open = true;
+      sx = cx;
+      sy = cy;
+      cmd = relative ? 'l' : 'L';
+      break;
+    }
+    case 'L':
+    case 'l': {
+      const bool relative = (cmd == 'l');
+      while (i < d.size()) {
+        skip_ws();
+        if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
+          break;
+        }
+        float x = 0.0f;
+        float y = 0.0f;
+        if (!parse_num(x) || !parse_num(y)) {
+          malformed = true;
+          break;
+        }
         if (relative) {
-          cx += sx;
-          cy += sy;
+          x += cx;
+          y += cy;
         }
-        close_figure(D2D1_FIGURE_END_OPEN);
-        sink->BeginFigure(D2D1::Point2F(cx, cy), D2D1_FIGURE_BEGIN_FILLED);
-        figure_open = true;
-        sx = cx;
-        sy = cy;
-        cmd = relative ? 'l' : 'L';
-        break;
-      }
-      case 'L':
-      case 'l': {
-        const bool relative = (cmd == 'l');
-        while (i < d.size()) {
-          skip_ws();
-          if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
-            break;
-          }
-          float x = parse_num();
-          float y = parse_num();
-          if (relative) {
-            x += cx;
-            y += cy;
-          }
-          begin_figure(cx, cy);
-          sink->AddLine(D2D1::Point2F(x, y));
-          cx = x;
-          cy = y;
-        }
-        break;
-      }
-      case 'H':
-      case 'h': {
-        const bool relative = (cmd == 'h');
-        while (i < d.size()) {
-          skip_ws();
-          if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
-            break;
-          }
-          float x = parse_num();
-          if (relative) {
-            x += cx;
-          }
-          begin_figure(cx, cy);
-          sink->AddLine(D2D1::Point2F(x, cy));
-          cx = x;
-        }
-        break;
-      }
-      case 'V':
-      case 'v': {
-        const bool relative = (cmd == 'v');
-        while (i < d.size()) {
-          skip_ws();
-          if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
-            break;
-          }
-          float y = parse_num();
-          if (relative) {
-            y += cy;
-          }
-          begin_figure(cx, cy);
-          sink->AddLine(D2D1::Point2F(cx, y));
-          cy = y;
-        }
-        break;
-      }
-      case 'C':
-      case 'c': {
-        const bool relative = (cmd == 'c');
-        while (i < d.size()) {
-          skip_ws();
-          if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
-            break;
-          }
-          float x1 = parse_num();
-          float y1 = parse_num();
-          float x2 = parse_num();
-          float y2 = parse_num();
-          float x = parse_num();
-          float y = parse_num();
-          if (relative) {
-            x1 += cx;
-            y1 += cy;
-            x2 += cx;
-            y2 += cy;
-            x += cx;
-            y += cy;
-          }
-          begin_figure(cx, cy);
-          sink->AddBezier(D2D1::BezierSegment(
-              D2D1::Point2F(x1, y1),
-              D2D1::Point2F(x2, y2),
-              D2D1::Point2F(x, y)));
-          cx = x;
-          cy = y;
-        }
-        break;
-      }
-      case 'Q':
-      case 'q': {
-        const bool relative = (cmd == 'q');
-        while (i < d.size()) {
-          skip_ws();
-          if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
-            break;
-          }
-          float x1 = parse_num();
-          float y1 = parse_num();
-          float x = parse_num();
-          float y = parse_num();
-          if (relative) {
-            x1 += cx;
-            y1 += cy;
-            x += cx;
-            y += cy;
-          }
-          const float cp1x = cx + (2.0f / 3.0f) * (x1 - cx);
-          const float cp1y = cy + (2.0f / 3.0f) * (y1 - cy);
-          const float cp2x = x + (2.0f / 3.0f) * (x1 - x);
-          const float cp2y = y + (2.0f / 3.0f) * (y1 - y);
-          begin_figure(cx, cy);
-          sink->AddBezier(D2D1::BezierSegment(
-              D2D1::Point2F(cp1x, cp1y),
-              D2D1::Point2F(cp2x, cp2y),
-              D2D1::Point2F(x, y)));
-          cx = x;
-          cy = y;
-        }
-        break;
-      }
-      case 'A':
-      case 'a': {
-        const bool relative = (cmd == 'a');
-        while (i < d.size()) {
-          skip_ws();
-          if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
-            break;
-          }
-          const float rx = parse_num();
-          const float ry = parse_num();
-          const float rot = parse_num();
-          const bool large = (parse_num() != 0.0f);
-          const bool sweep = (parse_num() != 0.0f);
-          float x = parse_num();
-          float y = parse_num();
-          if (relative) {
-            x += cx;
-            y += cy;
-          }
-          begin_figure(cx, cy);
-          draw_arc(sink.Get(), cx, cy, x, y, rx, ry, rot, large, sweep);
-          cx = x;
-          cy = y;
-        }
-        break;
-      }
-      case 'Z':
-      case 'z':
         begin_figure(cx, cy);
-        sink->AddLine(D2D1::Point2F(sx, sy));
-        close_figure(D2D1_FIGURE_END_CLOSED);
-        cx = sx;
-        cy = sy;
-        break;
-      default:
-        ++i;
-        break;
+        sink->AddLine(D2D1::Point2F(x, y));
+        cx = x;
+        cy = y;
+      }
+      break;
+    }
+    case 'H':
+    case 'h': {
+      const bool relative = (cmd == 'h');
+      while (i < d.size()) {
+        skip_ws();
+        if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
+          break;
+        }
+        float x = 0.0f;
+        if (!parse_num(x)) {
+          malformed = true;
+          break;
+        }
+        if (relative) {
+          x += cx;
+        }
+        begin_figure(cx, cy);
+        sink->AddLine(D2D1::Point2F(x, cy));
+        cx = x;
+      }
+      break;
+    }
+    case 'V':
+    case 'v': {
+      const bool relative = (cmd == 'v');
+      while (i < d.size()) {
+        skip_ws();
+        if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
+          break;
+        }
+        float y = 0.0f;
+        if (!parse_num(y)) {
+          malformed = true;
+          break;
+        }
+        if (relative) {
+          y += cy;
+        }
+        begin_figure(cx, cy);
+        sink->AddLine(D2D1::Point2F(cx, y));
+        cy = y;
+      }
+      break;
+    }
+    case 'C':
+    case 'c': {
+      const bool relative = (cmd == 'c');
+      while (i < d.size()) {
+        skip_ws();
+        if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
+          break;
+        }
+        float x1 = 0.0f, y1 = 0.0f, x2 = 0.0f, y2 = 0.0f, x = 0.0f, y = 0.0f;
+        if (!parse_num(x1) || !parse_num(y1) || !parse_num(x2) || !parse_num(y2) ||
+            !parse_num(x) || !parse_num(y)) {
+          malformed = true;
+          break;
+        }
+        if (relative) {
+          x1 += cx;
+          y1 += cy;
+          x2 += cx;
+          y2 += cy;
+          x += cx;
+          y += cy;
+        }
+        begin_figure(cx, cy);
+        sink->AddBezier(
+            D2D1::BezierSegment(D2D1::Point2F(x1, y1), D2D1::Point2F(x2, y2), D2D1::Point2F(x, y)));
+        cx = x;
+        cy = y;
+      }
+      break;
+    }
+    case 'Q':
+    case 'q': {
+      const bool relative = (cmd == 'q');
+      while (i < d.size()) {
+        skip_ws();
+        if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
+          break;
+        }
+        float x1 = 0.0f, y1 = 0.0f, x = 0.0f, y = 0.0f;
+        if (!parse_num(x1) || !parse_num(y1) || !parse_num(x) || !parse_num(y)) {
+          malformed = true;
+          break;
+        }
+        if (relative) {
+          x1 += cx;
+          y1 += cy;
+          x += cx;
+          y += cy;
+        }
+        const float cp1x = cx + (2.0f / 3.0f) * (x1 - cx);
+        const float cp1y = cy + (2.0f / 3.0f) * (y1 - cy);
+        const float cp2x = x + (2.0f / 3.0f) * (x1 - x);
+        const float cp2y = y + (2.0f / 3.0f) * (y1 - y);
+        begin_figure(cx, cy);
+        sink->AddBezier(D2D1::BezierSegment(D2D1::Point2F(cp1x, cp1y), D2D1::Point2F(cp2x, cp2y),
+                                            D2D1::Point2F(x, y)));
+        cx = x;
+        cy = y;
+      }
+      break;
+    }
+    case 'A':
+    case 'a': {
+      const bool relative = (cmd == 'a');
+      while (i < d.size()) {
+        skip_ws();
+        if (i >= d.size() || std::isalpha(static_cast<unsigned char>(d[i]))) {
+          break;
+        }
+        float rx = 0.0f, ry = 0.0f, rot = 0.0f, large_val = 0.0f, sweep_val = 0.0f;
+        float x = 0.0f, y = 0.0f;
+        if (!parse_num(rx) || !parse_num(ry) || !parse_num(rot) || !parse_num(large_val) ||
+            !parse_num(sweep_val) || !parse_num(x) || !parse_num(y)) {
+          malformed = true;
+          break;
+        }
+        const bool large = (large_val != 0.0f);
+        const bool sweep = (sweep_val != 0.0f);
+        if (relative) {
+          x += cx;
+          y += cy;
+        }
+        begin_figure(cx, cy);
+        draw_arc(sink.Get(), cx, cy, x, y, rx, ry, rot, large, sweep);
+        cx = x;
+        cy = y;
+      }
+      break;
+    }
+    case 'Z':
+    case 'z':
+      begin_figure(cx, cy);
+      sink->AddLine(D2D1::Point2F(sx, sy));
+      close_figure(D2D1_FIGURE_END_CLOSED);
+      cx = sx;
+      cy = sy;
+      break;
+    default:
+      malformed = true;
+      break;
+    }
+    if (malformed || i == iter_start) {
+      break;
     }
   }
 
@@ -494,20 +526,17 @@ Microsoft::WRL::ComPtr<ID2D1PathGeometry> build_path_geometry(const std::string&
 }
 
 class D2DRenderer final : public Renderer {
- public:
-  explicit D2DRenderer(ID2D1RenderTarget* render_target) : render_target_(render_target) {
+public:
+  explicit D2DRenderer(ID2D1RenderTarget *render_target) : render_target_(render_target) {
     state_stack_.reserve(32);
     init();
   }
 
-  bool register_font(const std::string& family,
-                     const std::string& path) override {
+  bool register_font(const std::string &family, const std::string &path) override {
     return load_font(family.c_str(), path.c_str());
   }
 
-  void unregister_font(const std::string& family) override {
-    unload_font(family.c_str());
-  }
+  void unregister_font(const std::string &family) override { unload_font(family.c_str()); }
 
   void begin_frame(float width, float height, float pixel_ratio) override {
     width_ = width;
@@ -534,9 +563,7 @@ class D2DRenderer final : public Renderer {
     return last_end_draw_hr_ == D2DERR_RECREATE_TARGET;
   }
 
-  void acknowledge_surface_recreation() override {
-    last_end_draw_hr_ = S_OK;
-  }
+  void acknowledge_surface_recreation() override { last_end_draw_hr_ = S_OK; }
 
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
 
@@ -563,7 +590,7 @@ class D2DRenderer final : public Renderer {
     render_target_->SetTransform(D2D1::Matrix3x2F::Identity());
   }
 
-  void set_transform(const Transform& transform) override { current_transform_ = transform; }
+  void set_transform(const Transform &transform) override { current_transform_ = transform; }
 
   void translate(float x, float y) override {
     current_transform_.data[2] += x;
@@ -596,9 +623,8 @@ class D2DRenderer final : public Renderer {
 
   void clip_rect(float x, float y, float w, float h) override {
     render_target_->SetTransform(D2D1::Matrix3x2F::Identity());
-    render_target_->PushAxisAlignedClip(
-        transformed_rect(current_transform_, x, y, w, h),
-        D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+    render_target_->PushAxisAlignedClip(transformed_rect(current_transform_, x, y, w, h),
+                                        D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
     ++current_clip_depth_;
   }
 
@@ -615,7 +641,7 @@ class D2DRenderer final : public Renderer {
     global_alpha_ = base_alpha * alpha;
   }
 
-  void set_shadow(const Shadow& shadow) override {
+  void set_shadow(const Shadow &shadow) override {
     if (!render_values::valid_shadow(shadow)) {
       throw std::invalid_argument(
           "Direct2D renderer shadow values must be finite with non-negative blur");
@@ -625,10 +651,9 @@ class D2DRenderer final : public Renderer {
     }
   }
   void clear_shadow() override {}
-  void set_blur(const BlurFilter& blur) override {
+  void set_blur(const BlurFilter &blur) override {
     if (!render_values::valid_blur(blur)) {
-      throw std::invalid_argument(
-          "Direct2D renderer blur radius must be finite and non-negative");
+      throw std::invalid_argument("Direct2D renderer blur radius must be finite and non-negative");
     }
     if (!blur.is_none()) {
       throw std::logic_error("Direct2D renderer does not support blur filters");
@@ -636,7 +661,7 @@ class D2DRenderer final : public Renderer {
   }
   void clear_blur() override {}
 
-  void fill_path(const std::string& d, const Paint& paint) override {
+  void fill_path(const std::string &d, const Paint &paint) override {
     auto geometry = build_path_geometry(d);
     if (!geometry) {
       return;
@@ -653,7 +678,7 @@ class D2DRenderer final : public Renderer {
     render_target_->FillGeometry(geometry.Get(), brush.Get());
   }
 
-  void stroke_path(const std::string& d, const Paint& paint, float width) override {
+  void stroke_path(const std::string &d, const Paint &paint, float width) override {
     auto geometry = build_path_geometry(d);
     if (!geometry) {
       return;
@@ -670,10 +695,9 @@ class D2DRenderer final : public Renderer {
     render_target_->DrawGeometry(geometry.Get(), brush.Get(), width);
   }
 
-  void draw_line(float x1, float y1, float x2, float y2, const Paint& paint, float width) override {
+  void draw_line(float x1, float y1, float x2, float y2, const Paint &paint, float width) override {
     auto brush = create_brush(
-        paint,
-        D2D1::RectF(std::min(x1, x2), std::min(y1, y2), std::max(x1, x2), std::max(y1, y2)));
+        paint, D2D1::RectF(std::min(x1, x2), std::min(y1, y2), std::max(x1, x2), std::max(y1, y2)));
     if (!brush) {
       return;
     }
@@ -682,8 +706,8 @@ class D2DRenderer final : public Renderer {
     render_target_->DrawLine(D2D1::Point2F(x1, y1), D2D1::Point2F(x2, y2), brush.Get(), width);
   }
 
-  void draw_rect(float x, float y, float w, float h, float r,
-                 const Paint& fill, const Paint& stroke, float stroke_width) override {
+  void draw_rect(float x, float y, float w, float h, float r, const Paint &fill,
+                 const Paint &stroke, float stroke_width) override {
     apply_transform();
     const D2D1_RECT_F rect = D2D1::RectF(x, y, x + w, y + h);
     const D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(rect, r, r);
@@ -711,13 +735,13 @@ class D2DRenderer final : public Renderer {
     }
   }
 
-  void draw_circle(float cx, float cy, float r,
-                   const Paint& fill, const Paint& stroke, float stroke_width) override {
+  void draw_circle(float cx, float cy, float r, const Paint &fill, const Paint &stroke,
+                   float stroke_width) override {
     draw_ellipse(cx, cy, r, r, fill, stroke, stroke_width);
   }
 
-  void draw_ellipse(float cx, float cy, float rx, float ry,
-                    const Paint& fill, const Paint& stroke, float stroke_width) override {
+  void draw_ellipse(float cx, float cy, float rx, float ry, const Paint &fill, const Paint &stroke,
+                    float stroke_width) override {
     apply_transform();
     const D2D1_ELLIPSE ellipse = D2D1::Ellipse(D2D1::Point2F(cx, cy), rx, ry);
     const D2D1_RECT_F bounds = D2D1::RectF(cx - rx, cy - ry, cx + rx, cy + ry);
@@ -737,9 +761,8 @@ class D2DRenderer final : public Renderer {
     }
   }
 
-  void draw_text(const std::string& text, float x, float y,
-                 const std::string& font_family, float font_size,
-                 bool bold, const Color& color) override {
+  void draw_text(const std::string &text, float x, float y, const std::string &font_family,
+                 float font_size, bool bold, const Color &color) override {
     if (!dwrite_factory() || text.empty()) {
       return;
     }
@@ -752,89 +775,73 @@ class D2DRenderer final : public Renderer {
 
     Microsoft::WRL::ComPtr<IDWriteTextFormat> format;
     if (FAILED(dwrite_factory()->CreateTextFormat(
-            family.c_str(),
-            nullptr,
-            bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
-            DWRITE_FONT_STYLE_NORMAL,
-            DWRITE_FONT_STRETCH_NORMAL,
-            font_size > 0.0f ? font_size : 14.0f,
-            L"",
-            format.GetAddressOf()))) {
+            family.c_str(), nullptr, bold ? DWRITE_FONT_WEIGHT_BOLD : DWRITE_FONT_WEIGHT_NORMAL,
+            DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+            font_size > 0.0f ? font_size : 14.0f, L"", format.GetAddressOf()))) {
       return;
     }
 
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-    if (FAILED(render_target_->CreateSolidColorBrush(
-            to_d2d_color(color, global_alpha_), brush.GetAddressOf()))) {
+    if (FAILED(render_target_->CreateSolidColorBrush(to_d2d_color(color, global_alpha_),
+                                                     brush.GetAddressOf()))) {
       return;
     }
 
     apply_transform();
     const float layout_w = std::max(width_, x + font_size * static_cast<float>(text.size()) * 1.5f);
     const float layout_h = std::max(height_, y + font_size * 2.0f);
-    render_target_->DrawText(
-        text_w.c_str(),
-        static_cast<UINT32>(text_w.size()),
-        format.Get(),
-        D2D1::RectF(x, y, layout_w, layout_h),
-        brush.Get(),
-        D2D1_DRAW_TEXT_OPTIONS_CLIP,
-        DWRITE_MEASURING_MODE_NATURAL);
+    render_target_->DrawText(text_w.c_str(), static_cast<UINT32>(text_w.size()), format.Get(),
+                             D2D1::RectF(x, y, layout_w, layout_h), brush.Get(),
+                             D2D1_DRAW_TEXT_OPTIONS_CLIP, DWRITE_MEASURING_MODE_NATURAL);
   }
 
-  void draw_image(const std::string& src, float x, float y, float width, float height) override {
+  void draw_image(const std::string &src, float x, float y, float width, float height) override {
     auto bitmap = ensure_image_bitmap(src);
     if (!bitmap) {
       return;
     }
 
     apply_transform();
-    render_target_->DrawBitmap(
-        bitmap.Get(),
-        D2D1::RectF(x, y, x + width, y + height),
-        global_alpha_,
-        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    render_target_->DrawBitmap(bitmap.Get(), D2D1::RectF(x, y, x + width, y + height),
+                               global_alpha_, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
   }
 
-  void draw_svg(const std::string& src, float x, float y, float width, float height) override {
+  void draw_svg(const std::string &src, float x, float y, float width, float height) override {
     auto document = ::gcanvas::SvgDocument::load_file(src);
     if (!document) {
       return;
     }
 
-    auto bitmap = ensure_svg_bitmap(svg_file_cache_key(src, width, height), *document, width, height);
+    auto bitmap =
+        ensure_svg_bitmap(svg_file_cache_key(src, width, height), *document, width, height);
     if (!bitmap.bitmap) {
       return;
     }
 
     apply_transform();
-    render_target_->DrawBitmap(
-        bitmap.bitmap.Get(),
-        D2D1::RectF(x, y, x + width, y + height),
-        global_alpha_,
-        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    render_target_->DrawBitmap(bitmap.bitmap.Get(), D2D1::RectF(x, y, x + width, y + height),
+                               global_alpha_, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
   }
 
-  void draw_svg_data(const std::string& data, float x, float y, float width, float height) override {
+  void draw_svg_data(const std::string &data, float x, float y, float width,
+                     float height) override {
     auto document = ::gcanvas::SvgDocument::load_data(data);
     if (!document) {
       return;
     }
 
-    auto bitmap = ensure_svg_bitmap(svg_data_cache_key(data, width, height), *document, width, height);
+    auto bitmap =
+        ensure_svg_bitmap(svg_data_cache_key(data, width, height), *document, width, height);
     if (!bitmap.bitmap) {
       return;
     }
 
     apply_transform();
-    render_target_->DrawBitmap(
-        bitmap.bitmap.Get(),
-        D2D1::RectF(x, y, x + width, y + height),
-        global_alpha_,
-        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    render_target_->DrawBitmap(bitmap.bitmap.Get(), D2D1::RectF(x, y, x + width, y + height),
+                               global_alpha_, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
   }
 
-  void clear(const Color& color) override {
+  void clear(const Color &color) override {
     render_target_->SetTransform(D2D1::Matrix3x2F::Identity());
     const D2D1_COLOR_F d2d_color = to_d2d_color(color);
     render_target_->Clear(&d2d_color);
@@ -857,21 +864,33 @@ class D2DRenderer final : public Renderer {
 
   bool supports_retained_mode() const override { return false; }
   void remove_cached(PaintHandle) override {}
-  PaintHandle push_rect(float, float, float, float, float, const Paint&, const Paint&, float,
-                        const Transform&, float) override { return nullptr; }
-  PaintHandle push_circle(float, float, float, const Paint&, const Paint&, float,
-                          const Transform&, float) override { return nullptr; }
-  PaintHandle push_ellipse(float, float, float, float, const Paint&, const Paint&, float,
-                           const Transform&, float) override { return nullptr; }
-  PaintHandle push_polygon(int, float, const Paint&, const Paint&, float,
-                           const Transform&, float) override { return nullptr; }
-  PaintHandle push_star(int, float, float, const Paint&, const Paint&, float,
-                        const Transform&, float) override { return nullptr; }
-  PaintHandle push_path(const std::string&, const Paint&, const Paint&, float,
-                        const Transform&, float) override { return nullptr; }
-  void update_transform(PaintHandle, const Transform&) override {}
+  PaintHandle push_rect(float, float, float, float, float, const Paint &, const Paint &, float,
+                        const Transform &, float) override {
+    return nullptr;
+  }
+  PaintHandle push_circle(float, float, float, const Paint &, const Paint &, float,
+                          const Transform &, float) override {
+    return nullptr;
+  }
+  PaintHandle push_ellipse(float, float, float, float, const Paint &, const Paint &, float,
+                           const Transform &, float) override {
+    return nullptr;
+  }
+  PaintHandle push_polygon(int, float, const Paint &, const Paint &, float, const Transform &,
+                           float) override {
+    return nullptr;
+  }
+  PaintHandle push_star(int, float, float, const Paint &, const Paint &, float, const Transform &,
+                        float) override {
+    return nullptr;
+  }
+  PaintHandle push_path(const std::string &, const Paint &, const Paint &, float, const Transform &,
+                        float) override {
+    return nullptr;
+  }
+  void update_transform(PaintHandle, const Transform &) override {}
 
- private:
+private:
   struct SavedState {
     Transform transform{};
     float alpha = 1.0f;
@@ -884,9 +903,7 @@ class D2DRenderer final : public Renderer {
     int height = 0;
   };
 
-  void apply_transform() {
-    render_target_->SetTransform(to_d2d_matrix(current_transform_));
-  }
+  void apply_transform() { render_target_->SetTransform(to_d2d_matrix(current_transform_)); }
 
   void pop_to_clip_depth(std::size_t clip_depth) {
     while (current_clip_depth_ > clip_depth) {
@@ -895,39 +912,38 @@ class D2DRenderer final : public Renderer {
     }
   }
 
-  void pop_all_clips() {
-    pop_to_clip_depth(0);
-  }
+  void pop_all_clips() { pop_to_clip_depth(0); }
 
-  Microsoft::WRL::ComPtr<ID2D1Brush> create_brush(const Paint& paint, const D2D1_RECT_F& bounds) {
+  Microsoft::WRL::ComPtr<ID2D1Brush> create_brush(const Paint &paint, const D2D1_RECT_F &bounds) {
     switch (paint.type) {
-      case Paint::Type::None:
+    case Paint::Type::None:
+      return {};
+    case Paint::Type::Solid: {
+      Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
+      if (FAILED(render_target_->CreateSolidColorBrush(to_d2d_color(paint.color, global_alpha_),
+                                                       brush.GetAddressOf()))) {
         return {};
-      case Paint::Type::Solid: {
-        Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush;
-        if (FAILED(render_target_->CreateSolidColorBrush(
-                to_d2d_color(paint.color, global_alpha_), brush.GetAddressOf()))) {
-          return {};
-        }
-        Microsoft::WRL::ComPtr<ID2D1Brush> base;
-        brush.As(&base);
-        return base;
       }
-      case Paint::Type::Linear:
-        return create_linear_gradient_brush(paint.linear, bounds);
-      case Paint::Type::Radial:
-        return create_radial_gradient_brush(paint.radial, bounds);
+      Microsoft::WRL::ComPtr<ID2D1Brush> base;
+      brush.As(&base);
+      return base;
+    }
+    case Paint::Type::Linear:
+      return create_linear_gradient_brush(paint.linear, bounds);
+    case Paint::Type::Radial:
+      return create_radial_gradient_brush(paint.radial, bounds);
     }
     return {};
   }
 
-  Microsoft::WRL::ComPtr<ID2D1Brush> create_linear_gradient_brush(const LinearGradient& gradient,
-                                                                  const D2D1_RECT_F& bounds) {
+  Microsoft::WRL::ComPtr<ID2D1Brush> create_linear_gradient_brush(const LinearGradient &gradient,
+                                                                  const D2D1_RECT_F &bounds) {
     std::vector<D2D1_GRADIENT_STOP> stops;
     if (!gradient.stops.empty()) {
       stops.reserve(gradient.stops.size());
-      for (const auto& stop : gradient.stops) {
-        stops.push_back({std::clamp(stop.offset, 0.0f, 1.0f), to_d2d_color(stop.color, global_alpha_)});
+      for (const auto &stop : gradient.stops) {
+        stops.push_back(
+            {std::clamp(stop.offset, 0.0f, 1.0f), to_d2d_color(stop.color, global_alpha_)});
       }
     } else {
       stops.push_back({0.0f, to_d2d_color(Color{1, 1, 1, 1}, global_alpha_)});
@@ -947,8 +963,7 @@ class D2DRenderer final : public Renderer {
             D2D1::LinearGradientBrushProperties(
                 D2D1::Point2F(bounds.left + gradient.x1 * bw, bounds.top + gradient.y1 * bh),
                 D2D1::Point2F(bounds.left + gradient.x2 * bw, bounds.top + gradient.y2 * bh)),
-            collection.Get(),
-            brush.GetAddressOf()))) {
+            collection.Get(), brush.GetAddressOf()))) {
       return {};
     }
 
@@ -957,13 +972,14 @@ class D2DRenderer final : public Renderer {
     return base;
   }
 
-  Microsoft::WRL::ComPtr<ID2D1Brush> create_radial_gradient_brush(const RadialGradient& gradient,
-                                                                  const D2D1_RECT_F& bounds) {
+  Microsoft::WRL::ComPtr<ID2D1Brush> create_radial_gradient_brush(const RadialGradient &gradient,
+                                                                  const D2D1_RECT_F &bounds) {
     std::vector<D2D1_GRADIENT_STOP> stops;
     if (!gradient.stops.empty()) {
       stops.reserve(gradient.stops.size());
-      for (const auto& stop : gradient.stops) {
-        stops.push_back({std::clamp(stop.offset, 0.0f, 1.0f), to_d2d_color(stop.color, global_alpha_)});
+      for (const auto &stop : gradient.stops) {
+        stops.push_back(
+            {std::clamp(stop.offset, 0.0f, 1.0f), to_d2d_color(stop.color, global_alpha_)});
       }
     } else {
       stops.push_back({0.0f, to_d2d_color(Color{1, 1, 1, 1}, global_alpha_)});
@@ -984,10 +1000,8 @@ class D2DRenderer final : public Renderer {
             D2D1::RadialGradientBrushProperties(
                 D2D1::Point2F(bounds.left + gradient.cx * bw, bounds.top + gradient.cy * bh),
                 D2D1::Point2F((gradient.fx - gradient.cx) * bw, (gradient.fy - gradient.cy) * bh),
-                radius,
-                radius),
-            collection.Get(),
-            brush.GetAddressOf()))) {
+                radius, radius),
+            collection.Get(), brush.GetAddressOf()))) {
       return {};
     }
 
@@ -996,7 +1010,7 @@ class D2DRenderer final : public Renderer {
     return base;
   }
 
-  Microsoft::WRL::ComPtr<ID2D1Bitmap> ensure_image_bitmap(const std::string& src) {
+  Microsoft::WRL::ComPtr<ID2D1Bitmap> ensure_image_bitmap(const std::string &src) {
     auto it = image_cache_.find(src);
     if (it != image_cache_.end()) {
       return it->second;
@@ -1011,8 +1025,9 @@ class D2DRenderer final : public Renderer {
     }
 
     Microsoft::WRL::ComPtr<IWICBitmapDecoder> decoder;
-    if (FAILED(wic_factory()->CreateDecoderFromFilename(
-            path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, decoder.GetAddressOf()))) {
+    if (FAILED(wic_factory()->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ,
+                                                        WICDecodeMetadataCacheOnLoad,
+                                                        decoder.GetAddressOf()))) {
       return {};
     }
 
@@ -1026,14 +1041,15 @@ class D2DRenderer final : public Renderer {
       return {};
     }
 
-    if (FAILED(converter->Initialize(
-            frame.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
-            nullptr, 0.0f, WICBitmapPaletteTypeMedianCut))) {
+    if (FAILED(converter->Initialize(frame.Get(), GUID_WICPixelFormat32bppPBGRA,
+                                     WICBitmapDitherTypeNone, nullptr, 0.0f,
+                                     WICBitmapPaletteTypeMedianCut))) {
       return {};
     }
 
     Microsoft::WRL::ComPtr<ID2D1Bitmap> bitmap;
-    if (FAILED(render_target_->CreateBitmapFromWicBitmap(converter.Get(), nullptr, bitmap.GetAddressOf()))) {
+    if (FAILED(render_target_->CreateBitmapFromWicBitmap(converter.Get(), nullptr,
+                                                         bitmap.GetAddressOf()))) {
       return {};
     }
 
@@ -1041,7 +1057,7 @@ class D2DRenderer final : public Renderer {
     return bitmap;
   }
 
-  CachedBitmap ensure_svg_bitmap(const std::string& key, const ::gcanvas::SvgDocument& document,
+  CachedBitmap ensure_svg_bitmap(const std::string &key, const ::gcanvas::SvgDocument &document,
                                  float width, float height) {
     auto it = svg_cache_.find(key);
     if (it != svg_cache_.end()) {
@@ -1058,7 +1074,7 @@ class D2DRenderer final : public Renderer {
     }
 
     std::vector<std::uint8_t> premultiplied(bitmap.rgba.size());
-    const std::uint8_t* src = bitmap.rgba.data();
+    const std::uint8_t *src = bitmap.rgba.data();
     for (size_t index = 0; index < premultiplied.size(); index += 4) {
       const std::uint8_t alpha = src[index + 3];
       premultiplied[index + 0] =
@@ -1072,8 +1088,7 @@ class D2DRenderer final : public Renderer {
 
     Microsoft::WRL::ComPtr<ID2D1Bitmap> d2d_bitmap;
     if (FAILED(render_target_->CreateBitmap(
-            D2D1::SizeU(bitmap.width, bitmap.height),
-            premultiplied.data(),
+            D2D1::SizeU(bitmap.width, bitmap.height), premultiplied.data(),
             static_cast<UINT32>(bitmap.width * 4),
             D2D1::BitmapProperties(
                 D2D1::PixelFormat(DXGI_FORMAT_R8G8B8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
@@ -1086,19 +1101,19 @@ class D2DRenderer final : public Renderer {
     return cached;
   }
 
-  static std::string svg_file_cache_key(const std::string& src, float width, float height) {
+  static std::string svg_file_cache_key(const std::string &src, float width, float height) {
     return "file:" + src + "|" + std::to_string(width) + "|" + std::to_string(height);
   }
 
-  static std::string svg_data_cache_key(const std::string& data, float width, float height) {
-    return "data:" + std::to_string(std::hash<std::string>{}(data)) + "|" + std::to_string(data.size()) +
-           "|" + std::to_string(width) + "|" + std::to_string(height);
+  static std::string svg_data_cache_key(const std::string &data, float width, float height) {
+    return "data:" + std::to_string(std::hash<std::string>{}(data)) + "|" +
+           std::to_string(data.size()) + "|" + std::to_string(width) + "|" + std::to_string(height);
   }
 
-  std::string resolve_font_family(const std::string& requested) const {
+  std::string resolve_font_family(const std::string &requested) const {
     if (!requested.empty()) {
       std::lock_guard<std::mutex> lock(font_registry_mutex());
-      auto& registry = font_registry();
+      auto &registry = font_registry();
       auto it = registry.find(requested);
       if (it != registry.end() && !it->second.empty()) {
         return it->second;
@@ -1108,7 +1123,7 @@ class D2DRenderer final : public Renderer {
 
     {
       std::lock_guard<std::mutex> lock(font_registry_mutex());
-      auto& registry = font_registry();
+      auto &registry = font_registry();
       auto it = registry.find("sans-serif");
       if (it != registry.end() && !it->second.empty()) {
         return it->second;
@@ -1118,7 +1133,7 @@ class D2DRenderer final : public Renderer {
     return "Segoe UI";
   }
 
-  ID2D1RenderTarget* render_target_ = nullptr;
+  ID2D1RenderTarget *render_target_ = nullptr;
   HRESULT last_end_draw_hr_ = S_OK;
   float width_ = 0.0f;
   float height_ = 0.0f;
@@ -1133,7 +1148,7 @@ class D2DRenderer final : public Renderer {
 
 } // namespace
 
-std::unique_ptr<Renderer> create_renderer(ID2D1RenderTarget* render_target) {
+std::unique_ptr<Renderer> create_renderer(ID2D1RenderTarget *render_target) {
   if (!render_target) {
     return nullptr;
   }

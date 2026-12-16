@@ -1,0 +1,39 @@
+{
+  "targets": {
+    "chart_gallery_support": {
+      "kind": "static",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": {
+        "files": ["gallery.cpp", "catalog.cpp", "diagram_preview.cpp",
+                  "mermaid_graphs.cpp", "mermaid_stories.cpp", "mermaid_charts.cpp"]
+      },
+      "public": { "deps": ["gUIkits_gcanvas_window_host"] },
+      "private": {
+        "deps": [
+          "gChart", "gChart_data_service", "flexinfographic", "gUIkits_controller_toad",
+          "mermaid_flowchart", "mermaid_mindmap_layout", "mindmap", "flex_dotgraph_adapter",
+          "block", "mermaid_c4", "classdiagram", "er", "gantt", "journey", "kanban",
+          "quadrant", "sankey", "sequence", "statediagram", "timeline", "xychart"
+        ]
+      },
+      "runtimeBins": [
+        "chart-gallery.html", "chart-gallery.css",
+        "../softphone/local-preview.jpg", "../softphone/remote-preview.jpg"
+      ]
+    },
+    "guikits_chart_gallery": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp"] },
+      "private": { "deps": ["chart_gallery_support"] }
+    }
+  },
+  "tests": {
+    "test_guikits_chart_gallery": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["test_gallery.cpp"] },
+      "private": { "deps": ["chart_gallery_support"] },
+      "labels": ["guikits", "charts", "integration", "gpu"]
+    }
+  }
+}

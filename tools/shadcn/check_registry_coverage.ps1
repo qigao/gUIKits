@@ -1,7 +1,7 @@
 param(
   [string[]]$Name = @(),
   [string]$WhitelistPath = "tools/shadcn-ir/schema/utility_whitelist.json",
-  [string]$RegistryDir = "flexUI/tests/shadcn/registry-cache",
+  [string]$RegistryDir = "gUIkits/tests/shadcn/registry-cache",
   [switch]$Quiet
 )
 

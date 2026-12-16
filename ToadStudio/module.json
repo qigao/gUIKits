@@ -1,0 +1,91 @@
+{
+  "targets": {
+    "toadstudio_editor": {
+      "kind": "header_only",
+      "when": {"features": "toadstudio"},
+      "variants": [
+        {"when": {"features": "ned-embed"}, "public": {"deps": ["ned_embed"]}},
+        {"when": {"features": "local-lucid"}, "public": {"deps": ["toadstudio_lucid"], "defines": {"TOADSTUDIO_LUCID": null}}}
+      ]
+    },
+    "toadstudio_lucid": {
+      "when": {"features": "local-lucid"},
+      "provider": {"root": "$root/../ned"},
+      "public": {
+        "deps": ["gUIkits_controller", "nlohmann_json", "tree_sitter"],
+        "requiredIncludeDirs": [".", "guikits/views"],
+        "libs": ["out/release-mingw/windows-x64/llvm-mingw-x64/lib/liblucid_embed.a"]
+      },
+      "private": {
+        "deps": ["gUIkits_controller_toad", "gChart_markdown", "json_parser", "miniz", "salts", "salts_parser_regex", "toml_parser", "unicode"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["ned-tree-sitter-grammars", "pcre2-8", "shell32", "advapi32"]
+      }
+    },
+    "guikits_toadstudio": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux"], "features": "toadstudio" },
+      "sources": { "files": ["main.cpp", "project.cpp", "catalog.cpp", "workbench.cpp", "stage.cpp", "preview.cpp"] },
+      "private": {
+        "deps": ["gUIkits_gcanvas_window_host", "gUIkits_daisyui", "gUIkits_shadcn", "gUIkits_controller_toad", "gChart", "pugixml", "toadstudio_editor"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      },
+      "preTasks": [
+        {
+          "name": "stage_toadstudio_project",
+          "builtin": "copy_if_different",
+          "inputs": ["project-fixture.json"],
+          "outputs": ["$builddir/bin/toadstudio-project.json"]
+        },
+        {
+          "name": "stage_toadstudio_font",
+          "builtin": "copy_if_different",
+          "inputs": ["studio-ui-sc.otf"],
+          "outputs": ["$builddir/bin/toadstudio-ui-sc.otf"]
+        },
+        {
+          "name": "stage_toadstudio_code_font",
+          "builtin": "copy_if_different",
+          "inputs": ["studio-code-sc.otf"],
+          "outputs": ["$builddir/bin/toadstudio-code-sc.otf"]
+        },
+        {
+          "name": "stage_toadstudio_font_license",
+          "builtin": "copy_if_different",
+          "inputs": ["OFL-Noto.txt"],
+          "outputs": ["$builddir/bin/toadstudio-font-license.txt"]
+        }
+      ]
+    },
+    "guikits_toadstudio_test_driver": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": ["windows", "linux"], "features": "toadstudio" },
+      "sources": { "files": ["test_interactions.cpp", "project.cpp", "catalog.cpp", "workbench.cpp", "stage.cpp", "preview.cpp"] },
+      "private": {
+        "deps": [
+          "gUIkits_gcanvas_window_host",
+          "gUIkits_daisyui",
+          "gUIkits_shadcn",
+          "gUIkits_controller_toad",
+          "gChart",
+          "pugixml",
+          "toadstudio_editor"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      }
+    }
+  },
+  "tests": {
+    "guikits_toadstudio_smoke_test": {
+      "when": { "os": ["windows", "linux"], "features": "toadstudio" },
+      "runtimeDeps": ["guikits_toadstudio"],
+      "name": "test_guikits_toadstudio_smoke",
+      "labels": ["guikits", "integration", "gpu", "toad"],
+      "program": "${artifact:guikits_toadstudio_test_driver}"
+    }
+  }
+}

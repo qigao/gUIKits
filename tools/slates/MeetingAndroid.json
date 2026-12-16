@@ -1,0 +1,29 @@
+{
+  "targets": {
+    "meeting_android_media_sdk": {
+      "kind": "header_only",
+      "when": { "os": "android", "arch": "arm64", "features": ["meeting-android"] },
+      "public": {
+        "requiredIncludeDirs": ["${envPath:MEETING_ANDROID_MEDIA_ROOT}/include"],
+        "libs": ["${envPath:MEETING_ANDROID_MEDIA_ROOT}/lib/libmeeting_android_media.so"]
+      }
+    },
+    "guikits_android_meeting": {
+      "kind": "shared",
+      "when": { "os": "android", "arch": "arm64", "features": ["meeting-android"] },
+      "sources": { "files": [
+        "${envPath:MEETING_SOURCE_ROOT}/webrtc/app/meeting/android/android_host.cpp",
+        "${envPath:MEETING_SOURCE_ROOT}/webrtc/app/meeting/application.cpp",
+        "${envPath:MEETING_SOURCE_ROOT}/webrtc/app/meeting/settings_panel.cpp"
+      ] },
+      "private": {
+        "includeDirs": ["${envPath:MEETING_SOURCE_ROOT}/webrtc/app/meeting"],
+        "deps": ["gUIkits_controller", "gcanvas_renderer", "gcanvas_android_egl", "meeting_android_media_sdk", "unicode"],
+        "flags": ["-std=c++20"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["android", "log", "dl"],
+        "linkFlags": ["-Wl,-z,defs", "-Wl,-z,max-page-size=16384"]
+      }
+    }
+  }
+}

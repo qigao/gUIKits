@@ -63,9 +63,9 @@
       ],
       "public": {
         "deps": [
-          "flexUI",
-          "stun_scene",
-          "stun_expression",
+          "gUIkits",
+          "scene",
+          "expression",
           "graphlayout"
         ],
         "includeDirs": [
@@ -78,10 +78,7 @@
           "$builddir/generated/charts/ui",
           "$root/vendor/tinyfsm",
           "$vcpkg/include"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
+        ]
       },
       "sources": {
         "files": [
@@ -108,9 +105,10 @@
           }
         }
       ]
-    },
+    }
+  },
+  "tests": {
     "chart_ui_test": {
-      "kind": "executable",
       "private": {
         "deps": [
           "chart_ui",
@@ -119,10 +117,7 @@
         "includeDirs": [
           "$root/vendor/tinyfsm",
           "$vcpkg/include"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
+        ]
       },
       "sources": {
         "files": [
@@ -142,14 +137,12 @@
           }
         }
       ],
-      "test": {
-        "name": "ChartUiTest",
-        "labels": [
-          "charts",
-          "xml-runtime"
-        ],
-        "timeout": 120
-      }
+      "name": "ChartUiTest",
+      "labels": [
+        "charts",
+        "xml-runtime"
+      ],
+      "timeout": 120
     }
   }
 }

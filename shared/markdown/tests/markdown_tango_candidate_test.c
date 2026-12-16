@@ -20,11 +20,11 @@
     } \
 } while (0)
 
-static bool ancestor_kind(const stun_ui_rich_document_view *v, size_t index,
-                          stun_ui_block_kind kind) {
+static bool ancestor_kind(const ui_rich_document_view *v, size_t index,
+                          ui_block_kind kind) {
     while (index != 0u) {
         if (index >= v->document.block_count) return false;
-        const stun_ui_block *b=&v->document.blocks[index];
+        const ui_block *b=&v->document.blocks[index];
         if (b->kind==kind) return true;
         if (b->parent_index>=index) return false;
         index=b->parent_index;
@@ -32,10 +32,10 @@ static bool ancestor_kind(const stun_ui_rich_document_view *v, size_t index,
     return false;
 }
 
-static bool copy_text(const stun_ui_rich_document_view *v, size_t index,
+static bool copy_text(const ui_rich_document_view *v, size_t index,
                       char *buffer, size_t capacity) {
-    const stun_ui_block *node=&v->document.blocks[index];
-    if (node->kind!=STUN_UI_BLOCK_TEXT ||
+    const ui_block *node=&v->document.blocks[index];
+    if (node->kind!=UI_BLOCK_TEXT ||
         node->byte_end<node->byte_begin ||
         node->byte_end>v->document.source_bytes) return false;
     const size_t length=node->byte_end-node->byte_begin;
@@ -49,23 +49,23 @@ static int run_case(const char *source, bool expected_checked,
                     const char *expected_label, unsigned expected_quotes,
                     bool expected_ordered) {
     int failed=0;
-    stun_md_document *document=NULL;
+    ui_markdown_document *document=NULL;
     tui_buffer_t *screen=NULL;
     const size_t length=strlen(source);
     /* A cancelled/inadmissible C11 parse must publish no new owner.
      * This is an external consumer boundary, not a hidden fallback path. */
-    stun_md_document *denied=(stun_md_document *)(uintptr_t)1u;
-    REQUIRE(stun_md_parse(source,length,1u,length+1u,&denied)==
-            STUN_UI_CAPACITY_EXCEEDED);
+    ui_markdown_document *denied=(ui_markdown_document *)(uintptr_t)1u;
+    REQUIRE(ui_markdown_parse(source,length,1u,length+1u,&denied)==
+            UI_CAPACITY_EXCEEDED);
     REQUIRE(denied==NULL);
-    denied=(stun_md_document *)(uintptr_t)1u;
-    REQUIRE(stun_md_parse(source,length,512u,length-1u,&denied)==
-            STUN_UI_CAPACITY_EXCEEDED);
+    denied=(ui_markdown_document *)(uintptr_t)1u;
+    REQUIRE(ui_markdown_parse(source,length,512u,length-1u,&denied)==
+            UI_CAPACITY_EXCEEDED);
     REQUIRE(denied==NULL);
-    REQUIRE(stun_md_parse(source,length,512u,length+1u,&document)==STUN_UI_OK);
+    REQUIRE(ui_markdown_parse(source,length,512u,length+1u,&document)==UI_OK);
     REQUIRE(document!=NULL);
-    const stun_ui_rich_document_view v=stun_md_document_view(document);
-    REQUIRE(stun_ui_rich_document_validate(&v,512u)==STUN_UI_OK);
+    const ui_rich_document_view v=ui_markdown_document_view(document);
+    REQUIRE(ui_rich_document_validate(&v,512u)==UI_OK);
     REQUIRE(v.raw_markdown_bytes==length);
     REQUIRE(memcmp(v.raw_markdown,source,length)==0);
 
@@ -76,36 +76,36 @@ static int run_case(const char *source, bool expected_checked,
     bool checked=false;
     char label[40]={0};
     for (size_t i=1u;i<v.document.block_count;++i) {
-        const stun_ui_block *b=&v.document.blocks[i];
-        if (b->kind==STUN_UI_BLOCK_QUOTE) ++quote_count;
-        if (b->kind==STUN_UI_BLOCK_ORDERED_LIST) ++ordered_count;
-        if (b->kind==STUN_UI_BLOCK_TASK_ITEM) ++task_count;
-        if (b->kind==STUN_UI_BLOCK_CHECKBOX) {
+        const ui_block *b=&v.document.blocks[i];
+        if (b->kind==UI_BLOCK_QUOTE) ++quote_count;
+        if (b->kind==UI_BLOCK_ORDERED_LIST) ++ordered_count;
+        if (b->kind==UI_BLOCK_TASK_ITEM) ++task_count;
+        if (b->kind==UI_BLOCK_CHECKBOX) {
             ++checkbox_count;
             REQUIRE(b->parent_index<i);
-            REQUIRE(v.document.blocks[b->parent_index].kind==STUN_UI_BLOCK_TASK_ITEM);
+            REQUIRE(v.document.blocks[b->parent_index].kind==UI_BLOCK_TASK_ITEM);
             const char *metadata=NULL;size_t size=0u;
-            REQUIRE(stun_ui_rich_document_metadata(&v,i,&metadata,&size)==STUN_UI_OK);
+            REQUIRE(ui_rich_document_metadata(&v,i,&metadata,&size)==UI_OK);
             REQUIRE(metadata!=NULL && size==1u);
             REQUIRE(metadata[0]=='x' || metadata[0]==' ');
             checked=metadata[0]=='x';
         }
-        if (b->kind==STUN_UI_BLOCK_TABLE) {
+        if (b->kind==UI_BLOCK_TABLE) {
             ++table_count;
-            REQUIRE(ancestor_kind(&v,i,STUN_UI_BLOCK_TASK_ITEM));
+            REQUIRE(ancestor_kind(&v,i,UI_BLOCK_TASK_ITEM));
             const char *metadata=NULL;size_t size=0u;
-            REQUIRE(stun_ui_rich_document_metadata(&v,i,&metadata,&size)==STUN_UI_OK);
+            REQUIRE(ui_rich_document_metadata(&v,i,&metadata,&size)==UI_OK);
             REQUIRE(metadata!=NULL && size==2u);
-            REQUIRE((unsigned char)metadata[0]==STUN_UI_TABLE_ALIGN_LEFT);
-            REQUIRE((unsigned char)metadata[1]==STUN_UI_TABLE_ALIGN_RIGHT);
+            REQUIRE((unsigned char)metadata[0]==UI_TABLE_ALIGN_LEFT);
+            REQUIRE((unsigned char)metadata[1]==UI_TABLE_ALIGN_RIGHT);
         }
-        if (b->kind==STUN_UI_BLOCK_TABLE_ROW) {
-            REQUIRE(ancestor_kind(&v,i,STUN_UI_BLOCK_TABLE));
+        if (b->kind==UI_BLOCK_TABLE_ROW) {
+            REQUIRE(ancestor_kind(&v,i,UI_BLOCK_TABLE));
             if (++row_count==2u) data_row=i;
         }
-        if (b->kind==STUN_UI_BLOCK_TEXT &&
-            ancestor_kind(&v,i,STUN_UI_BLOCK_TASK_ITEM) &&
-            !ancestor_kind(&v,i,STUN_UI_BLOCK_TABLE)) {
+        if (b->kind==UI_BLOCK_TEXT &&
+            ancestor_kind(&v,i,UI_BLOCK_TASK_ITEM) &&
+            !ancestor_kind(&v,i,UI_BLOCK_TABLE)) {
             REQUIRE(label[0]=='\0');
             REQUIRE(copy_text(&v,i,label,sizeof(label)));
         }
@@ -121,16 +121,16 @@ static int run_case(const char *source, bool expected_checked,
      * must remain untouched. The real Tango path below uses the same typed
      * view, never HTML as a substitute Markdown grammar. */
     size_t html_bytes=SIZE_MAX, capacity_result=SIZE_MAX;
-    REQUIRE(stun_md_render_html(&v,512u,NULL,0u,&html_bytes)==STUN_UI_OK);
+    REQUIRE(ui_markdown_render_html(&v,512u,NULL,0u,&html_bytes)==UI_OK);
     REQUIRE(html_bytes>0u && html_bytes<2048u);
     unsigned char html[2048];
     memset(html,0xd5,sizeof(html));
-    REQUIRE(stun_md_render_html(&v,512u,(char*)html,html_bytes,
-                                &capacity_result)==STUN_UI_CAPACITY_EXCEEDED);
+    REQUIRE(ui_markdown_render_html(&v,512u,(char*)html,html_bytes,
+                                &capacity_result)==UI_CAPACITY_EXCEEDED);
     REQUIRE(capacity_result==html_bytes);
     for(size_t k=0;k<sizeof(html);++k) REQUIRE(html[k]==0xd5u);
-    REQUIRE(stun_md_render_html(&v,512u,(char*)html,sizeof(html),
-                                &capacity_result)==STUN_UI_OK);
+    REQUIRE(ui_markdown_render_html(&v,512u,(char*)html,sizeof(html),
+                                &capacity_result)==UI_OK);
     REQUIRE(capacity_result==html_bytes);
     REQUIRE(html[html_bytes]=='\0');
 
@@ -138,15 +138,15 @@ static int run_case(const char *source, bool expected_checked,
     char cells[2][40]={{0}};
     unsigned column=0u;
     for (size_t i=data_row+1u;i<v.document.block_count;++i) {
-        const stun_ui_block *b=&v.document.blocks[i];
-        if (b->kind==STUN_UI_BLOCK_TABLE_CELL &&
+        const ui_block *b=&v.document.blocks[i];
+        if (b->kind==UI_BLOCK_TABLE_CELL &&
             b->parent_index==data_row) {
             REQUIRE(column<2u);
             unsigned cell_text_count=0u;
             for (size_t j=i+1u;j<v.document.block_count;++j) {
-                const stun_ui_block *child=&v.document.blocks[j];
+                const ui_block *child=&v.document.blocks[j];
                 if (child->parent_index==i &&
-                    child->kind==STUN_UI_BLOCK_TEXT) {
+                    child->kind==UI_BLOCK_TEXT) {
                     REQUIRE(cell_text_count++==0u);
                     REQUIRE(copy_text(&v,j,cells[column],sizeof(cells[column])));
                 }
@@ -179,7 +179,7 @@ static int run_case(const char *source, bool expected_checked,
 
     /* After transfer into real Tango cells the C11 owner may be released;
      * no borrowed RichDoc pointer escapes this synchronous projection. */
-    stun_md_document_destroy(document);
+    ui_markdown_document_destroy(document);
     document=NULL;
     REQUIRE(tui_buffer_at_const(screen,0,0)!=NULL);
     REQUIRE(tui_buffer_at_const(screen,0,0)->ch==
@@ -191,7 +191,7 @@ static int run_case(const char *source, bool expected_checked,
 
 cleanup:
     if (screen) tui_buffer_destroy(screen);
-    stun_md_document_destroy(document);
+    ui_markdown_document_destroy(document);
     return failed;
 }
 

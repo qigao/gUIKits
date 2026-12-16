@@ -1,0 +1,31 @@
+{
+  "targets": {
+    "gUIkits_shadcn": {
+      "kind": "static",
+      "public": { "includeDirs": ["include"] },
+      "sources": { "files": ["$builddir/generated/gUIkits/shadcn_stylesheet.cpp"] },
+      "preTasks": [
+        {
+          "name": "embed_shadcn_ui",
+          "tool": "embed-guikits-assets",
+          "inputs": [
+            "shadcn_stylesheet.cpp.in",
+            "$root/gUIkits/assets/shadcn/themes.css",
+            "$root/gUIkits/assets/shadcn/components.css",
+            "$root/tools/slate/embed_guikits_assets.py"
+          ],
+          "outputs": ["$builddir/generated/gUIkits/shadcn_stylesheet.cpp"],
+          "args": [
+            "$moduledir/shadcn_stylesheet.cpp.in",
+            "$builddir/generated/gUIkits/shadcn_stylesheet.cpp",
+            "SHADCN_THEMES_CPP", "$root/gUIkits/assets/shadcn/themes.css",
+            "SHADCN_COMPONENTS_CPP", "$root/gUIkits/assets/shadcn/components.css"
+          ]
+        }
+      ],
+      "install": {
+        "headers": [{ "from": "include", "to": "include" }]
+      }
+    }
+  }
+}

@@ -42,40 +42,40 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
             'charts/mermaid/flowchart/*' 'charts/tests/layout/*' \
             'charts/mermaid/golden/flowchart/*' \
             '.github/scripts/ci-affected.sh' \
             '.github/scripts/build-re2c-master.sh' \
-            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
+            '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
       - name: Detect typed animation changes
         id: animation_scope
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'flexUI/src/box.cpp' 'flexUI/src/render_manager.cpp' \
-            'flexUI/src/transition.cpp' 'flexUI/src/style_property_registry.cpp' \
-            'flexUI/src/style_property_impact.cpp' \
-            'flexUI/include/*' 'shared/graphics/include/*' 'shared/tree/include/*' \
-            'flexUI/tests/test_typed_animation.cpp' 'flexUI/tests/test_typed_transition.cpp' \
-            'flexUI/tests/typed_value_test_support.h' 'flexUI/tests/cmeta_types_peer.cpp' \
-            'flexUI/tests/module.json' 'flexUI/module.json' \
-            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
+            'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'gUIkits/src/box.cpp' 'gUIkits/src/render_manager.cpp' \
+            'gUIkits/src/transition.cpp' 'gUIkits/src/style_property_registry.cpp' \
+            'gUIkits/src/style_property_impact.cpp' \
+            'gUIkits/include/*' 'shared/graphics/include/*' 'shared/tree/include/*' \
+            'gUIkits/tests/test_typed_animation.cpp' 'gUIkits/tests/test_typed_transition.cpp' \
+            'gUIkits/tests/typed_value_test_support.h' 'gUIkits/tests/cmeta_types_peer.cpp' \
+            'gUIkits/tests/module.json' 'gUIkits/module.json' \
+            '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect headless text measurement changes
         id: measurement_scope
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
             'shared/graphics/*' \
             'shared/tests/test_gcanvas_*.cpp' 'shared/tests/module.json' \
-            'flexUI/tests/test_gcanvas_window_host.cpp' 'flexUI/tests/module.json' \
-            'flexUI/src/gcanvas_window_host.cpp' 'flexUI/modules/desktop/*' \
-            'flexUI/examples/desktop_editor/*' \
-            'shared/graphics/include/graphics/renderer.h' 'flexUI/include/flexUI/renderer.h' \
+            'gUIkits/tests/test_gcanvas_window_host.cpp' 'gUIkits/tests/module.json' \
+            'gUIkits/modules/desktop/*' \
+            'gUIkits/examples/desktop_editor/*' \
+            'shared/graphics/include/graphics/renderer.h' 'gUIkits/include/gUIkits/renderer.h' \
             '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect headless XML and Streaming UI runtime changes
@@ -83,37 +83,33 @@ jobs:
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'flexUI/*' 'shared/*' 'charts/ui/*' 'charts/dotgraph/*' \
-            'tango/*' \
-            '.github/workflows/tango-core.yml' \
-            'vendor/mir/*' 'vendor/miniblas/*' 'vendor/tinyfsm/*' \
-            'tools/lemon/*' \
+            'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'gUIkits/*' 'shared/*' 'charts/ui/*' 'charts/dotgraph/*' \
+            'vendor/miniblas/*' 'vendor/tinyfsm/*' \
             '.github/scripts/ci-affected.sh' \
-            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
+            '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
 
       - name: Detect Unicode text policy changes
         id: unicode_scope
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'flexUI/src/text_util.cpp' 'flexUI/include/flexUI/text_util.h' \
-            'flexUI/src/text_layout.cpp' 'flexUI/src/widgets/input_widget.cpp' \
-            'flexUI/src/widgets/textarea_widget.cpp' 'flexUI/tests/test_text_util_unicode.cpp' \
-            'flexUI/tests/test_widget_contracts.cpp' 'flexUI/tests/test_text_layout_unicode.cpp' \
-            'flexUI/tests/module.json' \
-            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
+            'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'gUIkits/src/text_util.cpp' 'gUIkits/include/gUIkits/text_util.h' \
+            'gUIkits/src/text_layout.cpp' 'gUIkits/src/widgets/input_widget.cpp' \
+            'gUIkits/src/widgets/textarea_widget.cpp' 'gUIkits/tests/test_text_util_unicode.cpp' \
+            'gUIkits/tests/test_widget_contracts.cpp' 'gUIkits/tests/test_text_layout_unicode.cpp' \
+            'gUIkits/tests/module.json' \
+            '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
       - name: Detect Mermaid parser changes
         id: expression_scope
         shell: bash
         run: |
           bash .github/scripts/ci-affected.sh \
-            'slate.json' 'slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
             'shared/expression/*' 'shared/graphics/include/graphics/types.h' \
             'shared/tests/test_expr_c.c' 'shared/tests/module.json' \
-            'vendor/mir/*' \
             'charts/mermaid/sankey/*' 'charts/mermaid/golden/sankey/*' \
             'charts/mermaid/block/*' 'charts/mermaid/golden/block/*' \
             'charts/mermaid/kanban/*' 'charts/mermaid/golden/kanban/*' \
@@ -129,7 +125,7 @@ jobs:
             'charts/mermaid/classdiagram/*' 'charts/mermaid/golden/class/*' \
             'charts/mermaid/c4/*' 'charts/mermaid/golden/c4/*' \
             'charts/mermaid/*/module.json' \
-            '.github/scripts/restore-flexui-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
+            '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
   # Run the installed-SDK AST and exact JSON suite for every applicable
   # update, including mixed changes and explicit ci/full requests.
@@ -144,7 +140,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SDK_PROFILE: linux-clang-x64
       NANOGUI_VCPKG_INSTALLED_DIR: build/vcpkg-linux
-      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.14/linux-x64
+      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.15/linux-x64
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:
@@ -163,7 +159,7 @@ jobs:
 
       - uses: qigao/vcpkg-cache/.github/actions/setup-native-dependency@ec58174a83d92c8423feeb9d4aac05219bb03424
         with:
-          lock-file: slates/Lemon.lock.json
+          lock-file: tools/slates/Lemon.lock.json
           destination: build/host-tools/lemon/linux-x64
           payload: tools/linux-x64
           required-files: share/lemon/lempar.c
@@ -174,7 +170,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/sdk-archives
-          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('slates/SDKReleases.json') }}
+          key: stun-sdk-archives-v2-${{ env.SDK_PROFILE }}-${{ hashFiles('tools/slates/SDKReleases.json') }}
 
       - name: Restore canonical published SDK prefixes
         shell: bash
@@ -204,7 +200,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build/vcpkg-linux
-          key: slate-linux-${{ hashFiles('vcpkg.json', 'slates/SharedPorts.json') }}
+          key: slate-linux-${{ hashFiles('vcpkg.json', 'tools/slates/SharedPorts.json') }}
       - name: Restore pinned vcpkg dependencies
         run: slate exec restore-dependencies -- --triplet=x64-linux --host-triplet=x64-linux
 
@@ -282,7 +278,7 @@ jobs:
           test -n "$vulkan_driver" && test -n "$vulkan_icd"
           xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
             slate test --preset linux-asan --build-dir build/runtime-conformance \
-              --filter test_flexui_desktop_editor_smoke
+              --filter test_guikits_desktop_editor_smoke
           xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
             slate test --preset linux-asan --build-dir build/runtime-conformance \
               --filter test_gcanvas_gpu
@@ -294,7 +290,7 @@ jobs:
         if: needs.changes.outputs.xml_runtime == 'true'
         shell: bash
         env:
-          STUN_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -371,7 +367,7 @@ jobs:
           }
           evidence = {
               "schema_version": 2,
-              "source_sha": os.environ["STUN_SOURCE_SHA"],
+              "source_sha": os.environ["SOURCE_SHA"],
               "units": {"elapsed_ms": "ms", "p50_update_us": "us",
                         "p95_update_us": "us"},
               "modes": {},

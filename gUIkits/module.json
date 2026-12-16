@@ -1,0 +1,216 @@
+{
+  "modules": [
+    "examples",
+    "examples/android_notes",
+    "examples/chart_gallery",
+    "examples/daisy_gallery",
+    "examples/desktop_editor",
+    "examples/inspector",
+    "examples/nexusrtc",
+    "examples/shadcn_dashboard",
+    "examples/shadcn_gallery",
+    "examples/softphone",
+    "examples/streamflow",
+    "examples/tango_controls",
+    "examples/tango_markdown",
+    "examples/telemoji",
+    "examples/vector_gallery",
+    "modules/controller",
+    "modules/desktop",
+    "modules/plugin_host",
+    "modules/services",
+    "modules/shadcn",
+    "modules/tango",
+    "modules/tailwindcss",
+    "tests"
+  ],
+  "targets": {
+    "gUIkits_daisyui": {
+      "kind": "static",
+      "public": { "includeDirs": ["modules/daisyui/include"] },
+      "sources": { "files": ["$builddir/generated/gUIkits/daisyui_stylesheet.cpp"] },
+      "preTasks": [
+        {
+          "name": "embed_daisyui_styles",
+          "tool": "embed-guikits-assets",
+          "inputs": [
+            "modules/daisyui/daisyui_stylesheet.cpp.in",
+            "assets/daisyui/themes.css",
+            "assets/daisy_components.css",
+            "$root/tools/slate/embed_guikits_assets.py"
+          ],
+          "outputs": ["$builddir/generated/gUIkits/daisyui_stylesheet.cpp"],
+          "args": [
+            "$moduledir/modules/daisyui/daisyui_stylesheet.cpp.in",
+            "$builddir/generated/gUIkits/daisyui_stylesheet.cpp",
+            "DAISYUI_THEMES_CPP", "$moduledir/assets/daisyui/themes.css",
+            "DAISYUI_COMPONENTS_CPP", "$moduledir/assets/daisy_components.css"
+          ]
+        }
+      ],
+      "install": {
+        "headers": [{ "from": "modules/daisyui/include", "to": "include" }],
+        "assets": [{ "from": "assets/daisyui/LICENSE", "to": "share/licenses/gUIkits_daisyui" }]
+      }
+    },
+    "gUIkits_jinja_xml": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "gUIkits"
+        ]
+      },
+      "private": {
+        "deps": [
+          "jinja"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/ui_jinja_xml.cpp"
+        ]
+      }
+    },
+    "gUIkits": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "tree",
+          "graphics",
+          "layout",
+          "gUIkits_tailwindcss",
+          "gUIkits_tailwind_native",
+          "salts",
+          "native_threads",
+          "cmeta_cmeta",
+          "nlohmann_json"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "lexbor",
+          "expression",
+          "vector_geometry",
+          "unicode",
+          "tree_sitter",
+          "pugixml",
+          "ui_core"
+        ],
+        "includeDirs": [
+          "src",
+          "modules/tailwindcss",
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "$builddir/generated/gUIkits/generated/default_style_assets.cpp",
+          "src/box.cpp",
+          "src/binding_runtime.cpp",
+          "src/ui_document.cpp",
+          "src/ui_xml.cpp",
+          "src/ui_xml_admission.cpp",
+          "src/widget_registry.cpp",
+          "src/keyed_repeater.cpp",
+          "src/view.cpp",
+          "src/view_pipeline.cpp",
+          "src/element.cpp",
+          "src/widget.cpp",
+          "src/computed_style.cpp",
+          "src/style_engine.cpp",
+          "src/style_engine_selectors.cpp",
+          "src/style_engine_properties.cpp",
+          "src/style_property_registry.cpp",
+          "src/tailwind_style_apply.cpp",
+          "src/style_property_impact.cpp",
+          "src/css_semantic_value.cpp",
+          "src/css_typed_value.cpp",
+          "src/clipboard.cpp",
+          "src/textedit.cpp",
+          "src/transition.cpp",
+          "src/text_util.cpp",
+          "src/text_layout.cpp",
+          "src/event_dispatcher.cpp",
+          "src/layout_manager.cpp",
+          "src/render_manager.cpp",
+          "src/render_command.cpp",
+          "src/render_command_validation.cpp",
+          "src/shadcn_ir.cpp",
+          "src/syntax_highlighter.cpp",
+          "src/highlighters/treesitter_highlighter.cpp",
+          "src/highlighters/ts_plugin_loader.cpp",
+          "src/widgets/input_widget.cpp",
+          "src/widgets/button_widget.cpp",
+          "src/widgets/label_widget.cpp",
+          "src/widgets/checkbox_widget.cpp",
+          "src/widgets/slider_widget.cpp",
+          "src/widgets/progressbar_widget.cpp",
+          "src/widgets/radio_widget.cpp",
+          "src/widgets/textarea_widget.cpp",
+          "src/widgets/select_widget.cpp",
+          "src/widgets/switch_widget.cpp",
+          "src/widgets/tooltip_widget.cpp",
+          "src/widgets/modal_widget.cpp",
+          "src/widgets/tabs_widget.cpp",
+          "src/widgets/image_widget.cpp",
+          "src/widgets/badge_widget.cpp",
+          "src/widgets/spinner_widget.cpp",
+          "src/widgets/divider_widget.cpp",
+          "src/widgets/toast_widget.cpp",
+          "src/widgets/dropdown_widget.cpp",
+          "src/widgets/accordion_widget.cpp",
+          "src/widgets/calendar_widget.cpp",
+          "src/widgets/table_widget.cpp",
+          "src/widgets/tree_widget.cpp",
+          "src/widgets/colorpicker_widget.cpp",
+          "src/widgets/group_button_widget.cpp",
+          "src/widgets/toggle_group_widget.cpp",
+          "src/widgets/avatar_widget.cpp",
+          "src/widgets/card_widget.cpp",
+          "src/widgets/breadcrumb_widget.cpp",
+          "src/widgets/pagination_widget.cpp",
+          "src/widgets/stepper_widget.cpp",
+          "src/widgets/gradient_editor_widget.cpp",
+          "src/widgets/markdown_widget.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "embed_styles",
+          "tool": "embed-guikits-assets",
+          "args": [
+            "$root/gUIkits/src/default_style_assets.cpp.in",
+            "$builddir/generated/gUIkits/generated/default_style_assets.cpp",
+            "GUIKITS_DEFAULT_UTILITY_WHITELIST_CPP", "$root/tools/shadcn-ir/schema/utility_whitelist.json",
+            "GUIKITS_DEFAULT_THEME_CPP", "$root/gUIkits/assets/default_theme.css"
+          ],
+          "inputs": [
+            "$root/gUIkits/src/default_style_assets.cpp.in",
+            "$root/tools/shadcn-ir/schema/utility_whitelist.json",
+            "$root/gUIkits/assets/default_theme.css",
+            "$root/tools/slate/embed_guikits_assets.py"
+          ],
+          "outputs": [
+            "$builddir/generated/gUIkits/generated/default_style_assets.cpp"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    }
+  }
+}

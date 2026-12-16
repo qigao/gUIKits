@@ -1,0 +1,51 @@
+{
+  "targets": {
+    "boost_nowide": {
+      "when": { "os": "windows" },
+      "provider": { "root": "$vcpkg", "port": "boost-nowide" }
+    },
+    "cxxopts": { "provider": { "root": "$vcpkg", "port": "cxxopts" } },
+    "lexbor": {
+      "kind": "header_only",
+      "variants": [
+        {
+          "when": { "os": ["linux", "android", "ios"] },
+          "public": {
+            "requiredIncludeDirs": ["$vcpkg/include"],
+            "libs": ["$vcpkgConfig/lib/liblexbor_static.a"]
+          }
+        },
+        {
+          "when": { "os": ["windows", "macos"] },
+          "public": { "deps": ["lexbor_package"] }
+        }
+      ]
+    },
+    "lexbor_package": {
+      "when": { "os": ["windows", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "lexbor" }
+    },
+    "miniz": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "miniz" }
+    },
+    "mir_static": {
+      "provider": { "root": "$vcpkg", "port": "mir-jit" },
+      "variants": [
+        { "when": { "os": "linux" }, "private": { "libs": ["pthread", "dl", "m"] } }
+      ]
+    },
+    "nlohmann_json": { "provider": { "root": "$vcpkg", "port": "nlohmann-json" } },
+    "OpenXLSX": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "openxlsx", "pc": "OpenXLSX", "static": true },
+      "variants": [
+        { "when": { "os": "windows" }, "runtimeDeps": ["boost_nowide", "miniz", "pugixml"] }
+      ]
+    },
+    "pugixml": { "provider": { "root": "$vcpkg", "port": "pugixml" } },
+    "stb": { "provider": { "root": "$vcpkg", "port": "stb" } },
+    "tree_sitter": { "provider": { "root": "$vcpkg", "port": "tree-sitter" } },
+    "zlib": { "provider": { "root": "$vcpkg", "port": "zlib" } }
+  }
+}

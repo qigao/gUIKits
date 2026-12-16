@@ -150,6 +150,16 @@ static DotGraphShape resolve_shape(const char* name) {
     return DG_SHAPE_ELLIPSE;
 }
 
+const char* dot_node_label(const DotGraphNode& node, const DotGraphAttr* defaults) {
+    if (const auto* label = cascaded_attr(node.attrs, defaults, "label")) return label;
+    return node.label ? node.label : node.id;
+}
+
+DotGraphShape dot_node_shape(const DotGraphNode& node, const DotGraphAttr* defaults) {
+    if (const auto* shape = cascaded_attr(node.attrs, defaults, "shape")) return resolve_shape(shape);
+    return node.shape;
+}
+
 class DotGraphRenderer::Impl {
 public:
     LayoutSnapshot layout(const DotGraphDiagram* diagram,
@@ -231,10 +241,6 @@ public:
         for (size_t i = 0; i < ncount; ++i) {
             RenderedNode rn;
             rn.id = nodes[i]->id;
-            const char* label = cascaded_attr(
-                nodes[i]->attrs, diagram->node_defaults, "label");
-            const char* shape = cascaded_attr(
-                nodes[i]->attrs, diagram->node_defaults, "shape");
             const char* color = cascaded_attr(
                 nodes[i]->attrs, diagram->node_defaults, "color");
             const char* fillcolor = cascaded_attr(
@@ -243,9 +249,8 @@ public:
                 nodes[i]->attrs, diagram->node_defaults, "fontcolor");
             const char* style = cascaded_attr(
                 nodes[i]->attrs, diagram->node_defaults, "style");
-            rn.label = label ? label
-                             : (nodes[i]->label ? nodes[i]->label : nodes[i]->id);
-            rn.shape = shape ? resolve_shape(shape) : nodes[i]->shape;
+            rn.label = dot_node_label(*nodes[i], diagram->node_defaults);
+            rn.shape = dot_node_shape(*nodes[i], diagram->node_defaults);
             rn.x = coords[i].first;
             rn.y = coords[i].second;
             rn.width = widths[i];
@@ -370,10 +375,11 @@ private:
             RenderedCluster rc;
             rc.id = sg->id ? sg->id : "";
             rc.label = sg->label ? sg->label : "";
+            const double header = rc.label.empty() ? 0.0 : 14.0;
             rc.x = extent.min_x - kClusterPadding;
-            rc.y = extent.min_y - kClusterPadding;
+            rc.y = extent.min_y - kClusterPadding - header;
             rc.width = (extent.max_x - extent.min_x) + 2 * kClusterPadding;
-            rc.height = (extent.max_y - extent.min_y) + 2 * kClusterPadding;
+            rc.height = (extent.max_y - extent.min_y) + 2 * kClusterPadding + header;
             rc.color = sg->color ? sg->color : "#9ca3af";
             rc.style = sg->style ? sg->style : "";
 
@@ -384,10 +390,10 @@ private:
                 {"opacity", "0.5"},
                 {"label_fontcolor", "#374151"}
             };
-            // Cascade subgraph attrs (node_defaults used as generic attrs for clusters)
+            // Cluster styling comes from graph attributes in this subgraph.
             {
                 static const std::unordered_set<std::string> kSkipCluster = {"label", "color", "style"};
-                attrs_to_map(rc.extra, sg->node_defaults, kSkipCluster);
+                attrs_to_map(rc.extra, sg->graph_attrs, kSkipCluster);
             }
 
             geometry.bind_cluster(rc.x, rc.y, rc.width, rc.height, 0, 0);

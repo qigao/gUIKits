@@ -1,0 +1,10 @@
+{
+  "targets": {
+    "tango_markdown_demo": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"], "features": "ned-embed" },
+      "sources": { "files": ["main.cpp"] },
+      "private": { "deps": ["gUIkits_tango", "ned_embed", "native_threads"] }
+    }
+  }
+}

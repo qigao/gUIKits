@@ -1,0 +1,15 @@
+{
+  "title": { "text": "Monthly Revenue Analytics" },
+  "tooltip": { "trigger": "item" },
+  "legend": { "show": true },
+  "xAxis": { "type": "category", "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug"] },
+  "yAxis": { "type": "value" },
+  "series": [
+    {
+      "name": "Revenue",
+      "type": "bar",
+      "itemStyle": { "borderRadius": [6, 6, 0, 0] },
+      "data": [35, 84, 45, 66, 57, 75, 92, 88]
+    }
+  ]
+}

@@ -1,0 +1,436 @@
+{
+  "targets": {
+    "guikits_desktop_editor": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "gUIkits_gcanvas_plugin_window_host",
+          "gUIkits_controller_toad",
+          "gUIkits_daisyui",
+          "chart_ui",
+          "salts",
+          "native_threads"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GUIKITS_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME": "\"desktop_editor_assets\""
+        }
+      },
+      "sources": {
+        "files": [
+          "main.cpp",
+          "native_timeline_widget.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null,
+              "GUIKITS_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"libguikits_document_service.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "GUIKITS_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"../lib/libguikits_document_service.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "GUIKITS_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"../lib/libguikits_document_service.dylib\""
+            }
+          }
+        }
+      ],
+      "runtimeDeps": [
+        "guikits_document_service"
+      ],
+      "preTasks": [
+        {
+          "name": "stage_editor_xml",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor.xml"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor.xml"
+          ]
+        },
+        {
+          "name": "stage_editor_native_paint",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor_native_paint.xml"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor_native_paint.xml"
+          ]
+        },
+        {
+          "name": "stage_editor_css",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor.css"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor.css"
+          ]
+        },
+        {
+          "name": "stage_editor",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "editor.toad"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/editor.toad"
+          ]
+        },
+        {
+          "name": "stage_preview",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "preview.ppm"
+          ],
+          "outputs": [
+            "$builddir/bin/desktop_editor_assets/preview.ppm"
+          ]
+        }
+      ],
+      "install": {
+        "assets": [
+          {
+            "from": "editor.xml",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "editor_native_paint.xml",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "editor.css",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "editor.toad",
+            "to": "bin/desktop_editor_assets"
+          },
+          {
+            "from": "preview.ppm",
+            "to": "bin/desktop_editor_assets"
+          }
+        ]
+      }
+    },
+    "guikits_desktop_editor_test_driver": {
+      "kind": "executable",
+      "testOnly": true,
+      "sources": { "files": ["test_interactions.cpp", "native_timeline_widget.cpp"] },
+      "private": {
+        "deps": [
+          "gUIkits_gcanvas_plugin_window_host",
+          "gUIkits_controller_toad",
+          "gUIkits_daisyui",
+          "chart_ui",
+          "salts",
+          "native_threads"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "GUIKITS_DESKTOP_EDITOR_ASSET_DIRECTORY_NAME": "\"desktop_editor_assets\""
+        }
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null,
+              "GUIKITS_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"libguikits_document_service.dll\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "defines": {
+              "GUIKITS_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"../lib/libguikits_document_service.so\""
+            }
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "defines": {
+              "GUIKITS_DESKTOP_EDITOR_PLUGIN_RELATIVE_PATH": "\"../lib/libguikits_document_service.dylib\""
+            }
+          }
+        }
+      ]
+    },
+    "guikits_document_service": {
+      "kind": "shared",
+      "private": {
+        "deps": [
+          "gUIkits_plugin_sdk"
+        ],
+        "includeDirs": [
+          "$vcpkg/include"
+        ],
+        "defines": {
+          "GUIKITS_PLUGIN_BUILD": null,
+          "guikits_document_service_EXPORTS": null
+        }
+      },
+      "sources": {
+        "files": [
+          "document_service.c"
+        ]
+      },
+      "outputPrefix": "lib"
+    }
+  },
+  "tests": {
+    "guikits_desktop_editor_smoke_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "document"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_async_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_async",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "async"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_group_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_group",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "group"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_hierarchy_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_hierarchy",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "hierarchy"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_semantic_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_semantic",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "semantic"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_topology_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_topology",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "topology"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_delete_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_delete",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "delete"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_ungroup_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_ungroup",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "ungroup"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_selection_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_selection",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "selection"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_boundary_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_boundary",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "boundary"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_marquee_test": {
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_marquee",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "marquee"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_marquee_capture_test": {
+      "when": {
+        "os": ["linux", "windows"]
+      },
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_marquee_capture",
+      "labels": [
+        "guikits",
+        "integration",
+        "gpu",
+        "toad",
+        "plugin"
+      ],
+      "args": [
+        "marquee-capture"
+      ],
+      "program": "${artifact:guikits_desktop_editor_test_driver}"
+    },
+    "guikits_desktop_editor_smoke_x11_input_test": {
+      "when": {
+        "os": "linux"
+      },
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_x11_input",
+      "labels": ["guikits", "integration", "gpu", "toad", "plugin"],
+      "tool": "test-x11-input",
+      "args": ["--exe", "${artifact:guikits_desktop_editor_test_driver}"],
+      "timeout": 45
+    },
+    "guikits_desktop_editor_smoke_native_paint_opengl_test": {
+      "when": { "os": "linux" },
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_native_paint_opengl",
+      "labels": ["guikits", "integration", "gpu", "toad", "plugin"],
+      "tool": "test-native-paint",
+      "args": ["--exe", "${artifact:guikits_desktop_editor}", "--backend", "opengl",
+               "--out", "$builddir/native-paint-opengl", "--timeout", "50"],
+      "timeout": 65
+    },
+    "guikits_desktop_editor_smoke_native_paint_vulkan_test": {
+      "when": { "os": "linux", "config": "vulkan" },
+      "runtimeDeps": ["guikits_desktop_editor"],
+      "name": "test_guikits_desktop_editor_smoke_native_paint_vulkan",
+      "labels": ["guikits", "integration", "gpu", "toad", "plugin"],
+      "tool": "test-native-paint",
+      "args": ["--exe", "${artifact:guikits_desktop_editor}", "--backend", "vulkan",
+               "--out", "$builddir/native-paint-vulkan", "--timeout", "50"],
+      "timeout": 65
+    }
+  }
+}

@@ -1,0 +1,282 @@
+dark = false;
+live_enabled = false;
+mode_3d = false;
+active_range = "30d";
+in_flight = false;
+elapsed_sec = 0.0;
+fetch_count = 0;
+
+function toggled(value) {
+  if (value) { return false; };
+  return true;
+};
+
+function bind_str(name, value) {
+  return map {type: "set_binding_string", name: name, value: value};
+};
+
+function request_snapshot(op, req_id, payload) {
+  if (in_flight) {
+    return null;
+  };
+  in_flight = true;
+  return map {
+    mutations: list(
+      bind_str("live_status", "Syncing " + payload + " snapshot...")
+    ),
+    commands: list(map {
+      request_id: req_id,
+      capability: "chart.data/1",
+      operation: op,
+      payload: payload
+    })
+  };
+};
+
+function page_state(active) {
+  if (active) { return "page"; };
+  return "false";
+};
+
+function pressed_state(active) {
+  if (active) { return "true"; };
+  return "false";
+};
+
+function switch_section(section, title) {
+  return map {
+    mutations: list(
+      bind_str("active_section", section),
+      bind_str("page_title", title),
+      bind_str("nav_overview_current", page_state(section == "overview")),
+      bind_str("nav_analytics_current", page_state(section == "analytics")),
+      bind_str("nav_regions_current", page_state(section == "regions")),
+      bind_str("nav_orders_current", page_state(section == "orders"))
+    )
+  };
+};
+
+function show_overview(event) { return switch_section("overview", "Overview"); };
+function show_analytics(event) { return switch_section("analytics", "Analytics"); };
+function show_regions(event) { return switch_section("regions", "Global Map"); };
+function show_orders(event) { return switch_section("orders", "Orders"); };
+
+function set_range_7d(event) {
+  active_range = "7d";
+  elapsed_sec = 0.0;
+  var res = request_snapshot("fetch", 1, "7d");
+  var muts = list(
+    bind_str("active_range", "7d"),
+    bind_str("range_7d_pressed", "true"),
+    bind_str("range_30d_pressed", "false"),
+    bind_str("range_90d_pressed", "false"),
+    bind_str("kpi_revenue", "$38,420"),
+    bind_str("kpi_revenue_delta", "+9.2%"),
+    bind_str("kpi_users", "4,190"),
+    bind_str("kpi_users_delta", "+6.4%"),
+    bind_str("kpi_conv", "5.14%"),
+    bind_str("kpi_conv_delta", "+1.8%"),
+    bind_str("kpi_aov", "$612"),
+    bind_str("kpi_aov_delta", "+3.1%"),
+    bind_str("live_status", "Syncing 7D snapshot...")
+  );
+  if (res == null) { return map {mutations: muts}; };
+  return map {mutations: muts, commands: res.commands};
+};
+
+function set_range_30d(event) {
+  active_range = "30d";
+  elapsed_sec = 0.0;
+  var res = request_snapshot("fetch", 1, "30d");
+  var muts = list(
+    bind_str("active_range", "30d"),
+    bind_str("range_7d_pressed", "false"),
+    bind_str("range_30d_pressed", "true"),
+    bind_str("range_90d_pressed", "false"),
+    bind_str("kpi_revenue", "$142,850"),
+    bind_str("kpi_revenue_delta", "+18.4%"),
+    bind_str("kpi_users", "14,320"),
+    bind_str("kpi_users_delta", "+12.1%"),
+    bind_str("kpi_conv", "4.82%"),
+    bind_str("kpi_conv_delta", "+2.3%"),
+    bind_str("kpi_aov", "$648"),
+    bind_str("kpi_aov_delta", "+6.7%"),
+    bind_str("live_status", "Syncing 30D snapshot...")
+  );
+  if (res == null) { return map {mutations: muts}; };
+  return map {mutations: muts, commands: res.commands};
+};
+
+function set_range_90d(event) {
+  active_range = "90d";
+  elapsed_sec = 0.0;
+  var res = request_snapshot("fetch", 1, "90d");
+  var muts = list(
+    bind_str("active_range", "90d"),
+    bind_str("range_7d_pressed", "false"),
+    bind_str("range_30d_pressed", "false"),
+    bind_str("range_90d_pressed", "true"),
+    bind_str("kpi_revenue", "$418,900"),
+    bind_str("kpi_revenue_delta", "+24.6%"),
+    bind_str("kpi_users", "38,640"),
+    bind_str("kpi_users_delta", "+19.5%"),
+    bind_str("kpi_conv", "4.95%"),
+    bind_str("kpi_conv_delta", "+3.4%"),
+    bind_str("kpi_aov", "$684"),
+    bind_str("kpi_aov_delta", "+8.9%"),
+    bind_str("live_status", "Syncing 90D snapshot...")
+  );
+  if (res == null) { return map {mutations: muts}; };
+  return map {mutations: muts, commands: res.commands};
+};
+
+function refresh_data(event) {
+  elapsed_sec = 0.0;
+  return request_snapshot("fetch", 1, active_range);
+};
+
+function toggle_live(event) {
+  live_enabled = toggled(live_enabled);
+  elapsed_sec = 0.0;
+  var label = "Live: Off";
+  var pressed = "false";
+  var status = "Live polling paused";
+  if (live_enabled) {
+    label = "Live: On";
+    pressed = "true";
+    status = "Live polling active (1.5s)";
+  };
+  if (live_enabled && !in_flight) {
+    in_flight = true;
+    return map {
+      mutations: list(
+        bind_str("live_label", label),
+        map {type: "set_attribute", target: event.target, name: "aria-pressed", value: pressed},
+        bind_str("live_status", status)
+      ),
+      commands: list(map {
+        request_id: 2,
+        capability: "chart.data/1",
+        operation: "poll",
+        payload: active_range
+      })
+    };
+  };
+  return map {
+    mutations: list(
+      bind_str("live_label", label),
+      map {type: "set_attribute", target: event.target, name: "aria-pressed", value: pressed},
+      bind_str("live_status", status)
+    )
+  };
+};
+
+function toggle_3d(event) {
+  mode_3d = toggled(mode_3d);
+  var mode_val = "2d";
+  var label = "3D Mode";
+  var pressed = "false";
+  var hint = "Click a bar to inspect";
+  if (mode_3d) {
+    mode_val = "3d";
+    label = "2D Mode";
+    pressed = "true";
+    hint = "3D mode active — drag charts to orbit";
+  };
+  return map {
+    mutations: list(
+      bind_str("chart_mode", mode_val),
+      bind_str("mode_label", label),
+      map {type: "set_attribute", target: event.target, name: "aria-pressed", value: pressed},
+      bind_str("chart_selection", hint)
+    )
+  };
+};
+
+function toggle_theme(event) {
+  dark = toggled(dark);
+  var label = "Dark";
+  var pressed = "false";
+  if (dark) {
+    label = "Light";
+    pressed = "true";
+  };
+  return map {
+    mutations: list(
+      map {type: "set_binding_bool", name: "dark", value: dark},
+      bind_str("theme_label", label),
+      map {type: "set_attribute", target: event.target, name: "aria-pressed", value: pressed}
+    )
+  };
+};
+
+function select_chart_item(event) {
+  if (!event.item_present || event.target.id == "") {
+    return null;
+  };
+  var text = event.item_id;
+  if (event.series_id != "" && event.series_id != event.item_id) {
+    text = text + " (" + event.series_id + ")";
+  };
+  text = text + ": " + to_str(event.item_value);
+  return map {
+    mutations: list(
+      map {type: "set_attribute", target: event.target, name: "data-chart-selection", value: event.item_id},
+      map {type: "set_attribute", target: event.target, name: "data-chart-selection-series", value: event.series_id},
+      bind_str("chart_selection", text)
+    )
+  };
+};
+
+function on_frame(delta) {
+  if (!live_enabled || in_flight) {
+    return null;
+  };
+  elapsed_sec = elapsed_sec + delta;
+  if (elapsed_sec < 1.5) {
+    return null;
+  };
+  elapsed_sec = 0.0;
+  in_flight = true;
+  return map {
+    commands: list(map {
+      request_id: 3,
+      capability: "chart.data/1",
+      operation: "poll",
+      payload: active_range
+    })
+  };
+};
+
+function on_service_completion(value) {
+  in_flight = false;
+  if (value.status != "succeeded") {
+    return map {
+      mutations: list(
+        bind_str("live_status", "Sync failed: " + value.error_message)
+      )
+    };
+  };
+  fetch_count = fetch_count + 1;
+  return map {
+    mutations: list(
+      bind_str("dashboard_bundle", value.payload),
+      bind_str("live_status", "Synced snapshot #" + to_str(fetch_count) + " (" + active_range + ")")
+    )
+  };
+};
+
+export("show_overview");
+export("show_analytics");
+export("show_regions");
+export("show_orders");
+export("set_range_7d");
+export("set_range_30d");
+export("set_range_90d");
+export("refresh_data");
+export("toggle_live");
+export("toggle_3d");
+export("toggle_theme");
+export("select_chart_item");
+export("on_frame");
+export("on_service_completion");

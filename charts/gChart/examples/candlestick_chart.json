@@ -1,0 +1,18 @@
+{
+  "title": { "text": "Weekly OHLC Candlestick" },
+  "xAxis": { "type": "category", "data": ["Mon", "Tue", "Wed", "Thu", "Fri"] },
+  "yAxis": { "type": "value", "scale": true },
+  "series": [
+    {
+      "name": "Stock",
+      "type": "candlestick",
+      "data": [
+        [20, 34, 15, 38],
+        [34, 29, 25, 42],
+        [29, 44, 27, 48],
+        [44, 38, 33, 50],
+        [38, 52, 36, 56]
+      ]
+    }
+  ]
+}

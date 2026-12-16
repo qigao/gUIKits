@@ -4,12 +4,12 @@
 
 #include <charts/ui/scene_types.h>
 #include <flexinfographic.h>
-#include <flexui_infographic.h>
+#include <guikits_infographic.h>
 #include <infographic_component.h>
-#include <flexUI/box.h>
-#include <flexUI/element.h>
-#include <flexUI/render_command.h>
-#include <flexUI/widget.h>
+#include <gUIkits/box.h>
+#include <gUIkits/element.h>
+#include <gUIkits/render_command.h>
+#include <gUIkits/widget.h>
 
 using namespace flex::modules::infographic;
 
@@ -74,12 +74,12 @@ data
         check_true(parsed.success);
         parsed.infographic->set_title("Metrics");
 
-        flexUI::Box box(nullptr);
+        gUIkits::Box box(nullptr);
         InfographicViewOptions options;
         options.width = 640.0f;
         options.height = 360.0f;
         options.accessible_label = "Business metrics";
-        auto result = create_flexui_infographic(
+        auto result = create_guikits_infographic(
             box, *parsed.infographic, options);
         check_true(static_cast<bool>(result));
         check_equal(result.error, "");
@@ -92,19 +92,19 @@ data
         check(result.plot ==
               box.query_selector("[data-slot=infographic-plot]"));
         check_not_null(result.plot->widget);
-        flexUI::RenderCommandList commands(flex::RendererCapabilities{});
+        gUIkits::RenderCommandList commands(flex::RendererCapabilities{});
         result.plot->widget->emit_render_commands(*result.plot, commands);
         check_false(commands.commands().empty());
-        check(result.root->computed_style->display == flexUI::Display::Flex);
+        check(result.root->computed_style->display == gUIkits::Display::Flex);
         check_true(box.missing_utility_tokens().empty());
     }
 
     it("does not expose a partial tree for invalid interactive dimensions") {
         UnifiedInfographic infographic;
-        flexUI::Box box(nullptr);
+        gUIkits::Box box(nullptr);
         InfographicViewOptions options;
         options.height = 0.0f;
-        const auto result = create_flexui_infographic(
+        const auto result = create_guikits_infographic(
             box, infographic, options);
         check_false(static_cast<bool>(result));
         check_null(result.root);

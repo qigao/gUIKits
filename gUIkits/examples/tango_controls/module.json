@@ -1,0 +1,23 @@
+{
+  "targets": {
+    "guikits_tango_demo": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["application.cpp", "main.cpp", "progress_history.cpp"] },
+      "private": { "deps": ["gUIkits_tango", "gUIkits_controller_toad", "native_threads"] }
+    }
+  },
+  "tests": {
+    "test_guikits_tango_build_queue": {
+      "sources": { "files": ["test_build_queue.cpp"] },
+      "private": { "deps": ["tinytest"] },
+      "labels": ["guikits", "tango"]
+    },
+    "test_guikits_tango_queue_charts": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["test_tango_charts.cpp", "application.cpp", "progress_history.cpp"] },
+      "private": { "deps": ["gUIkits_tango", "gUIkits_controller_toad", "tinytest"] },
+      "labels": ["guikits", "tango", "charts", "toad"]
+    }
+  }
+}

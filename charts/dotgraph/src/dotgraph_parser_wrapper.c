@@ -50,6 +50,7 @@ static void free_subgraph(DotGraphSubGraph* sg) {
     free(sg->style);
     free_attrs(sg->node_defaults);
     free_attrs(sg->edge_defaults);
+    free_attrs(sg->graph_attrs);
     free_node_refs(sg->node_refs);
     DotGraphSubGraph* child = sg->children;
     while (child) {

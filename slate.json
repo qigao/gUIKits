@@ -1,12 +1,11 @@
 {
   "version": "0.1.0",
   "include": [
-    "slates/Platforms.json",
-    "slates/Android.json",
-    "slates/iOS.json",
-    "slates/NedLsp.json"
+    "tools/slates/Platforms.json",
+    "tools/slates/Android.json",
+    "tools/slates/iOS.json"
   ],
-  "moduleFiles": ["ned/CHttp.json"],
+  "moduleFiles": ["tools/slates/MeetingAndroid.json"],
   "env": [
     "GCANVAS_SDK_ROOT",
     "NANOGUI_VCPKG_INSTALLED_DIR",
@@ -15,10 +14,12 @@
     "LLVM_MINGW_ROOT",
     "LEMON_ROOT",
     "SALTS_BASE_ROOT",
-    "NED_CHTTP_SDK_ROOT",
+    "NED_EMBED_SDK_ROOT",
     "CMETA_ROOT",
     "SALTS_UTILS_ROOT",
-    "TOAD_ROOT"
+    "TOAD_ROOT",
+    "MEETING_SOURCE_ROOT",
+    "MEETING_ANDROID_MEDIA_ROOT"
   ],
   "libraries": [
     "${envPath:SALTS_BASE_ROOT}/share/slate/salts/pkg.json",
@@ -51,17 +52,16 @@
     "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_svg/pkg.json"
   ],
   "modules": [
-    "slates",
+    "tools/slates",
     "charts",
-    "flexUI",
+    "gUIkits",
+    "ToadStudio",
     "shared",
-    "tango", 
-    "ned",
-    "tools",
     "vendor"
   ],
   "defaultPreset": "release",
   "presets": {
+    "meeting-android": { "inherits": "android-notes", "features": ["meeting-android"] },
     "release": {
       "config": "vulkan",
       "cStd": "c11",
@@ -81,13 +81,17 @@
       "targetPlatform": "windows-x64",
       "toolchain": "llvm-mingw-x64"
     },
-    "release-chttp": {
+    "release-ned-embed": {
       "inherits": "release",
-      "features": ["ned-chttp"]
+      "features": ["ned-embed", "toadstudio"]
     },
-    "release-mingw-chttp": {
+    "release-mingw-ned-embed": {
       "inherits": "release-mingw",
-      "features": ["ned-chttp"]
+      "features": ["ned-embed", "toadstudio"]
+    },
+    "release-mingw-toadstudio": {
+      "inherits": "release-mingw",
+      "features": ["toadstudio", "local-lucid"]
     },
     "linux-asan": {
       "config": "vulkan",
@@ -121,7 +125,7 @@
       "program": "python",
       "args": [
         "$root/tools/slate/restore_gcanvas.py",
-        "$root/build/dependencies/gcanvas-sdk-0.0.14",
+        "$root/build/dependencies/gcanvas-sdk-0.0.15",
         "--host",
         "${host:rid}"
       ],
@@ -136,7 +140,7 @@
           "program": "python3"
         }
       ],
-      "description": "Restore the pinned gCanvas and GraphLayout Slate SDK"
+      "description": "Restore the pinned gView Slate SDK with gCanvas, GraphLayout, and Tango"
     },
     "restore-dependencies": {
       "program": "python",
@@ -149,20 +153,10 @@
       "variants": [{ "when": { "os": ["linux", "macos"] }, "program": "python3" }],
       "description": "Install the pinned native dependencies for the selected triplet"
     },
-    "restore-ned-chttp": {
-      "program": "python",
-      "args": [
-        "$root/.github/scripts/restore-flexui-tango-sdk.py",
-        "--sdk-set", "ned-chttp",
-        "--archives", "$root/build/sdk-archives"
-      ],
-      "variants": [{"when": {"os": ["linux", "macos"]}, "program": "python3"}],
-      "description": "Restore the pinned CHttp client and Salts SDKs for NED"
-    },
     "restore-sdks": {
       "program": "python",
       "args": [
-        "$root/.github/scripts/restore-flexui-tango-sdk.py",
+        "$root/.github/scripts/restore-guikits-tango-sdk.py",
         "--archives",
         "$root/build/sdk-archives"
       ],
@@ -179,10 +173,10 @@
       ],
       "description": "Restore SaltsBase, CMeta, SaltsUtils, and Toad for the requested platform"
     },
-    "embed-flexui-assets": {
+    "embed-guikits-assets": {
       "program": "python",
       "args": [
-        "$root/tools/slate/embed_flexui_assets.py"
+        "$root/tools/slate/embed_guikits_assets.py"
       ],
       "variants": [
         {
@@ -205,7 +199,7 @@
       "program": "python",
       "args": [
         "${envPath:VCPKG_CACHE_REPOSITORY_ROOT}/scripts/restore-native-dependency.py",
-        "locked", "$root/slates/Lemon.lock.json",
+        "locked", "$root/tools/slates/Lemon.lock.json",
         "--destination", "$root/build/host-tools/lemon/${host:rid}",
         "--payload", "tools/${host:rid}",
         "--executable", "bin/lemon${host:exe}",

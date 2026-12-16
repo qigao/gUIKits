@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-#ifndef STUN_EXPRESSION_INTERPRETED
+#ifndef EXPRESSION_INTERPRETED
 extern "C" {
 #include <mir-gen.h>
 #include <mir.h>
@@ -429,7 +429,7 @@ private:
     bool exceeded_ = false;
 };
 
-#ifndef STUN_EXPRESSION_INTERPRETED
+#ifndef EXPRESSION_INTERPRETED
 struct MirCallTarget {
     MIR_item_t proto = nullptr;
     MIR_item_t import = nullptr;
@@ -696,7 +696,7 @@ private:
     size_t pos_ = 0;
 };
 
-#ifdef STUN_EXPRESSION_INTERPRETED
+#ifdef EXPRESSION_INTERPRETED
 double evaluate_ast(const AstNode& node, const double* values) {
     const auto left = [&] { return evaluate_ast(*node.lhs, values); };
     const auto right = [&] { return evaluate_ast(*node.rhs, values); };
@@ -958,7 +958,7 @@ using MirFn = double (*)(double*);
 } // namespace
 
 struct MirExpressionProgram::Impl {
-#ifdef STUN_EXPRESSION_INTERPRETED
+#ifdef EXPRESSION_INTERPRETED
     std::unique_ptr<AstNode> ast;
 #else
     MIR_context_t ctx = nullptr;
@@ -1006,7 +1006,7 @@ std::unique_ptr<MirExpressionProgram> MirExpressionProgram::compile(
         program->impl_->symbols.emplace_back(name);
     }
 
-#ifdef STUN_EXPRESSION_INTERPRETED
+#ifdef EXPRESSION_INTERPRETED
     program->impl_->ast = std::move(ast);
 #else
     static std::atomic<unsigned long long> module_index{0};
@@ -1133,7 +1133,7 @@ double MirExpressionProgram::evaluate_slots(const double* values, size_t count) 
         throw std::invalid_argument("MIR expression slots must not be null");
     }
 
-#ifdef STUN_EXPRESSION_INTERPRETED
+#ifdef EXPRESSION_INTERPRETED
     return evaluate_ast(*impl_->ast, values);
 #else
     // MIR treats the argument as read-only even though its C ABI uses double*.
@@ -1168,7 +1168,7 @@ const std::vector<std::string>& MirExpressionProgram::names() const {
 }
 
 bool MirExpressionProgram::uses_jit() const {
-#ifdef STUN_EXPRESSION_INTERPRETED
+#ifdef EXPRESSION_INTERPRETED
     return false;
 #else
     return impl_->jit_fn != nullptr;

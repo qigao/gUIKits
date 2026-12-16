@@ -1,0 +1,18 @@
+{
+  "targets": {
+    "ned_embed": {
+      "when": {"features": "ned-embed", "os": ["windows", "linux", "macos"]},
+      "provider": {"root": "${envPath:NED_EMBED_SDK_ROOT}"},
+      "public": {
+        "deps": ["gUIkits_controller", "nlohmann_json", "tree_sitter"],
+        "requiredIncludeDirs": ["include", "include/guikits"],
+        "libDirs": ["lib"],
+        "libs": ["lib/libned_embed.a", "lib/libned-tree-sitter-grammars.a", "pcre2-8"]
+      },
+      "private": {"deps": ["gUIkits_controller_toad", "gChart_markdown", "json_parser", "miniz", "salts", "salts_parser_regex", "toml_parser", "unicode"]},
+      "variants": [
+        {"when": {"os": "macos"}, "public": {"libs": ["iconv"]}}
+      ]
+    }
+  }
+}

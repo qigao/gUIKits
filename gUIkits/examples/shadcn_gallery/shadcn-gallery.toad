@@ -1,0 +1,60 @@
+function string_change(name, value) {
+  return map {type: "set_binding_string", name: name, value: value};
+};
+
+function page_state(active) {
+  if (active) { return "page"; };
+  return "false";
+};
+
+function show_section(section) {
+  return map {mutations: list(
+    string_change("section", section),
+    string_change("foundations_current", page_state(section == "foundations")),
+    string_change("forms_current", page_state(section == "forms")),
+    string_change("overlays_current", page_state(section == "overlays"))
+  )};
+};
+
+function show_foundations(event) { return show_section("foundations"); };
+function show_forms(event) { return show_section("forms"); };
+function show_overlays(event) { return show_section("overlays"); };
+
+dark = false;
+details = false;
+
+function toggled(value) {
+  if (value) { return false; };
+  return true;
+};
+
+function toggle_theme(event) {
+  dark = toggled(dark);
+  action = "Dark";
+  if (dark) { action = "Light"; };
+  return map {mutations: list(
+    map {type: "set_binding_bool", name: "dark", value: dark},
+    string_change("theme_action", action)
+  )};
+};
+
+function toggle_details(event) {
+  details = toggled(details);
+  return map {mutations: list(map {type: "set_binding_bool", name: "details", value: details})};
+};
+
+function run_example(event) {
+  return map {mutations: list(string_change("example_status", "Example completed."))};
+};
+
+function clear_example(event) {
+  return map {mutations: list(string_change("example_status", "Ready to run."))};
+};
+
+export("show_foundations");
+export("show_forms");
+export("show_overlays");
+export("toggle_theme");
+export("toggle_details");
+export("run_example");
+export("clear_example");

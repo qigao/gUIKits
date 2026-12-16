@@ -1,0 +1,782 @@
+<ui name="ShadcnGallery" xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:bind">
+  <main id="shadcn-gallery" class="shadcn-ui" bind:class_dark="$dark">
+    <header id="gallery-header" class="gallery-header">
+      <div class="gallery-toolbar">
+        <h1>shadcn/ui gallery</h1>
+        <button id="theme-toggle" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                on:click="toggle_theme" bind:text="$theme_action" aria-label="Dark theme" aria-pressed="false"/>
+      </div>
+      <nav class="section-nav" aria-label="Component categories">
+        <button id="show-foundations" data-slot="button" data-shadcn-variant="ghost" aria-controls="foundations"
+                on:click="show_foundations">Foundations</button>
+        <button id="show-forms" data-slot="button" data-shadcn-variant="ghost" aria-controls="forms"
+                on:click="show_forms">Forms</button>
+        <button id="show-overlays" data-slot="button" data-shadcn-variant="ghost" aria-controls="overlays"
+                on:click="show_overlays">Overlays</button>
+      </nav>
+    </header>
+    <div id="gallery-scroll" data-slot="scroll-area" role="region" aria-label="Component examples" tabindex="0">
+      <div class="page">
+        <div id="foundations" class="section">
+          <div class="specimens">
+            <article data-slot="card">
+              <h2 data-slot="card-title">Buttons</h2>
+              <div class="button-specimens">
+                <button id="primary-button" data-slot="button" on:click="run_example">Run example</button>
+                <button id="secondary-button" data-slot="button" data-shadcn-variant="secondary" on:click="run_example">Secondary</button>
+                <button id="outline-button" data-slot="button" data-shadcn-variant="outline" on:click="run_example">Outline</button>
+                <button id="ghost-button" data-slot="button" data-shadcn-variant="ghost" on:click="run_example">Ghost</button>
+                <button id="link-button" data-slot="button" data-shadcn-variant="link" on:click="run_example">Link</button>
+                <button id="clear-button" data-slot="button" data-shadcn-variant="destructive" on:click="clear_example">Clear status</button>
+                <button id="disabled-button" data-slot="button" disabled="true" on:click="run_example">Disabled</button>
+              </div>
+              <div data-slot="separator" role="separator"/>
+              <p id="button-status" data-slot="card-description" role="status" bind:text="$example_status"/>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Badges and avatars</h2>
+              <div class="row">
+                <badge data-slot="badge">Published</badge>
+                <badge data-slot="badge" data-shadcn-variant="secondary">Draft</badge>
+                <badge data-slot="badge" data-shadcn-variant="destructive">Failed</badge>
+              </div>
+              <div data-slot="separator" role="separator"/>
+              <div class="row">
+                <avatar data-slot="avatar" name="Avery Chen" aria-label="Avery Chen"/>
+                <avatar data-slot="avatar" name="Jules Rivera" aria-label="Jules Rivera"/>
+                <span data-slot="card-description">Project maintainers</span>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Alerts and progress</h2>
+              <div data-slot="alert" role="status">
+                <span data-slot="alert-title">Build artifacts ready</span>
+                <p data-slot="alert-description">The latest build is available for review.</p>
+              </div>
+              <div class="field">
+                <span data-slot="label">Upload progress · 72%</span>
+                <progress id="upload-progress" data-slot="progress" value="72" aria-label="Upload progress"/>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Skeleton</h2>
+              <div class="row" aria-label="Loading contributor profile" role="status">
+                <div data-slot="skeleton" class="skeleton-avatar"/>
+                <div class="skeleton-lines">
+                  <div data-slot="skeleton" class="skeleton-line"/>
+                  <div data-slot="skeleton" class="skeleton-line short"/>
+                </div>
+              </div>
+            </article>
+            <article data-slot="card">
+              <div class="release-heading">
+                <h2 data-slot="card-title">Data table</h2>
+                <p id="release-count" data-slot="card-description" role="status"/>
+              </div>
+              <div data-slot="data-table" class="release-history">
+                <div class="release-controls">
+                  <div class="field release-filter">
+                    <label for="release-filter" data-slot="label">Filter releases</label>
+                    <input id="release-filter" data-slot="input" placeholder="e.g. Stable"
+                           aria-label="Filter releases"/>
+                  </div>
+                  <div class="field release-order">
+                    <label for="release-order" data-slot="label">Release order</label>
+                    <select id="release-order" data-slot="select" aria-label="Release order">
+                      <option value="newest">Newest first</option>
+                      <option value="oldest">Oldest first</option>
+                    </select>
+                  </div>
+                </div>
+                <table id="release-table" data-slot="table" class="release-table" aria-label="Release history" tabindex="-1">
+                  <column title="Version" width="70"/>
+                  <column title="Channel" width="83"/>
+                  <column title="Status" width="92"/>
+                </table>
+                <div id="release-empty" data-slot="empty" class="release-empty" hidden="true">
+                  <h3 data-slot="empty-title">No matching releases</h3>
+                  <p data-slot="card-description">Try a different search.</p>
+                  <button id="clear-release-filter" data-slot="button" data-shadcn-variant="outline"
+                          data-shadcn-size="sm">Clear filter</button>
+                </div>
+                <nav id="release-pagination" data-slot="pagination" class="release-pagination" aria-label="Release pages">
+                  <button id="previous-release-page" data-slot="button" data-shadcn-variant="outline"
+                          data-shadcn-size="sm" aria-controls="release-table">Previous</button>
+                  <span id="release-page" data-slot="card-description" role="status" aria-current="page"/>
+                  <button id="next-release-page" data-slot="button" data-shadcn-variant="outline"
+                          data-shadcn-size="sm" aria-controls="release-table">Next</button>
+                </nav>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Tabs</h2>
+              <tabs id="release-tabs" data-slot="tabs" class="release-tabs" aria-label="Release details" tabindex="0">
+                <tab id="overview-tab" title="Overview"/>
+                <tab id="activity-tab" title="Activity"/>
+              </tabs>
+              <p id="overview-panel" data-slot="tabs-content" role="tabpanel">Version 2.4 is ready to publish.</p>
+              <p id="activity-panel" data-slot="tabs-content" role="tabpanel">The preview build passed all checks.</p>
+            </article>
+            <article id="release-metrics" class="metrics-card" data-slot="card">
+              <h2 id="metrics-heading" data-slot="card-title">Release metrics</h2>
+              <p data-slot="card-description">Sample data for preview build 2.4.0.</p>
+              <div class="metrics-carousel" data-slot="carousel" role="region" aria-roledescription="carousel" aria-labelledby="metrics-heading">
+                <div id="metrics-viewport" class="metrics-viewport" data-slot="carousel-content" role="group" tabindex="0"
+                     aria-label="Release charts" aria-describedby="metric-position" aria-keyshortcuts="ArrowLeft ArrowRight">
+                  <div id="downloads-slide" class="metrics-slide" data-slot="carousel-item" role="group"
+                       aria-roledescription="slide" aria-labelledby="downloads-heading">
+                    <h3 id="downloads-heading">Weekly downloads</h3>
+                    <div id="downloads-frame" class="metrics-frame" data-slot="aspect-ratio">
+                      <chart id="downloads-chart" class="metrics-chart" data-slot="chart" spec="downloads" role="img" tabindex="-1"
+                             aria-label="Weekly downloads. Week 1, 24. Week 2, 38. Week 3, 46. Week 4, 66."/>
+                    </div>
+                  </div>
+                  <div id="duration-slide" class="metrics-slide" data-slot="carousel-item" role="group"
+                       aria-roledescription="slide" aria-labelledby="duration-heading" hidden="true">
+                    <h3 id="duration-heading">Build duration (minutes)</h3>
+                    <div id="duration-frame" class="metrics-frame" data-slot="aspect-ratio">
+                      <chart id="duration-chart" class="metrics-chart" data-slot="chart" spec="duration" role="img" tabindex="-1"
+                             aria-label="Build duration in minutes. Week 1, 18. Week 2, 15. Week 3, 16. Week 4, 12."/>
+                    </div>
+                  </div>
+                </div>
+                <div class="metrics-controls" role="group" aria-label="Carousel controls">
+                  <button id="previous-metric" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                          aria-label="Previous chart" aria-controls="metrics-viewport">Previous</button>
+                  <p id="metric-position" data-slot="card-description" role="status">Chart 1 of 2</p>
+                  <button id="next-metric" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                          aria-label="Next chart" aria-controls="metrics-viewport">Next</button>
+                </div>
+              </div>
+            </article>
+            <article class="code-example" data-slot="card">
+              <h2 data-slot="card-title">Run the gallery</h2>
+              <p data-slot="card-description">From the repository root on Windows, run the gallery and its interaction test.</p>
+              <div class="gallery-code" data-slot="code-block">
+                <div class="gallery-code-toolbar">
+                  <span>PowerShell</span>
+                  <button id="copy-gallery-code" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          aria-label="Copy PowerShell commands">Copy</button>
+                </div>
+                <div id="gallery-code-text" class="gallery-code-text" data-slot="code-block-content" role="code"/>
+              </div>
+              <p id="gallery-code-status" data-slot="card-description" role="status"/>
+            </article>
+            <article id="typography-example" class="typography-card" data-slot="card">
+              <h2 data-slot="card-title">Typography</h2>
+              <div class="row">
+                <div class="preview-size" data-slot="button-group" role="group" aria-label="Preview size">
+                  <button id="decrease-preview-size" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          aria-label="Decrease preview size" aria-controls="typography-preview">−</button>
+                  <button id="reset-preview-size" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          aria-label="Reset preview size (100%)" aria-controls="typography-preview">100%</button>
+                  <button id="increase-preview-size" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          aria-label="Increase preview size" aria-controls="typography-preview">+</button>
+                </div>
+                <button id="preview-typeface" data-slot="toggle" aria-pressed="false"
+                        aria-controls="typography-preview">Monospace</button>
+              </div>
+              <div id="typography-preview" class="typography-preview" data-slot="typography" role="region" tabindex="0"
+                   aria-label="Release notes preview" aria-describedby="typography-shortcuts" aria-keyshortcuts="ArrowLeft ArrowRight 0">
+                <h3 id="typography-preview-title">Release notes</h3>
+                <p id="typography-preview-lead" class="typography-lead">Preview build 2.4.0 is ready for review.</p>
+                <p>The preview includes updated installation instructions for this release.</p>
+              </div>
+              <p id="typography-shortcuts" class="row typography-shortcuts">
+                <span>Resize preview</span>
+                <span data-slot="kbd" aria-label="Left Arrow">Left</span>
+                <span data-slot="kbd" aria-label="Right Arrow">Right</span>
+                <span>Reset</span>
+                <span data-slot="kbd">0</span>
+              </p>
+            </article>
+            <article class="workspace-card" data-slot="card">
+              <h2 data-slot="card-title">Workspace navigation</h2>
+              <div class="workspace-frame">
+                <div class="workspace-toolbar">
+                  <nav id="workspace-menu" class="workspace-menu" data-slot="navigation-menu" aria-label="Workspace menu">
+                    <button id="toggle-workspace-menu" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                            aria-expanded="false" aria-controls="workspace-menu-links">Browse</button>
+                    <div id="workspace-menu-links" class="workspace-menu-links" data-slot="navigation-menu-content" hidden="true">
+                      <button id="menu-workspace-home" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm">Overview</button>
+                      <button id="menu-workspace-releases" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm">Releases</button>
+                      <button id="menu-workspace-version" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm">Version 2.4.0</button>
+                    </div>
+                  </nav>
+                  <button id="toggle-workspace-sidebar" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          aria-expanded="true" aria-controls="workspace-sidebar">Hide sidebar</button>
+                </div>
+                <div class="workspace-body">
+                  <aside id="workspace-sidebar" class="workspace-sidebar" data-slot="sidebar" aria-label="Workspace sidebar">
+                    <nav class="workspace-sidebar-links" aria-label="Workspace pages">
+                      <button id="sidebar-workspace-home" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm">Overview</button>
+                      <button id="sidebar-workspace-releases" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm">Releases</button>
+                    </nav>
+                  </aside>
+                  <section id="workspace-view" class="workspace-view" aria-labelledby="workspace-page-title">
+                    <nav class="workspace-breadcrumb" data-slot="breadcrumb" aria-label="Breadcrumb">
+                      <button id="breadcrumb-workspace-home" class="workspace-crumb" data-slot="button"
+                              data-shadcn-variant="ghost" data-shadcn-size="sm">Workspace</button>
+                      <span aria-hidden="true">/</span>
+                      <div id="breadcrumb-release-parent" class="workspace-breadcrumb-parent" hidden="true">
+                        <button id="breadcrumb-workspace-releases" class="workspace-crumb" data-slot="button"
+                                data-shadcn-variant="ghost" data-shadcn-size="sm">Releases</button>
+                        <span aria-hidden="true">/</span>
+                      </div>
+                      <span id="workspace-location" aria-current="page">Overview</span>
+                    </nav>
+                    <h3 id="workspace-page-title" data-slot="card-title" tabindex="-1">Overview</h3>
+                    <div id="workspace-home" class="field">
+                      <p id="workspace-project" data-slot="card-description" bind:text="$project"/>
+                    </div>
+                    <div id="workspace-releases" class="field" hidden="true">
+                      <div class="row">
+                        <button id="open-workspace-version" data-slot="button" data-shadcn-variant="outline"
+                                data-shadcn-size="sm">Version 2.4.0</button>
+                        <badge data-slot="badge" data-shadcn-variant="secondary">Preview</badge>
+                      </div>
+                    </div>
+                    <div id="workspace-version" class="field" hidden="true">
+                      <p id="workspace-version-schedule" data-slot="card-description"/>
+                      <p id="workspace-version-review" data-slot="card-description"/>
+                    </div>
+                  </section>
+                </div>
+              </div>
+            </article>
+            <article id="release-discussion" class="discussion-card" data-slot="card">
+              <h2 data-slot="card-title">Release discussion</h2>
+              <div class="discussion" data-slot="message-scroller">
+                <discussion-viewport id="discussion-viewport" class="discussion-viewport" data-slot="message-scroller-viewport"
+                                     role="region" aria-label="Release discussion transcript" tabindex="0">
+                  <div class="discussion-log" data-slot="message-scroller-content" role="log" aria-label="Release messages">
+                    <div id="discussion-first-message" class="discussion-message" data-slot="message">
+                      <avatar data-slot="avatar" name="Avery Chen" aria-hidden="true" tabindex="-1"/>
+                      <div class="discussion-message-content" data-slot="message-content">
+                        <p data-slot="message-header">Avery Chen · 09:06</p>
+                        <p data-slot="bubble">Preview 2.4.0 is ready for a final pass.</p>
+                      </div>
+                    </div>
+                    <div class="discussion-message" data-slot="message" data-align="end">
+                      <div class="discussion-message-content" data-slot="message-content">
+                        <p data-slot="message-header">You · 09:12</p>
+                        <p data-slot="bubble">I’ll check the installer and try the upgrade path.</p>
+                      </div>
+                    </div>
+                    <div id="discussion-marker" class="discussion-marker" data-slot="marker" data-variant="separator">
+                      <span aria-hidden="true"/>
+                      <p data-slot="marker-content">Release checks</p>
+                      <span aria-hidden="true"/>
+                    </div>
+                    <div class="discussion-message" data-slot="message">
+                      <avatar data-slot="avatar" name="Jules Rivera" aria-hidden="true" tabindex="-1"/>
+                      <div class="discussion-message-content" data-slot="message-content">
+                        <p data-slot="message-header">Jules Rivera · 09:23</p>
+                        <p data-slot="bubble">Windows install and upgrade passed. Here’s the report.</p>
+                        <div id="discussion-attachment" class="discussion-attachment" data-slot="attachment" data-state="done">
+                          <div class="attachment-details">
+                            <span class="attachment-media" data-slot="attachment-media" aria-hidden="true">TXT</span>
+                            <div class="attachment-content" data-slot="attachment-content">
+                              <p id="discussion-report-name" data-slot="attachment-title">release-checks.txt</p>
+                              <p data-slot="attachment-description">Text report</p>
+                            </div>
+                          </div>
+                          <button id="toggle-discussion-report" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                                  aria-label="Preview release-checks.txt" aria-expanded="false" aria-controls="discussion-report">Preview</button>
+                        </div>
+                        <div id="discussion-report" class="discussion-report" data-slot="attachment-preview" role="region"
+                             aria-labelledby="discussion-report-name" hidden="true">Windows install: passed
+Upgrade from 2.3.1: passed
+Release archive: verified</div>
+                      </div>
+                    </div>
+                    <div class="discussion-message" data-slot="message" data-align="end">
+                      <div class="discussion-message-content" data-slot="message-content">
+                        <p data-slot="message-header">You · 09:26</p>
+                        <p data-slot="bubble">Thanks. I’ll update the release notes.</p>
+                      </div>
+                    </div>
+                    <div id="discussion-update-one" class="discussion-message" data-slot="message" hidden="true">
+                      <avatar data-slot="avatar" name="Avery Chen" aria-hidden="true" tabindex="-1"/>
+                      <div class="discussion-message-content" data-slot="message-content">
+                        <p data-slot="message-header">Avery Chen · 09:31</p>
+                        <p data-slot="bubble">The updated notes are in the preview build.</p>
+                      </div>
+                    </div>
+                    <div id="discussion-update-two" class="discussion-message" data-slot="message" hidden="true">
+                      <avatar data-slot="avatar" name="Jules Rivera" aria-hidden="true" tabindex="-1"/>
+                      <div class="discussion-message-content" data-slot="message-content">
+                        <p data-slot="message-header">Jules Rivera · 09:34</p>
+                        <p data-slot="bubble">I verified the download and checksum on a clean machine.</p>
+                      </div>
+                    </div>
+                    <div id="discussion-update-three" class="discussion-message" data-slot="message" hidden="true">
+                      <avatar data-slot="avatar" name="Avery Chen" aria-hidden="true" tabindex="-1"/>
+                      <div class="discussion-message-content" data-slot="message-content">
+                        <p data-slot="message-header">Avery Chen · 09:37</p>
+                        <p data-slot="bubble">Preview review is complete. I’ll leave the stable release for tomorrow.</p>
+                      </div>
+                    </div>
+                  </div>
+                </discussion-viewport>
+                <div class="discussion-toolbar">
+                  <button id="add-discussion-update" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                          aria-label="Add sample update" aria-controls="discussion-viewport">Add update</button>
+                  <button id="jump-discussion-latest" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                          aria-controls="discussion-viewport">Jump to latest</button>
+                </div>
+                <p id="discussion-status" data-slot="card-description" role="status"/>
+              </div>
+            </article>
+            <article id="release-inspector" class="trace-card" data-slot="card">
+              <h2 data-slot="card-title">Release inspector</h2>
+              <div class="trace-header">
+                <p data-slot="card-description">Sample dry run for build 2.4.0.</p>
+                <div id="trace-owner" class="trace-owner" data-slot="hover-card">
+                  <trace-owner-trigger id="trace-owner-trigger" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                                       aria-label="Avery Chen, build owner" aria-expanded="false" aria-controls="trace-owner-preview">Avery Chen</trace-owner-trigger>
+                  <div id="trace-owner-preview" class="trace-owner-preview" data-slot="hover-card-content"
+                       role="region" aria-label="Build owner profile" hidden="true">
+                    <div class="trace-owner-profile">
+                      <avatar data-slot="avatar" name="Avery Chen" aria-hidden="true" tabindex="-1"/>
+                      <div class="trace-owner-labels">
+                        <p id="trace-owner-name" class="trace-owner-name">Avery Chen</p>
+                        <p data-slot="card-description">Release engineer</p>
+                      </div>
+                    </div>
+                    <p data-slot="card-description">Maintains the preview build and packaging pipeline.</p>
+                  </div>
+                </div>
+              </div>
+              <div id="trace-panels" class="trace-panels" data-slot="resizable-panel-group">
+                <section id="trace-list" class="trace-list" data-slot="resizable-panel" aria-labelledby="trace-list-heading">
+                  <h3 id="trace-list-heading">Build trace</h3>
+                  <ul class="trace-steps" data-slot="trace" aria-label="Build steps">
+                    <li class="trace-step" data-slot="trace-line" data-state="done">
+                      <button id="trace-dependencies" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                              aria-current="true" aria-controls="trace-output" aria-describedby="trace-dependencies-duration">Restore dependencies</button>
+                      <p id="trace-dependencies-duration" data-slot="trace-description">Passed · 2.4 s</p>
+                    </li>
+                    <li class="trace-step" data-slot="trace-line" data-state="done">
+                      <button id="trace-package" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                              aria-controls="trace-output" aria-describedby="trace-package-duration">Package preview</button>
+                      <p id="trace-package-duration" data-slot="trace-description">Passed · 8.1 s</p>
+                    </li>
+                    <li class="trace-step" data-slot="trace-line" data-state="error">
+                      <button id="trace-smoke" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                              aria-controls="trace-output" aria-describedby="trace-smoke-duration">Smoke test</button>
+                      <p id="trace-smoke-duration" data-slot="trace-description">Failed · 3.3 s</p>
+                    </li>
+                  </ul>
+                </section>
+                <trace-divider id="trace-divider" data-slot="resizable-handle" role="separator" tabindex="0"
+                               aria-label="Resize build trace" aria-controls="trace-list" aria-orientation="vertical"
+                               aria-valuemin="36" aria-valuemax="64" aria-valuenow="44"/>
+                <section id="trace-output" class="trace-output" data-slot="resizable-panel" aria-labelledby="trace-output-heading" tabindex="0">
+                  <h3 id="trace-output-heading">Restore dependencies</h3>
+                  <p id="trace-output-result" class="trace-output-result" role="status">Passed in 2.4 seconds</p>
+                  <p id="trace-output-description">All pinned dependencies were available in the local cache.</p>
+                  <div id="trace-output-log" class="trace-output-log" role="code"/>
+                </section>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div id="forms" class="section">
+          <div class="specimens">
+            <article data-slot="card">
+              <h2 data-slot="card-title">Project settings</h2>
+              <div class="field">
+                <label data-slot="label" for="project">Project name</label>
+                <input id="project" data-slot="input" placeholder="Name your project"
+                       aria-label="Project name" bind:value="$project"/>
+              </div>
+              <div class="field">
+                <label data-slot="label" for="notes">Release notes</label>
+                <textarea id="notes" data-slot="textarea" class="notes" placeholder="Summarize the changes"
+                          aria-label="Release notes"/>
+              </div>
+              <div class="field">
+                <label data-slot="label" for="channel">Release channel</label>
+                <select id="channel" data-slot="select" aria-label="Release channel" bind:selected="$channel">
+                  <option value="Preview">Preview</option>
+                  <option value="Stable">Stable</option>
+                </select>
+              </div>
+              <p data-slot="field-description">Current name</p>
+              <p id="project-preview" role="status" bind:text="$project"/>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Preferences</h2>
+              <div class="field">
+                <checkbox id="activity" data-slot="checkbox" checked="true">Include recent activity</checkbox>
+                <switch id="reminders" data-slot="switch">Release reminders</switch>
+              </div>
+              <div data-slot="separator" role="separator"/>
+              <div class="field" role="radiogroup" aria-label="Digest frequency">
+                <p data-slot="label">Digest frequency</p>
+                <radio id="daily" data-slot="radio-group-item" group="digest" checked="true">Daily</radio>
+                <radio id="weekly" data-slot="radio-group-item" group="digest">Weekly</radio>
+              </div>
+              <div data-slot="separator" role="separator"/>
+              <div class="field">
+                <label data-slot="label" for="volume">Notification volume</label>
+                <slider id="volume" data-slot="slider" min="0" max="100" step="5" value="45"
+                        aria-label="Notification volume" tabindex="0"/>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Date picker</h2>
+              <div id="release-schedule" class="release-schedule" data-slot="date-picker">
+                <div id="schedule-date-field" class="field" data-slot="field">
+                  <label for="schedule-date" data-slot="label">Release date</label>
+                  <div class="schedule-input-group" data-slot="input-group" role="group" aria-label="Release date entry">
+                    <input id="schedule-date" data-slot="input" placeholder="YYYY-MM-DD" aria-label="Release date"
+                           aria-describedby="schedule-date-help"/>
+                    <button id="open-schedule-calendar" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                            aria-haspopup="grid" aria-expanded="false" aria-controls="schedule-calendar">Calendar</button>
+                  </div>
+                  <p id="schedule-date-help" data-slot="field-description">Enter a date or pick one from the calendar.</p>
+                  <p id="schedule-date-error" data-slot="field-error" hidden="true" role="status">Enter a valid date in YYYY-MM-DD format.</p>
+                </div>
+                <calendar id="schedule-calendar" class="gallery-calendar" data-slot="calendar" hidden="true"/>
+                <div class="row">
+                  <button id="save-schedule-date" data-slot="button">Set date</button>
+                  <p id="schedule-date-status" data-slot="card-description" role="status">No release date scheduled.</p>
+                </div>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Calendar</h2>
+              <calendar id="release-calendar" class="gallery-calendar" data-slot="calendar" aria-label="Release day"/>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Toggle group</h2>
+              <div class="format-options" data-slot="toggle-group" role="group" aria-label="Text formatting">
+                <button id="format-bold" data-slot="button" data-shadcn-variant="outline" aria-pressed="false">Bold</button>
+                <button id="format-caps" data-slot="button" data-shadcn-variant="outline" aria-pressed="false" tabindex="-1">Caps</button>
+                <button id="format-underline" data-slot="button" data-shadcn-variant="outline" aria-pressed="false" tabindex="-1">Underline</button>
+              </div>
+              <p id="format-preview">Preview release notes</p>
+            </article>
+            <article id="verification-example" class="verification-card" data-slot="card">
+              <h2 data-slot="card-title">Release verification</h2>
+              <div class="field" data-slot="field">
+                <label data-slot="label" for="preview-code">Verification code</label>
+                <div class="preview-code-group" data-slot="input-otp">
+                  <div class="preview-code-slots" data-slot="input-otp-group" aria-hidden="true">
+                    <span data-slot="input-otp-slot"/>
+                    <span data-slot="input-otp-slot"/>
+                    <span data-slot="input-otp-slot"/>
+                    <span data-slot="input-otp-slot"/>
+                    <span data-slot="input-otp-slot"/>
+                    <span data-slot="input-otp-slot"/>
+                  </div>
+                  <preview-code-input id="preview-code" aria-label="Verification code, six digits"
+                                      aria-describedby="preview-code-help verification-status" inputmode="numeric"/>
+                </div>
+                <p id="preview-code-help" data-slot="field-description">Type or paste the sample code 246810.</p>
+              </div>
+              <div class="row">
+                <button id="verify-preview-code" data-slot="button" data-shadcn-size="sm">Verify code</button>
+              </div>
+              <div id="verification-item" class="verification-item" data-slot="item" data-state="idle">
+                <div class="verification-item-content" data-slot="item-content">
+                  <span data-slot="item-title">Preview build 2.4.0</span>
+                  <p id="verification-status" data-slot="item-description" role="status">Waiting for verification.</p>
+                </div>
+                <preview-check-spinner id="verification-spinner" data-slot="spinner" aria-hidden="true" hidden="true"/>
+              </div>
+            </article>
+            <article id="checklist-example" class="checklist-card" data-slot="card">
+              <h2 data-slot="card-title">Release checklist</h2>
+              <div class="checklist-direction">
+                <label data-slot="label" for="checklist-direction">Layout direction</label>
+                <select id="checklist-direction" data-slot="native-select" aria-label="Layout direction">
+                  <option value="ltr">Left to right</option>
+                  <option value="rtl">Right to left</option>
+                </select>
+              </div>
+              <div id="release-checklist" class="release-checklist" data-slot="direction" dir="ltr">
+                <div class="checklist-flow" data-slot="questionnaire">
+                  <p id="checklist-progress" data-slot="questionnaire-progress" role="status">Question 1 of 3</p>
+                  <div id="checklist-platform-step" class="checklist-step" data-slot="questionnaire-item">
+                    <h3 id="checklist-platform-heading" tabindex="-1">Which platform did you test?</h3>
+                    <div id="checklist-combobox" class="checklist-combobox" data-slot="combobox">
+                      <div class="checklist-combobox-controls">
+                        <platform-combobox-input id="checklist-platform" data-slot="input" aria-label="Test platform"
+                                                 aria-autocomplete="list" aria-haspopup="listbox" aria-expanded="false"
+                                                 aria-controls="checklist-platform-options"/>
+                        <button id="checklist-platform-toggle" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                                aria-label="Platform options" aria-haspopup="listbox" aria-expanded="false"
+                                aria-controls="checklist-platform-options">Options</button>
+                      </div>
+                      <div id="checklist-platform-popup" class="checklist-platform-popup" data-slot="combobox-content" hidden="true">
+                        <div id="checklist-platform-options" class="checklist-platform-options" role="listbox" aria-label="Test platforms">
+                          <button id="platform-windows-x64" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                                  role="option" tabindex="-1" aria-selected="false">Windows x64</button>
+                          <button id="platform-windows-arm" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                                  role="option" tabindex="-1" aria-selected="false">Windows Arm64</button>
+                          <button id="platform-macos" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                                  role="option" tabindex="-1" aria-selected="false">macOS Apple silicon</button>
+                          <button id="platform-linux" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                                  role="option" tabindex="-1" aria-selected="false">Linux x64</button>
+                        </div>
+                        <p id="checklist-platform-empty" data-slot="combobox-empty" role="status" hidden="true">No matching platforms.</p>
+                      </div>
+                    </div>
+                    <p id="checklist-platform-error" data-slot="questionnaire-error" role="status" hidden="true">Choose a platform from the list.</p>
+                  </div>
+                  <div id="checklist-checks-step" class="checklist-step" data-slot="questionnaire-item" hidden="true">
+                    <h3 id="checklist-checks-heading" tabindex="-1">Which checks passed?</h3>
+                    <div class="checklist-choices" data-slot="questionnaire-choices" role="group" aria-labelledby="checklist-checks-heading"
+                         aria-describedby="checklist-checks-error">
+                      <checkbox id="checklist-install" data-slot="checkbox">Clean install</checkbox>
+                      <checkbox id="checklist-upgrade" data-slot="checkbox">Upgrade</checkbox>
+                      <checkbox id="checklist-launch" data-slot="checkbox">First launch</checkbox>
+                    </div>
+                    <p id="checklist-checks-error" data-slot="questionnaire-error" role="status" hidden="true">Select a check or skip this question.</p>
+                  </div>
+                  <div id="checklist-note-step" class="checklist-step" data-slot="questionnaire-item" hidden="true">
+                    <h3 id="checklist-note-heading" tabindex="-1">Any notes for the release?</h3>
+                    <textarea id="checklist-note" data-slot="textarea" aria-label="Release note, optional"
+                              placeholder="Optional notes about the test"/>
+                  </div>
+                  <div id="checklist-complete" class="checklist-step" hidden="true">
+                    <h3 id="checklist-complete-heading" tabindex="-1">Checklist summary</h3>
+                    <p id="checklist-summary-platform"/>
+                    <p id="checklist-summary-checks" data-slot="card-description"/>
+                    <p id="checklist-summary-note" data-slot="card-description" hidden="true"/>
+                    <div class="row">
+                      <button id="checklist-edit" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm">Review answers</button>
+                    </div>
+                  </div>
+                  <div id="checklist-actions" class="checklist-actions" data-slot="questionnaire-actions">
+                    <button id="checklist-previous" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm">Previous</button>
+                    <div class="checklist-forward">
+                      <button id="checklist-skip" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm" hidden="true">Skip</button>
+                      <button id="checklist-next" data-slot="button" data-shadcn-size="sm">Next</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <div id="overlays" class="section">
+          <div class="specimens">
+            <article data-slot="card">
+              <h2 data-slot="card-title">Dialog and toast</h2>
+              <div class="row">
+                <button id="open-dialog" data-slot="button" aria-haspopup="dialog" aria-controls="review-dialog">Review release</button>
+                <button id="show-toast" data-slot="button" data-shadcn-variant="outline">Show notification</button>
+              </div>
+              <p id="review-status" data-slot="card-description" role="status">Version 2.4 is awaiting review.</p>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Dropdown and tooltip</h2>
+              <div class="field">
+                <dropdown id="export-format" data-slot="dropdown-menu" placeholder="Export format" aria-label="Export format">
+                  <option value="CSV">CSV</option>
+                  <option value="JSON">JSON</option>
+                  <option value="PDF" disabled="true">PDF</option>
+                </dropdown>
+                <div class="row">
+                  <div data-slot="tooltip" class="shortcut">
+                    <button id="shortcut-trigger" data-slot="button" data-shadcn-variant="outline"
+                            aria-describedby="shortcut-help">Copy</button>
+                    <span id="shortcut-help" data-slot="tooltip-content" role="tooltip">Copy project name</span>
+                  </div>
+                  <span id="copy-status" data-slot="card-description" role="status"/>
+                </div>
+              </div>
+            </article>
+            <article class="popover-card" data-slot="card">
+              <h2 data-slot="card-title">Popover</h2>
+              <div id="share-popover" class="popover-anchor" data-slot="popover">
+                <button id="open-share-options" data-slot="button" data-shadcn-variant="outline"
+                        aria-controls="share-options" aria-haspopup="dialog" aria-expanded="false">Share options</button>
+                <section id="share-options" data-slot="popover-content" role="dialog"
+                         aria-labelledby="share-options-title" hidden="true">
+                  <h3 id="share-options-title" data-slot="card-title">Share options</h3>
+                  <switch id="share-artifacts" data-slot="switch" checked="true">Include build artifacts</switch>
+                  <button id="close-share-options" data-slot="button" data-shadcn-variant="outline"
+                          data-shadcn-size="sm">Done</button>
+                </section>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Accordion</h2>
+              <div data-slot="accordion-item">
+                <button id="toggle-details" data-slot="accordion-trigger" class="accordion-trigger"
+                        aria-controls="release-details" on:click="toggle_details">What’s included?</button>
+                <p id="release-details" data-slot="accordion-content" bind:visible="$details">
+                  Release notes, build artifacts, and installation instructions.
+                </p>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Command</h2>
+              <div class="command" data-slot="command">
+                <div class="field">
+                  <label for="command-query" data-slot="label">Find a command</label>
+                  <command-input id="command-query" data-slot="input" aria-label="Find a command"/>
+                </div>
+                <p id="command-result" data-slot="card-description" role="status" hidden="true"/>
+                <div class="command-list" data-slot="command-list" role="group" aria-label="Release commands">
+                  <button id="command-project" class="command-item" data-slot="button" data-shadcn-variant="ghost">Show project name</button>
+                  <button id="command-channel" class="command-item" data-slot="button" data-shadcn-variant="ghost">Show release channel</button>
+                  <button id="command-review" class="command-item" data-slot="button" data-shadcn-variant="ghost">Show review status</button>
+                  <p id="command-empty" data-slot="card-description" role="status" hidden="true">No matching commands.</p>
+                </div>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Alert dialog</h2>
+              <div class="row">
+                <button id="open-clear-review" data-slot="button" data-shadcn-variant="destructive"
+                        aria-haspopup="dialog" aria-controls="clear-review-dialog">Clear review</button>
+              </div>
+            </article>
+            <article data-slot="card">
+              <h2 data-slot="card-title">Sheet</h2>
+              <div class="row">
+                <button id="open-release-sheet" data-slot="button" data-shadcn-variant="outline"
+                        aria-haspopup="dialog" aria-controls="release-sheet">Release details</button>
+              </div>
+            </article>
+            <article id="artifact-example" class="artifact-card" data-slot="card">
+              <h2 data-slot="card-title">Release archive</h2>
+              <div id="artifact-menubar" class="artifact-menubar" data-slot="menubar" role="menubar" aria-label="Release archive menu">
+                <div id="artifact-file-anchor" class="artifact-menu-anchor" role="none">
+                  <button id="artifact-file-trigger" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          role="menuitem" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-file-menu">File</button>
+                  <artifact-menu-popup id="artifact-file-menu" class="artifact-popup" data-slot="menubar-content" role="menu"
+                                       aria-labelledby="artifact-file-trigger" tabindex="-1" hidden="true">
+                    <button id="artifact-file-manifest" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                            role="menuitem" tabindex="-1">Preview manifest</button>
+                    <button id="artifact-file-copy" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                            role="menuitem" tabindex="-1">Copy filename</button>
+                  </artifact-menu-popup>
+                </div>
+                <div id="artifact-view-anchor" class="artifact-menu-anchor" role="none">
+                  <button id="artifact-view-trigger" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          role="menuitem" tabindex="-1" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-view-menu">View</button>
+                  <artifact-menu-popup id="artifact-view-menu" class="artifact-popup" data-slot="menubar-content" role="menu"
+                                       aria-labelledby="artifact-view-trigger" tabindex="-1" hidden="true">
+                    <button id="artifact-view-build" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                            role="menuitemcheckbox" aria-checked="false" tabindex="-1">Show build ID</button>
+                    <button id="artifact-view-target" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                            role="menuitemcheckbox" aria-checked="false" tabindex="-1">Show target</button>
+                  </artifact-menu-popup>
+                </div>
+              </div>
+              <div id="artifact-context" class="artifact-context" data-slot="context-menu" role="group" tabindex="0"
+                   aria-labelledby="artifact-name" aria-describedby="artifact-help" aria-haspopup="menu" aria-expanded="false"
+                   aria-controls="artifact-context-menu" aria-keyshortcuts="Shift+F10 ContextMenu">
+                <div class="artifact-file">
+                  <span class="attachment-media" aria-hidden="true">ZIP</span>
+                  <div class="artifact-file-details">
+                    <p id="artifact-name">release-2.4.0.zip</p>
+                    <p data-slot="card-description">Preview archive</p>
+                  </div>
+                </div>
+                <button id="artifact-actions-trigger" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                        aria-label="Archive actions" aria-haspopup="menu" aria-expanded="false" aria-controls="artifact-context-menu">Actions</button>
+                <artifact-menu-popup id="artifact-context-menu" class="artifact-popup" data-slot="context-menu-content" role="menu"
+                                     aria-label="Archive actions" tabindex="-1" hidden="true">
+                  <button id="artifact-context-manifest" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          role="menuitem" tabindex="-1">Preview manifest</button>
+                  <button id="artifact-context-copy" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                          role="menuitem" tabindex="-1">Copy filename</button>
+                </artifact-menu-popup>
+              </div>
+              <p id="artifact-build" data-slot="card-description" hidden="true">Build ID 2.4.0-preview</p>
+              <p id="artifact-target" data-slot="card-description" hidden="true">Target Windows x64</p>
+              <p id="artifact-help" data-slot="card-description">Right-click the archive or press Shift+F10 for actions.</p>
+              <p id="artifact-status" data-slot="card-description" role="status"/>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+    <toast id="saved-toast" data-slot="toast" class="gallery-toast" hidden="true"/>
+    <div id="review-overlay" class="gallery-overlay" hidden="true">
+      <div id="review-backdrop" class="gallery-backdrop" aria-hidden="true"/>
+      <section id="review-dialog" class="gallery-dialog" data-slot="dialog-content" role="dialog" aria-modal="true"
+               aria-labelledby="review-title" aria-describedby="review-description">
+        <h2 id="review-title" data-slot="card-title">Review release</h2>
+        <p id="review-description" data-slot="card-description">Mark version 2.4 as reviewed once you’ve checked its release notes.</p>
+        <div class="dialog-actions">
+          <button id="cancel-review" data-slot="button" data-shadcn-variant="outline">Cancel</button>
+          <button id="confirm-review" data-slot="button">Mark reviewed</button>
+        </div>
+      </section>
+    </div>
+    <div id="clear-review-overlay" class="gallery-overlay" hidden="true">
+      <div class="gallery-backdrop" aria-hidden="true"/>
+      <section id="clear-review-dialog" class="gallery-dialog" data-slot="alert-dialog" role="alertdialog"
+               aria-modal="true" aria-labelledby="clear-review-title" aria-describedby="clear-review-description">
+        <h2 id="clear-review-title" data-slot="card-title">Clear release review?</h2>
+        <p id="clear-review-description" data-slot="card-description">Version 2.4 will return to Awaiting review.</p>
+        <div class="dialog-actions">
+          <button id="cancel-clear-review" data-slot="button" data-shadcn-variant="outline">Cancel</button>
+          <button id="confirm-clear-review" data-slot="button" data-shadcn-variant="destructive">Clear review</button>
+        </div>
+      </section>
+    </div>
+    <div id="release-sheet-overlay" class="gallery-overlay gallery-sheet-overlay" hidden="true">
+      <div id="release-sheet-backdrop" class="gallery-backdrop" aria-hidden="true"/>
+      <section id="release-sheet" class="gallery-sheet" data-slot="sheet" data-side="right" role="dialog"
+               aria-modal="true" aria-labelledby="release-sheet-title">
+        <div class="sheet-heading">
+          <h2 id="release-sheet-title" data-slot="card-title">Release details</h2>
+          <button id="close-release-sheet" data-slot="button" data-shadcn-variant="outline"
+                  data-shadcn-size="sm">Close</button>
+        </div>
+        <div class="field">
+          <p data-slot="label">Project</p>
+          <p id="sheet-project" data-slot="card-description"/>
+        </div>
+        <div class="field">
+          <p data-slot="label">Release channel</p>
+          <p id="sheet-channel" data-slot="card-description"/>
+        </div>
+        <div class="field">
+          <p data-slot="label">Schedule</p>
+          <p id="sheet-schedule" data-slot="card-description"/>
+        </div>
+        <div class="field">
+          <p data-slot="label">Review</p>
+          <p id="sheet-review" data-slot="card-description"/>
+        </div>
+        <div data-slot="separator" role="separator"/>
+        <div class="field sheet-notes" data-slot="collapsible">
+          <button id="toggle-sheet-notes" data-slot="button" data-shadcn-variant="outline"
+                  aria-controls="sheet-notes" aria-expanded="false">Show release notes</button>
+          <p id="sheet-notes" data-slot="collapsible-content" hidden="true">The preview build passed all checks. Release notes and build artifacts are ready for review.</p>
+        </div>
+      </section>
+    </div>
+    <div id="manifest-overlay" class="gallery-overlay gallery-drawer-overlay" data-slot="drawer" hidden="true">
+      <div id="manifest-backdrop" class="gallery-backdrop" aria-hidden="true"/>
+      <section id="manifest-drawer" class="gallery-drawer" data-slot="drawer-content" role="dialog" aria-modal="true"
+               aria-labelledby="manifest-title" aria-describedby="manifest-description">
+        <h2 id="manifest-title" data-slot="card-title">Release manifest</h2>
+        <p id="manifest-description" data-slot="card-description">Sample contents of release-2.4.0.zip.</p>
+        <div class="manifest-files" role="group" aria-label="Archive contents">
+          <p>release-notes.txt</p>
+          <p>install-guide.txt</p>
+          <p>checksums.sha256</p>
+        </div>
+        <p id="manifest-status" data-slot="card-description" role="status"/>
+        <div class="manifest-actions">
+          <button id="copy-manifest-filename" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm">Copy filename</button>
+          <button id="close-manifest" data-slot="button" data-shadcn-size="sm">Done</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</ui>

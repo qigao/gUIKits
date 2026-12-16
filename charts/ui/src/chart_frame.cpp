@@ -1,15 +1,16 @@
 #include <charts/ui/chart_frame.h>
 
-#include <flexUI/box.h>
-#include <flexUI/element.h>
-#include <flexUI/ui_document.h>
-#include <flexUI/ui_xml.h>
-#include <flexUI/widget.h>
-#include <flexUI/widget_registry.h>
+#include <gUIkits/box.h>
+#include <gUIkits/element.h>
+#include <gUIkits/ui_document.h>
+#include <gUIkits/ui_xml.h>
+#include <gUIkits/widget.h>
+#include <gUIkits/widget_registry.h>
 #include "chart_frame_xml.inc"
 
 #include <algorithm>
 #include <cmath>
+#include <locale>
 #include <sstream>
 #include <stdexcept>
 
@@ -21,6 +22,7 @@ std::string pixel_value(float value) {
     throw std::invalid_argument("chart tooltip coordinates must be finite");
   }
   std::ostringstream result;
+  result.imbue(std::locale::classic());
   result << value << "px";
   return result.str();
 }
@@ -30,9 +32,9 @@ std::string pixel_value(float value) {
 // The native Chart and Infographic DSLs own data, marks and plot geometry.
 // ChartFrame/legend markup is authored as XML, compiled into native typed UI
 // definitions and published once through the regular Box transaction.
-const flexUI::CompiledUiProgram& chart_frame_template() {
+const gUIkits::CompiledUiProgram& chart_frame_template() {
   static auto compiled = [] {
-    const auto result = flexUI::compile_ui_xml(kChartFrameXml);
+    const auto result = gUIkits::compile_ui_xml(kChartFrameXml);
     if (!result) {
       throw std::logic_error("invalid embedded XML ChartFrame: " +
                              result.error.message);
@@ -42,9 +44,9 @@ const flexUI::CompiledUiProgram& chart_frame_template() {
   return *compiled;
 }
 
-const flexUI::CompiledUiProgram& chart_legend_item_template() {
+const gUIkits::CompiledUiProgram& chart_legend_item_template() {
   static auto compiled = [] {
-    const auto result = flexUI::compile_ui_xml(kChartLegendItemXml);
+    const auto result = gUIkits::compile_ui_xml(kChartLegendItemXml);
     if (!result) {
       throw std::logic_error("invalid embedded XML ChartLegendItem: " +
                              result.error.message);
@@ -54,15 +56,15 @@ const flexUI::CompiledUiProgram& chart_legend_item_template() {
   return *compiled;
 }
 
-std::string_view slot_name(const flexUI::UiNodeDefinition& node) {
+std::string_view slot_name(const gUIkits::UiNodeDefinition& node) {
   const auto it = node.properties.find("slot");
   if (it == node.properties.end()) return {};
   const auto* name = std::get_if<std::string>(&it->second);
   return name ? std::string_view(*name) : std::string_view{};
 }
 
-flexUI::Element* optional_slot(
-    const flexUI::UiDocumentTree& tree, std::string_view slot) {
+gUIkits::Element* optional_slot(
+    const gUIkits::UiDocumentTree& tree, std::string_view slot) {
   // No allocations after UiDocument commits ownership. This matters for the
   // component transaction's all-or-nothing guarantee.
   for (const auto& entry : tree.slots_by_name) {
@@ -71,7 +73,7 @@ flexUI::Element* optional_slot(
   return nullptr;
 }
 
-flexUI::UiDocumentDefinition specialize_chart_frame(
+gUIkits::UiDocumentDefinition specialize_chart_frame(
     const ChartFrameOptions& options, bool with_plot,
     const std::vector<ChartLegendEntry>& legends,
     float plot_width, float plot_height, std::string_view renderer) {
@@ -133,7 +135,7 @@ flexUI::UiDocumentDefinition specialize_chart_frame(
     }
   }
   children.erase(std::remove_if(children.begin(), children.end(),
-        [&](const flexUI::UiNodeDefinition& child) {
+        [&](const gUIkits::UiNodeDefinition& child) {
           const auto name = slot_name(child);
           return (name == "chart-title" && options.title.empty()) ||
                  (name == "chart-legend" && !options.create_legend) ||
@@ -143,24 +145,24 @@ flexUI::UiDocumentDefinition specialize_chart_frame(
 }
 
 ChartFrameComposition instantiate_chart_frame(
-    flexUI::Box& box, flexUI::UiDocumentDefinition definition,
-    const flexUI::WidgetRegistry& registry,
+    gUIkits::Box& box, gUIkits::UiDocumentDefinition definition,
+    const gUIkits::WidgetRegistry& registry,
     const ChartFrameOptions& options, bool with_plot) {
-  auto compiled = flexUI::compile_ui_definition(std::move(definition));
+  auto compiled = gUIkits::compile_ui_definition(std::move(definition));
   if (!compiled) {
     throw std::invalid_argument("ChartFrame XML specialization failed: " +
                                 compiled.error.message);
   }
-  flexUI::UiMountOptions mount;
-  mount.mode = flexUI::UiMountMode::DetachedFragment;
-  mount.id_policy = flexUI::UiIdPolicy::LocalOnly;
+  gUIkits::UiMountOptions mount;
+  mount.mode = gUIkits::UiMountMode::DetachedFragment;
+  mount.id_policy = gUIkits::UiIdPolicy::LocalOnly;
   mount.required_slots = {"chart", "chart-surface"};
   if (!options.title.empty()) mount.required_slots.emplace_back("chart-title");
   if (options.create_legend) mount.required_slots.emplace_back("chart-legend");
   if (options.create_tooltip) mount.required_slots.emplace_back("chart-tooltip");
   if (with_plot) mount.required_slots.emplace_back("chart-plot");
 
-  auto installed = flexUI::UiDocumentInstantiator::instantiate(
+  auto installed = gUIkits::UiDocumentInstantiator::instantiate(
       box, *compiled.program, registry, mount);
   if (!installed) {
     throw std::invalid_argument("ChartFrame XML instantiation failed: " +
@@ -178,18 +180,18 @@ ChartFrameComposition instantiate_chart_frame(
   return result;
 }
 
-ChartFrame create_chart_frame(flexUI::Box& box,
+ChartFrame create_chart_frame(gUIkits::Box& box,
                               const ChartFrameOptions& options) {
-  static const auto registry = flexUI::WidgetRegistry::builtins();
+  static const auto registry = gUIkits::WidgetRegistry::builtins();
   return instantiate_chart_frame(
       box, specialize_chart_frame(options, false, {}, 0.0f, 0.0f, {}),
       registry, options, false).frame;
 }
 
 ChartFrameComposition create_chart_frame_with_plot(
-    flexUI::Box& box, const ChartFrameOptions& options,
+    gUIkits::Box& box, const ChartFrameOptions& options,
     const std::vector<ChartLegendEntry>& legend_entries,
-    std::unique_ptr<flexUI::Widget> prepared_plot,
+    std::unique_ptr<gUIkits::Widget> prepared_plot,
     float plot_width, float plot_height, std::string_view renderer) {
   if (!prepared_plot) {
     throw std::invalid_argument("native chart plot widget must not be null");
@@ -198,18 +200,18 @@ ChartFrameComposition create_chart_frame_with_plot(
   // entries, before moving ownership of the prepared Plot into a factory.
   auto definition = specialize_chart_frame(
       options, true, legend_entries, plot_width, plot_height, renderer);
-  auto registry = flexUI::WidgetRegistry::builtins();
-  auto pending = std::make_shared<std::unique_ptr<flexUI::Widget>>(
+  auto registry = gUIkits::WidgetRegistry::builtins();
+  auto pending = std::make_shared<std::unique_ptr<gUIkits::Widget>>(
       std::move(prepared_plot));
   const auto registered = registry.register_widget(
       "chart-plot",
-      [pending](const flexUI::UiNodeDefinition&)
-          -> std::unique_ptr<flexUI::Widget> {
+      [pending](const gUIkits::UiNodeDefinition&)
+          -> std::unique_ptr<gUIkits::Widget> {
         if (!*pending) {
           throw std::logic_error("native chart plot factory invoked twice");
         }
         return std::move(*pending);
-      }, flexUI::UiContentModel::Empty);
+      }, gUIkits::UiContentModel::Empty);
   if (registered) {
     throw std::logic_error("failed to register native Chart Plot widget: " +
                            registered.message);
@@ -218,7 +220,7 @@ ChartFrameComposition create_chart_frame_with_plot(
       box, std::move(definition), registry, options, true);
 }
 
-flexUI::Element* create_chart_legend_item(flexUI::Box& box,
+gUIkits::Element* create_chart_legend_item(gUIkits::Box& box,
                                           ChartFrame& frame,
                                           std::string_view series,
                                           std::string_view label,
@@ -254,7 +256,7 @@ flexUI::Element* create_chart_legend_item(flexUI::Box& box,
   return item;
 }
 
-void set_chart_legend_highlighted(flexUI::Element& item, bool highlighted) {
+void set_chart_legend_highlighted(gUIkits::Element& item, bool highlighted) {
   item.set_attribute("data-state", highlighted ? "highlighted" : "normal");
   item.toggle_utility("font-medium", highlighted);
   item.toggle_utility("opacity-50", !highlighted);
