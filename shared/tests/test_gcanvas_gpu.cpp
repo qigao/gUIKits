@@ -873,8 +873,13 @@ void validate_physical_rect_clip(gcanvas::Context& context, stun::graphics::Rend
       for (int x=0;x<kCanvasWidth;++x) {
         const auto pixel=sample_pixel(pixels,backend,x,y);
         const bool inside=x>=x0 && x<x1 && y>=y0 && y<y1;
-        if ((inside ? pixel.r<250 : pixel.r>2) || pixel.g>2 || pixel.b>2 || pixel.a<250)
+        if ((inside ? pixel.r<250 : pixel.r>2) || pixel.g>2 || pixel.b>2 || pixel.a<250) {
+          if (errors < 32)
+            std::cerr << "rect clip dpi=" << dpi << " xy=" << x << "," << y
+                      << " inside=" << inside << " rgba=" << int(pixel.r) << ","
+                      << int(pixel.g) << "," << int(pixel.b) << "," << int(pixel.a) << "\n";
           ++errors;
+        }
       }
     }
     check_equal(errors,std::size_t{0});
@@ -1062,7 +1067,8 @@ void validate_backend(gcanvas::Backend backend) {
   instance->advance(0.5f);
   pixels = render_scene(context, *renderer, instance->scene());
   check_true(is_background(sample_pixel(pixels, backend, 185, 17)));
-  check_true(is_blue(sample_pixel(pixels, backend, 205, 17)));
+  // EaseOutCubic(0.5) = 0.875, so the 10px marker starts at x=215.
+  check_true(is_blue(sample_pixel(pixels, backend, 220, 17)));
 
   stun::tree::ArenaAllocator arena(4096);
   pixels = render_scene(context, *renderer, build_clip_scene(arena));

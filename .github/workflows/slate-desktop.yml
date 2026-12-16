@@ -60,6 +60,7 @@ jobs:
         shell: pwsh
         env:
           LLVM_MINGW_ROOT: ${{ steps.compiler.outputs.root }}
+          GALLIUM_DRIVER: llvmpipe
         run: |
           slate exec restore-gcanvas
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -77,6 +78,16 @@ jobs:
           $installed = (Resolve-Path -LiteralPath $env:NANOGUI_VCPKG_INSTALLED_DIR).Path
           $env:PATH = "$pkgDir;$installed/qigao-x64-windows-llvm-mingw/bin;$env:PATH"
           slate build --preset release-mingw
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Use Mesa WGL beside the test executables on GPU-less Windows runners.
+          $archive = Join-Path $env:RUNNER_TEMP 'mesa3d-26.3.1-release-mingw.7z'
+          curl.exe -fsSL --proto '=https' -o $archive https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-mingw.7z
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'c7d8c39f43a248a06debb5523d39facb58d0e029e0334ed49bfd23273e4809cf') {
+            throw 'Mesa MinGW archive SHA-256 mismatch'
+          }
+          $bin = 'out/release-mingw/windows-x64/llvm-mingw-x64/bin'
+          7z e -y "-o$bin" $archive 'x64\opengl32.dll' 'x64\libgallium_wgl.dll' 'x64\libglapi.dll'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           foreach ($suite in @('charts', 'tango')) {
             slate test --preset release-mingw --label $suite
