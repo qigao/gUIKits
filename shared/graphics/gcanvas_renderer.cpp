@@ -1793,7 +1793,24 @@ private:
 
     float left = 0.0f, top = 0.0f, right = 0.0f, bottom = 0.0f;
     if (try_extract_axis_aligned_rect(state_.clip, left, top, right, bottom)) {
-      context_.set_rect_mask(left, top, right - left, bottom - top);
+      if (context_.backend() != ::gcanvas::Backend::Vulkan) {
+        context_.set_rect_mask(left, top, right - left, bottom - top);
+        return;
+      }
+
+      // With Vulkan MSAA the scissor can leave partial coverage just outside
+      // the top and left edges. Use the stencil mask with the same outward
+      // rounding as the physical scissor, expressed in canvas coordinates.
+      const auto &m = context_.metrics();
+      const float sx = m.scale_x * m.dpi_scale;
+      const float sy = m.scale_y * m.dpi_scale;
+      left = std::floor((left + m.offset_x) * sx) / sx - m.offset_x;
+      top = std::floor((top + m.offset_y) * sy) / sy - m.offset_y;
+      right = std::ceil((right + m.offset_x) * sx) / sx - m.offset_x;
+      bottom = std::ceil((bottom + m.offset_y) * sy) / sy - m.offset_y;
+      using Point = ::gcanvas::vec2;
+      context_.set_convex_mask({Point(left, top), Point(right, top),
+                                Point(right, bottom), Point(left, bottom)});
       return;
     }
 

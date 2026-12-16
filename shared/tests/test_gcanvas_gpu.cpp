@@ -873,13 +873,8 @@ void validate_physical_rect_clip(gcanvas::Context& context, stun::graphics::Rend
       for (int x=0;x<kCanvasWidth;++x) {
         const auto pixel=sample_pixel(pixels,backend,x,y);
         const bool inside=x>=x0 && x<x1 && y>=y0 && y<y1;
-        if ((inside ? pixel.r<250 : pixel.r>2) || pixel.g>2 || pixel.b>2 || pixel.a<250) {
-          if (errors < 32)
-            std::cerr << "rect clip dpi=" << dpi << " xy=" << x << "," << y
-                      << " inside=" << inside << " rgba=" << int(pixel.r) << ","
-                      << int(pixel.g) << "," << int(pixel.b) << "," << int(pixel.a) << "\n";
+        if ((inside ? pixel.r<250 : pixel.r>2) || pixel.g>2 || pixel.b>2 || pixel.a<250)
           ++errors;
-        }
       }
     }
     check_equal(errors,std::size_t{0});
