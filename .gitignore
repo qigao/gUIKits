@@ -23,6 +23,8 @@ _ReSharper*
 *.log
 .cache/
 .gradle/
+.lucid/
+
 
 # Compiled Object files
 *.slo
