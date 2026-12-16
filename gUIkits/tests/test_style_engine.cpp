@@ -9686,3 +9686,68 @@ spec("ComputedStyle stores typed LayoutStyle fields for LayoutManager") {
     check(approx_eq(item->layout_height(), item->layout_width() * 0.5f, 1.0f));
   }
 }
+
+spec("LayoutManager avoids row-flex cross-axis inflation and tracks effective visibility") {
+  it("keeps nested text wrappers inside row-flex headers compact across two-pass layout") {
+    Box box(nullptr);
+    auto* root = box.create("div", "root");
+    auto* header = box.create("header", "hdr");
+    auto* heading = box.create("div", "heading");
+    auto* title = box.create("h2", "title");
+    title->set_text("3D Earth globe + Flights (ECharts-GL)");
+    auto* sub = box.create("p", "sub");
+    sub->set_text("Maps & Geo · Focused view");
+    auto* btn = box.create("button", "action");
+    btn->set_text("Back");
+    heading->append(title);
+    heading->append(sub);
+    header->append(heading);
+    header->append(btn);
+    root->append(header);
+    box.set_root(root);
+    box.set_viewport(900.0f, 600.0f);
+
+    box.load_css(R"(
+      #root { display: flex; flex-direction: column; width: 100%; height: 100%; }
+      #hdr { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; }
+      #heading { display: flex; flex-direction: column; flex: 1 1 auto; gap: 2px; min-width: 0; }
+      #title { font-size: 18px; }
+      #sub { font-size: 13px; }
+      #action { width: 80px; height: 32px; flex-shrink: 0; }
+    )");
+    box.update();
+
+    check(header->layout_height() > 24.0f);
+    check(header->layout_height() < 76.0f);
+    check(heading->layout_height() < 76.0f);
+  }
+
+  it("reports ancestor display:none and hidden via is_effectively_visible") {
+    Box box(nullptr);
+    auto* root = box.create("div", "root");
+    auto* parent = box.create("section", "parent");
+    auto* child = box.create("div", "child");
+    parent->append(child);
+    root->append(parent);
+    box.set_root(root);
+    box.set_viewport(400.0f, 200.0f);
+
+    box.load_css(R"(
+      #parent.hidden-cls { display: none; }
+      #child { display: block; width: 40px; height: 20px; }
+    )");
+    box.update();
+    check_true(child->is_visible());
+    check_true(child->is_effectively_visible());
+
+    parent->add_class("hidden-cls");
+    box.update();
+    check_true(child->is_visible());
+    check_false(child->is_effectively_visible());
+
+    parent->remove_class("hidden-cls");
+    parent->set_attribute("hidden", "true");
+    box.update();
+    check_false(child->is_effectively_visible());
+  }
+}

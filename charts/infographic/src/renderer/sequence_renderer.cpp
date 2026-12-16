@@ -67,6 +67,7 @@ void FunnelRenderer::calculate_canvas_size(SvgContext& ctx, const UnifiedInfogra
 }
 
 void FunnelRenderer::render_content(SvgContext& ctx, const UnifiedInfographic& infographic) {
+    if (infographic.items.empty()) return;
     int funnel_top = ctx.content_start_y;
     int funnel_height = static_cast<int>(infographic.items.size()) * 80;
     int funnel_width_top = 300;

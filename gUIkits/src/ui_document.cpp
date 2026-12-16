@@ -451,6 +451,7 @@ UiDocumentError validate_binding_ownership(
     const std::vector<LoweredBinding> &bindings) {
   bool owns_class_list = false;
   std::unordered_set<std::string> owned_class_tokens;
+  std::unordered_set<std::string> owned_attributes;
   for (const auto &binding : bindings) {
     const auto target = binding.definition.target;
     const bool owns_whole_class_list =
@@ -477,6 +478,17 @@ UiDocumentError validate_binding_ownership(
             "UI binding target '" + binding.source_property +
                 "' on element '" + binding.definition.element_id +
                 "' conflicts with existing class-list ownership",
+            binding.definition.source_span.line,
+            binding.definition.source_span.column);
+      }
+    }
+    if (target == UiBindingTargetKind::Attribute) {
+      if (!owned_attributes.insert(binding.definition.target_name).second) {
+        return make_error(
+            UiDocumentErrorCode::BindingTargetConflict,
+            "UI binding target '" + binding.source_property +
+                "' on element '" + binding.definition.element_id +
+                "' conflicts with existing attribute ownership",
             binding.definition.source_span.line,
             binding.definition.source_span.column);
       }
@@ -591,6 +603,24 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
       lowered.mir_program =
           std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(mir_program));
       lowered.definition.uses_jit = lowered.mir_program->uses_jit();
+    } else if ((target_name.rfind("attr-", 0) == 0 ||
+                target_name.rfind("attr_", 0) == 0) &&
+               target_name.size() > 5) {
+      if (!is_binding_identifier(expression)) {
+        return make_error(UiDocumentErrorCode::InvalidBindingExpression,
+                          "attribute UI bindings require one input identifier",
+                          span.line, span.column);
+      }
+      const std::string attr_name = target_name.substr(5);
+      if (attr_name == "id" || attr_name == "class") {
+        return make_error(UiDocumentErrorCode::UnknownBindingTarget,
+                          "reserved UI attribute binding target: " + attr_name,
+                          span.line, span.column);
+      }
+      lowered.definition.target = UiBindingTargetKind::Attribute;
+      lowered.definition.source = UiBindingSourceKind::StringInput;
+      lowered.definition.target_name = attr_name;
+      lowered.definition.dependencies = {expression};
     } else {
       return make_error(UiDocumentErrorCode::UnknownBindingTarget,
                         "unknown UI binding target: " + target_name, span.line,
@@ -2153,6 +2183,10 @@ UiDocumentInstantiateResult UiDocumentInstantiator::instantiate_impl(
           box.bindings_.bind_compiled_class(
               *element->second, binding.target_name, binding.dependencies,
               program->impl_->binding_programs[binding_index]);
+          break;
+        case UiBindingTargetKind::Attribute:
+          box.bindings_.targets().bind_attribute(
+              *element->second, binding.target_name, binding.expression);
           break;
         }
       }

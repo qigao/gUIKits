@@ -9,9 +9,7 @@
         ],
         "includeDirs": [
           "../include",
-          "../src",
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
+          "../src"
         ]
       },
       "sources": {

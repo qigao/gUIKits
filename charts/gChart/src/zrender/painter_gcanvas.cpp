@@ -98,15 +98,29 @@ void paintToGCanvas(const Storage& storage,
                     ::gcanvas::Context& context,
                     float width,
                     float height,
-                    std::optional<Color> backgroundColor) {
+                    std::optional<Color> backgroundColor,
+                    GCanvasRasterCache* rasterCache) {
+    if (rasterCache && rasterCache->context != &context) {
+        rasterCache->context = &context;
+        rasterCache->slots.clear();
+    }
+    std::size_t rasterSlotIndex = 0;
     if (backgroundColor && backgroundColor->a > 0.0f) {
         context.set_fill_color(toGCanvasColor(*backgroundColor, 1.0f));
         context.fill_rect(0.0f, 0.0f, width, height);
     }
 
     const auto& list = storage.getDisplayList();
+    bool hasRasterZBuffer = false;
+    for (const Displayable* item : list) {
+        if (item && !item->invisible && !item->ignore && item->type() == ElementType::RasterSurface) {
+            hasRasterZBuffer = true;
+            break;
+        }
+    }
     for (const Displayable* item : list) {
         if (!item || item->invisible || item->ignore) continue;
+        if (hasRasterZBuffer && item->zbufBacked) continue;
 
         const Style style = item->resolvedStyle();
         const float worldAlpha = std::clamp(item->getWorldOpacity() * style.opacity, 0.0f, 1.0f);
@@ -321,6 +335,41 @@ void paintToGCanvas(const Storage& storage,
                     context.set_stroke_color(toGCanvasColor(style.stroke.color, worldAlpha));
                     context.set_line_width(style.lineWidth);
                     context.stroke_rect(im.ix + world.e, im.iy + world.f, im.width, im.height);
+                }
+                break;
+            }
+            case ElementType::RasterSurface: {
+                const auto& rs = static_cast<const RasterSurface&>(*item);
+                if (rs.pixelWidth > 0 && rs.pixelHeight > 0 &&
+                    rs.rgba.size() == static_cast<std::size_t>(rs.pixelWidth) *
+                                      static_cast<std::size_t>(rs.pixelHeight) * 4U) {
+                    ::gcanvas::Image* cached = nullptr;
+                    if (rasterCache) {
+                        if (rasterSlotIndex < rasterCache->slots.size()) {
+                            ::gcanvas::Image* candidate = rasterCache->slots[rasterSlotIndex];
+                            if (candidate && candidate->get_width() == rs.pixelWidth &&
+                                candidate->get_height() == rs.pixelHeight &&
+                                candidate->get_channels() == 4) {
+                                candidate->update_data(rs.rgba.data(), rs.rgba.size());
+                                cached = candidate;
+                            }
+                        }
+                    }
+                    if (!cached) {
+                        ::gcanvas::ImageConfig cfg;
+                        cfg.mipmaps = false;
+                        cfg.imagefiltering = ::gcanvas::LINEAR;
+                        cached = &context.create_image(rs.pixelWidth, rs.pixelHeight, 4,
+                                                       rs.rgba.data(), rs.rgba.size(), cfg);
+                        if (rasterCache) {
+                            if (rasterSlotIndex >= rasterCache->slots.size()) {
+                                rasterCache->slots.resize(rasterSlotIndex + 1, nullptr);
+                            }
+                            rasterCache->slots[rasterSlotIndex] = cached;
+                        }
+                    }
+                    ++rasterSlotIndex;
+                    context.draw_image(rs.rx + world.e, rs.ry + world.f, rs.width, rs.height, *cached);
                 }
                 break;
             }

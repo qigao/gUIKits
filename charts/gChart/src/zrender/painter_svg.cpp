@@ -230,6 +230,7 @@ std::string paintToSvg(const Storage& storage,
                     << "\" width=\"" << im.width << "\" height=\"" << im.height << "\"" << tf << "/>\n";
                 break;
             }
+            case ElementType::RasterSurface:
             case ElementType::Group:
                 break;
         }

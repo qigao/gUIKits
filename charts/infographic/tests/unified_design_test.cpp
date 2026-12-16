@@ -265,7 +265,7 @@ data
 }
 
 void test_file_output() {
-  std::cout << "Test: File Output\n";
+  std::cout << "Test: SVG Output\n";
 
   FlexInfographic flex;
 
@@ -275,21 +275,12 @@ void test_file_output() {
                                                      {"Market Share", "18.5% | Rank #2"}});
 
   std::string svg = flex.infographic_to_svg(dashboard_text);
+  assert(!svg.empty());
+  assert(svg.find("<svg") != std::string::npos);
+  assert(svg.find("Total Revenue") != std::string::npos);
+  assert(svg.find("</svg>") != std::string::npos);
 
-  // 写入文件
-  std::ofstream file("test_infographic_output.svg");
-  file << svg;
-  file.close();
-
-  // 验证文件存在且不为空
-  std::ifstream check("test_infographic_output.svg");
-  assert(check.good());
-
-  std::string content((std::istreambuf_iterator<char>(check)), std::istreambuf_iterator<char>());
-  assert(!content.empty());
-  assert(content.find("<svg") != std::string::npos);
-
-  std::cout << "  ✓ Saved to test_infographic_output.svg\n";
+  std::cout << "  SVG generated (" << svg.size() << " bytes)\n";
 }
 
 int main() {

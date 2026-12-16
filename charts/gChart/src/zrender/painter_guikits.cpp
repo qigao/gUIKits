@@ -260,6 +260,7 @@ void paintToGuiKits(const Storage& storage,
                 }
                 break;
             }
+            case ElementType::RasterSurface:
             case ElementType::Group:
                 break;
         }

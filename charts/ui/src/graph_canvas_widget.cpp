@@ -617,6 +617,10 @@ void paint_canvas(const GraphEditDocument &model, const Interaction &interaction
   commands.clip_rect(0, 0, width, height);
 
   // A bounded visual grid, never an Element subtree or a second scene graph.
+  if (!std::isfinite(interaction.view.zoom) || interaction.view.zoom <= 0.0) {
+    commands.restore();
+    throw std::invalid_argument("GraphCanvasViewport zoom must be finite and positive");
+  }
   double spacing = 32.0 * interaction.view.zoom;
   while (spacing < 16.0) spacing *= 2.0;
   const double grid_start_x = std::fmod(interaction.view.pan_x, spacing);

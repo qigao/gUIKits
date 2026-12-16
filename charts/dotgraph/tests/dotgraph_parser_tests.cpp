@@ -3,7 +3,6 @@
 
 #include "dotgraph/dotgraph_ast.h"
 #include "dotgraph/dotgraph_parser_wrapper.h"
-#include "dotgraph/flex_dotgraph.h"
 #include "dotgraph/guikits_dotgraph.h"
 #include "dotgraph_renderer.h"
 
@@ -202,7 +201,9 @@ spec("dotgraph") {
             auto diagram = parse("digraph { A [penwidth=\"w + (\"]; }");
             check_not_null(diagram.get());
             dotgraph::DotGraphRenderer renderer;
-            check_true(([&]() { try { (void)(renderer.layout(diagram.get())); } catch (const std::invalid_argument&) { return true; } catch (...) {} return false; })());
+            bool threw = false;
+            try { (void)renderer.layout(diagram.get()); } catch (const std::invalid_argument&) { threw = true; }
+            check_true(threw);
         }
 
         it("honors all rank directions") {
@@ -246,10 +247,18 @@ spec("dotgraph") {
             check_not_null(diagram.get());
             diagram->routing_crossing_penalty = 5.0;
             dotgraph::DotGraphRenderer renderer;
-            check_true(([&]() { try { (void)(renderer.layout(diagram.get())); } catch (const std::invalid_argument&) { return true; } catch (...) {} return false; })());
+            {
+                bool threw = false;
+                try { (void)renderer.layout(diagram.get()); } catch (const std::invalid_argument&) { threw = true; }
+                check_true(threw);
+            }
             diagram->routing_crossing_penalty = -1.0;
             diagram->edges->from_compass = DG_COMPASS_C;
-            check_true(([&]() { try { (void)(renderer.layout(diagram.get())); } catch (const std::invalid_argument&) { return true; } catch (...) {} return false; })());
+            {
+                bool threw = false;
+                try { (void)renderer.layout(diagram.get()); } catch (const std::invalid_argument&) { threw = true; }
+                check_true(threw);
+            }
         }
 
         it("binds real measured local DOT named port geometry") {
@@ -259,7 +268,11 @@ spec("dotgraph") {
             check_true((diagram->edges->from_port) != nullptr && ("out") != nullptr && std::strcmp((diagram->edges->from_port), ("out")) == 0);
             check_true((diagram->edges->to_port) != nullptr && ("in") != nullptr && std::strcmp((diagram->edges->to_port), ("in")) == 0);
             dotgraph::DotGraphRenderer renderer;
-            check_true(([&]() { try { (void)(renderer.layout(diagram.get())); } catch (const std::invalid_argument&) { return true; } catch (...) {} return false; })());
+            {
+                bool threw = false;
+                try { (void)renderer.layout(diagram.get()); } catch (const std::invalid_argument&) { threw = true; }
+                check_true(threw);
+            }
 
             // Measurements belong to actual local node geometry, not label text.
             const std::vector<dotgraph::MeasuredDotPort> measured{
@@ -283,9 +296,17 @@ spec("dotgraph") {
             }
             auto invalid = measured;
             invalid[0].local_x = 80.0;
-            check_true(([&]() { try { (void)(renderer.layout(diagram.get(), invalid)); } catch (const std::invalid_argument&) { return true; } catch (...) {} return false; })());
+            {
+                bool threw = false;
+                try { (void)renderer.layout(diagram.get(), invalid); } catch (const std::invalid_argument&) { threw = true; }
+                check_true(threw);
+            }
             diagram->edges->from_compass = DG_COMPASS_S;
-            check_true(([&]() { try { (void)(renderer.layout(diagram.get(), measured)); } catch (const std::invalid_argument&) { return true; } catch (...) {} return false; })());
+            {
+                bool threw = false;
+                try { (void)renderer.layout(diagram.get(), measured); } catch (const std::invalid_argument&) { threw = true; }
+                check_true(threw);
+            }
         }
 
         it("renders nested clusters") {
@@ -302,23 +323,7 @@ spec("dotgraph") {
         }
     }
 
-    group("Flex adapter") {
-        it("preserves the standard Svg component for backend-neutral Flex") {
-            flex::register_dotgraph_component();
-            stun::tree::Props props;
-            props["code"] = std::string("digraph { A -> B; }");
-            props["width"] = 320.0f;
-            props["height"] = 200.0f;
-
-            auto node = stun::tree::create_component_instance("dotgraph", props);
-            check_not_null(node.get());
-            auto svg = std::dynamic_pointer_cast<stun::tree::Svg>(node);
-            check_not_null(svg.get());
-            check_false(svg->data().empty());
-            check_true(std::fabs((svg->layout_width()) - (320.0f)) <= (1e-5f));
-            check_true(std::fabs((svg->layout_height()) - (200.0f)) <= (1e-5f));
-        }
-
+    group("gUIkits adapter") {
         it("builds a Box-owned semantic tree for CSS and events") {
             gUIkits::Box box(nullptr);
             dotgraph::GuiKitsDotGraphOptions options;

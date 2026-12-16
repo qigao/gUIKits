@@ -118,7 +118,7 @@
         }
       ]
     },
-    "flex_dotgraph_adapter": {
+    "guikits_dotgraph": {
       "kind": "static",
       "public": {
         "deps": [
@@ -132,15 +132,10 @@
       "private": {
         "deps": [
           "chart_ui"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
         ]
       },
       "sources": {
         "files": [
-          "src/flex_dotgraph.cpp",
           "src/guikits_dotgraph.cpp",
           "src/guikits_dotgraph_snapshot.cpp"
         ]
@@ -183,12 +178,8 @@
       "private": {
         "deps": [
           "dotgraph",
-          "flex_dotgraph_adapter",
+          "guikits_dotgraph",
           "tinytest"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
         ]
       },
       "sources": {
@@ -219,14 +210,10 @@
     "test_dotgraph_ui_xml": {
       "private": {
         "deps": [
-          "flex_dotgraph_adapter",
+          "guikits_dotgraph",
           "chart_ui",
           "scene",
           "tinytest"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
         ]
       },
       "sources": {

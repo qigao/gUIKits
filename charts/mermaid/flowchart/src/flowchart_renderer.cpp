@@ -228,6 +228,7 @@ private:
         std::map<std::string, std::pair<float, float>> coords;
 
         for (int l = 0; l <= max_level; ++l) {
+            if (layer_groups[l].empty()) continue;
             float total_w = (float)layer_groups[l].size() * NODE_WIDTH + (float)(layer_groups[l].size() - 1) * HORIZ_GAP;
             float start_x = -total_w / 2.0f;
 
@@ -364,11 +365,12 @@ struct ProviderPool {
 
 static std::string format_double(double v) {
     std::stringstream ss;
+    ss.imbue(std::locale::classic());
     ss << std::fixed << std::setprecision(2);
     ss << v;
     std::string s = ss.str();
     s.erase(s.find_last_not_of('0') + 1, std::string::npos);
-    if (s.back() == '.') s.pop_back();
+    if (!s.empty() && s.back() == '.') s.pop_back();
     return s;
 }
 
@@ -462,12 +464,28 @@ static void* get_child_by_name(void* node, const char* name, size_t size, void* 
         }
         if (key == "label") return create_val(e.label);
         if (key == "has_label") return !e.label.empty() ? (void*)node : nullptr;
-        if (key == "label_x") return create_val(format_double((e.points[0].x + e.points[1].x) / 2 + proxy->ox));
-        if (key == "label_y") return create_val(format_double((e.points[0].y + e.points[1].y) / 2 + proxy->oy));
-        if (key == "label_rect_w") return create_val(format_double(static_cast<double>(e.label.length()) * 8.0 + 12.0));
-        if (key == "label_rect_h") return create_val("20");
-        if (key == "label_rect_x") return create_val(format_double((e.points[0].x + e.points[1].x) / 2 + proxy->ox - (static_cast<double>(e.label.length()) * 8.0 + 12.0) / 2.0));
-        if (key == "label_rect_y") return create_val(format_double((e.points[0].y + e.points[1].y) / 2 + proxy->oy - 10));
+        if (e.points.size() >= 2) {
+            const std::size_t midIdx = e.points.size() / 2;
+            const auto& p0 = e.points[midIdx - 1];
+            const auto& p1 = e.points[midIdx];
+            const double mx = (p0.x + p1.x) / 2.0 + proxy->ox;
+            const double my = (p0.y + p1.y) / 2.0 + proxy->oy;
+            double visualCols = 0.0;
+            for (std::size_t bi = 0; bi < e.label.size();) {
+                const unsigned char ch = static_cast<unsigned char>(e.label[bi]);
+                if (ch < 0x80) { visualCols += 1.0; bi += 1; }
+                else if ((ch & 0xE0) == 0xC0) { visualCols += 1.0; bi += 2; }
+                else if ((ch & 0xF0) == 0xE0) { visualCols += 1.85; bi += 3; }
+                else { visualCols += 1.85; bi += 4; }
+            }
+            const double rectW = visualCols * 8.0 + 12.0;
+            if (key == "label_x") return create_val(format_double(mx));
+            if (key == "label_y") return create_val(format_double(my));
+            if (key == "label_rect_w") return create_val(format_double(rectW));
+            if (key == "label_rect_h") return create_val("20");
+            if (key == "label_rect_x") return create_val(format_double(mx - rectW / 2.0));
+            if (key == "label_rect_y") return create_val(format_double(my - 10.0));
+        }
     }
 
     return nullptr;
@@ -483,6 +501,9 @@ static void* get_child_by_index(void* node, unsigned index, void* data) {
     }
     if (proxy->type == ProxyType::EdgesList && index < proxy->snapshot->edges.size()) {
         return pool->create(ProxyType::Edge, proxy->snapshot, index, proxy->ox, proxy->oy);
+    }
+    if ((proxy->type == ProxyType::Node || proxy->type == ProxyType::Edge) && index == 0) {
+        return node;
     }
     return nullptr;
 }

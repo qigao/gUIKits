@@ -93,7 +93,7 @@ flex::Group* InfographicComponent::build(
         root->add_child(title);
     }
     
-    auto renderer = LayoutRendererFactory::create(get_layout_type(info.template_type));
+    auto renderer = LayoutRendererFactory::create(info.template_type);
     if (renderer) {
         LayoutRenderContext ctx{arena, root, width, height, &instance, has_layout ? &layout_result : nullptr};
         renderer->render(info, ctx);

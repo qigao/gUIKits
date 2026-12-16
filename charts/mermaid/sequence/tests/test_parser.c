@@ -160,65 +160,80 @@ spec("sequence_parser") {
     }
 
     describe("golden tests") {
+        int golden_count = 0;
 #ifdef _WIN32
         char search_path[1024];
         snprintf(search_path, sizeof(search_path), "%s/*.input.mmd", GOLDEN_DIR);
-
         WIN32_FIND_DATAA find_data;
         HANDLE hFind = FindFirstFileA(search_path, &find_data);
-
         if (hFind != INVALID_HANDLE_VALUE) {
             do {
                 const char* filename = find_data.cFileName;
                 const char* ext = strstr(filename, ".input.mmd");
                 if (!ext) continue;
-
-                size_t name_len = ext - filename;
+                size_t name_len = (size_t)(ext - filename);
                 if (name_len >= 128) continue;
-
                 char case_name[128];
-                strncpy(case_name, filename, name_len);
+                memcpy(case_name, filename, name_len);
                 case_name[name_len] = '\0';
-
+                golden_count++;
                 it(case_name) {
                     char* input = load_golden_file(case_name, "input", "mmd");
                     if (!input) input = load_golden_file(case_name, "output", "mmd");
-
                     REQUIRE(input != NULL);
-
                     SequenceDiagram* diagram = sequence_parse(input);
-                    if (!diagram) {
-                         // Check if we expected a failure? 
-                         // For now assume all golden inputs should parse.
-                         check(0, "Failed to parse diagram");
-                    } else {
-                        char* actual = sequence_to_json(diagram);
-                        REQUIRE(actual != NULL);
-
-                        char* expected = load_golden_file(case_name, "output", "json");
-                        // Only compare if we have an .output.json. 
-                        // Generic .json might be in a different format.
-
-                        if (expected) {
-                            if (!json_equal(actual, expected)) {
-                                printf("JSON mismatch for case: %s\n", case_name);
-                                check(0, "JSON mismatch");
-                            } else {
-                                check(1, "JSON match");
-                            }
-                            free(expected);
-                        } else {
-                            check(1, "Parse successful and serialization worked (no golden json)");
-                        }
-
-                        json_serialize_free(actual);
-                        sequence_diagram_free(diagram);
+                    REQUIRE(diagram != NULL);
+                    char* actual = sequence_to_json(diagram);
+                    REQUIRE(actual != NULL);
+                    char* expected = load_golden_file(case_name, "output", "json");
+                    if (expected) {
+                        check_true(json_equal(actual, expected));
+                        free(expected);
                     }
-                    if (input) free(input);
+                    json_serialize_free(actual);
+                    sequence_diagram_free(diagram);
+                    free(input);
                 }
             } while (FindNextFileA(hFind, &find_data));
             FindClose(hFind);
         }
+#else
+        DIR* dir = opendir(GOLDEN_DIR);
+        if (dir) {
+            struct dirent* ent;
+            while ((ent = readdir(dir)) != NULL) {
+                const char* filename = ent->d_name;
+                const char* ext = strstr(filename, ".input.mmd");
+                if (!ext || strcmp(ext, ".input.mmd") != 0) continue;
+                size_t name_len = (size_t)(ext - filename);
+                if (name_len >= 128) continue;
+                char case_name[128];
+                memcpy(case_name, filename, name_len);
+                case_name[name_len] = '\0';
+                golden_count++;
+                it(case_name) {
+                    char* input = load_golden_file(case_name, "input", "mmd");
+                    if (!input) input = load_golden_file(case_name, "output", "mmd");
+                    REQUIRE(input != NULL);
+                    SequenceDiagram* diagram = sequence_parse(input);
+                    REQUIRE(diagram != NULL);
+                    char* actual = sequence_to_json(diagram);
+                    REQUIRE(actual != NULL);
+                    char* expected = load_golden_file(case_name, "output", "json");
+                    if (expected) {
+                        check_true(json_equal(actual, expected));
+                        free(expected);
+                    }
+                    json_serialize_free(actual);
+                    sequence_diagram_free(diagram);
+                    free(input);
+                }
+            }
+            closedir(dir);
+        }
 #endif
+        it("discovered golden files") {
+            check_true(golden_count > 0);
+        }
     }
 }

@@ -43,15 +43,16 @@ int main() {
       };
       return map {mutations: list(
         map {type: "set_attribute", target: event.target, name: "data-chart-selection", value: event.item_id},
-        map {type: "set_attribute", target: event.target, name: "data-chart-rows",
-             value: "[{\"id\":\"jan\",\"month\":\"Jan\",\"series\":\"Retail\",\"revenue\":70}]"}
+        map {type: "set_attribute", target: event.target, name: "data-chart-option",
+             value: "{\"option\":{\"series\":[{\"name\":\"Retail\",\"type\":\"bar\",\"data\":[{\"id\":\"jan\",\"name\":\"Jan\",\"value\":[0,70]}]},{\"name\":\"Wholesale\",\"type\":\"bar\",\"data\":[{\"id\":\"feb\",\"name\":\"Feb\",\"value\":[1,84]}]}]},\"notMerge\":false}"}
       )};
     };
     export("save_document"); export("choose_month");
   )";
 
   std::string error;
-  const auto sales = gChart::parse_chart_option(R"json({
+  gChart::Option parsed_sales;
+  if (!gChart::parse_option(R"json({
     "title": { "text": "Revenue" },
     "legend": { "show": true },
     "xAxis": { "type": "category", "data": ["Jan", "Feb"] },
@@ -60,11 +61,11 @@ int main() {
       { "name": "Retail", "type": "bar", "data": [{ "id": "jan", "name": "Jan", "value": [0, 35] }] },
       { "name": "Wholesale", "type": "bar", "data": [{ "id": "feb", "name": "Feb", "value": [1, 84] }] }
     ]
-  })json", error);
-  if (!sales) {
+  })json", parsed_sales, error)) {
     std::cerr << error << '\n';
     return EXIT_FAILURE;
   }
+  const auto sales = std::make_shared<gChart::Option>(std::move(parsed_sales));
   auto registry = gUIkits::WidgetRegistry::builtins();
   if (const auto registration = gChart::api::register_chart_widget(
           registry, [sales](std::string_view name) { return name == "sales" ? sales : nullptr; })) {
@@ -171,9 +172,16 @@ int main() {
     if (chart_error) std::cerr << *chart_error << '\n';
     return EXIT_FAILURE;
   }
-  chart->set_attribute("data-chart-rows", "[{}]");
-  if (render().signature() != updated || !chart->attribute("data-chart-error")) {
-    std::cerr << "Invalid chart data did not preserve the current plot\n";
+  // Fail-fast: malformed data-chart-option must throw instead of silently swallowing
+  chart->set_attribute("data-chart-option", "{not-json");
+  bool threw_bad_json = false;
+  try {
+    (void)render();
+  } catch (const std::exception&) {
+    threw_bad_json = true;
+  }
+  if (!threw_bad_json) {
+    std::cerr << "Invalid chart JSON should fail fast\n";
     return EXIT_FAILURE;
   }
 
@@ -332,11 +340,91 @@ int main() {
       return EXIT_FAILURE;
     }
 
-    // Malformed option payload must publish data-chart-error without throwing
+    // Fail-fast: malformed option payload must throw directly
     kline->set_attribute("data-chart-option", "{not-json");
-    (void)render2();
-    if (!kline->attribute("data-chart-error")) {
-      std::cerr << "Malformed data-chart-option did not report data-chart-error\n";
+    bool threw2 = false;
+    try {
+      (void)render2();
+    } catch (const std::exception&) {
+      threw2 = true;
+    }
+    if (!threw2) {
+      std::cerr << "Malformed data-chart-option should fail fast\n";
+      return EXIT_FAILURE;
+    }
+  }
+
+  // Test 3: Direct generic XML `bind:attr-data-chart-option` and `bind:attr-data-chart-theme`
+  {
+    constexpr auto attr_ui = R"(
+      <ui name="ToadAttrChart" xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:binding">
+        <main id="root" class="flex flex-col gap-2">
+          <button id="btn-go" on:click="apply_chart">Go</button>
+          <chart id="attr-chart"
+                 bind:attr-data-chart-option="$chart_opt"
+                 bind:attr-data-chart-theme="$chart_theme" />
+        </main>
+      </ui>
+    )";
+    constexpr auto attr_css = R"(
+      #root { width: 100%; height: 100%; }
+      #attr-chart { display: block; height: 260px; }
+    )";
+    constexpr auto attr_toad = R"toad(
+      function apply_chart(event) {
+        return map { mutations: list(
+          map { type: "set_binding_string", name: "chart_opt", value: "{\"title\":{\"text\":\"Bound Attr Chart\"},\"xAxis\":{\"type\":\"category\",\"data\":[\"A\",\"B\"]},\"yAxis\":{\"type\":\"value\",\"axisLabel\":{\"formatter\":\"{value|compact}\"}},\"series\":[{\"type\":\"bar\",\"data\":[1200,3500]}]}" },
+          map { type: "set_binding_string", name: "chart_theme", value: "dark" }
+        )};
+      };
+      export("apply_chart");
+    )toad";
+
+    auto reg3 = gUIkits::WidgetRegistry::builtins();
+    if (const auto r = gChart::api::register_chart_widget(reg3)) {
+      std::cerr << "register_chart_widget failed: " << r.message << '\n';
+      return EXIT_FAILURE;
+    }
+    gUIkits::DesktopApplicationBuilder b3(nullptr);
+    b3.xml_entry(attr_ui)
+      .widget_registry(std::move(reg3))
+      .stylesheet(attr_css)
+      .binding_input_string("chart_opt", "")
+      .binding_input_string("chart_theme", "default")
+      .script(attr_toad, gUIkits::make_toad_desktop_module_factory(script_options), "toad-attr-chart");
+    auto built3 = b3.build();
+    if (!built3) {
+      std::cerr << "ToadAttrChart build failed: " << built3.error.message << '\n';
+      return EXIT_FAILURE;
+    }
+    auto& box3 = built3.application->box();
+    box3.set_viewport(640.0f, 360.0f);
+    box3.update();
+    auto* goBtn = box3.get_by_id("btn-go");
+    auto* attrChart = box3.get_by_id("attr-chart");
+    if (!goBtn || !attrChart || !attrChart->widget) {
+      std::cerr << "Missing elements in ToadAttrChart\n";
+      return EXIT_FAILURE;
+    }
+    box3.set_focus(goBtn);
+    auto d = gUIkits::Event::key_down(gUIkits::KeyCode::Enter);
+    auto u = gUIkits::Event::key_up(gUIkits::KeyCode::Enter);
+    if (!built3.application->dispatch_event(d) || !built3.application->dispatch_event(u)) {
+      std::cerr << "Failed to activate btn-go in ToadAttrChart\n";
+      return EXIT_FAILURE;
+    }
+    box3.update();
+    gUIkits::RenderCommandList cmds3(box3.renderer_capabilities());
+    attrChart->widget->emit_render_commands(*attrChart, cmds3);
+    const auto has_lbl = [&](std::string_view needle) {
+      return std::any_of(cmds3.commands().begin(), cmds3.commands().end(), [&](const auto& cmd) {
+        const auto* t = std::get_if<gUIkits::DrawTextCommand>(&cmd);
+        return t && t->text.find(needle) != std::string::npos;
+      });
+    };
+    const auto* theme3 = attrChart->attribute("data-chart-theme");
+    if (!theme3 || *theme3 != "dark" || !has_lbl("Bound Attr Chart") || !has_lbl("K")) {
+      std::cerr << "Direct XML bind:attr-data-chart-* or {value|compact} formatter did not take effect\n";
       return EXIT_FAILURE;
     }
   }

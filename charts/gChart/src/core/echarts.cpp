@@ -65,12 +65,8 @@ void registerTheme(const std::string& name, const Option& themeOption) {
 }
 
 bool parse_option(std::string_view jsonText, Option& out, std::string& error) {
-    if (jsonText.find('\0') != std::string_view::npos) {
-        error = "Chart option contains embedded NUL byte";
-        return false;
-    }
     try {
-        Option parsed = Option::parse(jsonText.begin(), jsonText.end());
+        Option parsed = Option::parse(jsonText);
         if (!parsed.is_object()) {
             error = "ECharts option must be a JSON object";
             return false;
@@ -227,6 +223,9 @@ std::optional<Option> ECharts::convertFromPixel(const Option& finder, zr::Vec2 p
 }
 
 void ECharts::setOption(const Option& option, bool notMerge) {
+    if (notMerge) {
+        typedSeriesData_.clear();
+    }
     // Capture previous geometry for universalTransition morphing if a scene already exists
     if (!modelDirty_ && !sceneDirty_) {
         snapshotTransitionGeometry();
@@ -285,8 +284,57 @@ void ECharts::appendData(const Option& params) {
     appendData(params.value("seriesIndex", 0), params["data"]);
 }
 
+void ECharts::setTypedSeriesData(int seriesIndex, TypedSeriesData data) {
+    if (seriesIndex < 0) return;
+    typedSeriesData_[seriesIndex] = std::move(data);
+    modelDirty_ = true;
+    sceneDirty_ = true;
+}
+
+void ECharts::appendTypedData(int seriesIndex, const TypedSeriesData& data) {
+    if (seriesIndex < 0 || data.empty()) return;
+    auto& dst = typedSeriesData_[seriesIndex];
+    const std::size_t nCols = data.columns.size();
+    const std::size_t nRows = data.rowCount();
+    if (dst.columns.empty()) {
+        dst = data;
+    } else {
+        if (dst.columns.size() < nCols) dst.columns.resize(nCols);
+        for (std::size_t c = 0; c < nCols; ++c) {
+            auto& dcol = dst.columns[c];
+            const auto& scol = data.columns[c];
+            dcol.insert(dcol.end(), scol.begin(), scol.end());
+        }
+        if (!data.labels.empty()) {
+            dst.labels.insert(dst.labels.end(), data.labels.begin(), data.labels.end());
+        } else if (!dst.labels.empty()) {
+            dst.labels.resize(dst.labels.size() + nRows);
+        }
+    }
+    modelDirty_ = true;
+    sceneDirty_ = true;
+}
+
+void ECharts::clearTypedSeriesData() {
+    if (typedSeriesData_.empty()) return;
+    typedSeriesData_.clear();
+    modelDirty_ = true;
+    sceneDirty_ = true;
+}
+
+void ECharts::setTooltipFormatter(TooltipFormatterFn fn) {
+    formatters_.tooltip = std::move(fn);
+    sceneDirty_ = true;
+}
+
+void ECharts::setAxisLabelFormatter(AxisLabelFormatterFn fn) {
+    formatters_.axisLabel = std::move(fn);
+    sceneDirty_ = true;
+}
+
 void ECharts::clear() {
     optionManager_.clear();
+    typedSeriesData_.clear();
     storage_.clear();
     hovered_.reset();
     selected_.reset();
@@ -780,8 +828,15 @@ void ECharts::finishAnimation() {
 
 void ECharts::ensurePrepared() {
     if (modelDirty_) {
-        // ECharts staged pipeline: Model -> Filter -> Stack -> Visual -> CoordinateSystem
+        // ECharts staged pipeline: Model -> Typed Fast-Path -> Filter -> Stack -> Visual -> CoordinateSystem
         ecModel_.init(optionManager_.getResolvedOptionForViewport(width_, height_), themeOption_, themeOverrides_);
+        if (!typedSeriesData_.empty()) {
+            for (const auto& [sIdx, typed] : typedSeriesData_) {
+                if (auto s = ecModel_.getSeriesByIndex(sIdx)) {
+                    s->data().initFromTyped(typed);
+                }
+            }
+        }
         processor::runDataFilter(ecModel_);
         processor::runDataStack(ecModel_);
         visual::runVisualPipeline(ecModel_);
@@ -809,7 +864,8 @@ void ECharts::rebuildScene() {
         renderOpts_.showLegend,
         hovered_,
         selected_,
-        {}
+        {},
+        &formatters_
     };
 
     // 1. Collect legend metadata
@@ -1384,7 +1440,12 @@ bool ECharts::handleWheel(float /*x*/, float /*y*/, float deltaY) {
 
 void ECharts::paint(::gcanvas::Context& context) {
     ensurePrepared();
-    zr::paintToGCanvas(storage_, context, width_, height_, ecModel_.backgroundColor());
+    zr::GCanvasRasterCache cache;
+    cache.context = gcanvasRasterContext_;
+    cache.slots = std::move(gcanvasRasterSlots_);
+    zr::paintToGCanvas(storage_, context, width_, height_, ecModel_.backgroundColor(), &cache);
+    gcanvasRasterContext_ = cache.context;
+    gcanvasRasterSlots_ = std::move(cache.slots);
 }
 
 void ECharts::paint(gUIkits::RenderCommandList& commands) {

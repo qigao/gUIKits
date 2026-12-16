@@ -5,6 +5,31 @@
 #include "kanban_parser_gen.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 void *KanbanParserAlloc(void *(*mallocProc)(size_t));
 void KanbanParser(void *yyp, int yymajor, void* yyminor, KanbanParserContext *ctx);
 void KanbanParserFree(void *p, void (*freeProc)(void*));
@@ -79,11 +104,11 @@ static json_value_t* kanban_node_to_json_recursive(KanbanNode* node) {
     while(child) {
         json_value_t* child_obj = kanban_node_to_json_recursive(child);
         if(child_obj) {
-            (void)json_array_add_checked(children_arr, child_obj);
+            if (!mermaid_json_arr_add(children_arr, child_obj)) { json_free(children_arr); return NULL; }
         }
         child = child->next;
     }
-    (void)json_object_add_checked(obj, "children", children_arr);
+    if (!mermaid_json_obj_add(obj, "children", children_arr)) { json_free(obj); return NULL; }
     
     // Then add other keys in alphabetical order: children, class, descr, icon, id, indent, type
     if(node->classes && node->classes[0]) {
@@ -120,13 +145,13 @@ char* kanban_to_json(KanbanDiagram* d) {
         while(node) {
             json_value_t* node_obj = kanban_node_to_json_recursive(node);
             if(node_obj) {
-                (void)json_array_add_checked(nodes_arr, node_obj);
+                if (!mermaid_json_arr_add(nodes_arr, node_obj)) { json_free(nodes_arr); return NULL; }
             }
             node = node->next;
         }
     }
     
-    (void)json_object_add_checked(root, "nodes", nodes_arr);
+    if (!mermaid_json_obj_add(root, "nodes", nodes_arr)) { json_free(root); return NULL; }
     json_object_set_string(root, "type", "kanban");
     
     size_t len;

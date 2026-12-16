@@ -4,6 +4,31 @@
 #include "sequence/sequence_ast.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 // Lexer and Parser functions (generated)
 void *SequenceParserAlloc(void *(*mallocProc)(size_t));
 void SequenceParser(void *yyp, int yymajor, void* yyminor, SequenceParserContext *ctx);
@@ -163,7 +188,7 @@ static json_value_t* serialize_participants(SequenceParticipant* p) {
         if (p->type) {
             json_object_set_string(obj, "type", p->type);
         }
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         p = p->next;
     }
     return arr;
@@ -196,10 +221,10 @@ static json_value_t* serialize_statement(SequenceStatement* s) {
             json_object_set_string(obj, "blockType", block_type_str(s->data.block.type));
             if (s->data.block.text) json_object_set_string(obj, "text", s->data.block.text);
             if (s->data.block.body) {
-                (void)json_object_add_checked(obj, "body", serialize_statements(s->data.block.body));
+                if (!mermaid_json_obj_add(obj, "body", serialize_statements(s->data.block.body))) { json_free(obj); return NULL; }
             }
             if (s->data.block.alternate_body) {
-                (void)json_object_add_checked(obj, "alternateBody", serialize_statements(s->data.block.alternate_body));
+                if (!mermaid_json_obj_add(obj, "alternateBody", serialize_statements(s->data.block.alternate_body))) { json_free(obj); return NULL; }
                 if (s->data.block.alternate_text) {
                     json_object_set_string(obj, "alternateText", s->data.block.alternate_text);
                 }
@@ -226,7 +251,7 @@ static json_value_t* serialize_statement(SequenceStatement* s) {
 static json_value_t* serialize_statements(SequenceStatement* s) {
     json_value_t* arr = json_create_array();
     while (s) {
-        (void)json_array_add_checked(arr, serialize_statement(s));
+        if (!mermaid_json_arr_add(arr, serialize_statement(s))) { json_free(arr); return NULL; }
         s = s->next;
     }
     return arr;
@@ -242,8 +267,8 @@ char* sequence_to_json(SequenceDiagram* diagram) {
         json_object_set_string(root, "title", diagram->title);
     }
 
-    (void)json_object_add_checked(root, "participants", serialize_participants(diagram->participants));
-    (void)json_object_add_checked(root, "statements", serialize_statements(diagram->statements));
+    if (!mermaid_json_obj_add(root, "participants", serialize_participants(diagram->participants))) { json_free(root); return NULL; }
+    if (!mermaid_json_obj_add(root, "statements", serialize_statements(diagram->statements))) { json_free(root); return NULL; }
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

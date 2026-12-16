@@ -67,11 +67,15 @@ void PieChartRenderer::render_content(SvgContext& ctx, const UnifiedInfographic&
         
         int large_arc = (angle > 180) ? 1 : 0;
         
-        // 绘制扇形
-        ctx.svg << "<path d=\"M " << center_x << " " << center_y
-                << " L " << x1 << " " << y1
-                << " A " << radius << " " << radius << " 0 " << large_arc << " 1 " << x2 << " " << y2
-                << " Z\" fill=\"" << color << "\" opacity=\"0.8\"/>\n";
+        // 绘制扇形（单切片 360° 避免起止点重合导致 SVG 弧线退化）
+        if (angle >= 359.99) {
+            svg_circle(ctx.svg, center_x, center_y, radius, color, 0.8f);
+        } else {
+            ctx.svg << "<path d=\"M " << center_x << " " << center_y
+                    << " L " << x1 << " " << y1
+                    << " A " << radius << " " << radius << " 0 " << large_arc << " 1 " << x2 << " " << y2
+                    << " Z\" fill=\"" << escape_xml(color) << "\" opacity=\"0.8\"/>\n";
+        }
         
         // 标签位置
         double mid_angle = current_angle + angle / 2;
@@ -126,12 +130,27 @@ void DonutChartRenderer::render_content(SvgContext& ctx, const UnifiedInfographi
         
         int large_arc = (angle > 180) ? 1 : 0;
         
-        // 绘制环形扇区
-        ctx.svg << "<path d=\"M " << ox1 << " " << oy1
-                << " A " << outer_radius << " " << outer_radius << " 0 " << large_arc << " 1 " << ox2 << " " << oy2
-                << " L " << ix2 << " " << iy2
-                << " A " << inner_radius << " " << inner_radius << " 0 " << large_arc << " 0 " << ix1 << " " << iy1
-                << " Z\" fill=\"" << color << "\" opacity=\"0.8\"/>\n";
+        // 绘制环形扇区（单切片 360° 拆为两段 180° 弧避免退化）
+        if (angle >= 359.99) {
+            const double mid_rad = (current_angle + 180.0) * M_PI / 180.0;
+            const double omx = center_x + outer_radius * cos(mid_rad);
+            const double omy = center_y + outer_radius * sin(mid_rad);
+            const double imx = center_x + inner_radius * cos(mid_rad);
+            const double imy = center_y + inner_radius * sin(mid_rad);
+            ctx.svg << "<path d=\"M " << ox1 << " " << oy1
+                    << " A " << outer_radius << " " << outer_radius << " 0 1 1 " << omx << " " << omy
+                    << " A " << outer_radius << " " << outer_radius << " 0 1 1 " << ox1 << " " << oy1
+                    << " M " << ix1 << " " << iy1
+                    << " A " << inner_radius << " " << inner_radius << " 0 1 0 " << imx << " " << imy
+                    << " A " << inner_radius << " " << inner_radius << " 0 1 0 " << ix1 << " " << iy1
+                    << " Z\" fill=\"" << escape_xml(color) << "\" fill-rule=\"evenodd\" opacity=\"0.8\"/>\n";
+        } else {
+            ctx.svg << "<path d=\"M " << ox1 << " " << oy1
+                    << " A " << outer_radius << " " << outer_radius << " 0 " << large_arc << " 1 " << ox2 << " " << oy2
+                    << " L " << ix2 << " " << iy2
+                    << " A " << inner_radius << " " << inner_radius << " 0 " << large_arc << " 0 " << ix1 << " " << iy1
+                    << " Z\" fill=\"" << escape_xml(color) << "\" opacity=\"0.8\"/>\n";
+        }
         
         current_angle += angle;
     }

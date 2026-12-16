@@ -3,6 +3,31 @@
 #include <stdio.h>
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 #include "statediagram/statediagram_ast.h"
 #include "statediagram_parser_gen.h"
 
@@ -116,10 +141,10 @@ static json_value_t* serialize_doc(StateDoc* doc) {
     if (!doc) return NULL;
     json_value_t* obj = json_create_object();
     if (doc->nodes) {
-        (void)json_object_add_checked(obj, "nodes", serialize_nodes(doc->nodes));
+        if (!mermaid_json_obj_add(obj, "nodes", serialize_nodes(doc->nodes))) { json_free(obj); return NULL; }
     }
     if (doc->transitions) {
-        (void)json_object_add_checked(obj, "transitions", serialize_transitions(doc->transitions));
+        if (!mermaid_json_obj_add(obj, "transitions", serialize_transitions(doc->transitions))) { json_free(obj); return NULL; }
     }
     return obj;
 }
@@ -133,9 +158,9 @@ static json_value_t* serialize_nodes(StateNode* n) {
             json_object_set_string(obj, "description", n->description);
         }
         if (n->doc) {
-            (void)json_object_add_checked(obj, "doc", serialize_doc(n->doc));
+            if (!mermaid_json_obj_add(obj, "doc", serialize_doc(n->doc))) { json_free(obj); return NULL; }
         }
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         n = n->next;
     }
     return arr;
@@ -150,7 +175,7 @@ static json_value_t* serialize_transitions(StateTransition* t) {
         if (t->description) {
             json_object_set_string(obj, "description", t->description);
         }
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         t = t->next;
     }
     return arr;
@@ -167,7 +192,7 @@ char* statediagram_to_json(StateDiagram* diagram) {
     }
 
     if (diagram->root) {
-        (void)json_object_add_checked(root, "root", serialize_doc(diagram->root));
+        if (!mermaid_json_obj_add(root, "root", serialize_doc(diagram->root))) { json_free(root); return NULL; }
     }
 
     size_t len;

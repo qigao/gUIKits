@@ -5,6 +5,31 @@
 #include "classdiagram_parser_gen.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 // Lexer and Parser functions (generated)
 void *ClassParserAlloc(void *(*mallocProc)(size_t));
 void ClassParser(void *yyp, int yymajor, void* yyminor, ClassParserContext *ctx);
@@ -141,7 +166,7 @@ static json_value_t* serialize_members(ClassMember* m) {
         json_object_set_bool(obj, "isStatic", m->is_static);
         json_object_set_bool(obj, "isAbstract", m->is_abstract);
         json_object_set_bool(obj, "isMethod", m->is_method);
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         m = m->next;
     }
     return arr;
@@ -153,8 +178,8 @@ static json_value_t* serialize_classes(ClassNode* n) {
         json_value_t* obj = json_create_object();
         json_object_set_string(obj, "name", n->name ? n->name : "");
         if (n->annotation) json_object_set_string(obj, "annotation", n->annotation);
-        (void)json_object_add_checked(obj, "members", serialize_members(n->members));
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_obj_add(obj, "members", serialize_members(n->members))) { json_free(obj); return NULL; }
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         n = n->next;
     }
     return arr;
@@ -171,7 +196,7 @@ static json_value_t* serialize_relationships(ClassRelationship* r) {
         if (r->from_cardinality) json_object_set_string(obj, "fromCardinality", r->from_cardinality);
         if (r->to_cardinality) json_object_set_string(obj, "toCardinality", r->to_cardinality);
         json_object_set_bool(obj, "isDotted", r->is_dotted);
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         r = r->next;
     }
     return arr;
@@ -184,8 +209,8 @@ char* classdiagram_to_json(ClassDiagram* diagram) {
     if (diagram->title) {
         json_object_set_string(root, "title", diagram->title);
     }
-    (void)json_object_add_checked(root, "classes", serialize_classes(diagram->classes));
-    (void)json_object_add_checked(root, "relationships", serialize_relationships(diagram->relationships));
+    if (!mermaid_json_obj_add(root, "classes", serialize_classes(diagram->classes))) { json_free(root); return NULL; }
+    if (!mermaid_json_obj_add(root, "relationships", serialize_relationships(diagram->relationships))) { json_free(root); return NULL; }
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

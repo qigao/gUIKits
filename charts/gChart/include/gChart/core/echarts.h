@@ -19,6 +19,7 @@
 
 namespace gcanvas {
 class Context;
+class Image;
 }
 namespace gUIkits {
 class RenderCommandList;
@@ -63,6 +64,16 @@ public:
     bool setOptionJson(std::string_view jsonText, std::string& error, bool notMerge = false);
     void appendData(int seriesIndex, const Option& data);
     void appendData(const Option& params);
+
+    // Zero-JSON typed columnar data fast paths (for large / high-frequency numeric series)
+    void setTypedSeriesData(int seriesIndex, TypedSeriesData data);
+    void appendTypedData(int seriesIndex, const TypedSeriesData& data);
+    void clearTypedSeriesData();
+
+    // Custom C++ formatter callbacks (take precedence over JSON template strings)
+    void setTooltipFormatter(TooltipFormatterFn fn);
+    void setAxisLabelFormatter(AxisLabelFormatterFn fn);
+
     void clear();
     const Option& getOption() const { return optionManager_.getOption(); }
 
@@ -200,6 +211,10 @@ private:
     bool propagatingAction_ = false;
 
     std::unordered_map<std::string, std::vector<EventHandler>> listeners_;
+    std::unordered_map<int, TypedSeriesData> typedSeriesData_;
+    FormatterCallbacks formatters_;
+    const ::gcanvas::Context* gcanvasRasterContext_ = nullptr;
+    std::vector<::gcanvas::Image*> gcanvasRasterSlots_;
 };
 
 // Multi-chart linking & theme registration (mirrors echarts.connect / disconnect / registerTheme)

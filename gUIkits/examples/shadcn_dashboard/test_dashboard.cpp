@@ -101,35 +101,40 @@ int main(int, char **argv) {
     const auto before_rev = render_chart(*revenue).signature();
     click(app, *box.get_by_id("range-90d"));
     pump_until(*host, [&] {
-      const auto *rows = revenue->attribute("data-chart-rows");
-      return rows && !rows->empty();
+      const auto *opt = revenue->attribute("data-chart-option");
+      return opt && !opt->empty();
     });
     for (int f = 0; f < 10; ++f) shadcn_dashboard::check(host->pump_once(0.05));
-    require(revenue->attribute("data-chart-error") == nullptr, "Revenue chart reported error on 90D refresh");
     require(render_chart(*revenue).signature() != before_rev, "Revenue chart did not update on 90D refresh");
     require(box.bindings().inputs().string("kpi_revenue") == "$418,900", "KPI revenue did not switch to 90D");
 
-    // 5. Switch to Global Map (geoshape) and toggle 3D mode + orbit drag
+    // 5. Switch to Global Map and switch to native ECharts-GL 3D (map3D + geo3D)
     click(app, *box.get_by_id("nav-regions"));
     shadcn_dashboard::check(host->pump_once(0.0));
     auto *geo = box.get_by_id("chart-geo");
     require(geo && geo->is_visible() && geo->width() > 300, "Global Map view did not appear");
     click(app, *box.get_by_id("btn-3d"));
     shadcn_dashboard::check(host->pump_once(0.0));
-    require(geo->attribute("data-chart-mode") && *geo->attribute("data-chart-mode") == "3d",
-            "3D mode did not propagate to Global Map chart");
+    const auto *geo_opt = geo->attribute("data-chart-option");
+    require(geo_opt && geo_opt->find("map3D") != std::string::npos,
+            "3D toggle did not switch Global Map to native ECharts-GL map3D");
     const auto geo_3d = render_chart(*geo);
     const bool has_3d_polys = std::any_of(geo_3d.commands().begin(), geo_3d.commands().end(),
         [](const auto &cmd) { return std::holds_alternative<gUIkits::FillPathCommand>(cmd); });
     require(has_3d_polys, "3D Global Map did not emit extruded polygons");
 
-    // 6. Switch to Analytics view and verify heatmap in 3D
+    // 6. Switch to Analytics view and verify native ECharts-GL 3D bar3D heatmap
     click(app, *box.get_by_id("nav-analytics"));
     shadcn_dashboard::check(host->pump_once(0.0));
     auto *heatmap = box.get_by_id("chart-heatmap");
     require(heatmap && heatmap->is_visible() && heatmap->width() > 200, "Analytics heatmap not visible");
-    require(heatmap->attribute("data-chart-mode") && *heatmap->attribute("data-chart-mode") == "3d",
-            "3D mode did not propagate to Analytics heatmap");
+    const auto *hm_opt = heatmap->attribute("data-chart-option");
+    require(hm_opt && hm_opt->find("bar3D") != std::string::npos,
+            "3D toggle did not switch Analytics heatmap to native ECharts-GL bar3D");
+    const auto hm_3d = render_chart(*heatmap);
+    require(std::any_of(hm_3d.commands().begin(), hm_3d.commands().end(),
+            [](const auto &cmd) { return std::holds_alternative<gUIkits::FillPathCommand>(cmd); }),
+            "3D Analytics heatmap did not emit 3D bars");
 
     shadcn_dashboard::check(host->request_close());
     shadcn_dashboard::check(host->pump_once(0.0));

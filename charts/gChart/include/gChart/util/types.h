@@ -1,6 +1,6 @@
 #pragma once
 
-#include <nlohmann/json.hpp>
+#include "gChart/json/value.h"
 
 #include <cmath>
 #include <cstdint>
@@ -11,8 +11,8 @@
 
 namespace gChart {
 
-// ECharts declarative Option JSON object (mirrors ECBasicOption / ECUnitOption)
-using Option = nlohmann::json;
+// ECharts declarative Option JSON object backed by Salts::JsonParser
+using Option = JsonValue;
 
 enum class Orient { Horizontal, Vertical };
 

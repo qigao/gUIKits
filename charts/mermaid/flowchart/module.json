@@ -16,8 +16,7 @@
           "chart_ui"
         ],
         "includeDirs": [
-          "src",
-          "$root/vendor/tinyfsm"
+          "src"
         ]
       },
       "sources": {
@@ -27,8 +26,7 @@
           "src/flowchart_parser_wrapper.c",
           "src/flowchart_renderer.cpp",
           "src/guikits_flowchart.cpp",
-          "src/flowchart_curve.cpp",
-          "src/flex_flowchart.cpp"
+          "src/flowchart_curve.cpp"
         ]
       },
       "variants": [
@@ -119,21 +117,18 @@
     }
   },
   "tests": {
-    "flowchart_flex_test": {
+    "flowchart_guikits_test": {
       "private": {
         "deps": [
           "mermaid_flowchart",
           "chart_ui",
           "scene",
           "tinytest"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
         ]
       },
       "sources": {
         "files": [
-          "tests/test_flex.cpp"
+          "tests/test_guikits_flowchart.cpp"
         ]
       },
       "variants": [
@@ -149,7 +144,7 @@
           }
         }
       ],
-      "name": "flowchart_flex_test",
+      "name": "flowchart_guikits_test",
       "labels": [
         "charts"
       ]
@@ -158,9 +153,6 @@
       "private": {
         "deps": [
           "mermaid_flowchart"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
         ],
         "defines": {
           "GOLDEN_DIR": "\"$root/charts/mermaid/golden/flowchart\""
@@ -199,9 +191,6 @@
       "private": {
         "deps": [
           "mermaid_flowchart"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
         ]
       },
       "sources": {
@@ -233,9 +222,6 @@
           "mermaid_flowchart",
           "tinytest",
           "json_parser"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm"
         ],
         "defines": {
           "GOLDEN_DIR": "\"$root/charts/mermaid/golden/flowchart\"",

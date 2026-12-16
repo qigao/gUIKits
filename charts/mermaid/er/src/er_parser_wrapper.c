@@ -5,6 +5,31 @@
 #include "er_parser_gen.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 void *ERParserAlloc(void *(*mallocProc)(size_t));
 void ERParser(void *yyp, int yymajor, void* yyminor, ERParserContext *ctx);
 void ERParserFree(void *p, void (*freeProc)(void*));
@@ -118,9 +143,9 @@ char* er_to_json(ERDiagram* diagram) {
     json_value_t* root = json_create_object();
     json_object_set_string(root, "direction", "TB"); // Default
     json_object_set_string(root, "type", "erDiagram");
-    (void)json_object_add_checked(root, "classDefs", json_create_object());
-    (void)json_object_add_checked(root, "classes", json_create_object());
-    (void)json_object_add_checked(root, "styles", json_create_object());
+    if (!mermaid_json_obj_add(root, "classDefs", json_create_object())) { json_free(root); return NULL; }
+    if (!mermaid_json_obj_add(root, "classes", json_create_object())) { json_free(root); return NULL; }
+    if (!mermaid_json_obj_add(root, "styles", json_create_object())) { json_free(root); return NULL; }
 
     // Entities
     json_value_t* entities_obj = json_create_object();
@@ -138,16 +163,16 @@ char* er_to_json(ERDiagram* diagram) {
                 if (a->type) json_object_set_string(a_obj, "type", a->type);
                 if (a->keys) json_object_set_string(a_obj, "keys", a->keys);
                 if (a->comment) json_object_set_string(a_obj, "comment", a->comment);
-                (void)json_array_add_checked(attrs_arr, a_obj);
+                if (!mermaid_json_arr_add(attrs_arr, a_obj)) { json_free(attrs_arr); return NULL; }
                 a = a->next;
             }
-            (void)json_object_add_checked(e_obj, "attributes", attrs_arr);
-            (void)json_object_add_checked(entities_obj, e->name, e_obj);
+            if (!mermaid_json_obj_add(e_obj, "attributes", attrs_arr)) { json_free(e_obj); return NULL; }
+            if (!mermaid_json_obj_add(entities_obj, e->name, e_obj)) { json_free(entities_obj); return NULL; }
             // Hint: In render-basic.json, entities is a map, keyed by name.
         }
         e = e->next;
     }
-    (void)json_object_add_checked(root, "entities", entities_obj);
+    if (!mermaid_json_obj_add(root, "entities", entities_obj)) { json_free(root); return NULL; }
 
     // Relationships
     json_value_t* rels_arr = json_create_array();
@@ -162,12 +187,12 @@ char* er_to_json(ERDiagram* diagram) {
         json_object_set_string(spec, "cardA", map_cardinality(r->card1));
         json_object_set_string(spec, "cardB", map_cardinality(r->card2));
         json_object_set_string(spec, "relType", map_rel_type(r->type));
-        (void)json_object_add_checked(r_obj, "relSpec", spec);
+        if (!mermaid_json_obj_add(r_obj, "relSpec", spec)) { json_free(r_obj); return NULL; }
 
-        (void)json_array_add_checked(rels_arr, r_obj);
+        if (!mermaid_json_arr_add(rels_arr, r_obj)) { json_free(rels_arr); return NULL; }
         r = r->next;
     }
-    (void)json_object_add_checked(root, "relationships", rels_arr);
+    if (!mermaid_json_obj_add(root, "relationships", rels_arr)) { json_free(root); return NULL; }
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

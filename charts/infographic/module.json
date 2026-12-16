@@ -1,31 +1,47 @@
 {
   "targets": {
-    "flexinfographic": {
+    "infographic": {
       "kind": "static",
       "public": {
         "deps": [
-          "infographic_core",
-          "infographic_layout_grid",
-          "infographic_layout_timeline",
-          "infographic_layout_funnel",
-          "infographic_layout_pie",
-          "infographic_layout_bar",
-          "infographic_layout_swot",
-          "infographic_layout_tree",
-          "infographic_layout_zigzag",
-          "infographic_layout_circular",
-          "infographic_layout_roadmap"
+          "scene",
+          "chart_ui"
+        ],
+        "includeDirs": [
+          "include/infographic"
+        ]
+      },
+      "private": {
+        "deps": [
+          "graphlayout"
         ]
       },
       "sources": {
         "files": [
-          "src/layout_renderer_factory.cpp"
-        ]
-      },
-      "private": {
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
+          "src/ir/unified_infographic.cpp",
+          "src/parser/unified_parser.cpp",
+          "src/flexinfographic_new.cpp",
+          "src/guikits_infographic.cpp",
+          "src/infographic_component.cpp",
+          "src/render_helpers.cpp",
+          "src/layout_renderer_factory.cpp",
+          "src/layout/layout_engine.cpp",
+          "src/layouts/bar_layout_renderer.cpp",
+          "src/layouts/circular_layout_renderer.cpp",
+          "src/layouts/funnel_layout_renderer.cpp",
+          "src/layouts/grid_layout_renderer.cpp",
+          "src/layouts/pie_layout_renderer.cpp",
+          "src/layouts/roadmap_layout_renderer.cpp",
+          "src/layouts/swot_layout_renderer.cpp",
+          "src/layouts/timeline_layout_renderer.cpp",
+          "src/layouts/tree_layout_renderer.cpp",
+          "src/layouts/zigzag_layout_renderer.cpp",
+          "src/renderer/template_renderer.cpp",
+          "src/renderer/list_renderer.cpp",
+          "src/renderer/sequence_renderer.cpp",
+          "src/renderer/compare_renderer.cpp",
+          "src/renderer/chart_renderer.cpp",
+          "src/renderer/hierarchy_renderer.cpp"
         ]
       },
       "variants": [
@@ -42,15 +58,11 @@
         }
       ]
     },
-    "flexinfographic_example": {
+    "infographic_example": {
       "kind": "executable",
       "private": {
         "deps": [
-          "flexinfographic"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
+          "infographic"
         ]
       },
       "sources": {
@@ -71,194 +83,13 @@
           }
         }
       ]
-    },
-    "infographic_core": {
-      "kind": "static",
-      "public": {
-        "deps": [
-          "scene",
-          "chart_ui"
-        ],
-        "includeDirs": [
-          "include/infographic",
-          "$builddir/generated/charts/infographic"
-        ]
-      },
-      "private": {
-        "deps": [
-          "graphlayout"
-        ],
-        "includeDirs": [
-          "compiler",
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
-        ]
-      },
-      "sources": {
-        "files": [
-          "$builddir/generated/charts/infographic/infographic_lexer_gen.cpp",
-          "$builddir/generated/charts/infographic/infographic_parser_gen.cpp",
-          "compiler/infographic_parser.cpp",
-          "src/ir/unified_infographic.cpp",
-          "src/parser/unified_parser.cpp",
-          "src/flexinfographic_new.cpp",
-          "src/guikits_infographic.cpp",
-          "src/infographic_component.cpp",
-          "src/render_helpers.cpp",
-          "src/layout/layout_engine.cpp",
-          "src/renderer/template_renderer.cpp",
-          "src/renderer/list_renderer.cpp",
-          "src/renderer/sequence_renderer.cpp",
-          "src/renderer/compare_renderer.cpp",
-          "src/renderer/chart_renderer.cpp",
-          "src/renderer/hierarchy_renderer.cpp"
-        ]
-      },
-      "preTasks": [
-        {
-          "name": "infographic_parser_gen_grammar",
-          "builtin": "copy_if_different",
-          "inputs": [
-            "compiler/infographic_grammar.y"
-          ],
-          "outputs": [
-            "$builddir/generated/charts/infographic/infographic_parser_gen.y"
-          ]
-        },
-        {
-          "name": "infographic_parser_gen_lemon",
-          "tool": "lemon",
-          "args": [
-            "-q",
-            "$builddir/generated/charts/infographic/infographic_parser_gen.y"
-          ],
-          "inputs": [
-            "$builddir/generated/charts/infographic/infographic_parser_gen.y",
-            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
-            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
-          ],
-          "outputs": [
-            "$builddir/generated/charts/infographic/infographic_parser_gen.c",
-            "$builddir/generated/charts/infographic/infographic_parser_gen.h"
-          ]
-        },
-        {
-          "name": "infographic_parser_gen_cpp",
-          "builtin": "copy_if_different",
-          "inputs": [
-            "$builddir/generated/charts/infographic/infographic_parser_gen.c"
-          ],
-          "outputs": [
-            "$builddir/generated/charts/infographic/infographic_parser_gen.cpp"
-          ]
-        },
-        {
-          "name": "infographic_lexer_gen_re2c",
-          "tool": "re2c",
-          "args": [
-            "-o",
-            "$builddir/generated/charts/infographic/infographic_lexer_gen.cpp",
-            "$moduledir/compiler/infographic_lexer.re"
-          ],
-          "inputs": [
-            "compiler/infographic_lexer.re",
-            "$builddir/generated/charts/infographic/infographic_parser_gen.h"
-          ],
-          "outputs": [
-            "$builddir/generated/charts/infographic/infographic_lexer_gen.cpp"
-          ]
-        }
-      ],
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ]
     }
   },
   "tests": {
-    "flexinfographic_dsl_test": {
+    "infographic_layouts_test": {
       "private": {
         "deps": [
-          "flexinfographic"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
-        ]
-      },
-      "sources": {
-        "files": [
-          "tests/test_dsl_parser.cpp"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ],
-      "name": "FlexInfographicDslTest",
-      "labels": [
-        "charts"
-      ]
-    },
-    "flexinfographic_e2e_test": {
-      "private": {
-        "deps": [
-          "flexinfographic"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
-        ]
-      },
-      "sources": {
-        "files": [
-          "tests/test_e2e_pipeline.cpp"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ],
-      "name": "FlexInfographicE2ETest",
-      "labels": [
-        "charts"
-      ]
-    },
-    "flexinfographic_new_templates_test": {
-      "private": {
-        "deps": [
-          "flexinfographic"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
+          "infographic"
         ]
       },
       "sources": {
@@ -279,19 +110,15 @@
           }
         }
       ],
-      "name": "FlexInfographicNewTemplatesTest",
+      "name": "InfographicLayoutsTest",
       "labels": [
         "charts"
       ]
     },
-    "flexinfographic_tests": {
+    "infographic_tests": {
       "private": {
         "deps": [
-          "flexinfographic"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
+          "infographic"
         ]
       },
       "sources": {
@@ -312,20 +139,16 @@
           }
         }
       ],
-      "name": "FlexInfographicTests",
+      "name": "InfographicTests",
       "labels": [
         "charts"
       ]
     },
-    "flexinfographic_unified_parser_test": {
+    "infographic_unified_parser_test": {
       "private": {
         "deps": [
-          "flexinfographic",
+          "infographic",
           "tinytest"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
         ]
       },
       "sources": {
@@ -346,7 +169,7 @@
           }
         }
       ],
-      "name": "FlexInfographicUnifiedParserTest",
+      "name": "InfographicUnifiedParserTest",
       "labels": [
         "charts"
       ]

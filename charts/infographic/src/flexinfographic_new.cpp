@@ -58,7 +58,7 @@ ParseResult FlexInfographic::parse(const std::string& infographic_text) {
 std::string FlexInfographic::infographic_to_svg(const std::string& infographic_text) {
     auto result = parse(infographic_text);
     if (!result.success) {
-        return "<!-- Parse Error: " + result.get_error() + " -->";
+        throw std::invalid_argument("Infographic parse error: " + result.get_error());
     }
     return render_svg(*result.infographic);
 }

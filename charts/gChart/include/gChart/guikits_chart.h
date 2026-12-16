@@ -21,10 +21,10 @@ using ChartSpecResolver =
     std::function<std::shared_ptr<const gChart::Option>(std::string_view)>;
 
 /// Registers a leaf XML <chart spec="..." option="..." theme="..." group="..."/> widget
-/// backed by the host's ECharts option catalog (and/or dynamic Toad attributes:
+/// backed directly by gChart::ECharts (and reactive attributes:
 /// data-chart-option, data-chart-not-merge, data-chart-action, data-chart-append,
-/// data-chart-clear, data-chart-theme, data-chart-group, data-chart-rows,
-/// data-chart-selection, data-chart-mode, data-chart-yaw, data-chart-pitch).
+/// data-chart-clear, data-chart-theme, data-chart-group, data-chart-selection,
+/// data-chart-selection-series, data-chart-animate, data-chart-duration, data-chart-easing).
 gUIkits::WidgetRegistryError register_chart_widget(gUIkits::WidgetRegistry& registry,
                                                   ChartSpecResolver resolve);
 

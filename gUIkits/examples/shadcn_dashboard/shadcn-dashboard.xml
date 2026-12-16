@@ -1,6 +1,7 @@
 <ui name="ShadcnDashboard" xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:bind">
   <main id="shadcn-dashboard" class="shadcn-ui" data-section="overview" bind:class_dark="$dark">
     <bundle-sync id="bundle-sync" class="is-hidden" bind:value="$dashboard_bundle"/>
+    <bundle-sync id="mode-sync" class="is-hidden" bind:value="$chart_mode"/>
     <aside id="sidebar" aria-label="Workspace navigation">
       <div class="brand-row">
         <div class="brand-mark">A</div>

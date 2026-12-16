@@ -286,6 +286,16 @@ public:
                 commands.draw_rect(0, y, tab, height * 0.2f, 0, fill, stroke, stroke_width);
             return;
         }
+        if (shape_ == DG_SHAPE_FOLDER) {
+            // Split folder into two convex primitives (tab trapezoid + body rect) so every polygon is convex.
+            const std::string tab = polygon_path(
+                {{0.0, 0.0}, {width * 0.42, 0.0}, {width * 0.52, fold}, {0.0, fold}});
+            commands.fill_path(tab, fill);
+            commands.stroke_path(tab, stroke, stroke_width);
+            commands.draw_rect(0.0f, fold, width, std::max(0.0f, height - fold), 0.0f,
+                               fill, stroke, stroke_width);
+            return;
+        }
         std::vector<Point> points;
         switch (shape_) {
         case DG_SHAPE_DIAMOND:
@@ -300,10 +310,6 @@ public:
             break;
         case DG_SHAPE_NOTE:
             points = {{0, 0}, {width - fold, 0}, {width, fold}, {width, height}, {0, height}};
-            break;
-        case DG_SHAPE_FOLDER:
-            points = {{0, 0}, {width * 0.42, 0}, {width * 0.52, fold},
-                      {width, fold}, {width, height}, {0, height}};
             break;
         default:
             points = {{width * 0.25, 0.0}, {width * 0.75, 0.0},
@@ -357,14 +363,16 @@ public:
         if (!directed_) return;
         const Point tip = points_.back();
         size_t previous = points_.size() - 1;
+        double dx = 0.0;
+        double dy = 0.0;
         while (previous > 0) {
             --previous;
-            const double dx = tip.x - points_[previous].x;
-            const double dy = tip.y - points_[previous].y;
+            dx = tip.x - points_[previous].x;
+            dy = tip.y - points_[previous].y;
             if (dx * dx + dy * dy > 0.0001) break;
         }
-        const double angle = std::atan2(tip.y - points_[previous].y,
-                                        tip.x - points_[previous].x);
+        if (dx * dx + dy * dy <= 0.0001) return;
+        const double angle = std::atan2(dy, dx);
         const Point left{
             tip.x - kArrowLength * std::cos(angle - kArrowHalfAngleRadians),
             tip.y - kArrowLength * std::sin(angle - kArrowHalfAngleRadians)};
@@ -644,9 +652,16 @@ gUIkits::Element* create_guikits_dotgraph(
                 horizontal = std::abs(b.x - a.x) >= std::abs(b.y - a.y);
             }
             const float label_font_size = options.font_size * transform.scale;
+            float visual_cols = 0.0f;
+            for (std::size_t bi = 0; bi < edge.label.size();) {
+                const unsigned char ch = static_cast<unsigned char>(edge.label[bi]);
+                if (ch < 0x80) { visual_cols += 1.0f; bi += 1; }
+                else if ((ch & 0xE0) == 0xC0) { visual_cols += 1.0f; bi += 2; }
+                else if ((ch & 0xF0) == 0xE0) { visual_cols += 1.85f; bi += 3; }
+                else { visual_cols += 1.85f; bi += 4; }
+            }
             const float label_width = std::max(
-                static_cast<float>(edge.label.size()) *
-                    label_font_size * 0.6f + kEdgeLabelPadding,
+                visual_cols * label_font_size * 0.6f + kEdgeLabelPadding,
                 label_font_size);
             const float label_height = label_font_size + kEdgeLabelHeightPadding;
             const float label_x = static_cast<float>(label_center.x) +

@@ -64,12 +64,7 @@ TidyTreeStatus layout_mindmap(const MindmapDiagram& diagram,
         if (current.first->parent &&
             (current.second == TreeNoParent || nodes[current.second] != current.first->parent))
             return error(TidyTreeError::InvalidParent, "Mindmap parent pointer mismatch");
-        std::pair<double,double> size;
-        try {
-            size = measure(*current.first);
-        } catch (...) {
-            return error(TidyTreeError::InvalidNode, "Mindmap measurement callback failed");
-        }
+        const std::pair<double,double> size = measure(*current.first);
         const auto index=nodes.size();
         forest.nodes.push_back({"mindmap:"+std::to_string(index),size.first,size.second,current.second});
         nodes.push_back(current.first);

@@ -5,6 +5,31 @@
 #include "gantt_parser_gen.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 // Lexer and Parser functions (generated)
 void *GanttParserAlloc(void *(*mallocProc)(size_t));
 void GanttParser(void *yyp, int yymajor, void* yyminor, GanttParserContext *ctx);
@@ -98,7 +123,7 @@ char* gantt_to_json(GanttDiagram* diagram) {
     if (diagram->axis_format) {
         json_object_set_string(root, "axisFormat", diagram->axis_format);
     }
-    (void)json_object_add_checked(root, "clickEvents", json_create_array());
+    if (!mermaid_json_obj_add(root, "clickEvents", json_create_array())) { json_free(root); return NULL; }
     json_object_set_string(root, "dateFormat", diagram->date_format ? diagram->date_format : "");
     if (diagram->excludes) {
         json_object_set_string(root, "excludes", diagram->excludes);
@@ -141,16 +166,16 @@ char* gantt_to_json(GanttDiagram* diagram) {
                 json_object_set_string(t_obj, "status", status_str);
             }
             
-            (void)json_array_add_checked(tasks_arr, t_obj);
+            if (!mermaid_json_arr_add(tasks_arr, t_obj)) { json_free(tasks_arr); return NULL; }
             t = t->next;
         }
-        (void)json_object_add_checked(s_obj, "tasks", tasks_arr);
-        (void)json_array_add_checked(sections_arr, s_obj);
+        if (!mermaid_json_obj_add(s_obj, "tasks", tasks_arr)) { json_free(s_obj); return NULL; }
+        if (!mermaid_json_arr_add(sections_arr, s_obj)) { json_free(sections_arr); return NULL; }
         s = s->next;
     }
-    (void)json_object_add_checked(root, "sections", sections_arr);
+    if (!mermaid_json_obj_add(root, "sections", sections_arr)) { json_free(root); return NULL; }
     
-    (void)json_object_add_checked(root, "tasks", json_create_array());
+    if (!mermaid_json_obj_add(root, "tasks", json_create_array())) { json_free(root); return NULL; }
     json_object_set_string(root, "title", diagram->title ? diagram->title : "");
     json_object_set_bool(root, "topAxis", diagram->top_axis ? true : false);
     json_object_set_string(root, "type", "gantt");

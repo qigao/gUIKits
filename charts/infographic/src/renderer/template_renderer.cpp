@@ -61,10 +61,10 @@ void TemplateRenderer::svg_rect(std::ostream& os, int x, int y, int w, int h,
                                 const std::string& fill, int rx, float opacity,
                                 const std::string& stroke, int stroke_width) {
     os << "<rect x=\"" << x << "\" y=\"" << y << "\" width=\"" << w << "\" height=\"" << h
-       << "\" fill=\"" << fill << "\"";
+       << "\" fill=\"" << escape_xml(fill) << "\"";
     if (rx > 0) os << " rx=\"" << rx << "\"";
     if (opacity < 1.0f) os << " opacity=\"" << opacity << "\"";
-    if (!stroke.empty()) os << " stroke=\"" << stroke << "\" stroke-width=\"" << stroke_width << "\"";
+    if (!stroke.empty()) os << " stroke=\"" << escape_xml(stroke) << "\" stroke-width=\"" << stroke_width << "\"";
     os << "/>\n";
 }
 
@@ -72,23 +72,23 @@ void TemplateRenderer::svg_circle(std::ostream& os, int cx, int cy, int r,
                                   const std::string& fill, float opacity,
                                   const std::string& stroke, int stroke_width) {
     os << "<circle cx=\"" << cx << "\" cy=\"" << cy << "\" r=\"" << r
-       << "\" fill=\"" << fill << "\"";
+       << "\" fill=\"" << escape_xml(fill) << "\"";
     if (opacity < 1.0f) os << " opacity=\"" << opacity << "\"";
-    if (!stroke.empty()) os << " stroke=\"" << stroke << "\" stroke-width=\"" << stroke_width << "\"";
+    if (!stroke.empty()) os << " stroke=\"" << escape_xml(stroke) << "\" stroke-width=\"" << stroke_width << "\"";
     os << "/>\n";
 }
 
 void TemplateRenderer::svg_line(std::ostream& os, int x1, int y1, int x2, int y2,
                                 const std::string& stroke, int stroke_width) {
     os << "<line x1=\"" << x1 << "\" y1=\"" << y1 << "\" x2=\"" << x2 << "\" y2=\"" << y2
-       << "\" stroke=\"" << stroke << "\" stroke-width=\"" << stroke_width << "\"/>\n";
+       << "\" stroke=\"" << escape_xml(stroke) << "\" stroke-width=\"" << stroke_width << "\"/>\n";
 }
 
 void TemplateRenderer::svg_text(std::ostream& os, int x, int y, const std::string& text,
                                 int font_size, const std::string& fill,
                                 const std::string& anchor, bool bold) {
-    os << "<text x=\"" << x << "\" y=\"" << y << "\" text-anchor=\"" << anchor
-       << "\" font-size=\"" << font_size << "\" fill=\"" << fill << "\"";
+    os << "<text x=\"" << x << "\" y=\"" << y << "\" text-anchor=\"" << escape_xml(anchor)
+       << "\" font-size=\"" << font_size << "\" fill=\"" << escape_xml(fill) << "\"";
     if (bold) os << " font-weight=\"bold\"";
     os << ">" << escape_xml(text) << "</text>\n";
 }
@@ -96,7 +96,7 @@ void TemplateRenderer::svg_text(std::ostream& os, int x, int y, const std::strin
 void TemplateRenderer::svg_path(std::ostream& os, const std::string& d,
                                 const std::string& fill, const std::string& stroke,
                                 int stroke_width) {
-    os << "<path d=\"" << d << "\" fill=\"" << fill << "\" stroke=\"" << stroke
+    os << "<path d=\"" << escape_xml(d) << "\" fill=\"" << escape_xml(fill) << "\" stroke=\"" << escape_xml(stroke)
        << "\" stroke-width=\"" << stroke_width << "\"/>\n";
 }
 

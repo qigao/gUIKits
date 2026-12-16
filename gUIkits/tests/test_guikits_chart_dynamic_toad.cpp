@@ -161,7 +161,8 @@ bool test_dynamic_toad_fetch_morph_and_hover() {
   )toad";
 
   std::string error;
-  const auto sales = gChart::parse_chart_option(R"json({
+  gChart::Option parsed_sales;
+  REQUIRE(gChart::parse_option(R"json({
     "title": { "text": "Revenue" },
     "legend": { "show": true },
     "xAxis": { "type": "category", "data": ["Jan", "Feb"] },
@@ -170,8 +171,8 @@ bool test_dynamic_toad_fetch_morph_and_hover() {
       { "name": "Retail", "type": "bar", "data": [{ "id": "jan", "name": "Jan", "value": [0, 20] }] },
       { "name": "Wholesale", "type": "bar", "data": [{ "id": "feb", "name": "Feb", "value": [1, 80] }] }
     ]
-  })json", error);
-  REQUIRE(sales != nullptr, error);
+  })json", parsed_sales, error), error);
+  const auto sales = std::make_shared<gChart::Option>(std::move(parsed_sales));
 
   auto widgets = gUIkits::WidgetRegistry::builtins();
   REQUIRE(!gChart::api::register_chart_widget(
@@ -188,10 +189,10 @@ bool test_dynamic_toad_fetch_morph_and_hover() {
         }
         if (op == "poll" || payload == "q3") {
           return gChart::api::ChartDataResponse::success(
-              R"([{"id":"jan","month":"Jan","series":"Retail","revenue":95},{"id":"feb","month":"Feb","series":"Wholesale","revenue":40}])");
+              R"({"option":{"series":[{"name":"Retail","type":"bar","data":[{"id":"jan","name":"Jan","value":[0,95]}]},{"name":"Wholesale","type":"bar","data":[{"id":"feb","name":"Feb","value":[1,40]}]}]},"notMerge":false})");
         }
         return gChart::api::ChartDataResponse::success(
-            R"([{"id":"jan","month":"Jan","series":"Retail","revenue":90},{"id":"feb","month":"Feb","series":"Wholesale","revenue":30}])");
+            R"({"option":{"series":[{"name":"Retail","type":"bar","data":[{"id":"jan","name":"Jan","value":[0,90]}]},{"name":"Wholesale","type":"bar","data":[{"id":"feb","name":"Feb","value":[1,30]}]}]},"notMerge":false})");
       });
 
   gUIkits::ApplicationServiceRegistryBuilder service_builder;
@@ -294,7 +295,7 @@ bool test_dynamic_toad_fetch_morph_and_hover() {
   const auto morph_frame_0 = render();
   REQUIRE(status->text() == "ok:1", "on_service_completion updated status binding");
   REQUIRE(chart->widget->needs_frame_update(*chart),
-          "data-chart-rows replacement starts smooth morph animation");
+          "data-chart-option replacement starts smooth morph animation");
   box.update_time(150.0f);
   const auto morph_frame_mid = render();
   REQUIRE(chart->widget->needs_frame_update(*chart),

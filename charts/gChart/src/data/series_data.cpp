@@ -418,6 +418,45 @@ void SeriesData::initFromOption(const Option& seriesOpt,
     (void)yAxisCategories;
 }
 
+void SeriesData::initFromTyped(const TypedSeriesData& typed) {
+    items_.clear();
+    appendTyped(typed);
+}
+
+void SeriesData::appendTyped(const TypedSeriesData& typed) {
+    const std::size_t nRows = typed.rowCount();
+    const std::size_t nCols = typed.columns.size();
+    if (nRows == 0 || nCols == 0) return;
+
+    const std::size_t baseIdx = items_.size();
+    items_.reserve(baseIdx + nRows);
+
+    const bool hasLabels = !typed.labels.empty();
+    for (std::size_t r = 0; r < nRows; ++r) {
+        DataItem di;
+        const std::size_t globalIdx = baseIdx + r;
+        di.rawIndex = static_cast<int>(globalIdx);
+        if (hasLabels && r < typed.labels.size()) {
+            di.name = typed.labels[r];
+            di.id = di.name;
+        } else {
+            di.id = std::to_string(globalIdx);
+        }
+        if (nCols == 1) {
+            di.values = {static_cast<double>(globalIdx), typed.columns[0][r]};
+            if (!di.name.empty()) di.strValues = {di.name, ""};
+        } else {
+            di.values.resize(nCols);
+            for (std::size_t c = 0; c < nCols; ++c) {
+                const auto& col = typed.columns[c];
+                di.values[c] = (r < col.size()) ? col[r] : std::numeric_limits<double>::quiet_NaN();
+            }
+            if (!di.name.empty()) di.strValues.push_back(di.name);
+        }
+        items_.push_back(std::move(di));
+    }
+}
+
 Extent SeriesData::getDataExtent(std::size_t dim, bool useStack) const {
     Extent ext;
     for (const auto& it : items_) {

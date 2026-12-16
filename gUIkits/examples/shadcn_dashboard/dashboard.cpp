@@ -11,7 +11,6 @@
 #include <gUIkits/widgets/input_widget.h>
 #include <gUIkits/widgets/select_widget.h>
 #include <gUIkits/widgets/table_widget.h>
-#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
@@ -98,11 +97,11 @@ bool contains_icase(std::string_view haystack, std::string_view needle) {
 
 std::shared_ptr<gChart::Option> parse_single_chart(const char *json_spec, const char *name) {
   std::string error;
-  auto opt = gChart::parse_chart_option(json_spec, error);
-  if (!opt) {
+  gChart::Option opt;
+  if (!gChart::parse_option(json_spec, opt, error)) {
     throw std::runtime_error(std::string("Cannot parse ") + name + " chart: " + error);
   }
-  return opt;
+  return std::make_shared<gChart::Option>(std::move(opt));
 }
 
 void register_dashboard_charts(WidgetRegistry &registry) {
@@ -200,67 +199,82 @@ double wave_value(uint64_t tick, int idx, double base, double scale, double amp,
 }
 
 std::string build_dashboard_bundle(std::string_view range, uint64_t tick) {
-  using nlohmann::json;
+  using gChart::Option;
   const double scale = (range == "7d") ? 0.65 : (range == "90d" ? 1.38 : 1.0);
 
-  json revenue = json::array();
-  constexpr std::array<const char *, 6> ids{"jan", "feb", "mar", "apr", "may", "jun"};
-  constexpr std::array<const char *, 6> months{"Jan", "Feb", "Mar", "Apr", "May", "Jun"};
-  constexpr std::array<const char *, 6> plans{"Enterprise", "Enterprise", "Pro", "Enterprise", "Pro", "Scale"};
   constexpr std::array<double, 6> rev_base{44, 58, 50, 76, 65, 90};
-  for (size_t i = 0; i < months.size(); ++i) {
-    revenue.push_back({
-        {"id", ids[i]},
-        {"month", months[i]},
-        {"plan", plans[i]},
-        {"revenue", wave_value(tick, static_cast<int>(i), rev_base[i], scale, 16.0)}
-    });
-  }
+  Option revenue{
+      {"legend", Option{{"show", true}}},
+      {"xAxis", Option{{"type", "category"}, {"data", Option::array({"Jan", "Feb", "Mar", "Apr", "May", "Jun"})}}},
+      {"yAxis", Option{{"type", "value"}}},
+      {"series", Option::array({
+          Option{{"name", "Enterprise"}, {"type", "bar"}, {"data", Option::array({
+              Option{{"id", "jan"}, {"name", "Jan"}, {"value", Option::array({0, wave_value(tick, 0, rev_base[0], scale, 16.0)})}},
+              Option{{"id", "feb"}, {"name", "Feb"}, {"value", Option::array({1, wave_value(tick, 1, rev_base[1], scale, 16.0)})}},
+              Option{{"id", "apr"}, {"name", "Apr"}, {"value", Option::array({3, wave_value(tick, 3, rev_base[3], scale, 16.0)})}}
+          })}},
+          Option{{"name", "Pro"}, {"type", "bar"}, {"data", Option::array({
+              Option{{"id", "mar"}, {"name", "Mar"}, {"value", Option::array({2, wave_value(tick, 2, rev_base[2], scale, 16.0)})}},
+              Option{{"id", "may"}, {"name", "May"}, {"value", Option::array({4, wave_value(tick, 4, rev_base[4], scale, 16.0)})}}
+          })}},
+          Option{{"name", "Scale"}, {"type", "bar"}, {"data", Option::array({
+              Option{{"id", "jun"}, {"name", "Jun"}, {"value", Option::array({5, wave_value(tick, 5, rev_base[5], scale, 16.0)})}}
+          })}}
+      })}
+  };
 
-  json channels = json::array();
+  Option ch_data = Option::array();
   constexpr std::array<const char *, 4> ch_names{"Direct", "Partners", "Self-Serve", "Marketplace"};
   constexpr std::array<double, 4> ch_base{46, 27, 18, 9};
   for (size_t i = 0; i < ch_names.size(); ++i) {
-    channels.push_back({
-        {"channel", ch_names[i]},
+    ch_data.push_back(Option{
+        {"name", ch_names[i]},
         {"value", wave_value(tick, static_cast<int>(i) + 1, ch_base[i], 1.0, 7.0, 5.0)}
     });
   }
+  Option channels{
+      {"legend", Option{{"show", true}}},
+      {"series", Option::array({Option{{"type", "pie"}, {"radius", Option::array({"45%", "72%"})}, {"data", ch_data}}})}
+  };
 
-  json traffic = json::array();
-  constexpr std::array<const char *, 7> days{"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+  Option tr_data = Option::array();
   constexpr std::array<double, 7> rps_base{36, 51, 63, 58, 79, 66, 74};
-  for (size_t i = 0; i < days.size(); ++i) {
-    traffic.push_back({
-        {"day", days[i]},
-        {"rps", wave_value(tick, static_cast<int>(i), rps_base[i], scale, 14.0)}
-    });
+  for (size_t i = 0; i < rps_base.size(); ++i) {
+    tr_data.push_back(wave_value(tick, static_cast<int>(i), rps_base[i], scale, 14.0));
   }
+  Option traffic{
+      {"xAxis", Option{{"type", "category"}, {"data", Option::array({"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"})}}},
+      {"yAxis", Option{{"type", "value"}}},
+      {"series", Option::array({Option{{"type", "line"}, {"smooth", true}, {"areaStyle", Option{{"opacity", 0.28}}}, {"data", tr_data}}})}
+  };
 
-  json heatmap = json::array();
-  constexpr std::array<const char *, 3> hm_days{"Mon", "Tue", "Wed"};
-  constexpr std::array<const char *, 3> hm_slots{"09:00", "13:00", "17:00"};
+  Option hm_data = Option::array();
   int idx = 0;
-  for (const auto *slot : hm_slots) {
-    for (const auto *day : hm_days) {
-      heatmap.push_back({
-          {"day", day},
-          {"slot", slot},
-          {"load", std::clamp(wave_value(tick, idx++, 56.0, 1.0, 32.0, 12.0), 12.0, 98.0)}
-      });
+  for (int yi = 0; yi < 3; ++yi) {
+    for (int xi = 0; xi < 3; ++xi) {
+      hm_data.push_back(Option::array({xi, yi, std::clamp(wave_value(tick, idx++, 56.0, 1.0, 32.0, 12.0), 12.0, 98.0)}));
     }
   }
+  Option heatmap{
+      {"xAxis", Option{{"type", "category"}, {"data", Option::array({"Mon", "Tue", "Wed"})}}},
+      {"yAxis", Option{{"type", "category"}, {"data", Option::array({"09:00", "13:00", "17:00"})}}},
+      {"visualMap", Option{{"min", 20}, {"max", 100}, {"show", false}}},
+      {"series", Option::array({Option{{"type", "heatmap"}, {"data", hm_data}}})}
+  };
 
-  json geo = json::array();
+  Option geo_data = Option::array();
   for (size_t i = 0; i < kContinents.size(); ++i) {
-    geo.push_back({
+    geo_data.push_back(Option{
         {"name", kContinents[i].name},
         {"value", std::clamp(wave_value(tick, static_cast<int>(i), kContinents[i].base, scale, 18.0, 18.0), 18.0, 140.0)},
         {"geometry", kContinents[i].geom}
     });
   }
+  Option geo{
+      {"series", Option::array({Option{{"type", "map"}, {"map", "world_continents"}, {"data", geo_data}}})}
+  };
 
-  json bundle{
+  Option bundle{
       {"revenue", revenue},
       {"channels", channels},
       {"traffic", traffic},
@@ -268,6 +282,35 @@ std::string build_dashboard_bundle(std::string_view range, uint64_t tick) {
       {"geo", geo}
   };
   return bundle.dump();
+}
+
+std::string build_geo_3d_option() {
+  return R"json({
+    "visualMap": { "min": 20, "max": 100, "show": false },
+    "geo3D": { "map": "world", "viewControl": { "alpha": 36, "beta": 10 } },
+    "series": [{ "type": "map3D", "map": "world", "data": [
+      { "name": "United States of America", "value": 84 },
+      { "name": "China", "value": 96 },
+      { "name": "Germany", "value": 73 },
+      { "name": "Brazil", "value": 47 },
+      { "name": "Australia", "value": 61 }
+    ]}]
+  })json";
+}
+
+std::string build_heatmap_3d_option() {
+  return R"json({
+    "visualMap": { "min": 20, "max": 100, "show": false },
+    "grid3D": { "boxWidth": 100, "boxDepth": 80 },
+    "xAxis3D": { "type": "category", "data": ["Mon", "Tue", "Wed"] },
+    "yAxis3D": { "type": "category", "data": ["09:00", "13:00", "17:00"] },
+    "zAxis3D": { "type": "value" },
+    "series": [{ "type": "bar3D", "data": [
+      [0, 0, 38], [1, 0, 64], [2, 0, 82],
+      [0, 1, 71], [1, 1, 53], [2, 1, 44],
+      [0, 2, 29], [1, 2, 61], [2, 2, 92]
+    ]}]
+  })json";
 }
 
 // Hidden 0x0 bridge widget that fans out a single chart.data/1 JSON bundle
@@ -368,31 +411,41 @@ void wire_bindings(Box &box) {
   targets.bind_attribute(element(box, "range-30d"), "aria-pressed", "range_30d_pressed");
   targets.bind_attribute(element(box, "range-90d"), "aria-pressed", "range_90d_pressed");
 
-  for (const char *chart_id : {"chart-revenue", "chart-channels", "chart-traffic", "chart-heatmap", "chart-geo"}) {
-    targets.bind_attribute(element(box, chart_id), "data-chart-mode", "chart_mode");
+  auto &mode_sync_el = element(box, "mode-sync");
+  if (auto *mode_sync = mode_sync_el.widget_as<BundleSyncWidget>()) {
+    mode_sync->set_callback([&box](const std::string &mode_val) {
+      const bool enable3d = (mode_val == "3d");
+      if (auto *geo = box.get_by_id("chart-geo")) {
+        geo->set_attribute("data-chart-option", enable3d ? build_geo_3d_option()
+            : gChart::Option::parse(build_dashboard_bundle("30d", 0))["geo"].dump());
+        geo->mark_paint_dirty();
+      }
+      if (auto *hm = box.get_by_id("chart-heatmap")) {
+        hm->set_attribute("data-chart-option", enable3d ? build_heatmap_3d_option()
+            : gChart::Option::parse(build_dashboard_bundle("30d", 0))["heatmap"].dump());
+        hm->mark_paint_dirty();
+      }
+    });
   }
 
   auto &sync_el = element(box, "bundle-sync");
   if (auto *sync = sync_el.widget_as<BundleSyncWidget>()) {
     sync->set_callback([&box](const std::string &payload) {
-      try {
-        const auto parsed = nlohmann::json::parse(payload);
-        if (!parsed.is_object()) return;
-        const std::array<std::pair<const char *, const char *>, 5> map{{
-            {"revenue", "chart-revenue"},
-            {"channels", "chart-channels"},
-            {"traffic", "chart-traffic"},
-            {"heatmap", "chart-heatmap"},
-            {"geo", "chart-geo"},
-        }};
-        for (const auto &[key, id] : map) {
-          if (parsed.contains(key) && parsed[key].is_array()) {
-            if (auto *chart = box.get_by_id(id)) {
-              chart->set_attribute("data-chart-rows", parsed[key].dump());
-            }
+      const auto parsed = gChart::Option::parse(payload);
+      if (!parsed.is_object()) return;
+      const std::array<std::pair<const char *, const char *>, 5> map{{
+          {"revenue", "chart-revenue"},
+          {"channels", "chart-channels"},
+          {"traffic", "chart-traffic"},
+          {"heatmap", "chart-heatmap"},
+          {"geo", "chart-geo"},
+      }};
+      for (const auto &[key, id] : map) {
+        if (parsed.contains(key) && parsed[key].is_object()) {
+          if (auto *chart = box.get_by_id(id)) {
+            chart->set_attribute("data-chart-option", parsed[key].dump());
           }
         }
-      } catch (...) {
       }
     });
   }

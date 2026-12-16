@@ -1,5 +1,30 @@
 #include "c4_parser_wrapper.h"
 #include "json_parser.h"
+
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -296,7 +321,7 @@ static json_value_t* serialize_element(C4Element* el) {
     if (el->tags) json_object_set_string(obj, "tags", el->tags);
     if (el->link) json_object_set_string(obj, "link", el->link);
     if (el->children) {
-        (void)json_object_add_checked(obj, "children", serialize_elements(el->children));
+        if (!mermaid_json_obj_add(obj, "children", serialize_elements(el->children))) { json_free(obj); return NULL; }
     }
     return obj;
 }
@@ -304,7 +329,7 @@ static json_value_t* serialize_element(C4Element* el) {
 static json_value_t* serialize_elements(C4Element* el) {
     json_value_t* arr = json_create_array();
     while (el) {
-        (void)json_array_add_checked(arr, serialize_element(el));
+        if (!mermaid_json_arr_add(arr, serialize_element(el))) { json_free(arr); return NULL; }
         el = el->next;
     }
     return arr;
@@ -319,7 +344,7 @@ static json_value_t* serialize_relationships(C4Rel* rel) {
         json_object_set_string(obj, "to", rel->to ? rel->to : "");
         if (rel->label) json_object_set_string(obj, "label", rel->label);
         if (rel->technology) json_object_set_string(obj, "technology", rel->technology);
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         rel = rel->next;
     }
     return arr;
@@ -333,8 +358,8 @@ char* c4_to_json(C4Diagram* diagram) {
     if (diagram->title) {
         json_object_set_string(root, "title", diagram->title);
     }
-    (void)json_object_add_checked(root, "elements", serialize_elements(diagram->elements));
-    (void)json_object_add_checked(root, "relationships", serialize_relationships(diagram->relationships));
+    if (!mermaid_json_obj_add(root, "elements", serialize_elements(diagram->elements))) { json_free(root); return NULL; }
+    if (!mermaid_json_obj_add(root, "relationships", serialize_relationships(diagram->relationships))) { json_free(root); return NULL; }
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

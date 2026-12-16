@@ -62,8 +62,17 @@ GuiKitsDotGraphResult create_guikits_dotgraph(
             end = label.find(separator, start);
             const auto part = label.substr(start, end - start);
             stun::graphics::TextMetrics line{};
-            if (!box.measure_text(part, options.font_family, options.font_size, false, line))
-                line = {static_cast<float>(part.size()) * options.font_size * 0.55f, options.font_size};
+            if (!box.measure_text(part, options.font_family, options.font_size, false, line)) {
+                float visual_cols = 0.0f;
+                for (std::size_t bi = 0; bi < part.size();) {
+                    const unsigned char ch = static_cast<unsigned char>(part[bi]);
+                    if (ch < 0x80) { visual_cols += 1.0f; bi += 1; }
+                    else if ((ch & 0xE0) == 0xC0) { visual_cols += 1.0f; bi += 2; }
+                    else if ((ch & 0xF0) == 0xE0) { visual_cols += 1.85f; bi += 3; }
+                    else { visual_cols += 1.85f; bi += 4; }
+                }
+                line = {visual_cols * options.font_size * 0.55f, options.font_size};
+            }
             if (shape == DG_SHAPE_RECORD) {
                 metrics.width = (std::max)(metrics.width, line.width);
                 metrics.height = (std::max)(metrics.height, line.height);

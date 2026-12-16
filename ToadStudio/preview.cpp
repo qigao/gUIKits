@@ -339,10 +339,11 @@ void lower_widget(Page &page, const Project &project, Xml parent, Xml source,
   } else if (control.kind == "Chart") {
     const auto spec = prop(source, "spec");
     std::string error;
-    auto chart = (spec.size() <= 16 * 1024) ? gChart::parse_chart_option(spec, error) : nullptr;
-    if (!chart) {
+    gChart::Option parsed;
+    if (spec.size() > 16 * 1024 || !gChart::parse_option(spec, parsed, error)) {
       throw std::runtime_error(control.id + ": " + (error.empty() ? "Invalid chart specification" : error));
     }
+    auto chart = std::make_shared<gChart::Option>(std::move(parsed));
     element.append_attribute("spec") = control.id.c_str();
     element.append_attribute("attr:role") = "img";
     std::string title;
