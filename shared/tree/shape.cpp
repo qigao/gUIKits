@@ -389,27 +389,10 @@ void Shape::render(Renderer &r) {
   // IMMEDIATE MODE: Fallback for rough/complex shapes
   // -------------------------------------------
 
-  // Helper to apply local transform
-  auto apply_local_transform = [&]() {
-      if (position_mode() == PositionMode::Fixed) {
-          r.reset_clip();
-          r.set_transform(world_transform());
-          return;
-      }
-
-      r.translate(x_, y_);
-      if (rotation_ != 0.0f) {
-          r.rotate(rotation_);
-      }
-      if (scale_x_ != 1.0f || scale_y_ != 1.0f) {
-          r.scale(scale_x_, scale_y_);
-      }
-  };
-
   // OPTIMIZATION: Use direct primitive rendering if not rough
   if (!is_rough) {
       r.save();
-      apply_local_transform();
+      apply_render_transform(r);
       if (opacity_ < 1.0f) r.set_global_alpha(opacity_);
       if (has_shadow()) r.set_shadow(shadow());
       if (has_blur()) r.set_blur(blur());
@@ -448,7 +431,7 @@ void Shape::render(Renderer &r) {
   r.save();
 
   // Apply local transform (relative to parent, accumulated by renderer stack)
-  apply_local_transform();
+  apply_render_transform(r);
 
   if (opacity_ < 1.0f)
     r.set_global_alpha(opacity_);

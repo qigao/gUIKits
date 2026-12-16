@@ -34,8 +34,18 @@ install -D -m 0755 "$build_dir/re2c" "$install_dir/bin/re2c"
 
 observed_version="$($install_dir/bin/re2c --version | head -n 1)"
 printf '%s\n' "$install_dir/bin" >> "$GITHUB_PATH"
-printf '{"repository":"skvadrik/re2c","branch":"master","commit":"%s","version":"%s"}\n' \
-  "$resolved_commit" "$observed_version" > "$provenance"
+python3 - "$provenance" "$resolved_commit" "$observed_version" <<'PY'
+import json, pathlib, sys
+pathlib.Path(sys.argv[1]).write_text(
+    json.dumps({
+        "repository": "skvadrik/re2c",
+        "branch": "master",
+        "commit": sys.argv[2],
+        "version": sys.argv[3],
+    }) + "\n",
+    encoding="utf-8",
+)
+PY
 
 printf 're2c master commit: %s\n' "$resolved_commit"
 printf 're2c observed version: %s\n' "$observed_version"

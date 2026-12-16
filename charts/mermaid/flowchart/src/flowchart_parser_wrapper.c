@@ -1,6 +1,6 @@
 #include "flowchart/flowchart_parser_wrapper.h"
 #include "flowchart_parser_gen.h"
-#ifndef STUN_FLOWCHART_PARSER_ONLY
+#ifndef FLOWCHART_PARSER_ONLY
 #include "json_parser.h"
 #endif
 #include <stdio.h>
@@ -97,18 +97,26 @@ static FlowchartClick *reverse_clicks(FlowchartClick *head) {
   return result;
 }
 
-static FlowchartSubGraph *reverse_subgraphs(FlowchartSubGraph *head) {
+#define FLOWCHART_MAX_INPUT_BYTES (4u * 1024u * 1024u)
+#define FLOWCHART_MAX_SUBGRAPH_DEPTH 128
+
+static FlowchartSubGraph *reverse_subgraphs_depth(FlowchartSubGraph *head, int depth) {
+  if (depth > FLOWCHART_MAX_SUBGRAPH_DEPTH) return head;
   FlowchartSubGraph *result = NULL;
   while (head) {
     FlowchartSubGraph *next = head->next;
     /* node_refs are head-inserted; the Mermaid AST contract preserves this
        reference order rather than reversing it into source order. */
-    head->children = reverse_subgraphs(head->children);
+    head->children = reverse_subgraphs_depth(head->children, depth + 1);
     head->next = result;
     result = head;
     head = next;
   }
   return result;
+}
+
+static FlowchartSubGraph *reverse_subgraphs(FlowchartSubGraph *head) {
+  return reverse_subgraphs_depth(head, 0);
 }
 
 static void restore_source_order(FlowchartDiagram *diagram) {
@@ -139,6 +147,12 @@ FlowchartParseStatus flowchart_parse_ex(const char *input,
   *out_diagram = NULL;
   if (!input) {
     snprintf(g_flowchart_last_error, sizeof(g_flowchart_last_error), "Input is null");
+    return FLOWCHART_PARSE_ERROR;
+  }
+  const size_t input_len = strnlen(input, FLOWCHART_MAX_INPUT_BYTES + 1u);
+  if (input_len > FLOWCHART_MAX_INPUT_BYTES) {
+    snprintf(g_flowchart_last_error, sizeof(g_flowchart_last_error),
+             "Input exceeds maximum flowchart size");
     return FLOWCHART_PARSE_ERROR;
   }
   g_flowchart_last_error[0] = '\0';
@@ -174,7 +188,7 @@ FlowchartParseStatus flowchart_parse_ex(const char *input,
   Scanner s;
   s.start = input;
   s.cursor = input;
-  s.limit = input + strlen(input);
+  s.limit = input + input_len;
   s.marker = NULL;
   s.line = 1;
   s.in_classdef = 0;
@@ -338,7 +352,7 @@ void flowchart_set_routing_mode(FlowchartDiagram* diagram, int mode) {
 
 /* Lightweight exact-source parser qualification omits only the JSON serializer.
    Production builds always compile the original SaltsUtils-backed serializer. */
-#ifndef STUN_FLOWCHART_PARSER_ONLY
+#ifndef FLOWCHART_PARSER_ONLY
 static const char *map_shape(FlowchartNodeShape shape) {
   switch (shape) {
   case FC_SHAPE_RECT:
@@ -562,12 +576,14 @@ fail:
 
 static int serialize_subgraph_recursive(json_value_t* parent_arr,
                                         const FlowchartDiagram* diagram,
-                                        const FlowchartSubGraph* sg) {
+                                        const FlowchartSubGraph* sg,
+                                        int depth) {
+  if (depth > FLOWCHART_MAX_SUBGRAPH_DEPTH) return 0;
   int count = 0;
   while (sg) {
     if (++count > 1000) return 0;
     /* Preserve the established flat children-before-parent projection. */
-    if (sg->children && !serialize_subgraph_recursive(parent_arr, diagram, sg->children))
+    if (sg->children && !serialize_subgraph_recursive(parent_arr, diagram, sg->children, depth + 1))
       return 0;
     json_value_t* sg_det = json_create_object();
     const FlowchartNodeRef** refs = NULL;
@@ -896,7 +912,7 @@ char *flowchart_to_json_ex(const FlowchartDiagram *diagram, FlowchartJsonFormat 
       if (!flowchart_json_v2_edge(links, e, ordinal)) goto fail;
   } else if (!flowchart_json_append_legacy_projection(links, diagram)) goto fail;
   json_value_t* subgraphs = flowchart_json_array(root, "subgraphs");
-  if (!subgraphs || !serialize_subgraph_recursive(subgraphs, diagram, diagram->subgraphs)) goto fail;
+  if (!subgraphs || !serialize_subgraph_recursive(subgraphs, diagram, diagram->subgraphs, 0)) goto fail;
   json_value_t* class_defs = flowchart_json_object(root, "classDefs");
   if (!class_defs) goto fail;
   for (const FlowchartClassDef* d = diagram->class_defs; d; d = d->next) {
@@ -965,4 +981,4 @@ char *flowchart_to_json(FlowchartDiagram *diagram) {
   return flowchart_to_json_ex(diagram, FLOWCHART_JSON_LEGACY);
 }
 
-#endif /* !STUN_FLOWCHART_PARSER_ONLY */
+#endif /* !FLOWCHART_PARSER_ONLY */

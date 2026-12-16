@@ -770,6 +770,46 @@ suite("gCanvas renderer") {
     check_within(canvas.convex_masks[0][0].get_y(), 11.7157f, 0.001f);
   }
 
+  it("keeps DPI-scaled nested axis-aligned and near-tangent rotated clips strictly convex") {
+    RecordingContext canvas(1280, 800);
+    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+
+    // 1. Nested DPI-scaled axis-aligned clips with coincident/fractional edges stay on exact rect mask path
+    renderer->begin_frame(1280.0f, 800.0f, 1.25f);
+    renderer->translate(272.333f, 137.667f);
+    renderer->clip_rect(0.0f, 0.0f, 418.0f, 360.0f);
+    renderer->clip_rect(0.0f, 0.0f, 418.0f, 360.0f);
+    renderer->translate(12.0f, 34.0f);
+    renderer->clip_rect(0.0f, 0.0f, 394.0f, 310.0f);
+    renderer->clip_rect(0.0f, 0.0f, 394.0f, 310.0f);
+    check_equal(canvas.convex_masks.size(), std::size_t{0});
+    check_equal(canvas.masks.size(), std::size_t{4});
+
+    // 2. Rotated clips with coincident/near-tangent edges always produce strictly convex masks
+    renderer->reset_clip();
+    renderer->translate(200.0f, 150.0f);
+    renderer->rotate(37.5f);
+    renderer->clip_rect(-40.0f, -30.0f, 80.0f, 60.0f);
+    renderer->clip_rect(-40.0f, -30.0f, 80.0f, 60.0f);
+    renderer->rotate(0.001f);
+    renderer->clip_rect(-40.0f, -30.0f, 80.0f, 60.0f);
+    renderer->end_frame();
+
+    for (const auto &poly : canvas.convex_masks) {
+      if (poly.empty()) continue;
+      check_true(poly.size() >= std::size_t{3});
+      const std::size_t n = poly.size();
+      for (std::size_t i = 0; i < n; ++i) {
+        const auto &a = poly[i];
+        const auto &b = poly[(i + 1U) % n];
+        const auto &c = poly[(i + 2U) % n];
+        const float turn = (b.get_x() - a.get_x()) * (c.get_y() - b.get_y()) -
+                           (b.get_y() - a.get_y()) * (c.get_x() - b.get_x());
+        check_true(turn > 0.0f);
+      }
+    }
+  }
+
   it("maps paths gradients ellipses lines and affine transforms") {
     RecordingContext canvas(64, 64);
     auto renderer = stun::graphics::gcanvas::create_renderer(canvas);

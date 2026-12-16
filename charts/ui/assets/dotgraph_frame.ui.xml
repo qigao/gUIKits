@@ -1,4 +1,4 @@
-<ui name="DotGraphFrame" xmlns:attr="urn:flexui:attribute">
+<ui name="DotGraphFrame" xmlns:attr="urn:guikits:attribute">
   <dotgraph slot="dotgraph" attr:role="graphics-document"
             attr:data-render-mode="tree" class="dotgraph"
             utility="relative overflow-hidden" />

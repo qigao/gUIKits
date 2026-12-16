@@ -1,7 +1,7 @@
 From: Stun maintainers
 Subject: [PATCH] util,rtasm: release Linux module-owned caches at unload
 
-Downstream patch for Mesa 25.2.8; tracks qigao/stun#31.
+Downstream patch for Mesa 25.2.8; tracks qigao/gUIKits#31.
 Keep the caches shared while any context can use the module. On Linux ELF,
 run after ordinary finalizers (including the util_queue atexit handler),
 then release both the affinity-mask allocation and executable arena.

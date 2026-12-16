@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Strict real X11 window screenshot and mouse E2E for Stun Desktop Editor.
 
-Runs the REAL executable in visible mode; never --smoke or in-process events.
+Runs the desktop application in a visible window and drives it through X11.
 Pixel evidence is captured from X11, never a simulated renderer. Requires
 python3-xlib and Pillow on an actual X11 display (Xvfb supported).
 Optional offline tesseract OCR; no remote service or HTTP provider.
@@ -21,7 +21,7 @@ import sys
 import time
 
 WIDTH, HEIGHT = 928, 608
-TITLE = "FlexUI Desktop Editor"
+TITLE = "gUIkits Desktop Editor"
 # Exercise root/client coordinate translation in the production application.
 WINDOW_ORIGIN = (127, 83)
 # Independent client-space contract: 24px shell padding, 680px title,
@@ -520,7 +520,7 @@ def qualify_native_preview(disp, target, process, expected_rect, deadline, out, 
     phase("toad_click", PREVIEW_RED, PREVIEW_GREEN)
     point(PREVIEW_AWAY)
     # A Toad override must survive removal of hover, beyond the 800ms
-    # transition interval. No fake repaint, in-process event or --smoke.
+    # transition interval while the app receives native input.
     phase("toad_persist", PREVIEW_RED, hold=.95)
     report["result"] = "PASS"
 

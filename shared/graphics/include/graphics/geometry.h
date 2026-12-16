@@ -13,7 +13,7 @@
 #include <variant>
 #include <cmath>
 #include <algorithm>
-#include <stb_sprintf.h>
+#include <graphics/svg_path_format.h>
 
 namespace stun::graphics {
 
@@ -163,7 +163,7 @@ inline void rough_line(std::string& path, float x1, float y1, float x2, float y2
         float my = (sy + ey) * 0.5f + perp_y * bow + rng.range(-opts.roughness, opts.roughness) * 0.5f;
 
         // Each stroke starts with a MoveTo
-        stbsp_snprintf(buf, sizeof(buf), "M %.4g %.4g Q %.4g %.4g %.4g %.4g ",
+        format_svg_path(buf, sizeof(buf), "M %.4g %.4g Q %.4g %.4g %.4g %.4g ",
                        sx, sy, mx, my, ex, ey);
         path += buf;
     }
@@ -173,7 +173,7 @@ inline std::string rect_to_path(float w, float h, float r) {
     char buf[512];
     if (r <= 0) {
         // Simple rectangle: M 0,0 H w V h H 0 Z
-        stbsp_snprintf(buf, sizeof(buf),
+        format_svg_path(buf, sizeof(buf),
             "M 0 0 H %.4g V %.4g H 0 Z", w, h);
     } else {
         // Rounded rectangle with arc corners
@@ -181,7 +181,7 @@ inline std::string rect_to_path(float w, float h, float r) {
         float max_r = (std::min)(w, h) / 2.0f;
         if (r > max_r) r = max_r;
 
-        stbsp_snprintf(buf, sizeof(buf),
+        format_svg_path(buf, sizeof(buf),
             "M %.4g 0 "
             "H %.4g "
             "A %.4g %.4g 0 0 1 %.4g %.4g "
@@ -212,7 +212,7 @@ inline std::string circle_to_path(float r) {
     char buf[256];
     // Circle as two arcs: M r,0 A r,r 0 1,1 -r,0 A r,r 0 1,1 r,0 Z
     // Centered at origin
-    stbsp_snprintf(buf, sizeof(buf),
+    format_svg_path(buf, sizeof(buf),
         "M %.4g 0 "
         "A %.4g %.4g 0 1 1 %.4g 0 "
         "A %.4g %.4g 0 1 1 %.4g 0 "
@@ -228,7 +228,7 @@ inline std::string ellipse_to_path(float rx, float ry) {
     if (rx <= 0 || ry <= 0) return "";
     char buf[256];
     // Ellipse as two arcs, centered at origin
-    stbsp_snprintf(buf, sizeof(buf),
+    format_svg_path(buf, sizeof(buf),
         "M %.4g 0 "
         "A %.4g %.4g 0 1 1 %.4g 0 "
         "A %.4g %.4g 0 1 1 %.4g 0 "
@@ -259,9 +259,9 @@ inline std::string polygon_to_path(int sides, float r) {
         float y = r * std::sin(angle);
 
         if (i == 0) {
-            stbsp_snprintf(buf, sizeof(buf), "M %.4g %.4g ", x, y);
+            format_svg_path(buf, sizeof(buf), "M %.4g %.4g ", x, y);
         } else {
-            stbsp_snprintf(buf, sizeof(buf), "L %.4g %.4g ", x, y);
+            format_svg_path(buf, sizeof(buf), "L %.4g %.4g ", x, y);
         }
         path += buf;
     }
@@ -288,9 +288,9 @@ inline std::string star_to_path(int points, float outer_r, float inner_r) {
         float y = r * std::sin(angle);
 
         if (i == 0) {
-            stbsp_snprintf(buf, sizeof(buf), "M %.4g %.4g ", x, y);
+            format_svg_path(buf, sizeof(buf), "M %.4g %.4g ", x, y);
         } else {
-            stbsp_snprintf(buf, sizeof(buf), "L %.4g %.4g ", x, y);
+            format_svg_path(buf, sizeof(buf), "L %.4g %.4g ", x, y);
         }
         path += buf;
     }
@@ -300,7 +300,7 @@ inline std::string star_to_path(int points, float outer_r, float inner_r) {
 
 inline std::string line_to_path(float x2, float y2) {
     char buf[128];
-    stbsp_snprintf(buf, sizeof(buf), "M 0 0 L %.4g %.4g", x2, y2);
+    format_svg_path(buf, sizeof(buf), "M 0 0 L %.4g %.4g", x2, y2);
     return buf;
 }
 
@@ -314,7 +314,7 @@ inline std::string ring_to_path(float outer_r, float inner_r) {
     char buf[512];
     // Outer circle (clockwise) + inner circle (counter-clockwise)
     // This creates a ring using the even-odd fill rule
-    stbsp_snprintf(buf, sizeof(buf),
+    format_svg_path(buf, sizeof(buf),
         "M %.4g 0 "
         "A %.4g %.4g 0 1 1 %.4g 0 "
         "A %.4g %.4g 0 1 1 %.4g 0 "
@@ -344,25 +344,25 @@ inline std::string triangle_to_path(float w, float h, Direction dir) {
     switch (dir) {
         case Direction::Right:
             // Pointing right: tip at (w/2, 0), base at left
-            stbsp_snprintf(buf, sizeof(buf),
+            format_svg_path(buf, sizeof(buf),
                 "M %.4g 0 L %.4g %.4g L %.4g %.4g Z",
                 w / 2, -w / 2, -h / 2, -w / 2, h / 2);
             break;
         case Direction::Left:
             // Pointing left: tip at (-w/2, 0), base at right
-            stbsp_snprintf(buf, sizeof(buf),
+            format_svg_path(buf, sizeof(buf),
                 "M %.4g 0 L %.4g %.4g L %.4g %.4g Z",
                 -w / 2, w / 2, -h / 2, w / 2, h / 2);
             break;
         case Direction::Up:
             // Pointing up: tip at (0, -h/2), base at bottom
-            stbsp_snprintf(buf, sizeof(buf),
+            format_svg_path(buf, sizeof(buf),
                 "M 0 %.4g L %.4g %.4g L %.4g %.4g Z",
                 -h / 2, -w / 2, h / 2, w / 2, h / 2);
             break;
         case Direction::Down:
             // Pointing down: tip at (0, h/2), base at top
-            stbsp_snprintf(buf, sizeof(buf),
+            format_svg_path(buf, sizeof(buf),
                 "M 0 %.4g L %.4g %.4g L %.4g %.4g Z",
                 h / 2, -w / 2, -h / 2, w / 2, -h / 2);
             break;
@@ -432,7 +432,7 @@ inline std::string circle_to_path_rough(float r, const RoughOptions& opts) {
         char buf[128];
         float px = current_cx + current_r * std::cos(start_angle);
         float py = current_cy + current_r * std::sin(start_angle);
-        stbsp_snprintf(buf, sizeof(buf), "M %.4g %.4g ", px, py);
+        format_svg_path(buf, sizeof(buf), "M %.4g %.4g ", px, py);
         path += buf;
 
         for (int i = 1; i <= 4; i++) {
@@ -463,7 +463,7 @@ inline std::string circle_to_path_rough(float r, const RoughOptions& opts) {
                 }
             }
 
-            stbsp_snprintf(buf, sizeof(buf), "C %.4g %.4g %.4g %.4g %.4g %.4g ",
+            format_svg_path(buf, sizeof(buf), "C %.4g %.4g %.4g %.4g %.4g %.4g ",
                           cp1x, cp1y, cp2x, cp2y, p3x, p3y);
             path += buf;
         }
@@ -496,7 +496,7 @@ inline std::string ellipse_to_path_rough(float rx, float ry, const RoughOptions&
         char buf[128];
         float px = current_cx + current_rx * std::cos(start_angle);
         float py = current_cy + current_ry * std::sin(start_angle);
-        stbsp_snprintf(buf, sizeof(buf), "M %.4g %.4g ", px, py);
+        format_svg_path(buf, sizeof(buf), "M %.4g %.4g ", px, py);
         path += buf;
 
         for (int i = 1; i <= 4; i++) {
@@ -526,7 +526,7 @@ inline std::string ellipse_to_path_rough(float rx, float ry, const RoughOptions&
                 }
             }
 
-            stbsp_snprintf(buf, sizeof(buf), "C %.4g %.4g %.4g %.4g %.4g %.4g ",
+            format_svg_path(buf, sizeof(buf), "C %.4g %.4g %.4g %.4g %.4g %.4g ",
                           cp1x, cp1y, cp2x, cp2y, p3x, p3y);
             path += buf;
         }

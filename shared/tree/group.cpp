@@ -300,14 +300,7 @@ void Group::render(Renderer& renderer) {
 
     renderer.save();
 
-    if (position_mode() == PositionMode::Fixed) {
-        renderer.reset_clip();
-        renderer.set_transform(world_transform());
-    } else {
-        renderer.translate(x_, y_);
-        if (rotation_ != 0.0f) renderer.rotate(rotation_);
-        if (scale_x_ != 1.0f || scale_y_ != 1.0f) renderer.scale(scale_x_, scale_y_);
-    }
+    apply_render_transform(renderer);
 
     if (opacity_ < 1.0f) renderer.set_global_alpha(opacity_);
     if (clip_ && layout_width() > 0 && layout_height() > 0) {

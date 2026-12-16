@@ -1,0 +1,41 @@
+{
+  "tests": {
+    "gChart_parser_tests": {
+      "private": {
+        "deps": [
+          "gChart",
+          "gChart_markdown",
+          "tinytest"
+        ],
+        "includeDirs": [
+          "../include",
+          "../src",
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "chart_parser_tests.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "name": "gChartParserTests",
+      "labels": [
+        "charts"
+      ]
+    }
+  }
+}

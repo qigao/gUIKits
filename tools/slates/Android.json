@@ -1,0 +1,48 @@
+{
+  "env": ["ANDROID_NDK_TOOLCHAIN_DIR", "GUIKITS_ANDROID_VCPKG_ROOT", "RELAY_SOURCE_ROOT", "RELAY_ANDROID_MEDIA_ROOT"],
+  "platforms": {
+    "android-arm64": {
+      "os": "android",
+      "arch": "arm64",
+      "toolchains": [{
+        "id": "android-ndk-arm64",
+        "vcpkgTriplet": "arm64-android",
+        "vcpkgRoot": "${envPath:GUIKITS_ANDROID_VCPKG_ROOT}"
+      }]
+    }
+  },
+  "toolchains": {
+    "android-ndk-arm64": {
+      "driver": "clang",
+      "triple": "aarch64-linux-android26",
+      "sysroot": "${envPath:ANDROID_NDK_TOOLCHAIN_DIR}/sysroot",
+      "cc": "${envPath:ANDROID_NDK_TOOLCHAIN_DIR}/bin/clang${host:exe}",
+      "cxx": "${envPath:ANDROID_NDK_TOOLCHAIN_DIR}/bin/clang++${host:exe}",
+      "ar": "${envPath:ANDROID_NDK_TOOLCHAIN_DIR}/bin/llvm-ar${host:exe}",
+      "ld": "${envPath:ANDROID_NDK_TOOLCHAIN_DIR}/bin/clang++${host:exe}"
+    }
+  },
+  "presets": {
+    "android-notes": {
+      "inherits": "release",
+      "targetPlatform": "android-arm64",
+      "toolchain": "android-ndk-arm64"
+    },
+    "telemoji-android": { "inherits": "android-notes" },
+    "relay-android": { "inherits": "android-notes", "features": ["relay-android"] }
+  },
+  "tools": {
+    "telemoji-android": {
+      "program": "java",
+      "args": ["-Dorg.gradle.appname=gradlew", "-jar", "$root/gUIkits/examples/android/gradle/wrapper/gradle-wrapper.jar",
+               "-p", "$root/gUIkits/examples/android", ":telemoji:publishDebugApk"],
+      "description": "Build Telemoji's Android APK with Gradle and Slate"
+    },
+    "android-notes": {
+      "program": "java",
+      "args": ["-Dorg.gradle.appname=gradlew", "-jar", "$root/gUIkits/examples/android/gradle/wrapper/gradle-wrapper.jar",
+               "-p", "$root/gUIkits/examples/android", ":pocket-notes:publishDebugApk"],
+      "description": "Build Pocket Notes' Android APK with Gradle and Slate"
+    }
+  }
+}

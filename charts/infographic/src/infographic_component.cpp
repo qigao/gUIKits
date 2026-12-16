@@ -5,9 +5,7 @@
 
 #include <charts/ui/scene_types.h>
 
-
-
-
+#include <algorithm>
 #include <cmath>
 #include <parser/unified_parser.h>
 #include <core/tlog.h>
@@ -58,33 +56,6 @@ flex::Group* InfographicComponent::build(
     float height, const InfographicComponentBuildOptions& options) {
     flex::ArenaAllocator& arena = *instance.object_allocator();
     
-    auto root = flex::Group::create(arena);
-    root->set_id("infographic-root");
-    root->set_layout_size(width, height);
-    
-    // Background
-    if (options.show_background) {
-        auto bg = arena.create<flex::Shape>();
-        bg->set_rect(width, height);
-        bg->set_fill(flex::Color(0.98f, 0.98f, 0.98f));
-        root->add_child(bg);
-    }
-    
-    // Title
-    if (options.show_title && info.title) {
-        auto title = arena.create<flex::Text>();
-        title->set_content(*info.title);
-        title->set_font_size(24.0f);
-        title->set_font_weight(flex::FontWeight::Bold);
-        title->set_color(flex::Color(0.15f, 0.15f, 0.15f));
-        title->set_position(width * 0.5f, 30);
-        title->set_anchor(flex::Anchor::Top);
-        root->add_child(title);
-    }
-    
-    // Get layout type and create renderer
-    LayoutType layout = get_layout_type(info.template_type);
-    auto renderer = LayoutRendererFactory::create(layout);
     LayoutResult layout_result;
     bool has_layout = false;
 
@@ -97,7 +68,32 @@ flex::Group* InfographicComponent::build(
         layout_result = layout_engine->compute(info, layout_width, layout_height, style);
         has_layout = !layout_result.nodes.empty();
     }
+
+    const float canvas_width = has_layout ? (std::max)(width, static_cast<float>(layout_result.canvas_width)) : width;
+    const float canvas_height = has_layout ? (std::max)(height, static_cast<float>(layout_result.canvas_height)) : height;
+    auto root = flex::Group::create(arena);
+    root->set_id("infographic-root");
+    root->set_layout_size(canvas_width, canvas_height);
+
+    if (options.show_background) {
+        auto bg = arena.create<flex::Shape>();
+        bg->set_rect(canvas_width, canvas_height);
+        bg->set_fill(flex::Color(0.98f, 0.98f, 0.98f));
+        root->add_child(bg);
+    }
+
+    if (options.show_title && info.title) {
+        auto title = arena.create<flex::Text>();
+        title->set_content(*info.title);
+        title->set_font_size(24.0f);
+        title->set_font_weight(flex::FontWeight::Bold);
+        title->set_color(flex::Color(0.15f, 0.15f, 0.15f));
+        title->set_position(canvas_width * 0.5f, 30);
+        title->set_anchor(flex::Anchor::Top);
+        root->add_child(title);
+    }
     
+    auto renderer = LayoutRendererFactory::create(get_layout_type(info.template_type));
     if (renderer) {
         LayoutRenderContext ctx{arena, root, width, height, &instance, has_layout ? &layout_result : nullptr};
         renderer->render(info, ctx);

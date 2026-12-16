@@ -1,5 +1,5 @@
-#ifndef STUN_MARKDOWN_HTML_H
-#define STUN_MARKDOWN_HTML_H
+#ifndef UI_MARKDOWN_HTML_H
+#define UI_MARKDOWN_HTML_H
 
 #include <stun/ui_core.h>
 
@@ -20,31 +20,31 @@ extern "C" {
  *   on failure, supplied buffer bytes are unchanged.
  *
  * Unsupported semantic kinds and invalid/unsafe link targets fail closed with
- * STUN_UI_INVALID_ARGUMENT, never silently fall back to raw HTML output.
+ * UI_INVALID_ARGUMENT, never silently fall back to raw HTML output.
  * max_nodes caps validation/traversal effort and recursion depth is bounded.
  */
 /* Explicit opt-in SPEC_CONFORMANCE emits literal typed RAW_HTML tokens.
  * It is intended for normative test output only; never use it with
  * untrusted markup in a WebView. Production defaults to SAFE_APPLICATION. */
-typedef enum stun_md_html_policy {
-    STUN_MD_HTML_SAFE_APPLICATION = 0,
-    STUN_MD_HTML_SPEC_CONFORMANCE = 1
-} stun_md_html_policy;
+typedef enum ui_markdown_html_policy {
+    UI_MARKDOWN_HTML_SAFE_APPLICATION = 0,
+    UI_MARKDOWN_HTML_SPEC_CONFORMANCE = 1
+} ui_markdown_html_policy;
 
 /* Share SAFE_APPLICATION destination checks with native RichDoc widgets.
  * Input is already decoded C11 metadata; this does not parse Markdown.
  * Reject decoded controls and non-allowlisted URI schemes. IMAGE rejects
  * mailto, while link/image titles allow LF and TAB only. */
-bool stun_md_html_safe_href(const char *decoded, size_t bytes);
-bool stun_md_html_safe_image_src(const char *decoded, size_t bytes);
-bool stun_md_html_safe_title(const char *decoded, size_t bytes);
+bool ui_markdown_html_safe_href(const char *decoded, size_t bytes);
+bool ui_markdown_html_safe_image_src(const char *decoded, size_t bytes);
+bool ui_markdown_html_safe_title(const char *decoded, size_t bytes);
 
-stun_ui_status stun_md_render_html_with_policy(
-    const stun_ui_rich_document_view *view,size_t max_nodes,
-    stun_md_html_policy policy,char *buffer,size_t capacity,
+ui_status ui_markdown_render_html_with_policy(
+    const ui_rich_document_view *view,size_t max_nodes,
+    ui_markdown_html_policy policy,char *buffer,size_t capacity,
     size_t *required);
 
-stun_ui_status stun_md_render_html(const stun_ui_rich_document_view *view,
+ui_status ui_markdown_render_html(const ui_rich_document_view *view,
                                    size_t max_nodes,
                                    char *buffer, size_t capacity,
                                    size_t *required);
@@ -53,4 +53,4 @@ stun_ui_status stun_md_render_html(const stun_ui_rich_document_view *view,
 }
 #endif
 
-#endif /* STUN_MARKDOWN_HTML_H */
+#endif /* UI_MARKDOWN_HTML_H */

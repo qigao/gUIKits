@@ -411,7 +411,7 @@ class DesktopScreenshotTests(unittest.TestCase):
 class IsolationTests(unittest.TestCase):
     def create_files(self, root):
         root.mkdir()
-        exe = root / "flexui_desktop_editor"
+        exe = root / "guikits_desktop_editor"
         exe.write_bytes(b"unit-test identity bytes, never executed as a GUI")
         (root / suite.PLUGIN).write_bytes(b"unit-test plugin identity bytes")
         assets = root / "desktop_editor_assets"

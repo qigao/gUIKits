@@ -9,7 +9,7 @@ This folder contains the C/C++ Mermaid chart engines used by the project.
 
 ## Build
 
-This project uses Slate (`slate.json`). The top-level build already includes `charts` (`charts/mermaid/module.json`).
+This project uses Slate (`slate.json`). The top-level build already includes `charts` (`charts/module.json`).
 Build the full project as usual with `slate build`.
 
 ## Flowchart component (Flex)
@@ -97,8 +97,8 @@ C++ snapshot layout; rebuild C++ consumers together. Public C AST layouts are
 unchanged. Snapshot dimensions default to zero so SVG export computes bounds
 when the caller has not supplied explicit dimensions.
 
-The focused installed-SDK test lane enables `STUN_CI_JSON_GOLDEN=ON` and
-`STUN_CI_RENDERER_STYLE=ON` in `flowchart/tests/standalone`. It builds the real
+The focused installed-SDK test lane enables `CI_JSON_GOLDEN=ON` and
+`CI_RENDERER_STYLE=ON` in `flowchart/tests/standalone`. It builds the real
 parser, renderer, Mustache template and native routing adapter, checks both
 layout modes, and independently parses the emitted SVG with Python's XML
 parser. It shares the existing fast runtime job without a window or Mesa build.
@@ -202,7 +202,7 @@ fails. Any failure disposes the entire temporary graph and returns NULL; it
 does not return incomplete JSON or change formats. The borrowed AST remains
 unchanged and can be exported again after a transient failure.
 
-The Linux installed-SDK lane also builds `stun_flowchart_json_failures` using
+The Linux installed-SDK lane also builds `flowchart_json_failures` using
 GNU linker interception. It fails each operation once across nested subgraphs,
 leaf-edge and declaration projections, classes, styles, clicks, named/parallel
 edges and an empty graph in both formats. It checks 2,118 failure points and

@@ -1,0 +1,29 @@
+{
+  "title": { "text": "Hierarchical Matrix Heatmap (ECharts 6.1.0)" },
+  "matrix": {
+    "x": {
+      "data": [
+        { "value": "Americas", "children": ["US", "CA"] },
+        { "value": "EMEA", "children": ["UK", "DE"] }
+      ]
+    },
+    "y": {
+      "data": [
+        { "value": "Cloud", "children": ["Compute", "Storage"] },
+        "AI"
+      ]
+    }
+  },
+  "series": [
+    {
+      "type": "heatmap",
+      "coordinateSystem": "matrix",
+      "label": { "show": true },
+      "data": [
+        ["US", "Compute", 92], ["CA", "Compute", 64], ["UK", "Compute", 78], ["DE", "Compute", 81],
+        ["US", "Storage", 75], ["CA", "Storage", 52], ["UK", "Storage", 68], ["DE", "Storage", 70],
+        ["US", "AI", 98], ["CA", "AI", 60], ["UK", "AI", 84], ["DE", "AI", 88]
+      ]
+    }
+  ]
+}

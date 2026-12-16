@@ -5,7 +5,7 @@
       "public": {
         "deps": [
           "json_parser",
-          "stun_expression"
+          "expression"
         ],
         "includeDirs": [
           "include",
@@ -64,23 +64,18 @@
             "$builddir/generated/charts/mermaid/kanban/kanban_lexer_gen.c"
           ]
         }
-      ],
-      "private": {
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
-      }
-    },
+     ]
+    }
+  },
+  "tests": {
     "kanban_test": {
-      "kind": "executable",
       "private": {
         "deps": [
           "kanban",
           "tinytest"
         ],
         "defines": {
-          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/kanban\"",
-          "HAS_ZSTD": "1"
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/kanban\""
         }
       },
       "sources": {
@@ -88,14 +83,12 @@
           "tests/test_parser.c"
         ]
       },
-      "test": {
-        "name": "kanban_test",
-        "labels": [
-          "charts",
-          "parser"
-        ],
-        "timeout": 120
-      }
+      "name": "kanban_test",
+      "labels": [
+        "charts",
+        "parser"
+      ],
+      "timeout": 120
     }
   }
 }

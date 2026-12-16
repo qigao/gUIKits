@@ -1,0 +1,150 @@
+{
+  "targets": {
+    "gChart_core": {
+      "kind": "static",
+      "sources": {
+        "files": [
+          "src/zrender/shapes.cpp",
+          "src/zrender/painter_gcanvas.cpp",
+          "src/zrender/painter_guikits.cpp",
+          "src/zrender/painter_svg.cpp",
+          "src/util/color.cpp",
+          "src/util/layout.cpp",
+          "src/util/format.cpp",
+          "src/util/symbol.cpp",
+          "src/util/geo_json.cpp",
+          "src/theme/theme.cpp",
+          "src/data/series_data.cpp",
+          "src/scale/scale.cpp",
+          "src/model/option_manager.cpp",
+          "src/model/global.cpp",
+          "src/coord/coordinate_system.cpp",
+          "src/processor/processors.cpp",
+          "src/visual/visual.cpp",
+          "src/layout/layouts.cpp",
+          "src/component/components.cpp",
+          "src/component/extended_components.cpp",
+          "src/chart/cartesian_charts.cpp",
+          "src/chart/polar_and_radial_charts.cpp",
+          "src/chart/hierarchy_and_geo_charts.cpp",
+          "src/chart/extended_charts.cpp",
+          "src/chart/charts_3d.cpp",
+          "src/core/echarts.cpp"
+        ]
+      },
+      "public": {
+        "deps": [
+          "gcanvas_core",
+          "graphics",
+          "gUIkits",
+          "salts",
+          "native_threads"
+        ],
+        "includeDirs": [
+          "include",
+          "$vcpkg/include"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "src"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "gChart": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "gChart_core"
+        ],
+        "includeDirs": [
+          "include",
+          "$vcpkg/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "chart_ui"
+        ],
+        "includeDirs": [
+          "src",
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/chart.cpp",
+          "src/chart_3d.cpp",
+          "src/guikits_chart.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "gChart_all_marks": {
+      "kind": "header_only",
+      "public": {
+        "deps": [
+          "gChart"
+        ]
+      }
+    },
+    "gChart_data_service": {
+      "kind": "static",
+      "when": {"os": ["windows", "linux", "macos"]},
+      "sources": {"files": ["src/chart_data_service.cpp"]},
+      "public": {
+        "deps": ["gUIkits_services"],
+        "includeDirs": ["include"]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "gChart_markdown": {
+      "kind": "static",
+      "when": {"os": ["windows", "linux", "macos"]},
+      "sources": {"files": ["src/markdown_chart.cpp"]},
+      "public": {"includeDirs": ["include"]},
+      "private": {"deps": ["gChart"]},
+      "install": {
+        "packageDeps": true,
+        "headers": [{"from": "include", "to": "include"}]
+      }
+    }
+  }
+}

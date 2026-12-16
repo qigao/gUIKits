@@ -1,0 +1,9 @@
+{
+  "targets": {
+    "gUIkits_tango": {
+      "kind": "header_only",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "public": { "deps": ["gUIkits", "tango_renderer"] }
+    }
+  }
+}

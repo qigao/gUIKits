@@ -1,5 +1,4 @@
 # Build directories and binary files
-/.env
 build*/
 install/
 bin/
@@ -9,18 +8,15 @@ conan-cache/
 coverage.xml
 .vcpkg*
 vcpkg*
-!ned/ports/*/vcpkg.json
-ned/.build/
+!vcpkg.json
 .codegraph/
 .worktrees/
+__pycache__/
 
 # IDE files
 .vs/
 .idea/
 .vscode/
-!.vscode/extensions.json
-!.vscode/launch.json
-!.vscode/settings.json
 *.swp
 *~
 _ReSharper*
@@ -79,27 +75,30 @@ Thumbs.db
 .claude
 .agents
 
-# Security - Entire projects directory (contains generated keys, licenses, and project-specific configs)
-# NEVER commit this directory - it contains:
-# - RSA private/public keys (private_key.rsa, public_key.rsa)
-# - Generated license files (.lic)
-# - Project-specific configuration headers (licensecc_properties.h, public_key.h)
-# - License encryption keys (license_encryption.key)
-projects/
 assets
+!/assets/
+/assets/*
+!/assets/undraw/
+/assets/undraw/*
+!/assets/undraw/LICENSE
+!/assets/undraw/svgs/
+/assets/undraw/svgs/*
+!/assets/undraw/svgs/profile-image.svg
+!/assets/undraw/svgs/account.svg
 
-!flexUI/examples/android_notes/src/main/assets/
-flexUI/examples/android_notes/src/main/assets/*
-!flexUI/examples/android_notes/src/main/assets/notes.css
-!flexUI/examples/android_notes/src/main/assets/notes.toad
-!flexUI/examples/android_notes/src/main/assets/notes.xml
+!gUIkits/examples/android_notes/src/main/assets/
+gUIkits/examples/android_notes/src/main/assets/*
+!gUIkits/examples/android_notes/src/main/assets/notes.css
+!gUIkits/examples/android_notes/src/main/assets/notes.toad
+!gUIkits/examples/android_notes/src/main/assets/notes.xml
 
-# Reviewed FlexUI stylesheets.
-!flexUI/assets/
-flexUI/assets/*
-!flexUI/assets/default_theme.css
-!flexUI/assets/daisy_components.css
-!flexUI/assets/daisyui/
+# Reviewed gUIkits stylesheets.
+!gUIkits/assets/
+gUIkits/assets/*
+!gUIkits/assets/default_theme.css
+!gUIkits/assets/daisy_components.css
+!gUIkits/assets/daisyui/
+!gUIkits/assets/shadcn/
 
 # Security - Additional protection for keys anywhere in the tree
 license_encryption.key

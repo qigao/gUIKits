@@ -6,7 +6,7 @@
 #include <string>
 #include <string_view>
 
-namespace flexUI {
+namespace gUIkits {
 class Box;
 class Element;
 class Widget;
@@ -23,11 +23,11 @@ struct ChartFrameOptions {
 };
 
 struct ChartFrame {
-  flexUI::Element* root = nullptr;
-  flexUI::Element* title = nullptr;
-  flexUI::Element* surface = nullptr;
-  flexUI::Element* legend = nullptr;
-  flexUI::Element* tooltip = nullptr;
+  gUIkits::Element* root = nullptr;
+  gUIkits::Element* title = nullptr;
+  gUIkits::Element* surface = nullptr;
+  gUIkits::Element* legend = nullptr;
+  gUIkits::Element* tooltip = nullptr;
 };
 
 /// Domain data for one legend item; visual tree originates from the XML
@@ -40,7 +40,7 @@ struct ChartLegendEntry {
 
 struct ChartFrameComposition {
   ChartFrame frame;
-  flexUI::Element* plot = nullptr;
+  gUIkits::Element* plot = nullptr;
 
   explicit operator bool() const noexcept {
     return frame.root != nullptr && plot != nullptr;
@@ -54,26 +54,26 @@ struct ChartTooltipState {
   std::optional<float> y;
 };
 
-ChartFrame create_chart_frame(flexUI::Box& box,
+ChartFrame create_chart_frame(gUIkits::Box& box,
                               const ChartFrameOptions& options = {});
 
 /// Adopt an already-prepared native plot and all XML-defined legend items in
 /// ONE UiDocument detached transaction. No Box Elements are created until
 /// the entire chart shell, plot factory and legend forest pass admission.
 ChartFrameComposition create_chart_frame_with_plot(
-    flexUI::Box& box, const ChartFrameOptions& options,
+    gUIkits::Box& box, const ChartFrameOptions& options,
     const std::vector<ChartLegendEntry>& legend_entries,
-    std::unique_ptr<flexUI::Widget> prepared_plot,
+    std::unique_ptr<gUIkits::Widget> prepared_plot,
     float plot_width, float plot_height,
     std::string_view renderer);
 
-flexUI::Element* create_chart_legend_item(flexUI::Box& box,
+gUIkits::Element* create_chart_legend_item(gUIkits::Box& box,
                                           ChartFrame& frame,
                                           std::string_view series,
                                           std::string_view label,
                                           std::string_view css_color = {});
 
-void set_chart_legend_highlighted(flexUI::Element& item, bool highlighted);
+void set_chart_legend_highlighted(gUIkits::Element& item, bool highlighted);
 void set_chart_tooltip_state(ChartFrame& frame,
                              const ChartTooltipState& state);
 

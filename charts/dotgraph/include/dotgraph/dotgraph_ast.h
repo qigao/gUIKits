@@ -108,6 +108,7 @@ typedef struct DotGraphSubGraph {
     DotGraphNodeRef* node_refs;
     struct DotGraphSubGraph* children;
     struct DotGraphSubGraph* next;
+    DotGraphAttr* graph_attrs;
 } DotGraphSubGraph;
 
 /* ── Top-level Diagram ── */

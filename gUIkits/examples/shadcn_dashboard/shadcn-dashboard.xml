@@ -1,0 +1,273 @@
+<ui name="ShadcnDashboard" xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:bind">
+  <main id="shadcn-dashboard" class="shadcn-ui" data-section="overview" bind:class_dark="$dark">
+    <bundle-sync id="bundle-sync" class="is-hidden" bind:value="$dashboard_bundle"/>
+    <aside id="sidebar" aria-label="Workspace navigation">
+      <div class="brand-row">
+        <div class="brand-mark">A</div>
+        <div class="brand-copy">
+          <span class="brand-title">Acme Cloud</span>
+          <span class="brand-sub">Analytics Console</span>
+        </div>
+        <badge data-slot="badge" data-shadcn-variant="secondary">Pro</badge>
+      </div>
+      <div data-slot="separator" role="separator"/>
+      <nav class="side-nav" aria-label="Dashboard sections">
+        <span class="nav-label">Workspace</span>
+        <button id="nav-overview" data-slot="button" data-shadcn-variant="ghost"
+                aria-current="page" on:click="show_overview">Overview</button>
+        <button id="nav-analytics" data-slot="button" data-shadcn-variant="ghost"
+                aria-current="false" on:click="show_analytics">Analytics</button>
+        <button id="nav-regions" data-slot="button" data-shadcn-variant="ghost"
+                aria-current="false" on:click="show_regions">Global Map</button>
+        <button id="nav-orders" data-slot="button" data-shadcn-variant="ghost"
+                aria-current="false" on:click="show_orders">Orders</button>
+      </nav>
+      <div class="sidebar-spacer"/>
+      <div data-slot="separator" role="separator"/>
+      <div class="sidebar-user">
+        <avatar data-slot="avatar" name="Avery Chen" aria-label="Avery Chen"/>
+        <div class="user-meta">
+          <span class="user-name">Avery Chen</span>
+          <span data-slot="card-description">VP of Product</span>
+        </div>
+      </div>
+    </aside>
+
+    <div id="content-shell">
+      <header id="topbar">
+        <div class="topbar-title-group">
+          <h1 id="page-title" bind:text="$page_title">Overview</h1>
+          <span id="live-status" data-slot="card-description" role="status" bind:text="$live_status">Live telemetry ready</span>
+        </div>
+        <div class="topbar-actions">
+          <div class="range-group" role="group" aria-label="Time range">
+            <button id="range-7d" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                    aria-pressed="false" on:click="set_range_7d">7D</button>
+            <button id="range-30d" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                    aria-pressed="true" on:click="set_range_30d">30D</button>
+            <button id="range-90d" data-slot="button" data-shadcn-variant="ghost" data-shadcn-size="sm"
+                    aria-pressed="false" on:click="set_range_90d">90D</button>
+          </div>
+          <button id="btn-refresh" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                  on:click="refresh_data">Refresh</button>
+          <button id="btn-live" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                  aria-pressed="false" bind:text="$live_label" on:click="toggle_live">Live: Off</button>
+          <button id="btn-3d" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                  aria-pressed="false" bind:text="$mode_label" on:click="toggle_3d">3D Mode</button>
+          <button id="btn-theme" data-slot="button" data-shadcn-variant="outline" data-shadcn-size="sm"
+                  aria-pressed="false" bind:text="$theme_label" on:click="toggle_theme">Dark</button>
+        </div>
+      </header>
+
+      <div id="dashboard-scroll" data-slot="scroll-area" role="region" aria-label="Dashboard content" tabindex="0">
+        <!-- Overview Section -->
+        <section id="view-overview" class="view-section">
+          <div class="kpi-grid">
+            <article data-slot="card" class="kpi-card">
+              <div class="kpi-head">
+                <span data-slot="card-description">Total Revenue</span>
+                <badge id="kpi-revenue-delta" data-slot="badge" data-shadcn-variant="secondary" bind:text="$kpi_revenue_delta">+18.4%</badge>
+              </div>
+              <span id="kpi-revenue-val" class="kpi-value" bind:text="$kpi_revenue">$142,850</span>
+              <span data-slot="card-description">vs. previous period</span>
+            </article>
+            <article data-slot="card" class="kpi-card">
+              <div class="kpi-head">
+                <span data-slot="card-description">Active Accounts</span>
+                <badge id="kpi-users-delta" data-slot="badge" data-shadcn-variant="secondary" bind:text="$kpi_users_delta">+12.1%</badge>
+              </div>
+              <span id="kpi-users-val" class="kpi-value" bind:text="$kpi_users">14,320</span>
+              <span data-slot="card-description">Enterprise &amp; Pro seats</span>
+            </article>
+            <article data-slot="card" class="kpi-card">
+              <div class="kpi-head">
+                <span data-slot="card-description">Conversion Rate</span>
+                <badge id="kpi-conv-delta" data-slot="badge" data-shadcn-variant="secondary" bind:text="$kpi_conv_delta">+2.3%</badge>
+              </div>
+              <span id="kpi-conv-val" class="kpi-value" bind:text="$kpi_conv">4.82%</span>
+              <span data-slot="card-description">Trial to paid activation</span>
+            </article>
+            <article data-slot="card" class="kpi-card">
+              <div class="kpi-head">
+                <span data-slot="card-description">Avg. Order Value</span>
+                <badge id="kpi-aov-delta" data-slot="badge" data-shadcn-variant="secondary" bind:text="$kpi_aov_delta">+6.7%</badge>
+              </div>
+              <span id="kpi-aov-val" class="kpi-value" bind:text="$kpi_aov">$648</span>
+              <span data-slot="card-description">Across 220 invoices</span>
+            </article>
+          </div>
+
+          <div class="charts-row">
+            <article data-slot="card" class="chart-card chart-wide">
+              <div class="card-head">
+                <div class="card-head-copy">
+                  <h2 data-slot="card-title">Monthly Revenue</h2>
+                  <p data-slot="card-description">Recurring subscription revenue by product line ($k)</p>
+                </div>
+                <span id="chart-selection" data-slot="card-description" role="status" bind:text="$chart_selection">Click a bar to inspect</span>
+              </div>
+              <chart id="chart-revenue" class="dash-chart" spec="revenue" animate="true" duration="340"
+                     bind:value="$revenue_rows" on:click="select_chart_item"
+                     aria-label="Monthly recurring revenue chart"/>
+            </article>
+
+            <article data-slot="card" class="chart-card chart-narrow">
+              <div class="card-head">
+                <div class="card-head-copy">
+                  <h2 data-slot="card-title">Channel Mix</h2>
+                  <p data-slot="card-description">Share of closed ARR</p>
+                </div>
+              </div>
+              <chart id="chart-channels" class="dash-chart" spec="channels" animate="true" duration="340"
+                     bind:value="$channel_rows" on:click="select_chart_item"
+                     aria-label="Revenue share by acquisition channel"/>
+            </article>
+          </div>
+
+          <div class="bottom-row">
+            <article data-slot="card" class="table-card">
+              <div class="card-head">
+                <div class="card-head-copy">
+                  <h2 data-slot="card-title">Recent Transactions</h2>
+                  <p id="orders-summary" data-slot="card-description" role="status">Showing 8 of 8 orders</p>
+                </div>
+                <div class="table-controls">
+                  <input id="order-search" data-slot="input" class="search-input"
+                         placeholder="Search customer or order..." aria-label="Search orders"/>
+                  <select id="order-status" data-slot="select" class="status-select" aria-label="Filter status">
+                    <option value="all">All status</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Refunded">Refunded</option>
+                  </select>
+                </div>
+              </div>
+              <table id="orders-table" data-slot="table" class="orders-table" aria-label="Recent transactions">
+                <column title="Order" width="84"/>
+                <column title="Customer" width="150"/>
+                <column title="Plan" width="106"/>
+                <column title="Amount" width="88"/>
+                <column title="Status" width="88"/>
+              </table>
+            </article>
+
+            <article data-slot="card" class="goals-card">
+              <div class="card-head-copy">
+                <h2 data-slot="card-title">Quarterly Goals</h2>
+                <p data-slot="card-description">Q4 execution and platform health</p>
+              </div>
+              <div class="goal-list">
+                <div class="goal-item">
+                  <div class="goal-head">
+                    <span data-slot="label">ARR Target ($180k)</span>
+                    <span data-slot="card-description">79%</span>
+                  </div>
+                  <progress data-slot="progress" value="79" aria-label="ARR target progress"/>
+                </div>
+                <div class="goal-item">
+                  <div class="goal-head">
+                    <span data-slot="label">Enterprise Retention</span>
+                    <span data-slot="card-description">94%</span>
+                  </div>
+                  <progress data-slot="progress" value="94" aria-label="Enterprise retention"/>
+                </div>
+                <div class="goal-item">
+                  <div class="goal-head">
+                    <span data-slot="label">API P99 Budget</span>
+                    <span data-slot="card-description">88%</span>
+                  </div>
+                  <progress data-slot="progress" value="88" aria-label="API latency budget"/>
+                </div>
+              </div>
+              <div data-slot="separator" role="separator"/>
+              <div data-slot="alert" role="status">
+                <span data-slot="alert-title">All regions operational</span>
+                <p data-slot="alert-description">Data pipeline synced via Toad chart.data/1 with 99.98% uptime.</p>
+              </div>
+              <div class="activity-list">
+                <div class="activity-row">
+                  <avatar data-slot="avatar" name="Jules Rivera" aria-label="Jules Rivera"/>
+                  <div class="activity-copy">
+                    <span class="activity-title">Jules Rivera closed Acme Enterprise</span>
+                    <span data-slot="card-description">+$12,400 ARR · 18m ago</span>
+                  </div>
+                </div>
+                <div class="activity-row">
+                  <avatar data-slot="avatar" name="Mina Park" aria-label="Mina Park"/>
+                  <div class="activity-copy">
+                    <span class="activity-title">Mina Park deployed EU edge nodes</span>
+                    <span data-slot="card-description">Latency -14ms · 1h ago</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Analytics Section -->
+        <section id="view-analytics" class="view-section">
+          <div class="analytics-grid">
+            <article data-slot="card" class="chart-card">
+              <div class="card-head-copy">
+                <h2 data-slot="card-title">Daily Throughput</h2>
+                <p data-slot="card-description">Requests processed across API gateways (k/min)</p>
+              </div>
+              <chart id="chart-traffic" class="dash-chart" spec="traffic" animate="true" duration="340"
+                     bind:value="$traffic_rows" on:click="select_chart_item"
+                     aria-label="Daily throughput area chart"/>
+            </article>
+            <article data-slot="card" class="chart-card">
+              <div class="card-head-copy">
+                <h2 data-slot="card-title">Cluster Load Heatmap</h2>
+                <p data-slot="card-description">Utilization by day and window (switch to 3D Mode for 3D pillars)</p>
+              </div>
+              <chart id="chart-heatmap" class="dash-chart" spec="heatmap" animate="true" duration="340"
+                     bind:value="$heatmap_rows" on:click="select_chart_item"
+                     aria-label="Cluster utilization heatmap"/>
+            </article>
+          </div>
+        </section>
+
+        <!-- Global Regions Map Section -->
+        <section id="view-regions" class="view-section">
+          <article data-slot="card" class="chart-card map-card">
+            <div class="card-head">
+              <div class="card-head-copy">
+                <h2 data-slot="card-title">Global Regional Demand</h2>
+                <p data-slot="card-description">Mercator GeoJSON choropleth — toggle 3D Mode to extrude continents and orbit</p>
+              </div>
+              <span id="geo-selection" data-slot="card-description" bind:text="$chart_selection">Click a region to inspect</span>
+            </div>
+            <chart id="chart-geo" class="dash-chart map-chart" spec="geo" animate="true" duration="340"
+                   bind:value="$geo_rows" on:click="select_chart_item"
+                   aria-label="Global regional demand map"/>
+          </article>
+        </section>
+
+        <!-- Orders Full Section -->
+        <section id="view-orders" class="view-section">
+          <article data-slot="card" class="table-card full-orders-card">
+            <div class="card-head">
+              <div class="card-head-copy">
+                <h2 data-slot="card-title">All Customer Invoices</h2>
+                <p id="full-orders-summary" data-slot="card-description" role="status">Showing 8 of 8 invoices</p>
+              </div>
+              <div class="table-controls">
+                <input id="full-order-search" data-slot="input" class="search-input"
+                       placeholder="Filter invoices..." aria-label="Filter invoices"/>
+              </div>
+            </div>
+            <table id="full-orders-table" data-slot="table" class="full-orders-table" aria-label="All invoices">
+              <column title="Order" width="90"/>
+              <column title="Customer" width="180"/>
+              <column title="Region" width="130"/>
+              <column title="Plan" width="120"/>
+              <column title="Amount" width="100"/>
+              <column title="Status" width="100"/>
+            </table>
+          </article>
+        </section>
+      </div>
+    </div>
+  </main>
+</ui>

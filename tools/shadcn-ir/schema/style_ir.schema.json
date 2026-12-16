@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://flexui.dev/schema/style_ir.schema.json",
+  "$id": "https://guikits.dev/schema/style_ir.schema.json",
   "title": "StyleIR",
   "type": "object",
   "additionalProperties": false,

@@ -12,16 +12,13 @@
       },
       "private": {
         "deps": [
-          "stun_expression",
+          "expression",
           "mustache",
-          "stun_dotgraph_layout"
+          "dotgraph_layout"
         ],
         "includeDirs": [
           "src"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
+        ]
       },
       "sources": {
         "files": [
@@ -121,8 +118,68 @@
         }
       ]
     },
+    "flex_dotgraph_adapter": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "dotgraph",
+          "gUIkits"
+        ],
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "chart_ui"
+        ],
+        "includeDirs": [
+          "$root/vendor/tinyfsm",
+          "$vcpkg/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/flex_dotgraph.cpp",
+          "src/guikits_dotgraph.cpp",
+          "src/guikits_dotgraph_snapshot.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "dotgraph_layout": {
+      "kind": "static",
+      "public": {
+        "deps": [
+          "graphlayout"
+        ]
+      },
+      "private": {
+        "includeDirs": [
+          "include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "src/dotgraph_layout.cpp"
+        ]
+      }
+    }
+  },
+  "tests": {
     "dotgraph_parser_test": {
-      "kind": "executable",
       "private": {
         "deps": [
           "dotgraph",
@@ -132,10 +189,7 @@
         "includeDirs": [
           "$root/vendor/tinyfsm",
           "$vcpkg/include"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
+        ]
       },
       "sources": {
         "files": [
@@ -155,84 +209,19 @@
           }
         }
       ],
-      "test": {
-        "name": "DotGraphParserTest",
-        "labels": [
-          "charts",
-          "xml-runtime"
-        ],
-        "timeout": 120
-      }
-    },
-    "flex_dotgraph_adapter": {
-      "kind": "static",
-      "public": {
-        "deps": [
-          "dotgraph",
-          "flexUI"
-        ],
-        "includeDirs": [
-          "include"
-        ]
-      },
-      "private": {
-        "deps": [
-          "chart_ui"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
-        ],
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
-      },
-      "sources": {
-        "files": [
-          "src/flex_dotgraph.cpp",
-          "src/flexui_dotgraph.cpp",
-          "src/flexui_dotgraph_snapshot.cpp"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ]
-    },
-    "stun_dotgraph_layout": {
-      "kind": "static",
-      "public": {
-        "deps": [
-          "graphlayout"
-        ]
-      },
-      "private": {
-        "includeDirs": [
-          "include"
-        ]
-      },
-      "sources": {
-        "files": [
-          "src/dotgraph_layout.cpp"
-        ]
-      }
+      "name": "DotGraphParserTest",
+      "labels": [
+        "charts",
+        "xml-runtime"
+      ],
+      "timeout": 120
     },
     "test_dotgraph_ui_xml": {
-      "kind": "executable",
       "private": {
         "deps": [
           "flex_dotgraph_adapter",
           "chart_ui",
-          "stun_scene",
+          "scene",
           "tinytest"
         ],
         "includeDirs": [
@@ -245,14 +234,12 @@
           "tests/test_dotgraph_ui_xml.cpp"
         ]
       },
-      "test": {
-        "name": "DotGraphXmlTest",
-        "labels": [
-          "charts",
-          "xml-runtime"
-        ],
-        "timeout": 120
-      }
+      "name": "DotGraphXmlTest",
+      "labels": [
+        "charts",
+        "xml-runtime"
+      ],
+      "timeout": 120
     }
   }
 }

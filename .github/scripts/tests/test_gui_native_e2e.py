@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GUI driver regressions; neither synthetic pixels nor X11 fixtures qualify Stun.
 
-Set STUN_GUI_X11_TESTS=1 under Xvfb to require the real Xlib/capture/input tests.
+Set GUI_X11_TESTS=1 under Xvfb to require the real Xlib/capture/input tests.
 """
 import json
 import os
@@ -261,7 +261,7 @@ class GuiPixelTests(unittest.TestCase):
         self.assertIn('subprocess.Popen(', body)
         self.assertIn('capture(disp, target, expected_rect=expected_rect', body)
         self.assertIn('disp, target, *center, click=True, expected_rect=expected_rect', body)
-        self.assertNotIn('"--smoke"', body)
+        self.assertIn("command = [str(exe)]", body)
 
     def test_binary_and_pixel_sources_are_separate(self):
         self.assertTrue(gui.is_button_blue((37, 99, 235)))
@@ -458,8 +458,8 @@ class WindowPlacementTests(unittest.TestCase):
         self.assertEqual(len(requests), 1)
 
 
-@unittest.skipUnless(os.environ.get("STUN_GUI_X11_TESTS") == "1",
-                     "native X11 driver checks require STUN_GUI_X11_TESTS=1 and Xvfb")
+@unittest.skipUnless(os.environ.get("GUI_X11_TESTS") == "1",
+                     "native X11 driver checks require GUI_X11_TESTS=1 and Xvfb")
 class NativeX11DriverTests(unittest.TestCase):
     def setUp(self):
         from Xlib import X, display

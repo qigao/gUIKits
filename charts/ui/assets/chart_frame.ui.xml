@@ -1,4 +1,4 @@
-<ui name="ChartFrame" xmlns:attr="urn:flexui:attribute" xmlns:var="urn:flexui:css-variable">
+<ui name="ChartFrame" xmlns:attr="urn:guikits:attribute" xmlns:var="urn:guikits:css-variable">
   <figure slot="chart" attr:role="figure" class="flex flex-col relative w-full box-border rounded-lg border bg-card text-card-foreground p-4 gap-4">
     <figcaption slot="chart-title" class="text-sm font-medium" var:overflow-wrap="anywhere" />
     <div slot="chart-surface" attr:role="img" class="relative w-full">

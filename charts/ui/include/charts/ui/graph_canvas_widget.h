@@ -1,7 +1,7 @@
 #pragma once
 
 #include <charts/ui/graph_edit_document.h>
-#include <flexUI/widget_registry.h>
+#include <gUIkits/widget_registry.h>
 
 #include <memory>
 
@@ -28,18 +28,18 @@ struct GraphCanvasViewport {
 // (e.g. the real desktop window's Continuous frame mode).
 enum class GraphCanvasRoutingMode { Synchronous, AsyncCommit };
 
-// Register one LINKED native GraphCanvas in the existing FlexUI registry.
+// Register one LINKED native GraphCanvas in the existing gUIkits registry.
 // Every mounted Widget has its own view/gesture/capture state; only the
 // application owns GraphEditDocument and its committed geometry/history.
 // This is not an ImGui bridge, dynamic Widget DLL ABI, or external GPU surface.
-flexUI::WidgetRegistryError register_graph_canvas_widget(
-    flexUI::WidgetRegistry &registry,
+gUIkits::WidgetRegistryError register_graph_canvas_widget(
+    gUIkits::WidgetRegistry &registry,
     std::shared_ptr<GraphEditDocument> document,
     GraphCanvasRoutingMode mode = GraphCanvasRoutingMode::Synchronous);
 
 // Runs the same command as the shortcuts on this mounted canvas. The caller
 // borrows its host Element for the duration of the command.
-GraphEditStatus layout_graph_canvas_selection(flexUI::Element &host,
+GraphEditStatus layout_graph_canvas_selection(gUIkits::Element &host,
                                               GraphSelectionAxis axis,
                                               GraphSelectionLayout operation);
 

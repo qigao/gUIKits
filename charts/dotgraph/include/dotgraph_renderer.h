@@ -62,6 +62,9 @@ struct LayoutSnapshot {
     std::unordered_map<std::string, std::string> graph_extra;
 };
 
+const char* dot_node_label(const DotGraphNode& node, const DotGraphAttr* defaults);
+DotGraphShape dot_node_shape(const DotGraphNode& node, const DotGraphAttr* defaults);
+
 class DotGraphRenderer {
 public:
     DotGraphRenderer();

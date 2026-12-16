@@ -16,19 +16,7 @@ void Image::render(Renderer& renderer) {
 
     renderer.save();
 
-    if (position_mode() == PositionMode::Fixed) {
-        renderer.reset_clip();
-        renderer.set_transform(world_transform());
-    } else {
-        // Apply local transform (relative to parent, accumulated by renderer stack)
-        renderer.translate(x(), y());
-        if (rotation() != 0.0f) {
-            renderer.rotate(rotation());
-        }
-        if (scale_x() != 1.0f || scale_y() != 1.0f) {
-            renderer.scale(scale_x(), scale_y());
-        }
-    }
+    apply_render_transform(renderer);
     
     renderer.set_global_alpha(opacity());
 

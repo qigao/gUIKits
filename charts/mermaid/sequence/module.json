@@ -62,15 +62,11 @@
             "$builddir/generated/charts/mermaid/sequence/sequence_lexer_gen.c"
           ]
         }
-      ],
-      "private": {
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
-      }
-    },
+     ]
+    }
+  },
+  "tests": {
     "sequence_test": {
-      "kind": "executable",
       "private": {
         "deps": [
           "sequence",
@@ -78,8 +74,7 @@
           "json_parser"
         ],
         "defines": {
-          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/sequence\"",
-          "HAS_ZSTD": "1"
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/sequence\""
         }
       },
       "sources": {
@@ -87,14 +82,12 @@
           "tests/test_parser.c"
         ]
       },
-      "test": {
-        "name": "sequence_test",
-        "labels": [
-          "charts",
-          "parser"
-        ],
-        "timeout": 120
-      }
+      "name": "sequence_test",
+      "labels": [
+        "charts",
+        "parser"
+      ],
+      "timeout": 120
     }
   }
 }

@@ -189,6 +189,39 @@ static DotGraphRankdir dg_resolve_rankdir(const char* name) {
     return DG_RANKDIR_TB;
 }
 
+static void dg_apply_graph_attrs(DotGraphParserContext* ctx, DotGraphAttr* attrs) {
+    if (!attrs) return;
+    DotGraphSubGraph* subgraph = dg_current_subgraph(ctx);
+    DotGraphAttr** target = subgraph ? &subgraph->graph_attrs : &ctx->diagram->graph_defaults;
+    DotGraphAttr** old = target;
+    while (*old) {
+        if (dg_find_attr_value(attrs, (*old)->key)) {
+            DotGraphAttr* replaced = *old;
+            *old = replaced->next;
+            replaced->next = NULL;
+            dg_free_attrs(replaced);
+        } else {
+            old = &(*old)->next;
+        }
+    }
+    DotGraphAttr* tail = attrs;
+    while (tail->next) tail = tail->next;
+    tail->next = *target;
+    *target = attrs;
+
+    if (subgraph) {
+        const char* value = dg_find_attr_value(attrs, "label");
+        if (value) dg_replace_string(ctx, &subgraph->label, value);
+        value = dg_find_attr_value(attrs, "color");
+        if (value) dg_replace_string(ctx, &subgraph->color, value);
+        value = dg_find_attr_value(attrs, "style");
+        if (value) dg_replace_string(ctx, &subgraph->style, value);
+    } else {
+        const char* rankdir = dg_find_attr_value(attrs, "rankdir");
+        if (rankdir) ctx->diagram->rankdir = dg_resolve_rankdir(rankdir);
+    }
+}
+
 /* ── Node find/create ── */
 static DotGraphNode* dg_find_or_create_node(DotGraphParserContext *ctx, const char* id) {
     if (!ctx || !ctx->diagram || !id) return NULL;
@@ -458,11 +491,7 @@ endpoint(R) ::= id(A) COLON COLON id(C). {
 
 /* ── Attribute statement (defaults) ── */
 attr_stmt ::= GRAPH LBRACKET a_list(A) RBRACKET. {
-    dg_free_attrs(ctx->diagram->graph_defaults);
-    ctx->diagram->graph_defaults = A;
-    /* Apply rankdir if present */
-    const char* rd = dg_find_attr_value(A, "rankdir");
-    if (rd) ctx->diagram->rankdir = dg_resolve_rankdir(rd);
+    dg_apply_graph_attrs(ctx, A);
 }
 
 attr_stmt ::= NODE LBRACKET a_list(A) RBRACKET. {
@@ -489,15 +518,7 @@ attr_stmt ::= EDGE LBRACKET a_list(A) RBRACKET. {
 
 /* ── Graph-level key=value ── */
 graph_attr_assign ::= id(K) EQUALS id(V). {
-    if (strcmp(K, "rankdir") == 0) {
-        ctx->diagram->rankdir = dg_resolve_rankdir(V);
-    } else {
-        DotGraphAttr* a = dg_create_attr(ctx, K, V);
-        if (a) {
-            a->next = ctx->diagram->graph_defaults;
-            ctx->diagram->graph_defaults = a;
-        }
-    }
+    dg_apply_graph_attrs(ctx, dg_create_attr(ctx, K, V));
     free(K); free(V);
 }
 

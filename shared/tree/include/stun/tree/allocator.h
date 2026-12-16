@@ -7,7 +7,9 @@
 
 #pragma once
 
+extern "C" {
 #include <memory/memory_pool.h>
+}
 #include <cstddef>
 #include <cstring>
 #include <memory>
@@ -32,6 +34,7 @@ private:
     struct DestructorEntry {
         void* object;
         void (*destroy)(void*);
+        size_t pool_offset;
     };
     std::vector<DestructorEntry> destructors_;
 
@@ -40,6 +43,14 @@ private:
             it->destroy(it->object);
         }
         destructors_.clear();
+    }
+
+    void destroy_objects_since(size_t mark) noexcept {
+        while (!destructors_.empty() && destructors_.back().pool_offset >= mark) {
+            const auto entry = destructors_.back();
+            destructors_.pop_back();
+            entry.destroy(entry.object);
+        }
     }
 
     template<typename T>
@@ -73,24 +84,25 @@ public:
     ArenaAllocator& operator=(ArenaAllocator&&) = delete;
 
     // Allocate raw memory
-    void* allocate(size_t size, size_t alignment = 8) {
+    void* allocate(size_t size, size_t alignment = alignof(std::max_align_t)) {
         if (!pool_) return nullptr;
-
-        // Apply alignment
-        size_t aligned_size = (size + alignment - 1) & ~(alignment - 1);
-        return pool_alloc(pool_, aligned_size);
+        if (alignment == 0) alignment = 1;
+        if ((alignment & (alignment - 1)) != 0) return nullptr;
+        return pool_alloc_aligned(pool_, size, alignment);
     }
 
     // Allocate and construct object
     template<typename T, typename... Args>
     T* create(Args&&... args) {
-        void* mem = allocate(sizeof(T));
+        if (!pool_) return nullptr;
+        const size_t entry_mark = pool_mark(pool_);
+        void* mem = allocate(sizeof(T), alignof(T));
         if (!mem) return nullptr;
         T* object = new (mem) T(std::forward<Args>(args)...);
         try {
             if constexpr (!std::is_trivially_destructible_v<T>) {
                 destructors_.push_back(DestructorEntry{
-                    object, [](void* p) { static_cast<T*>(p)->~T(); }});
+                    object, [](void* p) { static_cast<T*>(p)->~T(); }, entry_mark});
             }
         } catch (...) {
             object->~T();
@@ -103,12 +115,30 @@ public:
     // Allocate array of objects
     template<typename T>
     T* create_array(size_t count) {
+        if (!pool_ || count == 0) return nullptr;
+        if (count > (std::numeric_limits<size_t>::max)() / sizeof(T)) {
+            return nullptr;
+        }
+        const size_t entry_mark = pool_mark(pool_);
         void* mem = allocate(sizeof(T) * count, alignof(T));
         if (!mem) return nullptr;
 
-        T* array = reinterpret_cast<T*>(mem);
-        for (size_t i = 0; i < count; i++) {
-            new (&array[i]) T();
+        T* array = static_cast<T*>(mem);
+        size_t constructed = 0;
+        try {
+            for (; constructed < count; ++constructed) {
+                new (&array[constructed]) T();
+                if constexpr (!std::is_trivially_destructible_v<T>) {
+                    destructors_.push_back(DestructorEntry{
+                        &array[constructed], [](void* p) { static_cast<T*>(p)->~T(); },
+                        entry_mark});
+                }
+            }
+        } catch (...) {
+            if constexpr (!std::is_trivially_destructible_v<T>) {
+                destroy_objects_since(entry_mark);
+            }
+            throw;
         }
         return array;
     }
@@ -172,6 +202,7 @@ public:
 
     void rewind(size_t mark) {
         if (pool_) {
+            destroy_objects_since(mark);
             pool_rewind(pool_, mark);
         }
     }
@@ -347,14 +378,16 @@ public:
         if (size_ >= capacity_) {
             grow();
         }
-        new (&data_[size_++]) T(value);
+        new (&data_[size_]) T(value);
+        ++size_;
     }
 
     void push_back(T&& value) {
         if (size_ >= capacity_) {
             grow();
         }
-        new (&data_[size_++]) T(std::move(value));
+        new (&data_[size_]) T(std::move(value));
+        ++size_;
     }
 
     template<typename... Args>
@@ -362,7 +395,8 @@ public:
         if (size_ >= capacity_) {
             grow();
         }
-        new (&data_[size_++]) T(std::forward<Args>(args)...);
+        new (&data_[size_]) T(std::forward<Args>(args)...);
+        ++size_;
     }
 
     size_t size() const { return size_; }

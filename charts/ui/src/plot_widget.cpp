@@ -1,9 +1,9 @@
 #include <charts/ui/plot_widget.h>
 
 #include <charts/ui/plot_scene.h>
-#include <flexUI/element.h>
-#include <flexUI/render_command.h>
-#include <flexUI/widget.h>
+#include <gUIkits/element.h>
+#include <gUIkits/render_command.h>
+#include <gUIkits/widget.h>
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +15,7 @@ namespace {
 
 class CommandListRenderer final : public stun::graphics::Renderer {
  public:
-  CommandListRenderer(flexUI::RenderCommandList& commands, float width,
+  CommandListRenderer(gUIkits::RenderCommandList& commands, float width,
                       float height)
       : commands_(commands), viewport_{0.0f, 0.0f, width, height} {}
 
@@ -30,7 +30,12 @@ class CommandListRenderer final : public stun::graphics::Renderer {
   }
   void translate(float x, float y) override { commands_.translate(x, y); }
   void rotate(float degrees) override { commands_.rotate(degrees); }
-  void scale(float sx, float sy) override { commands_.scale(sx, sy); }
+  void scale(float sx, float sy) override {
+    constexpr float min_scale = 1e-4f;
+    if (std::abs(sx) < min_scale) sx = sx < 0.0f ? -min_scale : min_scale;
+    if (std::abs(sy) < min_scale) sy = sy < 0.0f ? -min_scale : min_scale;
+    commands_.scale(sx, sy);
+  }
   void clip_rect(float x, float y, float width, float height) override {
     commands_.clip_rect(x, y, width, height);
   }
@@ -129,11 +134,11 @@ class CommandListRenderer final : public stun::graphics::Renderer {
                         const stun::graphics::Transform&) override {}
 
  private:
-  flexUI::RenderCommandList& commands_;
+  gUIkits::RenderCommandList& commands_;
   stun::graphics::Bounds viewport_;
 };
 
-class PlotWidget final : public flexUI::Widget {
+class PlotWidget final : public gUIkits::Widget {
  public:
   PlotWidget(std::shared_ptr<PlotScene> instance,
                      stun::tree::Group* plot, float width, float height,
@@ -146,32 +151,44 @@ class PlotWidget final : public flexUI::Widget {
         height_ <= 0.0f) {
       throw std::invalid_argument("Plot dimensions must be finite and positive");
     }
-    plot->set_layout_size(width_, height_);
+    plot->set_layout_size(instance_->scene()->width(), instance_->scene()->height());
     instance_->scene()->root()->add_child(plot);
     if (perform_layout) {
       instance_->scene()->root()->perform_layout();
     }
   }
 
-  void emit_render_commands(const flexUI::Element& element,
-                            flexUI::RenderCommandList& commands) override {
+  void emit_render_commands(const gUIkits::Element& element,
+                            gUIkits::RenderCommandList& commands) override {
     if (element.width() <= 0.0f || element.height() <= 0.0f) return;
-    const auto scale = (std::min)(element.width() / width_, element.height() / height_);
+    const float canvas_width = instance_->scene()->width();
+    const float canvas_height = instance_->scene()->height();
+    if (!std::isfinite(canvas_width) || !std::isfinite(canvas_height) ||
+        canvas_width <= 0.0f || canvas_height <= 0.0f) {
+      return;
+    }
+    const auto scale = (std::min)(element.width() / canvas_width, element.height() / canvas_height);
     commands.save();
-    commands.translate((element.width() - width_ * scale) / 2.0f,
-                       (element.height() - height_ * scale) / 2.0f);
+    commands.translate((element.width() - canvas_width * scale) / 2.0f,
+                       (element.height() - canvas_height * scale) / 2.0f);
     commands.scale(scale, scale);
-    CommandListRenderer renderer(commands, width_, height_);
+    CommandListRenderer renderer(commands, canvas_width, canvas_height);
     instance_->render(renderer);
     commands.restore();
   }
 
-  void update(float delta_ms, flexUI::Element& element) override {
+  bool needs_frame_update(const gUIkits::Element&) const override {
+    return instance_ && instance_->has_active_transitions();
+  }
+
+  void update(float delta_ms, gUIkits::Element& element) override {
+    if (!instance_ || !std::isfinite(delta_ms) || delta_ms <= 0.0f) return;
+    if (!instance_->has_active_transitions()) return;
     instance_->advance(delta_ms / 1000.0f);
     element.mark_paint_dirty();
   }
 
-  bool measure_intrinsic_size(const flexUI::Element&, float, float,
+  bool measure_intrinsic_size(const gUIkits::Element&, float, float,
                               float& out_width,
                               float& out_height) const override {
     out_width = width_;
@@ -189,7 +206,7 @@ class PlotWidget final : public flexUI::Widget {
 
 }  // namespace
 
-std::unique_ptr<flexUI::Widget> create_plot_widget(
+std::unique_ptr<gUIkits::Widget> create_plot_widget(
     std::shared_ptr<PlotScene> instance, stun::tree::Group* plot, float width,
     float height, bool perform_layout) {
   return std::make_unique<PlotWidget>(std::move(instance), plot, width,

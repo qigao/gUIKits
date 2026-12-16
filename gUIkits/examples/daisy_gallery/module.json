@@ -1,0 +1,102 @@
+{
+  "targets": {
+    "daisy_nativefiledialog": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "provider": { "root": "$vcpkg", "port": "nativefiledialog-extended" }
+    },
+    "guikits_daisy_gallery": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp", "catalog.cpp"] },
+      "private": {
+        "deps": ["gUIkits_gcanvas_window_host", "gUIkits_controller_toad", "gUIkits_daisyui", "nlohmann_json", "pugixml", "daisy_nativefiledialog"],
+        "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
+      },
+      "preTasks": [
+        {
+          "name": "stage_daisy_catalog",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/gUIkits/assets/daisyui/catalog.json"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/catalog.json"]
+        },
+        {
+          "name": "stage_daisy_catalog_examples",
+          "builtin": "copy_if_different",
+          "inputs": ["components.xml"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/components.xml"]
+        },
+        {
+          "name": "stage_daisy_gallery_xml",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.xml"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.xml"]
+        },
+        {
+          "name": "stage_daisy_gallery_css",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.css"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.css"]
+        },
+        {
+          "name": "stage_daisy_gallery_toad",
+          "builtin": "copy_if_different",
+          "inputs": ["gallery.toad"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.toad"]
+        },
+        {
+          "name": "stage_daisy_gallery_code_font",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/ToadStudio/studio-code-sc.otf"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/studio-code-sc.otf"]
+        },
+        {
+          "name": "stage_daisy_gallery_font_license",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/ToadStudio/OFL-Noto.txt"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/OFL-Noto.txt"]
+        }
+      ],
+      "install": {
+        "assets": [
+          { "from": "$root/gUIkits/assets/daisyui/catalog.json", "to": "bin/daisy_gallery_assets" },
+          { "from": "components.xml", "to": "bin/daisy_gallery_assets" },
+          { "from": "gallery.xml", "to": "bin/daisy_gallery_assets" },
+          { "from": "gallery.css", "to": "bin/daisy_gallery_assets" },
+          { "from": "gallery.toad", "to": "bin/daisy_gallery_assets" },
+          { "from": "$root/ToadStudio/studio-code-sc.otf", "to": "bin/daisy_gallery_assets" },
+          { "from": "$root/ToadStudio/OFL-Noto.txt", "to": "bin/daisy_gallery_assets" }
+        ]
+      }
+    },
+    "guikits_daisy_gallery_test_driver": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["test_interactions.cpp", "catalog.cpp"] },
+      "private": {
+        "deps": [
+          "gUIkits_gcanvas_window_host",
+          "gUIkits_controller_toad",
+          "gUIkits_daisyui",
+          "nlohmann_json",
+          "pugixml",
+          "daisy_nativefiledialog"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      }
+    }
+  },
+  "tests": {
+    "guikits_daisy_gallery_test": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "runtimeDeps": ["guikits_daisy_gallery"],
+      "name": "test_guikits_daisy_gallery",
+      "labels": ["guikits", "integration", "gpu", "toad"],
+      "timeout": 120,
+      "program": "${artifact:guikits_daisy_gallery_test_driver}"
+    }
+  }
+}

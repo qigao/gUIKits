@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Assert one Markdown grammar owner: imported SaltsBase, no Stun fallback."""
 from pathlib import Path
+import json
 import re
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -13,12 +14,15 @@ def read(p: str) -> str:
     return (ROOT / p).read_text(encoding="utf-8-sig")
 
 def main() -> None:
-    lib = read("shared/markdown/CMakeLists.txt")
+    lib = json.loads(read("shared/markdown/module.json"))["targets"]["ui_core"]
+    deps = lib["public"]["deps"]
+    sources = lib["sources"]["files"]
+    packages = json.loads(read("slate.json"))["libraries"]
     adapter = read("shared/markdown/src/markdown_adapter.c")
     ui = read("shared/markdown/src/ui_core.c")
     header = read("shared/markdown/include/stun/ui_core.h")
-    widget = read("flexUI/src/widgets/markdown_widget.cpp")
-    tests = read("shared/markdown/tests/CMakeLists.txt")
+    widget = read("gUIkits/src/widgets/markdown_widget.cpp")
+    tests = json.loads(read("shared/markdown/tests/module.json"))["tests"]
     for name in ("markdown_c11.c", "markdown_entities.c",
                  "markdown_entities.h", "markdown_entities_table.inc",
                  "markdown_html.c"):
@@ -27,38 +31,39 @@ def main() -> None:
     require(not (ROOT / "tools/md/test/spec.txt").exists(),
             "original CommonMark spec corpus must belong to SaltsBase")
     allowed = {
-        "CMakeLists.txt", "ui_core_test.c", "markdown_adapter_test.c",
+        "module.json", "ui_core_test.c", "markdown_adapter_test.c",
         "markdown_tango_candidate_test.c", "verify_single_markdown_parser.py",
     }
     actual = {p.name for p in (ROOT / "shared/markdown/tests").iterdir()
               if p.is_file()}
     require(actual == allowed, "parser-only tests still in Stun: "
             + repr(sorted(actual - allowed)))
-    for target in ("Salts::MarkdownParser", "Salts::MarkdownHtml"):
-        require(target in lib, "missing imported " + target)
-    require("src/markdown_adapter.c" in lib, "missing forwarder")
-    require("src/markdown_c11.c" not in lib and
-            "src/markdown_html.c" not in lib,
+    for target in ("markdown_parser", "markdown_html"):
+        require(target in deps and
+                f"${{envPath:SALTS_BASE_ROOT}}/share/slate/{target}/pkg.json" in packages,
+                "missing imported " + target)
+    require("src/markdown_adapter.c" in sources, "missing forwarder")
+    require("src/markdown_c11.c" not in sources and
+            "src/markdown_html.c" not in sources,
             "Stun Markdown grammar/renderer reintroduced")
     require(re.search(r"\bmd_parse\s*\(", adapter) is not None and
             re.search(r"\bmd_get_document_view\s*\(", adapter) is not None,
             "public Stun C API must forward into canonical parser")
-    require(re.search(r"\b(?:md_parse|stun_md_parse)\s*\(", ui) is None,
+    require(re.search(r"\b(?:md_parse|ui_markdown_parse)\s*\(", ui) is None,
             "UI runtime must not parse Markdown")
     require("#include <markdown.h>" in header,
             "Markdown types must alias canonical RichDoc types")
-    require("stun_md_parse(" in widget and
-            "stun_md_document_destroy" in widget and
-            "stun_md_document_view" in widget,
+    require("ui_markdown_parse(" in widget and
+            "ui_markdown_document_destroy" in widget and
+            "ui_markdown_document_view" in widget,
             "real MarkdownWidget not using Stun forwarding entrypoint")
-    require("find_package(SaltsBase CONFIG REQUIRED" in read("CMakeLists.txt"),
-            "Stun must use the installed SaltsBase dependency")
-    require("stun_markdown_adapter_test" in tests and
-            "stun_markdown_tango_candidate_test" in tests,
+    require("markdown_adapter_test" in tests and
+            "markdown_tango_candidate_test" in tests,
             "Stun real consumer tests missing")
-    require("test_markdown_widget" in read("flexUI/tests/CMakeLists.txt"),
+    require(re.search(r'^\s*"test_markdown_widget"\s*:',
+                      read("gUIkits/tests/module.json"), re.MULTILINE) is not None,
             "real MarkdownWidget test missing")
-    for folder in (ROOT / "shared/markdown", ROOT / "flexUI"):
+    for folder in (ROOT / "shared/markdown", ROOT / "gUIkits"):
         for f in folder.rglob("*"):
             if not f.is_file() or f.suffix not in (".h",".hpp",".c",".cc",".cpp"):
                 continue

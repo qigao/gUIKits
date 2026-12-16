@@ -16,14 +16,7 @@ void Svg::render(Renderer& renderer) {
 
     renderer.save();
 
-    if (position_mode() == PositionMode::Fixed) {
-        renderer.reset_clip();
-        renderer.set_transform(world_transform());
-    } else {
-        renderer.translate(x(), y());
-        renderer.rotate(rotation());
-        renderer.scale(scale_x(), scale_y());
-    }
+    apply_render_transform(renderer);
     renderer.set_global_alpha(opacity());
     if (has_shadow()) renderer.set_shadow(shadow());
     if (has_blur()) renderer.set_blur(blur());

@@ -1,0 +1,268 @@
+{
+  "include": ["ned_embed.json"],
+  "targets": {
+    "direct2d_demo": {
+      "kind": "executable",
+      "when": {
+        "os": "windows"
+      },
+      "private": {
+        "deps": [
+          "gUIkits",
+          "d2d_renderer"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": { 
+          "WINVER": "0x0A00"
+        }
+      },
+      "sources": {
+        "files": [
+          "direct2d_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "markdown_demo": {
+      "kind": "executable",
+      "when": {"features": "ned-embed"},
+      "private": {
+        "deps": [
+          "gUIkits_gcanvas_window_host",
+          "ned_embed"
+        ]
+      },
+      "sources": {
+        "files": [
+          "markdown_demo.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "stage_markdown_demo_font",
+          "builtin": "copy_if_different",
+          "inputs": ["${envPath:NED_EMBED_SDK_ROOT}/bin/ned_assets/SourceCodePro-Regular.ttf"],
+          "outputs": ["$builddir/bin/markdown_demo_assets/SourceCodePro-Regular.ttf"]
+        }
+      ],
+      "install": {
+        "assets": [
+          { "from": "${envPath:NED_EMBED_SDK_ROOT}/bin/ned_assets/SourceCodePro-Regular.ttf", "to": "bin/markdown_demo_assets" }
+        ]
+      }
+    },
+    "markdown_demo_test_driver": {
+      "kind": "executable",
+      "when": {"features": "ned-embed"},
+      "testOnly": true,
+      "sources": { "files": ["markdown_demo_test.cpp"] },
+      "private": { "deps": ["gUIkits_gcanvas_window_host", "ned_embed"] }
+    },
+    "opengl_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "gUIkits",
+          "gcanvas_renderer",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "system_opengl"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "opengl_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "GLFW_DLL": null,
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "shadcn_ir_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "gUIkits",
+          "gcanvas_renderer",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "system_opengl"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "shadcn_ir_demo.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "GLFW_DLL": null,
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    },
+    "guikits_live_chart_demo": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": {
+        "files": [
+          "live_chart_demo.cpp"
+        ]
+      },
+      "private": {
+        "deps": [
+          "gUIkits_gcanvas_window_host",
+          "gUIkits_controller_toad",
+          "gUIkits_daisyui",
+          "gChart",
+          "gChart_data_service"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ]
+    },
+    "widget_demo": {
+      "kind": "executable",
+      "private": {
+        "deps": [
+          "gUIkits",
+          "gcanvas_renderer",
+          "gcanvas_glfw_desktop",
+          "gcanvas_glad",
+          "nlohmann_json",
+          "system_opengl"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "widget_demo.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "stage_widget_demo_font",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/ToadStudio/studio-ui-sc.otf"],
+          "outputs": ["$builddir/bin/widget_demo_assets/studio-ui-sc.otf"]
+        },
+        {
+          "name": "stage_widget_demo_profile_image",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/assets/undraw/svgs/profile-image.svg"],
+          "outputs": ["$builddir/bin/widget_demo_assets/profile-image.svg"]
+        },
+        {
+          "name": "stage_widget_demo_account_image",
+          "builtin": "copy_if_different",
+          "inputs": ["$root/assets/undraw/svgs/account.svg"],
+          "outputs": ["$builddir/bin/widget_demo_assets/account.svg"]
+        }
+      ],
+      "install": {
+        "assets": [
+          { "from": "$root/ToadStudio/studio-ui-sc.otf", "to": "bin/widget_demo_assets" },
+          { "from": "$root/assets/undraw/svgs/profile-image.svg", "to": "bin/widget_demo_assets" },
+          { "from": "$root/assets/undraw/svgs/account.svg", "to": "bin/widget_demo_assets" },
+          { "from": "$root/ToadStudio/OFL-Noto.txt", "to": "share/licenses/widget_demo" },
+          { "from": "$root/assets/undraw/LICENSE", "to": "share/licenses/widget_demo" }
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "GLFW_DLL": null,
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            },
+            "libs": [
+              "imm32"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "tests": {
+    "markdown_demo_smoke_test": {
+      "when": {"features": "ned-embed"},
+      "runtimeDeps": ["markdown_demo"],
+      "name": "test_guikits_markdown_demo",
+      "labels": ["guikits", "integration", "gpu", "ned"],
+      "program": "${artifact:markdown_demo_test_driver}"
+    }
+  }
+}

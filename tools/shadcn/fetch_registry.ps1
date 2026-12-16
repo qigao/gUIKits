@@ -1,7 +1,7 @@
 param(
   [string[]]$Name = @("button", "input", "select"),
   [string]$RegistryBase = "https://ui.shadcn.com/r",
-  [string]$OutputDir = "flexUI/tests/shadcn/registry-cache"
+  [string]$OutputDir = "gUIkits/tests/shadcn/registry-cache"
 )
 
 if ($PSVersionTable.PSVersion.Major -lt 7) {

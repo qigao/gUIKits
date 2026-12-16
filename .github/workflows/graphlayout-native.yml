@@ -4,7 +4,7 @@ on:
     paths:
       - 'charts/**'
       - 'slate.json'
-      - 'slates/SDKReleases.json'
+      - 'tools/slates/SDKReleases.json'
       - 'tools/slate/restore_gcanvas.py'
       - '.ci/graphlayout/**'
       - '.github/actions/setup-slate/**'
@@ -14,7 +14,7 @@ on:
     paths:
       - 'charts/**'
       - 'slate.json'
-      - 'slates/SDKReleases.json'
+      - 'tools/slates/SDKReleases.json'
       - 'tools/slate/restore_gcanvas.py'
       - '.ci/graphlayout/**'
       - '.github/actions/setup-slate/**'
@@ -28,6 +28,7 @@ jobs:
   graphlayout:
     name: ${{ matrix.os }} / ${{ matrix.toolchain }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:

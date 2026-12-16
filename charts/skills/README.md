@@ -44,11 +44,8 @@ Skills are automatically detected when placed in `.github/skills/` directory.
 | Category | Skill | Description | Best For |
 |----------|-------|-------------|----------|
 | 🔀 Diagrams | [mermaid](mermaid/SKILL.md) | Flowcharts, sequence diagrams, state machines, and more | Process flows, API interactions, system architecture |
-| 📊 Charts | [vega](vega/SKILL.md) | Data-driven charts with Vega-Lite and Vega | Bar, line, scatter, heatmap, area charts, multi-series analytics |
-| 🏗️ Architecture | [drawio](drawio/SKILL.md) | Professional Draw.io diagrams with rich shape libraries | Architecture diagrams, network topologies, UML |
-| 🎨 Canvas | [canvas](canvas/SKILL.md) | Spatial node-based diagrams with free positioning | Mind maps, knowledge graphs, concept maps |
+| 📊 Charts | [gChart (ECharts JSON)](flexchart/docs/CHART_DSL.md) | Data-driven native charts with ECharts 6.1.0 JSON Options | Bar, line, scatter, pie, radar, boxplot, candlestick, heatmap, funnel, gauge, treemap, sunburst, sankey, graph, and map charts |
 | 📈 Infographic | [infographic](infographic/SKILL.md) | Beautiful infographics with pre-designed templates | KPI cards, timelines, roadmaps, SWOT, funnels, comparisons |
-| 🕸️ Graphs | [graphviz](graphviz/SKILL.md) | Complex directed/undirected graphs with DOT language | Dependency trees, org charts, network topologies |
 
 ### Skill Selection Guide
 

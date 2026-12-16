@@ -1,0 +1,38 @@
+{
+  "targets": {
+    "shadcn_gallery_support": {
+      "kind": "static",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["gallery.cpp"] },
+      "public": { "deps": ["gUIkits_gcanvas_window_host"] },
+      "private": { "deps": ["gUIkits_shadcn", "gUIkits_controller_toad", "gChart"] },
+      "runtimeBins": [
+        "shadcn-gallery.xml", "shadcn-gallery.css", "shadcn-gallery.toad",
+        "$root/ToadStudio/studio-code-sc.otf", "$root/ToadStudio/OFL-Noto.txt"
+      ]
+    },
+    "shadcn_gallery": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp"] },
+      "private": { "deps": ["shadcn_gallery_support"] },
+      "install": {
+        "assets": [
+          { "from": "shadcn-gallery.xml", "to": "bin" },
+          { "from": "shadcn-gallery.css", "to": "bin" },
+          { "from": "shadcn-gallery.toad", "to": "bin" },
+          { "from": "$root/ToadStudio/studio-code-sc.otf", "to": "bin" },
+          { "from": "$root/ToadStudio/OFL-Noto.txt", "to": "bin" }
+        ]
+      }
+    }
+  },
+  "tests": {
+    "test_shadcn_gallery": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["test_gallery.cpp"] },
+      "private": { "deps": ["shadcn_gallery_support"] },
+      "labels": ["guikits", "shadcn", "integration", "gpu"]
+    }
+  }
+}

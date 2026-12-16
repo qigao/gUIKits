@@ -4,14 +4,14 @@
 #include "dotgraph/dotgraph_ast.h"
 #include "dotgraph/dotgraph_parser_wrapper.h"
 #include "dotgraph/flex_dotgraph.h"
-#include "dotgraph/flexui_dotgraph.h"
+#include "dotgraph/guikits_dotgraph.h"
 #include "dotgraph_renderer.h"
 
 #include <stun/tree/component.h>
 #include <stun/tree/svg.h>
 
-#include "flexUI/box.h"
-#include "flexUI/element.h"
+#include "gUIkits/box.h"
+#include "gUIkits/element.h"
 
 #include <cstring>
 #include <memory>
@@ -106,6 +106,35 @@ spec("dotgraph") {
             check_true((count_edges(diagram.get())) == (1));
             check_true((diagram->edges->color) != nullptr && ("red") != nullptr && std::strcmp((diagram->edges->color), ("red")) == 0);
             check_true((diagram->edges->label) != nullptr && ("latest") != nullptr && std::strcmp((diagram->edges->label), ("latest")) == 0);
+        }
+
+        it("keeps cluster graph attributes in their own scope") {
+            const auto graph = layout(R"(
+                digraph {
+                    graph [label=Pipeline, bgcolor=white]
+                    subgraph cluster_input {
+                        graph [label=OldCaption, color=blue]
+                        label=Input
+                        NodeA
+                    }
+                    subgraph cluster_output {
+                        label=Output
+                        NodeB
+                    }
+                    NodeA -> NodeB
+                }
+            )");
+            check_true(graph.clusters.size() == 2);
+            for (const auto& cluster : graph.clusters) {
+                if (cluster.id == "cluster_input") {
+                    check_true(cluster.label == "Input");
+                    check_true(cluster.color == "blue");
+                } else {
+                    check_true(cluster.id == "cluster_output" && cluster.label == "Output");
+                }
+            }
+            check_true(graph.graph_extra.at("label") == "Pipeline");
+            check_true(graph.graph_extra.at("bgcolor") == "white");
         }
 
         it("fails fast on lexical and syntax errors") {
@@ -291,11 +320,11 @@ spec("dotgraph") {
         }
 
         it("builds a Box-owned semantic tree for CSS and events") {
-            flexUI::Box box(nullptr);
-            dotgraph::FlexUiDotGraphOptions options;
+            gUIkits::Box box(nullptr);
+            dotgraph::GuiKitsDotGraphOptions options;
             options.width = 320.0f;
             options.height = 200.0f;
-            const auto result = dotgraph::create_flexui_dotgraph(
+            const auto result = dotgraph::create_guikits_dotgraph(
                 box,
                 "digraph { A [shape=diamond fillcolor=red]; A -> B [label=\"edge\"]; }",
                 options);
@@ -328,7 +357,7 @@ spec("dotgraph") {
             check_not_null(edge->widget);
             check_true((node_a->attribute("data-shape")->c_str()) != nullptr && ("diamond") != nullptr && std::strcmp((node_a->attribute("data-shape")->c_str()), ("diamond")) == 0);
             check(node_a->utility_names().count("absolute") == 1);
-            check(result.root->computed_style->position == flexUI::Position::Relative);
+            check(result.root->computed_style->position == gUIkits::Position::Relative);
             check_true(box.missing_utility_tokens().empty());
             check_true(std::fabs((node_a->style_.background_color.r) - (0x22 / 255.0f)) <= (1e-5f));
             check_true(std::fabs((node_a->style_.background_color.g) - (0x44 / 255.0f)) <= (1e-5f));
@@ -339,13 +368,13 @@ spec("dotgraph") {
         }
 
         it("runs real DOT source through GraphLayout and XML widgets with rollback") {
-            flexUI::Box box(nullptr);
+            gUIkits::Box box(nullptr);
             auto* page = box.create("main", "existing-page");
             auto* sibling = box.create("span", "existing-control");
             page->append(sibling);
             box.set_root(page);
 
-            dotgraph::FlexUiDotGraphOptions options;
+            dotgraph::GuiKitsDotGraphOptions options;
             options.width = 430.0f;
             options.height = 290.0f;
             options.routing_mode = DG_ROUTE_ORTHOGONAL;
@@ -354,7 +383,7 @@ spec("dotgraph") {
                 "digraph { subgraph cluster_group { label=\"Group\"; "
                 "A [shape=diamond fillcolor=\"#ccddff\"]; } "
                 "A -> B [label=\"go\"]; }";
-            const auto good = dotgraph::create_flexui_dotgraph(
+            const auto good = dotgraph::create_guikits_dotgraph(
                 box, source, options);
             check_true(good.error.empty());
             check(static_cast<bool>(good));
@@ -389,7 +418,7 @@ spec("dotgraph") {
 
             const auto before = box.owned_element_count();
             const auto children = page->child_count();
-            const auto invalid_source = dotgraph::create_flexui_dotgraph(
+            const auto invalid_source = dotgraph::create_guikits_dotgraph(
                 box, "digraph { A -> ; }", options);
             check_false(static_cast<bool>(invalid_source));
             check_false(invalid_source.error.empty());
@@ -398,7 +427,7 @@ spec("dotgraph") {
 
             // A second full parse/layout of the same IDs must be rejected
             // in the global ID preflight, with no partial Widget admission.
-            const auto conflicting = dotgraph::create_flexui_dotgraph(
+            const auto conflicting = dotgraph::create_guikits_dotgraph(
                 box, source, options);
             check_false(static_cast<bool>(conflicting));
             check_false(conflicting.error.empty());
@@ -407,7 +436,7 @@ spec("dotgraph") {
             check_true(page->child_count() == children);
             check_true(box.get_by_id("node-A") == a);
 
-            const auto recovered = dotgraph::create_flexui_dotgraph(
+            const auto recovered = dotgraph::create_guikits_dotgraph(
                 box, "digraph { C -> D; }", options);
             check_true(recovered.error.empty());
             check(static_cast<bool>(recovered));
@@ -418,8 +447,8 @@ spec("dotgraph") {
         }
 
         it("does not expose a partial semantic tree on parse failure") {
-            flexUI::Box box(nullptr);
-            const auto result = dotgraph::create_flexui_dotgraph(
+            gUIkits::Box box(nullptr);
+            const auto result = dotgraph::create_guikits_dotgraph(
                 box, "digraph { A -> ; }");
             check_false(static_cast<bool>(result));
             check_null(result.root);

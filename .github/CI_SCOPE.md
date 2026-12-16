@@ -1,4 +1,4 @@
-# Stun native CI
+# gUIKits native CI
 
 ## Acceptance rules
 
@@ -16,15 +16,12 @@ because the same code also runs without instrumentation.
 
 | Workflow | Real purpose |
 | --- | --- |
+| slate-desktop.yml | Windows LLVM-MinGW full desktop Slate build and charts/tango/gCanvas renderer tests |
 | runtime-conformance.yml | Flowchart AST/JSON/curve and independent Mermaid semantic assertions, typed animation/transition, headless text measurements, XML/Binding/PluginHost/Tango behavior, Unicode, other Mermaid parsers and expression runtime; ASan/UBSan where configured |
-| graphlayout-native.yml | Native graph algorithms and chart adapters; Linux Clang, Windows LLVM-MinGW, macOS Apple Clang |
-| tango-core.yml | Actual native core and C++ owner bridge; one ASan/UBSan Linux build and a separate TSan mailbox target |
+| graphlayout-native.yml | Native graph algorithms and chart adapters against the published gView GraphLayout SDK; Linux Clang, Windows LLVM-MinGW, macOS Apple Clang |
 | markdown-highlighter-loader.yml | Native dynamic provider/loader lifetime and concurrent reload, plus Linux TSan |
-| gcanvas-native-sdk.yml | Real desktop SDK producer and native regressions on four architecture profiles; Linux framebuffer pixels; only tested producer artifacts are packaged |
-| gcanvas-gles-runtime.yml | Actual GLES shader/pixel regression |
-| gcanvas-android-egl.yml | Actual ARM64 EGL host compile/link against NDK (not an empty executable); x86_64 runtime is covered separately |
-| gcanvas-android-runtime.yml | Native lifecycle APK and real x86_64 emulator Surface replacement regression |
-| publish-gcanvas-sdk.yml | Explicit publication of qualified producer assets, not installer/consumer testing |
+
+gCanvas, GraphLayout producer, and Tango core CI workflows live in [gView](https://github.com/qigao/gView).
 
 The former separate Flowchart AST workflow is deleted; its actual AST
 regression already runs in runtime conformance with the JSON/golden suite.
@@ -57,7 +54,9 @@ Install third-party dependencies only as needed by actual builds. Do not
 generate temporary installed consumers or package probes. The gCanvas SDK
 installation/archive is the actual producer delivery, not a consumer test.
 Preserve versioned dependency digests, package identity and the tested
-source tree in the publication gate. See CCACHE.md for cache use.
+source tree in the publication gate.
+
+Tango core CI runs in gView. The desktop workflow tests gUIkits against Tango from the pinned gView SDK.
 
 Former GUI screenshot/Tango demo/headless workflow helpers retained for
 manual real diagnostics are not active CI. They are not substitutes for

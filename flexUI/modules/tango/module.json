@@ -1,8 +1,0 @@
-{
-  "targets": {
-    "flexUI_tango": {
-      "kind": "header_only",
-      "public": { "deps": ["flexUI", "stun_tango_renderer"] }
-    }
-  }
-}

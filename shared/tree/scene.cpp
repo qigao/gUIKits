@@ -17,7 +17,7 @@ Scene::Scene(float width, float height, ArenaAllocator& arena)
 }
 
 void Scene::render(Renderer& renderer) {
-    // Note: Don't clear here - parent (flexUI or demo) handles clearing
+    // Note: Don't clear here - parent (gUIkits or demo) handles clearing
     // This allows Scene to be rendered as part of a larger UI
 
     // Render scene graph

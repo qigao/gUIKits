@@ -564,6 +564,7 @@ protected:
     void mark_topology_changed();
     void ensure_events();
     void ensure_layout() { if (!layout_) layout_ = std::make_unique<LayoutData>(); }
+    void apply_render_transform(Renderer& renderer) const;
 
     // Identity
     std::string id_;

@@ -22,7 +22,7 @@ import gui_native_e2e as gui
 
 
 ASSETS = ("editor.xml", "editor.css", "editor.toad")
-PLUGIN = "libflexui_document_service.so"
+PLUGIN = "libguikits_document_service.so"
 INITIAL_LABEL = "Save"
 # The real service response starts with these words; the rest may be ellipsized.
 COMPLETION_LABEL = "Saved by"
@@ -77,9 +77,19 @@ def contains_phrase(words, expected):
         for start in range(len(tokens) - len(wanted) + 1))
 
 
+def resolve_plugin_path(exe):
+    sibling = exe.parent / PLUGIN
+    if sibling.is_file():
+        return sibling
+    lib_sibling = exe.parent.parent / "lib" / PLUGIN
+    if lib_sibling.is_file():
+        return lib_sibling
+    return sibling
+
+
 def runtime_identity(exe):
     root = exe.parent
-    paths = {"binary": exe, "plugin": root / PLUGIN}
+    paths = {"binary": exe, "plugin": resolve_plugin_path(exe)}
     paths.update({name: root / "desktop_editor_assets" / name for name in ASSETS})
     for name, path in paths.items():
         require(path.is_file(), f"missing real runtime {name}: {path}")
@@ -289,10 +299,20 @@ def execute_driver(args, exe, directory):
 
 def prepare_negative(exe, root, scenario, identity):
     root.mkdir()
-    copied = root / exe.name
+    plugin_source = resolve_plugin_path(exe)
+    if plugin_source.parent == exe.parent:
+        bin_dir = root
+        plugin_dest = root / PLUGIN
+    else:
+        bin_dir = root / "bin"
+        lib_dir = root / "lib"
+        bin_dir.mkdir()
+        lib_dir.mkdir()
+        plugin_dest = lib_dir / PLUGIN
+    copied = bin_dir / exe.name
     shutil.copy2(exe, copied)
-    shutil.copy2(exe.parent / PLUGIN, root / PLUGIN)
-    assets = root / "desktop_editor_assets"
+    shutil.copy2(plugin_source, plugin_dest)
+    assets = bin_dir / "desktop_editor_assets"
     assets.mkdir()
     for name in ASSETS:
         shutil.copy2(exe.parent / "desktop_editor_assets" / name, assets / name)

@@ -1,0 +1,16 @@
+{
+  "targets": {
+    "guikits_android_notes": {
+      "kind": "shared",
+      "when": { "os": "android", "arch": "arm64" },
+      "sources": { "files": ["notes_host.cpp"] },
+      "private": {
+        "deps": ["gUIkits_controller_toad", "gUIkits_daisyui",
+                 "gcanvas_renderer", "gcanvas_android_egl"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["android", "log", "dl"],
+        "linkFlags": ["-Wl,-z,max-page-size=16384"]
+      }
+    }
+  }
+}

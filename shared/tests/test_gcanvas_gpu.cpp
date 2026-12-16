@@ -11,10 +11,10 @@
 #include <iostream>
 #endif
 #include <tinytest.hpp>
-#if defined(FLEXUI_MIXED_GPU_TESTS)
+#if defined(GUIKITS_MIXED_GPU_TESTS)
 #undef group
-#include <flexUI/render_command.h>
-#include <flexUI/renderer.h>
+#include <gUIkits/render_command.h>
+#include <gUIkits/renderer.h>
 #endif
 
 #include <algorithm>
@@ -605,12 +605,12 @@ void validate_prepared_local_text(gcanvas::Context& context, stun::graphics::Ren
   }
   context.set_metrics(saved);
 }
-#if defined(FLEXUI_MIXED_GPU_TESTS)
+#if defined(GUIKITS_MIXED_GPU_TESTS)
 // Exercise the actual command compiler/selection/replay path. Full oracle
 // emits the identical drawing sequence directly through the native adapter.
 void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Renderer& native,
                                    gcanvas::Backend backend) {
-  const std::string image = "flexui-mixed-command-image.ppm";
+  const std::string image = "guikits-mixed-command-image.ppm";
   {
     std::ofstream out(image,std::ios::binary|std::ios::trunc);
     out << "P6\n2 2\n255\n";
@@ -619,7 +619,7 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
     if (!out) throw std::runtime_error("cannot create mixed command fixture");
   }
   const auto saved=context.metrics();
-  flexUI::Renderer facade(&native);
+  gUIkits::Renderer facade(&native);
   std::size_t total_mismatches=0;
   for (const float dpi : {1.0f,1.25f,2.0f}) {
     const int lw=static_cast<int>(kCanvasWidth/dpi);
@@ -715,7 +715,7 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
         }
         target.restore();
       };
-      flexUI::RenderCommandList commands(facade.capabilities());
+      gUIkits::RenderCommandList commands(facade.capabilities());
       commands.begin_frame({static_cast<float>(lw),static_cast<float>(lh),dpi});
       root(commands);
       commands.begin_layer(.75f,false,2.0f);
@@ -1015,7 +1015,7 @@ void validate_backend(gcanvas::Backend backend) {
   validate_prepared_local_text(context, *renderer);
   validate_prepared_path_geometry(context, *renderer, backend);
   validate_mixed_local_gaussian_selection(context, *renderer, backend);
-#if defined(FLEXUI_MIXED_GPU_TESTS)
+#if defined(GUIKITS_MIXED_GPU_TESTS)
   validate_mixed_command_replay(context, *renderer, backend);
 #endif
 #endif

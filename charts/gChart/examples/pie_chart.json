@@ -1,0 +1,19 @@
+{
+  "title": { "text": "Monthly Sales Distribution" },
+  "tooltip": { "trigger": "item" },
+  "legend": { "show": true },
+  "series": [
+    {
+      "name": "Sales",
+      "type": "pie",
+      "radius": ["40%", "70%"],
+      "data": [
+        { "name": "Apples", "value": 30 },
+        { "name": "Bananas", "value": 20 },
+        { "name": "Cherries", "value": 15 },
+        { "name": "Dates", "value": 25 },
+        { "name": "Elderberries", "value": 10 }
+      ]
+    }
+  ]
+}

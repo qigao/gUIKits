@@ -62,15 +62,11 @@
             "$builddir/generated/charts/mermaid/statediagram/statediagram_lexer_gen.c"
           ]
         }
-      ],
-      "private": {
-        "defines": {
-          "HAS_ZSTD": "1"
-        }
-      }
-    },
+     ]
+    }
+  },
+  "tests": {
     "statediagram_test": {
-      "kind": "executable",
       "private": {
         "deps": [
           "statediagram",
@@ -78,8 +74,7 @@
           "json_parser"
         ],
         "defines": {
-          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/state\"",
-          "HAS_ZSTD": "1"
+          "GOLDEN_DIR": "\"$root/charts/mermaid/golden/state\""
         }
       },
       "sources": {
@@ -87,14 +82,12 @@
           "tests/test_parser.c"
         ]
       },
-      "test": {
-        "name": "statediagram_test",
-        "labels": [
-          "charts",
-          "parser"
-        ],
-        "timeout": 120
-      }
+      "name": "statediagram_test",
+      "labels": [
+        "charts",
+        "parser"
+      ],
+      "timeout": 120
     }
   }
 }

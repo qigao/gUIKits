@@ -1,0 +1,18 @@
+#include <gUIkits/shadcn.h>
+
+namespace gUIkits {
+
+std::string shadcn_stylesheet(std::string_view application_css) {
+  constexpr std::string_view styles =
+@SHADCN_THEMES_CPP@
+    "\n"
+@SHADCN_COMPONENTS_CPP@
+    "\n";
+  std::string stylesheet;
+  stylesheet.reserve(styles.size() + application_css.size());
+  stylesheet.append(styles);
+  stylesheet.append(application_css);
+  return stylesheet;
+}
+
+} // namespace gUIkits

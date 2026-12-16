@@ -5,6 +5,8 @@
 
 #include <gcanvas/backends/opengl.hpp>
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 
 namespace gcanvas {
@@ -21,6 +23,11 @@ namespace stun::graphics::gcanvas {
  * signed spread and affine path routing. Sampled work is bounded by the gCanvas resource limits.
  */
 std::unique_ptr<Renderer> create_renderer(::gcanvas::Context& context);
+
+// Update a named RGBA image outside a frame on the renderer's owner thread.
+// The dimensions and name are fixed after its first upload. Pixels are copied.
+void update_rgba_image(Renderer& renderer, const std::string& name, int width, int height,
+                       const std::uint8_t* pixels, std::size_t bytes);
 
 /**
  * Owns a gCanvas context that draws into the caller's current OpenGL framebuffer.

@@ -1,11 +1,11 @@
 #include <charts/ui/infographic_frame.h>
 
-#include <flexUI/box.h>
-#include <flexUI/element.h>
-#include <flexUI/ui_document.h>
-#include <flexUI/ui_xml.h>
-#include <flexUI/widget.h>
-#include <flexUI/widget_registry.h>
+#include <gUIkits/box.h>
+#include <gUIkits/element.h>
+#include <gUIkits/ui_document.h>
+#include <gUIkits/ui_xml.h>
+#include <gUIkits/widget.h>
+#include <gUIkits/widget_registry.h>
 #include "infographic_frame_xml.inc"
 
 #include <algorithm>
@@ -18,9 +18,9 @@
 namespace charts::ui {
 namespace {
 
-const flexUI::CompiledUiProgram& infographic_frame_template() {
+const gUIkits::CompiledUiProgram& infographic_frame_template() {
   static auto compiled = [] {
-    const auto result = flexUI::compile_ui_xml(kInfographicFrameXml);
+    const auto result = gUIkits::compile_ui_xml(kInfographicFrameXml);
     if (!result) {
       throw std::logic_error("invalid native Infographic XML template: " +
                              result.error.message);
@@ -30,14 +30,14 @@ const flexUI::CompiledUiProgram& infographic_frame_template() {
   return *compiled;
 }
 
-std::string_view slot_name(const flexUI::UiNodeDefinition& node) {
+std::string_view slot_name(const gUIkits::UiNodeDefinition& node) {
   const auto it = node.properties.find("slot");
   if (it == node.properties.end()) return {};
   const auto *name = std::get_if<std::string>(&it->second);
   return name ? std::string_view(*name) : std::string_view{};
 }
 
-flexUI::Element* lookup_slot(const flexUI::UiDocumentTree& tree,
+gUIkits::Element* lookup_slot(const gUIkits::UiDocumentTree& tree,
                              std::string_view slot) {
   // Post-commit operations must not allocate or fail.
   for (const auto& pair : tree.slots_by_name) {
@@ -49,8 +49,8 @@ flexUI::Element* lookup_slot(const flexUI::UiDocumentTree& tree,
 } // namespace
 
 InfographicFrame create_infographic_frame_with_plot(
-    flexUI::Box& box, const InfographicFrameOptions& options,
-    std::unique_ptr<flexUI::Widget> prepared_plot) {
+    gUIkits::Box& box, const InfographicFrameOptions& options,
+    std::unique_ptr<gUIkits::Widget> prepared_plot) {
   if (!prepared_plot) {
     throw std::invalid_argument("infographic requires a prepared native Plot");
   }
@@ -84,43 +84,43 @@ InfographicFrame create_infographic_frame_with_plot(
   if (options.title.empty()) {
     auto& children = definition.root.children;
     children.erase(std::remove_if(children.begin(), children.end(),
-          [](const flexUI::UiNodeDefinition& node) {
+          [](const gUIkits::UiNodeDefinition& node) {
             return slot_name(node) == "infographic-title";
           }), children.end());
   }
 
-  auto compiled = flexUI::compile_ui_definition(std::move(definition));
+  auto compiled = gUIkits::compile_ui_definition(std::move(definition));
   if (!compiled) {
     throw std::invalid_argument("Infographic XML specialization failed: " +
                                 compiled.error.message);
   }
 
-  auto registry = flexUI::WidgetRegistry::builtins();
-  auto pending = std::make_shared<std::unique_ptr<flexUI::Widget>>(
+  auto registry = gUIkits::WidgetRegistry::builtins();
+  auto pending = std::make_shared<std::unique_ptr<gUIkits::Widget>>(
       std::move(prepared_plot));
   const auto registered = registry.register_widget(
       "infographic-plot",
-      [pending](const flexUI::UiNodeDefinition&)
-          -> std::unique_ptr<flexUI::Widget> {
+      [pending](const gUIkits::UiNodeDefinition&)
+          -> std::unique_ptr<gUIkits::Widget> {
         if (!*pending) {
           throw std::logic_error("infographic Plot factory invoked twice");
         }
         return std::move(*pending);
-      }, flexUI::UiContentModel::Empty);
+      }, gUIkits::UiContentModel::Empty);
   if (registered) {
     throw std::logic_error("could not register native Infographic Plot: " +
                            registered.message);
   }
 
-  flexUI::UiMountOptions mount;
-  mount.mode = flexUI::UiMountMode::DetachedFragment;
-  mount.id_policy = flexUI::UiIdPolicy::LocalOnly;
+  gUIkits::UiMountOptions mount;
+  mount.mode = gUIkits::UiMountMode::DetachedFragment;
+  mount.id_policy = gUIkits::UiIdPolicy::LocalOnly;
   mount.required_slots = {"infographic", "infographic-surface",
                           "infographic-plot"};
   if (!options.title.empty()) {
     mount.required_slots.emplace_back("infographic-title");
   }
-  auto installed = flexUI::UiDocumentInstantiator::instantiate(
+  auto installed = gUIkits::UiDocumentInstantiator::instantiate(
       box, *compiled.program, registry, mount);
   if (!installed) {
     throw std::invalid_argument("Infographic XML composition failed: " +
