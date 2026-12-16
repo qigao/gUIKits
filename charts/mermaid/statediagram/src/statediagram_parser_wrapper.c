@@ -158,7 +158,11 @@ static json_value_t* serialize_nodes(StateNode* n) {
             json_object_set_string(obj, "description", n->description);
         }
         if (n->doc) {
-            if (!mermaid_json_obj_add(obj, "doc", serialize_doc(n->doc))) { json_free(obj); return NULL; }
+            if (!mermaid_json_obj_add(obj, "doc", serialize_doc(n->doc))) {
+                json_free(obj);
+                json_free(arr);
+                return NULL;
+            }
         }
         if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         n = n->next;
@@ -196,5 +200,7 @@ char* statediagram_to_json(StateDiagram* diagram) {
     }
 
     size_t len;
-    return json_serialize_pretty_crlf(root, &len);
+    char* result = json_serialize_pretty_crlf(root, &len);
+    json_free(root);
+    return result;
 }
