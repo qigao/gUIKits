@@ -37,8 +37,8 @@ class Frame:
         return PixelAccessor(self.pixels, self.default)
 
 
-def button_frame(x=713, y=25, width=136, height=36):
-    pixels = {(i, j): (37, 99, 235)
+def button_frame(x=713, y=25, width=136, height=36, color=(37, 99, 235)):
+    pixels = {(i, j): color
               for i in range(x, x + width) for j in range(y, y + height)}
     return Frame(pixels=pixels)
 
@@ -184,7 +184,7 @@ class GuiPixelTests(unittest.TestCase):
             gui.preview_rgb(Frame(width=40, height=40))
 
     def test_actual_css_blue_is_detected(self):
-        self.assertEqual(gui.detect_button(button_frame()),
+        self.assertEqual(gui.detect_button(button_frame(color=(28, 78, 128))),
                          (713, 25, 849, 61))
 
     def test_missing_button_fails(self):
