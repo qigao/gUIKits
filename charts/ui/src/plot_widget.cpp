@@ -16,15 +16,17 @@ namespace {
 class CommandListRenderer final : public stun::graphics::Renderer {
  public:
   CommandListRenderer(gUIkits::RenderCommandList& commands, float width,
-                      float height)
-      : commands_(commands), viewport_{0.0f, 0.0f, width, height} {}
+                      float height, const stun::graphics::Transform& base_transform)
+      : commands_(commands),
+        viewport_{0.0f, 0.0f, width, height},
+        base_transform_(base_transform) {}
 
   void begin_frame(float, float, float) override {}
   void end_frame() override {}
   void set_retained_mode(bool enabled) override { retained_mode_ = enabled; }
   void save() override { commands_.save(); }
   void restore() override { commands_.restore(); }
-  void reset() override { commands_.set_transform(stun::graphics::Transform{}); }
+  void reset() override { commands_.set_transform(base_transform_); }
   void set_transform(const stun::graphics::Transform& transform) override {
     commands_.set_transform(transform);
   }
@@ -136,6 +138,7 @@ class CommandListRenderer final : public stun::graphics::Renderer {
  private:
   gUIkits::RenderCommandList& commands_;
   stun::graphics::Bounds viewport_;
+  stun::graphics::Transform base_transform_;
 };
 
 class PlotWidget final : public gUIkits::Widget {
@@ -168,11 +171,15 @@ class PlotWidget final : public gUIkits::Widget {
       return;
     }
     const auto scale = (std::min)(element.width() / canvas_width, element.height() / canvas_height);
+    const float tx = (element.width() - canvas_width * scale) / 2.0f;
+    const float ty = (element.height() - canvas_height * scale) / 2.0f;
+    const auto base_transform =
+        stun::graphics::make_translation(tx, ty) * stun::graphics::make_scale(scale, scale);
     commands.save();
-    commands.translate((element.width() - canvas_width * scale) / 2.0f,
-                       (element.height() - canvas_height * scale) / 2.0f);
+    commands.clip_rect(0.0f, 0.0f, element.width(), element.height());
+    commands.translate(tx, ty);
     commands.scale(scale, scale);
-    CommandListRenderer renderer(commands, canvas_width, canvas_height);
+    CommandListRenderer renderer(commands, canvas_width, canvas_height, base_transform);
     instance_->render(renderer);
     commands.restore();
   }

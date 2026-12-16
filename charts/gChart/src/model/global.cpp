@@ -110,8 +110,9 @@ Option applyDatasetTransform(const Option& source, const Option& transformOpt) {
         const auto& dimSpec = config["dimension"];
         const bool desc = config.value("order", std::string("asc")) == "desc";
         Option out = source;
-        auto beginIt = out.begin() + static_cast<std::ptrdiff_t>(startRow);
-        std::stable_sort(beginIt, out.end(), [&](const Option& a, const Option& b) {
+        auto& outArr = out.as_array();
+        auto beginIt = outArr.begin() + static_cast<std::ptrdiff_t>(startRow);
+        std::stable_sort(beginIt, outArr.end(), [&](const Option& a, const Option& b) {
             const Option* pa = resolveDatasetField(a, dimSpec, headers);
             const Option* pb = resolveDatasetField(b, dimSpec, headers);
             if (!pa || !pb) return false;

@@ -5,6 +5,31 @@
 
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 static char* copy_string(const char* s) {
     if(!s) return NULL;
     return strdup(s);
@@ -74,14 +99,14 @@ char* sankey_to_json(SankeyDiagram* d) {
         json_object_set_string(link, "source", l->source ? l->source : "");
         json_object_set_string(link, "target", l->target ? l->target : "");
         json_object_set_number(link, "value", l->value);
-        (void)json_array_add_checked(links, link);
+        if (!mermaid_json_arr_add(links, link)) { json_free(links); return NULL; }
 
         add_unique_node(&nodes_head, l->source);
         add_unique_node(&nodes_head, l->target);
 
         l = l->next;
     }
-    (void)json_object_add_checked(root, "links", links);
+    if (!mermaid_json_obj_add(root, "links", links)) { json_free(root); return NULL; }
 
     json_value_t *nodes_obj = json_create_object();
     NodeList* curr = nodes_head;
@@ -91,10 +116,10 @@ char* sankey_to_json(SankeyDiagram* d) {
         json_object_set_string(node, "label", curr->id);
         // "title": curr->id ? title is optional, usually label is enough or same
         
-        (void)json_object_add_checked(nodes_obj, curr->id, node);
+        if (!mermaid_json_obj_add(nodes_obj, curr->id, node)) { json_free(nodes_obj); return NULL; }
         curr = curr->next;
     }
-    (void)json_object_add_checked(root, "nodes", nodes_obj);
+    if (!mermaid_json_obj_add(root, "nodes", nodes_obj)) { json_free(root); return NULL; }
     json_object_set_string(root, "type", "sankey");
 
     size_t out_len;

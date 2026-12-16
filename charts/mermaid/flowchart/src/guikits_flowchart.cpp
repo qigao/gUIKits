@@ -139,9 +139,47 @@ gUIkits::Element* create_guikits_flowchart(gUIkits::Box& box, const LayoutSnapsh
     auto measure = [&](const std::string& value, float size, Point center) {
         Text text{value, {}, center};
         if (!box.measure_text(value, options.font_family, size, false, text.metrics)) {
-            text.metrics = {static_cast<float>(value.size()) * size * 0.55f, size};
+            float cols = 0.0f;
+            for (std::size_t bi = 0; bi < value.size();) {
+                const unsigned char ch = static_cast<unsigned char>(value[bi]);
+                if (ch < 0x80) { cols += 1.0f; bi += 1; }
+                else if ((ch & 0xE0) == 0xC0) { cols += 1.0f; bi += 2; }
+                else if ((ch & 0xF0) == 0xE0) { cols += 1.85f; bi += 3; }
+                else { cols += 1.85f; bi += 4; }
+            }
+            text.metrics = {cols * size * 0.55f, size};
         }
         return text;
+    };
+    auto parse_css_color = [](const std::string& raw) -> Color {
+        std::string lower;
+        lower.reserve(raw.size());
+        for (unsigned char c : raw) {
+            if (c >= 'A' && c <= 'Z') lower.push_back(static_cast<char>(c - 'A' + 'a'));
+            else if (c != ' ' && c != '\t') lower.push_back(static_cast<char>(c));
+        }
+        if (lower.empty()) return Color::from_hex("#333333");
+        if (lower[0] == '#') return Color::from_hex(lower.c_str());
+        static const std::pair<const char*, const char*> kNamedColors[] = {
+            {"black", "#000000"}, {"white", "#ffffff"}, {"red", "#ff0000"},
+            {"green", "#008000"}, {"lime", "#00ff00"}, {"blue", "#0000ff"},
+            {"yellow", "#ffff00"}, {"cyan", "#00ffff"}, {"aqua", "#00ffff"},
+            {"magenta", "#ff00ff"}, {"fuchsia", "#ff00ff"}, {"orange", "#ffa500"},
+            {"purple", "#800080"}, {"pink", "#ffc0cb"}, {"brown", "#a52a2a"},
+            {"gray", "#808080"}, {"grey", "#808080"}, {"silver", "#c0c0c0"},
+            {"darkgray", "#a9a9a9"}, {"darkgrey", "#a9a9a9"}, {"lightgray", "#d3d3d3"},
+            {"lightgrey", "#d3d3d3"}, {"navy", "#000080"}, {"teal", "#008080"},
+            {"olive", "#808000"}, {"maroon", "#800000"}, {"coral", "#ff7f50"},
+            {"crimson", "#dc143c"}, {"gold", "#ffd700"}, {"indigo", "#4b0082"},
+            {"salmon", "#fa8072"}, {"tomato", "#ff6347"}, {"violet", "#ee82ee"},
+            {"darkred", "#8b0000"}, {"darkgreen", "#006400"}, {"darkblue", "#00008b"},
+            {"steelblue", "#4682b4"}, {"slategray", "#708090"}, {"slategrey", "#708090"},
+            {"rebeccapurple", "#663399"}, {"transparent", "#00000000"}
+        };
+        for (const auto& [name, hex] : kNamedColors) {
+            if (lower == name) return Color::from_hex(hex);
+        }
+        return Color::from_hex(lower.c_str());
     };
     for (const auto& node : layout.nodes) {
         bounds.include({node.x, node.y});
@@ -155,7 +193,7 @@ gUIkits::Element* create_guikits_flowchart(gUIkits::Box& box, const LayoutSnapsh
         if (!edge.curve.empty() && edge.curve != "linear")
             curve::check_obstacles(route, layout.nodes);
         PaintedEdge drawing;
-        drawing.paint = edge.stroke.empty() ? border : Paint::solid(Color::from_hex(edge.stroke.c_str()));
+        drawing.paint = edge.stroke.empty() ? border : Paint::solid(parse_css_color(edge.stroke));
         drawing.stroke_width = static_cast<float>(edge.stroke_width < 0.0 ? options.line_width : edge.stroke_width);
         char segment[192];
         Point previous = edge.points.front();
@@ -173,16 +211,20 @@ gUIkits::Element* create_guikits_flowchart(gUIkits::Box& box, const LayoutSnapsh
                 }
             }
         }
-        const double angle = std::atan2(tip.y - previous.y, tip.x - previous.x);
-        constexpr double arrow_length = 9.0;
-        constexpr double arrow_angle = 0.48;
-        stun::graphics::format_svg_path(segment, sizeof(segment), "M %.3f %.3f L %.3f %.3f L %.3f %.3f Z",
-            tip.x, tip.y,
-            tip.x - arrow_length * std::cos(angle + arrow_angle),
-            tip.y - arrow_length * std::sin(angle + arrow_angle),
-            tip.x - arrow_length * std::cos(angle - arrow_angle),
-            tip.y - arrow_length * std::sin(angle - arrow_angle));
-        drawing.arrow = segment;
+        const double dx = tip.x - previous.x;
+        const double dy = tip.y - previous.y;
+        if (dx * dx + dy * dy > 1e-6) {
+            const double angle = std::atan2(dy, dx);
+            constexpr double arrow_length = 9.0;
+            constexpr double arrow_angle = 0.48;
+            stun::graphics::format_svg_path(segment, sizeof(segment), "M %.3f %.3f L %.3f %.3f L %.3f %.3f Z",
+                tip.x, tip.y,
+                tip.x - arrow_length * std::cos(angle + arrow_angle),
+                tip.y - arrow_length * std::sin(angle + arrow_angle),
+                tip.x - arrow_length * std::cos(angle - arrow_angle),
+                tip.y - arrow_length * std::sin(angle - arrow_angle));
+            drawing.arrow = segment;
+        }
         if (!edge.label.empty()) {
             drawing.label = measure(edge.label, edge_font_size, route_midpoint(edge.points));
             const auto& label = drawing.label;
@@ -210,7 +252,9 @@ gUIkits::Element* create_guikits_flowchart(gUIkits::Box& box, const LayoutSnapsh
         commands.scale(scale, scale);
         for (const auto& edge : edges) {
             commands.stroke_path(edge.path, edge.paint, edge.stroke_width);
-            commands.fill_path(edge.arrow, edge.paint);
+            if (!edge.arrow.empty()) {
+                commands.fill_path(edge.arrow, edge.paint);
+            }
         }
         auto draw_label = [&](const Text& label, float size, bool background) {
             if (label.value.empty()) return;

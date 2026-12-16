@@ -570,7 +570,7 @@ static char* concat(FlowchartParserContext* ctx, char* a, char* b, const char* s
         ctx->error_count++;
         return NULL;
     }
-    sprintf(r, "%s%s%s", a, sep, b);
+    snprintf(r, len, "%s%s%s", a, sep, b);
     free(a); free(b);
     return r;
 }

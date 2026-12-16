@@ -2619,4 +2619,52 @@ spec("gUIkits scoped borrower inspection reports outside Tabs associations") {
     check_equal(box.resolve_handle(handle), page);
     check_equal(sibling_tabs.get_tab_page("other"), other_page);
   }
+
+  it("compiles and instantiates generic bind:attr-* attribute bindings and rejects conflicts") {
+    constexpr auto xml = R"(
+      <ui name="AttrBindDoc" xmlns:bind="urn:guikits:binding">
+        <div id="card" bind:attr-data-theme="$theme" bind:attr-aria-label="$label">Hello</div>
+      </ui>
+    )";
+    const auto compiled = gUIkits::compile_ui_xml(xml);
+    check(static_cast<bool>(compiled));
+    check_equal(compiled.program->bindings().size(), std::size_t{2});
+
+    gUIkits::Box box(nullptr);
+    box.bindings().inputs().set_string("theme", "dark");
+    box.bindings().inputs().set_string("label", "Revenue card");
+    const auto inst = gUIkits::UiDocumentInstantiator::instantiate(
+        box, *compiled.program, gUIkits::WidgetRegistry::builtins());
+    check(static_cast<bool>(inst));
+    box.bindings().update();
+
+    auto* card = box.get_by_id("card");
+    check_not_null(card);
+    check_not_null(card->attribute("data-theme"));
+    check_equal(*card->attribute("data-theme"), std::string("dark"));
+    check_not_null(card->attribute("aria-label"));
+    check_equal(*card->attribute("aria-label"), std::string("Revenue card"));
+
+    box.bindings().inputs().set_string("theme", "vintage");
+    box.bindings().update();
+    check_equal(*card->attribute("data-theme"), std::string("vintage"));
+
+    // Duplicate ownership of the same attribute via attr- and attr_ must fail
+    const auto dup = gUIkits::compile_ui_xml(R"(
+      <ui name="DupAttr" xmlns:bind="urn:guikits:binding">
+        <div id="x" bind:attr-data-k="$a" bind:attr_data-k="$b"/>
+      </ui>
+    )");
+    check(!static_cast<bool>(dup));
+    check(dup.error.code == gUIkits::UiDocumentErrorCode::BindingTargetConflict);
+
+    // Reserved id/class attribute binding must fail
+    const auto reserved = gUIkits::compile_ui_xml(R"(
+      <ui name="ReservedAttr" xmlns:bind="urn:guikits:binding">
+        <div id="x" bind:attr-id="$a"/>
+      </ui>
+    )");
+    check(!static_cast<bool>(reserved));
+    check(reserved.error.code == gUIkits::UiDocumentErrorCode::UnknownBindingTarget);
+  }
 }

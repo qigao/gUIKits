@@ -528,6 +528,17 @@ public:
            computed_style->visibility == Visibility::Visible;
   }
 
+  /// Returns true only when this element and every ancestor up to the root are visible
+  /// (neither `display: none`, `visibility: hidden`, nor `[hidden]`).
+  bool is_effectively_visible() const {
+    for (const Element* current = this; current; current = current->parent_elem()) {
+      if (!current->is_visible() || current->has_attribute("hidden")) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   // ========== Sticky layout base ==========
   bool has_sticky_base() const noexcept { return has_sticky_base_; }
   float sticky_base_x() const noexcept { return sticky_base_x_; }

@@ -23,7 +23,6 @@
 #include <gUIkits/render_manager.h>
 #include <gUIkits/widget.h>
 #include <tinytest.hpp>
-#include <nlohmann/json.hpp>
 
 #include <cmath>
 #include <cstdint>
@@ -3059,14 +3058,14 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
 
     std::string initial;
     check_true(static_cast<bool>(document->save_json(initial)));
-    auto extra = nlohmann::json::parse(initial);
-    extra["nodes"].push_back({{"id", "gamma"}, {"x", 740.0},
-        {"y", 38.0}, {"width", 80.0}, {"height", 64.0},
-        {"locked", false}});
-    extra["ports"].push_back({{"id", "gamma-output"},
-        {"node", "gamma"}, {"side", "east"}, {"x", 80.0},
-        {"y", 32.0}, {"output", true}});
-    const auto extra_bytes = extra.dump();
+    auto extra_snapshot = document->snapshot();
+    extra_snapshot.nodes.push_back({"gamma", 740.0, 38.0, 80.0, 64.0, false});
+    extra_snapshot.ports.push_back(
+        {"gamma-output", "gamma", gl::Side::East, 80.0, 32.0, true});
+    GraphEditDocument extra_doc;
+    check_true(static_cast<bool>(extra_doc.initialize(std::move(extra_snapshot))));
+    std::string extra_bytes;
+    check_true(static_cast<bool>(extra_doc.save_json(extra_bytes)));
 
     for (int pass = 0; pass < 12; ++pass) {
       check_true(static_cast<bool>(document->load_json(extra_bytes)));
@@ -3118,11 +3117,13 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
     const auto baseline = box.owned_element_count();
     std::string original;
     check_true(static_cast<bool>(document->save_json(original)));
-    auto extra = nlohmann::json::parse(original);
-    extra["nodes"].push_back({{"id", "gamma"}, {"x", 740.0},
-        {"y", 38.0}, {"width", 80.0}, {"height", 64.0},
-        {"locked", false}});
-    check_true(static_cast<bool>(document->load_json(extra.dump())));
+    auto extra_snapshot = document->snapshot();
+    extra_snapshot.nodes.push_back({"gamma", 740.0, 38.0, 80.0, 64.0, false});
+    GraphEditDocument extra_doc;
+    check_true(static_cast<bool>(extra_doc.initialize(std::move(extra_snapshot))));
+    std::string extra_bytes;
+    check_true(static_cast<bool>(extra_doc.save_json(extra_bytes)));
+    check_true(static_cast<bool>(document->load_json(extra_bytes)));
     box.update();
     gUIkits::Element *gamma = nullptr;
     for (auto *raw : graph->children()) {
@@ -3192,16 +3193,16 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
     check(box.capturing_element() == graph);
     std::string original;
     check_true(static_cast<bool>(document->save_json(original)));
-    auto json = nlohmann::json::parse(original);
-    auto only_beta = nlohmann::json::array();
-    for (const auto &node : json["nodes"])
-      if (node.at("id") == "beta") only_beta.push_back(node);
-    json["nodes"] = std::move(only_beta);
-    auto only_sink = nlohmann::json::array();
-    for (const auto &port : json["ports"])
-      if (port.at("id") == "sink") only_sink.push_back(port);
-    json["ports"] = std::move(only_sink);
-    check_true(static_cast<bool>(document->load_json(json.dump())));
+    GraphEditSnapshot only_beta_snap;
+    for (const auto &node : document->snapshot().nodes)
+      if (node.id == "beta") only_beta_snap.nodes.push_back(node);
+    for (const auto &port : document->snapshot().ports)
+      if (port.id == "sink") only_beta_snap.ports.push_back(port);
+    GraphEditDocument trimmed_doc;
+    check_true(static_cast<bool>(trimmed_doc.initialize(std::move(only_beta_snap))));
+    std::string trimmed_bytes;
+    check_true(static_cast<bool>(trimmed_doc.save_json(trimmed_bytes)));
+    check_true(static_cast<bool>(document->load_json(trimmed_bytes)));
     box.update();
     check(box.last_widget_part_error() ==
           gUIkits::BoxWidgetPartError::BorrowedPart);

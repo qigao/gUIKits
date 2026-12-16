@@ -90,70 +90,82 @@ spec("er_parser") {
     }
 
     describe("golden tests") {
+        int golden_count = 0;
 #ifdef _WIN32
-        char search_path[MAX_PATH];
+        char search_path[1024];
         snprintf(search_path, sizeof(search_path), "%s/*.input.mmd", GOLDEN_DIR);
-
         WIN32_FIND_DATAA find_data;
         HANDLE hFind = FindFirstFileA(search_path, &find_data);
-
-        int count = 0;
         if (hFind != INVALID_HANDLE_VALUE) {
             do {
                 const char* filename = find_data.cFileName;
                 const char* ext = strstr(filename, ".input.mmd");
                 if (!ext) continue;
-                
-                size_t name_len = ext - filename;
-                if (name_len >= 128) continue; 
-
+                size_t name_len = (size_t)(ext - filename);
+                if (name_len >= 128) continue;
                 char case_name[128];
-                strncpy(case_name, filename, name_len);
+                memcpy(case_name, filename, name_len);
                 case_name[name_len] = '\0';
-
+                golden_count++;
                 it(case_name) {
                     char* input = load_golden_file(case_name, "input", "mmd");
-                    if (!input) input = load_golden_file(case_name, "output", "mmd"); 
-
+                    if (!input) input = load_golden_file(case_name, "output", "mmd");
                     REQUIRE(input != NULL);
-
                     ERDiagram* diagram = er_parse(input);
-                    if (!diagram) {
-                        // printf("Failed to parse: %s\n", case_name);
-                        REQUIRE(diagram != NULL);
-                    }
-
+                    REQUIRE(diagram != NULL);
                     char* actual = er_to_json(diagram);
                     REQUIRE(actual != NULL);
-
-                    // Check if we have an expected JSON file
                     char* expected = load_golden_file(case_name, "output", "json");
                     if (!expected) expected = load_golden_file(case_name, "", "json");
-
                     if (expected) {
-                        if (!json_equal(actual, expected)) {
-                            // printf("JSON mismatch for %s\n", case_name);
-                            // printf("Actual: %s\n", actual);
-                            // printf("Expected: %s\n", expected);
-                            check(0, "JSON mismatch");
-                        }
+                        check_true(json_equal(actual, expected));
                         free(expected);
-                    } else {
-                        // If no JSON expectation, at least ensure we parsed end-to-end
-                        // printf("No JSON golden for %s, passed parse check.\n", case_name);
-                        check(1, "Parse successful");
                     }
-
                     json_serialize_free(actual);
                     er_free(diagram);
                     free(input);
                 }
-                count++;
-                if (count >= 1000) break;
             } while (FindNextFileA(hFind, &find_data));
             FindClose(hFind);
         }
-        // printf("Ran %d ER golden tests.\n", count);
+#else
+        DIR* dir = opendir(GOLDEN_DIR);
+        if (dir) {
+            struct dirent* ent;
+            while ((ent = readdir(dir)) != NULL) {
+                const char* filename = ent->d_name;
+                const char* ext = strstr(filename, ".input.mmd");
+                if (!ext || strcmp(ext, ".input.mmd") != 0) continue;
+                size_t name_len = (size_t)(ext - filename);
+                if (name_len >= 128) continue;
+                char case_name[128];
+                memcpy(case_name, filename, name_len);
+                case_name[name_len] = '\0';
+                golden_count++;
+                it(case_name) {
+                    char* input = load_golden_file(case_name, "input", "mmd");
+                    if (!input) input = load_golden_file(case_name, "output", "mmd");
+                    REQUIRE(input != NULL);
+                    ERDiagram* diagram = er_parse(input);
+                    REQUIRE(diagram != NULL);
+                    char* actual = er_to_json(diagram);
+                    REQUIRE(actual != NULL);
+                    char* expected = load_golden_file(case_name, "output", "json");
+                    if (!expected) expected = load_golden_file(case_name, "", "json");
+                    if (expected) {
+                        check_true(json_equal(actual, expected));
+                        free(expected);
+                    }
+                    json_serialize_free(actual);
+                    er_free(diagram);
+                    free(input);
+                }
+            }
+            closedir(dir);
+        }
 #endif
+        it("discovered golden files") {
+            check_true(golden_count > 0);
+        }
     }
 }

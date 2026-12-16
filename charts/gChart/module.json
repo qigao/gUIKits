@@ -4,6 +4,7 @@
       "kind": "static",
       "sources": {
         "files": [
+          "src/json/value.cpp",
           "src/zrender/shapes.cpp",
           "src/zrender/painter_gcanvas.cpp",
           "src/zrender/painter_guikits.cpp",
@@ -22,13 +23,19 @@
           "src/processor/processors.cpp",
           "src/visual/visual.cpp",
           "src/layout/layouts.cpp",
-          "src/component/components.cpp",
+          "src/component/legend_title_component.cpp",
+          "src/component/axis_coord_component.cpp",
+          "src/component/controls_tooltip_component.cpp",
           "src/component/extended_components.cpp",
-          "src/chart/cartesian_charts.cpp",
+          "src/chart/bar_line_chart.cpp",
+          "src/chart/scatter_box_candle_chart.cpp",
           "src/chart/polar_and_radial_charts.cpp",
           "src/chart/hierarchy_and_geo_charts.cpp",
           "src/chart/extended_charts.cpp",
+          "src/chart/charts_3d_zbuffer.cpp",
           "src/chart/charts_3d.cpp",
+          "src/chart/charts_3d_cartesian.cpp",
+          "src/chart/charts_3d_geo_globe.cpp",
           "src/core/echarts.cpp"
         ]
       },
@@ -37,12 +44,12 @@
           "gcanvas_core",
           "graphics",
           "gUIkits",
+          "json_parser",
           "salts",
           "native_threads"
         ],
         "includeDirs": [
-          "include",
-          "$vcpkg/include"
+          "include"
         ]
       },
       "private": {
@@ -71,8 +78,7 @@
           "gChart_core"
         ],
         "includeDirs": [
-          "include",
-          "$vcpkg/include"
+          "include"
         ]
       },
       "private": {
@@ -80,14 +86,11 @@
           "chart_ui"
         ],
         "includeDirs": [
-          "src",
-          "$vcpkg/include"
+          "src"
         ]
       },
       "sources": {
         "files": [
-          "src/chart.cpp",
-          "src/chart_3d.cpp",
           "src/guikits_chart.cpp"
         ]
       },
@@ -104,14 +107,6 @@
           }
         }
       ]
-    },
-    "gChart_all_marks": {
-      "kind": "header_only",
-      "public": {
-        "deps": [
-          "gChart"
-        ]
-      }
     },
     "gChart_data_service": {
       "kind": "static",

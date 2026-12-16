@@ -197,6 +197,7 @@ enum class UiBindingTargetKind {
   Classes,
   Utilities,
   ClassToggle,
+  Attribute,
 };
 
 enum class UiBindingSourceKind {

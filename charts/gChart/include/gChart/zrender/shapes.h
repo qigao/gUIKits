@@ -280,6 +280,28 @@ public:
     }
 };
 
+// CPU Z-buffered RGBA8 surface blitted directly to gCanvas for true per-pixel 3D depth occlusion
+class RasterSurface : public Displayable {
+public:
+    float rx = 0.0f;
+    float ry = 0.0f;
+    float width = 0.0f;
+    float height = 0.0f;
+    int pixelWidth = 0;
+    int pixelHeight = 0;
+    std::vector<std::uint8_t> rgba;
+
+    ElementType type() const override { return ElementType::RasterSurface; }
+
+    BoundingRect getBoundingRect() const override {
+        return {rx, ry, width, height};
+    }
+
+    bool containLocal(float lx, float ly) const override {
+        return getBoundingRect().contain(lx, ly);
+    }
+};
+
 // Shared geometric helper: point-in-polygon (ray casting)
 bool pointInPolygon(const std::vector<Vec2>& pts, float px, float py);
 

@@ -5,6 +5,31 @@
 #include "block_parser_gen.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 void *BlockParserAlloc(void *(*mallocProc)(size_t));
 void BlockParser(void *yyp, int yymajor, void* yyminor, BlockParserContext *ctx);
 void BlockParserFree(void *p, void (*freeProc)(void*));
@@ -89,14 +114,14 @@ static json_value_t* serialize_statements(BlockStatement* s) {
                 json_object_set_string(obj, "shape", s->data.node.shape ? s->data.node.shape : "");
                 json_object_set_number(obj, "width", s->data.node.width);
                 if (s->data.node.children) {
-                    (void)json_object_add_checked(obj, "children", serialize_statements(s->data.node.children));
+                    if (!mermaid_json_obj_add(obj, "children", serialize_statements(s->data.node.children))) { json_free(obj); return NULL; }
                 }
                 if (s->data.node.direction_count > 0) {
                     json_value_t* dir_arr = json_create_array();
                     for (int i = 0; i < s->data.node.direction_count; i++) {
-                        (void)json_array_add_checked(dir_arr, json_create_string(s->data.node.directions[i]));
+                        if (!mermaid_json_arr_add(dir_arr, json_create_string(s->data.node.directions[i]))) { json_free(dir_arr); return NULL; }
                     }
-                    (void)json_object_add_checked(obj, "directions", dir_arr);
+                    if (!mermaid_json_obj_add(obj, "directions", dir_arr)) { json_free(obj); return NULL; }
                 }
                 break;
             case BLOCK_STMT_EDGE:
@@ -130,7 +155,7 @@ static json_value_t* serialize_statements(BlockStatement* s) {
                 json_object_set_string(obj, "styles", s->data.style.styles ? s->data.style.styles : "");
                 break;
         }
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         s = s->next;
     }
     return arr;
@@ -140,7 +165,7 @@ char* block_to_json(BlockDiagram* diagram) {
     if (!diagram) return NULL;
     json_value_t* root = json_create_object();
     json_object_set_string(root, "hierarchy", diagram->hierarchy ? diagram->hierarchy : "block");
-    (void)json_object_add_checked(root, "statements", serialize_statements(diagram->statements));
+    if (!mermaid_json_obj_add(root, "statements", serialize_statements(diagram->statements))) { json_free(root); return NULL; }
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

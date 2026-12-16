@@ -4,6 +4,31 @@
 #include "timeline/timeline_ast.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 static char* copy_string(const char* s) {
     if(!s) return NULL;
     return strdup(s);
@@ -152,18 +177,18 @@ char* timeline_to_json(const TimelineDiagram* d) {
             for(const TimelineEvent* e = p->events; e; e = e->next) {
                 json_value_t *event = json_create_object();
                 json_object_set_string(event, "text", e->text ? e->text : "");
-                (void)json_array_add_checked(events, event);
+                if (!mermaid_json_arr_add(events, event)) { json_free(events); return NULL; }
             }
-            (void)json_object_add_checked(period, "events", events);
+            if (!mermaid_json_obj_add(period, "events", events)) { json_free(period); return NULL; }
             json_object_set_string(period, "name", p->title ? p->title : "");
 
-            (void)json_array_add_checked(periods, period);
+            if (!mermaid_json_arr_add(periods, period)) { json_free(periods); return NULL; }
         }
-        (void)json_object_add_checked(section, "periods", periods);
+        if (!mermaid_json_obj_add(section, "periods", periods)) { json_free(section); return NULL; }
 
-        (void)json_array_add_checked(sections, section);
+        if (!mermaid_json_arr_add(sections, section)) { json_free(sections); return NULL; }
     }
-    (void)json_object_add_checked(root, "sections", sections);
+    if (!mermaid_json_obj_add(root, "sections", sections)) { json_free(root); return NULL; }
 
     if(d->title)
         json_object_set_string(root, "title", d->title);

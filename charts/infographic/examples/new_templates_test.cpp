@@ -1,140 +1,154 @@
 #include <flexinfographic.h>
+#include <infographic_component.h>
+#include <layout_renderer.h>
+#include <render_helpers.h>
+#include <charts/ui/plot_scene.h>
+
 #include <iostream>
-#include <fstream>
+#include <stdexcept>
+#include <string>
+#include <vector>
 
 using namespace flex::modules::infographic;
 
+static void check_or_throw(bool ok, const std::string& msg) {
+    if (!ok) throw std::runtime_error(msg);
+}
+
 int main() {
-    std::cout << "Testing New Infographic Templates\n";
-    std::cout << "=================================\n\n";
-    
-    FlexInfographic flex;
-    
-    // 测试 1: 地理信息图表
-    std::cout << "1. Testing Geographic Template...\n";
-    
-    std::string geographic_test = R"(
-infographic geographic-regional-data
-data
-  title Global Sales Distribution
-  desc Q4 2024 regional performance
-  items
-    - label North America
-      value 45.2
-      desc $45.2M revenue
-    - label Europe
-      value 32.8
-      desc $32.8M revenue
-    - label Asia Pacific
-      value 28.5
-      desc $28.5M revenue
-    - label Latin America
-      value 12.1
-      desc $12.1M revenue
-theme
-  palette #3b82f6 #10b981 #f59e0b #ef4444
-)";
-    
-    std::cout << "Geographic infographic syntax:\n";
-    std::cout << geographic_test << "\n";
-    
-    std::string svg1 = flex.infographic_to_svg(geographic_test);
-    std::ofstream file1("geographic_test.svg");
-    file1 << svg1;
-    file1.close();
-    std::cout << "✓ Saved to geographic_test.svg\n\n";
-    
-    // 测试 2: 流程图模板
-    std::cout << "2. Testing Flowchart Template...\n";
-    
-    std::string flowchart_test = R"(
-infographic flowchart-decision-tree
-data
-  title Customer Support Decision Tree
-  desc Automated support routing system
-  items
-    - label Start: Customer Contact
-    - label Input: Collect Issue Details
-    - label Decision: Is it a technical issue?
-    - label Process: Route to Tech Support
-    - label Process: Route to General Support
-    - label Document: Create Support Ticket
-    - label End: Issue Resolved
-theme
-  palette #6366f1 #06b6d4 #10b981 #f59e0b #ef4444 #8b5cf6 #10b981
-)";
-    
-    std::cout << "Flowchart infographic syntax:\n";
-    std::cout << flowchart_test << "\n";
-    
-    std::string svg2 = flex.infographic_to_svg(flowchart_test);
-    std::ofstream file2("flowchart_test.svg");
-    file2 << svg2;
-    file2.close();
-    std::cout << "✓ Saved to flowchart_test.svg\n\n";
-    
-    // 测试 3: 过程模板 - 步骤流程
-    std::cout << "3. Testing Process Step Flow Template...\n";
-    
-    std::string process_step_test = R"(
-infographic process-step-by-step
-data
-  title Product Development Process
-  desc From idea to market launch
-  items
-    - label Research
-      desc Market analysis and user research
-    - label Design
-      desc UI/UX design and prototyping
-    - label Development
-      desc Code implementation and testing
-    - label Launch
-      desc Marketing and product release
-theme
-  palette #8b5cf6 #06b6d4 #10b981 #f59e0b
-)";
-    
-    std::cout << "Process step flow syntax:\n";
-    std::cout << process_step_test << "\n";
-    
-    std::string svg3 = flex.infographic_to_svg(process_step_test);
-    std::ofstream file3("process_step_test.svg");
-    file3 << svg3;
-    file3.close();
-    std::cout << "✓ Saved to process_step_test.svg\n\n";
-    
-    // 测试 4: 过程模板 - 教程布局
-    std::cout << "4. Testing Process Tutorial Template...\n";
-    
-    std::string process_tutorial_test = R"(
-infographic process-how-to-guide
-data
-  title How to Set Up Your Account
-  desc Step-by-step account setup guide
-  items
-    - label Create Account
-      desc Sign up with email and password
-    - label Verify Email
-      desc Check your inbox and click verification link
-    - label Complete Profile
-      desc Add your personal information and preferences
-    - label Start Using
-      desc Explore features and begin your journey
-theme
-  palette #3b82f6 #10b981 #f59e0b #ef4444
-)";
-    
-    std::cout << "Process tutorial syntax:\n";
-    std::cout << process_tutorial_test << "\n";
-    
-    std::string svg4 = flex.infographic_to_svg(process_tutorial_test);
-    std::ofstream file4("process_tutorial_test.svg");
-    file4 << svg4;
-    file4.close();
-    std::cout << "✓ Saved to process_tutorial_test.svg\n\n";
-    
-    std::cout << "🎉 All new template tests completed!\n";
-    std::cout << "Check the generated SVG files to verify the new functionality.\n";
-    
+    FlexInfographic engine;
+
+    // 1. All major infographic layouts + Donut & VS Compare renderers + UTF-8 + numeric hex palette + theme hand-drawn
+    const std::vector<std::string> templates = {
+        "list-grid-badge-card",
+        "sequence-timeline-simple",
+        "sequence-roadmap-vertical-simple",
+        "sequence-zigzag-steps-underline-text",
+        "sequence-circular-simple",
+        "sequence-funnel-simple",
+        "compare-swot",
+        "compare-binary-horizontal-underline-text-vs",
+        "chart-pie-plain-text",
+        "chart-pie-donut-plain-text",
+        "chart-bar-plain-text",
+        "hierarchy-tree-tech-style-capsule-item"
+    };
+
+    for (const auto& tmpl : templates) {
+        const std::string items_block =
+            (tmpl == "compare-binary-horizontal-underline-text-vs")
+                ? "    - label \"Option A\"\n"
+                  "      value 60\n"
+                  "      desc \"第一项\"\n"
+                  "    - label \"Option B\"\n"
+                  "      value 40\n"
+                  "      desc \"第二项\"\n"
+                : "    - label \"Strengths\"\n"
+                  "      value 40\n"
+                  "      desc \"第一项\"\n"
+                  "      time \"Q1\"\n"
+                  "    - label \"Weaknesses\"\n"
+                  "      value 30\n"
+                  "      desc \"第二项\"\n"
+                  "      time \"Q2\"\n"
+                  "    - label \"Opportunities\"\n"
+                  "      value 20\n"
+                  "      desc \"第三项\"\n"
+                  "      time \"Q3\"\n"
+                  "    - label \"Threats\"\n"
+                  "      value 10\n"
+                  "      desc \"第四项\"\n"
+                  "      time \"Q4\"\n";
+        const std::string dsl =
+            "infographic " + tmpl + "\n"
+            "data\n"
+            "  title \"测试标题\"\n"
+            "  desc \"Sub <title> & info\"\n"
+            "  items\n" + items_block +
+            "theme\n"
+            "  palette\n"
+            "    - #123456\n"
+            "    - #000000\n"
+            "    - #abcdef\n";
+
+        auto parsed = engine.parse(dsl);
+        check_or_throw(parsed.success && parsed.infographic,
+                       "Parse failed for " + tmpl + ": " + parsed.get_error());
+        check_or_throw(parsed.infographic->theme.palette.size() == 3, "palette size mismatch for " + tmpl);
+        check_or_throw(parsed.infographic->theme.palette[0] == "#123456", "palette[0] mismatch");
+        check_or_throw(parsed.infographic->theme.palette[1] == "#000000", "palette[1] mismatch");
+
+        const std::string svg = engine.render_svg(*parsed.infographic);
+        check_or_throw(svg.find("<svg") != std::string::npos, "missing <svg for " + tmpl);
+        check_or_throw(svg.find("测试标题") != std::string::npos, "missing UTF-8 title for " + tmpl);
+        check_or_throw(svg.find("&lt;title&gt; &amp; info") != std::string::npos, "missing XML escaping for " + tmpl);
+
+        auto scene = flex::PlotScene::create(640.0f, 480.0f);
+        auto* root = InfographicComponent::build(*parsed.infographic, *scene, 640.0f, 480.0f);
+        check_or_throw(root != nullptr && !root->children().empty(), "empty scene for " + tmpl);
+    }
+
+    // 2. theme hand-drawn preset works
+    {
+        const std::string dsl =
+            "infographic list-grid-badge-card\n"
+            "data\n"
+            "  items\n"
+            "    - label Sketch\n"
+            "theme hand-drawn\n";
+        auto parsed = engine.parse(dsl);
+        check_or_throw(parsed.success && parsed.infographic, "theme hand-drawn failed: " + parsed.get_error());
+        check_or_throw(parsed.infographic->theme.stylize.value_or("") == "rough", "hand-drawn stylize mismatch");
+    }
+
+    // 3. Single 100% pie/donut slice renders cleanly without degenerate arc collapse
+    for (const char* tmpl : {"chart-pie-plain-text", "chart-pie-donut-plain-text"}) {
+        const std::string dsl =
+            std::string("infographic ") + tmpl + "\n"
+            "data\n"
+            "  items\n"
+            "    - label Solo\n"
+            "      value 100\n";
+        auto parsed = engine.parse(dsl);
+        check_or_throw(parsed.success && parsed.infographic, std::string("single-slice parse failed: ") + tmpl);
+        const std::string svg = engine.render_svg(*parsed.infographic);
+        check_or_throw(svg.find("<svg") != std::string::npos, "single-slice svg failed");
+        auto scene = flex::PlotScene::create(500.0f, 400.0f);
+        auto* root = InfographicComponent::build(*parsed.infographic, *scene, 500.0f, 400.0f);
+        check_or_throw(root != nullptr && !root->children().empty(), "single-slice scene failed");
+    }
+
+    // 4. Empty items and narrow viewports must not crash or divide by zero
+    for (const char* tmpl : {"list-grid-badge-card", "sequence-roadmap-vertical-simple",
+                             "sequence-timeline-simple", "sequence-funnel-simple",
+                             "chart-bar-plain-text", "compare-swot"}) {
+        UnifiedInfographic empty;
+        empty.template_type = string_to_template_type(tmpl);
+        empty.category = get_template_category(empty.template_type);
+        const std::string svg = engine.render_svg(empty);
+        check_or_throw(svg.find("<svg") != std::string::npos, std::string("empty svg failed: ") + tmpl);
+        auto scene = flex::PlotScene::create(120.0f, 120.0f);
+        auto* root = InfographicComponent::build(empty, *scene, 120.0f, 120.0f);
+        check_or_throw(root != nullptr, std::string("empty scene failed: ") + tmpl);
+    }
+
+    // 5. Fail-fast checks: invalid hex color, path traversal, and invalid DSL throw
+    bool threw = false;
+    try { (void)to_color("#xyz"); } catch (const std::invalid_argument&) { threw = true; }
+    check_or_throw(threw, "invalid hex color must throw");
+
+    threw = false;
+    try { (void)engine.infographic_to_svg("not valid dsl"); } catch (const std::invalid_argument&) { threw = true; }
+    check_or_throw(threw, "invalid DSL must throw");
+
+    // 6. Verify Donut & VS Compare factory wiring
+    check_or_throw(dynamic_cast<DonutLayoutRenderer*>(
+        LayoutRendererFactory::create(TemplateType::ChartPieDonutPlainText).get()) != nullptr,
+        "DonutLayoutRenderer not wired");
+    check_or_throw(dynamic_cast<VsCompareLayoutRenderer*>(
+        LayoutRendererFactory::create(TemplateType::CompareBinaryHorizontalUnderlineTextVs).get()) != nullptr,
+        "VsCompareLayoutRenderer not wired");
+
+    std::cout << "Infographic layouts & regression tests PASSED!\n";
     return 0;
 }

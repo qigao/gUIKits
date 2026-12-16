@@ -5,6 +5,31 @@
 #include "mindmap_parser_gen.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 void *MindmapParserAlloc(void *(*mallocProc)(size_t));
 void MindmapParser(void *yyp, int yymajor, void* yyminor, MindmapParserContext *ctx);
 void MindmapParserFree(void *p, void (*freeProc)(void*));
@@ -122,7 +147,11 @@ void mindmap_add_class(MindmapParserContext* ctx, const char* class_name) {
         if (ctx->diagram->last_node->classes) {
             size_t len = strlen(ctx->diagram->last_node->classes) + strlen(class_name) + 2;
             char* new_classes = (char*)malloc(len);
-            sprintf(new_classes, "%s %s", ctx->diagram->last_node->classes, class_name);
+            if (!new_classes) {
+                free((char*)class_name);
+                return;
+            }
+            snprintf(new_classes, len, "%s %s", ctx->diagram->last_node->classes, class_name);
             free(ctx->diagram->last_node->classes);
             free((char*)class_name); // Free the input arg since we combined it
             ctx->diagram->last_node->classes = new_classes;
@@ -158,11 +187,11 @@ static json_value_t* mindmap_node_to_json_recursive(MindmapNode* node) {
     while(child) {
         json_value_t* child_obj = mindmap_node_to_json_recursive(child);
         if(child_obj) {
-            (void)json_array_add_checked(children_arr, child_obj);
+            if (!mermaid_json_arr_add(children_arr, child_obj)) { json_free(children_arr); return NULL; }
         }
         child = child->next;
     }
-    (void)json_object_add_checked(obj, "children", children_arr);
+    if (!mermaid_json_obj_add(obj, "children", children_arr)) { json_free(obj); return NULL; }
     
     // Then add other keys in alphabetical order
     json_object_set_string(obj, "description", node->label ? node->label : "");
@@ -187,7 +216,7 @@ char* mindmap_to_json(MindmapDiagram* d) {
     // Add keys in alphabetical order: root, type
     if(d->root) {
         json_value_t* root_node = mindmap_node_to_json_recursive(d->root);
-        (void)json_object_add_checked(root, "root", root_node);
+        if (!mermaid_json_obj_add(root, "root", root_node)) { json_free(root); return NULL; }
     }
     
     json_object_set_string(root, "type", "mindmap");

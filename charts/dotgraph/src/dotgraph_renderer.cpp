@@ -319,9 +319,11 @@ private:
             attrs_to_map(re.extra, edge->attrs, kSkipEdgeAttrs);
             for (const auto& p : routes.edges[i].points)
                 re.points.push_back({p.x, p.y});
-            edge_geo.bind_edge(re.points.front().x, re.points.front().y,
-                               re.points.back().x, re.points.back().y,
-                               0, 0, static_cast<double>(re.label.size()));
+            if (!re.points.empty()) {
+                edge_geo.bind_edge(re.points.front().x, re.points.front().y,
+                                   re.points.back().x, re.points.back().y,
+                                   0, 0, static_cast<double>(re.label.size()));
+            }
             eval_numeric_attrs(re.extra, edge_geo);
             snapshot.edges.push_back(std::move(re));
         }
@@ -506,7 +508,10 @@ static void* get_child_by_name(void* node, const char* name, size_t size, void* 
         if (key == "fontcolor") return val(n.fontcolor);
         if (key == "text_y") return val(geo.eval_fmt("y + oy + h / 2 + 1"));
 
-        bool is_box = (n.shape == DG_SHAPE_BOX || n.shape == DG_SHAPE_RECORD);
+        bool is_box = (n.shape == DG_SHAPE_BOX || n.shape == DG_SHAPE_RECORD ||
+                       n.shape == DG_SHAPE_PARALLELOGRAM || n.shape == DG_SHAPE_CYLINDER ||
+                       n.shape == DG_SHAPE_NOTE || n.shape == DG_SHAPE_COMPONENT ||
+                       n.shape == DG_SHAPE_FOLDER);
         bool is_circle = (n.shape == DG_SHAPE_CIRCLE);
         bool is_diamond = (n.shape == DG_SHAPE_DIAMOND);
         bool is_doublecircle = (n.shape == DG_SHAPE_DOUBLECIRCLE);
@@ -619,6 +624,9 @@ static void* get_child_by_index(void* node, unsigned index, void* data) {
         return pool->create(ProxyType::Edge, proxy->snapshot, index, proxy->ox, proxy->oy);
     if (proxy->type == ProxyType::ClustersList && index < proxy->snapshot->clusters.size())
         return pool->create(ProxyType::Cluster, proxy->snapshot, index, proxy->ox, proxy->oy);
+    if ((proxy->type == ProxyType::Node || proxy->type == ProxyType::Edge ||
+         proxy->type == ProxyType::Cluster) && index == 0)
+        return node;
     return nullptr;
 }
 

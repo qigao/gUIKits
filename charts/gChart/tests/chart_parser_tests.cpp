@@ -1,10 +1,11 @@
 #include <tinytest.hpp>
-#include <gChart/chart.h>
 #include <gChart/gChart.h>
 #include <gChart/guikits_chart.h>
 #include <gChart/markdown_chart.h>
 #include <gChart/scale/scale.h>
+#include <gChart/util/format.h>
 #include <gChart/zrender/shapes.h>
+#include "chart/charts_3d_zbuffer.h"
 #include <gUIkits/box.h>
 #include <gUIkits/element.h>
 #include <gUIkits/render_command.h>
@@ -73,18 +74,43 @@ public:
     void set_vsync(bool) override {}
 
     ::gcanvas::Image& create_image(const std::string&, ::gcanvas::ImageConfig) override { throw std::logic_error("unused"); }
-    ::gcanvas::Image& create_image(int, int, int, const unsigned char*, std::size_t, ::gcanvas::ImageConfig) override { throw std::logic_error("unused"); }
+    ::gcanvas::Image& create_image(int w, int h, int c, const unsigned char* data, std::size_t size, ::gcanvas::ImageConfig cfg) override {
+        auto img = std::make_unique<RecordingImage>(this, w, h, c, data, size, cfg);
+        auto& ref = *img;
+        recordedImages.push_back(std::move(img));
+        ++imagesCreated;
+        return ref;
+    }
     ::gcanvas::Font& create_font(const std::string&) override { throw std::logic_error("unused"); }
     ::gcanvas::Font& create_font(const unsigned char*, std::size_t) override { throw std::logic_error("unused"); }
 
     int draws = 0;
     int paths = 0;
     int texts = 0;
+    int imagesCreated = 0;
+    int imagesUpdated = 0;
 
 private:
+    class RecordingImage final : public ::gcanvas::Image {
+    public:
+        RecordingImage(::gcanvas::Context* owner, int w, int h, int c,
+                       const unsigned char* data, std::size_t size, ::gcanvas::ImageConfig cfg) {
+            _owner = owner;
+            _width = w;
+            _height = h;
+            _components = c;
+            _imageConfig = cfg;
+            if (data && size > 0) {
+                _pixels.assign(data, data + size);
+                _data = _pixels.data();
+            }
+        }
+    };
+
+    std::vector<std::unique_ptr<RecordingImage>> recordedImages;
     void register_image(::gcanvas::Image*) override {}
     void register_font(::gcanvas::Font*) override {}
-    void update_image(::gcanvas::Image*) override {}
+    void update_image(::gcanvas::Image*) override { ++imagesUpdated; }
     void draw_tessellated_path(const ::gcanvas::Path&, const ::gcanvas::Paint&, float, const ::gcanvas::Transform&) override { ++paths; }
     void submit_path_geometry(const ::gcanvas::detail::PathGeometry&) override { ++paths; }
     void draw_tessellated_path_blur(const ::gcanvas::Path&, const ::gcanvas::Paint&, float, const ShadowKernel&, float, const ::gcanvas::Transform&) override {}
@@ -210,7 +236,6 @@ spec("echarts_core") {
                 gChart::Option::parse(R"({"dataset":[{"source":[{"name":"A","val":40},{"name":"B","val":10},{"name":"C","val":70}]},{"fromDatasetIndex":0,"transform":{"type":"filter","config":{"dimension":"val",">":15}}}],"xAxis":{"type":"category"},"yAxis":{"type":"value"},"dataZoom":[{"type":"slider","start":0,"end":100}],"series":[{"type":"bar","datasetIndex":1,"encode":{"x":"name","y":"val"}}]})")
             };
 
-            gChart::api::Chart apiChart;
             for (const auto& spec : specs) {
                 gChart::ECharts ec(640, 420);
                 ec.setOption(spec, true);
@@ -226,7 +251,7 @@ spec("echarts_core") {
                 check(hasDrawCommand(cmds));
 
                 // 3. Standalone SVG backend
-                const std::string svg = apiChart.to_svg(spec, 640, 420);
+                const std::string svg = ec.toSvg();
                 check(svg.find("<svg") == 0);
                 check(svg.find("</svg>") != std::string::npos);
             }
@@ -2752,6 +2777,147 @@ spec("echarts_core") {
                 rejected = true;
             }
             check(rejected);
+        }
+    }
+
+    context("declarative pipe formatters, C++ callbacks, and zero-JSON typed column fast-path") {
+        it("formats declarative pipe templates and invokes custom C++ tooltip and axis label formatters") {
+            check_equal(gChart::util::formatTemplate("{c|fixed(2)}", "S", "B", "12.3"), std::string("12.30"));
+            check_equal(gChart::util::formatTemplate("{c|comma(2)}", "S", "B", "12345.6"), std::string("12,345.60"));
+            check_equal(gChart::util::formatTemplate("{value|compact}", "", "", "2500000"), std::string("2.5M"));
+            check_equal(gChart::util::formatTemplate("{c|currency($,2)}", "", "", "-1234.5"), std::string("-$1,234.50"));
+            check_equal(gChart::util::formatTemplate("{c|percent(1)}", "", "", "42.56"), std::string("42.6%"));
+            check_equal(gChart::util::formatTemplate("{c|sign(1)}", "", "", "8.25"), std::string("+8.2"));
+
+            auto chart = gChart::init(640.0f, 360.0f);
+            chart->setOption(gChart::Option::parse(R"json({
+                "xAxis": { "type": "category", "data": ["Q1", "Q2", "Q3"] },
+                "yAxis": { "type": "value", "axisLabel": { "formatter": "{value|compact}" } },
+                "tooltip": { "trigger": "item" },
+                "series": [{ "name": "Rev", "type": "bar", "data": [1500, 2800, 4200] }]
+            })json"));
+            const std::string svgPipe = chart->toSvg();
+            check(svgPipe.find("K</text>") != std::string::npos);
+
+            chart->setAxisLabelFormatter([](std::string_view dim, int, double v, std::string_view defLbl) {
+                if (dim == "y") return "USD " + gChart::util::formatCompact(v, 0);
+                return std::string(defLbl);
+            });
+            chart->setTooltipFormatter([](const gChart::HoverInfo& h) {
+                return "CUSTOM:" + h.name + "=" + gChart::util::formatNumber(h.value, 0);
+            });
+            const std::string svgCb = chart->toSvg();
+            check(svgCb.find("USD ") != std::string::npos);
+
+            // Trigger hover on a bar and verify custom tooltip callback renders
+            bool hovered = false;
+            for (float y = 80.0f; y < 300.0f && !hovered; y += 10.0f) {
+                for (float x = 80.0f; x < 580.0f && !hovered; x += 12.0f) {
+                    if (chart->hitTest(x, y)) {
+                        chart->handlePointerMove(x, y);
+                        hovered = true;
+                    }
+                }
+            }
+            check(hovered);
+            const std::string svgTip = chart->toSvg();
+            check(svgTip.find("CUSTOM:") != std::string::npos);
+        }
+
+        it("ingests 100,000 typed numeric rows and incremental appends with zero JSON overhead") {
+            auto chart = gChart::init(720.0f, 360.0f);
+            chart->setOption(gChart::Option::parse(R"json({
+                "xAxis": { "type": "value" },
+                "yAxis": { "type": "value" },
+                "series": [{ "name": "HighFreq", "type": "line", "sampling": "lttb", "showSymbol": false, "data": [] }]
+            })json"));
+
+            constexpr std::size_t kCount = 100000;
+            gChart::TypedSeriesData bulk;
+            bulk.columns.resize(2);
+            bulk.columns[0].resize(kCount);
+            bulk.columns[1].resize(kCount);
+            for (std::size_t i = 0; i < kCount; ++i) {
+                bulk.columns[0][i] = static_cast<double>(i);
+                bulk.columns[1][i] = 100.0 + std::sin(static_cast<double>(i) * 0.01) * 25.0;
+            }
+            chart->setTypedSeriesData(0, std::move(bulk));
+            const std::string svgBulk = chart->toSvg();
+            check(svgBulk.find("<path") != std::string::npos);
+            check_equal(chart->globalModel().getSeriesByIndex(0)->data().count(), kCount);
+
+            gChart::TypedSeriesData extra;
+            extra.columns = {{100000.0, 100001.0}, {132.0, 136.0}};
+            chart->appendTypedData(0, extra);
+            const std::string svgAppended = chart->toSvg();
+            check(svgAppended.find("<path") != std::string::npos);
+            check_equal(chart->globalModel().getSeriesByIndex(0)->data().count(), kCount + 2);
+
+            // 4-column OHLC typed candlestick fast-path
+            auto kline = gChart::init(640.0f, 360.0f);
+            kline->setOption(gChart::Option::parse(R"json({
+                "xAxis": { "type": "category" },
+                "yAxis": { "type": "value", "scale": true },
+                "series": [{ "name": "AAPL", "type": "candlestick", "data": [] }]
+            })json"));
+            gChart::TypedSeriesData ohlc;
+            ohlc.columns = {
+                {100.0, 106.0, 104.0},
+                {106.0, 104.0, 112.0},
+                {98.0,  101.0, 103.0},
+                {109.0, 110.0, 115.0}
+            };
+            ohlc.labels = {"D1", "D2", "D3"};
+            kline->setTypedSeriesData(0, std::move(ohlc));
+            const std::string svgOhlc = kline->toSvg();
+            check(svgOhlc.find("D1") != std::string::npos);
+            check(svgOhlc.find("D3") != std::string::npos);
+        }
+
+        it("resolves intersecting 3D triangles via per-pixel ZBuffer3D and paints RasterSurface to gCanvas") {
+            gChart::chart::detail3d::ZBuffer3D zb(120, 120);
+            // Draw near green triangle first, then far red quad behind it, then intersecting blue triangle
+            // True Z-buffer must keep green in front of red regardless of draw order!
+            zb.rasterizePolygon(
+                {{30.0f, 30.0f}, {90.0f, 30.0f}, {60.0f, 90.0f}},
+                {5.0f, 5.0f, 5.0f},
+                gChart::zr::Color{0.0f, 1.0f, 0.0f, 1.0f}, true, {}, 0.0f, 10);
+            zb.rasterizePolygon(
+                {{10.0f, 10.0f}, {110.0f, 10.0f}, {110.0f, 110.0f}, {10.0f, 110.0f}},
+                {1.0f, 1.0f, 1.0f, 1.0f},
+                gChart::zr::Color{1.0f, 0.0f, 0.0f, 1.0f}, true, {}, 0.0f, 20);
+            // Center pixel (60, 50) must belong to near green triangle (id=10), corner (15, 15) to red (id=20)
+            check_equal(zb.pick(60.0f, 50.0f), 10);
+            check_equal(zb.pick(15.0f, 15.0f), 20);
+            const std::size_t cp = (50U * 120U + 60U) * 4U;
+            check_equal(zb.rgba()[cp + 0], static_cast<std::uint8_t>(0));
+            check_equal(zb.rgba()[cp + 1], static_cast<std::uint8_t>(255));
+
+            // Full ECharts-GL 3D scene emits a RasterSurface Z-buffer layer painted to gCanvas
+            gChart::ECharts ec3d(320, 240);
+            ec3d.setOption(gChart::Option::parse(R"json({
+                "grid3D": { "boxWidth": 100, "boxDepth": 80 },
+                "xAxis3D": { "type": "category", "data": ["A", "B"] },
+                "yAxis3D": { "type": "category", "data": ["X", "Y"] },
+                "zAxis3D": { "type": "value" },
+                "series": [{ "type": "bar3D", "data": [[0, 0, 12], [1, 0, 28], [0, 1, 18], [1, 1, 35]] }]
+            })json"));
+            RecordingGCanvasContext gctx;
+            ec3d.paint(gctx);
+            bool foundRaster = false;
+            for (const auto* el : ec3d.zrenderStorage().getDisplayList()) {
+                if (el && el->type() == gChart::zr::ElementType::RasterSurface) {
+                    foundRaster = true;
+                    break;
+                }
+            }
+            check(foundRaster);
+            check(gctx.draws > 0);
+            check_equal(gctx.imagesCreated, 1);
+            // Second frame reuses the same GPU texture via update_data instead of allocating a new one
+            ec3d.paint(gctx);
+            check_equal(gctx.imagesCreated, 1);
+            check(gctx.imagesUpdated >= 1);
         }
     }
 }

@@ -61,6 +61,31 @@ XYDiagram* xychart_parse(const char* input) {
 // --- JSON Serialization ---
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 static json_value_t* serialize_axis(XYAxis* axis) {
     json_value_t* obj = json_create_object();
     if (axis->title) {
@@ -74,9 +99,9 @@ static json_value_t* serialize_axis(XYAxis* axis) {
     if (axis->categories.count > 0) {
         json_value_t* arr = json_create_array();
         for (int i = 0; i < axis->categories.count; i++) {
-            (void)json_array_add_checked(arr, json_create_string(axis->categories.items[i]));
+            if (!mermaid_json_arr_add(arr, json_create_string(axis->categories.items[i]))) { json_free(arr); return NULL; }
         }
-        (void)json_object_add_checked(obj, "categories", arr);
+        if (!mermaid_json_obj_add(obj, "categories", arr)) { json_free(obj); return NULL; }
     }
     return obj;
 }
@@ -91,10 +116,10 @@ static json_value_t* serialize_series(XYSeries* series) {
         }
         json_value_t* data_arr = json_create_array();
         for (int i = 0; i < series->data.count; i++) {
-            (void)json_array_add_checked(data_arr, json_create_number(series->data.items[i]));
+            if (!mermaid_json_arr_add(data_arr, json_create_number(series->data.items[i]))) { json_free(data_arr); return NULL; }
         }
-        (void)json_object_add_checked(obj, "data", data_arr);
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_obj_add(obj, "data", data_arr)) { json_free(obj); return NULL; }
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         series = series->next;
     }
     return arr;
@@ -113,11 +138,11 @@ char* xychart_to_json(XYDiagram* diagram) {
     json_object_set_string(root, "orientation", 
         diagram->orientation == XY_ORIENTATION_VERTICAL ? "vertical" : "horizontal");
 
-    (void)json_object_add_checked(root, "xAxis", serialize_axis(&diagram->xAxis));
-    (void)json_object_add_checked(root, "yAxis", serialize_axis(&diagram->yAxis));
+    if (!mermaid_json_obj_add(root, "xAxis", serialize_axis(&diagram->xAxis))) { json_free(root); return NULL; }
+    if (!mermaid_json_obj_add(root, "yAxis", serialize_axis(&diagram->yAxis))) { json_free(root); return NULL; }
 
     if (diagram->series) {
-        (void)json_object_add_checked(root, "series", serialize_series(diagram->series));
+        if (!mermaid_json_obj_add(root, "series", serialize_series(diagram->series))) { json_free(root); return NULL; }
     }
 
     size_t len;

@@ -26,7 +26,8 @@ enum class ElementType {
     BezierCurve,
     Path,
     Text,
-    Image
+    Image,
+    RasterSurface
 };
 
 class Group;
@@ -54,6 +55,7 @@ public:
     bool silent = false;
     bool invisible = false;
     bool ignore = false;
+    bool zbufBacked = false;
     int zlevel = 0;
     int z = 0;
     int z2 = 0;

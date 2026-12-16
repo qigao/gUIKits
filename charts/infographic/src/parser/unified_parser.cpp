@@ -94,33 +94,53 @@ std::vector<UnifiedParser::Token> UnifiedParser::tokenize(const std::string& tex
                 continue;
             }
             
-            // 标识符、关键字、数字
+            // 标识符、关键字、数字（支持 UTF-8 多字节字符）
             const auto uc = static_cast<unsigned char>(c);
-            if (std::isalpha(uc) || c == '_' || std::isdigit(uc)) {
+            if (std::isalpha(uc) || c == '_' || std::isdigit(uc) || uc >= 0x80) {
                 std::string value;
                 int start_column = column;
                 
                 // 收集字符
-                while (i < line_text.length() &&
-                       (std::isalnum(static_cast<unsigned char>(line_text[i])) ||
-                        line_text[i] == '_' || line_text[i] == '-' || line_text[i] == '.')) {
-                    value += line_text[i];
-                    i++; column++;
+                while (i < line_text.length()) {
+                    const auto next_uc = static_cast<unsigned char>(line_text[i]);
+                    if (std::isalnum(next_uc) || line_text[i] == '_' ||
+                        line_text[i] == '-' || line_text[i] == '.' || next_uc >= 0x80) {
+                        value += line_text[i];
+                        i++; column++;
+                    } else {
+                        break;
+                    }
                 }
                 
+                auto is_number_token = [](const std::string& s) -> bool {
+                    if (s.empty()) return false;
+                    bool saw_dot = false;
+                    bool saw_digit = false;
+                    for (size_t idx = 0; idx < s.size(); ++idx) {
+                        const unsigned char ch = static_cast<unsigned char>(s[idx]);
+                        if (std::isdigit(ch)) {
+                            saw_digit = true;
+                        } else if (ch == '.' && !saw_dot && idx > 0 && idx + 1 < s.size()) {
+                            saw_dot = true;
+                        } else {
+                            return false;
+                        }
+                    }
+                    return saw_digit;
+                };
+
                 // 识别 token 类型
                 Token::Type type = Token::IDENTIFIER;
                 if (value == "infographic") type = Token::INFOGRAPHIC;
                 else if (value == "data") type = Token::DATA;
                 else if (value == "theme") type = Token::THEME;
-                else if (value == "items") type = Token::IDENTIFIER; // items 是普通标识符
+                else if (value == "items") type = Token::IDENTIFIER;
                 else if (value == "title") type = Token::IDENTIFIER;
                 else if (value == "desc") type = Token::IDENTIFIER;
                 else if (value == "label") type = Token::IDENTIFIER;
                 else if (value == "true" || value == "false") type = Token::BOOLEAN;
-                else if (std::regex_match(value, std::regex(R"(\d+(\.\d+)?)"))) type = Token::NUMBER;
+                else if (is_number_token(value)) type = Token::NUMBER;
                 else if (value.find('-') != std::string::npos && value != "true" && value != "false") {
-                    // 可能是模板名称
                     type = Token::TEMPLATE_NAME;
                 }
                 
@@ -385,8 +405,8 @@ bool UnifiedParser::Parser::parse_children_array(DataItem& parent, int child_ind
 bool UnifiedParser::Parser::parse_theme_block() {
     if (!consume(Token::THEME)) return false;
     
-    // 检查是否是预设主题
-    if (match(Token::IDENTIFIER)) {
+    // 检查是否是预设主题（hand-drawn 因含 '-' 会被词法器标记为 TEMPLATE_NAME）
+    if (match(Token::IDENTIFIER) || match(Token::TEMPLATE_NAME)) {
         std::string preset = current_token().value;
         if (preset == "dark") {
             infographic_->set_theme(Theme::dark());
@@ -412,10 +432,11 @@ bool UnifiedParser::Parser::parse_theme_block() {
         
         if (current_token().indent_level == 1 && match(Token::IDENTIFIER)) {
             if (!parse_theme_field()) return false;
+            while (match(Token::NEWLINE)) advance();
         } else if (current_token().indent_level < 1) {
             break;
         } else {
-            advance();
+            error("Unexpected token in theme block: " + current_token().value);
         }
     }
     
@@ -443,16 +464,20 @@ bool UnifiedParser::Parser::parse_theme_field() {
 bool UnifiedParser::Parser::parse_palette() {
     std::vector<std::string> colors;
     
+    auto is_color_body = [&]() -> bool {
+        return match(Token::IDENTIFIER) || match(Token::NUMBER) || match(Token::TEMPLATE_NAME);
+    };
+
     // 检查是否是内联格式：# + 颜色值
     if (match(Token::SYMBOL) && current_token().value == "#") {
         // 内联格式：palette #color1 #color2 #color3
         while (match(Token::SYMBOL) && current_token().value == "#") {
             advance(); // 跳过 #
-            if (match(Token::IDENTIFIER)) {
-                std::string color = "#" + current_token().value;
-                colors.push_back(color);
-                advance();
+            if (!is_color_body()) {
+                error("Expected hex color value after '#'");
             }
+            colors.push_back("#" + current_token().value);
+            advance();
         }
     } else {
         // 数组格式
@@ -460,15 +485,23 @@ bool UnifiedParser::Parser::parse_palette() {
             advance();
         }
         
-        while (current_token().indent_level >= 2 && match(Token::DASH)) {
+        while (!at_end() && current_token().indent_level >= 2 && match(Token::DASH)) {
             advance();
             if (match(Token::SYMBOL) && current_token().value == "#") {
                 advance(); // 跳过 #
-                if (match(Token::IDENTIFIER)) {
-                    std::string color = "#" + current_token().value;
-                    colors.push_back(color);
-                    advance();
+                if (!is_color_body()) {
+                    error("Expected hex color value after '#'");
                 }
+                colors.push_back("#" + current_token().value);
+                advance();
+            } else if (match(Token::STRING)) {
+                colors.push_back(current_token().value);
+                advance();
+            } else {
+                error("Expected hex color in palette list");
+            }
+            while (match(Token::NEWLINE)) {
+                advance();
             }
         }
     }

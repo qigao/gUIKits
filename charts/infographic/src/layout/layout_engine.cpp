@@ -137,7 +137,7 @@ LayoutResult RowLayoutEngine::compute(const UnifiedInfographic& ast, int width, 
         node.index = i;
         node.bounds.x = 50;
         node.bounds.y = static_cast<float>(result.content_start_y + i * (row_height + style.item_spacing));
-        node.bounds.width = static_cast<float>(width - 100);
+        node.bounds.width = static_cast<float>(std::max(40, width - 100));
         node.bounds.height = static_cast<float>(row_height);
         
         result.nodes.push_back(node);
@@ -168,7 +168,7 @@ LayoutResult ColumnLayoutEngine::compute(const UnifiedInfographic& ast, int widt
         node.index = i;
         node.bounds.x = 100;
         node.bounds.y = static_cast<float>(result.content_start_y + i * (item_height + 5));
-        node.bounds.width = static_cast<float>(width - 200);
+        node.bounds.width = static_cast<float>(std::max(40, width - 200));
         node.bounds.height = static_cast<float>(item_height);
         
         result.nodes.push_back(node);
@@ -321,7 +321,6 @@ LayoutResult CircularLayoutEngine::compute(const UnifiedInfographic& ast, int wi
     
     apply_graph_projection(result);
     result.canvas_height = center_y + radius + 100;
-    ensure_canvas_contains_nodes(result);
     return result;
 }
 
@@ -417,7 +416,7 @@ LayoutResult QuadrantLayoutEngine::compute(const UnifiedInfographic& ast, int wi
     result.content_start_y = 100;
     
     int item_count = static_cast<int>(ast.items.size());
-    int quadrant_width = (width - 60) / 2;
+    int quadrant_width = std::max(40, (width - 60) / 2);
     int quadrant_height = 200;
     
     // 4 quadrants: top-left, top-right, bottom-left, bottom-right
@@ -485,7 +484,6 @@ LayoutResult PieLayoutEngine::compute(const UnifiedInfographic& ast, int width, 
     }
     
     result.canvas_height = center_y + radius + 100;
-    ensure_canvas_contains_nodes(result);
     return result;
 }
 
@@ -511,12 +509,12 @@ LayoutResult BarLayoutEngine::compute(const UnifiedInfographic& ast, int width, 
     
     int bar_height = 30;
     int bar_spacing = 15;
-    int max_bar_width = width - 200;
+    int max_bar_width = std::max(40, width - 200);
     int label_width = 100;
     
     for (int i = 0; i < item_count; ++i) {
         double value = ast.items[i]->value.value_or(0);
-        int bar_width = static_cast<int>(max_bar_width * value / max_value);
+        int bar_width = std::max(1, static_cast<int>(max_bar_width * value / max_value));
         
         LayoutNode node;
         node.item = ast.items[i].get();

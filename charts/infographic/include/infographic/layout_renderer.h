@@ -34,6 +34,7 @@ public:
 class LayoutRendererFactory {
 public:
     static std::unique_ptr<LayoutRenderer> create(LayoutType type);
+    static std::unique_ptr<LayoutRenderer> create(TemplateType type);
 };
 
 // Concrete renderers

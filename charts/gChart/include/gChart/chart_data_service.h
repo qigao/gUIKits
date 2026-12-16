@@ -17,7 +17,7 @@ inline constexpr std::string_view kChartDataOpPoll = "poll";
 /// Result returned by a ChartDataProvider on the service worker thread.
 struct ChartDataResponse {
   bool ok = true;
-  /// JSON array string suitable for writing to `<chart>` `data-chart-rows`.
+  /// ECharts JSON option/patch payload suitable for writing to `<chart>` `data-chart-option`.
   std::string rows_json;
   std::string error_code;
   std::string error_message;
@@ -41,7 +41,7 @@ using ChartDataProvider = std::function<ChartDataResponse(
 ///
 /// Toad scripts emit `commands` with `capability: "chart.data/1"` and
 /// `operation: "fetch"` or `"poll"`, then apply `value.payload` to
-/// `data-chart-rows` inside `on_service_completion(value)`.
+/// `data-chart-option` inside `on_service_completion(value)`.
 class ChartDataService final : public gUIkits::IApplicationServiceEndpoint {
 public:
   explicit ChartDataService(ChartDataProvider provider, std::size_t max_queue = 64);

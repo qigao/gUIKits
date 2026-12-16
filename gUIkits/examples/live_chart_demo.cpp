@@ -184,18 +184,29 @@ std::string make_wave_rows(int tick) {
       {"q5", "May", "Mobile", 49.0, 2.8},
       {"q6", "Jun", "Mobile", 68.0, 3.5},
   };
-  std::ostringstream out;
-  out.imbue(std::locale::classic());
-  out << '[';
-  for (std::size_t i = 0; i < sizeof(months) / sizeof(months[0]); ++i) {
-    if (i > 0) out << ',';
+  auto valFor = [&](int i) {
     const double wave = 18.0 * std::sin(static_cast<double>(tick) * 0.85 + months[i].phase);
-    const double val = std::round((months[i].base + wave) * 10.0) / 10.0;
-    out << "{\"id\":\"" << months[i].id << "\",\"month\":\"" << months[i].label
-        << "\",\"series\":\"" << months[i].series << "\",\"revenue\":" << val << '}';
-  }
-  out << ']';
-  return out.str();
+    return std::round((months[i].base + wave) * 10.0) / 10.0;
+  };
+  gChart::Option opt = gChart::Option::object();
+  opt["notMerge"] = false;
+  gChart::Option inner = gChart::Option::object();
+  inner["series"] = gChart::Option::array({
+      gChart::Option{{"name", "Cloud"}, {"type", "bar"}, {"data", gChart::Option::array({
+          gChart::Option{{"id", "q1"}, {"name", "Jan"}, {"value", gChart::Option::array({0, valFor(0)})}},
+          gChart::Option{{"id", "q2"}, {"name", "Feb"}, {"value", gChart::Option::array({1, valFor(1)})}}
+      })}},
+      gChart::Option{{"name", "Enterprise"}, {"type", "bar"}, {"data", gChart::Option::array({
+          gChart::Option{{"id", "q3"}, {"name", "Mar"}, {"value", gChart::Option::array({2, valFor(2)})}},
+          gChart::Option{{"id", "q4"}, {"name", "Apr"}, {"value", gChart::Option::array({3, valFor(3)})}}
+      })}},
+      gChart::Option{{"name", "Mobile"}, {"type", "bar"}, {"data", gChart::Option::array({
+          gChart::Option{{"id", "q5"}, {"name", "May"}, {"value", gChart::Option::array({4, valFor(4)})}},
+          gChart::Option{{"id", "q6"}, {"name", "Jun"}, {"value", gChart::Option::array({5, valFor(5)})}}
+      })}}
+  });
+  opt["option"] = std::move(inner);
+  return opt.dump();
 }
 
 }  // namespace
@@ -203,7 +214,8 @@ std::string make_wave_rows(int tick) {
 int main(int argc, char** argv) {
   const bool smoke_only = (argc > 1 && std::string_view(argv[1]) == "--smoke");
   std::string parse_error;
-  const auto spec = gChart::parse_chart_option(R"json({
+  gChart::Option parsed_spec;
+  if (!gChart::parse_option(R"json({
     "title": { "text": "Monthly Revenue ($k)" },
     "legend": { "show": true },
     "xAxis": { "type": "category", "data": ["Jan", "Feb", "Mar", "Apr", "May", "Jun"] },
@@ -222,11 +234,11 @@ int main(int argc, char** argv) {
         { "id": "q6", "name": "Jun", "value": [5, 68] }
       ]}
     ]
-  })json", parse_error);
-  if (!spec) {
+  })json", parsed_spec, parse_error)) {
     std::cerr << "Failed to parse chart spec: " << parse_error << '\n';
     return 1;
   }
+  const auto spec = std::make_shared<gChart::Option>(std::move(parsed_spec));
 
   auto widgets = gUIkits::WidgetRegistry::builtins();
   if (const auto err = gChart::api::register_chart_widget(

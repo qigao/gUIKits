@@ -1562,10 +1562,22 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
         intrinsic_height);
   }
 
-  // Recurse children first (for auto sizing)
+  // Recurse children first (for auto sizing).
+  // For auto-sized children inside a row-flex container, `width` starts at 0 so the
+  // container can shrink-to-fit after measuring children; forward the enclosing
+  // available width/height so descendant text leaves wrap against real bounds
+  // instead of 0px (which would inflate cross-axis height).
+  const float child_container_w =
+      (auto_width && content_w <= 0.0f && container_w > 0.0f)
+          ? std::max(0.0f, container_w - horizontal_extras)
+          : content_w;
+  const float child_container_h =
+      (auto_height && content_h <= 0.0f && container_h > 0.0f)
+          ? std::max(0.0f, container_h - vertical_extras)
+          : content_h;
   for (auto* node : elem->children()) {
     if (auto* child = static_cast<Element*>(node)) {
-      LayoutManager::sync_to_flex_impl(child, content_w, content_h);
+      LayoutManager::sync_to_flex_impl(child, child_container_w, child_container_h);
     }
   }
 
@@ -1777,14 +1789,65 @@ void LayoutManager::perform_layout(Element* elem) {
                                    style->border_width[0] - style->border_width[2]);
   }
 
+  bool any_child_height_changed = false;
   for (const auto& before : child_sizes) {
     const auto [used_width, used_height] =
         used_child_size(elem, before.child, before.width, before.height);
+    const float height_before_resync = before.child ? before.child->layout_height() : 0.0f;
     if (used_width.has_value() || used_height.has_value()) {
       LayoutManager::sync_to_flex_impl(before.child, content_w, content_h,
                                        used_width, used_height);
+      if (before.child &&
+          std::fabs(before.child->layout_height() - height_before_resync) > 0.5f) {
+        any_child_height_changed = true;
+      }
     }
     perform_layout(before.child);
+  }
+
+  // Two-pass row-flex cross-axis reconciliation: when a row-flex container has auto
+  // height and flex-grow / flex-shrink changed a child's used width (reflowing its
+  // wrapped text height), recompute the container's own cross-axis height so it
+  // neither stays inflated from pass 1 nor clips newly wrapped lines.
+  if (any_child_height_changed && elem->computed_style &&
+      elem->computed_style->display == Display::Flex &&
+      elem->computed_style->height_size.kind == CssSizeKind::Auto &&
+      !elem->computed_style->layout.has_aspect_ratio &&
+      (elem->computed_style->flex_direction == FlexDirection::Row ||
+       elem->computed_style->flex_direction == FlexDirection::RowReverse)) {
+    const auto* style = elem->computed_style;
+    const float vertical_extras = style->padding[0] + style->padding[2] +
+                                  style->border_width[0] + style->border_width[2];
+    float children_height = 0.0f;
+    for (auto* node : elem->children()) {
+      auto* child = static_cast<Element*>(node);
+      if (!child || !child->is_visible()) continue;
+      auto* cs = child->computed_style;
+      if (cs && (cs->position == Position::Absolute || cs->position == Position::Fixed)) {
+        continue;
+      }
+      float h = child->layout_height();
+      if (cs) h += cs->margin[0] + cs->margin[2];
+      children_height = std::max(children_height, h);
+    }
+    if (elem->flex_wrap() == FlexWrap::Wrap) {
+      const float wrapped_cross = measure_wrapped_flex_cross_size(elem, true, style->gap);
+      if (wrapped_cross > 0.0f) {
+        children_height = wrapped_cross;
+      }
+    }
+    float next_height = children_height + vertical_extras;
+    if (style->layout.min_height.kind == CssSizeKind::Length) {
+      next_height = std::max(next_height, style->layout.min_height.value);
+    }
+    if (style->layout.max_height.kind == CssSizeKind::Length) {
+      next_height = std::min(next_height, style->layout.max_height.value);
+    }
+    if (std::fabs(next_height - elem->layout_height()) > 0.5f) {
+      elem->set_layout_height(next_height);
+      stun::layout::layout_children(*elem);
+      apply_layout_constraints(elem);
+    }
   }
 
   update_scroll_metrics(elem);

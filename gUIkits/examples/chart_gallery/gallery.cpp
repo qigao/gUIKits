@@ -16,7 +16,6 @@
 #include <flexinfographic.h>
 #include <guikits_infographic.h>
 #include <mindmap_layout.h>
-#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
@@ -338,8 +337,8 @@ Element *make_preview(Box &box, const Sample &sample, const fs::path &assets) {
       std::string spec = sample.source;
       if (std::string_view(sample.id) == "image") {
         for (const auto *file : {"local-preview.jpg", "remote-preview.jpg"}) {
-          const auto path = nlohmann::json((assets / file).generic_u8string()).dump();
-          const auto marker = nlohmann::json(file).dump();
+          const auto path = gChart::Option((assets / file).generic_u8string()).dump();
+          const auto marker = gChart::Option(file).dump();
           const auto pos = spec.find(marker);
           if (pos != std::string::npos) spec.replace(pos, marker.size(), path);
         }

@@ -10,6 +10,15 @@ ListRendererBase::GridLayout ListRendererBase::calculate_grid(
     
     GridLayout layout;
     int item_count = static_cast<int>(infographic.items.size());
+    if (item_count <= 0 || max_cols <= 0) {
+        layout.cols = 0;
+        layout.rows = 0;
+        layout.cell_width = 200;
+        layout.cell_height = 120;
+        layout.start_x = 0;
+        layout.start_y = 100;
+        return layout;
+    }
     
     layout.cols = std::min(max_cols, item_count);
     layout.rows = (item_count + layout.cols - 1) / layout.cols;
@@ -27,6 +36,7 @@ ListRendererBase::GridLayout ListRendererBase::calculate_grid(
 
 void ListGridRenderer::render_content(SvgContext& ctx, const UnifiedInfographic& infographic) {
     auto layout = calculate_grid(infographic, 3);
+    if (layout.cols <= 0) return;
     int margin = 20;
     
     for (size_t i = 0; i < infographic.items.size(); ++i) {

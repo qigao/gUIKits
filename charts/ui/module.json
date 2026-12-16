@@ -73,11 +73,9 @@
         ]
       },
       "private": {
-        "deps": ["native_threads", "nlohmann_json"],
+        "deps": ["native_threads", "json_parser"],
         "includeDirs": [
-          "$builddir/generated/charts/ui",
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
+          "$builddir/generated/charts/ui"
         ]
       },
       "sources": {
@@ -113,10 +111,6 @@
         "deps": [
           "chart_ui",
           "tinytest"
-        ],
-        "includeDirs": [
-          "$root/vendor/tinyfsm",
-          "$vcpkg/include"
         ]
       },
       "sources": {

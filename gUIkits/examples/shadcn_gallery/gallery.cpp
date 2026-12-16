@@ -1606,18 +1606,23 @@ slate test --preset release-mingw `
 
 void register_release_charts(WidgetRegistry &registry) {
   std::string error;
-  const auto downloads = gChart::parse_chart_option(R"json({
+  gChart::Option parsed_dl, parsed_dur;
+  if (!gChart::parse_option(R"json({
     "xAxis": { "type": "category", "data": ["W1", "W2", "W3", "W4"] },
     "yAxis": { "type": "value" },
     "series": [{ "type": "bar", "data": [24, 38, 46, 66] }]
-  })json", error);
-  if (!downloads) throw std::runtime_error("Cannot parse the downloads chart: " + error);
-  const auto duration = gChart::parse_chart_option(R"json({
+  })json", parsed_dl, error)) {
+    throw std::runtime_error("Cannot parse the downloads chart: " + error);
+  }
+  if (!gChart::parse_option(R"json({
     "xAxis": { "type": "category", "data": ["W1", "W2", "W3", "W4"] },
     "yAxis": { "type": "value" },
     "series": [{ "type": "line", "data": [18, 15, 16, 12] }]
-  })json", error);
-  if (!duration) throw std::runtime_error("Cannot parse the build duration chart: " + error);
+  })json", parsed_dur, error)) {
+    throw std::runtime_error("Cannot parse the build duration chart: " + error);
+  }
+  const auto downloads = std::make_shared<gChart::Option>(std::move(parsed_dl));
+  const auto duration = std::make_shared<gChart::Option>(std::move(parsed_dur));
 
   if (const auto registration = gChart::api::register_chart_widget(registry, [downloads, duration](std::string_view spec) {
         if (spec == "downloads") return downloads;

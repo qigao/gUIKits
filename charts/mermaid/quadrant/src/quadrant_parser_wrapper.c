@@ -5,6 +5,31 @@
 #include "quadrant_parser_gen.h"
 #include "json_parser.h"
 
+static int mermaid_json_obj_add(json_value_t* obj, const char* key, json_value_t* val) {
+    if (!obj || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_object_add_checked(obj, key, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+static int mermaid_json_arr_add(json_value_t* arr, json_value_t* val) {
+    if (!arr || !val) {
+        json_free(val);
+        return 0;
+    }
+    if (!json_array_add_checked(arr, val)) {
+        json_free(val);
+        return 0;
+    }
+    return 1;
+}
+
+
 void *QuadrantParserAlloc(void *(*mallocProc)(size_t));
 void QuadrantParser(void *yyp, int yymajor, void* yyminor, QuadrantParserContext *ctx);
 void QuadrantParserFree(void *p, void (*freeProc)(void*));
@@ -73,7 +98,7 @@ static json_value_t* serialize_points(QuadrantPoint* p) {
         }
         json_object_set_number(obj, "x", p->x);
         json_object_set_number(obj, "y", p->y);
-        (void)json_array_add_checked(arr, obj);
+        if (!mermaid_json_arr_add(arr, obj)) { json_free(arr); return NULL; }
         p = p->next;
     }
     return arr;
@@ -100,7 +125,7 @@ char* quadrant_to_json(QuadrantDiagram* diagram) {
         json_value_t* xAxis = json_create_object();
         if (diagram->xAxisLeft) json_object_set_string(xAxis, "left", diagram->xAxisLeft);
         if (diagram->xAxisRight) json_object_set_string(xAxis, "right", diagram->xAxisRight);
-        (void)json_object_add_checked(root, "xAxis", xAxis);
+        if (!mermaid_json_obj_add(root, "xAxis", xAxis)) { json_free(root); return NULL; }
     }
 
     // Y-axis
@@ -108,7 +133,7 @@ char* quadrant_to_json(QuadrantDiagram* diagram) {
         json_value_t* yAxis = json_create_object();
         if (diagram->yAxisBottom) json_object_set_string(yAxis, "bottom", diagram->yAxisBottom);
         if (diagram->yAxisTop) json_object_set_string(yAxis, "top", diagram->yAxisTop);
-        (void)json_object_add_checked(root, "yAxis", yAxis);
+        if (!mermaid_json_obj_add(root, "yAxis", yAxis)) { json_free(root); return NULL; }
     }
 
     // Quadrant labels
@@ -118,13 +143,13 @@ char* quadrant_to_json(QuadrantDiagram* diagram) {
     if (diagram->quadrant3Text) json_object_set_string(quadrants, "q3", diagram->quadrant3Text);
     if (diagram->quadrant4Text) json_object_set_string(quadrants, "q4", diagram->quadrant4Text);
     if (diagram->quadrant1Text || diagram->quadrant2Text || diagram->quadrant3Text || diagram->quadrant4Text) {
-        (void)json_object_add_checked(root, "quadrants", quadrants);
+        if (!mermaid_json_obj_add(root, "quadrants", quadrants)) { json_free(root); return NULL; }
     } else {
         json_free(quadrants);
     }
 
     // Points
-    (void)json_object_add_checked(root, "points", serialize_points(diagram->points));
+    if (!mermaid_json_obj_add(root, "points", serialize_points(diagram->points))) { json_free(root); return NULL; }
 
     size_t len;
     char* str = json_serialize_pretty(root, &len);

@@ -19,4 +19,17 @@ std::unique_ptr<LayoutRenderer> LayoutRendererFactory::create(LayoutType type) {
     }
 }
 
+std::unique_ptr<LayoutRenderer> LayoutRendererFactory::create(TemplateType type) {
+    switch (type) {
+        case TemplateType::ChartPieDonutPlainText:
+        case TemplateType::ChartPieDonutPillBadge:
+            return std::make_unique<DonutLayoutRenderer>();
+        case TemplateType::CompareBinaryHorizontalUnderlineTextVs:
+        case TemplateType::CompareBinaryHorizontalBadgeCardArrow:
+            return std::make_unique<VsCompareLayoutRenderer>();
+        default:
+            return create(get_layout_type(type));
+    }
+}
+
 } // namespace flex::modules::infographic

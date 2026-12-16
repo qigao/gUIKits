@@ -51,6 +51,22 @@ struct DataItem {
     }
 };
 
+/// Zero-JSON columnar numeric buffer for high-frequency / large-dataset series.
+/// Layout conventions match ECharts:
+///  - 1 column:  [y] (x implicitly 0..N-1)
+///  - 2 columns: [x, y]
+///  - 4 columns: [open, close, low, high] (candlestick/OHLC)
+///  - N columns: arbitrary N-dimensional numeric tuple
+struct TypedSeriesData {
+    std::vector<std::vector<double>> columns;
+    std::vector<std::string> labels;
+
+    std::size_t rowCount() const noexcept {
+        return columns.empty() ? 0 : columns[0].size();
+    }
+    bool empty() const noexcept { return rowCount() == 0; }
+};
+
 class SeriesData {
 public:
     SeriesData() = default;
@@ -60,6 +76,10 @@ public:
                         const Option* datasetSource = nullptr,
                         const Option* xAxisCategories = nullptr,
                         const Option* yAxisCategories = nullptr);
+
+    // Zero-JSON typed columnar ingestion & incremental append fast paths
+    void initFromTyped(const TypedSeriesData& typed);
+    void appendTyped(const TypedSeriesData& typed);
 
     std::size_t count() const { return items_.size(); }
     bool empty() const { return items_.empty(); }
