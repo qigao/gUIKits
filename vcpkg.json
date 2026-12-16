@@ -8,6 +8,15 @@
       "reference": "5ee006c0f6b08462a0b1fe6005939b4ec57100a5",
       "baseline": "5ee006c0f6b08462a0b1fe6005939b4ec57100a5"
     },
+    "registries": [
+      {
+        "kind": "git",
+        "repository": "https://github.com/microsoft/vcpkg",
+        "reference": "dd6a0d2cf144103710398abbae54fd07505e59a4",
+        "baseline": "dd6a0d2cf144103710398abbae54fd07505e59a4",
+        "packages": ["libmount"]
+      }
+    ],
     "overlay-ports": [
       "build/dependencies/vcpkg-cache-451cebd/ports"
     ]
