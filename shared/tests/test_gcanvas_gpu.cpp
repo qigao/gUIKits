@@ -1062,7 +1062,8 @@ void validate_backend(gcanvas::Backend backend) {
   instance->advance(0.5f);
   pixels = render_scene(context, *renderer, instance->scene());
   check_true(is_background(sample_pixel(pixels, backend, 185, 17)));
-  check_true(is_blue(sample_pixel(pixels, backend, 205, 17)));
+  // EaseOutCubic(0.5) = 0.875, so the 10px marker starts at x=215.
+  check_true(is_blue(sample_pixel(pixels, backend, 220, 17)));
 
   stun::tree::ArenaAllocator arena(4096);
   pixels = render_scene(context, *renderer, build_clip_scene(arena));

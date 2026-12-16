@@ -284,7 +284,7 @@ alt_else(R) ::= . { R = NULL; }
 alt_else(R) ::= ELSE label_text(T) NEWLINE document(D). {
     SequenceBlock* b = (SequenceBlock*)malloc(sizeof(SequenceBlock));
     memset(b, 0, sizeof(SequenceBlock));
-    b->alternate_text = strdup(T);
+    b->alternate_text = T;
     b->alternate_body = D;
     R = b;
 }
@@ -323,7 +323,7 @@ par_and(R) ::= . { R = NULL; }
 par_and(R) ::= AND label_text(T) NEWLINE document(D). {
     SequenceBlock* b = (SequenceBlock*)malloc(sizeof(SequenceBlock));
     memset(b, 0, sizeof(SequenceBlock));
-    b->alternate_text = strdup(T);
+    b->alternate_text = T;
     b->alternate_body = D;
     R = b;
 }

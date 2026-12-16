@@ -80,8 +80,10 @@ class OcrMismatch(VisualFailure):
 
 def is_button_blue(rgb):
     r, g, b = rgb[:3]
+    # The business theme renders --color-primary as #1c4e80 (blue 128).
+    # Allow four levels of rounding while requiring strong blue contrast.
     return (10 <= r <= 145 and 40 <= g <= 198 and
-            b >= 165 and b >= g + 27 and b >= r + 72)
+            b >= 124 and b >= g + 27 and b >= r + 72)
 
 
 def detect_button(frame):
@@ -97,7 +99,7 @@ def detect_button(frame):
                 n += 1
                 xmin, xmax = min(xmin, x), max(xmax, x)
                 ymin, ymax = min(ymin, y), max(ymax, y)
-    bw, bh = xmax - xmin + 1, ymax - ymin + 1
+    bw, bh = (xmax - xmin + 1, ymax - ymin + 1) if n else (0, 0)
     if not (n >= 400 and 70 <= bw <= 430 and 20 <= bh <= 88):
         raise VisualFailure(
             f"real Save button not visible: {n} blue pixels, {bw}x{bh} bbox")
