@@ -119,7 +119,7 @@
       "program": "python",
       "args": [
         "$root/tools/slate/restore_gcanvas.py",
-        "$root/build/dependencies/gcanvas-sdk-0.0.16",
+        "$root/build/dependencies/gcanvas-sdk-0.0.17",
         "--host",
         "${host:rid}"
       ],
@@ -134,7 +134,7 @@
           "program": "python3"
         }
       ],
-      "description": "Restore the pinned gView Slate SDK with gCanvas, GraphLayout, and Tango"
+      "description": "Restore the pinned gView Slate SDK with gCanvas, gLayout, and Tango"
     },
     "restore-dependencies": {
       "program": "python",

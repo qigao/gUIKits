@@ -89,7 +89,7 @@ Element *mindmap(Box &box, const Source &sample) {
     const auto root_fill = Paint::solid(Color::from_hex("#d3e2ff"));
     const auto text = Color::from_hex("#142443");
     for (const auto &node : graph.nodes) {
-      if (node.parent == graphlayout::TreeNoParent) continue;
+      if (node.parent == glayout::TreeNoParent) continue;
       const auto &parent = graph.nodes[node.parent];
       commands.draw_line(float(parent.x + parent.width * 0.5), float(parent.y + parent.height),
                          float(node.x + node.width * 0.5), float(node.y), edge, 1.5f);
@@ -97,7 +97,7 @@ Element *mindmap(Box &box, const Source &sample) {
     for (std::size_t i = 0; i < labels.size(); ++i) {
       const auto &node = graph.nodes[i];
       commands.draw_rect(float(node.x), float(node.y), float(node.width), float(node.height),
-                         8, node.parent == graphlayout::TreeNoParent ? root_fill : fill, edge, 1);
+                         8, node.parent == glayout::TreeNoParent ? root_fill : fill, edge, 1);
       commands.draw_text(labels[i], float(node.x + (node.width - metrics[i].width) / 2),
                          float(node.y + (node.height - metrics[i].height) / 2),
                          font, text_size, false, text);

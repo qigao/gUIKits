@@ -18,10 +18,10 @@ because the same code also runs without instrumentation.
 | --- | --- |
 | slate-desktop.yml | Windows LLVM-MinGW full desktop Slate build and charts/tango/gCanvas renderer tests |
 | runtime-conformance.yml | Flowchart AST/JSON/curve and independent Mermaid semantic assertions, typed animation/transition, headless text measurements, XML/Binding/PluginHost/Tango behavior, Unicode, other Mermaid parsers and expression runtime; ASan/UBSan where configured |
-| graphlayout-native.yml | Native graph algorithms and chart adapters against the published gView GraphLayout SDK; Linux Clang, Windows LLVM-MinGW, macOS Apple Clang |
+| glayout-native.yml | Native graph algorithms and chart adapters against the published gView gLayout SDK; Linux Clang, Windows LLVM-MinGW, macOS Apple Clang |
 | markdown-highlighter-loader.yml | Native dynamic provider/loader lifetime and concurrent reload, plus Linux TSan |
 
-gCanvas, GraphLayout producer, and Tango core CI workflows live in [gView](https://github.com/qigao/gView).
+gCanvas, gLayout producer, and Tango core CI workflows live in [gView](https://github.com/qigao/gView).
 
 The former separate Flowchart AST workflow is deleted; its actual AST
 regression already runs in runtime conformance with the JSON/golden suite.

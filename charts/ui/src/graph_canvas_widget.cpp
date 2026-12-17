@@ -284,14 +284,14 @@ std::optional<GraphEditPort> hit_port(const GraphEditDocument &model,
 // tangential coordinate comes from the pointer; the perpendicular coordinate
 // snaps to that exact side within the bounded CSS-pixel hit tolerance.
 bool measure_group_border(const GraphEditNode &world, double wx, double wy,
-                          double tolerance, graphlayout::Side &side,
+                          double tolerance, glayout::Side &side,
                           double &local_x, double &local_y) {
   if (!std::isfinite(wx) || !std::isfinite(wy) ||
       !std::isfinite(tolerance) || tolerance <= 0.0 ||
       !std::isfinite(world.x) || !std::isfinite(world.y) ||
       !std::isfinite(world.width) || !std::isfinite(world.height))
     return false;
-  using Side = graphlayout::Side;
+  using Side = glayout::Side;
   struct Edge {
     Side side;
     double distance;
@@ -1296,7 +1296,7 @@ bool handle_input(Interaction &state, GraphEditDocument &model,
     } else if (matching && state.mode == GestureMode::BindBoundary) {
       GraphEditNode measured;
       double wx = 0.0, wy = 0.0, px = 0.0, py = 0.0;
-      graphlayout::Side side = graphlayout::Side::Auto;
+      glayout::Side side = glayout::Side::Auto;
       const auto group_status =
           model.group_world_rect(state.selected_group, measured);
       if (!group_status || !model.group_is_visible(state.selected_group) ||

@@ -1,9 +1,9 @@
 #include "dotgraph_layout.h"
-#include "graphlayout/layered.h"
-#include "graphlayout/polyline.h"
-#include "graphlayout/polyline_nudging.h"
-#include "graphlayout/nudging.h"
-#include "graphlayout/port_bindings.h"
+#include "glayout/layered.h"
+#include "glayout/polyline.h"
+#include "glayout/polyline_nudging.h"
+#include "glayout/nudging.h"
+#include "glayout/port_bindings.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -12,7 +12,7 @@
 
 namespace dotgraph {
 
-graphlayout::Layout place_dot_nodes(
+glayout::Layout place_dot_nodes(
     const DotGraphDiagram* diagram,
     const std::vector<DotGraphNode*>& nodes,
     const std::unordered_map<std::string, std::size_t>& index_of,
@@ -22,7 +22,7 @@ graphlayout::Layout place_dot_nodes(
     if (!diagram || nodes.size() != widths.size() || nodes.size() != heights.size())
         throw std::invalid_argument("dotgraph: mismatched graph placement inputs");
 
-    graphlayout::Graph graph;
+    glayout::Graph graph;
     graph.nodes.reserve(nodes.size());
     for (std::size_t i = 0; i < nodes.size(); ++i) {
         if (!nodes[i] || !nodes[i]->id)
@@ -33,31 +33,31 @@ graphlayout::Layout place_dot_nodes(
         const auto source = index_of.find(edge->from ? edge->from : "");
         const auto target = index_of.find(edge->to ? edge->to : "");
         if (source == index_of.end() || target == index_of.end())
-            throw std::invalid_argument("graphlayout: DOT edge references missing node");
+            throw std::invalid_argument("glayout: DOT edge references missing node");
         graph.edges.push_back({source->second, target->second});
     }
 
-    graphlayout::Options options;
+    glayout::Options options;
     options.node_gap = node_gap;
     options.layer_gap = layer_gap;
     switch (diagram->rankdir) {
-    case DG_RANKDIR_TB: options.direction = graphlayout::Direction::TopToBottom; break;
-    case DG_RANKDIR_BT: options.direction = graphlayout::Direction::BottomToTop; break;
-    case DG_RANKDIR_LR: options.direction = graphlayout::Direction::LeftToRight; break;
-    case DG_RANKDIR_RL: options.direction = graphlayout::Direction::RightToLeft; break;
-    default: throw std::invalid_argument("graphlayout: unsupported DOT rank direction");
+    case DG_RANKDIR_TB: options.direction = glayout::Direction::TopToBottom; break;
+    case DG_RANKDIR_BT: options.direction = glayout::Direction::BottomToTop; break;
+    case DG_RANKDIR_LR: options.direction = glayout::Direction::LeftToRight; break;
+    case DG_RANKDIR_RL: options.direction = glayout::Direction::RightToLeft; break;
+    default: throw std::invalid_argument("glayout: unsupported DOT rank direction");
     }
-    graphlayout::Layout placement;
-    const auto result = graphlayout::layout_layered(graph, placement, options);
-    if (!result) throw std::invalid_argument("graphlayout: " + result.message);
+    glayout::Layout placement;
+    const auto result = glayout::layout_layered(graph, placement, options);
+    if (!result) throw std::invalid_argument("glayout: " + result.message);
     return placement;
 }
 
 
 namespace {
-graphlayout::Port dot_port(std::size_t node, DotGraphCompass compass,
+glayout::Port dot_port(std::size_t node, DotGraphCompass compass,
                                 DotGraphCompass fallback) {
-    using graphlayout::Side;
+    using glayout::Side;
     const auto selected = compass == DG_COMPASS_NONE ? fallback : compass;
     switch (selected) {
     case DG_COMPASS_N: return {node, Side::North, 0.5};
@@ -69,26 +69,26 @@ graphlayout::Port dot_port(std::size_t node, DotGraphCompass compass,
     case DG_COMPASS_W: return {node, Side::West, 0.5};
     case DG_COMPASS_NW: return {node, Side::North, 0.0};
     case DG_COMPASS_C:
-        throw std::invalid_argument("graphlayout: DOT center port does not lie on the node boundary");
-    default: throw std::invalid_argument("graphlayout: unsupported DOT compass");
+        throw std::invalid_argument("glayout: DOT center port does not lie on the node boundary");
+    default: throw std::invalid_argument("glayout: unsupported DOT compass");
     }
 }
 
-graphlayout::Side measured_side(DotGraphCompass side) {
-    using graphlayout::Side;
+glayout::Side measured_side(DotGraphCompass side) {
+    using glayout::Side;
     switch (side) {
     case DG_COMPASS_N: return Side::North;
     case DG_COMPASS_E: return Side::East;
     case DG_COMPASS_S: return Side::South;
     case DG_COMPASS_W: return Side::West;
     default:
-        throw std::invalid_argument("graphlayout: named DOT measurement requires cardinal boundary side");
+        throw std::invalid_argument("glayout: named DOT measurement requires cardinal boundary side");
     }
 }
 
-bool named_compass_matches(const graphlayout::Port& port,
+bool named_compass_matches(const glayout::Port& port,
                            DotGraphCompass compass) {
-    using graphlayout::Side;
+    using glayout::Side;
     constexpr double epsilon = 1e-12;
     switch (compass) {
     case DG_COMPASS_NONE: return true;
@@ -113,37 +113,37 @@ bool named_compass_matches(const graphlayout::Port& port,
     }
 }
 
-graphlayout::Port resolve_dot_port(
+glayout::Port resolve_dot_port(
     std::size_t node, const char* name, DotGraphCompass compass,
-    DotGraphCompass fallback, const graphlayout::NamedPortBindings& bindings) {
+    DotGraphCompass fallback, const glayout::NamedPortBindings& bindings) {
     if (!name || !name[0]) return dot_port(node, compass, fallback);
-    const auto* bound = graphlayout::find_named_port(bindings, node, name);
+    const auto* bound = glayout::find_named_port(bindings, node, name);
     if (!bound)
-        throw std::invalid_argument("graphlayout: DOT named port '" + std::string(name) +
+        throw std::invalid_argument("glayout: DOT named port '" + std::string(name) +
                                     "' has no measured boundary geometry");
     if (!named_compass_matches(bound->port, compass))
-        throw std::invalid_argument("graphlayout: DOT named port compass conflicts with measured side/corner");
+        throw std::invalid_argument("glayout: DOT named port compass conflicts with measured side/corner");
     return bound->port;
 }
 }
 
-graphlayout::Routes route_dot_edges(
+glayout::Routes route_dot_edges(
     const DotGraphDiagram* diagram,
     const std::unordered_map<std::string, std::size_t>& index_of,
-    const graphlayout::Layout& placement,
+    const glayout::Layout& placement,
     const std::vector<MeasuredDotPort>& measured_ports) {
-    using namespace graphlayout;
-    if (!diagram) throw std::invalid_argument("graphlayout: null DOT diagram");
+    using namespace glayout;
+    if (!diagram) throw std::invalid_argument("glayout: null DOT diagram");
     if (diagram->routing_mode != DG_ROUTE_ORTHOGONAL &&
         diagram->routing_mode != DG_ROUTE_POLYLINE)
-        throw std::invalid_argument("graphlayout: unsupported DOT routing mode");
+        throw std::invalid_argument("glayout: unsupported DOT routing mode");
     if (diagram->routing_crossing_penalty >= 0.0 ||
         diagram->routing_angle_penalty >= 0.0 ||
         diagram->routing_nudge_orthogonal_ends >= 0 ||
         diagram->routing_nudge_shared_paths >= 0 ||
         (diagram->routing_mode == DG_ROUTE_POLYLINE &&
          diagram->routing_segment_penalty >= 0.0))
-        throw std::invalid_argument("graphlayout: DOT native routing does not implement crossing/angle/terminal nudging or polyline segment penalty");
+        throw std::invalid_argument("glayout: DOT native routing does not implement crossing/angle/terminal nudging or polyline segment penalty");
 
     // Translate actual Chart-measured local node ports into the shared
     // rectangle-boundary routing contract. Geometry is validated atomically.
@@ -152,14 +152,14 @@ graphlayout::Routes route_dot_edges(
     for (const auto& m : measured_ports) {
         const auto it = index_of.find(m.node_id);
         if (it == index_of.end() || it->second >= placement.nodes.size())
-            throw std::invalid_argument("graphlayout: DOT named port references a missing node");
+            throw std::invalid_argument("glayout: DOT named port references a missing node");
         measurements.push_back({it->second, m.name, measured_side(m.outward_side),
                                 {m.local_x, m.local_y}});
     }
     NamedPortBindings bindings;
     const auto binding_status = bind_named_ports(placement, measurements, bindings);
     if (!binding_status)
-        throw std::invalid_argument("graphlayout: DOT measured port " +
+        throw std::invalid_argument("glayout: DOT measured port " +
             std::to_string(binding_status.measurement_index) + ": " + binding_status.message);
 
     const bool horizontal = diagram->rankdir == DG_RANKDIR_LR ||
@@ -171,7 +171,7 @@ graphlayout::Routes route_dot_edges(
         if (source == index_of.end() || target == index_of.end() ||
             source->second >= placement.nodes.size() ||
             target->second >= placement.nodes.size())
-            throw std::invalid_argument("graphlayout: DOT edge references missing node");
+            throw std::invalid_argument("glayout: DOT edge references missing node");
         const std::size_t u = source->second, v = target->second;
         const bool forward = horizontal ?
             placement.nodes[v].x >= placement.nodes[u].x :
@@ -219,7 +219,7 @@ graphlayout::Routes route_dot_edges(
         }
     }
     if (!status)
-        throw std::invalid_argument("graphlayout: DOT edge " +
+        throw std::invalid_argument("glayout: DOT edge " +
             std::to_string(status.route_index) + ": " + status.message);
     return paths;
 }

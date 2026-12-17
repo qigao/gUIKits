@@ -59,7 +59,7 @@ The application umbrella is [#1](https://github.com/qigao/gUIKits/issues/1).
 
 - `gUIkits/`: declarative UI, widgets, native styles, text, events, and application/controller runtime.
 - `shared/`: graphics adapters, scene primitives, layout, and expression evaluation.
-- gView provides gCanvas for native rendering and windows, GraphLayout for graph layout, and Tango for terminal UI. [gView repository](https://github.com/qigao/gView)
+- gView provides gCanvas for native rendering and windows, gLayout for graph layout, and Tango for terminal UI. [gView repository](https://github.com/qigao/gView)
 - `shared/markdown/`: the Stun forwarding adapter for SaltsBase's canonical C11
   Markdown parser, plus the UI/CMeta semantic projection.
 - `charts/`: domain chart languages/renderers and reusable XML ChartFrame shells via `UiDocument` Fragment/Slot composition; plot/widgets remain native. See the [Mermaid documentation](charts/mermaid/README.md) and [chart composition design](gUIkits/docs/CHART_UI_DOCUMENT_COMPOSITION_DESIGN.md).
@@ -106,9 +106,9 @@ a suite. GPU tests use a display and a compatible Vulkan driver.
 
 ### Desktop SDK
 
-Restore the [gView v0.0.16 SDK](https://github.com/qigao/gView/releases/tag/v0.0.16)
+Restore the [gView v0.0.17 SDK](https://github.com/qigao/gView/releases/tag/v0.0.17)
 with `slate exec restore-gcanvas`. On Windows, set `GCANVAS_SDK_ROOT` to
-`build/dependencies/gcanvas-sdk-0.0.16/windows-x64`. Update any existing
+`build/dependencies/gcanvas-sdk-0.0.17/windows-x64`. Update any existing
 local override when upgrading.
 
 The prebuilt SDK uses Vulkan for rendering and GLFW for windowing, input
@@ -158,9 +158,9 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 
 ### Focused validation
 
-- Run the chart adapter tests against the published GraphLayout SDK with
-  `slate test --root .ci/graphlayout` after `slate exec restore-gcanvas`. The gView
-  release matrix qualifies the GraphLayout algorithms.
+- Run the chart adapter tests against the published gLayout SDK with
+  `slate test --root .ci/glayout` after `slate exec restore-gcanvas`. The gView
+  release matrix qualifies the gLayout algorithms.
 - Tango's source and native tests live in gView. From that checkout, run
   `slate test --preset tango-mingw --label tango` on Windows or use the `tango`
   preset on Linux and macOS. gUIkits uses the installed Tango SDK for its integration tests.
@@ -173,7 +173,7 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 ### SDK pins
 
 `slate exec restore-gcanvas` installs the pinned desktop gView SDK with
-gCanvas, GraphLayout, and Tango. Set `GCANVAS_SDK_ROOT` to the platform prefix
+gCanvas, gLayout, and Tango. Set `GCANVAS_SDK_ROOT` to the platform prefix
 printed by the restore command. Use the matching SaltsBase and CMeta SDKs
 pinned in [`tools/slates/SDKReleases.json`](tools/slates/SDKReleases.json).
 

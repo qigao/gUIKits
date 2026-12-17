@@ -15,7 +15,7 @@ namespace dotgraph {
 /**
  * Options shared by DOT parsing/layout and the gUIkits semantic view.
  *
- * Negative routing tuning values select the native GraphLayout defaults.
+ * Negative routing tuning values select the native gLayout defaults.
  * Explicit crossing/angle penalties and terminal/shared-path nudging flags are
  * unsupported; Polyline mode also rejects an explicit segment penalty.
  */

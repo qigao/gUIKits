@@ -1,9 +1,9 @@
 {
   "tests": {
-    "graphlayout_chart_adapter_tests": {
+    "glayout_chart_adapter_tests": {
       "private": {
         "deps": [
-          "graphlayout"
+          "glayout"
         ],
         "includeDirs": [
           "../../dotgraph/include",
@@ -24,10 +24,10 @@
         "charts"
       ]
     },
-    "graphlayout_infographic_tests": {
+    "glayout_infographic_tests": {
       "private": {
         "deps": [
-          "graphlayout"
+          "glayout"
         ],
         "includeDirs": [
           "../../infographic/include/infographic"
@@ -45,10 +45,10 @@
         "charts"
       ]
     },
-    "graphlayout_mindmap_tests": {
+    "glayout_mindmap_tests": {
       "private": {
         "deps": [
-          "graphlayout"
+          "glayout"
         ],
         "includeDirs": [
           "../../mermaid/mindmap/include"
@@ -65,7 +65,7 @@
         "charts"
       ]
     },
-    "graphlayout_tree_renderer_tests": {
+    "glayout_tree_renderer_tests": {
       "private": {
         "includeDirs": [
           "stubs"

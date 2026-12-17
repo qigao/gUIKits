@@ -65,7 +65,7 @@
         "deps": [
           "scene",
           "expression",
-          "graphlayout",
+          "glayout",
           "gUIkits"
         ],
         "includeDirs": [

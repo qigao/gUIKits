@@ -29,9 +29,9 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_glfw_desktop/pkg.json" }
     },
-    "graphlayout": {
+    "glayout": {
       "when": { "os": ["windows", "linux", "macos"] },
-      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/graphlayout/pkg.json" }
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/glayout/pkg.json" }
     },
     "gcanvas_opengles": {
       "when": { "os": "android" },

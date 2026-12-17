@@ -1,7 +1,7 @@
 #include <charts/ui/graph_edit_document.h>
 
-#include <graphlayout/port_bindings.h>
-#include <graphlayout/projection.h>
+#include <glayout/port_bindings.h>
+#include <glayout/projection.h>
 
 #include <algorithm>
 #include <chrono>
@@ -16,7 +16,7 @@
 namespace charts::ui {
 namespace {
 
-namespace gl = graphlayout;
+namespace gl = glayout;
 
 GraphEditStatus reject(GraphEditError error, std::string message) {
   return {error, std::move(message)};
@@ -508,7 +508,7 @@ GraphEditStatus GraphEditDocument::validate_and_route(
     GraphEditSnapshot visible;
     const auto projected = project_visible_graph(next, visible);
     if (!projected) return projected;
-    // The sole native GraphLayout receives one flat, measured view. M2a does
+    // The sole native gLayout receives one flat, measured view. M2a does
     // not try to reuse old routes across a compound-proxy transition.
     const auto routed = validate_and_route(
         visible, nullptr, nullptr, nullptr, stats);
@@ -1379,7 +1379,7 @@ GraphEditStatus GraphEditDocument::group_nodes(
   }
 
   // Geometry is measured from the ORIGINAL leaf rectangles (not a renderer
-  // hit-test AABB or a synthetic GraphLayout proxy). Parent-relative x/y
+  // hit-test AABB or a synthetic gLayout proxy). Parent-relative x/y
   // keep the original world geometry unchanged under nested grouping.
   GraphEditNode bbox{"group@" + group_id, left - padding, top - padding,
                      right - left + 2.0 * padding,
@@ -1560,7 +1560,7 @@ GraphEditStatus GraphEditDocument::remove_group(std::string_view group_id) {
 
   // Removed group's proxy ports no longer have a visual owner. All surviving
   // ancestor/descendant explicit measured mappings remain intact, and the
-  // sole native GraphLayout validates the entire projected view again.
+  // sole native gLayout validates the entire projected view again.
   candidate.groups.erase(it);
   return publish(std::move(candidate)); // ONE Undo entry; no partial commit.
 }
@@ -1745,7 +1745,7 @@ GraphEditStatus GraphRouteWorker::submit_move(
                                     "worker move target is missing");
             return result;
           }
-          // This step may run bounded A* in the one, existing GraphLayout
+          // This step may run bounded A* in the one, existing gLayout
           // engine. No preemption inside that engine is claimed.
           result.status_ = GraphEditDocument::validate_and_route(
               result.next_, &baseline, &old_index, &old_index_y,

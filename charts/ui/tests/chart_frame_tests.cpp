@@ -544,7 +544,7 @@ spec("Infographic native Plot uses the same atomic XML component pipeline") {
 // entry point; TinyTest embeds main() in each translation unit.
 namespace {
 
-namespace gl = graphlayout;
+namespace gl = glayout;
 using charts::ui::GraphEditDocument;
 using charts::ui::GraphEditError;
 using charts::ui::GraphEditSnapshot;
@@ -1670,7 +1670,7 @@ GraphEditSnapshot sibling_group_fixture() {
 // replacement from M2d remains an import operation and intentionally clears
 // history; these mutations preserve the SAME GraphEditDocument Undo/Redo.
 // M2h: nested Ungroup is a single application-owned graph edit, not a
-// document reimport. The canonical GraphLayout still validates the same
+// document reimport. The canonical gLayout still validates the same
 // original topology and measured named boundaries before Undo publication.
 // M2i: multi-node selection is view-local only; GroupId authoring edits the
 // ONE logical GraphEditDocument and never infers a hidden route proxy.
@@ -4589,7 +4589,7 @@ spec("GraphCanvas M0 uses real gUIkits Box-owned XML and EventDispatcher") {
   it("rejects over-budget semantic parts before publishing a mounted graph") {
     auto document = std::make_shared<GraphEditDocument>();
     auto source = example(false);
-    // GraphLayout accepts measured ports independently, but Box's existing
+    // gLayout accepts measured ports independently, but Box's existing
     // subtree borrower inspector caps each Widget at 1024 owned parts.
     for (int i = 0; i < 1023; ++i) {
       source.ports.push_back({"extra-" + std::to_string(i),

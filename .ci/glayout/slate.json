@@ -1,6 +1,6 @@
 {
   "libraries": [
-    "../../build/dependencies/gcanvas-sdk-0.0.16/${host:rid}/share/slate/graphlayout/pkg.json",
+    "../../build/dependencies/gcanvas-sdk-0.0.17/${host:rid}/share/slate/glayout/pkg.json",
     "../../charts/tests/layout/module.json"
   ],
   "defaultPreset": "layout",

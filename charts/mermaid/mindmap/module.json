@@ -69,7 +69,7 @@
       "kind": "static",
       "public": {
         "deps": [
-          "graphlayout"
+          "glayout"
         ],
         "includeDirs": [
           "include"

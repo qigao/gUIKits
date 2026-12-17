@@ -615,7 +615,7 @@ int run_semantic_case(
     group.x = 40; group.y = 24; group.width = 170; group.height = 130;
     group.member_node_ids = {"alpha"};
     group.proxy_ports.push_back(
-        {"pack-out", "source", graphlayout::Side::East, 170, 48});
+        {"pack-out", "source", glayout::Side::East, 170, 48});
     if (!model->add_group(std::move(group)))
       return fail("semantic group source", "measured group was rejected");
     box.update();
@@ -679,7 +679,7 @@ int run_topology_case(
   const auto baseline_revision = model->snapshot().revision;
   if (!model->add_node(
           {"gamma", 740.0, 36.0, 80.0, 72.0, false},
-          {{"gamma-in", "gamma", graphlayout::Side::West,
+          {{"gamma-in", "gamma", glayout::Side::West,
             0.0, 36.0, false}}))
     return fail("topology insert", "one atomic original Node+Port rejected");
   box.update();
@@ -694,7 +694,7 @@ int run_topology_case(
     return fail("topology box insertion", "new original semantic leaves not published");
 
   if (!model->add_port(
-        {"beta-out", "beta", graphlayout::Side::East,
+        {"beta-out", "beta", glayout::Side::East,
          120.0, 36.0, true}) ||
       !model->connect("beta-out", "gamma-in", "bridge"))
     return fail("topology connect", "native measured endpoint route rejected");
@@ -702,7 +702,7 @@ int run_topology_case(
   if (graph->child_count() != baseline_parts + 3 ||
       model->snapshot().routes.size() != 1 ||
       model->undo_count() != 3)
-    return fail("topology connection", "one native GraphLayout route not published");
+    return fail("topology connection", "one native gLayout route not published");
 
   const auto route = model->snapshot().routes.front();
   if (!model->remove_node("gamma"))
@@ -760,7 +760,7 @@ int run_topology_case(
 }
 
 // M2g: user-facing keyboard deletion on the same real OpenGL/PluginHost
-// desktop editor, not a separate Widget/GraphLayout or test executable.
+// desktop editor, not a separate Widget/gLayout or test executable.
 int run_delete_case(
     gUIkits::GCanvasPluginWindowHost &host,
     const std::shared_ptr<charts::ui::GraphEditDocument> &model) {
@@ -1209,7 +1209,7 @@ int run_boundary_case(
   if (!author(210.0F, 72.0F) ||
       group().proxy_ports.size() != 1 ||
       group().proxy_ports[0].original_port_id != "source" ||
-      group().proxy_ports[0].side != graphlayout::Side::East ||
+      group().proxy_ports[0].side != glayout::Side::East ||
       group().proxy_ports[0].local_x != 170.0 ||
       group().proxy_ports[0].local_y != 48.0 ||
       model->undo_count() != 1 ||
@@ -1577,12 +1577,12 @@ int main(int argc, char **argv) {
     group.member_node_ids = {"alpha"};
     if (group_case)
       group.proxy_ports.push_back(
-          {"pack-out", "source", graphlayout::Side::East, 170.0, 48.0});
+          {"pack-out", "source", glayout::Side::East, 170.0, 48.0});
     initial_graph.groups.push_back(std::move(group));
   }
   if (hierarchy_case || ungroup_case) {
     // Leaf nodes and ports use world coordinates. Nested groups use parent-local coordinates.
-    using graphlayout::Side;
+    using glayout::Side;
     initial_graph.nodes = {{"a", 80, 95, 48, 36, false},
                            {"b", 170, 95, 48, 36, false},
                            {"c", 340, 95, 48, 36, false},
