@@ -17,7 +17,7 @@
       </dropdown>
       <button id="save" class="btn btn-primary" on:click="save_document">Save</button>
     </div>
-    <textarea id="document" class="textarea">Build native desktop interfaces with XML, CSS, Toad, and gCanvas.</textarea>
+    <textarea id="document" class="textarea">Build native desktop interfaces with XML, native Tailwind, Toad, and gCanvas.</textarea>
     <graph id="graph" class="card" focusable="true" />
     <native-timeline id="timeline" class="card" />
     <label id="runtime" role="status">OpenGL · Toad JIT · native DLL service</label>

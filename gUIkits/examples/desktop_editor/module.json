@@ -4,8 +4,10 @@
       "kind": "executable",
       "private": {
         "deps": [
+          "release_link",
           "gUIkits_gcanvas_plugin_window_host",
-          "gUIkits_controller_toad",
+          "gUIkits_widgets",
+          "gUIkits_plugin_host",
           "gUIkits_daisyui",
           "chart_ui",
           "salts",
@@ -84,13 +86,13 @@
           ]
         },
         {
-          "name": "stage_editor_css",
+          "name": "stage_editor_styles",
           "builtin": "copy_if_different",
           "inputs": [
-            "editor.css"
+            "editor.styles.json"
           ],
           "outputs": [
-            "$builddir/bin/desktop_editor_assets/editor.css"
+            "$builddir/bin/desktop_editor_assets/editor.styles.json"
           ]
         },
         {
@@ -125,7 +127,7 @@
             "to": "bin/desktop_editor_assets"
           },
           {
-            "from": "editor.css",
+            "from": "editor.styles.json",
             "to": "bin/desktop_editor_assets"
           },
           {
@@ -146,7 +148,8 @@
       "private": {
         "deps": [
           "gUIkits_gcanvas_plugin_window_host",
-          "gUIkits_controller_toad",
+          "gUIkits_widgets",
+          "gUIkits_plugin_host",
           "gUIkits_daisyui",
           "chart_ui",
           "salts",
@@ -199,6 +202,7 @@
       "kind": "shared",
       "private": {
         "deps": [
+          "release_link",
           "gUIkits_plugin_sdk"
         ],
         "includeDirs": [
@@ -222,6 +226,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -237,6 +242,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_async",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -252,6 +258,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_group",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -267,6 +274,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_hierarchy",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -282,6 +290,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_semantic",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -297,6 +306,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_topology",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -312,6 +322,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_delete",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -327,6 +338,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_ungroup",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -342,6 +354,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_selection",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -357,6 +370,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_boundary",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -372,6 +386,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_marquee",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -390,6 +405,7 @@
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_marquee_capture",
       "labels": [
+        "example",
         "guikits",
         "integration",
         "gpu",
@@ -407,26 +423,16 @@
       },
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_x11_input",
-      "labels": ["guikits", "integration", "gpu", "toad", "plugin"],
+      "labels": ["example", "guikits", "integration", "gpu", "toad", "plugin"],
       "tool": "test-x11-input",
       "args": ["--exe", "${artifact:guikits_desktop_editor_test_driver}"],
       "timeout": 45
-    },
-    "guikits_desktop_editor_smoke_native_paint_opengl_test": {
-      "when": { "os": "linux" },
-      "runtimeDeps": ["guikits_desktop_editor"],
-      "name": "test_guikits_desktop_editor_smoke_native_paint_opengl",
-      "labels": ["guikits", "integration", "gpu", "toad", "plugin"],
-      "tool": "test-native-paint",
-      "args": ["--exe", "${artifact:guikits_desktop_editor}", "--backend", "opengl",
-               "--out", "$builddir/native-paint-opengl", "--timeout", "50"],
-      "timeout": 65
     },
     "guikits_desktop_editor_smoke_native_paint_vulkan_test": {
       "when": { "os": "linux", "config": "vulkan" },
       "runtimeDeps": ["guikits_desktop_editor"],
       "name": "test_guikits_desktop_editor_smoke_native_paint_vulkan",
-      "labels": ["guikits", "integration", "gpu", "toad", "plugin"],
+      "labels": ["example", "guikits", "integration", "gpu", "toad", "plugin"],
       "tool": "test-native-paint",
       "args": ["--exe", "${artifact:guikits_desktop_editor}", "--backend", "vulkan",
                "--out", "$builddir/native-paint-vulkan", "--timeout", "50"],

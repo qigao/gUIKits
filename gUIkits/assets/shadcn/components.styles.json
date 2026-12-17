@@ -1,0 +1,223 @@
+[
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "accordion-trigger"]]}]], "set": [
+    ["height", "36px"],
+    ["box-sizing", "border-box"],
+    ["padding", "0 14px"],
+    ["border-radius", "var(--radius)"],
+    ["font-size", "14px"],
+    ["font-weight", "600"],
+    ["cursor", "pointer"],
+    ["--button-bg", "var(--primary)"],
+    ["--button-bg-hover", "color-mix(in oklab, var(--primary) 88%, var(--background))"],
+    ["--button-bg-active", "var(--button-bg-hover)"],
+    ["--button-text", "var(--primary-foreground)"],
+    ["--button-border", "transparent"],
+    ["--button-border-width", "1px"],
+    ["--button-border-focus", "var(--ring)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-variant", "secondary"]]}]], "set": [["--button-bg", "var(--secondary)"], ["--button-bg-hover", "var(--accent)"], ["--button-text", "var(--secondary-foreground)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-variant", "outline"]]}]], "set": [
+    ["--button-bg", "var(--background)"],
+    ["--button-bg-hover", "var(--accent)"],
+    ["--button-border", "var(--input)"],
+    ["--button-text", "var(--foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-variant", "ghost"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "accordion-trigger"]]}]], "set": [["--button-bg", "transparent"], ["--button-bg-hover", "var(--accent)"], ["--button-text", "var(--foreground)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-variant", "link"]]}]], "set": [
+    ["--button-bg", "transparent"],
+    ["--button-bg-hover", "transparent"],
+    ["--button-text", "var(--foreground)"],
+    ["text-decoration", "underline"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-variant", "destructive"]]}]], "set": [["--button-bg", "var(--destructive)"], ["--button-bg-hover", "color-mix(in oklab, var(--destructive) 86%, var(--foreground))"], ["--button-text", "var(--destructive-foreground)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-size", "sm"]]}]], "set": [["height", "32px"], ["padding", "0 11px"], ["font-size", "13px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-size", "lg"]]}]], "set": [["height", "42px"], ["padding", "0 18px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"], ["data-shadcn-size", "icon"]]}]], "set": [["width", "36px"], ["padding", "0"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "button"]], "state": ["disabled"]}]], "set": [
+    ["cursor", "default"],
+    ["--button-bg", "var(--muted)"],
+    ["--button-text", "var(--foreground)"],
+    ["--button-border", "var(--border)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"state": ["focus-visible"]}]], "set": [["outline", "2px solid var(--ring)"], ["outline-offset", "2px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "card"]]}]], "set": [
+    ["display", "flex"],
+    ["flex-direction", "column"],
+    ["gap", "16px"],
+    ["padding", "20px"],
+    ["min-width", "0"],
+    ["background-color", "var(--card)"],
+    ["color", "var(--card-foreground)"],
+    ["border", "1px solid var(--border)"],
+    ["border-radius", "var(--radius)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "card-title"]]}]], "set": [["font-size", "16px"], ["font-weight", "700"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "card-description"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "field-description"]]}]], "set": [["color", "var(--muted-foreground)"], ["font-size", "13px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "separator"]]}]], "set": [["height", "1px"], ["flex-shrink", "0"], ["background-color", "var(--border)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "badge"]]}]], "set": [
+    ["padding", "3px 9px"],
+    ["font-size", "12px"],
+    ["border-radius", "999px"],
+    ["--badge-bg", "var(--primary)"],
+    ["--badge-text", "var(--primary-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "badge"], ["data-shadcn-variant", "secondary"]]}]], "set": [["--badge-bg", "var(--secondary)"], ["--badge-text", "var(--secondary-foreground)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "badge"], ["data-shadcn-variant", "destructive"]]}]], "set": [["--badge-bg", "var(--destructive)"], ["--badge-text", "var(--destructive-foreground)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "avatar"]]}]], "set": [
+    ["width", "36px"],
+    ["height", "36px"],
+    ["--avatar-bg", "var(--secondary)"],
+    ["--avatar-text", "var(--secondary-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "alert"]]}]], "set": [
+    ["display", "flex"],
+    ["flex-direction", "column"],
+    ["gap", "5px"],
+    ["padding", "13px 15px"],
+    ["border", "1px solid var(--border)"],
+    ["border-radius", "var(--radius)"],
+    ["background-color", "var(--card)"],
+    ["color", "var(--card-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "alert"], ["data-shadcn-variant", "destructive"]]}]], "set": [["color", "var(--destructive)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "alert-title"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "label"]]}]], "set": [["font-size", "14px"], ["font-weight", "600"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "alert-description"]]}]], "set": [["font-size", "13px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "skeleton"]]}]], "set": [["background-color", "var(--muted)"], ["border-radius", "var(--radius)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "input"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "textarea"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "select"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "dropdown-menu"]]}]], "set": [
+    ["min-width", "0"],
+    ["min-height", "36px"],
+    ["border-radius", "var(--radius)"],
+    ["color", "var(--foreground)"],
+    ["font-size", "14px"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "input"]]}]], "set": [
+    ["--input-bg", "var(--background)"],
+    ["--input-bg-hover", "var(--background)"],
+    ["--input-text", "var(--foreground)"],
+    ["--input-placeholder", "var(--muted-foreground)"],
+    ["--input-border", "var(--input)"],
+    ["--input-border-focus", "var(--ring)"],
+    ["--input-cursor", "var(--foreground)"],
+    ["--input-selection-bg", "var(--primary)"],
+    ["--input-selection-color", "var(--primary-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "textarea"]]}]], "set": [
+    ["padding", "8px 11px"],
+    ["--textarea-bg", "var(--background)"],
+    ["--textarea-border", "var(--input)"],
+    ["--textarea-text", "var(--foreground)"],
+    ["--textarea-placeholder", "var(--muted-foreground)"],
+    ["--textarea-cursor", "var(--foreground)"],
+    ["--textarea-selection-bg", "var(--primary)"],
+    ["--textarea-selection-color", "var(--primary-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "select"]]}]], "set": [
+    ["--select-bg", "var(--background)"],
+    ["--select-border", "var(--input)"],
+    ["--select-text", "var(--foreground)"],
+    ["--select-arrow", "var(--muted-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "select"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "dropdown-menu"]]}]], "set": [
+    ["--dropdown-bg", "var(--popover)"],
+    ["--dropdown-border", "var(--input)"],
+    ["--dropdown-text", "var(--popover-foreground)"],
+    ["--dropdown-item-hover", "var(--accent)"],
+    ["--dropdown-item-selected", "var(--accent)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "input"], ["aria-invalid", "true"]]}]], "set": [["--input-border", "var(--destructive)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "textarea"], ["aria-invalid", "true"]]}]], "set": [["--textarea-border", "var(--destructive)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "checkbox"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "radio-group-item"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "switch"]]}]], "set": [
+    ["min-height", "32px"],
+    ["font-size", "14px"],
+    ["color", "var(--foreground)"],
+    ["cursor", "pointer"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "checkbox"]]}]], "set": [
+    ["--checkbox-size", "16px"],
+    ["--checkbox-bg", "var(--background)"],
+    ["--checkbox-border", "var(--input)"],
+    ["--checkbox-bg-checked", "var(--primary)"],
+    ["--checkbox-checkmark", "var(--primary-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "radio-group-item"]]}]], "set": [
+    ["--radio-size", "16px"],
+    ["--radio-bg", "var(--background)"],
+    ["--radio-border", "var(--input)"],
+    ["--radio-bg-checked", "var(--primary)"],
+    ["--radio-dot", "var(--primary-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "switch"]]}]], "set": [
+    ["--switch-width", "34px"],
+    ["--switch-height", "20px"],
+    ["--switch-bg-on", "var(--primary)"],
+    ["--switch-bg-off", "var(--input)"],
+    ["--switch-thumb", "var(--background)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "slider"]]}]], "set": [["min-height", "32px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "slider"]]}, {"via": "parent", "attrs": [["part", "track"]]}]], "set": [["height", "6px"], ["background-color", "var(--muted)"], ["border-radius", "3px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "slider"]]}, {"via": "parent", "attrs": [["part", "fill"]]}]], "set": [["height", "6px"], ["background-color", "var(--primary)"], ["border-radius", "3px"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "slider"]]}, {"via": "parent", "attrs": [["part", "thumb"]]}]], "set": [
+    ["width", "16px"],
+    ["height", "16px"],
+    ["border", "1px solid var(--primary)"],
+    ["border-radius", "8px"],
+    ["background-color", "var(--background)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "progress"]]}]], "set": [
+    ["--progress-height", "7px"],
+    ["--progress-border-radius", "4px"],
+    ["--progress-bg", "var(--muted)"],
+    ["--progress-fill", "var(--primary)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "tabs"]]}]], "set": [
+    ["--tabs-bg", "var(--muted)"],
+    ["--tabs-text", "var(--muted-foreground)"],
+    ["--tabs-active-text", "var(--foreground)"],
+    ["--tabs-indicator", "var(--primary)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "tabs-content"], ["data-state", "inactive"]]}]], "set": [["display", "none"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "accordion-item"]]}]], "set": [["border-bottom", "1px solid var(--border)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "accordion-content"]]}]], "set": [["padding", "6px 12px 14px"], ["color", "var(--muted-foreground)"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "scroll-area"]]}]], "set": [["overflow-y", "auto"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "table"]]}]], "set": [
+    ["--table-bg", "var(--background)"],
+    ["--table-header-bg", "var(--muted)"],
+    ["--table-header-text", "var(--muted-foreground)"],
+    ["--table-text", "var(--foreground)"],
+    ["--table-border", "var(--border)"],
+    ["--table-divider", "var(--border)"],
+    ["--table-hover", "var(--accent)"],
+    ["--table-selected", "var(--accent)"],
+    ["--table-stripe", "var(--card)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "calendar"]]}]], "set": [
+    ["--calendar-bg", "var(--background)"],
+    ["--calendar-text", "var(--foreground)"],
+    ["--calendar-muted", "var(--muted-foreground)"],
+    ["--calendar-selected", "var(--primary)"],
+    ["--calendar-selected-text", "var(--primary-foreground)"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "dialog-content"]]}]], "set": [
+    ["border-radius", "var(--radius)"],
+    ["--modal-bg", "var(--popover)"],
+    ["--modal-text", "var(--popover-foreground)"],
+    ["--modal-width", "400"],
+    ["--modal-height", "166"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "tooltip"]]}]], "set": [["position", "relative"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "tooltip-content"]]}]], "set": [
+    ["display", "none"],
+    ["position", "absolute"],
+    ["bottom", "100%"],
+    ["left", "0"],
+    ["z-index", "3"],
+    ["padding", "6px 9px"],
+    ["border-radius", "var(--radius)"],
+    ["background-color", "var(--foreground)"],
+    ["color", "var(--background)"],
+    ["font-size", "12px"],
+    ["white-space", "nowrap"]
+  ]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "tooltip"]]}, {"via": "parent", "attrs": [["data-slot", "button"]], "state": ["hover"]}, {"via": "previous", "attrs": [["data-slot", "tooltip-content"]]}], [{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "tooltip"]]}, {"via": "parent", "attrs": [["data-slot", "button"]], "state": ["focus-visible"]}, {"via": "previous", "attrs": [["data-slot", "tooltip-content"]]}]], "set": [["display", "block"]]},
+  {"targets": [[{"class": ["shadcn-ui"]}, {"attrs": [["data-slot", "toast"]]}]], "set": [["--toast-bg", "var(--popover)"], ["--toast-text", "var(--popover-foreground)"]]}
+]

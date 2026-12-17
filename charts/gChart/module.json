@@ -1,10 +1,18 @@
 {
   "targets": {
-    "gChart_core": {
-      "kind": "static",
+    "gCharts": {
+      "kind": "shared",
+      "install": {
+        "packageDeps": true,
+        "headers": [
+          {
+            "from": "include",
+            "to": "include"
+          }
+        ]
+      },
       "sources": {
         "files": [
-          "src/json/value.cpp",
           "src/zrender/shapes.cpp",
           "src/zrender/painter_gcanvas.cpp",
           "src/zrender/painter_guikits.cpp",
@@ -36,85 +44,26 @@
           "src/chart/charts_3d.cpp",
           "src/chart/charts_3d_cartesian.cpp",
           "src/chart/charts_3d_geo_globe.cpp",
-          "src/core/echarts.cpp"
-        ]
-      },
-      "public": {
-        "deps": [
-          "gcanvas_core",
-          "graphics",
-          "gUIkits",
-          "json_parser",
-          "salts",
-          "native_threads"
-        ],
-        "includeDirs": [
-          "include"
-        ]
-      },
-      "private": {
-        "includeDirs": [
-          "src"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ]
-    },
-    "gChart": {
-      "kind": "static",
-      "public": {
-        "deps": [
-          "gChart_core"
-        ],
-        "includeDirs": [
-          "include"
-        ]
-      },
-      "private": {
-        "deps": [
-          "chart_ui"
-        ],
-        "includeDirs": [
-          "src"
-        ]
-      },
-      "sources": {
-        "files": [
+          "src/core/echarts.cpp",
           "src/guikits_chart.cpp"
         ]
       },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ]
-    },
-    "gChart_data_service": {
-      "kind": "static",
-      "when": {"os": ["windows", "linux", "macos"]},
-      "sources": {"files": ["src/chart_data_service.cpp"]},
       "public": {
-        "deps": ["gUIkits_services"],
+        "deps": [
+          "graphics",
+          "gUIkits",
+          "salts",
+          "native_threads"
+        ],
         "includeDirs": ["include"]
+      },
+      "private": {
+        "includeDirs": ["src"],
+        "deps": [
+          "release_link",
+          "chart_ui",
+          "vector_geometry"
+        ]
       },
       "variants": [
         {
@@ -127,19 +76,50 @@
               "WIN32_LEAN_AND_MEAN": null
             }
           }
+        },
+        {
+          "when": {
+            "os": [
+              "windows",
+              "linux",
+              "macos"
+            ]
+          },
+          "sources": {
+            "files": [
+              "src/chart_data_service.cpp",
+              "src/markdown_chart.cpp",
+              "src/diagrams/diagrams.cpp",
+              "src/diagrams/diagram_preview.cpp",
+              "src/diagrams/mermaid_graphs.cpp",
+              "src/diagrams/mermaid_stories.cpp",
+              "src/diagrams/mermaid_charts.cpp"
+            ]
+          },
+          "private": {
+            "deps": [
+              "infographic",
+              "mermaid_flowchart",
+              "mermaid_mindmap_layout",
+              "mindmap",
+              "guikits_dotgraph",
+              "block",
+              "mermaid_c4",
+              "classdiagram",
+              "er",
+              "gantt",
+              "journey",
+              "kanban",
+              "quadrant",
+              "sankey",
+              "sequence",
+              "statediagram",
+              "timeline",
+              "xychart"
+            ]
+          }
         }
       ]
-    },
-    "gChart_markdown": {
-      "kind": "static",
-      "when": {"os": ["windows", "linux", "macos"]},
-      "sources": {"files": ["src/markdown_chart.cpp"]},
-      "public": {"includeDirs": ["include"]},
-      "private": {"deps": ["gChart"]},
-      "install": {
-        "packageDeps": true,
-        "headers": [{"from": "include", "to": "include"}]
-      }
     }
   }
 }

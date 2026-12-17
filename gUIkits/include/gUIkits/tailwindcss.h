@@ -1,6 +1,6 @@
 #pragma once
 
-#include <nlohmann/json_fwd.hpp>
+#include <gUIkits/json_value.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -13,7 +13,7 @@ namespace gUIkits::tailwind {
 
 class UtilityCatalog {
  public:
-  explicit UtilityCatalog(nlohmann::json utility_whitelist);
+  explicit UtilityCatalog(gUIkits::JsonValue utility_whitelist);
   ~UtilityCatalog();
 
   UtilityCatalog(const UtilityCatalog&) = delete;
@@ -22,7 +22,7 @@ class UtilityCatalog {
   UtilityCatalog& operator=(UtilityCatalog&&) noexcept;
 
   bool contains(std::string_view token) const;
-  const nlohmann::json& definitions() const;
+  const gUIkits::JsonValue& definitions() const;
 
  private:
   struct Impl;
@@ -37,7 +37,9 @@ struct UtilityJitOptions {
 
 // Complete snapshot suitable for atomically replacing one runtime stylesheet.
 struct UtilityCompileResult {
+#ifdef GUIKITS_LEGACY_STYLES
   std::string stylesheet;
+#endif
   std::vector<std::string> active_tokens;
   std::vector<std::string> added_tokens;
   std::vector<std::string> removed_tokens;
@@ -46,6 +48,7 @@ struct UtilityCompileResult {
   bool changed = false;
 };
 
+#ifdef GUIKITS_LEGACY_STYLES
 /**
  * Compile Tailwind-style catalog tokens into deterministic CSS.
  *
@@ -55,9 +58,10 @@ struct UtilityCompileResult {
  * @return CSS rules for known tokens. Unknown tokens emit no rule.
  * @throws std::runtime_error if the catalog shape is invalid.
  */
-std::string emit_css(const nlohmann::json& utility_catalog,
+std::string emit_css(const gUIkits::JsonValue& utility_catalog,
                      const std::vector<std::string>& class_tokens);
 
+#endif
 /**
  * Find catalog misses without compiling CSS.
  *
@@ -67,7 +71,7 @@ std::string emit_css(const nlohmann::json& utility_catalog,
  * @throws std::runtime_error if the catalog shape is invalid.
  */
 std::vector<std::string> find_missing_tokens(
-    const nlohmann::json& utility_catalog,
+    const gUIkits::JsonValue& utility_catalog,
     const std::vector<std::string>& class_tokens);
 
 /**
@@ -79,7 +83,7 @@ std::vector<std::string> find_missing_tokens(
  */
 class UtilityJit {
  public:
-  explicit UtilityJit(nlohmann::json utility_whitelist,
+  explicit UtilityJit(gUIkits::JsonValue utility_whitelist,
                       UtilityJitOptions options = {});
   explicit UtilityJit(std::shared_ptr<const UtilityCatalog> utility_catalog,
                       UtilityJitOptions options = {});
@@ -95,9 +99,15 @@ class UtilityJit {
   UtilityCompileResult replace_tokens(
       const std::vector<std::string>& class_tokens);
 
+  // The UI consumes structured definitions. CSS text is only materialized
+  // for callers of the legacy export API.
+  UtilityCompileResult replace_native_tokens(const std::vector<std::string>& tokens);
+  const UtilityCatalog& catalog() const;
   void reset();
 
+#ifdef GUIKITS_LEGACY_STYLES
   const std::string& stylesheet() const;
+#endif
   std::uint64_t revision() const;
   std::size_t active_token_count() const;
   std::size_t cached_token_count() const;

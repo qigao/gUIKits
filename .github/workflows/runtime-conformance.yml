@@ -262,20 +262,19 @@ jobs:
         shell: bash
         env:
           PYTHONPATH: /usr/lib/python3/dist-packages
-          LIBGL_ALWAYS_SOFTWARE: '1'
-          GCANVAS_WINDOW_HOST_OPENGL_ONLY: '1'
         run: |
           set -euo pipefail
           # Keep Mesa's Gallium state mapped for LeakSanitizer at process exit.
           driver="$(find /usr/lib/x86_64-linux-gnu -maxdepth 1 -name 'libgallium-*.so' -print -quit)"
           test -n "$driver"
-          xvfb-run -a env LD_PRELOAD="$driver" slate test --preset linux-asan --build-dir build/runtime-conformance \
-            --filter test_gcanvas_window_host
           # The visible Vulkan run uses Lavapipe under Xvfb. Keep its ICD
           # mapped as well so LeakSanitizer can inspect the driver's roots.
           vulkan_driver="$(find /usr/lib/x86_64-linux-gnu -maxdepth 1 -name 'libvulkan_lvp.so' -print -quit)"
           vulkan_icd="$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)"
           test -n "$vulkan_driver" && test -n "$vulkan_icd"
+          xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
+            slate test --preset linux-asan --build-dir build/runtime-conformance \
+              --filter test_gcanvas_window_host
           xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
             slate test --preset linux-asan --build-dir build/runtime-conformance \
               --filter test_guikits_desktop_editor_smoke
@@ -618,7 +617,6 @@ jobs:
             ${{ runner.temp }}/flowchart-mermaid-oracle.json
             build/flowchart.log
             build/typed-animation.log
-            build/runtime-conformance/native-paint-opengl/
             build/runtime-conformance/native-paint-vulkan/
             build/measurement.log
             build/xml-runtime.log

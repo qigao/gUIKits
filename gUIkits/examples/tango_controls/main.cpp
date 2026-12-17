@@ -100,6 +100,36 @@ int map_input(const tui_event_t* event) {
     }
 }
 
+bool mouse_update(const tui_event_t* event, void* model) {
+    auto& host = *static_cast<Host*>(model);
+    using namespace stun::graphics::tango;
+    using gUIkits::Event;
+    using gUIkits::MouseButton;
+    // Hit test the center of the terminal cell in gUIkits layout coordinates.
+    const float x = (event->x + 0.5f) * cell_width;
+    const float y = (event->y + 0.5f) * cell_height;
+    auto input = Event::mouse_move(x, y);
+    if (event->key == TUI_KEY_MOUSE_WHEEL_UP || event->key == TUI_KEY_MOUSE_WHEEL_DOWN) {
+        input = Event::mouse_wheel(x, y, 0, event->key == TUI_KEY_MOUSE_WHEEL_UP ? 1.f : -1.f);
+    } else if (event->type != TUI_EVENT_MOUSE_MOVE) {
+        const auto button = event->key == TUI_KEY_MOUSE_RIGHT ? MouseButton::Right :
+                            event->key == TUI_KEY_MOUSE_MIDDLE ? MouseButton::Middle : MouseButton::Left;
+        input = event->type == TUI_EVENT_MOUSE_PRESS ? Event::mouse_down(x, y, button)
+                                                     : Event::mouse_up(x, y, button);
+    }
+    if (event->mod & TUI_MOD_CTRL) input.mods |= static_cast<int>(gUIkits::KeyMod::Control);
+    if (event->mod & TUI_MOD_ALT) input.mods |= static_cast<int>(gUIkits::KeyMod::Alt);
+    if (event->mod & TUI_MOD_SHIFT) input.mods |= static_cast<int>(gUIkits::KeyMod::Shift);
+    try {
+        host.ui->pointer(input);
+        host.clock->arm(host.ui->active_generation());
+        return true;
+    } catch (...) {
+        host.error = std::current_exception();
+        return false;
+    }
+}
+
 bool update(int message, void* model) {
     auto& host = *static_cast<Host*>(model);
     const auto key = static_cast<KeyCode>(message & ~shift_flag);
@@ -144,7 +174,8 @@ int main() {
         Host host;
         const std::unique_ptr<tui_app_t, decltype(&tui_app_destroy)> app(
             tui_app_create(&host, update, view, map_input), &tui_app_destroy);
-        if (!app || !tui_app_set_async_update(app.get(), receive))
+        if (!app || !tui_app_set_async_update(app.get(), receive) ||
+            !tui_app_set_mouse_update(app.get(), mouse_update))
             throw std::runtime_error("Could not create the Tango app");
 
         host.mailbox = tui_app_async_queue(app.get());

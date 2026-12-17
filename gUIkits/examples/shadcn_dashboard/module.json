@@ -4,18 +4,16 @@
       "kind": "static",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["dashboard.cpp"] },
-      "public": { "deps": ["gUIkits_gcanvas_window_host"] },
+      "public": { "deps": ["gUIkits_widgets"] },
       "private": {
         "deps": [
           "gUIkits_shadcn",
-          "gUIkits_controller_toad",
-          "gChart",
-          "gChart_data_service"
+          "gCharts"
         ]
       },
       "runtimeBins": [
         "shadcn-dashboard.xml",
-        "shadcn-dashboard.css",
+        "shadcn-dashboard.styles.json",
         "shadcn-dashboard.toad"
       ]
     },
@@ -23,11 +21,11 @@
       "kind": "executable",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp"] },
-      "private": { "deps": ["shadcn_dashboard_support"] },
+      "private": { "deps": ["release_link", "shadcn_dashboard_support", "gUIkits_widgets"] },
       "install": {
         "assets": [
           { "from": "shadcn-dashboard.xml", "to": "bin" },
-          { "from": "shadcn-dashboard.css", "to": "bin" },
+          { "from": "shadcn-dashboard.styles.json", "to": "bin" },
           { "from": "shadcn-dashboard.toad", "to": "bin" }
         ]
       }
@@ -37,8 +35,8 @@
     "test_shadcn_dashboard": {
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_dashboard.cpp"] },
-      "private": { "deps": ["shadcn_dashboard_support"] },
-      "labels": ["guikits", "shadcn", "charts", "integration", "gpu"]
+      "private": { "deps": ["shadcn_dashboard_support", "gUIkits_widgets"] },
+      "labels": ["example", "guikits", "shadcn", "charts", "integration", "gpu"]
     }
   }
 }

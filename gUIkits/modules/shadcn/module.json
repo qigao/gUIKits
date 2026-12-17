@@ -1,31 +1,34 @@
 {
   "targets": {
     "gUIkits_shadcn": {
-      "kind": "static",
-      "public": { "includeDirs": ["include"] },
-      "sources": { "files": ["$builddir/generated/gUIkits/shadcn_stylesheet.cpp"] },
+      "kind": "header_only",
+      "public": {
+        "includeDirs": [
+          "include",
+          "$builddir/generated/styles"
+        ]
+      },
       "preTasks": [
         {
           "name": "embed_shadcn_ui",
           "tool": "embed-guikits-assets",
           "inputs": [
             "shadcn_stylesheet.cpp.in",
-            "$root/gUIkits/assets/shadcn/themes.css",
-            "$root/gUIkits/assets/shadcn/components.css",
+            "$root/gUIkits/assets/shadcn/themes.styles.json",
+            "$root/gUIkits/assets/shadcn/components.styles.json",
             "$root/tools/slate/embed_guikits_assets.py"
           ],
-          "outputs": ["$builddir/generated/gUIkits/shadcn_stylesheet.cpp"],
+          "outputs": ["$builddir/generated/styles/gUIkits/shadcn_css.h"],
           "args": [
             "$moduledir/shadcn_stylesheet.cpp.in",
-            "$builddir/generated/gUIkits/shadcn_stylesheet.cpp",
-            "SHADCN_THEMES_CPP", "$root/gUIkits/assets/shadcn/themes.css",
-            "SHADCN_COMPONENTS_CPP", "$root/gUIkits/assets/shadcn/components.css"
+            "$builddir/generated/styles/gUIkits/shadcn_css.h",
+            "SHADCN_THEMES_CPP",
+            "$root/gUIkits/assets/shadcn/themes.styles.json",
+            "SHADCN_COMPONENTS_CPP",
+            "$root/gUIkits/assets/shadcn/components.styles.json"
           ]
         }
-      ],
-      "install": {
-        "headers": [{ "from": "include", "to": "include" }]
-      }
+      ]
     }
   }
 }

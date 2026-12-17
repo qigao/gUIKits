@@ -23,13 +23,14 @@
     }
   },
   "presets": {
-    "android-notes": {
+    "android-arm64": {
       "inherits": "release",
       "targetPlatform": "android-arm64",
       "toolchain": "android-ndk-arm64"
     },
-    "telemoji-android": { "inherits": "android-notes" },
-    "relay-android": { "inherits": "android-notes", "features": ["relay-android"] }
+    "android-notes": { "inherits": "android-arm64" },
+    "telemoji-android": { "inherits": "android-arm64" },
+    "relay-android": { "inherits": "android-arm64", "features": ["relay-android"] }
   },
   "tools": {
     "telemoji-android": {

@@ -5,15 +5,15 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "pipeline.cpp", "canvas_renderer.cpp"] },
       "private": {
-        "deps": ["gUIkits_gcanvas_window_host"],
+        "deps": ["release_link", "gUIkits_widgets"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
         {
-          "name": "stage_streamflow_css",
+          "name": "stage_streamflow_styles",
           "builtin": "copy_if_different",
-          "inputs": ["streamflow.css"],
-          "outputs": ["$builddir/bin/streamflow_assets/streamflow.css"]
+          "inputs": ["streamflow.styles.json"],
+          "outputs": ["$builddir/bin/streamflow_assets/streamflow.styles.json"]
         }
       ]
     },
@@ -22,7 +22,7 @@
       "testOnly": true,
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_interactions.cpp", "pipeline.cpp", "canvas_renderer.cpp"] },
-      "private": { "deps": ["gUIkits_gcanvas_window_host"], "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"] }
+      "private": { "deps": ["gUIkits_widgets"], "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"] }
     }
   },
   "tests": {
@@ -30,14 +30,14 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "runtimeDeps": ["guikits_streamflow"],
       "name": "test_guikits_streamflow_smoke",
-      "labels": ["guikits", "integration", "gpu"],
+      "labels": ["example", "guikits", "integration", "gpu"],
       "program": "${artifact:guikits_streamflow_test_driver}"
     },
     "guikits_streamflow_compact_smoke_test": {
       "when": { "os": ["windows", "linux", "macos"] },
       "runtimeDeps": ["guikits_streamflow"],
       "name": "test_guikits_streamflow_smoke_compact",
-      "labels": ["guikits", "integration", "gpu"],
+      "labels": ["example", "guikits", "integration", "gpu"],
       "args": ["compact"],
       "program": "${artifact:guikits_streamflow_test_driver}"
     }

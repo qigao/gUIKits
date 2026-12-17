@@ -29,46 +29,18 @@
 
 namespace {
 
-constexpr const char* kCss = R"(
-#root {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    padding: 24px;
-    background-color: #101418;
-}
-
-#hero {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 20px;
-    background-color: #172026;
-    border-radius: 10px;
-}
-
-#title { font-size: 26px; color: #d8f3ff; }
-#subtitle { font-size: 13px; color: #8fb8c9; }
-#backend-note { font-size: 12px; color: #6f94a2; }
-
-#controls {
-    display: flex;
-    flex-direction: row;
-    gap: 10px;
-    align-items: center;
-}
-
-#search { width: 260px; height: 36px; }
-#editor { width: 100%; height: 110px; }
-#progress { width: 100%; height: 18px; }
-
-.btn-ghost {
-    background-color: #1f313a;
-    color: #d8f3ff;
-}
-)";
+constexpr const char* kStyles = R"tw([
+  {"targets":[[{"id":"root"}]],"apply":"w-full h-full flex flex-col gap-[14px] p-[24px] bg-[#101418]"},
+  {"targets":[[{"id":"hero"}]],"apply":"flex flex-col gap-[8px] p-[20px] bg-[#172026] rounded-[10px]"},
+  {"targets":[[{"id":"title"}]],"apply":"text-[26px] text-[#d8f3ff]"},
+  {"targets":[[{"id":"subtitle"}]],"apply":"text-[13px] text-[#8fb8c9]"},
+  {"targets":[[{"id":"backend-note"}]],"apply":"text-[12px] text-[#6f94a2]"},
+  {"targets":[[{"id":"controls"}]],"apply":"flex flex-row gap-[10px] items-center"},
+  {"targets":[[{"id":"search"}]],"apply":"w-[260px] h-[36px]"},
+  {"targets":[[{"id":"editor"}]],"apply":"w-full h-[110px]"},
+  {"targets":[[{"id":"progress"}]],"apply":"w-full h-[18px]"},
+  {"targets":[[{"class":["btn-ghost"]}]],"apply":"bg-[#1f313a] text-[#d8f3ff]"}
+])tw";
 
 bool load_demo_fonts() {
     bool ok = false;
@@ -203,7 +175,7 @@ void build_ui(DemoApp& app) {
     GetClientRect(app.hwnd, &client);
     app.box->set_viewport(static_cast<float>(client.right - client.left),
                           static_cast<float>(client.bottom - client.top));
-    app.box->load_css(kCss);
+    app.box->load_native_styles(kStyles);
 
     auto* root = app.box->create("div", "root");
     app.box->set_root(root);

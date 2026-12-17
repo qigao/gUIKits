@@ -1,0 +1,19 @@
+{
+  "targets": {
+    "markdown": {
+      "kind": "shared",
+      "when": {"os": ["windows", "linux", "macos"]},
+      "sources": {"files": ["renderer.cpp"]},
+      "public": {"includeDirs": ["include"]},
+      "private": {"deps": ["release_link", "gUIkits", "gCharts"]},
+      "variants": [{
+        "when": {"os": "windows"},
+        "private": {"linkFlags": ["-Wl,--delayload=gCharts.dll"]}
+      }],
+      "install": {
+        "packageDeps": true,
+        "headers": [{"from": "include", "to": "include"}]
+      }
+    }
+  }
+}

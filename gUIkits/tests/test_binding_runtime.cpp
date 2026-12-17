@@ -6,7 +6,7 @@
 #include <gUIkits/widgets/input_widget.h>
 #include <gUIkits/widgets/textarea_widget.h>
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 #include <tinytest.hpp>
 
 #include <cmath>
@@ -17,8 +17,8 @@
 
 namespace {
 
-nlohmann::json utility_fixture() {
-  return nlohmann::json{{"tokens",
+gUIkits::JsonValue utility_fixture() {
+  return gUIkits::JsonValue{{"tokens",
                          {{"flex",
                            {{"kind", "decl"},
                             {"decls", {{"display", "flex"}}}}},

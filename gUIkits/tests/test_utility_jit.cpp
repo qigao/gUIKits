@@ -2,14 +2,14 @@
 #include <gUIkits/element.h>
 #include <gUIkits/utility_jit.h>
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 #include <tinytest.hpp>
 
 #include <stdexcept>
 #include <string>
 #include <vector>
 
-using nlohmann::json;
+using json = gUIkits::JsonValue;
 
 namespace {
 
@@ -141,6 +141,45 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
     check(replaced.applied);
     box.update();
     check(root->computed_style->border_radius[0] == 0.0f);
+  }
+
+  it("keeps the runtime utility path independent of stylesheet export") {
+    gUIkits::tailwind::UtilityJit jit(utility_fixture());
+    const auto result = jit.replace_native_tokens({"button-base", "rounded-md"});
+    check(result.stylesheet.empty());
+    check(jit.cached_token_count() == 0);
+    check(result.active_tokens.size() == 2);
+    check(!jit.stylesheet().empty());
+    check(jit.replace_native_tokens({}).stylesheet.empty());
+    check(jit.stylesheet().empty());
+  }
+
+  it("applies native presets by target, state, media and source order") {
+    gUIkits::Box box(nullptr);
+    auto* root = box.create("div", "root");
+    auto* child = box.create("div", "child");
+    child->set_classes("a b");
+    root->append(child);
+    box.set_root(root);
+    box.set_viewport(120, 80);
+    const auto layer = box.load_native_styles(R"([
+      {"targets":[[{"class":["b"]}]],"set":[["width","10px"]]},
+      {"targets":[[{"class":["a"]}]],"set":[["width","20px"]]},
+      {"targets":[[{"id":"root"},{"via":"parent","class":["a"],"except":"skip"}]],
+       "maxWidth":100,"set":[["width","30px"]]},
+      {"targets":[[{"id":"child","state":["selected"]}]],"set":[["height","40px"]]}
+    ])");
+    box.update();
+    check_within(child->width(), 20.0f, 0.1f);
+    box.set_viewport(80, 80);
+    child->set_state("selected");
+    box.update();
+    check_within(child->width(), 30.0f, 0.1f);
+    check_within(child->height(), 40.0f, 0.1f);
+    child->add_class("skip");
+    box.update();
+    check_within(child->width(), 20.0f, 0.1f);
+    check_true(box.remove_stylesheet(layer));
   }
 
   it("lets Box scan class changes and update the utility stylesheet") {

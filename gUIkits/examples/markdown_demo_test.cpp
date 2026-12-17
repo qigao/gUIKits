@@ -2,7 +2,7 @@
 
 namespace {
 
-void verify_markdown(gUIkits::GCanvasWindowHost& host, const ned::Document& document,
+void verify_markdown(gUIkits::GCanvasWindowHost& host, const lucid::Document& document,
                 const gUIkits::Element& source, const gUIkits::Element& preview) {
     auto frame = [&] {
         auto result = host.pump_once(0);
@@ -27,7 +27,7 @@ void verify_markdown(gUIkits::GCanvasWindowHost& host, const ned::Document& docu
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
         frame();
     }
-    require(highlighted(), "NED did not highlight the Markdown heading and inline emphasis");
+    require(highlighted(), "Lucid did not highlight the Markdown heading and inline emphasis");
 
     auto input = [&](gUIkits::Event event) {
         require(static_cast<bool>(host.application().dispatch_event(event)) && event.handled,

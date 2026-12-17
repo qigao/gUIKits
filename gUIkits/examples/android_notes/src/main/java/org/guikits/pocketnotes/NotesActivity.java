@@ -34,7 +34,7 @@ import java.nio.charset.StandardCharsets;
 public final class NotesActivity extends Activity {
     static { System.loadLibrary("guikits_android_notes"); }
 
-    private static native long nativeCreate(byte[] xml, byte[] css, byte[] script, byte[] note);
+    private static native long nativeCreate(byte[] xml, byte[] styles, byte[] script, byte[] note);
     private static native void nativeAttach(long host, Surface surface, float density);
     private static native void nativeDetach(long host);
     private static native void nativeResize(long host, Surface surface, float density, int width, int height);
@@ -51,7 +51,7 @@ public final class NotesActivity extends Activity {
         SharedPreferences storage = getSharedPreferences("notes", MODE_PRIVATE);
         String note = state != null ? state.getString("draft", "") : storage.getString("saved", "");
         byte[] text = note.getBytes(StandardCharsets.UTF_8);
-        long host = nativeCreate(asset("notes.xml"), asset("notes.css"), asset("notes.toad"), text);
+        long host = nativeCreate(asset("notes.xml"), asset("notes.styles.json"), asset("notes.toad"), text);
         view = new NotesView(host, note, storage);
 
         FrameLayout root = new FrameLayout(this);

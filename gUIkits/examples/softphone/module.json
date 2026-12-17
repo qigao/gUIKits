@@ -19,11 +19,10 @@
       }
     },
     "softphone_sip_messaging": {
-      "kind": "shared",
+      "kind": "static",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["sip_messaging.cpp"] },
       "public": { "includeDirs": ["."] },
-      "private": { "defines": { "RELAY_SIP_EXPORTS": null } },
       "variants": [
         {
           "when": { "os": "windows" },
@@ -41,7 +40,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "icons.cpp", "profile.cpp"] },
       "private": {
-        "deps": ["gUIkits_gcanvas_window_host", "softphone_sip_messaging"],
+        "deps": ["release_link", "gUIkits", "softphone_sip_messaging"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -52,10 +51,10 @@
           "outputs": ["$builddir/bin/relay_assets/softphone.xml"]
         },
         {
-          "name": "stage_relay_css",
+          "name": "stage_relay_styles",
           "builtin": "copy_if_different",
-          "inputs": ["softphone.css"],
-          "outputs": ["$builddir/bin/relay_assets/softphone.css"]
+          "inputs": ["softphone.styles.json"],
+          "outputs": ["$builddir/bin/relay_assets/softphone.styles.json"]
         },
         {
           "name": "stage_relay_remote_video",
@@ -78,7 +77,7 @@
       "sources": { "files": ["test_interactions.cpp", "icons.cpp", "profile.cpp"] },
       "private": {
         "deps": [
-          "gUIkits_gcanvas_window_host",
+          "gUIkits",
           "softphone_sip_messaging"
         ],
         "includeDirs": [
@@ -93,14 +92,14 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "runtimeDeps": ["guikits_softphone"],
       "name": "test_guikits_softphone_chat",
-      "labels": ["guikits", "integration", "gpu"],
+      "labels": ["example", "guikits", "integration", "gpu"],
       "program": "${artifact:guikits_softphone_test_driver}"
     },
     "guikits_softphone_sip_test_windows": {
       "when": { "os": "windows" },
       "runtimeDeps": ["guikits_softphone"],
       "name": "test_guikits_softphone_sip_loopback",
-      "labels": ["guikits", "integration", "gpu"],
+      "labels": ["example", "guikits", "integration", "gpu"],
       "program": "python",
       "args": ["$root/gUIkits/examples/softphone/sip_loopback_test.py", "${artifact:guikits_softphone_test_driver}"]
     },
@@ -108,7 +107,7 @@
       "when": { "os": ["linux", "macos"] },
       "runtimeDeps": ["guikits_softphone"],
       "name": "test_guikits_softphone_sip_loopback",
-      "labels": ["guikits", "integration", "gpu"],
+      "labels": ["example", "guikits", "integration", "gpu"],
       "program": "python3",
       "args": ["$root/gUIkits/examples/softphone/sip_loopback_test.py", "${artifact:guikits_softphone_test_driver}"]
     }

@@ -1,4 +1,6 @@
-# Stun UI Markdown forwarding adapter
+# Shared Markdown
+
+## Parsing
 
 The canonical parser, semantic RichDoc model and official CommonMark/GFM
 suite belong exclusively to **Salts::MarkdownParser** in SaltsBase
@@ -9,6 +11,31 @@ The `ui_core` Slate target provides the `ui_markdown_*` public C API through
 `shared/markdown/src/markdown_adapter.c`. It forwards to exactly one
 SaltsBase parser, reusing the same opaque owner/document-view types.
 There is no local grammar, HTML writer, fallback parser or duplicate AST.
+
+## Native preview
+
+The desktop `markdown` shared library sits above gUIkits and gCharts.
+The dependency direction keeps the C adapter usable by Tango without a
+desktop renderer. Applications using only `gUIkits::MarkdownWidget` can
+still display prose and source blocks without loading the chart libraries.
+
+Use `<markdown/renderer.h>` and keep one `markdown::Renderer` per preview.
+Call `detach()` before replacing projected elements. After the widget
+updates its tree, call `rebuild(host, load_image, hints)`. Call `resize(host)`
+on layout changes and `paint(host, commands)` when recording the widget.
+Replace the renderer when the asset directory changes.
+
+The application supplies a loader that returns image dimensions and a
+local raster path or inline SVG. Returning an empty image keeps the label.
+The renderer shares assets across the current projection and its chart
+markers. Markers require a local raster path.
+
+Supported fences include `gcharts`, `charts`, `gchart`, `echarts`, `mermaid`, `info`, `infographic`,
+`dot`, `dotgraph` and `graphviz`. Each chart is limited to 64 KiB.
+A preview processes up to 24 charts and caches up to 64 distinct images.
+Style `.md-chart-block` with a height and hide its `.md-code-line` children.
+Preserve source lines on `.md-chart-error`. Use `--md-img-w` and `--md-img-h`
+to size `.md-img-loaded`. Lucid provides an example in `35-markdown.css`.
 
 ## Installed SDK
 

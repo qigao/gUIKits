@@ -79,7 +79,7 @@ int main() {
   gUIkits::DesktopApplicationBuilder builder(nullptr);
   builder.xml_entry(ui)
       .widget_registry(std::move(registry))
-      .stylesheet(gUIkits::daisyui_stylesheet(stylesheet))
+      .native_styles(gUIkits::daisyui_styles()).stylesheet(stylesheet)
       .script(controller, gUIkits::make_toad_desktop_module_factory(script_options),
               "desktop-example");
 

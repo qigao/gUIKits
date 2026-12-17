@@ -18,7 +18,7 @@
       ] },
       "private": {
         "includeDirs": ["${envPath:MEETING_SOURCE_ROOT}/webrtc/app/meeting"],
-        "deps": ["gUIkits_controller", "gcanvas_renderer", "gcanvas_android_egl", "meeting_android_media_sdk", "unicode"],
+        "deps": ["gUIkits_widgets", "gcanvas_renderer", "gcanvas_android_egl", "meeting_android_media_sdk", "unicode"],
         "flags": ["-std=c++20"],
         "libDirs": ["$vcpkgConfig/lib"],
         "libs": ["android", "log", "dl"],

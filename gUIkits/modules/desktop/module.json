@@ -1,137 +1,21 @@
 {
   "targets": {
-    "gUIkits_gcanvas_application_input": {
-      "kind": "static",
-      "public": {
-        "deps": [
-          "gUIkits_controller",
-          "gUIkits_gcanvas_input"
-        ],
-        "includeDirs": [
-          "$root/gUIkits/include"
-        ]
-      },
-      "sources": {
-        "files": [
-          "gcanvas_application_input.cpp"
-        ]
-      },
-      "private": {
-        "includeDirs": [
-          "$vcpkg/include",
-          "$root/vendor/tinyfsm"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ]
-    },
-    "gUIkits_gcanvas_input": {
-      "kind": "static",
-      "public": {
-        "deps": [
-          "gUIkits",
-          "gcanvas_core"
-        ],
-        "includeDirs": [
-          "$root/gUIkits/include"
-        ]
-      },
-      "sources": {
-        "files": [
-          "gcanvas_input.cpp"
-        ]
-      },
-      "private": {
-        "includeDirs": [
-          "$vcpkg/include",
-          "$root/vendor/tinyfsm"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ]
-    },
     "gUIkits_gcanvas_plugin_window_host": {
       "kind": "static",
       "public": {
         "deps": [
-          "gUIkits_gcanvas_window_host",
+          "gUIkits_widgets",
           "gUIkits_plugin_host"
         ],
-        "includeDirs": [
-          "$root/gUIkits/include"
-        ]
+        "includeDirs": ["$root/gUIkits/include"]
       },
       "sources": {
-        "files": [
-          "gcanvas_plugin_window_host.cpp"
-        ]
+        "files": ["gcanvas_plugin_window_host.cpp"]
       },
       "private": {
         "includeDirs": [
           "$vcpkg/include",
           "$root/vendor/tinyfsm"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            }
-          }
-        }
-      ]
-    },
-    "gUIkits_gcanvas_window_host": {
-      "kind": "static",
-      "install": { "packageDeps": true },
-      "public": {
-        "deps": [
-          "gUIkits_gcanvas_application_input",
-          "gcanvas_window"
-        ],
-        "includeDirs": [
-          "$root/gUIkits/include"
-        ]
-      },
-      "private": {
-        "deps": [
-          "gcanvas_renderer"
-        ],
-        "includeDirs": [
-          "$vcpkg/include",
-          "$root/vendor/tinyfsm"
-        ]
-      },
-      "sources": {
-        "files": [
-          "gcanvas_window_host.cpp"
         ]
       },
       "variants": [

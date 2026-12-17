@@ -17,13 +17,12 @@ Tailwind 绘制属性。后续迁移见[原生样式与后端效果设计](TAILW
 2.1 Utility JIT 与默认 theme
    Tailwind-like 编译能力由独立的 `gUIkits::TailwindCSS` 静态模块拥有，源码位于
    `gUIkits/modules/tailwindcss/`，公开入口为 `gUIkits/tailwindcss.h`。该模块只依赖
-   nlohmann-json，负责 catalog 校验、token → CSS、缓存、revision 和资源上限，不读取或
-   修改 Element 树。`gUIkits/utility_jit.h` 是源码兼容头；旧的
-   `shadcn_ir::emit_utility_css` / `missing_utility_tokens` 是委托给该模块的兼容包装。
+   Salts JsonParser，负责 catalog 校验、token → CSS、缓存、revision 和资源上限，不读取或
+   修改 Element 树。`gUIkits/utility_jit.h` 是源码兼容头。
 
    `Box(renderer)` 会在内建 widget 规则之后加载内嵌 theme，并预留默认 Utility JIT
    stylesheet slot。utility 定义的唯一事实源是
-   `tools/shadcn-ir/schema/utility_whitelist.json`；构建时将其内嵌，运行时多个 Box
+   `gUIkits/assets/utility_whitelist.json`；构建时将其内嵌，运行时多个 Box
    共享同一个不可变 `UtilityCatalog`，但 active token、revision 和 stylesheet 仍由
    各 Box 独立拥有。应用随后加载的 CSS 位于 JIT slot 之后，可以正常覆盖 utility。
    可通过 `BoxOptions{UtilityJitMode::Disabled}` 显式关闭 JIT。默认构造不读取源码树
@@ -72,7 +71,7 @@ Tailwind 绘制属性。后续迁移见[原生样式与后端效果设计](TAILW
 
 - CSS 语义只在 StyleEngine 和 LayoutManager 层落地。
 - `gUIkits::TailwindCSS` 不依赖 gUIkits Core；依赖方向固定为
-  `gUIkits::Core → gUIkits::TailwindCSS → nlohmann-json`。Element 扫描、stylesheet slot
+  `gUIkits::Core → gUIkits::TailwindCSS → Salts JsonParser`。Element 扫描、stylesheet slot
   和 cascade 状态仍归 `Box` / `StyleEngine` 所有。
 - `UiKeyedRepeater` 独占其容器的直接子节点顺序；应用不得绕过 repeater 增删或重排这些节点。
   集合变化时由应用显式调用 `reconcile()`，不得在每帧无条件扫描。退役节点保留稳定身份，但会清除

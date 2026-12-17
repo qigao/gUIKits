@@ -41,6 +41,10 @@ public:
       const RenderFrame& frame,
       const stun::graphics::RendererCapabilities& capabilities);
 
+  // Record only the element tree, without frame, clear or overlay commands.
+  RenderCommandList build_tree_commands(const RenderFrame& frame,
+      const stun::graphics::RendererCapabilities& capabilities);
+
   // 渲染整个树
   void render_tree(Element* root);
 

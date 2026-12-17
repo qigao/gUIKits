@@ -62,7 +62,7 @@ P1、P2、P3 是 charts 迁移的硬前置。P6、P7、P8 在 P5 完成后可以
 
 ### Catalog
 
-- [x] 保持 `tools/shadcn-ir/schema/utility_whitelist.json` 为 utility 唯一事实源。
+- [x] 保持 `gUIkits/assets/utility_whitelist.json` 为 utility 唯一事实源。
 - [x] 在 `gUIkits/CMakeLists.txt` 增加跨平台的构建时内嵌步骤。
 - [x] 生成内部 `default_style_assets.generated.cpp`，不提交 build-tree 产物。
 - [x] 增加不可变 `UtilityCatalog` 表达，避免各 Box 复制完整 JSON。
@@ -87,7 +87,7 @@ P1、P2、P3 是 charts 迁移的硬前置。P6、P7、P8 在 P5 完成后可以
 - [x] 测试默认 theme CSS 能被 strict StyleEngine 接受。
 - [ ] 测试 catalog 初始化一次后可被多个 Box 共享。
 - [ ] 测试在不依赖当前工作目录的进程中加载默认 assets。
-- [x] 运行 `test_utility_jit` 和 `test_shadcn_ir_fixtures`。
+- [x] 运行 `test_utility_jit` 和 `test_tailwind_whitelist`。
 
 完成条件：默认 assets 随库部署、解析失败时 fail fast、没有外部运行时文件依赖。
 
@@ -151,8 +151,6 @@ legacy path 可重复验证。
 - [x] 新 UI 使用 `data-slot`、`part`、`role`、`data-state` 表达语义身份。
 - [x] 更新 `WIDGET_DEVELOPMENT.md` 的 class/utility 示例与约束。
 - [x] 更新 `SHADCN_CONFORMANCE.md` 的 missing-token 诊断口径。
-- [x] 审计 IR instantiation：component node 不持有 registry utility token；utility CSS
-  仍由 style IR/registry 单一事实源生成，无可迁移的隐式 class 写入点。
 
 ### 测试
 
@@ -171,7 +169,7 @@ legacy path 可重复验证。
 - [x] 移除 `visual_demo` 对源码路径 `utility_whitelist.json` 的运行时读取。
 - [x] 移除 `visual_demo` 的手工 `enable_utility_jit()`。
 - [ ] 保留 demo 对 JIT missing token 的可见诊断。
-- [ ] 检查 NanoVG、Direct2D、TUI、Markdown 和 shadcn IR demos 的 Box 默认行为。
+- [ ] 检查 NanoVG、Direct2D、TUI 和 Markdown demos 的 Box 默认行为。
 - [x] 检查 Meta Editor 的 Box 创建点和 CSS cascade；现有 class 均为 semantic class。
 - [x] 检查 TextEdit 的 layout-only Box 测试。
 - [ ] 记录需要通过 `UtilityJitMode::Disabled` 关闭 JIT 的调用点。
@@ -199,7 +197,6 @@ legacy path 可重复验证。
 - [x] tooltip 使用 `role=status`、`data-state` 和 `aria-hidden`。
 - [x] 使用 whitelist 已覆盖的 chart registry utility tokens。
 - [x] series 颜色、tooltip 坐标等动态值使用 custom properties。
-- [x] 对齐已有 shadcn chart component/style/bridge IR 的结构和状态语义。
 
 ### 状态与测试
 

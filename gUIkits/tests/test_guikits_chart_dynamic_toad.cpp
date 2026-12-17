@@ -207,7 +207,7 @@ bool test_dynamic_toad_fetch_morph_and_hover() {
   gUIkits::DesktopApplicationBuilder builder(nullptr);
   builder.xml_entry(ui)
       .widget_registry(std::move(widgets))
-      .stylesheet(gUIkits::daisyui_stylesheet(stylesheet))
+      .native_styles(gUIkits::daisyui_styles()).stylesheet(stylesheet)
       .binding_input_string("status_text", "init")
       .binding_input_string("sales_rows", "")
       .services(std::move(built_services.registry),

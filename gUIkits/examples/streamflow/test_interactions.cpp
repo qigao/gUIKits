@@ -172,7 +172,7 @@ void verify_interactions(gUIkits::GCanvasWindowHost &host, StreamFlowApp &app, v
   require(cli_ta && cli_ta->text().find("ffmpeg") != std::string::npos,
           "Global FFmpeg CLI output missing ffmpeg command");
   require(json_ta != nullptr, "Missing DAG JSON textarea");
-  const auto parsed = nlohmann::json::parse(json_ta->text());
+  const auto parsed = gUIkits::JsonValue::parse(json_ta->text());
   require(parsed["version"] == "gowvp-dag/v2.6", "Invalid GOWVP DAG schema version");
   click_id("btn-dag-close");
   flush_and_pump();
@@ -208,7 +208,7 @@ void verify_interactions(gUIkits::GCanvasWindowHost &host, StreamFlowApp &app, v
   require(publish != std::string::npos && cli.find("\nffmpeg ", publish + 1) == std::string::npos &&
           cli.find("out_record") != std::string::npos && cli.find("out_webrtc") != std::string::npos,
           "Shared branch should publish once while describing both sinks");
-  const auto gb_dag = nlohmann::json::parse(app.state.build_global_dag_json());
+  const auto gb_dag = gUIkits::JsonValue::parse(app.state.build_global_dag_json());
   require(gb_dag["nodes"][4]["settings"]["mosaicSize"] == 28 &&
           gb_dag["nodes"][7]["settings"]["segmentMinutes"] == 15 &&
           gb_dag["nodes"][6]["streamPath"] == gb_dag["nodes"][7]["streamPath"],

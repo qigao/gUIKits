@@ -1,0 +1,18 @@
+{
+  "targets": {
+    "lucid_embed": {
+      "when": {"features": "lucid-embed", "os": ["windows", "linux", "macos"]},
+      "provider": {"root": "${envPath:LUCID_SOURCE_ROOT}"},
+      "public": {
+        "deps": ["gUIkits_widgets", "tree_sitter"],
+        "requiredIncludeDirs": [".", "guikits/views"],
+        "libDirs": ["${envPath:LUCID_BUILD_DIR}/lib"],
+        "libs": ["lucid_embed", "pcre2-8"]
+      },
+      "private": {"deps": ["cmeta_plugin", "markdown", "json_parser", "miniz", "salts", "salts_parser_regex", "toml_parser", "unicode"]},
+      "variants": [
+        {"when": {"os": "macos"}, "public": {"libs": ["iconv"]}}
+      ]
+    }
+  }
+}

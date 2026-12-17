@@ -26,6 +26,7 @@ public:
     explicit Application(stun::graphics::Renderer& renderer);
 
     bool input(gUIkits::KeyCode key, int mods);
+    void pointer(gUIkits::Event event);
     void draw(int columns, int rows);
     void tick(std::uint64_t generation);
     std::uint64_t active_generation() const;

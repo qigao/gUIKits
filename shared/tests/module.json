@@ -41,7 +41,8 @@
     "test_gcanvas_gpu": {
       "private": {
         "deps": [
-          "chart_ui",
+          "scene",
+          "chart_ui", "gUIkits_widgets",
           "gcanvas_renderer",
           "gcanvas_window",
           "tinytest"
@@ -76,7 +77,6 @@
       "labels": [
         "shared",
         "gpu",
-        "opengl",
         "vulkan"
       ]
     }

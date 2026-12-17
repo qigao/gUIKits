@@ -1,21 +1,19 @@
 /*
- * gUIkits - StyleEngine stylesheet lifecycle, Lexbor frontend, and cascade
+ * gUIkits - StyleEngine stylesheet lifecycle, and cascade
  */
 
 #include "style_engine_internal.h"
+#include "default_style_assets.h"
 
 #include <gUIkits/box.h>
+#include <gUIkits/tailwindcss.h>
+#include "tailwindcss_internal.h"
 #include <gUIkits/detail/css_length.h>
 #include <gUIkits/detail/css_semantic_value.h>
 #include <gUIkits/detail/css_typed_value.h>
 #include <gUIkits/detail/tailwind_style_apply.h>
 #include <gUIkits/transition.h>
 #include <graphics/cmeta_types.h>
-#include <lexbor/css/css.h>
-#include <lexbor/css/rule.h>
-#include <lexbor/css/selectors/selectors.h>
-#include <lexbor/css/stylesheet.h>
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -31,128 +29,45 @@ namespace gUIkits {
 
 using namespace style_detail;
 
-class LexborCSSParser {
-public:
-  LexborCSSParser() {
-    parser_ = lxb_css_parser_create();
-    if (!parser_)
-      throw std::runtime_error("Failed to create lexbor");
-    if (lxb_css_parser_init(parser_, nullptr) != LXB_STATUS_OK) {
-      lxb_css_parser_destroy(parser_, true);
-      throw std::runtime_error("Failed to init lexbor");
-    }
-  }
-  ~LexborCSSParser() {
-    if (parser_)
-      lxb_css_parser_destroy(parser_, true);
-  }
-  LexborCSSParser(const LexborCSSParser &) = delete;
-  LexborCSSParser &operator=(const LexborCSSParser &) = delete;
-  lxb_css_stylesheet_t *parse(const char *css, size_t len) {
-    auto *sheet = lxb_css_stylesheet_create(nullptr);
-    if (!sheet)
-      throw std::runtime_error("Failed to create CSS stylesheet");
-    const auto status =
-        lxb_css_stylesheet_parse(sheet, parser_,
-                                 reinterpret_cast<const lxb_char_t *>(css), len);
-    if (status != LXB_STATUS_OK) {
-      lxb_css_stylesheet_destroy(sheet, true);
-      throw std::runtime_error("Failed to parse CSS");
-    }
-    return sheet;
-  }
-  lxb_css_log_t* log() const { return lxb_css_parser_log(parser_); }
+// Rules compiled from component presets or Tailwind utility tokens.
+// Group by one required target key so a style change only visits candidates.
+struct NativeLayer {
+  std::unordered_map<std::string, CompiledAnimationProgram> animations;
+  std::vector<CSSRule> rules;
+  using Index = std::unordered_map<Symbol, std::vector<size_t>, SymbolHash>;
+  Index ids, classes, tags;
+  std::vector<size_t> any;
+  std::unordered_set<Symbol, SymbolHash> generated;
 
-private:
-  lxb_css_parser_t *parser_ = nullptr;
+  void add(ComplexSelector target, DeclarationList props, std::vector<MediaQueryList> media) {
+    if (target.steps.empty() || props.empty()) return;
+    const auto& key = target.steps.back().selector;
+    const auto index = rules.size();
+    if (key.id.id) ids[key.id].push_back(index);
+    else if (!key.classes.empty()) classes[*key.classes.begin()].push_back(index);
+    else if (key.type.id && key.type != Symbol("*")) tags[key.type].push_back(index);
+    else any.push_back(index);
+    const auto priority = calculate_specificity(target);
+    rules.push_back({std::move(target), std::move(props), priority, std::move(media), {}});
+  }
+
+  template<class Visit>
+  void visit(const Element& element, Visit visit_rule) const {
+    auto lookup = [&](const Index& index, Symbol key) {
+      auto it = index.find(key);
+      if (it != index.end())
+        for (auto i : it->second) visit_rule(rules[i], i);
+    };
+    lookup(ids, element.element_id());
+    lookup(tags, element.tag_name());
+    for (auto name : element.classes()) lookup(classes, name);
+    for (auto i : any) visit_rule(rules[i], i);
+  }
 };
-
-
-static bool serialize_rule_to_string(const lxb_css_rule_t* rule,
-                                     std::string& out) {
-  if (!rule) {
-    return false;
-  }
-
-  lexbor_str_t str = {0};
-  const auto status = lxb_css_rule_serialize(
-      rule,
-      [](const lxb_char_t* data, size_t len, void* ctx) -> lxb_status_t {
-        auto* s = static_cast<lexbor_str_t*>(ctx);
-        const size_t current = s->length ? s->length : 0;
-        const size_t new_len = current + len;
-        auto* new_data =
-            static_cast<lxb_char_t*>(realloc(s->data, new_len + 1));
-        if (!new_data) {
-          return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-        }
-        memcpy(new_data + current, data, len);
-        new_data[new_len] = 0;
-        s->data = new_data;
-        s->length = new_len;
-        return LXB_STATUS_OK;
-      },
-      &str);
-  if (status != LXB_STATUS_OK || !str.data) {
-    if (str.data) {
-      free(str.data);
-    }
-    return false;
-  }
-
-  out.assign(reinterpret_cast<char*>(str.data), str.length);
-  free(str.data);
-  return true;
-}
-
-static bool extract_media_prelude_and_block(const lxb_css_rule_at_t* at_rule,
-                                            const std::string& source_css,
-                                            std::string& prelude,
-                                            std::string& block) {
-  std::string serialized;
-  (void) source_css;
-  if (!serialize_rule_to_string(&at_rule->rule, serialized)) {
-    return false;
-  }
-
-  const std::string lowered = to_lower_copy(serialized);
-  const size_t media_pos = lowered.find("@media");
-  if (media_pos == std::string::npos) {
-    return false;
-  }
-
-  const size_t brace_pos = serialized.find('{', media_pos + 6);
-  if (brace_pos == std::string::npos) {
-    return false;
-  }
-
-  prelude = trim_copy(serialized.substr(media_pos + 6, brace_pos - (media_pos + 6)));
-
-  int brace_depth = 1;
-  const size_t block_start = brace_pos + 1;
-  size_t i = block_start;
-  for (; i < serialized.size(); ++i) {
-    if (serialized[i] == '{') {
-      ++brace_depth;
-    } else if (serialized[i] == '}') {
-      --brace_depth;
-      if (brace_depth == 0) {
-        break;
-      }
-    }
-  }
-
-  if (brace_depth != 0 || i <= block_start) {
-    return false;
-  }
-
-  block = serialized.substr(block_start, i - block_start);
-  return true;
-}
-
 
 class StyleEngine::Impl {
 public:
+#ifdef GUIKITS_LEGACY_STYLES
   void parse_css(const std::string &css) {
     stylesheets_.clear();
     const StylesheetId id = next_stylesheet_id_++;
@@ -163,8 +78,7 @@ public:
   void append_css(const std::string& css) {
     const StylesheetId id = next_stylesheet_id_++;
     stylesheets_.push_back({id, css, "<inline>"});
-    const std::string normalized_css = normalize_css_for_parser(css);
-    parse_css_fragment(normalized_css, {});
+    rebuild_stylesheets();
   }
 
   CssLoadResult load_stylesheet(const std::string& css,
@@ -211,6 +125,7 @@ public:
     }
 
     const StylesheetRecord previous = *it;
+    it->native.reset();
     it->css = css;
     it->source = options.source;
     collect_diagnostics_for_ = stylesheet_id;
@@ -234,7 +149,9 @@ public:
     return result;
   }
 
-  bool remove_stylesheet(StylesheetId stylesheet_id) {
+#endif
+
+  bool remove_styles(StylesheetId stylesheet_id) {
     auto it = std::find_if(stylesheets_.begin(), stylesheets_.end(),
                            [stylesheet_id](const StylesheetRecord& sheet) {
                              return sheet.id == stylesheet_id;
@@ -245,6 +162,252 @@ public:
     stylesheets_.erase(it);
     rebuild_stylesheets();
     return true;
+  }
+
+  StylesheetId install_layer(StylesheetId id, std::shared_ptr<NativeLayer> program) {
+    if (!id) {
+      id = next_stylesheet_id_++;
+      stylesheets_.push_back({id, {}, "<native>", std::move(program)});
+    } else {
+      auto it = std::find_if(stylesheets_.begin(), stylesheets_.end(),
+                             [id](const auto& sheet) { return sheet.id == id; });
+      if (it == stylesheets_.end()) throw std::invalid_argument("unknown native layer");
+      it->native = std::move(program);
+    }
+    rebuild_stylesheets();
+    return id;
+  }
+
+  static ComplexSelector compile_target(const JsonValue& path, const std::string& anchor,
+                                        std::string& part, bool nested = false) {
+    ComplexSelector target;
+    if (!path.is_array() || path.empty() || path.size() > 64)
+      throw std::invalid_argument("invalid native target");
+    for (const auto& item : path) {
+      if (!item.is_object() || item.empty()) throw std::invalid_argument("empty target step");
+      auto& step = target.steps.emplace_back();
+      auto& token = step.selector;
+      const auto rel = item.value("via", std::string("ancestor"));
+      if (target.steps.size() > 1) {
+        if (rel == "parent") step.combinator_to_left = SelectorCombinator::Child;
+        else if (rel == "previous") step.combinator_to_left = SelectorCombinator::AdjacentSibling;
+        else if (rel == "sibling") step.combinator_to_left = SelectorCombinator::GeneralSibling;
+        else if (rel == "ancestor") step.combinator_to_left = SelectorCombinator::Descendant;
+        else throw std::invalid_argument("unknown native target relation");
+      }
+      if (item.value("anchor", false)) {
+        if (anchor.empty()) throw std::invalid_argument("missing utility anchor");
+        token.classes.insert(Symbol(anchor));
+      }
+      if (item.contains("has")) {
+        if (nested) throw std::invalid_argument("nested descendant predicate");
+        std::string ignored;
+        token.descendant = std::make_shared<ComplexSelector>(
+            compile_target(item.at("has"), anchor, ignored, true));
+      }
+      if (item.contains("unlessAttr")) token.excluded_attribute = Symbol(item.at("unlessAttr").get<std::string>());
+      if (item.contains("id")) token.id = Symbol(item.at("id").get<std::string>());
+      if (item.contains("tag")) token.type = Symbol(item.at("tag").get<std::string>());
+      if (item.contains("class"))
+        for (const auto& cls : item.at("class")) token.classes.insert(Symbol(cls.get<std::string>()));
+      if (item.contains("except"))
+        token.excluded_classes.emplace_back(item.at("except").get<std::string>());
+      if (item.contains("state"))
+        for (const auto& state : item.at("state")) token.pseudo_classes.emplace_back(state.get<std::string>());
+      if (item.contains("nthChild")) {
+        const auto index = item.at("nthChild").get<int>();
+        if (index < 1) throw std::invalid_argument("expected a positive child index");
+        token.pseudo_functions.emplace_back("nth-child(" + std::to_string(index) + ")");
+      }
+      if (item.value("even", false)) token.pseudo_functions.emplace_back("nth-child(even)");
+      if (item.contains("attrs"))
+        for (const auto& attr : item.at("attrs"))
+          token.attributes.push_back({Symbol(attr[0].get<std::string>()),
+              attr.size() == 2 ? attr[1].get<std::string>() : "", attr.size() == 2});
+      if (item.contains("part")) part = "::" + item.at("part").get<std::string>();
+    }
+    return target;
+  }
+
+  static std::vector<MediaQueryList> variants(const JsonValue& item) {
+    MediaQuery query;
+    auto& constraints = query.constraints;
+    if (item.contains("minWidth"))
+      constraints.push_back({MediaConstraintType::MinWidth, item.at("minWidth").get<float>()});
+    if (item.contains("maxWidth"))
+      constraints.push_back({MediaConstraintType::MaxWidth, item.at("maxWidth").get<float>()});
+    if (item.contains("maxHeight"))
+      constraints.push_back({MediaConstraintType::MaxHeight, item.at("maxHeight").get<float>()});
+    if (item.value("reduceMotion", false))
+      constraints.push_back({MediaConstraintType::PrefersReducedMotionReduce, 0});
+    if (item.value("dark", false))
+      constraints.push_back({MediaConstraintType::PrefersColorSchemeDark, 0});
+    if (!constraints.empty()) return {MediaQueryList{{std::move(query)}}};
+#ifdef GUIKITS_LEGACY_STYLES
+    if (item.contains("media")) return {parse_media_query_list(item.at("media").get<std::string>())};
+#else
+    if (item.contains("media")) throw std::invalid_argument("use native utility media variants");
+#endif
+    return {};
+  }
+
+  // Apply only plain utilities. State, media and descendant constraints belong
+  // to the enclosing recipe and must never be discarded on expansion.
+  static void apply_utilities(const std::string& classes, DeclarationList& props) {
+    const auto& tokens = detail::builtin_utility_catalog()->definitions().at("tokens");
+    std::istringstream words(classes);
+    for (std::string name; words >> name;) {
+      if (tokens.contains(name)) {
+        const auto& token = tokens.at(name);
+        if (token.size() != 2 || !token.contains("decls") || token.value("kind", std::string{}) != "decl")
+          throw std::invalid_argument("expected an unconditional utility: " + name);
+        const auto& decls = token.at("decls");
+        for (auto it = decls.begin(); it != decls.end(); ++it)
+          props.emplace_back(it.key(), it.value().get<std::string>(), false, props.size());
+        continue;
+      }
+
+      // Preserve pixel values exactly, independent of the root font size.
+      static const std::unordered_map<std::string, std::string> arbitrary = {
+        {"w", "width"}, {"h", "height"}, {"min-w", "min-width"}, {"min-h", "min-height"},
+        {"max-w", "max-width"}, {"max-h", "max-height"}, {"m", "margin"}, {"p", "padding"},
+        {"ml", "margin-left"}, {"mr", "margin-right"}, {"mt", "margin-top"}, {"mb", "margin-bottom"},
+        {"pl", "padding-left"}, {"pr", "padding-right"}, {"pt", "padding-top"}, {"pb", "padding-bottom"},
+        {"top", "top"}, {"bottom", "bottom"}, {"left", "left"}, {"right", "right"},
+        {"gap", "gap"}, {"gap-x", "column-gap"}, {"gap-y", "row-gap"}, {"text", "font-size"},
+        {"leading", "line-height"}, {"tracking", "letter-spacing"}, {"rounded", "border-radius"},
+        {"bg", "background-color"}, {"opacity", "opacity"}, {"basis", "flex-basis"}, {"z", "z-index"}
+      };
+      const auto pos = name.find("-[");
+      auto found = arbitrary.find(name.substr(0, pos));
+      if (pos == std::string::npos || pos + 3 >= name.size() || name.back() != ']' || found == arbitrary.end())
+        throw std::invalid_argument("unknown native utility: " + name);
+      const auto value = name.substr(pos + 2, name.size() - pos - 3);
+      const bool text_color = found->first == "text" && (value.front() == '#' || value.rfind("var(", 0) == 0);
+      props.emplace_back(text_color ? "color" : found->second, value, false, props.size());
+    }
+  }
+
+  static CompiledAnimationProgram compile_native_animation(const JsonValue& tracks) {
+    using Id = detail::StylePropertyId;
+    static const std::unordered_map<std::string, Id> properties = {
+        {"translateX", Id::TransformX}, {"translateY", Id::TransformY}, {"opacity", Id::Opacity}};
+    CompiledAnimationProgram animation;
+    for (auto it = tracks.begin(); it != tracks.end(); ++it) {
+      CompiledAnimationTrack track;
+      track.property = detail::style_property_descriptor(properties.at(it.key()));
+      float previous = -1.f;
+      for (const auto& point : it.value()) {
+        if (!point.is_array() || point.size() != 2) throw std::invalid_argument("invalid keyframe");
+        const float offset = point[0].get<float>();
+        const float value = point[1].get<float>();
+        if (!(offset >= 0 && offset <= 1 && offset > previous) || !std::isfinite(value))
+          throw std::invalid_argument("invalid native animation track");
+        track.keyframes.push_back({offset, {&cmeta_type_float, TransitionStorage{value}}});
+        previous = offset;
+      }
+      if (track.keyframes.empty()) throw std::invalid_argument("empty native animation track");
+      animation.tracks.push_back(std::move(track));
+    }
+    return animation;
+  }
+
+  StylesheetId load_native_styles(const std::string& source) {
+    const auto recipes = JsonValue::parse(source);
+    if (!recipes.is_array()) throw std::invalid_argument("expected a native style array");
+    auto program = std::make_shared<NativeLayer>();
+    for (const auto& recipe : recipes) {
+      if (recipe.contains("keyframes")) {
+        program->animations[recipe.at("keyframes").get<std::string>()] =
+            compile_native_animation(recipe.at("tracks"));
+        continue;
+      }
+      DeclarationList properties;
+      if (recipe.contains("apply"))
+        apply_utilities(recipe.at("apply").get<std::string>(), properties);
+      if (recipe.contains("set")) {
+        for (const auto& pair : recipe.at("set")) {
+          if (!pair.is_array() || pair.size() < 2 || pair.size() > 3)
+            throw std::invalid_argument("invalid native style assignment");
+          properties.emplace_back(pair[0].get<std::string>(), pair[1].get<std::string>(),
+                                  pair.size() == 3 && pair[2].get<bool>(), properties.size());
+        }
+      } else if (!recipe.contains("apply")) {
+        throw std::invalid_argument("expected native style assignments or utilities");
+      }
+      const auto media = variants(recipe);
+      for (const auto& path : recipe.at("targets")) {
+        std::string part;
+        auto target = compile_target(path, {}, part);
+        auto props = properties;
+        if (!part.empty()) normalize_selector_props(part, props, program->generated);
+        program->add(std::move(target), std::move(props), media);
+      }
+    }
+    return install_layer(0, std::move(program));
+  }
+
+  StylesheetId set_utilities(StylesheetId id, const tailwind::UtilityCatalog& catalog,
+                             const std::vector<std::string>& tokens) {
+    auto program = std::make_shared<NativeLayer>();
+    const auto& definitions = catalog.definitions().at("tokens");
+    for (const auto& name : tokens) {
+      std::unordered_set<std::string> expanding;
+      auto expand = [&](auto& self, const std::string& key) -> void {
+        const auto& item = definitions.at(key);
+        const auto kind = item.value("kind", std::string{});
+        if (kind == "macro") {
+          if (!expanding.insert(key).second || expanding.size() > 64)
+            throw std::invalid_argument("recursive utility macro: " + key);
+          for (const auto& child : item.at("expand")) self(self, child.template get<std::string>());
+          expanding.erase(key);
+          return;
+        }
+        DeclarationList props;
+        const auto& decls = item.at("decls");
+        for (auto it = decls.begin(); it != decls.end(); ++it)
+          props.emplace_back(it.key(), it.value().get<std::string>(), false, props.size());
+        ComplexSelector target;
+        std::string part = item.value("pseudo", std::string{});
+        if (item.contains("target")) {
+          target = compile_target(item.at("target"), name, part);
+        } else if (item.contains("selector")) {
+#ifdef GUIKITS_LEGACY_STYLES
+          // Explicit relative targets in older catalogs. Never interpolate
+          // a user class name into a selector or serialize its assignments.
+          auto text = item.at("selector").get<std::string>();
+          auto pseudo = text.find("::");
+          if (pseudo != std::string::npos) {
+            part = text.substr(pseudo);
+            text.resize(pseudo);
+          }
+          target = parse_complex_selector(tailwind::detail::replace_all(text, "&", ".__tw_anchor"));
+          for (auto& step : target.steps)
+            if (step.selector.classes.erase(Symbol("__tw_anchor"))) step.selector.classes.insert(Symbol(name));
+#else
+          throw std::invalid_argument("use a structured utility target");
+#endif
+        } else {
+          target.steps.emplace_back().selector.classes.insert(Symbol(name));
+        }
+        if (target.steps.empty()) throw std::invalid_argument("empty utility target");
+        auto& last = target.steps.back().selector;
+        if (item.contains("when")) for (const auto& test : item.at("when")) {
+          const auto type = test.at("type").get<std::string>();
+          const auto key = test.at("name").get<std::string>();
+          if (type == "state") last.pseudo_classes.emplace_back(key);
+          else if (type == "attr") {
+            const bool has = test.contains("equals") || test.contains("value");
+            last.attributes.push_back({Symbol(key), has ? tailwind::detail::quote_json_value(
+                test.at(test.contains("equals") ? "equals" : "value")) : "", has});
+          }
+        }
+        if (!part.empty()) normalize_selector_props(part, props, program->generated);
+        program->add(std::move(target), std::move(props), variants(item));
+      };
+      expand(expand, name);
+    }
+    return install_layer(id, std::move(program));
   }
 
   void apply_styles(Element *elem) {
@@ -287,18 +450,23 @@ public:
     struct MatchedDeclaration {
       uint32_t specificity = 0;
       const CSSDeclaration* declaration = nullptr;
+      size_t layer, order;
     };
 
     // The cascade is declaration-based because !important can differ inside a rule.
     std::vector<MatchedDeclaration> matched_declarations;
-    for (const auto &rule : rules_) {
-      if (rule_matches_media_conditions(rule, elem) &&
-          rule_matches_container_conditions(rule, elem, container_registrations_) &&
-          matches_selector(rule.selector, elem)) {
-        for (const auto& declaration : rule.properties) {
-          matched_declarations.push_back({rule.specificity, &declaration});
+    for (size_t layer = 0; layer < stylesheets_.size(); ++layer) {
+      const auto& sheet = stylesheets_[layer];
+      auto match = [&](const CSSRule& rule, size_t order) {
+        if (rule_matches_media_conditions(rule, elem) &&
+            rule_matches_container_conditions(rule, elem, container_registrations_) &&
+            matches_selector(rule.selector, elem)) {
+          for (const auto& declaration : rule.properties)
+            matched_declarations.push_back({rule.specificity, &declaration, layer, order});
         }
-      }
+      };
+      if (sheet.native) sheet.native->visit(*elem, match);
+      else for (size_t index = sheet.first; index < sheet.last; ++index) match(rules_[index], index);
     }
     std::stable_sort(
         matched_declarations.begin(), matched_declarations.end(),
@@ -309,7 +477,8 @@ public:
           if (lhs.specificity != rhs.specificity) {
             return lhs.specificity < rhs.specificity;
           }
-          return lhs.declaration->source_order < rhs.declaration->source_order;
+          if (lhs.layer != rhs.layer) return lhs.layer < rhs.layer;
+          return lhs.order < rhs.order;
         });
 
     // Step 3: Pass 1 - Apply CSS Variables (--*)
@@ -506,6 +675,8 @@ private:
     StylesheetId id = 0;
     std::string css;
     std::string source;
+    std::shared_ptr<const NativeLayer> native;
+    size_t first = 0, last = 0;
   };
 
   std::vector<StylesheetRecord> stylesheets_;
@@ -518,12 +689,14 @@ private:
   const Element* current_element_ = nullptr;
   uint64_t next_declaration_order_ = 0;
   StylesheetId next_stylesheet_id_ = 1;
+#ifdef GUIKITS_LEGACY_STYLES
   StylesheetId active_stylesheet_id_ = 0;
   StylesheetId collect_diagnostics_for_ = 0;
   std::string active_source_ = "<inline>";
   const std::string* active_source_css_ = nullptr;
   std::vector<CssDiagnostic>* active_diagnostics_ = nullptr;
 
+#endif
   void rebuild_stylesheets() {
     rules_.clear();
     keyframes_.clear();
@@ -531,1085 +704,37 @@ private:
     pseudo_element_properties_.clear();
     container_registrations_.clear();
     next_declaration_order_ = 0;
-    for (const auto& sheet : stylesheets_) {
+    for (auto& sheet : stylesheets_) {
+      if (sheet.native) {
+        for (const auto& [name, animation] : sheet.native->animations)
+          keyframes_[name] = animation;
+        pseudo_element_properties_.insert(sheet.native->generated.begin(), sheet.native->generated.end());
+        for (const auto& rule : sheet.native->rules)
+          collect_selector_pseudo_classes(rule.selector, pseudo_dependencies_);
+        continue;
+      }
+#ifdef GUIKITS_LEGACY_STYLES
+      sheet.first = rules_.size();
       active_stylesheet_id_ = sheet.id;
       active_source_ = sheet.source.empty() ? "<inline>" : sheet.source;
       const std::string normalized_css = normalize_css_for_parser(sheet.css);
       active_source_css_ = &normalized_css;
       parse_css_fragment(normalized_css, {});
+      sheet.last = rules_.size();
       active_source_css_ = nullptr;
+#endif
     }
+#ifdef GUIKITS_LEGACY_STYLES
     active_stylesheet_id_ = 0;
+#endif
   }
 
-  std::pair<size_t, size_t> source_position(const lxb_char_t* position) const {
-    if (!active_source_css_ || !position || active_source_css_->empty()) {
-      return {0, 0};
-    }
-    const auto* begin = reinterpret_cast<const lxb_char_t*>(active_source_css_->data());
-    const auto* end = begin + active_source_css_->size();
-    if (position < begin || position > end) {
-      return {0, 0};
-    }
-    const size_t offset = static_cast<size_t>(position - begin);
-    size_t line = 1;
-    size_t column = 1;
-    for (size_t i = 0; i < offset; ++i) {
-      if ((*active_source_css_)[i] == '\n') {
-        ++line;
-        column = 1;
-      } else {
-        ++column;
-      }
-    }
-    return {line, column};
-  }
-
-  void add_diagnostic(CssDiagnosticSeverity severity,
-                      const std::string& selector,
-                      const std::string& property,
-                      const std::string& value,
-                      const std::string& message,
-                      const lxb_char_t* position = nullptr) {
-    if (!active_diagnostics_ || active_stylesheet_id_ != collect_diagnostics_for_) {
-      return;
-    }
-    const auto [line, column] = source_position(position);
-    active_diagnostics_->push_back({severity, active_source_, line, column,
-                                    selector, property, value, message});
-  }
-
-  static bool starts_with_at_rule_keyword(const std::string& css, size_t pos,
-                                          const std::string& keyword) {
-    if (pos + keyword.size() > css.size()) {
-      return false;
-    }
-    for (size_t i = 0; i < keyword.size(); ++i) {
-      if (std::tolower(static_cast<unsigned char>(css[pos + i])) !=
-          std::tolower(static_cast<unsigned char>(keyword[i]))) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  static bool starts_with_media_at_rule(const std::string& css, size_t pos) {
-    return starts_with_at_rule_keyword(css, pos, "@media");
-  }
-
-  static bool starts_with_container_at_rule(const std::string& css, size_t pos) {
-    return starts_with_at_rule_keyword(css, pos, "@container");
-  }
-
-  static bool starts_with_supports_at_rule(const std::string& css, size_t pos) {
-    return starts_with_at_rule_keyword(css, pos, "@supports");
-  }
-
-  static bool starts_with_keyframes_at_rule(const std::string& css, size_t pos) {
-    return starts_with_at_rule_keyword(css, pos, "@keyframes") ||
-           starts_with_at_rule_keyword(css, pos, "@-webkit-keyframes");
-  }
-
-  static bool has_outer_parentheses(const std::string& expr) {
-    if (expr.size() < 2 || expr.front() != '(' || expr.back() != ')') {
-      return false;
-    }
-    int depth = 0;
-    for (size_t i = 0; i < expr.size(); ++i) {
-      if (expr[i] == '(') {
-        ++depth;
-      } else if (expr[i] == ')') {
-        --depth;
-        if (depth == 0 && i + 1 < expr.size()) {
-          return false;
-        }
-      }
-      if (depth < 0) {
-        return false;
-      }
-    }
-    return depth == 0;
-  }
-
-  static bool split_supports_expression(const std::string& expr,
-                                        const std::string& op,
-                                        std::vector<std::string>& parts) {
-    const std::string lowered = to_lower_copy(expr);
-    const std::string needle = " " + op + " ";
-    std::string current;
-    int paren_depth = 0;
-
-    for (size_t i = 0; i < expr.size(); ++i) {
-      const char ch = expr[i];
-      if (ch == '(') {
-        ++paren_depth;
-      } else if (ch == ')' && paren_depth > 0) {
-        --paren_depth;
-      }
-
-      if (paren_depth == 0 &&
-          i + needle.size() <= lowered.size() &&
-          lowered.compare(i, needle.size(), needle) == 0) {
-        const std::string trimmed = trim_copy(current);
-        if (trimmed.empty()) {
-          return false;
-        }
-        parts.push_back(trimmed);
-        current.clear();
-        i += needle.size() - 1;
-        continue;
-      }
-
-      current.push_back(ch);
-    }
-
-    const std::string tail = trim_copy(current);
-    if (tail.empty()) {
-      return false;
-    }
-    parts.push_back(tail);
-    return parts.size() > 1;
-  }
-
-  static bool supports_property_name(std::string property) {
-    property = to_lower_copy(trim_copy(property));
-    if (property.empty()) {
-      return false;
-    }
-    if (property.rfind("--", 0) == 0) {
-      return true;
-    }
-    if (property == "-webkit-backdrop-filter") {
-      property = "backdrop-filter";
-    } else if (property == "-webkit-appearance") {
-      property = "appearance";
-    }
-
-    static const std::unordered_set<std::string> supported = {
-        "width",        "height",        "inline-size",     "block-size",
-        "aspect-ratio", "min-width",     "max-width",       "min-height",
-        "max-height",   "min-inline-size","max-inline-size", "min-block-size",
-        "max-block-size","padding",
-        "padding-top",  "padding-right", "padding-bottom",  "padding-left",
-        "padding-inline", "padding-inline-start", "padding-inline-end",
-        "padding-block", "padding-block-start", "padding-block-end",
-        "margin",       "margin-top",    "margin-right",    "margin-bottom",
-        "margin-left",  "margin-inline", "margin-inline-start",
-        "margin-inline-end", "margin-block", "margin-block-start",
-        "margin-block-end", "border",        "border-top",      "border-right",
-        "border-bottom","border-left",   "border-inline",   "border-inline-start",
-        "border-inline-end","border-block","border-block-start","border-block-end",
-        "border-style", "border-width",  "border-top-width","border-right-width",
-        "border-bottom-width","border-left-width","border-top-style","border-right-style",
-        "border-bottom-style","border-left-style","border-top-color","border-right-color",
-        "border-bottom-color","border-left-color","border-inline-width",
-        "border-inline-start-width","border-inline-end-width","border-block-width",
-        "border-block-start-width","border-block-end-width","border-inline-style",
-        "border-inline-start-style","border-inline-end-style","border-block-style",
-        "border-block-start-style","border-block-end-style","border-inline-color",
-        "border-inline-start-color","border-inline-end-color","border-block-color",
-        "border-block-start-color","border-block-end-color","border-radius",
-        "border-top-left-radius","border-top-right-radius",
-        "border-bottom-right-radius","border-bottom-left-radius",
-        "border-start-start-radius","border-start-end-radius",
-        "border-end-end-radius","border-end-start-radius",
-        "border-color","box-sizing",   "display",
-        "position",     "inset",         "inset-x",         "inset-y",
-        "inset-inline", "inset-inline-start", "inset-inline-end",
-        "inset-block", "inset-block-start", "inset-block-end",
-        "top",          "right",         "bottom",          "left",
-        "z-index",      "flex-direction","justify-content", "align-items",
-        "align-content","align-self",    "justify-items",   "justify-self",
-        "place-content","place-items",   "place-self",      "gap",
-        "flex-grow",    "flex-shrink",   "flex-basis",      "flex-wrap",
-        "flex",         "grid-template-columns",            "grid-template-rows",
-        "grid-template-areas", "grid-auto-flow","grid-auto-columns", "grid-auto-rows",
-        "grid-column",  "grid-row",      "grid-area",       "row-gap",         "column-gap",
-        "font-size",    "font-family",   "font-weight",     "font-style",
-        "line-height",  "direction",     "unicode-bidi",    "text-align",
-        "text-align-last",
-        "text-decoration",
-        "text-decoration-line",
-        "text-decoration-color","text-decoration-style","text-decoration-thickness",
-        "text-underline-offset","text-transform",
-        "letter-spacing","word-spacing","text-indent","tab-size","text-shadow","font-variant-numeric","vertical-align","white-space",    "text-wrap",    "text-wrap-mode",    "text-overflow",
-        "overflow-wrap","word-break",   "max-lines",    "line-clamp",
-        "-webkit-line-clamp",
-        "object-fit",   "object-position","caret-color",    "accent-color",
-        "color",        "background-color","background-image","background-position",
-        "background-position-x","background-position-y",
-        "background-size","background-repeat","background-clip","background-origin",
-        "background", "clip-path", "filter",
-        "backdrop-filter","-webkit-backdrop-filter","cursor",      "appearance",
-        "-webkit-appearance","user-select","-webkit-user-select","touch-action","color-scheme",
-        "-webkit-color-scheme","opacity",
-        "visibility",   "pointer-events","overflow",        "overflow-x",
-        "overflow-y",   "scrollbar-width","scrollbar-color","translate",
-        "scale",        "rotate",       "transform",       "transform-origin","box-shadow",
-        "outline",      "outline-width", "outline-style", "outline-color",
-        "outline-offset", "content",
-        "ring",         "ring-width",    "ring-color",      "ring-offset",
-        "ring-offset-color",
-        "scroll-padding","scroll-padding-top","scroll-padding-right",
-        "scroll-padding-bottom","scroll-padding-left","scroll-padding-inline",
-        "scroll-padding-inline-start","scroll-padding-inline-end",
-        "scroll-padding-block","scroll-padding-block-start",
-        "scroll-padding-block-end","scroll-margin","scroll-margin-top",
-        "scroll-margin-right","scroll-margin-bottom","scroll-margin-left",
-        "scroll-margin-inline","scroll-margin-inline-start",
-        "scroll-margin-inline-end","scroll-margin-block",
-        "scroll-margin-block-start","scroll-margin-block-end",
-        "transition",   "transition-property","transition-duration",
-        "transition-delay","transition-timing-function",    "animation",
-        "animation-name","animation-duration","animation-delay",
-        "animation-timing-function","animation-iteration-count",
-        "animation-fill-mode","animation-direction","animation-play-state",
-        "container-type","container-name"};
-    return supported.count(property) > 0;
-  }
-
-  static bool supports_selector_query(const std::string& query) {
-    const std::string trimmed = trim_copy(query);
-    if (trimmed.empty()) {
-      return false;
-    }
-    return !parse_complex_selector(trimmed).steps.empty();
-  }
-
-  static bool evaluate_supports_condition(const std::string& raw) {
-    std::string expr = trim_copy(raw);
-    if (expr.empty()) {
-      return false;
-    }
-
-    while (has_outer_parentheses(expr)) {
-      expr = trim_copy(expr.substr(1, expr.size() - 2));
-    }
-
-    const std::string lowered = to_lower_copy(expr);
-    if (lowered.rfind("not ", 0) == 0) {
-      return !evaluate_supports_condition(expr.substr(4));
-    }
-
-    std::vector<std::string> parts;
-    if (split_supports_expression(expr, "or", parts)) {
-      for (const auto& part : parts) {
-        if (evaluate_supports_condition(part)) {
-          return true;
-        }
-      }
-      return false;
-    }
-
-    parts.clear();
-    if (split_supports_expression(expr, "and", parts)) {
-      for (const auto& part : parts) {
-        if (!evaluate_supports_condition(part)) {
-          return false;
-        }
-      }
-      return true;
-    }
-
-    const std::string atom = trim_copy(expr);
-    if (atom.size() > 10 &&
-        to_lower_copy(atom).rfind("selector(", 0) == 0 &&
-        atom.back() == ')') {
-      return supports_selector_query(atom.substr(9, atom.size() - 10));
-    }
-
-    const size_t colon = find_top_level_colon(atom);
-    if (colon == std::string::npos) {
-      return false;
-    }
-    const std::string property = trim_copy(atom.substr(0, colon));
-    const std::string value = trim_copy(atom.substr(colon + 1));
-    return !value.empty() && supports_property_name(property);
-  }
-
-  static bool extract_at_rule_block(const std::string& css, size_t at_pos,
-                                    size_t keyword_len, std::string& prelude,
-                                    std::string& block, size_t& rule_end) {
-    const size_t prelude_start = at_pos + keyword_len;
-    const size_t block_open = css.find('{', prelude_start);
-    if (block_open == std::string::npos) {
-      return false;
-    }
-
-    int block_depth = 1;
-    size_t block_close = block_open + 1;
-    for (; block_close < css.size(); ++block_close) {
-      if (css[block_close] == '{') {
-        ++block_depth;
-      } else if (css[block_close] == '}') {
-        --block_depth;
-        if (block_depth == 0) {
-          break;
-        }
-      }
-    }
-    if (block_depth != 0 || block_close >= css.size()) {
-      return false;
-    }
-
-    prelude = trim_copy(css.substr(prelude_start, block_open - prelude_start));
-    block = css.substr(block_open + 1, block_close - block_open - 1);
-    rule_end = block_close + 1;
-    return true;
-  }
-
-  static void parse_declarations_from_block(
-      const std::string& block, DeclarationList& props) {
-    std::string current;
-    int paren_depth = 0;
-
-    auto flush_current = [&]() {
-      const std::string decl = trim_copy(current);
-      current.clear();
-      if (decl.empty()) {
-        return;
-      }
-
-      size_t colon = std::string::npos;
-      int nested_paren_depth = 0;
-      for (size_t i = 0; i < decl.size(); ++i) {
-        if (decl[i] == '(') {
-          ++nested_paren_depth;
-        } else if (decl[i] == ')' && nested_paren_depth > 0) {
-          --nested_paren_depth;
-        } else if (decl[i] == ':' && nested_paren_depth == 0) {
-          colon = i;
-          break;
-        }
-      }
-      if (colon == std::string::npos) {
-        return;
-      }
-
-      const std::string name = trim_copy(decl.substr(0, colon));
-      const std::string value = trim_copy(decl.substr(colon + 1));
-      if (!name.empty() && !value.empty()) {
-        props.push_back({name, value, false, 0});
-      }
-    };
-
-    for (char ch : block) {
-      if (ch == '(') {
-        ++paren_depth;
-      } else if (ch == ')' && paren_depth > 0) {
-        --paren_depth;
-      }
-
-      if (ch == ';' && paren_depth == 0) {
-        flush_current();
-        continue;
-      }
-
-      current.push_back(ch);
-    }
-
-    flush_current();
-  }
-
-  static void parse_declarations_from_block(
-      const std::string& block, std::map<std::string, std::string>& props) {
-    std::string current;
-    int paren_depth = 0;
-
-    auto flush_current = [&]() {
-      const std::string decl = trim_copy(current);
-      current.clear();
-      if (decl.empty()) {
-        return;
-      }
-
-      size_t colon = std::string::npos;
-      int nested_paren_depth = 0;
-      for (size_t i = 0; i < decl.size(); ++i) {
-        if (decl[i] == '(') {
-          ++nested_paren_depth;
-        } else if (decl[i] == ')' && nested_paren_depth > 0) {
-          --nested_paren_depth;
-        } else if (decl[i] == ':' && nested_paren_depth == 0) {
-          colon = i;
-          break;
-        }
-      }
-      if (colon == std::string::npos) {
-        return;
-      }
-
-      const std::string name = trim_copy(decl.substr(0, colon));
-      const std::string value = trim_copy(decl.substr(colon + 1));
-      if (!name.empty() && !value.empty()) {
-        props[name] = value;
-      }
-    };
-
-    for (char ch : block) {
-      if (ch == '(') {
-        ++paren_depth;
-      } else if (ch == ')' && paren_depth > 0) {
-        --paren_depth;
-      }
-
-      if (ch == ';' && paren_depth == 0) {
-        flush_current();
-        continue;
-      }
-
-      current.push_back(ch);
-    }
-
-    flush_current();
-  }
-
-  static std::vector<float> parse_keyframe_offsets(
-      const std::string& selector_text) {
-    std::vector<float> offsets;
-    for (const auto& token : split_selector_list(selector_text)) {
-      const std::string lowered = to_lower_copy(trim_copy(token));
-      if (lowered == "from") {
-        offsets.push_back(0.0f);
-      } else if (lowered == "to") {
-        offsets.push_back(1.0f);
-      } else if (!lowered.empty() && lowered.back() == '%') {
-        offsets.push_back(std::stof(lowered.substr(0, lowered.size() - 1)) /
-                          100.0f);
-      }
-    }
-    return offsets;
-  }
-
-  void parse_keyframes_rule(const std::string& name, const std::string& block) {
-    if (name.empty() || block.empty()) {
-      return;
-    }
-
-    struct TrackBuilder {
-      const detail::StylePropertyDesc* property = nullptr;
-      std::map<float, TransitionValue> values;
-    };
-    std::map<detail::StylePropertyId, TrackBuilder> compiled_tracks;
-
-    const auto descriptor = [](detail::StylePropertyId id) {
-      return detail::style_property_descriptor(id);
-    };
-    const auto append_value = [&](float offset,
-                                  const detail::StylePropertyDesc& property,
-                                  const ComputedStyle& style) {
-      TransitionValue value;
-      if (detail::style_value_type_matches(property.type,
-                                           &cmeta_type_float)) {
-        float scalar = 0.0f;
-        if (!detail::style_property_read(property, style, &cmeta_type_float,
-                                         &scalar)) {
-          return false;
-        }
-        value = {&cmeta_type_float, TransitionStorage{scalar}};
-      } else if (detail::style_value_type_matches(
-                     property.type, &stun::graphics::cmeta_type_color)) {
-        Color color;
-        if (!detail::style_property_read(
-                property, style, &stun::graphics::cmeta_type_color, &color)) {
-          return false;
-        }
-        value = {&stun::graphics::cmeta_type_color, TransitionStorage{color}};
-      } else {
-        return false;
-      }
-
-      auto& track = compiled_tracks[property.id];
-      track.property = &property;
-      track.values[offset] = std::move(value);
-      return true;
-    };
-    const auto report_invalid = [&](const std::string& property,
-                                    const std::string& value) {
-      add_diagnostic(CssDiagnosticSeverity::Error, "@keyframes " + name,
-                     property, value,
-                     "invalid value for typed animation property");
-    };
-    const auto is_concrete_length = [](const std::string& token) {
-      return detail::parse_css_context_independent_length_literal(token)
-          .is_concrete();
-    };
-    const auto is_concrete_number = [](const std::string& token) {
-      return detail::parse_css_number_literal(token).is_concrete();
-    };
-    const auto is_concrete_angle = [](const std::string& token) {
-      return detail::parse_css_angle_literal(token).is_concrete();
-    };
-    const auto valid_transform = [&](const std::string& raw_value) {
-      const std::string value = trim_copy(raw_value);
-      if (to_lower_copy(value) == "none") {
-        return true;
-      }
-
-      bool parsed_function = false;
-      size_t position = 0;
-      while (position < value.size()) {
-        position = skip_selector_ws(value, position);
-        if (position >= value.size()) {
-          break;
-        }
-        const std::string function =
-            to_lower_copy(parse_identifier_token(value, position));
-        position = skip_selector_ws(value, position);
-        if (function.empty() || position >= value.size() ||
-            value[position] != '(') {
-          return false;
-        }
-        const std::string inner =
-            parse_balanced_token(value, position, '(', ')');
-        const auto args = split_transform_arguments(inner);
-        const auto all_lengths = [&] {
-          return std::all_of(args.begin(), args.end(), is_concrete_length);
-        };
-        const auto all_numbers = [&] {
-          return std::all_of(args.begin(), args.end(), is_concrete_number);
-        };
-
-        bool valid = false;
-        if (function == "translate") {
-          valid = args.size() >= 1 && args.size() <= 2 && all_lengths();
-        } else if (function == "translate3d") {
-          valid = args.size() == 3 && is_concrete_length(args[0]) &&
-                  is_concrete_length(args[1]) && is_concrete_number(args[2]);
-        } else if (function == "translatex" || function == "translatey") {
-          valid = args.size() == 1 && is_concrete_length(args[0]);
-        } else if (function == "scale") {
-          valid = args.size() >= 1 && args.size() <= 2 && all_numbers();
-        } else if (function == "scale3d") {
-          valid = args.size() == 3 && all_numbers();
-        } else if (function == "scalex" || function == "scaley") {
-          valid = args.size() == 1 && is_concrete_number(args[0]);
-        } else if (function == "rotate" || function == "rotatez") {
-          valid = args.size() == 1 && is_concrete_angle(args[0]);
-        } else if (function == "matrix") {
-          valid = args.size() == 6 && is_concrete_number(args[0]) &&
-                  is_concrete_number(args[1]) &&
-                  is_concrete_number(args[2]) &&
-                  is_concrete_number(args[3]) &&
-                  is_concrete_length(args[4]) &&
-                  is_concrete_length(args[5]);
-        } else if (function == "skewx" || function == "skewy") {
-          valid = args.size() == 1 && is_concrete_angle(args[0]);
-        } else if (function == "skew") {
-          valid = args.size() >= 1 && args.size() <= 2 &&
-                  std::all_of(args.begin(), args.end(), is_concrete_angle);
-        }
-        if (!valid) {
-          return false;
-        }
-        parsed_function = true;
-      }
-      return parsed_function;
-    };
-    const auto compile_declaration = [&](float offset,
-                                         const std::string& raw_property,
-                                         const std::string& raw_value) {
-      const std::string property = to_lower_copy(trim_copy(raw_property));
-      const std::string value = trim_copy(raw_value);
-      std::vector<const detail::StylePropertyDesc*> targets;
-
-      const auto append_target = [&](detail::StylePropertyId id) {
-        const auto* target = descriptor(id);
-        if (target &&
-            (target->flags & detail::STYLE_PROPERTY_ANIMATABLE) != 0u) {
-          targets.push_back(target);
-        }
-      };
-
-      if (property == "transform") {
-        append_target(detail::StylePropertyId::TransformX);
-        append_target(detail::StylePropertyId::TransformY);
-        append_target(detail::StylePropertyId::TransformScale);
-        append_target(detail::StylePropertyId::TransformScaleX);
-        append_target(detail::StylePropertyId::TransformScaleY);
-        append_target(detail::StylePropertyId::TransformRotate);
-      } else if (property == "box-shadow") {
-        append_target(detail::StylePropertyId::BoxShadowOffsetX);
-        append_target(detail::StylePropertyId::BoxShadowOffsetY);
-        append_target(detail::StylePropertyId::BoxShadowBlur);
-        append_target(detail::StylePropertyId::BoxShadowSpread);
-        append_target(detail::StylePropertyId::BoxShadowColor);
-      } else if (property == "background") {
-        append_target(detail::StylePropertyId::BackgroundColor);
-      } else if (const auto* exact =
-                     detail::style_property_find(raw_property)) {
-        switch (exact->id) {
-        case detail::StylePropertyId::Opacity:
-        case detail::StylePropertyId::BackgroundColor:
-        case detail::StylePropertyId::TextColor:
-        case detail::StylePropertyId::BorderColor:
-        case detail::StylePropertyId::FontSize:
-        case detail::StylePropertyId::OutlineWidth:
-        case detail::StylePropertyId::OutlineOffset:
-        case detail::StylePropertyId::OutlineColor:
-        case detail::StylePropertyId::RingWidth:
-        case detail::StylePropertyId::RingOffset:
-        case detail::StylePropertyId::RingColor:
-        case detail::StylePropertyId::RingOffsetColor:
-          append_target(exact->id);
-          break;
-        default:
-          break;
-        }
-      }
-
-      if (targets.empty()) {
-        return;
-      }
-
-      if (property == "opacity") {
-        const auto literal =
-            detail::compile_css_literal(targets.front(), value);
-        if (!literal.has_value() ||
-            !detail::style_value_type_matches(literal.type,
-                                              &cmeta_type_float)) {
-          report_invalid(raw_property, raw_value);
-          return;
-        }
-      }
-      if (property == "transform" && !valid_transform(value)) {
-        report_invalid(raw_property, raw_value);
-        return;
-      }
-      const bool color_target = std::all_of(
-          targets.begin(), targets.end(), [](const auto* target) {
-            return target && detail::style_value_type_matches(
-                                 target->type, &stun::graphics::cmeta_type_color);
-          });
-      if (color_target && property != "box-shadow" &&
-          !detail::parse_css_color_literal(value).is_concrete()) {
-        report_invalid(raw_property, raw_value);
-        return;
-      }
-
-      ComputedStyle parsed;
-      try {
-        apply_property(property, value, &parsed);
-      } catch (...) {
-        report_invalid(raw_property, raw_value);
-        return;
-      }
-      if (property == "box-shadow" &&
-          to_lower_copy(value) != "none" && !parsed.has_shadow) {
-        report_invalid(raw_property, raw_value);
-        return;
-      }
-
-      for (const auto* target : targets) {
-        if (!append_value(offset, *target, parsed)) {
-          report_invalid(raw_property, raw_value);
-          return;
-        }
-      }
-    };
-
-    size_t segment_start = 0;
-    size_t i = 0;
-    int brace_depth = 0;
-
-    while (i < block.size()) {
-      if (block[i] == '{') {
-        if (brace_depth == 0) {
-          const std::string selector_text =
-              trim_copy(block.substr(segment_start, i - segment_start));
-          int inner_depth = 1;
-          const size_t content_start = i + 1;
-          size_t block_close = content_start;
-          for (; block_close < block.size(); ++block_close) {
-            if (block[block_close] == '{') {
-              ++inner_depth;
-            } else if (block[block_close] == '}') {
-              --inner_depth;
-              if (inner_depth == 0) {
-                break;
-              }
-            }
-          }
-          if (inner_depth != 0 || block_close >= block.size()) {
-            break;
-          }
-
-          std::map<std::string, std::string> props;
-          parse_declarations_from_block(
-              block.substr(content_start, block_close - content_start), props);
-          if (!props.empty()) {
-            for (float offset : parse_keyframe_offsets(selector_text)) {
-              for (const auto& [property, value] : props) {
-                compile_declaration(offset, property, value);
-              }
-            }
-          }
-
-          i = block_close + 1;
-          segment_start = i;
-          continue;
-        }
-        ++brace_depth;
-      } else if (block[i] == '}' && brace_depth > 0) {
-        --brace_depth;
-      }
-      ++i;
-    }
-
-    if (compiled_tracks.empty()) {
-      return;
-    }
-
-    CompiledAnimationProgram program;
-    program.tracks.reserve(compiled_tracks.size());
-    for (auto& [property_id, builder] : compiled_tracks) {
-      (void)property_id;
-      CompiledAnimationTrack track;
-      track.property = builder.property;
-      track.keyframes.reserve(builder.values.size());
-      for (auto& [offset, value] : builder.values) {
-        track.keyframes.push_back({offset, std::move(value)});
-      }
-      program.tracks.push_back(std::move(track));
-    }
-    keyframes_[name] = std::move(program);
-  }
-
-  void parse_plain_css_fragment(
-      const std::string& css,
-      const std::vector<MediaQueryList>& media_conditions,
-      const std::vector<ContainerQueryList>& container_conditions) {
-    if (trim_copy(css).empty()) {
-      return;
-    }
-
-    LexborCSSParser parser;
-    auto* sheet = parser.parse(css.c_str(), css.size());
-    extract_rules(sheet, media_conditions, container_conditions, css);
-    if (auto* log = parser.log()) {
-      for (size_t i = 0; i < lxb_css_log_length(log); ++i) {
-        auto* message = static_cast<lxb_css_log_message_t*>(
-            lexbor_array_obj_get(&log->messages, i));
-        if (!message || !message->text.data) {
-          continue;
-        }
-        const CssDiagnosticSeverity severity =
-            message->type == LXB_CSS_LOG_ERROR ||
-                    message->type == LXB_CSS_LOG_SYNTAX_ERROR
-                ? CssDiagnosticSeverity::Error
-                : CssDiagnosticSeverity::Warning;
-        add_diagnostic(
-            severity, {}, {}, {},
-            std::string(reinterpret_cast<const char*>(message->text.data),
-                        message->text.length));
-      }
-    }
-    lxb_css_stylesheet_destroy(sheet, true);
-  }
-
-  void parse_css_fragment(const std::string& css,
-                          const std::vector<MediaQueryList>& media_conditions,
-                          const std::vector<ContainerQueryList>&
-                              container_conditions = {}) {
-    size_t segment_start = 0;
-    size_t i = 0;
-    int brace_depth = 0;
-
-    while (i < css.size()) {
-      const char ch = css[i];
-      if (ch == '{') {
-        ++brace_depth;
-        ++i;
-        continue;
-      }
-      if (ch == '}') {
-        if (brace_depth > 0) {
-          --brace_depth;
-        }
-        ++i;
-        continue;
-      }
-
-      if (brace_depth == 0 && starts_with_media_at_rule(css, i)) {
-        parse_plain_css_fragment(css.substr(segment_start, i - segment_start),
-                                 media_conditions, container_conditions);
-
-        std::string prelude;
-        std::string block;
-        size_t rule_end = i;
-        if (!extract_at_rule_block(css, i, 6, prelude, block, rule_end)) {
-          break;
-        }
-        MediaQueryList media_list = parse_media_query_list(prelude);
-        if (!media_list.queries.empty()) {
-          std::vector<MediaQueryList> nested_media_conditions =
-              media_conditions;
-          nested_media_conditions.push_back(std::move(media_list));
-          parse_css_fragment(block, nested_media_conditions, container_conditions);
-        }
-
-        i = rule_end;
-        segment_start = i;
-        continue;
-      }
-
-      if (brace_depth == 0 && starts_with_container_at_rule(css, i)) {
-        parse_plain_css_fragment(css.substr(segment_start, i - segment_start),
-                                 media_conditions, container_conditions);
-
-        std::string prelude;
-        std::string block;
-        size_t rule_end = i;
-        if (!extract_at_rule_block(css, i, 10, prelude, block, rule_end)) {
-          break;
-        }
-        ContainerQueryList container_list = parse_container_query_list(prelude);
-        if (!container_list.queries.empty()) {
-          std::vector<ContainerQueryList> nested_container_conditions =
-              container_conditions;
-          nested_container_conditions.push_back(std::move(container_list));
-          parse_css_fragment(block, media_conditions, nested_container_conditions);
-        }
-
-        i = rule_end;
-        segment_start = i;
-        continue;
-      }
-
-      if (brace_depth == 0 && starts_with_supports_at_rule(css, i)) {
-        parse_plain_css_fragment(css.substr(segment_start, i - segment_start),
-                                 media_conditions, container_conditions);
-
-        std::string prelude;
-        std::string block;
-        size_t rule_end = i;
-        if (!extract_at_rule_block(css, i, 9, prelude, block, rule_end)) {
-          break;
-        }
-        if (evaluate_supports_condition(prelude)) {
-          parse_css_fragment(block, media_conditions, container_conditions);
-        }
-
-        i = rule_end;
-        segment_start = i;
-        continue;
-      }
-
-      if (brace_depth == 0 && starts_with_keyframes_at_rule(css, i)) {
-        parse_plain_css_fragment(css.substr(segment_start, i - segment_start),
-                                 media_conditions, container_conditions);
-
-        const size_t keyword_len =
-            starts_with_at_rule_keyword(css, i, "@-webkit-keyframes") ? 18 : 10;
-        std::string prelude;
-        std::string block;
-        size_t rule_end = i;
-        if (!extract_at_rule_block(css, i, keyword_len, prelude, block,
-                                   rule_end)) {
-          break;
-        }
-
-        parse_keyframes_rule(prelude, block);
-        i = rule_end;
-        segment_start = i;
-        continue;
-      }
-
-      ++i;
-    }
-
-    parse_plain_css_fragment(css.substr(segment_start), media_conditions,
-                             container_conditions);
-  }
-
-  void extract_rules(lxb_css_stylesheet_t *sheet,
-                     const std::vector<MediaQueryList>& media_conditions = {},
-                     const std::vector<ContainerQueryList>&
-                         container_conditions = {},
-                     const std::string& source_css = "") {
-    if (!sheet || !sheet->root)
-      return;
-    lxb_css_rule_t *rule = nullptr;
-    if (sheet->root->type == LXB_CSS_RULE_LIST) {
-      rule = lxb_css_rule_list(sheet->root)->first;
-    } else {
-      rule = sheet->root;
-    }
-    while (rule) {
-      if (rule->type == LXB_CSS_RULE_STYLE) {
-        extract_style_rule(lxb_css_rule_style(rule), media_conditions,
-                           container_conditions);
-      } else if (rule->type == LXB_CSS_RULE_AT_RULE) {
-        extract_at_rule(lxb_css_rule_at(rule), media_conditions,
-                        container_conditions, source_css);
-      }
-      rule = rule->next;
-    }
-  }
-
-  void extract_style_rule(
-      lxb_css_rule_style_t *style_rule,
-      const std::vector<MediaQueryList>& media_conditions,
-      const std::vector<ContainerQueryList>& container_conditions) {
-    if (!style_rule)
-      return;
-    std::string selector_text = get_selector_text(style_rule);
-    if (selector_text.empty())
-      return;
-
-    DeclarationList props;
-    extract_declarations(style_rule, props);
-    props.erase(std::remove_if(props.begin(), props.end(),
-                               [&](const CSSDeclaration& declaration) {
-      if (!supports_property_name(declaration.property)) {
-        add_diagnostic(CssDiagnosticSeverity::Warning, selector_text,
-                       declaration.property, declaration.value,
-                       "unsupported CSS property");
-      }
-      const std::string property = to_lower_copy(declaration.property);
-      const std::string value = to_lower_copy(trim_copy(declaration.value));
-      const bool is_size = property == "width" || property == "height" ||
-                           property == "inline-size" || property == "block-size";
-      if (is_size && value != "auto" && value.find("var(") == std::string::npos &&
-          std::isnan(detail::parse_css_length(value))) {
-        add_diagnostic(CssDiagnosticSeverity::Warning, selector_text,
-                       declaration.property, declaration.value,
-                       "invalid CSS size value");
-        return true;
-      }
-      return false;
-    }), props.end());
-    if (!props.empty()) {
-      for (const auto& selector : split_selector_list(selector_text)) {
-        collect_selector_text_pseudo_classes(selector, pseudo_dependencies_);
-        collect_selector_pseudo_classes(parse_complex_selector(selector),
-                                        pseudo_dependencies_);
-        std::string normalized_selector = selector;
-        DeclarationList normalized_props = props;
-        normalize_selector_props(normalized_selector, normalized_props);
-        collect_selector_text_pseudo_classes(normalized_selector,
-                                             pseudo_dependencies_);
-        if (normalized_selector.empty() || normalized_props.empty()) {
-          continue;
-        }
-        ComplexSelector parsed_sel = parse_complex_selector(normalized_selector);
-        CSSRule rule{parsed_sel, normalized_props,
-                     calculate_specificity(parsed_sel), media_conditions,
-                     container_conditions};
-        collect_selector_pseudo_classes(parsed_sel, pseudo_dependencies_);
-        rules_.push_back(rule);
-      }
-    }
-  }
-
-  void extract_at_rule(
-      lxb_css_rule_at_t* at_rule,
-      const std::vector<MediaQueryList>& parent_media_conditions,
-      const std::vector<ContainerQueryList>& parent_container_conditions,
-      const std::string& source_css) {
-    if (!at_rule || at_rule->type != LXB_CSS_AT_RULE_MEDIA) {
-      return;
-    }
-
-    std::string prelude;
-    std::string block;
-    if (!extract_media_prelude_and_block(at_rule, source_css, prelude, block)) {
-      return;
-    }
-
-    MediaQueryList media_list = parse_media_query_list(prelude);
-    if (media_list.queries.empty()) {
-      return;
-    }
-
-    std::vector<MediaQueryList> nested_media_conditions = parent_media_conditions;
-    nested_media_conditions.push_back(std::move(media_list));
-
-    LexborCSSParser parser;
-    const std::string normalized_block = normalize_css_for_parser(block);
-    auto* nested_sheet =
-        parser.parse(normalized_block.c_str(), normalized_block.size());
-    extract_rules(nested_sheet, nested_media_conditions,
-                  parent_container_conditions, normalized_block);
-    lxb_css_stylesheet_destroy(nested_sheet, true);
-  }
-
-  std::string get_selector_text(lxb_css_rule_style_t *style_rule) {
-    if (!style_rule || !style_rule->selector)
-      return "";
-    lexbor_str_t str = {0};
-    auto append = [](const lxb_char_t *data, size_t len, void *ctx) -> lxb_status_t {
-      auto *s = static_cast<lexbor_str_t *>(ctx);
-      size_t new_len = (s->length ? s->length : 0) + len;
-      auto *new_data = static_cast<lxb_char_t *>(realloc(s->data, new_len + 1));
-      if (!new_data)
-        return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-      memcpy(new_data + (s->length ? s->length : 0), data, len);
-      new_data[new_len] = 0;
-      s->data = new_data;
-      s->length = new_len;
-      return LXB_STATUS_OK;
-    };
-
-    size_t selector_count = 0;
-    for (auto *list = style_rule->selector; list != nullptr && selector_count < 64;
-         list = list->next, ++selector_count) {
-      if (selector_count > 0) {
-        append(reinterpret_cast<const lxb_char_t *>(", "), 2, &str);
-      }
-      lxb_css_selector_serialize_list(list, append, &str);
-    }
-
-    std::string result;
-    if (str.data) {
-      result = std::string(reinterpret_cast<char *>(str.data), str.length);
-      free(str.data);
-    }
-    return result;
-  }
-
-  void extract_declarations(lxb_css_rule_style_t *style_rule,
-                            DeclarationList &props) {
-    if (!style_rule || !style_rule->declarations)
-      return;
-    lxb_css_rule_t *rule = style_rule->declarations->first;
-    while (rule) {
-      if (rule->type == LXB_CSS_RULE_DECLARATION) {
-        auto *decl = lxb_css_rule_declaration(rule);
-        std::string serialized = serialize_declaration(decl);
-        size_t colon = serialized.find(':');
-        if (colon != std::string::npos) {
-          std::string name = serialized.substr(0, colon);
-          std::string value = serialized.substr(colon + 1);
-          auto trim = [](std::string &s) {
-            size_t start = s.find_first_not_of(" \t\n\r");
-            size_t end = s.find_last_not_of(" \t\n\r");
-            if (start != std::string::npos)
-              s = s.substr(start, end - start + 1);
-          };
-          trim(name);
-          trim(value);
-          if (!name.empty() && !value.empty()) {
-            if (decl->important) {
-              const std::string marker = "!important";
-              const std::string lowered = to_lower_copy(value);
-              if (lowered.size() >= marker.size() &&
-                  lowered.compare(lowered.size() - marker.size(), marker.size(),
-                                  marker) == 0) {
-                value = trim_copy(value.substr(0, value.size() - marker.size()));
-              }
-            }
-            props.push_back(
-                {name, value, decl->important, next_declaration_order_++});
-          }
-        }
-      }
-      rule = rule->next;
-    }
-  }
-
-  void normalize_selector_props(std::string& selector,
-                                DeclarationList& props) {
+#ifdef GUIKITS_LEGACY_STYLES
+#include "../tests/fixtures/text_style_reader.inc"
+#endif
+
+  static void normalize_selector_props(std::string& selector, DeclarationList& props,
+                                       std::unordered_set<Symbol, SymbolHash>& generated) {
     enum class PseudoKind {
       None,
       Placeholder,
@@ -1675,7 +800,7 @@ private:
         // Generated boxes belong only to the matching element. Keep their
         // internal properties local while normal CSS variables still cascade.
         if (pseudo == PseudoKind::Before || pseudo == PseudoKind::After)
-          pseudo_element_properties_.insert(Symbol(name));
+          generated.insert(Symbol(name));
         remapped.push_back({std::move(name), std::move(mapped_value),
                             declaration.important, declaration.source_order});
       };
@@ -1740,34 +865,6 @@ private:
     props = std::move(remapped);
   }
 
-  std::string serialize_declaration(lxb_css_rule_declaration_t *decl) {
-    if (!decl)
-      return "";
-    lexbor_str_t str = {0};
-    lxb_css_rule_declaration_serialize(
-        decl,
-        [](const lxb_char_t *data, size_t len, void *ctx) -> lxb_status_t {
-          auto *s = static_cast<lexbor_str_t *>(ctx);
-          size_t new_len = (s->length ? s->length : 0) + len;
-          auto *new_data = static_cast<lxb_char_t *>(realloc(s->data, new_len + 1));
-          if (!new_data)
-            return LXB_STATUS_ERROR_MEMORY_ALLOCATION;
-          memcpy(new_data + (s->length ? s->length : 0), data, len);
-          new_data[new_len] = 0;
-          s->data = new_data;
-          s->length = new_len;
-          return LXB_STATUS_OK;
-        },
-        &str);
-    std::string result;
-    if (str.data) {
-      result = std::string(reinterpret_cast<char *>(str.data), str.length);
-      free(str.data);
-    }
-    return result;
-  }
-
-
   void apply_property(const std::string& prop, const std::string& raw_value,
                       ComputedStyle* style) {
     style_detail::apply_css_property(prop, raw_value, style, current_element_,
@@ -1781,11 +878,21 @@ private:
 
 StyleEngine::StyleEngine() : impl_(new Impl()) {}
 StyleEngine::~StyleEngine() = default;
+StylesheetId StyleEngine::load_native_styles(const std::string& source) {
+  return impl_->load_native_styles(source);
+}
+StylesheetId StyleEngine::set_utilities(StylesheetId id, const tailwind::UtilityCatalog& catalog,
+                                        const std::vector<std::string>& tokens) {
+  return impl_->set_utilities(id, catalog, tokens);
+}
+#ifdef GUIKITS_LEGACY_STYLES
 void StyleEngine::parse_css(const std::string &css) { impl_->parse_css(css); }
 void StyleEngine::append_css(const std::string& css) { impl_->append_css(css); }
+#endif
 bool StyleEngine::matches(const Element* elem, const std::string& selector) const {
   return impl_->matches(elem, selector);
 }
+#ifdef GUIKITS_LEGACY_STYLES
 CssLoadResult StyleEngine::load_stylesheet(const std::string& css,
                                            const CssLoadOptions& options) {
   return impl_->load_stylesheet(css, options);
@@ -1795,8 +902,9 @@ CssLoadResult StyleEngine::replace_stylesheet(
     const CssLoadOptions& options) {
   return impl_->replace_stylesheet(stylesheet_id, css, options);
 }
-bool StyleEngine::remove_stylesheet(StylesheetId stylesheet_id) {
-  return impl_->remove_stylesheet(stylesheet_id);
+#endif
+bool StyleEngine::remove_styles(StylesheetId stylesheet_id) {
+  return impl_->remove_styles(stylesheet_id);
 }
 void StyleEngine::apply_styles(Element *elem) { impl_->apply_styles(elem); }
 const CompiledAnimationProgram* StyleEngine::keyframes(
@@ -1815,6 +923,7 @@ size_t StyleEngine::tracked_element_count() const noexcept {
   return impl_->tracked_element_count();
 }
 
+#ifdef GUIKITS_LEGACY_STYLES
 bool CssLoadResult::has_errors() const {
   return std::any_of(diagnostics.begin(), diagnostics.end(),
                      [](const CssDiagnostic& diagnostic) {
@@ -1822,4 +931,5 @@ bool CssLoadResult::has_errors() const {
                      });
 }
 
+#endif
 } // namespace gUIkits

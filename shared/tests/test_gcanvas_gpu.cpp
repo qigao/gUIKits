@@ -810,6 +810,8 @@ void validate_text_quad_bounds(gcanvas::Context& context, stun::graphics::Render
     context.set_font_size(18);
     context.set_fill_color(gcanvas::color(255,255,255,255));
     const auto measure_before = context.measure_text(text);
+    // First measurement populates the font's lazy glyph cache.
+    const auto measured_glyphs = font.get_characters().size();
     const auto bounds = context.text_quad_bounds(text,font,18,10.25f,6.5f,transform);
     check_false(bounds.empty());
     check_true(bounds.valid() && bounds.x0 >= 0 && bounds.y0 >= 0 &&
@@ -820,7 +822,7 @@ void validate_text_quad_bounds(gcanvas::Context& context, stun::graphics::Render
     check_false(smaller.empty());
     const auto measure_after = context.measure_text(text);
     check_true(measure_before == measure_after);
-    check_equal(font.get_characters().size(),glyph_count);
+    check_equal(font.get_characters().size(),measured_glyphs);
     context.draw_text(10.25f,6.5f,text,transform);
     renderer.end_frame();
     const auto pixels = context.read_pixels();
@@ -1352,10 +1354,6 @@ void validate_backend(gcanvas::Backend backend) {
 } // namespace
 
 suite("Shared scene on gCanvas GPU") {
-  it("renders layout, affine clipping, text, chart transitions, and SVG on OpenGL") {
-    validate_backend(gcanvas::Backend::OpenGL);
-  }
-
   it("renders layout, affine clipping, text, chart transitions, and SVG on Vulkan") {
     validate_backend(gcanvas::Backend::Vulkan);
   }

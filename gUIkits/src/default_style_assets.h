@@ -10,6 +10,6 @@ class UtilityCatalog;
 namespace gUIkits::detail {
 
 std::shared_ptr<const tailwind::UtilityCatalog> builtin_utility_catalog();
-std::string_view default_theme_css();
+std::string_view default_theme_styles();
 
 }  // namespace gUIkits::detail

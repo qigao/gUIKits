@@ -18,7 +18,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 #include <new>
 #include <memory>
 #include <stdexcept>
@@ -45,7 +45,7 @@ constexpr auto kShutdownTimeout = std::chrono::seconds(1);
 
 struct SourceBundle {
   std::string xml;
-  std::string css;
+  std::string styles;
   std::string script;
   std::vector<gUIkits::UiXmlModuleSource> modules;
 };
@@ -95,7 +95,7 @@ bool read_bounded_file(const std::filesystem::path &path, std::string &output, s
 bool load_sources(const std::filesystem::path &root, bool native_paint,
                   SourceBundle &sources, std::string &error) {
   if (!read_bounded_file(root / (native_paint ? "editor_native_paint.xml" : "editor.xml"), sources.xml, error) ||
-      !read_bounded_file(root / "editor.css", sources.css, error) ||
+      !read_bounded_file(root / "editor.styles.json", sources.styles, error) ||
       !read_bounded_file(root / "editor.toad", sources.script, error))
     return false;
   // Ask the ONE XML adapter for the declared import keys. Never scan the
@@ -156,7 +156,7 @@ gUIkits::GCanvasWindowHostConfig window_config(bool interactive, bool continuous
   config.window.decorated = interactive;
   config.window.resizeable = interactive;
   config.window.vsync = interactive;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   // Routing completion and native paint transitions need frames without a new OS event.
   config.frame_mode = continuous_frames
       ? gUIkits::GCanvasWindowHostFrameMode::Continuous
@@ -195,7 +195,7 @@ gUIkits::DesktopApplicationBuilder application_builder(
   gUIkits::DesktopApplicationBuilder builder;
   builder.xml_entry(std::move(sources.xml))
       .widget_registry(std::move(registry))
-      .stylesheet(gUIkits::daisyui_stylesheet(sources.css))
+      .native_styles(gUIkits::daisyui_styles()).native_styles(sources.styles)
       .script(std::move(sources.script),
               gUIkits::make_toad_desktop_module_factory(script_options), "desktop-editor");
   for (auto &module : sources.modules)

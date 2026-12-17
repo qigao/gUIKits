@@ -59,6 +59,10 @@ def main():
     with (bundle / "Info.plist").open("wb") as destination:
         plistlib.dump(info, destination)
     shutil.copy2(native / "bin" / "guikits_ios_telemoji", bundle / info["CFBundleExecutable"])
+    frameworks = bundle / "Frameworks"
+    frameworks.mkdir(exist_ok=True)
+    for library in native.rglob("*.dylib"):
+        shutil.copy2(library, frameworks / library.name)
     shutil.copy2(TELEMOJI / "demo-data.json", bundle / "demo-data.json")
     shutil.copy2(font, bundle / font.name)
     shutil.copy2(license_path, bundle / "TelemojiEmoji-OFL.txt")

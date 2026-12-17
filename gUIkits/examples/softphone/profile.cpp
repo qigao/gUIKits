@@ -1,6 +1,6 @@
 #include "profile.h"
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include <chrono>
 #include <cstdlib>
@@ -11,7 +11,7 @@
 namespace relay {
 namespace {
 
-using Json = nlohmann::json;
+using Json = gUIkits::JsonValue;
 constexpr std::uintmax_t max_profile_size = 1024 * 1024;
 
 std::string field(const Json &entry, const char *name, std::size_t limit) {

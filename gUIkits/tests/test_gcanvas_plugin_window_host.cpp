@@ -91,7 +91,7 @@ gUIkits::GCanvasWindowHostConfig window_config() {
   config.window.decorated = false;
   config.window.resizeable = false;
   config.window.vsync = false;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   return config;
 }
 

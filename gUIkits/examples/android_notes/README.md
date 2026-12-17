@@ -1,6 +1,6 @@
 # gUIkits Pocket Notes for Android
 
-Pocket Notes renders `notes.xml` and `notes.css` with gUIkits and DaisyUI. The bundled `notes.toad` controller handles the theme switch and Save action. Android supplies the surface, touch scrolling, system keyboard, and local storage. Rotating the activity or recreating its surface keeps the gUIkits application instance alive.
+Pocket Notes renders `notes.xml` and `notes.styles.json` with gUIkits and DaisyUI. The bundled `notes.toad` controller handles the theme switch and Save action. Android supplies the surface, touch scrolling, system keyboard, and local storage. Rotating the activity or recreating its surface keeps the gUIkits application instance alive.
 
 ## Build and install
 

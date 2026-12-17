@@ -244,19 +244,20 @@ void exercise_backend(gcanvas::Backend backend) {
 } // namespace
 
 spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
-  it("drives a hidden OpenGL application") {
-    exercise_backend(gcanvas::Backend::OpenGL);
-  }
-
-  if (!std::getenv("GCANVAS_WINDOW_HOST_OPENGL_ONLY")) {
-    it("drives a hidden Vulkan application") {
-      exercise_backend(gcanvas::Backend::Vulkan);
-    }
-  }
-
-  it("keeps a DPI-scaled OpenGL viewport in logical coordinates") {
+  it("rejects OpenGL before creating a desktop window") {
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL, false), application_builder());
+        host_config(gcanvas::Backend::OpenGL), application_builder());
+    check_false(static_cast<bool>(built));
+    check(built.error.code == gUIkits::GCanvasWindowHostErrorCode::InvalidConfiguration);
+  }
+
+  it("drives a hidden Vulkan application") {
+    exercise_backend(gcanvas::Backend::Vulkan);
+  }
+
+  it("keeps a DPI-scaled Vulkan viewport in logical coordinates") {
+    auto built = gUIkits::GCanvasWindowHost::create(
+        host_config(gcanvas::Backend::Vulkan, false), application_builder());
     check(static_cast<bool>(built));
     if (!built) {
       return;
@@ -274,7 +275,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   it("dispatches a worker completion before the next frame") {
     auto probe = std::make_shared<CompletionProbe>();
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL),
+        host_config(gcanvas::Backend::Vulkan),
         completion_application_builder(probe));
     check(static_cast<bool>(built));
     if (!built) {
@@ -302,7 +303,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   it("automatically routes script service requests through the registry") {
     auto probe = std::make_shared<CompletionProbe>();
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL),
+        host_config(gcanvas::Backend::Vulkan),
         completion_application_builder(probe));
     check(static_cast<bool>(built));
     if (!built) {
@@ -326,7 +327,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   it("bounds automatic request dispatch per pump") {
     auto probe = std::make_shared<CompletionProbe>();
     probe->command_count = 2;
-    auto config = host_config(gcanvas::Backend::OpenGL);
+    auto config = host_config(gcanvas::Backend::Vulkan);
     config.max_service_requests_per_pump = 1;
     auto built = gUIkits::GCanvasWindowHost::create(
         config, completion_application_builder(probe));
@@ -350,7 +351,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   it("bounds scripted completion dispatch per pump") {
     auto probe = std::make_shared<CompletionProbe>();
     probe->command_count = 2;
-    auto config = host_config(gcanvas::Backend::OpenGL);
+    auto config = host_config(gcanvas::Backend::Vulkan);
     config.max_service_completions_per_pump = 1;
     auto built = gUIkits::GCanvasWindowHost::create(
         config, completion_application_builder(probe));
@@ -389,7 +390,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
     auto probe = std::make_shared<CompletionProbe>();
     probe->enable_completion_handler = false;
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL),
+        host_config(gcanvas::Backend::Vulkan),
         completion_application_builder(probe));
     check(static_cast<bool>(built));
     if (!built) {
@@ -418,7 +419,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
     auto probe = std::make_shared<CompletionProbe>();
     probe->fail_completion = true;
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL),
+        host_config(gcanvas::Backend::Vulkan),
         completion_application_builder(probe));
     check(static_cast<bool>(built));
     if (!built) {
@@ -444,7 +445,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   }
 
   it("rejects invalid configuration before native window creation") {
-    auto config = host_config(gcanvas::Backend::OpenGL);
+    auto config = host_config(gcanvas::Backend::Vulkan);
     config.window.width = 0;
     auto built = gUIkits::GCanvasWindowHost::create(
         config, application_builder());
@@ -456,7 +457,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
     check(built.error.stage ==
           gUIkits::GCanvasWindowHostStage::Configuration);
 
-    config = host_config(gcanvas::Backend::OpenGL);
+    config = host_config(gcanvas::Backend::Vulkan);
     config.max_service_completions_per_pump = 0;
     built = gUIkits::GCanvasWindowHost::create(config, application_builder());
     check_false(static_cast<bool>(built));
@@ -470,7 +471,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
     check(built.error.code ==
           gUIkits::GCanvasWindowHostErrorCode::InvalidConfiguration);
 
-    config = host_config(gcanvas::Backend::OpenGL);
+    config = host_config(gcanvas::Backend::Vulkan);
     config.max_service_requests_per_pump = 0;
     built = gUIkits::GCanvasWindowHost::create(config, application_builder());
     check_false(static_cast<bool>(built));
@@ -495,7 +496,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
               std::make_unique<CloseOnFrameModule>(probe), {}};
         });
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL), std::move(builder));
+        host_config(gcanvas::Backend::Vulkan), std::move(builder));
     check(static_cast<bool>(built));
     if (!built) {
       return;
@@ -512,7 +513,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
 
   it("rejects pump and close calls from a non-owner thread") {
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL), application_builder());
+        host_config(gcanvas::Backend::Vulkan), application_builder());
     check(static_cast<bool>(built));
     if (!built) {
       return;
@@ -541,7 +542,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
 
   it("rejects non-finite and oversized explicit frame deltas") {
     auto built = gUIkits::GCanvasWindowHost::create(
-        host_config(gcanvas::Backend::OpenGL), application_builder());
+        host_config(gcanvas::Backend::Vulkan), application_builder());
     check(static_cast<bool>(built));
     if (!built) {
       return;
@@ -564,7 +565,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   }
 
   it("executes run frame hooks with bounded deltas and shuts down cleanly") {
-    auto config = host_config(gcanvas::Backend::OpenGL);
+    auto config = host_config(gcanvas::Backend::Vulkan);
     config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
     config.continuous_interval_seconds = 0.005;
     auto built = gUIkits::GCanvasWindowHost::create(config, application_builder());
@@ -600,7 +601,7 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   }
 
   it("reports exceptions thrown from run frame hooks as FrameFailed") {
-    auto config = host_config(gcanvas::Backend::OpenGL);
+    auto config = host_config(gcanvas::Backend::Vulkan);
     config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
     auto built = gUIkits::GCanvasWindowHost::create(config, application_builder());
     check(static_cast<bool>(built));

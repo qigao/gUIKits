@@ -1,7 +1,6 @@
 #include <graphics/gcanvas.h>
 #include <graphics/render_value_validation.h>
 
-#include <gcanvas/backends/opengl.hpp>
 #include <gcanvas/context.hpp>
 #include <gcanvas/svg.hpp>
 
@@ -23,24 +22,6 @@ namespace {
 
 constexpr float kTransformEpsilon = 1.0e-5f;
 constexpr std::size_t kMaxClipVertices = 64U;
-
-struct ExternalOpenGLState {
-  ::gcanvas::opengl::ProcLoader proc_loader = nullptr;
-  void *proc_loader_user_data = nullptr;
-  int framebuffer_width = 1;
-  int framebuffer_height = 1;
-};
-
-::gcanvas::opengl::ProcAddress load_external_gl_proc(void *user_data, const char *name) {
-  auto &state = *static_cast<ExternalOpenGLState *>(user_data);
-  return state.proc_loader(state.proc_loader_user_data, name);
-}
-
-void external_framebuffer_size(void *user_data, int *width, int *height) {
-  const auto &state = *static_cast<const ExternalOpenGLState *>(user_data);
-  *width = state.framebuffer_width;
-  *height = state.framebuffer_height;
-}
 
 float clamp01(float value) { return (std::max)(0.0f, (std::min)(1.0f, value)); }
 
@@ -325,11 +306,6 @@ class GCanvasRenderer final : public Renderer {
 public:
   explicit GCanvasRenderer(::gcanvas::Context &context) : context_(context) {}
 
-  GCanvasRenderer(std::unique_ptr<ExternalOpenGLState> external_state,
-                  std::unique_ptr<::gcanvas::Context> context)
-      : external_state_(std::move(external_state)), owned_context_(std::move(context)),
-        context_(*owned_context_) {}
-
   void update_rgba_image(const std::string &name, int width, int height, const std::uint8_t *pixels,
                          std::size_t bytes) {
     if (frame_active_ || name.empty() || width <= 0 || height <= 0 || pixels == nullptr) {
@@ -356,21 +332,7 @@ public:
         width <= 0.0f || height <= 0.0f || pixel_ratio <= 0.0f) {
       throw std::invalid_argument("gCanvas renderer frame dimensions must be positive");
     }
-    if (owned_context_) {
-      constexpr float kMaximumDimension = static_cast<float>((std::numeric_limits<int>::max)());
-      if (width > kMaximumDimension || height > kMaximumDimension ||
-          width * pixel_ratio > kMaximumDimension || height * pixel_ratio > kMaximumDimension) {
-        throw std::length_error("gCanvas OpenGL framebuffer dimensions exceed int range");
-      }
-      const int logical_width = (std::max)(1, static_cast<int>(std::lround(width)));
-      const int logical_height = (std::max)(1, static_cast<int>(std::lround(height)));
-      external_state_->framebuffer_width =
-          (std::max)(1, static_cast<int>(std::lround(width * pixel_ratio)));
-      external_state_->framebuffer_height =
-          (std::max)(1, static_cast<int>(std::lround(height * pixel_ratio)));
-      context_.set_metrics({logical_width, logical_height, 1.0f, 1.0f, 0.0f, 0.0f, pixel_ratio});
-      context_.resize_context(logical_width, logical_height);
-    } else if (!nearly_equal(width, static_cast<float>(context_.metrics().width)) ||
+    if (!nearly_equal(width, static_cast<float>(context_.metrics().width)) ||
                !nearly_equal(height, static_cast<float>(context_.metrics().height))) {
       throw std::invalid_argument(
           "Flex frame dimensions must match the borrowed gCanvas logical metrics");
@@ -391,9 +353,6 @@ public:
       throw std::logic_error("cannot submit an unbalanced gCanvas layer scope");
     context_.remove_rect_mask();
     context_.draw_frame();
-    if (owned_context_) {
-      context_.present_frame();
-    }
     frame_active_ = false;
   }
 
@@ -500,16 +459,13 @@ public:
   };
 
   // Post-transform surface pixels, not Element-local transform scale.
-  PhysicalGaussian physical_gaussian(float logical_radius, float pixel_ratio) const {
+  PhysicalGaussian physical_gaussian(float logical_radius) const {
     if (!std::isfinite(logical_radius) || logical_radius <= 0.0f || logical_radius > 8.0f)
       throw std::invalid_argument("group blur logical radius outside (0,8]");
-    double scale = pixel_ratio;
-    if (!owned_context_) {
-      const auto &m = context_.metrics();
-      if (m.scale_x != m.scale_y)
-        throw std::invalid_argument("isotropic group blur requires uniform surface scale");
-      scale = static_cast<double>(m.scale_x) * static_cast<double>(m.dpi_scale);
-    }
+    const auto &m = context_.metrics();
+    if (m.scale_x != m.scale_y)
+      throw std::invalid_argument("isotropic group blur requires uniform surface scale");
+    const double scale = static_cast<double>(m.scale_x) * static_cast<double>(m.dpi_scale);
     const double physical = static_cast<double>(logical_radius) * scale;
     if (!std::isfinite(physical) || physical <= 0.0 || physical > 8.0)
       throw std::invalid_argument("group blur physical radius outside (0,8]");
@@ -532,19 +488,11 @@ public:
         (variable_filters == 0 && max_logical_blur != 0.0f))
       throw std::invalid_argument("invalid isolated layer frame plan");
     if (variable_filters != 0)
-      static_cast<void>(physical_gaussian(max_logical_blur, pixel_ratio));
+      static_cast<void>(physical_gaussian(max_logical_blur));
     if (depth > limits.max_depth || count > limits.max_count)
       throw std::length_error("isolated layer depth/count budget exceeded");
     int w = context_.get_width(), h = context_.get_height();
-    if (owned_context_) {
-      const double pw = static_cast<double>(width * pixel_ratio);
-      const double ph = static_cast<double>(height * pixel_ratio);
-      constexpr double maximum = (std::numeric_limits<int>::max)();
-      if (width > maximum || height > maximum || pw > maximum || ph > maximum)
-        throw std::length_error("isolated layer framebuffer dimensions exceed int range");
-      w = (std::max)(1, static_cast<int>(std::lround(pw)));
-      h = (std::max)(1, static_cast<int>(std::lround(ph)));
-    } else if (!nearly_equal(width, static_cast<float>(context_.metrics().width)) ||
+    if (!nearly_equal(width, static_cast<float>(context_.metrics().width)) ||
                !nearly_equal(height, static_cast<float>(context_.metrics().height))) {
       throw std::invalid_argument("isolated layer plan must match borrowed logical metrics");
     }
@@ -620,7 +568,7 @@ public:
     if (gaussian5 && radius == 0.0f)
       return {::gcanvas::LayerFilterAbi::Gaussian5, &::gcanvas::shader::gaussian5_asset()};
     if (!gaussian5 && radius > 0.0f) {
-      const auto p = physical_gaussian(radius, pixel_ratio);
+      const auto p = physical_gaussian(radius);
       return {::gcanvas::LayerFilterAbi::Gaussian17, &::gcanvas::shader::gaussian17_asset(),
               p.radius, p.sigma};
     }
@@ -658,7 +606,7 @@ public:
     if (!capabilities().variable_gaussian_layers)
       unsupported("variable Gaussian layers");
     require_frame();
-    const auto physical = physical_gaussian(logical_radius, context_.metrics().dpi_scale);
+    const auto physical = physical_gaussian(logical_radius);
     begin_layer_scope(opacity, false, physical);
   }
 
@@ -1296,7 +1244,7 @@ public:
     caps.gaussian_layers = caps.isolated_layers && limits.gaussian5;
     caps.variable_gaussian_layers = caps.isolated_layers && limits.gaussian17;
     caps.local_gaussian_layers =
-        caps.isolated_layers && limits.local_effect_layers && !owned_context_;
+        caps.isolated_layers && limits.local_effect_layers;
 #endif
     return caps;
   }
@@ -1367,7 +1315,7 @@ private:
     const auto m = context_.metrics();
     const int w = context_.get_width(), h = context_.get_height();
     const float scale = m.scale_x * m.dpi_scale;
-    if (owned_context_ || !capabilities().local_gaussian_layers || m.offset_x != 0 ||
+    if (!capabilities().local_gaussian_layers || m.offset_x != 0 ||
         m.offset_y != 0 || m.scale_x != m.scale_y || !std::isfinite(scale) || scale <= 0 ||
         w <= 0 || h <= 0 || w > 32768 || h > 32768)
       return std::nullopt;
@@ -2044,8 +1992,6 @@ private:
     }
   }
 
-  std::unique_ptr<ExternalOpenGLState> external_state_;
-  std::unique_ptr<::gcanvas::Context> owned_context_;
   ::gcanvas::Context &context_;
   State state_;
   std::vector<State> state_stack_;
@@ -2070,30 +2016,6 @@ std::unique_ptr<Renderer> create_renderer(::gcanvas::Context &context) {
 void update_rgba_image(Renderer &renderer, const std::string &name, int width, int height,
                        const std::uint8_t *pixels, std::size_t bytes) {
   dynamic_cast<GCanvasRenderer &>(renderer).update_rgba_image(name, width, height, pixels, bytes);
-}
-
-std::unique_ptr<Renderer> create_external_opengl_renderer(::gcanvas::opengl::ProcLoader proc_loader,
-                                                          void *proc_loader_user_data) {
-#if defined(GCANVAS_HAS_OPENGL)
-  if (proc_loader == nullptr) {
-    throw std::invalid_argument("gCanvas external OpenGL renderer requires a proc loader");
-  }
-  auto state = std::make_unique<ExternalOpenGLState>();
-  state->proc_loader = proc_loader;
-  state->proc_loader_user_data = proc_loader_user_data;
-
-  ::gcanvas::opengl::CreateInfo create_info;
-  create_info.host.user_data = state.get();
-  create_info.host.get_proc_address = load_external_gl_proc;
-  create_info.host.framebuffer_size = external_framebuffer_size;
-  create_info.presentation = ::gcanvas::opengl::PresentationMode::External;
-  auto context = ::gcanvas::opengl::create_context(create_info);
-  return std::make_unique<GCanvasRenderer>(std::move(state), std::move(context));
-#else
-  (void)proc_loader;
-  (void)proc_loader_user_data;
-  throw std::logic_error("gCanvas adapter was built without OpenGL support");
-#endif
 }
 
 } // namespace stun::graphics::gcanvas

@@ -122,7 +122,7 @@ void Chat::react(std::string_view id, std::string_view emoji) {
   auto *msg = message(id);
   if (!msg)
     return;
-  auto &reactions = (*msg)["reactions"];
+  auto &reactions = (*msg)["reactions"].as_array();
   const auto it = std::find_if(reactions.begin(), reactions.end(), [&](const Json &reaction) {
     return value(reaction, "emoji") == emoji;
   });
@@ -151,7 +151,7 @@ void Chat::pin(std::string_view id) {
 }
 
 void Chat::erase(std::string_view id) {
-  auto &history = messages();
+  auto &history = messages().as_array();
   history.erase(std::remove_if(history.begin(), history.end(),
                                [&](const Json &msg) { return value(msg, "id") == id; }),
                 history.end());

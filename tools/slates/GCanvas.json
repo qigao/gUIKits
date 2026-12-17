@@ -13,10 +13,6 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas/pkg.json" }
     },
-    "gcanvas_opengl": {
-      "when": { "os": ["windows", "linux", "macos"] },
-      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_opengl/pkg.json" }
-    },
     "gcanvas_vulkan": {
       "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_vulkan/pkg.json" }
@@ -28,10 +24,6 @@
     "gcanvas_vulkan_loader": {
       "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_vulkan_loader/pkg.json" }
-    },
-    "gcanvas_glad": {
-      "when": { "os": ["windows", "linux", "macos"] },
-      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_glad/pkg.json" }
     },
     "gcanvas_glfw_desktop": {
       "when": { "os": ["windows", "linux", "macos"] },

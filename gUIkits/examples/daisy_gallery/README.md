@@ -10,16 +10,16 @@ The gallery covers the 68 components documented for DaisyUI 5.8.3. Use **Categor
 
 ## Use in a gUIkits application
 
-Add `gUIkits_daisyui` to your Slate target's `private.deps` and load the embedded stylesheet in the application builder.
+Add `gUIkits_daisyui` to your Slate target's `private.deps` and load the embedded native styles in the application builder.
 
 ```cpp
 #include <gUIkits/daisyui.h>
 
 builder.xml_entry(xml_source)
-    .stylesheet(gUIkits::daisyui_stylesheet(app_css));
+    .native_styles(gUIkits::daisyui_styles()).native_styles(app_styles);
 ```
 
-Pass `daisyui_stylesheet()` without arguments when the app has no custom CSS. The helper loads the theme definitions and component classes before app CSS, so selectors in `app_css` can override component defaults. Set `class="daisy-ui"` and `data-theme` on the XML container. Its descendants can use DaisyUI classes, Tailwind utilities, and the upstream `--color-*`, `--size-*`, and `--radius-*` tokens.
+Load `daisyui_styles()` first and append any application overrides with a second `native_styles()` call. Set `class="daisy-ui"` and `data-theme` on the XML container. Its descendants can use DaisyUI classes, Tailwind utilities, and the upstream `--color-*`, `--size-*`, and `--radius-*` tokens.
 
 ```xml
 <ui name="Preferences">
@@ -36,7 +36,7 @@ The [Desktop Editor](../desktop_editor/editor.xml) uses the `business` theme for
 
 ## Refresh and verify the upstream presets
 
-The checked-in [theme data](../../assets/daisyui/themes.css) and [component inventory](../../assets/daisyui/catalog.json) come from the pinned npm archive. The refresh script verifies its SHA-512 digest and preserves the [MIT license](../../assets/daisyui/LICENSE). Slate embeds the themes and [component stylesheet](../../assets/daisy_components.css) at build time and stages the vcpkg file-dialog library for the gallery.
+The checked-in [theme data](../../assets/daisyui/themes.styles.json) and [component inventory](../../assets/daisyui/catalog.json) come from the pinned npm archive. The refresh script verifies its SHA-512 digest and preserves the [MIT license](../../assets/daisyui/LICENSE). Slate embeds the themes and [component recipes](../../assets/daisy_components.styles.json) at build time and stages the vcpkg file-dialog library for the gallery.
 
 ```powershell
 python tools/daisyui/import.py

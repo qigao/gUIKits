@@ -3,7 +3,7 @@
     "gUIkits_tango": {
       "kind": "header_only",
       "when": { "os": ["windows", "linux", "macos"] },
-      "public": { "deps": ["gUIkits", "tango_renderer"] }
+      "public": { "deps": ["gUIkits_widgets", "tango_renderer", "tango"] }
     }
   }
 }

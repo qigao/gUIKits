@@ -6,7 +6,7 @@
       "when": { "os": ["android", "ios"], "arch": "arm64" },
       "sources": { "files": ["app.cpp", "chat.cpp", "view.cpp"] },
       "public": {
-        "deps": ["gUIkits_controller", "nlohmann_json"],
+        "deps": ["gUIkits_widgets"],
         "includeDirs": ["."],
         "defines": { "TELEMOJI_MOBILE": "1" }
       },
@@ -19,7 +19,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "chat.cpp", "view.cpp"] },
       "private": {
-        "deps": ["gUIkits_gcanvas_window_host", "unicode"],
+        "deps": ["release_link", "gUIkits_widgets", "unicode"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -43,7 +43,7 @@
       "sources": { "files": ["test_interactions.cpp", "chat.cpp", "view.cpp"] },
       "private": {
         "deps": [
-          "gUIkits_gcanvas_window_host",
+          "gUIkits_widgets",
           "unicode"
         ],
         "includeDirs": [
@@ -58,7 +58,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "runtimeDeps": ["guikits_telemoji"],
       "name": "test_guikits_telemoji_smoke",
-      "labels": ["guikits", "integration", "gpu"],
+      "labels": ["example", "guikits", "integration", "gpu"],
       "timeout": 120,
       "program": "${artifact:guikits_telemoji_test_driver}"
     }

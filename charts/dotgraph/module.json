@@ -123,6 +123,8 @@
       "public": {
         "deps": [
           "dotgraph",
+          "dotgraph_parser",
+          "vector_geometry",
           "gUIkits"
         ],
         "includeDirs": [
@@ -177,6 +179,7 @@
     "dotgraph_parser_test": {
       "private": {
         "deps": [
+          "dotgraph_parser", "gUIkits_widgets",
           "dotgraph",
           "guikits_dotgraph",
           "tinytest"
@@ -210,6 +213,7 @@
     "test_dotgraph_ui_xml": {
       "private": {
         "deps": [
+          "gUIkits_widgets",
           "guikits_dotgraph",
           "chart_ui",
           "scene",

@@ -1,5 +1,11 @@
 {
   "tests": {
+    "markdown_renderer_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["markdown", "gUIkits_widgets"]},
+      "sources": {"files": ["markdown_renderer_test.cpp"]},
+      "labels": ["shared", "charts", "guikits"]
+    },
     "markdown_adapter_test": {
       "private": {
         "deps": [

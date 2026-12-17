@@ -2,7 +2,7 @@
 
 #include <gUIkits/utility_jit.h>
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include <memory>
 #include <string_view>
@@ -13,19 +13,19 @@ namespace {
 
 constexpr std::string_view kUtilityWhitelistJson =
 @GUIKITS_DEFAULT_UTILITY_WHITELIST_CPP@;
-constexpr std::string_view kDefaultThemeCss =
+constexpr std::string_view kDefaultThemeStyles =
 @GUIKITS_DEFAULT_THEME_CPP@;
 
 }  // namespace
 
 std::shared_ptr<const tailwind::UtilityCatalog> builtin_utility_catalog() {
   static const auto catalog = std::make_shared<const tailwind::UtilityCatalog>(
-      nlohmann::json::parse(kUtilityWhitelistJson));
+      gUIkits::JsonValue::parse(kUtilityWhitelistJson));
   return catalog;
 }
 
-std::string_view default_theme_css() {
-  return kDefaultThemeCss;
+std::string_view default_theme_styles() {
+  return kDefaultThemeStyles;
 }
 
 }  // namespace gUIkits::detail

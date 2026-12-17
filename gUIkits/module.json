@@ -15,95 +15,143 @@
     "examples/tango_markdown",
     "examples/telemoji",
     "examples/vector_gallery",
-    "modules/controller",
     "modules/desktop",
     "modules/plugin_host",
-    "modules/services",
     "modules/shadcn",
     "modules/tango",
-    "modules/tailwindcss",
     "tests"
   ],
   "targets": {
+    "gUIkits_widgets": {
+      "kind": "header_only",
+      "public": {
+        "deps": [
+          "cmeta_cmeta",
+          "salts",
+          "gUIkits"
+        ]
+      }
+    },
     "gUIkits_daisyui": {
-      "kind": "static",
-      "public": { "includeDirs": ["modules/daisyui/include"] },
-      "sources": { "files": ["$builddir/generated/gUIkits/daisyui_stylesheet.cpp"] },
+      "kind": "header_only",
+      "public": {
+        "includeDirs": [
+          "modules/daisyui/include",
+          "$builddir/generated/styles"
+        ]
+      },
       "preTasks": [
         {
           "name": "embed_daisyui_styles",
           "tool": "embed-guikits-assets",
           "inputs": [
             "modules/daisyui/daisyui_stylesheet.cpp.in",
-            "assets/daisyui/themes.css",
-            "assets/daisy_components.css",
+            "assets/daisyui/themes.styles.json",
+            "assets/daisy_components.styles.json",
             "$root/tools/slate/embed_guikits_assets.py"
           ],
-          "outputs": ["$builddir/generated/gUIkits/daisyui_stylesheet.cpp"],
+          "outputs": ["$builddir/generated/styles/gUIkits/daisyui_css.h"],
           "args": [
             "$moduledir/modules/daisyui/daisyui_stylesheet.cpp.in",
-            "$builddir/generated/gUIkits/daisyui_stylesheet.cpp",
-            "DAISYUI_THEMES_CPP", "$moduledir/assets/daisyui/themes.css",
-            "DAISYUI_COMPONENTS_CPP", "$moduledir/assets/daisy_components.css"
+            "$builddir/generated/styles/gUIkits/daisyui_css.h",
+            "DAISYUI_THEMES_CPP",
+            "$moduledir/assets/daisyui/themes.styles.json",
+            "DAISYUI_COMPONENTS_CPP",
+            "$moduledir/assets/daisy_components.styles.json"
           ]
         }
-      ],
-      "install": {
-        "headers": [{ "from": "modules/daisyui/include", "to": "include" }],
-        "assets": [{ "from": "assets/daisyui/LICENSE", "to": "share/licenses/gUIkits_daisyui" }]
-      }
+      ]
     },
     "gUIkits_jinja_xml": {
       "kind": "static",
       "public": {
-        "deps": [
-          "gUIkits"
-        ]
+        "deps": ["gUIkits"]
       },
       "private": {
-        "deps": [
-          "jinja"
-        ]
+        "deps": ["jinja"]
       },
       "sources": {
-        "files": [
-          "src/ui_jinja_xml.cpp"
-        ]
+        "files": ["src/ui_jinja_xml.cpp"]
       }
     },
     "gUIkits": {
-      "kind": "static",
+      "kind": "shared",
+      "install": {
+        "packageDeps": true,
+        "headers": [
+          {
+            "from": "include",
+            "to": "include"
+          },
+          {
+            "from": "$root/shared/graphics/include",
+            "to": "include"
+          },
+          {
+            "from": "$root/shared/layout/include",
+            "to": "include"
+          },
+          {
+            "from": "$root/shared/tree/include",
+            "to": "include"
+          }
+        ],
+        "assets": [
+          {
+            "from": "assets/daisyui/themes.styles.json",
+            "to": "share/gUIkits/daisyui"
+          },
+          {
+            "from": "assets/daisy_components.styles.json",
+            "to": "share/gUIkits/daisyui"
+          },
+          {
+            "from": "assets/daisyui/LICENSE",
+            "to": "share/licenses/gUIkits_daisyui"
+          },
+          {
+            "from": "assets/shadcn/themes.styles.json",
+            "to": "share/gUIkits/shadcn"
+          },
+          {
+            "from": "assets/shadcn/components.styles.json",
+            "to": "share/gUIkits/shadcn"
+          }
+        ]
+      },
       "public": {
         "deps": [
-          "tree",
+          "tree_types",
           "graphics",
           "layout",
-          "gUIkits_tailwindcss",
-          "gUIkits_tailwind_native",
           "salts",
           "native_threads",
           "cmeta_cmeta",
-          "nlohmann_json"
+          "json_parser"
         ],
-        "includeDirs": [
-          "include"
-        ]
+        "includeDirs": ["include"]
       },
       "private": {
         "deps": [
-          "lexbor",
+          "release_link",
           "expression",
           "vector_geometry",
           "unicode",
           "tree_sitter",
           "pugixml",
-          "ui_core"
+          "ui_core",
+          "tree",
+          "toad_script"
         ],
         "includeDirs": [
           "src",
           "modules/tailwindcss",
-          "$vcpkg/include"
-        ]
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "TOAD_SCRIPT_USE_SHARED": null
+        }
       },
       "sources": {
         "files": [
@@ -138,7 +186,7 @@
           "src/render_manager.cpp",
           "src/render_command.cpp",
           "src/render_command_validation.cpp",
-          "src/shadcn_ir.cpp",
+          "src/json_value.cpp",
           "src/syntax_highlighter.cpp",
           "src/highlighters/treesitter_highlighter.cpp",
           "src/highlighters/ts_plugin_loader.cpp",
@@ -174,7 +222,22 @@
           "src/widgets/pagination_widget.cpp",
           "src/widgets/stepper_widget.cpp",
           "src/widgets/gradient_editor_widget.cpp",
-          "src/widgets/markdown_widget.cpp"
+          "src/widgets/markdown_widget.cpp",
+          "modules/controller/application.cpp",
+          "modules/controller/application_command.cpp",
+          "modules/controller/application_completion.cpp",
+          "modules/controller/application_service_requests.cpp",
+          "modules/controller/application_service_dispatcher.cpp",
+          "modules/controller/application_host_bridge.cpp",
+          "modules/controller/controller.cpp",
+          "modules/controller/mutation.cpp",
+          "modules/controller/box_mutation_host.cpp",
+          "modules/controller/application_toad.cpp",
+          "modules/controller/controller_toad.cpp",
+          "modules/services/service_registry.cpp",
+          "modules/tailwindcss/native_compiler.cpp",
+          "modules/tailwindcss/compiler.cpp",
+          "modules/tailwindcss/utility_jit.cpp"
         ]
       },
       "preTasks": [
@@ -184,21 +247,22 @@
           "args": [
             "$root/gUIkits/src/default_style_assets.cpp.in",
             "$builddir/generated/gUIkits/generated/default_style_assets.cpp",
-            "GUIKITS_DEFAULT_UTILITY_WHITELIST_CPP", "$root/tools/shadcn-ir/schema/utility_whitelist.json",
-            "GUIKITS_DEFAULT_THEME_CPP", "$root/gUIkits/assets/default_theme.css"
+            "GUIKITS_DEFAULT_UTILITY_WHITELIST_CPP",
+            "$moduledir/assets/utility_whitelist.json",
+            "GUIKITS_DEFAULT_THEME_CPP",
+            "$root/gUIkits/assets/default_theme.styles.json"
           ],
           "inputs": [
             "$root/gUIkits/src/default_style_assets.cpp.in",
-            "$root/tools/shadcn-ir/schema/utility_whitelist.json",
-            "$root/gUIkits/assets/default_theme.css",
+            "$moduledir/assets/utility_whitelist.json",
+            "$root/gUIkits/assets/default_theme.styles.json",
             "$root/tools/slate/embed_guikits_assets.py"
           ],
-          "outputs": [
-            "$builddir/generated/gUIkits/generated/default_style_assets.cpp"
-          ]
+          "outputs": ["$builddir/generated/gUIkits/generated/default_style_assets.cpp"]
         }
       ],
       "variants": [
+        {"when": {"features": "legacy-styles"}, "public": {"defines": {"GUIKITS_LEGACY_STYLES": null}}},
         {
           "when": {
             "os": "windows"
@@ -209,6 +273,24 @@
               "WIN32_LEAN_AND_MEAN": null
             }
           }
+        },
+        {
+          "when": {
+            "os": [
+              "windows",
+              "linux",
+              "macos"
+            ]
+          },
+          "sources": {
+            "files": [
+              "modules/desktop/gcanvas_application_input.cpp",
+              "modules/desktop/gcanvas_input.cpp",
+              "modules/desktop/gcanvas_window_host.cpp"
+            ]
+          },
+          "public": { "deps": ["gcanvas_window"] },
+          "private": { "deps": ["gcanvas_renderer"] }
         }
       ]
     }

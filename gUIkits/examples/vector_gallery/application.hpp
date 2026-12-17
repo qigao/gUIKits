@@ -61,7 +61,7 @@ public:
   }
 
   void after_frame() {
-    // Let the current frame remove the previous CSS animation before replaying.
+    // Let the current frame remove the previous native animation before replaying.
     for (std::size_t i = 0; i < stages_.size(); ++i) {
       if (!replay_[i]) continue;
       stages_[i]->add_class("running");
@@ -119,14 +119,14 @@ std::unique_ptr<gUIkits::GCanvasWindowHost> open_gallery(const std::filesystem::
   gUIkits::DesktopApplicationBuilder builder;
   builder.widget_registry(std::move(registry))
       .xml_entry(read_asset(assets / "gallery.html"))
-      .stylesheet(read_asset(assets / "gallery.css"));
+      .native_styles(read_asset(assets / "gallery.styles.json"));
 
   gUIkits::GCanvasWindowHostConfig config;
   config.window.title = "gUIkits Vector Gallery";
   config.window.width = width;
   config.window.height = 740;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {

@@ -15,7 +15,7 @@
 #include <gUIkits/widgets/textarea_widget.h>
 #include <graphics/cmeta_types.h>
 #include "default_style_assets.h"
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -32,19 +32,7 @@ namespace gUIkits {
 
 namespace {
 
-CssLoadOptions tailwind_jit_load_options() {
-  CssLoadOptions options;
-  options.source = "<tailwind-jit>";
-  options.strict = true;
-  return options;
-}
 
-CssLoadOptions default_theme_load_options() {
-  CssLoadOptions options;
-  options.source = "<guikits-default-theme>";
-  options.strict = true;
-  return options;
-}
 
 Color resolved_element_background(const Element& elem,
                                   const ComputedStyle& style) {
@@ -563,163 +551,7 @@ Box::Box(stun::graphics::Renderer* renderer, BoxOptions options)
     render_mgr_ = std::make_unique<RenderManager>(renderer_.get());
   }
   pipeline_ = std::make_unique<ViewPipeline>();
-  style_engine_.append_css(R"(
-    [role=checkbox] > box,
-    [role=checkbox] > indicator,
-    [role=checkbox] > label,
-    [role=switch] > track,
-    [role=switch] > thumb,
-    [role=switch] > label {
-      position: absolute;
-      pointer-events: none;
-    }
-    [role=checkbox] > box {
-      width: var(--checkbox-size, 20px);
-      height: var(--checkbox-size, 20px);
-      background-color: var(--checkbox-bg, var(--host-control-background, #ffffff));
-      border-width: var(--host-control-border-width, 2px);
-      border-style: solid;
-      border-color: var(--checkbox-border, var(--host-control-border-color, #c8c8c8));
-      border-radius: var(--checkbox-radius, var(--host-control-border-radius, 3px));
-    }
-    [role=checkbox]:checked > box {
-      background-color: var(--checkbox-bg-checked, var(--host-control-background, var(--accent-color, #3b82f6)));
-    }
-    [role=checkbox] > indicator {
-      color: var(--checkbox-checkmark, #ffffff);
-      font-weight: 700;
-      text-align: center;
-    }
-    [role=checkbox] > label,
-    [role=switch] > label {
-      background-color: transparent;
-      color: var(--text-color, currentColor);
-      text-align: left;
-    }
-    [role=switch] > track {
-      width: var(--switch-width, 50px);
-      height: var(--switch-height, 28px);
-      background-color: var(--switch-bg-off, var(--host-control-background, #c8c8c8));
-      border-width: var(--host-control-border-width, 0px);
-      border-style: solid;
-      border-color: var(--host-control-border-color, transparent);
-      border-radius: var(--host-control-border-radius, 999px);
-    }
-    [role=switch]:checked > track {
-      background-color: var(--switch-bg-on, var(--host-control-background, var(--accent-color, #22c55e)));
-    }
-    [role=switch] > thumb {
-      width: var(--switch-thumb-size, auto);
-      height: var(--switch-thumb-size, auto);
-      background-color: var(--switch-thumb, #ffffff);
-      border-radius: 999px;
-    }
-    [role=button] > ripple-layer,
-    [role=button] > label,
-    [role=button] > spinner {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background-color: transparent;
-    }
-    [role=button] > label {
-      color: var(--button-text, var(--text, var(--text-color, #f8fafc)));
-      text-align: center;
-    }
-    [role=button][data-variant=secondary] > label,
-    [role=button][data-variant=outline] > label,
-    [role=button][data-variant=ghost] > label {
-      color: var(--button-text, var(--text, var(--text-color, #0f172a)));
-    }
-    [role=button][aria-disabled=true] > label { opacity: 0.65; }
-    [role=button] > spinner {
-      color: var(--loading-spinner-color, var(--button-text, var(--text-color, currentColor)));
-    }
-    input > viewport,
-    [role=textbox][aria-multiline=true] > viewport,
-    input > selection-layer,
-    [role=textbox][aria-multiline=true] > selection-layer,
-    input > text,
-    [role=textbox][aria-multiline=true] > text,
-    input > placeholder,
-    [role=textbox][aria-multiline=true] > placeholder,
-    input > caret,
-    [role=textbox][aria-multiline=true] > caret {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background-color: transparent;
-    }
-    input > viewport,
-    [role=textbox][aria-multiline=true] > viewport {
-      overflow: hidden;
-    }
-    input > selection-layer {
-      background-color: var(--selection-bg, var(--input-selection-bg, rgba(100,149,237,0.5)));
-    }
-    [role=textbox][aria-multiline=true] > selection-layer {
-      background-color: var(--selection-bg, var(--textarea-selection-bg, rgba(100,149,237,0.5)));
-    }
-    input > text { color: var(--input-text, currentColor); }
-    [role=textbox][aria-multiline=true] > text { color: var(--textarea-text, currentColor); }
-    input > placeholder { color: var(--input-placeholder, #a0a0a0); }
-    [role=textbox][aria-multiline=true] > placeholder { color: var(--textarea-placeholder, #a0a0a0); }
-    input > caret {
-      background-color: var(--input-cursor, var(--caret-color, currentColor));
-    }
-    [role=textbox][aria-multiline=true] > caret {
-      background-color: var(--textarea-cursor, var(--caret-color, currentColor));
-    }
-    [role=slider] > track {
-      position: absolute;
-      pointer-events: none;
-      height: var(--track-height, 4px);
-      background-color: var(--track-bg, #e5e7eb);
-      border-radius: 999px;
-    }
-    [role=slider] > fill {
-      position: absolute;
-      pointer-events: none;
-      height: var(--track-height, 4px);
-      background-color: var(--track-fill, #3b82f6);
-      border-radius: 999px;
-    }
-    [role=slider] > thumb {
-      position: absolute;
-      pointer-events: none;
-      width: var(--thumb-size, 20px);
-      height: var(--thumb-size, 20px);
-      background-color: var(--thumb-bg, #ffffff);
-      border: 2px solid var(--thumb-border, #c8c8c8);
-      border-radius: 999px;
-    }
-    [role=slider] > value {
-      position: absolute;
-      pointer-events: none;
-      background-color: transparent;
-      text-align: center;
-    }
-    [role=progressbar] > track {
-      position: absolute;
-      pointer-events: none;
-      height: var(--progress-height, 8px);
-      background-color: var(--progress-bg, #e5e7eb);
-      border-radius: var(--progress-border-radius, 4px);
-    }
-    [role=progressbar] > fill {
-      position: absolute;
-      pointer-events: none;
-      height: var(--progress-height, 8px);
-      background-color: var(--progress-fill, #3b82f6);
-      border-radius: var(--progress-border-radius, 4px);
-    }
-  )");
-
-  const auto theme_result = style_engine_.load_stylesheet(
-      std::string(detail::default_theme_css()), default_theme_load_options());
-  if (!theme_result.applied) {
-    throw std::runtime_error("failed to load gUIkits default theme");
-  }
+  style_engine_.load_native_styles(std::string(detail::default_theme_styles()));
   if (options.utility_jit == UtilityJitMode::BuiltIn) {
     enable_utility_jit(detail::builtin_utility_catalog(),
                        options.utility_limits);
@@ -797,6 +629,13 @@ void Box::run_render_stage() {
   }
 }
 
+StylesheetId Box::load_native_styles(const std::string& program) {
+  const auto id = style_engine_.load_native_styles(program);
+  if (root_) root_->mark_style_dirty();
+  return id;
+}
+
+#ifdef GUIKITS_LEGACY_STYLES
 void Box::load_css(const std::string& css) {
   style_engine_.append_css(css);
   if (root_) root_->mark_style_dirty();
@@ -821,15 +660,16 @@ CssLoadResult Box::replace_stylesheet(StylesheetId stylesheet_id,
   return result;
 }
 
-bool Box::remove_stylesheet(StylesheetId stylesheet_id) {
-  const bool removed = style_engine_.remove_stylesheet(stylesheet_id);
+#endif
+bool Box::remove_styles(StylesheetId stylesheet_id) {
+  const bool removed = style_engine_.remove_styles(stylesheet_id);
   if (removed && root_) {
     root_->mark_style_dirty();
   }
   return removed;
 }
 
-void Box::enable_utility_jit(nlohmann::json utility_whitelist,
+void Box::enable_utility_jit(gUIkits::JsonValue utility_whitelist,
                              tailwind::UtilityJitOptions options) {
   enable_utility_jit(std::make_shared<const tailwind::UtilityCatalog>(
                          std::move(utility_whitelist)),
@@ -863,17 +703,9 @@ void Box::enable_utility_jit(
     }
   }
 
-  const auto load_options = tailwind_jit_load_options();
-  const CssLoadResult slot = utility_stylesheet_id_ == 0
-      ? style_engine_.load_stylesheet("", load_options)
-      : style_engine_.replace_stylesheet(utility_stylesheet_id_, "",
-                                         load_options);
-  if (!slot.applied) {
-    throw std::runtime_error("failed to reserve Tailwind JIT stylesheet");
-  }
-
+  utility_stylesheet_id_ = style_engine_.set_utilities(
+      utility_stylesheet_id_, next_jit->catalog(), {});
   utility_jit_ = std::move(next_jit);
-  utility_stylesheet_id_ = slot.stylesheet_id;
   utility_applied_revision_ = 0;
   utility_tree_dirty_ = true;
   missing_utility_tokens_.clear();
@@ -884,7 +716,7 @@ void Box::enable_utility_jit(
 
 void Box::disable_utility_jit() {
   if (utility_stylesheet_id_ != 0) {
-    style_engine_.remove_stylesheet(utility_stylesheet_id_);
+    style_engine_.remove_styles(utility_stylesheet_id_);
   }
   utility_jit_.reset();
   utility_stylesheet_id_ = 0;
@@ -959,25 +791,13 @@ void Box::sync_utility_stylesheet() {
 
   std::vector<std::string> tokens(active_tokens.begin(), active_tokens.end());
   std::sort(tokens.begin(), tokens.end());
-  const auto compiled = utility_jit_->replace_tokens(tokens);
+  const auto compiled = utility_jit_->replace_native_tokens(tokens);
   missing_utility_tokens_ = compiled.missing_tokens;
+  if (compiled.revision != utility_applied_revision_) {
+    style_engine_.set_utilities(utility_stylesheet_id_, utility_jit_->catalog(),
+                                compiled.active_tokens);
+  }
   utility_tree_dirty_ = false;
-  if (compiled.revision == utility_applied_revision_) {
-    return;
-  }
-
-  if (utility_stylesheet_id_ == 0) {
-    utility_tree_dirty_ = true;
-    throw std::logic_error("Tailwind JIT stylesheet slot is missing");
-  }
-
-  const auto load_options = tailwind_jit_load_options();
-  const CssLoadResult load_result = style_engine_.replace_stylesheet(
-      utility_stylesheet_id_, compiled.stylesheet, load_options);
-  if (!load_result.applied) {
-    utility_tree_dirty_ = true;
-    throw std::runtime_error("failed to apply Tailwind JIT stylesheet");
-  }
   utility_applied_revision_ = compiled.revision;
 }
 
@@ -1914,6 +1734,26 @@ stun::graphics::RendererCapabilities Box::renderer_capabilities() const {
 
 bool Box::style_state_affects_selectors(Symbol state) const {
   return style_engine_.uses_pseudo_class(state);
+}
+
+RenderCommandList Box::record_preview(const Element &host, float width, float height,
+                                       const std::function<Element *(Box &)> &build) {
+  if (!host.owner_box_ || !build || !std::isfinite(width) || !std::isfinite(height) ||
+      width <= 0 || height <= 0)
+    throw std::invalid_argument("Invalid preview host or viewport");
+  Box preview(nullptr);
+  // Borrow the graphics backend for measurement only. With no render manager
+  // attached, update() can run layout without presenting a nested frame.
+  if (const auto &renderer = host.owner_box_->renderer_)
+    preview.renderer_ = std::make_unique<Renderer>(*renderer);
+  preview.set_viewport(width, height);
+  auto *root = build(preview);
+  if (!root || !preview.owns_element(root))
+    throw std::invalid_argument("Preview must supply its own root");
+  preview.set_root(root);
+  preview.update();
+  RenderManager recorder(preview.renderer_.get());
+  return recorder.build_tree_commands(preview.make_render_frame(), preview.renderer_capabilities());
 }
 
 void Box::update() {

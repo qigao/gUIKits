@@ -37,21 +37,10 @@ constexpr auto kUiXml = R"(
 </ui>
 )";
 
-constexpr auto kStylesheet = R"(
-#root {
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  background-color: var(--color-base-200);
-}
-#metrics {
-  display: block;
-  box-sizing: border-box;
-  height: 420px;
-  --chart-accent: var(--color-primary);
-  --chart-axis-color: var(--daisy-muted);
-}
-)";
+constexpr auto kStyles = R"tw([
+  {"targets":[[{"id":"root"}]],"apply":"w-full h-full box-border bg-[var(--color-base-200)]"},
+  {"targets":[[{"id":"metrics"}]],"apply":"block box-border h-[420px]","set":[["--chart-accent","var(--color-primary)"],["--chart-axis-color","var(--daisy-muted)"]]}
+])tw";
 
 constexpr auto kToadController = R"toad(
 live_enabled = true;
@@ -272,7 +261,7 @@ int main(int argc, char** argv) {
   gUIkits::DesktopApplicationBuilder builder;
   builder.xml_entry(kUiXml)
       .widget_registry(std::move(widgets))
-      .stylesheet(gUIkits::daisyui_stylesheet(kStylesheet))
+      .native_styles(gUIkits::daisyui_styles()).native_styles(kStyles)
       .binding_input_string("status_text", "Starting...")
       .binding_input_string("metrics_rows", "")
       .binding_input_string("selection_text", "Hover or click a bar to inspect it")
@@ -287,7 +276,7 @@ int main(int argc, char** argv) {
   config.window.width = 960;
   config.window.height = 600;
   config.window.visible = !smoke_only;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
 
   auto host = gUIkits::GCanvasWindowHost::create(config, std::move(builder));

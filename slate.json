@@ -7,6 +7,8 @@
   ],
   "moduleFiles": ["tools/slates/MeetingAndroid.json"],
   "env": [
+    "LUCID_SOURCE_ROOT",
+    "LUCID_BUILD_DIR",
     "GCANVAS_SDK_ROOT",
     "NANOGUI_VCPKG_INSTALLED_DIR",
     "VCPKG_ROOT",
@@ -14,7 +16,6 @@
     "LLVM_MINGW_ROOT",
     "LEMON_ROOT",
     "SALTS_BASE_ROOT",
-    "NED_EMBED_SDK_ROOT",
     "CMETA_ROOT",
     "SALTS_UTILS_ROOT",
     "TOAD_ROOT",
@@ -55,14 +56,13 @@
     "tools/slates",
     "charts",
     "gUIkits",
-    "ToadStudio",
     "shared",
     "vendor"
   ],
   "defaultPreset": "release",
   "presets": {
-    "meeting-android": { "inherits": "android-notes", "features": ["meeting-android"] },
-    "release": {
+    "meeting-android": { "inherits": "android-arm64", "features": ["meeting-android"] },
+    "desktop-sdk": {
       "config": "vulkan",
       "cStd": "c11",
       "cxxStd": "c++17",
@@ -76,24 +76,18 @@
         "runtimeLib": "dynamic"
       }
     },
+    "release": {
+      "inherits": "desktop-sdk",
+      "features": ["legacy-styles"]
+    },
     "release-mingw": {
       "inherits": "release",
       "targetPlatform": "windows-x64",
       "toolchain": "llvm-mingw-x64"
     },
-    "release-ned-embed": {
-      "inherits": "release",
-      "features": ["ned-embed", "toadstudio"]
-    },
-    "release-mingw-ned-embed": {
-      "inherits": "release-mingw",
-      "features": ["ned-embed", "toadstudio"]
-    },
-    "release-mingw-toadstudio": {
-      "inherits": "release-mingw",
-      "features": ["toadstudio", "local-lucid"]
-    },
+    "release-lucid-embed": { "inherits": "desktop-sdk", "features": ["lucid-embed"] },
     "linux-asan": {
+      "features": ["legacy-styles"],
       "config": "vulkan",
       "targetPlatform": "linux-x64",
       "toolchain": "clang",
@@ -111,16 +105,6 @@
     }
   },
   "tools": {
-    "test-x11-input": {
-      "program": "python3",
-      "args": ["$root/.github/scripts/gcanvas_x11_capture_e2e.py"],
-      "description": "Check outside-window GraphCanvas release on X11 with python-xlib"
-    },
-    "test-native-paint": {
-      "program": "python3",
-      "args": ["$root/.github/scripts/gui_native_e2e.py", "--native-paint"],
-      "description": "Check native desktop editor paint against the X11 pixel oracles"
-    },
     "restore-gcanvas": {
       "program": "python",
       "args": [

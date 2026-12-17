@@ -1,7 +1,7 @@
 /*
  * gUIkits - StyleEngine internal shared declarations
  *
- * Keeps Lexbor isolated to style_engine.cpp while splitting selector/query
+ * Splits selector/query
  * matching (style_engine_selectors.cpp) and CSS property application
  * (style_engine_properties.cpp) into focused translation units.
  */
@@ -25,6 +25,7 @@
 namespace gUIkits {
 namespace style_detail {
 
+struct ComplexSelector;
 struct ParsedSelector {
   struct AttributeSelector {
     Symbol name;
@@ -35,6 +36,9 @@ struct ParsedSelector {
   Symbol type, id;
   std::unordered_set<Symbol, SymbolHash> classes;
   std::vector<AttributeSelector> attributes;
+  std::vector<Symbol> excluded_classes;
+  Symbol excluded_attribute;
+  std::shared_ptr<const ComplexSelector> descendant;
   std::vector<Symbol> pseudo_classes;
   std::vector<std::string> pseudo_functions;
   std::vector<std::vector<std::string>> is_groups;
