@@ -64,6 +64,46 @@ jobs:
         run: |
           slate exec restore-gcanvas
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # The MSVC Lavapipe driver only imports Windows system libraries.
+          # The MinGW archive omits its libz-1.dll and libzstd.dll dependencies.
+          $archive = Join-Path $env:RUNNER_TEMP 'mesa3d-26.3.1-release-msvc.7z'
+          curl.exe -fsSL --proto '=https' -o $archive https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1') {
+            throw 'Mesa MSVC archive SHA-256 mismatch'
+          }
+          $mesa = Join-Path $env:RUNNER_TEMP 'lavapipe'
+          7z x -y "-o$mesa" $archive 'x64\vulkan_lvp.dll' 'x64\lvp_icd.x86_64.json'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $icd = (Resolve-Path "$mesa/x64/lvp_icd.x86_64.json" -ErrorAction Stop).Path
+          $env:VK_DRIVER_FILES = $icd
+          # Check the published loader before spending time on the desktop build.
+          $probe = @'
+          import ctypes as c, os
+          from pathlib import Path
+          vk = c.WinDLL(str(Path(os.environ["GCANVAS_SDK_ROOT"]).resolve() / "bin/vulkan-1.dll"))
+          enum = vk.vkEnumerateInstanceExtensionProperties
+          count = c.c_uint32()
+          if enum(None, c.byref(count), None):
+              raise SystemExit("Vulkan instance extension enumeration failed")
+          props = ((c.c_char * 260) * count.value)()
+          if enum(None, c.byref(count), props):
+              raise SystemExit("Vulkan instance extension readback failed")
+          extensions = {item.value for item in props}
+          print("Vulkan extensions", sorted(extensions))
+          if not {b"VK_KHR_surface", b"VK_KHR_win32_surface"} <= extensions:
+              raise SystemExit("Lavapipe has no Win32 surface support")
+          '@
+          $probe | python -
+          if ($LASTEXITCODE -ne 0) {
+            # Elevated hosted runners may ignore driver overrides. Register only
+            # this verified manifest in the disposable Windows runner.
+            $drivers = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+            if (!(Test-Path $drivers)) { New-Item -Path $drivers -Force | Out-Null }
+            New-ItemProperty -Path $drivers -Name $icd -Value 0 -PropertyType DWord -Force -ErrorAction Stop | Out-Null
+            $probe | python -
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           slate exec restore-sdks -- --sdk build/sdk/windows-llvm-mingw-x64 --profile windows-llvm-mingw-x64 --packages salts-base cmeta salts-utils toad
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host-triplet=qigao-x64-windows-llvm-mingw
@@ -79,20 +119,6 @@ jobs:
           $env:PATH = "$pkgDir;$installed/qigao-x64-windows-llvm-mingw/bin;$env:PATH"
           slate build --preset release-mingw
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The MSVC Lavapipe driver only imports Windows system libraries.
-          # The MinGW archive omits its libz-1.dll and libzstd.dll dependencies.
-          $archive = Join-Path $env:RUNNER_TEMP 'mesa3d-26.3.1-release-msvc.7z'
-          curl.exe -fsSL --proto '=https' -o $archive https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne '64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1') {
-            throw 'Mesa MSVC archive SHA-256 mismatch'
-          }
-          $bin = 'out/release-mingw/windows-x64/llvm-mingw-x64/bin'
-          7z e -y "-o$bin" $archive 'x64\*lvp*'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $icd = Get-ChildItem -LiteralPath $bin -Filter '*lvp*.json' | Select-Object -First 1
-          if (!$icd) { throw 'Mesa Lavapipe ICD manifest missing' }
-          $env:VK_DRIVER_FILES = $icd.FullName
           foreach ($suite in @('charts', 'tango')) {
             slate test --preset release-mingw --label $suite
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
