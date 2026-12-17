@@ -9,22 +9,12 @@
 #include <string_view>
 #include <vector>
 
-#if defined(_WIN32)
-#if defined(RELAY_SIP_EXPORTS)
-#define RELAY_SIP_API __declspec(dllexport)
-#else
-#define RELAY_SIP_API __declspec(dllimport)
-#endif
-#else
-#define RELAY_SIP_API __attribute__((visibility("default")))
-#endif
-
 namespace relay {
 
 inline constexpr std::size_t max_message_bytes = 1024;
 
 // Validate addresses before using them in SIP headers or as conversation keys.
-RELAY_SIP_API std::string message_uri(std::string_view address);
+std::string message_uri(std::string_view address);
 
 struct SipEvent {
   enum class Kind { Registration, Sent, Received };
@@ -37,7 +27,7 @@ struct SipEvent {
   std::string text;
 };
 
-class RELAY_SIP_API SipMessaging {
+class SipMessaging {
 public:
   SipMessaging();
   ~SipMessaging();
@@ -54,5 +44,3 @@ private:
 };
 
 } // namespace relay
-
-#undef RELAY_SIP_API

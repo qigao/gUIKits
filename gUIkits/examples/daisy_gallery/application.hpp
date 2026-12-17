@@ -5,7 +5,7 @@
 #include <gUIkits/detail/css_render_transform.h>
 #include <gUIkits/gcanvas_window_host.h>
 #include <gUIkits/widgets/dropdown_widget.h>
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include "catalog.h"
 
@@ -27,14 +27,14 @@ std::string read_asset(const std::filesystem::path &path) {
 }
 
 std::unique_ptr<gUIkits::GCanvasWindowHost> open_gallery(const std::filesystem::path &assets,
-    const nlohmann::json &inventory, int width, bool visible, daisy_gallery::Catalog &catalog) {
+    const gUIkits::JsonValue &inventory, int width, bool visible, daisy_gallery::Catalog &catalog) {
   gUIkits::ToadControllerOptions toad;
   toad.execution_mode = gUIkits::ToadExecutionMode::Interpreter;
   gUIkits::DesktopApplicationBuilder builder;
   builder.widget_registry(daisy_gallery::widget_registry())
       .xml_entry(daisy_gallery::compose_xml(read_asset(assets / "gallery.xml"), read_asset(assets / "components.xml"),
                                            inventory.at("themes").get<std::vector<std::string>>()))
-      .stylesheet(gUIkits::daisyui_stylesheet(read_asset(assets / "gallery.css")))
+      .native_styles(gUIkits::daisyui_styles()).native_styles(read_asset(assets / "gallery.styles.json"))
       .script(read_asset(assets / "gallery.toad"), gUIkits::make_toad_desktop_module_factory(toad), "daisy-gallery")
       .binding_input_string("theme", "light")
       .binding_input_string("category", "actions")
@@ -66,7 +66,7 @@ std::unique_ptr<gUIkits::GCanvasWindowHost> open_gallery(const std::filesystem::
   config.window.width = width;
   config.window.height = 780;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
 
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));

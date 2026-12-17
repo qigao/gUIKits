@@ -1,5 +1,6 @@
 #pragma once
 
+#include <gChart/diagrams.h>
 #include <array>
 #include <string>
 #include <string_view>
@@ -8,10 +9,7 @@
 namespace chart_gallery {
 
 enum class Family { gChart, Infographic, Mermaid, DotGraph };
-enum class Kind {
-  Mark, Infographic, Flowchart, Mindmap, Block, C4, ClassDiagram, ER, Gantt,
-  Journey, Kanban, Quadrant, Sankey, Sequence, StateDiagram, Timeline, XYChart, Dot
-};
+using Kind = gChart::diagrams::Kind;
 
 inline constexpr std::array families{
     Family::gChart, Family::Infographic, Family::Mermaid, Family::DotGraph};

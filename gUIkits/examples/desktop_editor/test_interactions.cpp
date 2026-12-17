@@ -41,7 +41,7 @@ int run_document_case(gUIkits::GCanvasPluginWindowHost &host,
   }
 
 
-  // Verify a linked native widget inside the real XML/CSS/Script/PluginHost
+  // Verify a linked native widget inside the real XML/Tailwind/Script/PluginHost
   // application. Drag Clip A five frames; its end must magnetically snap to
   // the start of Clip B (frame 24), i.e. Clip A starts at frame 14.
   auto *timeline = host.application().box().get_by_id("timeline");
@@ -564,7 +564,7 @@ int run_semantic_case(
   std::string original;
   if (!model->save_json(original))
     return fail("semantic source", "logical v1 graph JSON unavailable");
-  auto extended = nlohmann::json::parse(original);
+  auto extended = gUIkits::JsonValue::parse(original);
   extended["nodes"].push_back({{"id", "gamma"}, {"x", 740.0},
       {"y", 38.0}, {"width", 80.0}, {"height", 64.0},
       {"locked", false}});
@@ -1488,7 +1488,7 @@ int run_x11_external_input_case(
   const auto revision = model->snapshot().revision;
   const auto count = box.owned_element_count();
   // Flush a bounded handshake to the external, independent XTest process.
-  // Coordinates are the actual CSS/Box local extent, not guessed from CSS.
+  // Use the measured local bounds.
   std::cout << "X11_INPUT_READY "
             << graph->absolute_x() << ' ' << graph->absolute_y() << ' '
             << graph->width() << ' ' << graph->height() << std::endl;

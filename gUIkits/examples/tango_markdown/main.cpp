@@ -31,7 +31,7 @@ constexpr uint64_t message_id = 1;
 constexpr std::size_t chunk_size = 29;
 constexpr std::string_view sample = u8R"md(# Markdown over Tango
 
-NED highlights the source in **real time**.
+Lucid highlights the source in **real time**.
 
 ## Unicode
 
@@ -42,7 +42,7 @@ The same text reaches both panes: 你好, café.
 ## Checklist
 
 - [x] Post bytes to the Tango mailbox
-- [x] Append complete UTF-8 to NED
+- [x] Append complete UTF-8 to Lucid
 - [x] Render the Markdown preview
 
 ## Code
@@ -63,37 +63,28 @@ Press End to follow the newest content again.
 Both panes received the same Markdown.
 )md";
 
-constexpr char stylesheet[] = R"css(
-    #console { width: 100%; height: 100%; display: flex; flex-direction: column;
-               background-color: #101923; color: #dce8f5; }
-    #console, #console * { font-size: 16px; line-height: 16px; }
-    #status, #keys, .pane-title { height: 16px; flex-shrink: 0; padding: 0 8px;
-                                 white-space: nowrap; overflow: hidden; }
-    #status { color: #8de8cf; background-color: #1c3440; font-weight: bold; }
-    #keys { color: #aabed0; background-color: #1c3440; }
-    #panes { display: flex; flex-direction: row; flex: 1; min-height: 0; }
-    .pane { display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; }
-    .pane-title { color: #b7cbdc; background-color: #273748; }
-    .pane[data-active] .pane-title { color: #101923; background-color: #8de8cf; font-weight: bold; }
-    #panes[data-view="source"] #preview-pane, #panes[data-view="preview"] #source-pane {
-        display: none;
-    }
-    #source { flex: 1; min-height: 0; background-color: #121e2a;
-              --ned-gutter-bg: #1b2b39; --ned-keyword: #82bfff;
-              --ned-type: #d4adf2; --ned-constant: #f0b78b;
-              --ned-string: #a3d58e; --ned-punctuation: #9bb4d1; }
-    #preview-scroll { flex: 1; min-height: 0; overflow-y: scroll; padding: 0 8px; }
-    #markdown { width: 100%; display: flex; flex-direction: column; }
-    #markdown .md-p, #markdown .md-header {
-        display: flex; flex-direction: row; flex-wrap: wrap; white-space: pre-wrap;
-    }
-    #markdown .md-header { color: #8de8cf; font-weight: bold; }
-    #markdown .md-strong { color: #f0b78b; font-weight: bold; }
-    #markdown .md-quote { color: #adc9e0; padding-left: 16px; }
-    #markdown .md-code-block { color: #a3d58e; padding-left: 8px; }
-    #markdown .md-code-line, #markdown .md-code-line span { white-space: pre; }
-    #markdown .md-task-item { display: flex; flex-direction: row; gap: 8px; }
-)css";
+constexpr char styles[] = R"tw([
+  {"targets":[[{"id":"console"}]],"apply":"w-full h-full flex flex-col bg-[#101923] text-[#dce8f5]"},
+  {"targets":[[{"id":"console"}],[{"id":"console"},{"tag":"*"}]],"apply":"text-[16px] leading-[16px]"},
+  {"targets":[[{"id":"status"}],[{"id":"keys"}],[{"class":["pane-title"]}]],"apply":"h-[16px] shrink-0 whitespace-nowrap overflow-hidden","set":[["padding","0 8px"]]},
+  {"targets":[[{"id":"status"}]],"apply":"text-[#8de8cf] bg-[#1c3440]","set":[["font-weight","bold"]]},
+  {"targets":[[{"id":"keys"}]],"apply":"text-[#aabed0] bg-[#1c3440]"},
+  {"targets":[[{"id":"panes"}]],"apply":"flex flex-row min-h-[0]","set":[["flex","1"]]},
+  {"targets":[[{"class":["pane"]}]],"apply":"flex flex-col min-w-[0] min-h-[0]","set":[["flex","1"]]},
+  {"targets":[[{"class":["pane-title"]}]],"apply":"text-[#b7cbdc] bg-[#273748]"},
+  {"targets":[[{"class":["pane"],"attrs":[["data-active"]]},{"class":["pane-title"]}]],"apply":"text-[#101923] bg-[#8de8cf]","set":[["font-weight","bold"]]},
+  {"targets":[[{"id":"panes","attrs":[["data-view","source"]]},{"id":"preview-pane"}],[{"id":"panes","attrs":[["data-view","preview"]]},{"id":"source-pane"}]],"apply":"hidden"},
+  {"targets":[[{"id":"source"}]],"apply":"min-h-[0] bg-[#121e2a]","set":[["flex","1"],["--editor-gutter-bg","#1b2b39"],["--editor-keyword","#82bfff"],["--editor-type","#d4adf2"],["--editor-constant","#f0b78b"],["--editor-string","#a3d58e"],["--editor-punctuation","#9bb4d1"]]},
+  {"targets":[[{"id":"preview-scroll"}]],"apply":"min-h-[0]","set":[["flex","1"],["overflow-y","scroll"],["padding","0 8px"]]},
+  {"targets":[[{"id":"markdown"}]],"apply":"w-full flex flex-col"},
+  {"targets":[[{"id":"markdown"},{"class":["md-p"]}],[{"id":"markdown"},{"class":["md-header"]}]],"apply":"flex flex-row flex-wrap","set":[["white-space","pre-wrap"]]},
+  {"targets":[[{"id":"markdown"},{"class":["md-header"]}]],"apply":"text-[#8de8cf]","set":[["font-weight","bold"]]},
+  {"targets":[[{"id":"markdown"},{"class":["md-strong"]}]],"apply":"text-[#f0b78b]","set":[["font-weight","bold"]]},
+  {"targets":[[{"id":"markdown"},{"class":["md-quote"]}]],"apply":"text-[#adc9e0] pl-[16px]"},
+  {"targets":[[{"id":"markdown"},{"class":["md-code-block"]}]],"apply":"text-[#a3d58e] pl-[8px]"},
+  {"targets":[[{"id":"markdown"},{"class":["md-code-line"]}],[{"id":"markdown"},{"class":["md-code-line"]},{"tag":"span"}]],"set":[["white-space","pre"]]},
+  {"targets":[[{"id":"markdown"},{"class":["md-task-item"]}]],"apply":"flex flex-row gap-[8px]"}
+])tw";
 
 class Console {
 public:
@@ -108,13 +99,13 @@ public:
         root->append(panes_);
         label(*root, "keys", u8"Tab pane  ↑↓ PgUp/Dn  Home/End  Q quit");
 
-        source_pane_ = pane("source-pane", "NED source");
-        source_ = box_.create_widget<ned::EditorWidget>("div", "source");
+        source_pane_ = pane("source-pane", "Lucid source");
+        source_ = box_.create_widget<lucid::EditorWidget>("div", "source");
         source_pane_->append(source_);
-        document_ = std::make_shared<ned::Document>(box_.clipboard_port(),
-                                                   std::filesystem::path{}, "", "markdown");
+        document_ = std::make_shared<lucid::Document>(box_.clipboard_port(),
+                                                     std::filesystem::path{}, "", "markdown");
         document_->read_only = true;
-        static_cast<ned::EditorWidget*>(source_->widget)->set_document(document_);
+        static_cast<lucid::EditorWidget*>(source_->widget)->set_document(document_);
 
         preview_pane_ = pane("preview-pane", "Markdown preview");
         preview_scroll_ = box_.create("div", "preview-scroll");
@@ -124,7 +115,7 @@ public:
         markdown_ = static_cast<gUIkits::MarkdownWidget*>(preview->widget);
 
         box_.set_root(root);
-        box_.load_css(stylesheet);
+        box_.load_native_styles(styles);
     }
 
     void receive(const tui_async_event_t& event, const void* payload) {
@@ -231,7 +222,7 @@ private:
 
     gUIkits::Box box_;
     std::unique_ptr<tui_stream_t, decltype(&tui_stream_destroy)> stream_;
-    std::shared_ptr<ned::Document> document_;
+    std::shared_ptr<lucid::Document> document_;
     gUIkits::Element* status_ = nullptr;
     gUIkits::Element* panes_ = nullptr;
     gUIkits::Element* source_pane_ = nullptr;

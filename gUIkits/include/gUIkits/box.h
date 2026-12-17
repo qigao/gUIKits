@@ -92,6 +92,7 @@ enum class BoxWidgetPartError {
 };
 
 class Renderer;
+class RenderCommandList;
 class RenderManager;
 struct RenderFrame;
 class ViewPipeline;
@@ -158,13 +159,17 @@ public:
 
   const clipboard::Port& clipboard_port() const noexcept { return clipboard_; }
 
-  // CSS
+  // Native styles
+  StylesheetId load_native_styles(const std::string& program);
+#ifdef GUIKITS_LEGACY_STYLES
   void load_css(const std::string &css);
   CssLoadResult load_stylesheet(const std::string &css, const CssLoadOptions &options = {});
   CssLoadResult replace_stylesheet(StylesheetId stylesheet_id, const std::string &css,
                                    const CssLoadOptions &options = {});
-  bool remove_stylesheet(StylesheetId stylesheet_id);
-  void enable_utility_jit(nlohmann::json utility_whitelist,
+  bool remove_stylesheet(StylesheetId id) { return remove_styles(id); }
+#endif
+  bool remove_styles(StylesheetId id);
+  void enable_utility_jit(gUIkits::JsonValue utility_whitelist,
                           tailwind::UtilityJitOptions options = {});
   void enable_utility_jit(std::shared_ptr<const tailwind::UtilityCatalog> utility_catalog,
                           tailwind::UtilityJitOptions options = {});
@@ -177,9 +182,11 @@ public:
   std::size_t active_utility_count() const {
     return utility_jit_ ? utility_jit_->active_token_count() : 0;
   }
+#ifdef GUIKITS_LEGACY_STYLES
   std::size_t utility_stylesheet_size() const {
     return utility_jit_ ? utility_jit_->stylesheet().size() : 0;
   }
+#endif
   const std::vector<std::string> &missing_utility_tokens() const { return missing_utility_tokens_; }
   void set_variable(const std::string &name, const std::string &value);
   bool register_font(const std::string &family, const std::string &path);
@@ -276,6 +283,11 @@ public:
   /// Query the active renderer's registered typeface in logical pixels.
   bool measure_text(const std::string &text, const std::string &family,
                     float size, bool bold, stun::graphics::TextMetrics &metrics) const;
+
+  /// Record an isolated widget tree using the host's font metrics. The
+  /// temporary tree is destroyed before returning. No frame is submitted.
+  static RenderCommandList record_preview(const Element &host, float width, float height,
+                                          const std::function<Element *(Box &)> &build);
 
   // 更新
   void update();

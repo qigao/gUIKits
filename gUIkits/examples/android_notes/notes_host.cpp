@@ -28,8 +28,8 @@ struct WindowRelease {
 
 class NotesHost {
 public:
-  NotesHost(std::string xml, std::string css, std::string toad, std::string note)
-      : xml_(std::move(xml)), css_(std::move(css)), toad_(std::move(toad)),
+  NotesHost(std::string xml, std::string styles, std::string toad, std::string note)
+      : xml_(std::move(xml)), styles_(std::move(styles)), toad_(std::move(toad)),
         note_(std::move(note)) {}
 
   ~NotesHost() {
@@ -57,7 +57,7 @@ public:
     auto result = gUIkits::DesktopApplicationBuilder(renderer_.get())
                       .widget_registry(gUIkits::WidgetRegistry::builtins())
                       .xml_entry(xml_)
-                      .stylesheet(gUIkits::daisyui_stylesheet(css_))
+                      .native_styles(gUIkits::daisyui_styles()).native_styles(styles_)
                       .script(toad_, gUIkits::make_toad_desktop_module_factory(toad_options), "pocket-notes")
                       .binding_input_string("note", note_)
                       .binding_input_string("status", note_.empty() ? "" : "Loaded saved note.")
@@ -154,7 +154,7 @@ private:
     if (!result) throw std::runtime_error(result.error.message);
   }
 
-  std::string xml_, css_, toad_, note_;
+  std::string xml_, styles_, toad_, note_;
   std::unique_ptr<gcanvas::android::AndroidEglHost> surface_;
   std::unique_ptr<gcanvas::Context> canvas_;
   std::unique_ptr<stun::graphics::Renderer> renderer_;
@@ -178,9 +178,9 @@ auto jni_call(JNIEnv *env, Fn fn) -> decltype(fn()) {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_org_guikits_pocketnotes_NotesActivity_nativeCreate(JNIEnv *env, jclass, jbyteArray xml,
-    jbyteArray css, jbyteArray script, jbyteArray note) {
+    jbyteArray styles, jbyteArray script, jbyteArray note) {
   return jni_call(env, [&] {
-    return reinterpret_cast<jlong>(new NotesHost(utf8(env, xml), utf8(env, css), utf8(env, script), utf8(env, note)));
+    return reinterpret_cast<jlong>(new NotesHost(utf8(env, xml), utf8(env, styles), utf8(env, script), utf8(env, note)));
   });
 }
 

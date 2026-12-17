@@ -1,11 +1,11 @@
 #pragma once
 
 /*
- * gUIkits - Embedded NED Markdown editor with a live preview
+ * gUIkits - Embedded Lucid Markdown editor with a live preview
  */
 #include <gUIkits/gcanvas_window_host.h>
 #include <gUIkits/widgets/markdown_widget.h>
-#include <ned_embed.h>
+#include <editor_widget.h>
 
 #include <algorithm>
 #include <chrono>
@@ -29,7 +29,7 @@ Edit **Markdown** to update the preview.
 
 - **Editing** with Tree-sitter highlighting
 - **Preview** rendered by `MarkdownWidget`
-- **Styling** through gUIkits CSS
+- **Styling** through native Tailwind
 
 ### C example
 
@@ -64,7 +64,7 @@ constexpr auto demo_xml = R"(
         <main id="root">
             <section class="pane">
                 <div class="pane-label">Markdown source</div>
-                <ned-editor id="source" aria-label="Markdown source" focusable="true"/>
+                <text-editor id="source" aria-label="Markdown source" focusable="true"/>
             </section>
             <section class="pane">
                 <div class="pane-label">Live preview</div>
@@ -76,190 +76,41 @@ constexpr auto demo_xml = R"(
     </ui>
 )";
 
-constexpr auto demo_css = R"(
-    #root {
-        width: 100%;
-        height: 100%;
-        background-color: #1e2227;
-        color: #abb2bf;
-        display: flex;
-        gap: 1px;
-    }
-
-    .pane {
-        flex: 1 1 0px;
-        min-width: 0;
-        min-height: 0;
-        display: flex;
-        flex-direction: column;
-        background-color: #21252b;
-    }
-
-    .pane-label {
-        padding: 10px 16px;
-        border-bottom: 1px solid #3e4451;
-        color: #e1e7f3;
-        font-size: 14px;
-        font-weight: 700;
-        flex-shrink: 0;
-    }
-
-    #source, #preview { flex: 1; min-height: 0; }
-    #source {
-        background: #171a25;
-        font-size: 15px;
-        --ned-keyword: #82bfff;
-        --ned-type: #d4adf2;
-        --ned-constant: #f0b78b;
-        --ned-string: #a3d58e;
-        --ned-function: #76ced7;
-        --ned-comment: #99a6be;
-        --ned-punctuation: #8f9bb3;
-    }
-    #source:focus-visible, #preview:focus-visible {
-        outline: 2px solid #61afef;
-        outline-offset: -2px;
-    }
-    #preview { overflow: auto; padding: 16px 24px; }
-
-    @media (max-width: 840px) {
-        #root { flex-direction: column; }
-        #preview { padding: 12px 16px; }
-    }
-
-    #markdown {
-        width: 100%;
-        display: flex;
-        flex-direction: column;
-    }
-
-    .md-p, .md-header {
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        flex-wrap: wrap;
-        margin-bottom: 8px;
-        flex-shrink: 0;
-        white-space: pre-wrap;
-    }
-
-    .h1 {
-        font-size: 28px;
-        border-bottom: 1px solid #3e4451;
-        padding-bottom: 12px;
-        margin-bottom: 16px;
-        font-weight: 700;
-        color: #61afef;
-    }
-    .h2 {
-        font-size: 22px;
-        margin-top: 16px;
-        margin-bottom: 10px;
-        font-weight: 700;
-        color: #98c379;
-    }
-    .h3 {
-        font-size: 18px;
-        margin-top: 12px;
-        margin-bottom: 8px;
-        font-weight: 700;
-        color: #d19a66;
-    }
-
-    .md-quote {
-        display: flex;
-        flex-direction: column;
-        border-left: 4px solid #528bff;
-        padding: 12px 20px;
-        margin-bottom: 15px;
-        font-style: italic;
-        background-color: #2c313a;
-        color: #abb2bf;
-    }
-
-    .md-code-block {
-        display: flex;
-        flex-direction: column;
-        background-color: #1e1e2e;
-        padding: 16px 20px 20px 20px;
-        border-radius: 8px;
-        margin-bottom: 12px;
-        border: 1px solid #45475a;
-        color: #cdd6f4;
-        font-family: NedMono;
-        font-size: 14px;
-        flex-shrink: 0;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-    }
-
-    .md-code-line {
-        display: flex;
-        flex-shrink: 0;
-        height: 22px;
-    }
-
-    .md-code-line span { flex-shrink: 0; white-space: pre; }
-
-    /* One Dark Pro syntax highlighting */
-    .hl-keyword { color: #c678dd; }
-    .hl-type { color: #e5c07b; }
-    .hl-string { color: #98c379; }
-    .hl-number { color: #d19a66; }
-    .hl-comment { color: #5c6370; font-style: italic; }
-    .hl-preproc { color: #e06c75; }
-    .hl-operator { color: #56b6c2; }
-    .hl-plain { color: #abb2bf; }
-
-    .md-code {
-        background-color: #373244;
-        padding: 2px 6px;
-        border-radius: 4px;
-        color: #dfb9ee;
-        font-family: NedMono;
-        flex-shrink: 0;
-    }
-
-    .md-ul, .md-ol {
-        display: flex;
-        flex-direction: column;
-        margin-bottom: 8px;
-        padding-left: 20px;
-        flex-shrink: 0;
-    }
-
-    .md-li {
-        display: flex;
-        flex-direction: column;
-        flex-shrink: 0;
-    }
-
-    .md-hr {
-        height: 2px;
-        background-color: #3e4451;
-        margin: 25px 0;
-        flex-shrink: 0;
-    }
-
-    .md-strong {
-        color: #e06c75;
-        font-weight: 700;
-        margin: 0 1px;
-        flex-shrink: 0;
-    }
-
-    .md-em {
-        font-style: italic;
-        color: #c678dd;
-        margin: 0 1px;
-        flex-shrink: 0;
-    }
-    
-    .md-p span, .md-header span {
-        display: flex;
-        min-width: 0;
-        white-space: pre-wrap;
-    }
-)";
+constexpr auto demo_styles = R"tw([
+  {"targets":[[{"id":"root"}]],"apply":"w-full h-full bg-[#1e2227] text-[#abb2bf] flex gap-[1px]"},
+  {"targets":[[{"class":["pane"]}]],"apply":"min-w-[0] min-h-[0] flex bg-[#21252b]","set":[["flex","1 1 0px"],["flex-direction","column"]]},
+  {"targets":[[{"class":["pane-label"]}]],"apply":"text-[#e1e7f3] text-[14px] shrink-0","set":[["padding","10px 16px"],["border-bottom","1px solid #3e4451"],["font-weight","700"]]},
+  {"targets":[[{"id":"source"}],[{"id":"preview"}]],"apply":"min-h-[0]","set":[["flex","1"]]},
+  {"targets":[[{"id":"source"}]],"apply":"text-[15px]","set":[["background","#171a25"],["--editor-keyword","#82bfff"],["--editor-type","#d4adf2"],["--editor-constant","#f0b78b"],["--editor-string","#a3d58e"],["--editor-function","#76ced7"],["--editor-comment","#99a6be"],["--editor-punctuation","#8f9bb3"]]},
+  {"targets":[[{"id":"source","state":["focus-visible"]}],[{"id":"preview","state":["focus-visible"]}]],"set":[["outline","2px solid #61afef"],["outline-offset","-2px"]]},
+  {"targets":[[{"id":"preview"}]],"apply":"overflow-auto","set":[["padding","16px 24px"]]},
+  {"targets":[[{"id":"root"}]],"maxWidth":840,"apply":"flex-col"},
+  {"targets":[[{"id":"preview"}]],"maxWidth":840,"set":[["padding","12px 16px"]]},
+  {"targets":[[{"id":"markdown"}]],"apply":"w-full flex flex-col"},
+  {"targets":[[{"class":["md-p"]}],[{"class":["md-header"]}]],"apply":"flex flex-row items-center flex-wrap mb-[8px] shrink-0","set":[["white-space","pre-wrap"]]},
+  {"targets":[[{"class":["h1"]}]],"apply":"text-[28px] pb-[12px] mb-[16px] text-[#61afef]","set":[["border-bottom","1px solid #3e4451"],["font-weight","700"]]},
+  {"targets":[[{"class":["h2"]}]],"apply":"text-[22px] mt-[16px] mb-[10px] text-[#98c379]","set":[["font-weight","700"]]},
+  {"targets":[[{"class":["h3"]}]],"apply":"text-[18px] mt-[12px] mb-[8px] text-[#d19a66]","set":[["font-weight","700"]]},
+  {"targets":[[{"class":["md-quote"]}]],"apply":"flex flex-col mb-[15px] bg-[#2c313a] text-[#abb2bf]","set":[["border-left","4px solid #528bff"],["padding","12px 20px"],["font-style","italic"]]},
+  {"targets":[[{"class":["md-code-block"]}]],"apply":"flex flex-col bg-[#1e1e2e] rounded-[8px] mb-[12px] text-[#cdd6f4] shrink-0","set":[["padding","16px 20px 20px 20px"],["border","1px solid #45475a"],["font-family","LucidMono"],["font-size","14px"],["box-shadow","0 4px 12px rgba(0, 0, 0, 0.4)"]]},
+  {"targets":[[{"class":["md-code-line"]}]],"apply":"flex shrink-0 h-[22px]"},
+  {"targets":[[{"class":["md-code-line"]},{"tag":"span"}]],"apply":"shrink-0","set":[["white-space","pre"]]},
+  {"targets":[[{"class":["hl-keyword"]}]],"apply":"text-[#c678dd]"},
+  {"targets":[[{"class":["hl-type"]}]],"apply":"text-[#e5c07b]"},
+  {"targets":[[{"class":["hl-string"]}]],"apply":"text-[#98c379]"},
+  {"targets":[[{"class":["hl-number"]}]],"apply":"text-[#d19a66]"},
+  {"targets":[[{"class":["hl-comment"]}]],"apply":"text-[#5c6370]","set":[["font-style","italic"]]},
+  {"targets":[[{"class":["hl-preproc"]}]],"apply":"text-[#e06c75]"},
+  {"targets":[[{"class":["hl-operator"]}]],"apply":"text-[#56b6c2]"},
+  {"targets":[[{"class":["hl-plain"]}]],"apply":"text-[#abb2bf]"},
+  {"targets":[[{"class":["md-code"]}]],"apply":"bg-[#373244] rounded-[4px] text-[#dfb9ee] shrink-0","set":[["padding","2px 6px"],["font-family","LucidMono"]]},
+  {"targets":[[{"class":["md-ul"]}],[{"class":["md-ol"]}]],"apply":"flex flex-col mb-[8px] pl-[20px] shrink-0"},
+  {"targets":[[{"class":["md-li"]}]],"apply":"flex flex-col shrink-0"},
+  {"targets":[[{"class":["md-hr"]}]],"apply":"h-[2px] bg-[#3e4451] shrink-0","set":[["margin","25px 0"]]},
+  {"targets":[[{"class":["md-strong"]}]],"apply":"text-[#e06c75] shrink-0","set":[["font-weight","700"],["margin","0 1px"]]},
+  {"targets":[[{"class":["md-em"]}]],"apply":"text-[#c678dd] shrink-0","set":[["font-style","italic"],["margin","0 1px"]]},
+  {"targets":[[{"class":["md-p"]},{"tag":"span"}],[{"class":["md-header"]},{"tag":"span"}]],"apply":"flex min-w-[0]","set":[["white-space","pre-wrap"]]}
+])tw";
 
 void require(bool condition, const char* message) {
     if (!condition) throw std::runtime_error(message);
@@ -268,18 +119,18 @@ void require(bool condition, const char* message) {
 template<typename Run>
 void with_application(const fs::path& executable, bool visible, Run run) {
     auto registry = gUIkits::WidgetRegistry::builtins();
-    if (const auto error = ned::register_editor_widget(registry))
+    if (const auto error = lucid::register_editor_widget(registry))
         throw std::runtime_error(error.message);
     gUIkits::DesktopApplicationBuilder builder(nullptr);
-    builder.widget_registry(std::move(registry)).xml_entry(demo_xml).stylesheet(demo_css);
+    builder.widget_registry(std::move(registry)).xml_entry(demo_xml).native_styles(demo_styles);
 
     gUIkits::GCanvasWindowHostConfig config;
     config.window.title = "gUIkits Markdown Demo";
     config.window.width = 1180;
     config.window.height = 740;
     config.window.visible = visible;
-    config.window.backend = gcanvas::Backend::OpenGL;
-    // Advance NED's background highlighting results and caret blink while idle.
+    config.window.backend = gcanvas::Backend::Vulkan;
+    // Advance Lucid's background highlighting results and caret blink while idle.
     config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
     auto result = gUIkits::GCanvasWindowHost::create(config, std::move(builder));
     if (!result) throw std::runtime_error(result.error.message + " " +
@@ -288,14 +139,14 @@ void with_application(const fs::path& executable, bool visible, Run run) {
     auto& host = *result.host;
     auto& box = host.application().box();
     const auto font = fs::absolute(executable).parent_path() / "markdown_demo_assets" / "SourceCodePro-Regular.ttf";
-    require(ned::register_editor_font(box, font), "Could not load the Markdown demo font");
+    require(lucid::register_editor_font(box, font), "Could not load the Markdown demo font");
     auto* source = box.get_by_id("source");
     auto* preview = box.get_by_id("markdown");
-    auto* editor = source ? source->widget_as<ned::EditorWidget>() : nullptr;
+    auto* editor = source ? source->widget_as<lucid::EditorWidget>() : nullptr;
     auto* markdown = preview ? preview->widget_as<gUIkits::MarkdownWidget>() : nullptr;
     require(editor && markdown, "Could not mount the editor and preview widgets");
 
-    auto document = std::make_shared<ned::Document>(box.clipboard_port(), fs::path{},
+    auto document = std::make_shared<lucid::Document>(box.clipboard_port(), fs::path{},
         demo_markdown, "markdown");
     markdown->set_markdown(document->state.join());
     document->events.subscribeDidEdit([markdown, &state = document->state](const EditorEvents::DidEdit&) {

@@ -2,7 +2,7 @@
 
 #include "tailwindcss_internal.h"
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include <cctype>
 #include <iomanip>
@@ -49,15 +49,12 @@ std::string pseudo_for_state(const std::string& state) {
   return it != pseudos.end() ? it->second : ":" + state;
 }
 
-std::string quote_json_value(const nlohmann::json& value) {
+std::string quote_json_value(const gUIkits::JsonValue& value) {
   if (value.is_boolean()) {
     return value.get<bool>() ? "true" : "false";
   }
   if (value.is_number_integer()) {
     return std::to_string(value.get<long long>());
-  }
-  if (value.is_number_unsigned()) {
-    return std::to_string(value.get<unsigned long long>());
   }
   if (value.is_number_float()) {
     std::ostringstream out;
@@ -84,6 +81,7 @@ std::string escape_css_string(const std::string& raw) {
 
 namespace {
 
+#ifdef GUIKITS_LEGACY_STYLES
 std::string escape_class_name(const std::string& value) {
   std::ostringstream out;
   for (std::size_t i = 0; i < value.size(); ++i) {
@@ -106,7 +104,7 @@ std::string escape_class_name(const std::string& value) {
 }
 
 std::string utility_selector(const std::string& class_token,
-                             const nlohmann::json& token_ir) {
+                             const gUIkits::JsonValue& token_ir) {
   const std::string base_selector = "." + escape_class_name(class_token);
   std::string selector = token_ir.value("selector", base_selector);
   if (selector.find('&') != std::string::npos) {
@@ -143,7 +141,7 @@ std::string utility_selector(const std::string& class_token,
   return selector;
 }
 
-void emit_rule(std::ostringstream& out, const nlohmann::json& tokens,
+void emit_rule(std::ostringstream& out, const gUIkits::JsonValue& tokens,
                const std::string& class_token,
                const std::string& utility_token,
                std::unordered_set<std::string>& visiting) {
@@ -191,7 +189,8 @@ void emit_rule(std::ostringstream& out, const nlohmann::json& tokens,
   }
 }
 
-const nlohmann::json& catalog_tokens(const nlohmann::json& utility_catalog) {
+#endif
+const gUIkits::JsonValue& catalog_tokens(const gUIkits::JsonValue& utility_catalog) {
   if (!utility_catalog.contains("tokens") ||
       !utility_catalog.at("tokens").is_object()) {
     throw std::runtime_error(
@@ -202,7 +201,8 @@ const nlohmann::json& catalog_tokens(const nlohmann::json& utility_catalog) {
 
 }  // namespace
 
-std::string emit_css(const nlohmann::json& utility_catalog,
+#ifdef GUIKITS_LEGACY_STYLES
+std::string emit_css(const gUIkits::JsonValue& utility_catalog,
                      const std::vector<std::string>& class_tokens) {
   std::ostringstream out;
   const auto& tokens = catalog_tokens(utility_catalog);
@@ -216,8 +216,9 @@ std::string emit_css(const nlohmann::json& utility_catalog,
   return out.str();
 }
 
+#endif
 std::vector<std::string> find_missing_tokens(
-    const nlohmann::json& utility_catalog,
+    const gUIkits::JsonValue& utility_catalog,
     const std::vector<std::string>& class_tokens) {
   const auto& tokens = catalog_tokens(utility_catalog);
   std::vector<std::string> missing;

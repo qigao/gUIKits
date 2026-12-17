@@ -1,6 +1,5 @@
 #pragma once
-#include <glad/glad.h>
-#include <GLFW/glfw3.h>
+#include "glfw_vulkan.h"
 #include <graphics/gcanvas.h>
 #include <gUIkits/host_bridge.h>
 #include "host_media_bridge.h"
@@ -30,6 +29,7 @@ public:
 
     virtual ~GlfwApp() {
         renderer_.reset();
+        canvas_.reset();
 #ifdef _WIN32
         if (window_ && original_wnd_proc) {
             guikits_examples::win32_ime::restore_window_proc(glfwGetWin32Window(window_), original_wnd_proc);
@@ -46,15 +46,13 @@ public:
     }
 
     bool init() {
+        glfwInitVulkanLoader(vkGetInstanceProcAddr);
         if (!glfwInit()) {
             std::cerr << "GLFW init failed" << std::endl;
             return false;
         }
 
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
-        glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
-
+        glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
         window_ = glfwCreateWindow(width_, height_, title_, nullptr, nullptr);
         if (!window_) {
             std::cerr << "Window creation failed" << std::endl;
@@ -62,7 +60,6 @@ public:
             return false;
         }
 
-        glfwMakeContextCurrent(window_);
         glfwSetWindowUserPointer(window_, this);
 
         // Callbacks
@@ -82,16 +79,8 @@ public:
         guikits_examples::win32_ime::enable_ime(hwnd);
 #endif
 
-        if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
-            std::cerr << "GLAD init failed" << std::endl;
-            return false;
-        }
-
-        glfwSwapInterval(1);
-
-        renderer_ = stun::graphics::gcanvas::create_external_opengl_renderer(
-            [](void*, const char* name) { return glfwGetProcAddress(name); });
-
+        canvas_ = guikits_examples::create_vulkan_canvas(window_);
+        renderer_ = stun::graphics::gcanvas::create_renderer(*canvas_);
         if (!renderer_) {
             std::cerr << "Renderer creation failed" << std::endl;
             return false;
@@ -118,11 +107,9 @@ public:
                 glfwGetWin32Window(window_), host_box(), current_color_scheme_);
 #endif
 
-            if (should_render_frame()) {
-                glClearColor(0.1f, 0.1f, 0.15f, 1.0f);
-                glClear(GL_COLOR_BUFFER_BIT);
+            if (width_ > 0 && height_ > 0 && should_render_frame()) {
                 on_render();
-                glfwSwapBuffers(window_);
+                canvas_->present_frame();
             } else {
                 glfwWaitEventsTimeout(0.005);
             }
@@ -240,7 +227,7 @@ protected:
         width_ = w;
         height_ = h;
         glfwGetWindowContentScale(window_, &content_scale_x_, &content_scale_y_);
-        glViewport(0, 0, w, h);
+        if (canvas_) resize_vulkan_canvas(*canvas_, w, h);
     }
 
     bool load_font(const char* name, const char* path) {
@@ -381,6 +368,7 @@ private:
     double mouse_x_ = 0, mouse_y_ = 0;
 
     GLFWwindow* window_ = nullptr;
+    std::unique_ptr<gcanvas::Context> canvas_;
     std::unique_ptr<stun::graphics::Renderer> renderer_;
     std::string current_cursor_name_ = "default";
     std::string current_color_scheme_ = "normal";

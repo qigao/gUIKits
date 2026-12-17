@@ -500,7 +500,7 @@ std::unique_ptr<GCanvasWindowHost> open(const fs::path &assets, int width, int h
   DesktopApplicationBuilder builder;
   builder.xml_entry(read_asset(assets / "shadcn-dashboard.xml"))
       .widget_registry(std::move(registry))
-      .stylesheet(shadcn_stylesheet(read_asset(assets / "shadcn-dashboard.css")))
+      .native_styles(shadcn_styles()).native_styles(read_asset(assets / "shadcn-dashboard.styles.json"))
       .services(std::move(built_services.registry),
                 {{std::string(gChart::api::kChartDataCapability)},
                  {std::string(gChart::api::kChartDataCapability)}})
@@ -544,7 +544,7 @@ std::unique_ptr<GCanvasWindowHost> open(const fs::path &assets, int width, int h
   config.window.width = width;
   config.window.height = height;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = GCanvasWindowHostFrameMode::Continuous;
 
   auto built = GCanvasWindowHost::create(config, std::move(builder));

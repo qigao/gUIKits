@@ -1,6 +1,38 @@
 {
-  "include": ["ned_embed.json"],
+  "include": ["lucid_embed.json"],
   "targets": {
+    "markdown_editor": {
+      "kind": "header_only",
+      "public": {"deps": ["lucid_embed"], "includeDirs": ["$builddir/bin/ts"]},
+      "when": {"features": "lucid-embed"},
+      "variants": [
+        {"when": {"os": "windows"}, "preTasks": [
+          {"name": "stage_ts_markdown", "builtin": "copy_if_different",
+           "inputs": ["${envPath:LUCID_BUILD_DIR}/bin/ts/ts_markdown.dll"],
+           "outputs": ["$builddir/bin/ts/ts_markdown.dll"]},
+          {"name": "stage_ts_markdown_inline", "builtin": "copy_if_different",
+           "inputs": ["${envPath:LUCID_BUILD_DIR}/bin/ts/ts_markdown_inline.dll"],
+           "outputs": ["$builddir/bin/ts/ts_markdown_inline.dll"]}
+        ]},
+        {"when": {"os": "linux"}, "preTasks": [
+          {"name": "stage_ts_markdown", "builtin": "copy_if_different",
+           "inputs": ["${envPath:LUCID_BUILD_DIR}/bin/ts/libts_markdown.so"],
+           "outputs": ["$builddir/bin/ts/libts_markdown.so"]},
+          {"name": "stage_ts_markdown_inline", "builtin": "copy_if_different",
+           "inputs": ["${envPath:LUCID_BUILD_DIR}/bin/ts/libts_markdown_inline.so"],
+           "outputs": ["$builddir/bin/ts/libts_markdown_inline.so"]}
+        ]},
+        {"when": {"os": "macos"}, "preTasks": [
+          {"name": "stage_ts_markdown", "builtin": "copy_if_different",
+           "inputs": ["${envPath:LUCID_BUILD_DIR}/bin/ts/libts_markdown.dylib"],
+           "outputs": ["$builddir/bin/ts/libts_markdown.dylib"]},
+          {"name": "stage_ts_markdown_inline", "builtin": "copy_if_different",
+           "inputs": ["${envPath:LUCID_BUILD_DIR}/bin/ts/libts_markdown_inline.dylib"],
+           "outputs": ["$builddir/bin/ts/libts_markdown_inline.dylib"]}
+        ]}
+      ],
+      "install": {"assets": [{"from": "$builddir/bin/ts", "to": "bin/ts"}]}
+    },
     "direct2d_demo": {
       "kind": "executable",
       "when": {
@@ -8,7 +40,8 @@
       },
       "private": {
         "deps": [
-          "gUIkits",
+          "release_link",
+          "gUIkits_widgets",
           "d2d_renderer"
         ],
         "includeDirs": [
@@ -43,11 +76,12 @@
     },
     "markdown_demo": {
       "kind": "executable",
-      "when": {"features": "ned-embed"},
+      "when": {"features": "lucid-embed"},
       "private": {
         "deps": [
-          "gUIkits_gcanvas_window_host",
-          "ned_embed"
+          "release_link",
+          "gUIkits_widgets",
+          "markdown_editor"
         ]
       },
       "sources": {
@@ -59,32 +93,32 @@
         {
           "name": "stage_markdown_demo_font",
           "builtin": "copy_if_different",
-          "inputs": ["${envPath:NED_EMBED_SDK_ROOT}/bin/ned_assets/SourceCodePro-Regular.ttf"],
+          "inputs": ["${envPath:LUCID_SOURCE_ROOT}/resources/fonts/SourceCodePro-Regular.ttf"],
           "outputs": ["$builddir/bin/markdown_demo_assets/SourceCodePro-Regular.ttf"]
         }
       ],
       "install": {
         "assets": [
-          { "from": "${envPath:NED_EMBED_SDK_ROOT}/bin/ned_assets/SourceCodePro-Regular.ttf", "to": "bin/markdown_demo_assets" }
+          { "from": "${envPath:LUCID_SOURCE_ROOT}/resources/fonts/SourceCodePro-Regular.ttf", "to": "bin/markdown_demo_assets" }
         ]
       }
     },
     "markdown_demo_test_driver": {
       "kind": "executable",
-      "when": {"features": "ned-embed"},
+      "when": {"features": "lucid-embed"},
       "testOnly": true,
       "sources": { "files": ["markdown_demo_test.cpp"] },
-      "private": { "deps": ["gUIkits_gcanvas_window_host", "ned_embed"] }
+      "private": { "deps": ["gUIkits_widgets", "markdown_editor"] }
     },
-    "opengl_demo": {
+    "vulkan_demo": {
       "kind": "executable",
       "private": {
         "deps": [
-          "gUIkits",
-          "gcanvas_renderer",
+          "release_link",
+          "gUIkits_widgets",
           "gcanvas_glfw_desktop",
-          "gcanvas_glad",
-          "system_opengl"
+          "gcanvas_renderer",
+          "gcanvas_vulkan"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -93,45 +127,7 @@
       },
       "sources": {
         "files": [
-          "opengl_demo.cpp"
-        ]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows"
-          },
-          "private": {
-            "defines": {
-              "GLFW_DLL": null,
-              "NOMINMAX": null,
-              "WIN32_LEAN_AND_MEAN": null
-            },
-            "libs": [
-              "imm32"
-            ]
-          }
-        }
-      ]
-    },
-    "shadcn_ir_demo": {
-      "kind": "executable",
-      "private": {
-        "deps": [
-          "gUIkits",
-          "gcanvas_renderer",
-          "gcanvas_glfw_desktop",
-          "gcanvas_glad",
-          "system_opengl"
-        ],
-        "includeDirs": [
-          "$vcpkg/include",
-          "$root/vendor/tinyfsm"
-        ]
-      },
-      "sources": {
-        "files": [
-          "shadcn_ir_demo.cpp"
+          "vulkan_demo.cpp"
         ]
       },
       "variants": [
@@ -162,11 +158,10 @@
       },
       "private": {
         "deps": [
-          "gUIkits_gcanvas_window_host",
-          "gUIkits_controller_toad",
+          "release_link",
+          "gUIkits_widgets",
           "gUIkits_daisyui",
-          "gChart",
-          "gChart_data_service"
+          "gCharts"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -191,12 +186,11 @@
       "kind": "executable",
       "private": {
         "deps": [
-          "gUIkits",
-          "gcanvas_renderer",
+          "release_link",
+          "gUIkits_widgets",
           "gcanvas_glfw_desktop",
-          "gcanvas_glad",
-          "nlohmann_json",
-          "system_opengl"
+          "gcanvas_renderer",
+          "gcanvas_vulkan"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -212,7 +206,7 @@
         {
           "name": "stage_widget_demo_font",
           "builtin": "copy_if_different",
-          "inputs": ["$root/ToadStudio/studio-ui-sc.otf"],
+          "inputs": ["$root/gUIkits/examples/fonts/studio-ui-sc.otf"],
           "outputs": ["$builddir/bin/widget_demo_assets/studio-ui-sc.otf"]
         },
         {
@@ -230,10 +224,10 @@
       ],
       "install": {
         "assets": [
-          { "from": "$root/ToadStudio/studio-ui-sc.otf", "to": "bin/widget_demo_assets" },
+          { "from": "$root/gUIkits/examples/fonts/studio-ui-sc.otf", "to": "bin/widget_demo_assets" },
           { "from": "$root/assets/undraw/svgs/profile-image.svg", "to": "bin/widget_demo_assets" },
           { "from": "$root/assets/undraw/svgs/account.svg", "to": "bin/widget_demo_assets" },
-          { "from": "$root/ToadStudio/OFL-Noto.txt", "to": "share/licenses/widget_demo" },
+          { "from": "$root/gUIkits/examples/fonts/OFL-Noto.txt", "to": "share/licenses/widget_demo" },
           { "from": "$root/assets/undraw/LICENSE", "to": "share/licenses/widget_demo" }
         ]
       },
@@ -257,11 +251,19 @@
     }
   },
   "tests": {
+    "live_chart_demo_smoke_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "runtimeDeps": ["guikits_live_chart_demo"],
+      "name": "test_guikits_live_chart_demo",
+      "labels": ["example", "guikits", "charts", "integration", "gpu"],
+      "program": "${artifact:guikits_live_chart_demo}",
+      "args": ["--smoke"]
+    },
     "markdown_demo_smoke_test": {
-      "when": {"features": "ned-embed"},
+      "when": {"features": "lucid-embed"},
       "runtimeDeps": ["markdown_demo"],
       "name": "test_guikits_markdown_demo",
-      "labels": ["guikits", "integration", "gpu", "ned"],
+      "labels": ["example", "guikits", "integration", "gpu", "lucid"],
       "program": "${artifact:markdown_demo_test_driver}"
     }
   }

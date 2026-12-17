@@ -13,6 +13,8 @@
       },
       "private": {
         "deps": [
+          "salts",
+          "expression",
           "graphlayout"
         ]
       },
@@ -62,6 +64,7 @@
       "kind": "executable",
       "private": {
         "deps": [
+          "release_link",
           "infographic"
         ]
       },
@@ -89,6 +92,7 @@
     "infographic_layouts_test": {
       "private": {
         "deps": [
+          "scene", "salts",
           "infographic"
         ]
       },
@@ -147,6 +151,7 @@
     "infographic_unified_parser_test": {
       "private": {
         "deps": [
+          "scene", "gUIkits_widgets",
           "infographic",
           "tinytest"
         ]

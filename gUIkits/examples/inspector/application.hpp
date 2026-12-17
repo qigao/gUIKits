@@ -5,7 +5,7 @@
  *
  * Demonstrates GPUI-style declarative C++ views (`gUIkits::view::ViewNode`,
  * `ViewReconciler`, `ViewMount`) reconciled directly over a single gUIkits::Box
- * with keyed widget reuse, deferred re-entrant-safe updates, and external CSS.
+ * with keyed widget reuse, deferred re-entrant-safe updates, and native Tailwind recipes.
  */
 
 #include <gUIkits.h>
@@ -156,7 +156,7 @@ struct InspectorApp {
     subsystems = {
         {"render", "Vulkan Render Graph", "render", 7.4f, 12.0f, 46.0f, true, "warn"},
         {"layout", "Flexbox & Grid Solver", "layout", 3.2f, 6.0f, 32.0f, true, "warn"},
-        {"style", "CSS Cascade Engine", "style", 2.1f, 5.0f, 24.0f, true, "quiet"},
+        {"style", "Tailwind utilities", "style", 2.1f, 5.0f, 24.0f, true, "quiet"},
         {"input", "Input & IME Router", "io", 0.9f, 4.0f, 12.0f, true, "quiet"},
         {"audio", "DSP Audio Pipeline", "io", 5.8f, 8.0f, 58.0f, true, "critical"},
     };
@@ -713,14 +713,14 @@ void with_application(const std::filesystem::path &executable, int width, int he
   gUIkits::DesktopApplicationBuilder builder;
   builder.widget_registry(gUIkits::WidgetRegistry::builtins())
       .xml_entry(R"(<ui name="FlexInspector"><div id="mount"/></ui>)")
-      .stylesheet(read_text_file(assets / "inspector.css"));
+      .native_styles(read_text_file(assets / "inspector.styles.json"));
 
   gUIkits::GCanvasWindowHostConfig config;
   config.window.title = "gUIkits Mode B Inspector";
   config.window.width = width;
   config.window.height = height;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
 
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));

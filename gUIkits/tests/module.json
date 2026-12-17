@@ -239,7 +239,7 @@
       "kind": "executable",
       "private": {
         "deps": [
-          "gUIkits"
+          "gUIkits_widgets"
         ],
         "includeDirs": [
           "../include",
@@ -271,9 +271,9 @@
     "test_guikits_chart_toad": {
       "private": {
         "deps": [
-          "gUIkits_controller_toad",
+          "gUIkits_widgets",
           "gUIkits_daisyui",
-          "gChart"
+          "gCharts"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -304,11 +304,11 @@
     "test_guikits_chart_dynamic_toad": {
       "private": {
         "deps": [
-          "gUIkits_controller_toad",
+          "scene",
+          "gUIkits_widgets",
           "gUIkits_daisyui",
           "chart_ui",
-          "gChart",
-          "gChart_data_service"
+          "gCharts"
         ],
         "includeDirs": [
           "$vcpkg/include",
@@ -339,7 +339,7 @@
     "test_ui_jinja_xml": {
       "private": {
         "deps": [
-          "gUIkits_jinja_xml",
+          "gUIkits_jinja_xml", "gUIkits_widgets",
           "jinja",
           "tinytest"
         ]
@@ -357,7 +357,7 @@
     "test_application_command": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -391,7 +391,7 @@
     "test_application_completion": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -427,7 +427,7 @@
     "test_application_service_dispatcher": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -463,7 +463,7 @@
     "test_application_service_requests": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -500,7 +500,7 @@
     "test_binding_runtime": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -537,7 +537,7 @@
     "test_box_mutation_host": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -573,7 +573,7 @@
     "test_css_semantic_value": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -608,7 +608,7 @@
     "test_css_typed_apply": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -643,7 +643,7 @@
     "test_css_typed_ir": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -678,7 +678,7 @@
     "test_desktop_application": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -714,7 +714,7 @@
     "test_desktop_editor_controller": {
       "private": {
         "deps": [
-          "gUIkits_controller_toad",
+          "gUIkits_widgets",
           "salts",
           "native_threads",
           "tinytest"
@@ -724,7 +724,7 @@
           "$root/vendor/tinyfsm"
         ],
         "defines": {
-          "GUIKITS_EDITOR_CONTROLLER_PATH": "\"$root/gUIkits/tests/../examples/desktop_editor/editor.toad\""
+          "GUIKITS_EDITOR_CONTROLLER_PATH": "\"$root/gUIkits/examples/desktop_editor/editor.toad\""
         }
       },
       "sources": {
@@ -755,7 +755,7 @@
     "test_event_dispatcher": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -790,7 +790,7 @@
     "test_gcanvas_application_input": {
       "private": {
         "deps": [
-          "gUIkits_gcanvas_application_input",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -826,7 +826,7 @@
     "test_gcanvas_input": {
       "private": {
         "deps": [
-          "gUIkits_gcanvas_input",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -862,6 +862,8 @@
     "test_gcanvas_plugin_window_host": {
       "private": {
         "deps": [
+          "gUIkits_widgets",
+          "gUIkits_plugin_host",
           "gUIkits_gcanvas_plugin_window_host",
           "tinytest"
         ],
@@ -920,7 +922,7 @@
     "test_gcanvas_window_host": {
       "private": {
         "deps": [
-          "gUIkits_gcanvas_window_host",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -954,7 +956,7 @@
     "test_host_bridge": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -989,7 +991,7 @@
     "test_keyed_repeater": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1024,7 +1026,7 @@
     "test_markdown_widget": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1062,6 +1064,7 @@
       "private": {
         "deps": [
           "gUIkits_plugin_host",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1121,7 +1124,7 @@
       "private": {
         "deps": [
           "gUIkits_plugin_host",
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1206,6 +1209,7 @@
       "private": {
         "deps": [
           "gUIkits_plugin_host",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1272,7 +1276,7 @@
     "test_render_command": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1308,7 +1312,7 @@
     "test_render_semantics": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1344,7 +1348,7 @@
     "test_script_controller": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1380,7 +1384,7 @@
     "test_service_registry": {
       "private": {
         "deps": [
-          "gUIkits_services",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1402,8 +1406,7 @@
     "test_shadcn_conformance": {
       "private": {
         "deps": [
-          "gUIkits",
-          "nlohmann_json",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1438,11 +1441,10 @@
         "guikits"
       ]
     },
-    "test_shadcn_ir_fixtures": {
+    "test_tailwind_whitelist": {
       "private": {
         "deps": [
-          "gUIkits",
-          "nlohmann_json",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1456,7 +1458,7 @@
       },
       "sources": {
         "files": [
-          "test_shadcn_ir_fixtures.cpp"
+          "test_tailwind_whitelist.cpp"
         ]
       },
       "variants": [
@@ -1472,7 +1474,7 @@
           }
         }
       ],
-      "name": "test_shadcn_ir_fixtures",
+      "name": "test_tailwind_whitelist",
       "labels": [
         "guikits"
       ]
@@ -1480,7 +1482,7 @@
     "test_style_engine": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1515,7 +1517,7 @@
     "test_style_property_registry": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1551,7 +1553,7 @@
     "test_tailwind_native": {
       "private": {
         "deps": [
-          "gUIkits_tailwind_native",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1573,7 +1575,7 @@
     "test_tailwind_native_style": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1609,7 +1611,7 @@
     "test_tailwindcss_module": {
       "private": {
         "deps": [
-          "gUIkits_tailwindcss",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1631,7 +1633,7 @@
     "test_text_layout_unicode": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1667,7 +1669,7 @@
     "test_text_util_unicode": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1703,7 +1705,7 @@
     "test_toad_application": {
       "private": {
         "deps": [
-          "gUIkits_controller_toad",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1739,7 +1741,7 @@
     "test_toad_controller": {
       "private": {
         "deps": [
-          "gUIkits_controller_toad",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1775,7 +1777,7 @@
     "test_typed_animation": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1813,7 +1815,7 @@
     "test_typed_transition": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1851,7 +1853,7 @@
     "test_ui_content_models": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1887,7 +1889,7 @@
     "test_ui_document": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1924,7 +1926,7 @@
     "test_ui_handle": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1959,7 +1961,7 @@
     "test_ui_mutation": {
       "private": {
         "deps": [
-          "gUIkits_controller",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -1993,7 +1995,7 @@
     "test_ui_xml": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -2030,7 +2032,7 @@
     "test_unicode_boundaries": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -2064,8 +2066,7 @@
     "test_utility_jit": {
       "private": {
         "deps": [
-          "gUIkits",
-          "nlohmann_json",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -2100,7 +2101,7 @@
     "test_widget_contracts": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -2135,7 +2136,7 @@
     "test_widget_registry": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ],
         "includeDirs": [
@@ -2172,7 +2173,7 @@
     "test_ui_xml_admission": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ]
       },
@@ -2191,7 +2192,7 @@
     "test_view_reconciler": {
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_widgets",
           "tinytest"
         ]
       },

@@ -2,6 +2,7 @@
 
 #include "application_service_requests.hpp"
 #include "gUIkits/box_mutation_host.h"
+#include "gUIkits/json_value.h"
 #include "gUIkits/ui_xml.h"
 
 #include <algorithm>
@@ -443,7 +444,11 @@ CandidateResult build_candidate(const ApplicationConfig &config, DesktopApplicat
       }
     }
 
-    const CssLoadResult css = state->box->load_stylesheet(
+    if (!state->sources.native_styles.empty())
+      state->box->load_native_styles(state->sources.native_styles);
+#ifdef GUIKITS_LEGACY_STYLES
+    const CssLoadResult css = state->sources.stylesheet.empty()
+        ? CssLoadResult{0, true, {}} : state->box->load_stylesheet(
         state->sources.stylesheet, CssLoadOptions{"<desktop-stylesheet>", true});
     if (!css.applied) {
       auto error =
@@ -453,6 +458,7 @@ CandidateResult build_candidate(const ApplicationConfig &config, DesktopApplicat
       return {{}, std::move(error)};
     }
 
+#endif
     const auto instantiated =
         UiDocumentInstantiator::instantiate(*state->box, *state->program, config.registry);
     if (!instantiated) {
@@ -1441,10 +1447,27 @@ DesktopApplicationBuilder::binding_input_list(std::string name, UiListModel valu
   return *this;
 }
 
+DesktopApplicationBuilder &DesktopApplicationBuilder::native_styles(std::string program) {
+  auto& current = impl_->sources.native_styles;
+  if (current.empty()) {
+    current = std::move(program);
+  } else if (!program.empty()) {
+    auto combined = JsonValue::parse(current);
+    auto additions = JsonValue::parse(program);
+    if (!combined.is_array() || !additions.is_array())
+      throw std::invalid_argument("native styles must be arrays");
+    for (auto& recipe : additions) combined.push_back(std::move(recipe));
+    current = combined.dump();
+  }
+  return *this;
+}
+
+#ifdef GUIKITS_LEGACY_STYLES
 DesktopApplicationBuilder &DesktopApplicationBuilder::stylesheet(std::string source) {
   impl_->sources.stylesheet = std::move(source);
   return *this;
 }
+#endif
 
 DesktopApplicationBuilder &DesktopApplicationBuilder::script(std::string source,
                                                              ScriptModuleFactory factory,

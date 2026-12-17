@@ -20,7 +20,7 @@
 #include <gUIkits.h>
 #include <gUIkits/gcanvas_window_host.h>
 #include <gUIkits/widgets/textarea_widget.h>
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include <algorithm>
 #include <cctype>
@@ -1649,14 +1649,14 @@ void with_application(const std::filesystem::path &executable, int width, int he
   gUIkits::DesktopApplicationBuilder builder;
   builder.widget_registry(gUIkits::WidgetRegistry::builtins())
       .xml_entry(R"(<ui name="StreamFlow"><div id="mount"/></ui>)")
-      .stylesheet(read_text_file(assets / "streamflow.css"));
+      .native_styles(read_text_file(assets / "streamflow.styles.json"));
 
   gUIkits::GCanvasWindowHostConfig config;
   config.window.title = "StreamFlow — GOWVP & ZLMediaKit Media Pipeline Canvas";
   config.window.width = width;
   config.window.height = height;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
 
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));

@@ -18,7 +18,7 @@
       ] },
       "private": {
         "includeDirs": ["${envPath:RELAY_SOURCE_ROOT}/sip/softphone"],
-        "deps": ["gUIkits_controller", "gcanvas_renderer", "gcanvas_android_egl", "relay_android_media_sdk", "unicode"],
+        "deps": ["gUIkits_widgets", "gcanvas_renderer", "gcanvas_android_egl", "relay_android_media_sdk", "unicode"],
         "libDirs": ["$vcpkgConfig/lib"],
         "libs": ["android", "log", "dl"],
         "linkFlags": ["-Wl,-z,defs", "-Wl,-z,max-page-size=16384"]

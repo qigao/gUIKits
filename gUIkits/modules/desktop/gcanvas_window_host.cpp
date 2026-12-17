@@ -48,11 +48,10 @@ GCanvasWindowHostError validate_config(const GCanvasWindowHostConfig &config) {
                 GCanvasWindowHostStage::Configuration,
                 "gCanvas window scales must be finite and positive");
   }
-  if (config.window.backend != gcanvas::Backend::OpenGL &&
-      config.window.backend != gcanvas::Backend::Vulkan) {
+  if (config.window.backend != gcanvas::Backend::Vulkan) {
     return fail(GCanvasWindowHostErrorCode::InvalidConfiguration,
                 GCanvasWindowHostStage::Configuration,
-                "gCanvas window host requires an OpenGL or Vulkan backend");
+                "gCanvas window host requires the Vulkan backend");
   }
   if (!std::isfinite(config.continuous_interval_seconds) ||
       config.continuous_interval_seconds <= 0.0 ||

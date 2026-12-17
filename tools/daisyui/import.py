@@ -39,15 +39,15 @@ def import_package(data):
         theme_object = read("theme/object.js").strip()
         themes = json.loads(theme_object.removeprefix("export default ").removesuffix(";"))
         names = ["light", "dark", *sorted(themes.keys() - {"light", "dark"})]
-        stylesheet = [f"/* Generated from DaisyUI {VERSION}. See LICENSE. */\n"]
+        presets = []
         for name in names:
             if not re.fullmatch(r"[a-z][a-z0-9-]*", name):
                 raise ValueError(f"Invalid theme name {name!r}")
-            selector = f'.daisy-ui[data-theme="{name}"]'
+            targets = [[{"class": ["daisy-ui"], "attrs": [["data-theme", name]]}]]
             if name == "light":
-                selector = f".daisy-ui, {selector}"
-            declarations = "".join(f"  {key}: {value};\n" for key, value in themes[name].items())
-            stylesheet.append(f"{selector} {{\n{declarations}}}\n")
+                targets.insert(0, [{"class": ["daisy-ui"]}])
+            presets.append({"targets": targets,
+                            "set": [[key, str(value)] for key, value in themes[name].items()]})
 
         files = (
             Path(path).stem for path in package.getnames()
@@ -61,7 +61,7 @@ def import_package(data):
             raise ValueError("Update the gallery coverage when upgrading DaisyUI")
 
         return {
-            "themes.css": "\n".join(stylesheet),
+            "themes.styles.json": json.dumps(presets, ensure_ascii=False, indent=2) + "\n",
             "catalog.json": json.dumps({
                 "version": VERSION, "themes": names, "components": sorted(components),
             }, indent=2) + "\n",

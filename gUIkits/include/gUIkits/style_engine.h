@@ -1,7 +1,7 @@
 /*
  * gUIkits - StyleEngine
  *
- * CSS parsing and rule matching engine (lexbor-powered)
+ * CSS parsing and rule matching engine
  */
 
 #ifndef GUIKITS_STYLE_ENGINE_H
@@ -16,6 +16,8 @@
 #include <vector>
 
 namespace gUIkits {
+
+namespace tailwind { class UtilityCatalog; }
 
 using StylesheetId = uint64_t;
 
@@ -35,6 +37,7 @@ struct CssDiagnostic {
   std::string message;
 };
 
+#ifdef GUIKITS_LEGACY_STYLES
 struct CssLoadOptions {
   std::string source = "<inline>";
   // Strict mode rejects the whole load when any warning or error is found.
@@ -49,42 +52,17 @@ struct CssLoadResult {
   bool has_errors() const;
 };
 
-/**
- * StyleEngine - CSS parsing and application (lexbor-powered)
- *
- * Features:
- * - Parse CSS strings using professional lexbor CSS parser
- * - Match selectors to elements
- * - Calculate specificity
- * - Apply cascade and inheritance
- * - Handle pseudo-classes dynamically
- * - Support for CSS variables (--*)
- * - Support for flexbox properties
- *
- * Example usage:
- * ```cpp
- * StyleEngine engine;
- * engine.parse_css(R"(
- *   button {
- *     --bg: 59,130,246,255;
- *     --text: 255,255,255,255;
- *   }
- *   button:hover {
- *     --bg: 29,78,216,255;
- *   }
- *   .primary {
- *     --bg: 34,197,94,255;
- *   }
- * )");
- *
- * engine.apply_styles(element);
- * ```
- */
+#endif
+// Native component presets and utilities share the property registry and cascade.
 class StyleEngine {
 public:
   StyleEngine();
   ~StyleEngine();
 
+  StylesheetId load_native_styles(const std::string& program);
+  StylesheetId set_utilities(StylesheetId id, const tailwind::UtilityCatalog& catalog,
+                             const std::vector<std::string>& tokens);
+#ifdef GUIKITS_LEGACY_STYLES
   void parse_css(const std::string& css);
   void append_css(const std::string& css);
   CssLoadResult load_stylesheet(const std::string& css,
@@ -92,7 +70,9 @@ public:
   CssLoadResult replace_stylesheet(StylesheetId stylesheet_id,
                                    const std::string& css,
                                    const CssLoadOptions& options = {});
-  bool remove_stylesheet(StylesheetId stylesheet_id);
+  bool remove_stylesheet(StylesheetId id) { return remove_styles(id); }
+#endif
+  bool remove_styles(StylesheetId id);
   void apply_styles(Element* elem);
   bool matches(const Element* elem, const std::string& selector) const;
   const CompiledAnimationProgram* keyframes(const std::string& name) const;

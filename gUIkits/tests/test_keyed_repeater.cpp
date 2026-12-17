@@ -2,7 +2,7 @@
 #include <gUIkits/element.h>
 #include <gUIkits/keyed_repeater.h>
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 #include <tinytest.hpp>
 
 #include <stdexcept>
@@ -115,7 +115,7 @@ spec("UiKeyedRepeater reconciles rectangle-tree children by stable key") {
     root->append(container);
     box.set_root(root);
     box.set_viewport(100.0f, 100.0f);
-    box.enable_utility_jit(nlohmann::json{
+    box.enable_utility_jit(gUIkits::JsonValue{
         {"tokens",
          {{"rounded-md",
            {{"kind", "decl"},

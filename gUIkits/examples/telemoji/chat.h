@@ -1,6 +1,6 @@
 #pragma once
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include <chrono>
 #include <string>
@@ -9,7 +9,7 @@
 
 namespace telemoji {
 
-using Json = nlohmann::json;
+using Json = gUIkits::JsonValue;
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
 
@@ -67,7 +67,7 @@ struct Chat {
   float emoji_scroll = 0;
   int poll_options = 2;
 
-  Json &current() { return chats.at(active); }
+  Json &current() { return chats.as_array().at(active); }
   Json &messages() { return current().at("messages"); }
   Json *message(std::string_view id) { return find(messages(), id); }
   void select(int index);

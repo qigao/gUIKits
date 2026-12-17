@@ -1205,7 +1205,7 @@ void with_application(const std::filesystem::path &executable,
   gUIkits::DesktopApplicationBuilder builder;
   builder.widget_registry(std::move(registry))
       .xml_entry(read_asset(assets / "softphone.xml"))
-      .stylesheet(read_asset(assets / "softphone.css"))
+      .native_styles(read_asset(assets / "softphone.styles.json"))
       .binding_input_list("recents", {})
       .binding_input_list("contacts", {})
       .binding_input_list("chat_peers", {})
@@ -1227,7 +1227,7 @@ void with_application(const std::filesystem::path &executable,
   config.window.width = width;
   config.window.height = height;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
   std::unique_ptr<Softphone> phone;
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));

@@ -2,13 +2,10 @@
 #define WINDOWS_LEAN_AND_MEAN
 #endif
 
-#include <glad/glad.h>
-#include <GLFW/glfw3.h>
 #include <gUIkits.h>
 #include "glfw_app.h"
 #include <gUIkits/box.h>
 #include <gUIkits/element.h>
-#include <gUIkits/shadcn_ir.h>
 #include <gUIkits/widgets/button_widget.h>
 #include <gUIkits/widgets/label_widget.h>
 #include <gUIkits/widgets/input_widget.h>
@@ -84,8 +81,8 @@ protected:
 
         box_ = std::make_unique<gUIkits::Box>(renderer());
         box_->set_viewport((float)width(), (float)height());
-        box_->load_css(examples::DEMO_CSS);
-        box_->load_css(examples::DEMO_STATE_CSS);
+        box_->load_native_styles(examples::DEMO_STYLES);
+        box_->load_native_styles(examples::DEMO_STATE_STYLES);
 
         auto* root = box_->create("div", "root");
         add_utilities(root, {"bg-background"});
@@ -569,7 +566,7 @@ private:
     Element* views_[4] = {nullptr};
     const std::vector<TaskItem> initial_tasks_ = {
         {"layout", "Rectangle tree owns layout", true},
-        {"style", "CSS and Tailwind own visual style", false},
+        {"style", "Style widgets with native Tailwind", false},
         {"state", "C++ and MIR own dynamic state", false},
     };
     std::vector<TaskItem> tasks_;

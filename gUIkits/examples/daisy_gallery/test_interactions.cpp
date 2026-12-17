@@ -114,7 +114,7 @@ void verify_mockups(gUIkits::GCanvasWindowHost &host, bool compact) {
           "Phone display must fit inside a centered handset");
 }
 
-void verify_gallery(gUIkits::GCanvasWindowHost &host, const nlohmann::json &inventory) {
+void verify_gallery(gUIkits::GCanvasWindowHost &host, const gUIkits::JsonValue &inventory) {
   auto &app = host.application();
   auto &box = app.box();
   const auto element = [&](const char *id) -> gUIkits::Element & {
@@ -324,7 +324,7 @@ void close_gallery(gUIkits::GCanvasWindowHost &host) {
 int main(int, char **argv) {
   try {
     const auto assets = std::filesystem::absolute(argv[0]).parent_path() / "daisy_gallery_assets";
-    const auto inventory = nlohmann::json::parse(read_asset(assets / "catalog.json"));
+    const auto inventory = gUIkits::JsonValue::parse(read_asset(assets / "catalog.json"));
     daisy_gallery::Catalog catalog;
     {
       auto host = open_gallery(assets, inventory, 1100, false, catalog);

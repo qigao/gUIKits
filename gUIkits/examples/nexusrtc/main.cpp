@@ -44,35 +44,17 @@ constexpr auto xml = R"(
 </ui>
 )";
 
-constexpr auto css = R"(
-#app {
-  width: 100%; height: 100%; position: relative; overflow: hidden;
-  font-family: sans-serif;
-  --input-bg: 0,0,0,0;
-  --input-bg-hover: 0,0,0,0;
-  --input-border: 0,0,0,0;
-  --input-border-focus: 0.2,0.83,0.6,1;
-  --input-border-width: 0;
-  --input-padding-x: 2;
-  --input-placeholder: .58,.64,.72,1;
-  --input-text: .95,.97,1,1;
-}
-#conference { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.field {
-  position: absolute; display: none; z-index: 1;
-  padding: 0; margin: 0; font-size: 12px; border: none; font-family: sans-serif;
-}
-.field.shown {
-  display: flex;
-  left: var(--field-x); top: var(--field-y);
-  width: var(--field-w); height: var(--field-h);
-}
-.field > placeholder { color: #94a3b8; }
-.field > text { color: #f1f5f9; }
-.field > caret { background-color: #6ee7b7; }
-#destination { font-family: nexus-mono; }
-#destination > text { color: #6ee7b7; }
-)";
+constexpr auto styles = R"tw([
+  {"targets":[[{"id":"app"}]],"apply":"w-full h-full relative overflow-hidden","set":[["font-family","sans-serif"],["--input-bg","0,0,0,0"],["--input-bg-hover","0,0,0,0"],["--input-border","0,0,0,0"],["--input-border-focus","0.2,0.83,0.6,1"],["--input-border-width","0"],["--input-padding-x","2"],["--input-placeholder",".58,.64,.72,1"],["--input-text",".95,.97,1,1"]]},
+  {"targets":[[{"id":"conference"}]],"apply":"absolute left-0 top-0 w-full h-full"},
+  {"targets":[[{"class":["field"]}]],"apply":"absolute hidden z-[1] p-0 m-[0] text-[12px]","set":[["border","none"],["font-family","sans-serif"]]},
+  {"targets":[[{"class":["field","shown"]}]],"apply":"flex left-[var(--field-x)] top-[var(--field-y)] w-[var(--field-w)] h-[var(--field-h)]"},
+  {"targets":[[{"class":["field"]},{"via":"parent","tag":"placeholder"}]],"apply":"text-[#94a3b8]"},
+  {"targets":[[{"class":["field"]},{"via":"parent","tag":"text"}]],"apply":"text-[#f1f5f9]"},
+  {"targets":[[{"class":["field"]},{"via":"parent","tag":"caret"}]],"apply":"bg-[#6ee7b7]"},
+  {"targets":[[{"id":"destination"}]],"set":[["font-family","nexus-mono"]]},
+  {"targets":[[{"id":"destination"},{"via":"parent","tag":"text"}]],"apply":"text-[#6ee7b7]"}
+])tw";
 
 void register_fonts(Box &box) {
   const auto load = [&](const char *alias, const fs::path &file) {
@@ -268,7 +250,7 @@ int main(int argc, char **argv) {
     if (error)
       throw std::runtime_error(error.message);
     DesktopApplicationBuilder builder;
-    builder.widget_registry(std::move(registry)).xml_entry(xml).stylesheet(css);
+    builder.widget_registry(std::move(registry)).xml_entry(xml).native_styles(styles);
     GCanvasWindowHostConfig config;
     config.window.title = "NexusRTC — Global All-Hands";
     config.window.width = compact ? 384 : 1280;

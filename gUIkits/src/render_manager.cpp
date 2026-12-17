@@ -1775,6 +1775,17 @@ class RenderManager::VisualDirtyRecording {
   std::vector<Entry> cleared_;
 };
 
+RenderCommandList RenderManager::build_tree_commands(
+    const RenderFrame& frame,
+    const stun::graphics::RendererCapabilities& capabilities) {
+  VisualDirtyRecording visual_dirty;
+  RenderCommandList commands(capabilities);
+  const Bounds viewport{0, 0, frame.viewport.width, frame.viewport.height};
+  render_element(frame.root, stun::graphics::make_identity(), capabilities, viewport,
+                 commands, visual_dirty);
+  return commands;
+}
+
 RenderCommandList RenderManager::build_frame_commands(
     const RenderFrame& frame,
     const stun::graphics::RendererCapabilities& capabilities) {

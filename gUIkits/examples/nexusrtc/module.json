@@ -5,7 +5,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "conference.cpp", "view.cpp"] },
       "private": {
-        "deps": ["gUIkits_gcanvas_window_host"],
+        "deps": ["release_link", "gUIkits_widgets"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       }
     }

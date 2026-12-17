@@ -37,8 +37,8 @@
       "sources": { "files": ["ios_host.cpp"] },
       "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
       "private": {
-        "deps": ["guikits_telemoji_mobile", "gcanvas_renderer", "guikits_telemoji_ios_metal"],
-        "linkFlags": ["-framework", "UIKit", "-framework", "CoreText"]
+        "deps": ["guikits_telemoji_mobile", "gUIkits_widgets", "gcanvas_renderer", "guikits_telemoji_ios_metal"],
+        "linkFlags": ["-Wl,-rpath,@executable_path/Frameworks", "-framework", "UIKit", "-framework", "CoreText"]
       }
     }
   }

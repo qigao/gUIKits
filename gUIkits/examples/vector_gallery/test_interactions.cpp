@@ -80,7 +80,7 @@ void verify_gallery(gUIkits::GCanvasWindowHost &host, Gallery &gallery) {
   click("play-camera");
   frame(0.2);
   for (const char *marker : {"patrol-marker", "demo-menu", "first-particle", "camera-marker"}) {
-    if (!active(marker)) throw std::runtime_error(std::string("CSS motion did not start for ") + marker);
+    if (!active(marker)) throw std::runtime_error(std::string("Native motion did not start for ") + marker);
   }
   for (int i = 0; i < 5; ++i) frame(0.2);
   require(!active("demo-menu") && active("patrol-marker"),
@@ -121,7 +121,7 @@ int main(int, char **argv) {
             "Motion stages did not fit the narrow scrolling layout");
     check_host(compact->request_close());
     check_host(compact->pump_once(0));
-    std::cout << "Vector specimens, rough styles, CSS motion playback, and compact layout passed.\n";
+    std::cout << "Vector specimens, rough styles, Native motion playback, and compact layout passed.\n";
     return 0;
   } catch (const std::exception &error) {
     std::cerr << "gUIkits Vector Gallery: " << error.what() << '\n';

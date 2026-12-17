@@ -85,72 +85,50 @@ constexpr char layout[] = R"xml(
 </ui>
 )xml";
 
-constexpr char stylesheet[] = R"css(
-    #screen { width: 100%; height: 100%; display: flex; flex-direction: column;
-              background-color: #101923; color: #e1edf6;
-              --chart-accent: #60c1aa; --chart-track: #354a5d; }
-    #screen, #screen * { font-size: 16px; line-height: 16px; }
-    #screen h1, #screen h2, #screen p { margin: 0; white-space: nowrap; }
-    #header, #footer { flex-shrink: 0; padding: 0 8px; background-color: #203348; }
-    #header { height: 16px; display: flex; justify-content: space-between; align-items: center; }
-    #header h1 { color: #8de8cf; font-weight: bold; }
-    #run-state, #focus { color: #f9d189; }
-    #run-state[data-state="Complete"] { color: #8de8cf; }
-    #body { flex: 1; min-height: 0; overflow-y: scroll; }
-    #dashboard { display: flex; flex-direction: row; width: 100%; max-width: 960px; box-sizing: border-box;
-                 align-items: stretch; gap: 16px; padding: 16px 8px; }
-    .panel { display: flex; flex: 1 1 0px; min-width: 0; flex-direction: column;
-             box-sizing: border-box; padding: 15px;
-             background-color: #162332; border: 1px solid #3d586d; border-radius: 8px; }
-    #screen h2 { color: #a4c9eb; font-weight: bold; margin-bottom: 16px; }
-    #profile, #history-window { height: 16px; --item-height: 16px;
-                                --select-bg: #24394d; --select-border: transparent;
-                                --select-text: #eff6ff; --select-arrow: #a4c9eb;
-                                --dropdown-bg: #24394d; --dropdown-item-hover: #34546a;
-                                --dropdown-item-selected: #316e73; }
-    #profile { width: 100%; margin-bottom: 16px; }
-    #workers { height: 16px; margin: 16px 8px;
-               --thumb-size: 8px; --thumb-bg: #e1edf6; --track-height: 8px;
-               --track-bg: #354a5d; --track-fill: #60c1aa; --transition-duration: 0; }
-    #workers > thumb { border: 0; }
-    #verify { height: 16px; margin-bottom: 16px;
-              --checkbox-size: 0px; --label-spacing: 0px; --transition-duration: 0; }
-    #verify > box, #verify > indicator { width: 0px; height: 0px; }
-    #actions { display: flex; flex-wrap: wrap; gap: 16px; }
-    #actions button { height: 32px; padding: 0 8px;
-                      color: #eff6ff; background-color: #24394d;
-                      border: 0; border-radius: 0; box-shadow: none;
-                      --transition-duration: 0; --button-border: transparent;
-                      --button-border-focus: transparent; }
-    #actions #action { background-color: #25534d; min-width: 112px; }
-    #profile:focus-visible, #history-window:focus-visible { --select-bg: #34546a; }
-    #workers:focus-visible { --thumb-bg: #f9d189; }
-    #verify:focus-visible, #verify:focus-visible > label { color: #f9d189; font-weight: bold; }
-    #actions button:focus-visible, #actions #action:focus-visible {
-        background-color: #316e73; color: #f4fffd; --button-text: #f4fffd; font-weight: bold;
-    }
-    .job-row { display: flex; align-items: center; height: 16px; gap: 8px; }
-    #screen .job { flex: 0 0 168px; white-space: pre; height: 16px; color: #b5c6d7; }
-    #screen .job[data-state="Running"], #screen .job[data-state="Done"] { color: #8de8cf; }
-    #screen .job[data-state="Paused"] { color: #f9d189; }
-    .job-bar { flex: 1; min-width: 0; }
-    #screen #progress-text { margin-top: 16px; }
-    #progress, .job-bar { height: 16px; --progress-height: 16px;
-                          --progress-bg: var(--chart-track); --progress-fill: var(--chart-accent); }
-    #history-tools { display: flex; flex-wrap: wrap; justify-content: space-between;
-                     align-items: center; column-gap: 8px; margin-top: 16px; }
-    #screen #history-title { margin: 0; }
-    #history-window { width: 128px; }
-    #history { width: 100%; height: 16px; color: #b5c6d7; }
-    #history-window[data-window="12"] + #history { --chart-samples: 12; }
-    #screen #activity-title { margin: 16px 0 0; }
-    #screen .activity { height: 16px; color: #b5c6d7; }
-    #footer { height: 32px; color: #b5c6d7; overflow: hidden; }
-    @media (max-width: 639px) {
-        #dashboard { flex-direction: column; }
-        .panel { flex: 0 0 auto; width: 100%; }
-    }
-)css";
+constexpr char styles[] = R"tw([
+  {"targets":[[{"id":"screen"}]],"apply":"w-full h-full flex flex-col bg-[#101923] text-[#e1edf6]","set":[["--chart-accent","#60c1aa"],["--chart-track","#354a5d"]]},
+  {"targets":[[{"id":"screen"}],[{"id":"screen"},{"tag":"*"}]],"apply":"text-[16px] leading-[16px]"},
+  {"targets":[[{"id":"screen"},{"tag":"h1"}],[{"id":"screen"},{"tag":"h2"}],[{"id":"screen"},{"tag":"p"}]],"apply":"m-[0] whitespace-nowrap"},
+  {"targets":[[{"id":"header"}],[{"id":"footer"}]],"apply":"shrink-0 bg-[#203348]","set":[["padding","0 8px"]]},
+  {"targets":[[{"id":"header"}]],"apply":"h-[16px] flex justify-between items-center"},
+  {"targets":[[{"id":"header"},{"tag":"h1"}]],"apply":"text-[#8de8cf]","set":[["font-weight","bold"]]},
+  {"targets":[[{"id":"run-state"}],[{"id":"focus"}]],"apply":"text-[#f9d189]"},
+  {"targets":[[{"id":"run-state","attrs":[["data-state","Complete"]]}]],"apply":"text-[#8de8cf]"},
+  {"targets":[[{"id":"body"}]],"apply":"min-h-[0]","set":[["flex","1"],["overflow-y","scroll"]]},
+  {"targets":[[{"id":"dashboard"}]],"apply":"flex flex-row w-full max-w-[960px] box-border items-stretch gap-[16px]","set":[["padding","16px 8px"]]},
+  {"targets":[[{"class":["panel"]}]],"apply":"flex min-w-[0] box-border p-[15px] bg-[#162332]","set":[["flex","1 1 0px"],["flex-direction","column"],["border","1px solid #3d586d"],["border-radius","8px"]]},
+  {"targets":[[{"id":"screen"},{"tag":"h2"}]],"apply":"text-[#a4c9eb] mb-[16px]","set":[["font-weight","bold"]]},
+  {"targets":[[{"id":"profile"}],[{"id":"history-window"}]],"apply":"h-[16px]","set":[["--item-height","16px"],["--select-bg","#24394d"],["--select-border","transparent"],["--select-text","#eff6ff"],["--select-arrow","#a4c9eb"],["--dropdown-bg","#24394d"],["--dropdown-item-hover","#34546a"],["--dropdown-item-selected","#316e73"]]},
+  {"targets":[[{"id":"profile"}]],"apply":"w-full mb-[16px]"},
+  {"targets":[[{"id":"workers"}]],"apply":"h-[16px]","set":[["margin","16px 8px"],["--thumb-size","8px"],["--thumb-bg","#e1edf6"],["--track-height","8px"],["--track-bg","#354a5d"],["--track-fill","#60c1aa"],["--transition-duration","0"]]},
+  {"targets":[[{"id":"workers"},{"via":"parent","tag":"thumb"}]],"set":[["border","0"]]},
+  {"targets":[[{"id":"verify"}]],"apply":"h-[16px] mb-[16px]","set":[["--checkbox-size","0px"],["--label-spacing","0px"],["--transition-duration","0"]]},
+  {"targets":[[{"id":"verify"},{"via":"parent","tag":"box"}],[{"id":"verify"},{"via":"parent","tag":"indicator"}]],"apply":"w-[0px] h-[0px]"},
+  {"targets":[[{"id":"actions"}]],"apply":"flex flex-wrap gap-[16px]"},
+  {"targets":[[{"id":"actions"},{"tag":"button"}]],"apply":"h-[32px] text-[#eff6ff] bg-[#24394d]","set":[["padding","0 8px"],["border","0"],["border-radius","0"],["box-shadow","none"],["--transition-duration","0"],["--button-border","transparent"],["--button-border-focus","transparent"]]},
+  {"targets":[[{"id":"actions"},{"id":"action"}]],"apply":"bg-[#25534d] min-w-[112px]"},
+  {"targets":[[{"id":"profile","state":["focus-visible"]}],[{"id":"history-window","state":["focus-visible"]}]],"set":[["--select-bg","#34546a"]]},
+  {"targets":[[{"id":"workers","state":["focus-visible"]}]],"set":[["--thumb-bg","#f9d189"]]},
+  {"targets":[[{"id":"verify","state":["focus-visible"]}],[{"id":"verify","state":["focus-visible"]},{"via":"parent","tag":"label"}]],"apply":"text-[#f9d189]","set":[["font-weight","bold"]]},
+  {"targets":[[{"id":"actions"},{"tag":"button","state":["focus-visible"]}],[{"id":"actions"},{"id":"action","state":["focus-visible"]}]],"apply":"bg-[#316e73] text-[#f4fffd]","set":[["--button-text","#f4fffd"],["font-weight","bold"]]},
+  {"targets":[[{"class":["job-row"]}]],"apply":"flex items-center h-[16px] gap-[8px]"},
+  {"targets":[[{"id":"screen"},{"class":["job"]}]],"apply":"h-[16px] text-[#b5c6d7]","set":[["flex","0 0 168px"],["white-space","pre"]]},
+  {"targets":[[{"id":"screen"},{"class":["job"],"attrs":[["data-state","Running"]]}],[{"id":"screen"},{"class":["job"],"attrs":[["data-state","Done"]]}]],"apply":"text-[#8de8cf]"},
+  {"targets":[[{"id":"screen"},{"class":["job"],"attrs":[["data-state","Paused"]]}]],"apply":"text-[#f9d189]"},
+  {"targets":[[{"class":["job-bar"]}]],"apply":"min-w-[0]","set":[["flex","1"]]},
+  {"targets":[[{"id":"screen"},{"id":"progress-text"}]],"apply":"mt-[16px]"},
+  {"targets":[[{"id":"progress"}],[{"class":["job-bar"]}]],"apply":"h-[16px]","set":[["--progress-height","16px"],["--progress-bg","var(--chart-track)"],["--progress-fill","var(--chart-accent)"]]},
+  {"targets":[[{"id":"history-tools"}]],"apply":"flex flex-wrap justify-between items-center gap-x-[8px] mt-[16px]"},
+  {"targets":[[{"id":"screen"},{"id":"history-title"}]],"apply":"m-[0]"},
+  {"targets":[[{"id":"history-window"}]],"apply":"w-[128px]"},
+  {"targets":[[{"id":"history"}]],"apply":"w-full h-[16px] text-[#b5c6d7]"},
+  {"targets":[[{"id":"history-window","attrs":[["data-window","12"]]},{"via":"previous","id":"history"}]],"set":[["--chart-samples","12"]]},
+  {"targets":[[{"id":"screen"},{"id":"activity-title"}]],"set":[["margin","16px 0 0"]]},
+  {"targets":[[{"id":"screen"},{"class":["activity"]}]],"apply":"h-[16px] text-[#b5c6d7]"},
+  {"targets":[[{"id":"footer"}]],"apply":"h-[32px] text-[#b5c6d7] overflow-hidden"},
+  {"targets":[[{"id":"dashboard"}]],"maxWidth":639,"apply":"flex-col"},
+  {"targets":[[{"class":["panel"]}]],"maxWidth":639,"apply":"w-full","set":[["flex","0 0 auto"]]}
+])tw";
 
 constexpr char controller[] = R"toad(
     function set_history_window(event) {
@@ -174,7 +152,7 @@ std::unique_ptr<gUIkits::DesktopApplication> build_dashboard(stun::graphics::Ren
     gUIkits::DesktopApplicationBuilder builder(&renderer);
     auto result = builder.widget_registry(std::move(registry))
                         .xml_entry(layout)
-                        .stylesheet(stylesheet)
+                        .native_styles(styles)
                         .script(controller, gUIkits::make_toad_desktop_module_factory(options), "tango-build-queue")
                         .build();
     if (!result) throw std::runtime_error(result.error.message);
@@ -340,6 +318,13 @@ bool Application::input(gUIkits::KeyCode key, int mods) {
     box_.update_time(64);
     refresh_focus();
     return true;
+}
+
+void Application::pointer(gUIkits::Event event) {
+    if (auto result = application_->dispatch_event(event); !result)
+        throw std::runtime_error(result.error.message);
+    box_.update_time(64);
+    refresh_focus();
 }
 
 void Application::draw(int columns, int rows) {

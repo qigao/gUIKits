@@ -1,6 +1,6 @@
 #include <gUIkits/tailwindcss.h>
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include <algorithm>
 #include <set>
@@ -44,7 +44,7 @@ std::vector<std::string> set_difference(const TokenSet& lhs,
 }  // namespace
 
 struct UtilityCatalog::Impl {
-  explicit Impl(nlohmann::json value) : utility_whitelist(std::move(value)) {
+  explicit Impl(gUIkits::JsonValue value) : utility_whitelist(std::move(value)) {
     if (!utility_whitelist.contains("tokens") ||
         !utility_whitelist.at("tokens").is_object()) {
       throw std::invalid_argument(
@@ -52,10 +52,10 @@ struct UtilityCatalog::Impl {
     }
   }
 
-  nlohmann::json utility_whitelist;
+  gUIkits::JsonValue utility_whitelist;
 };
 
-UtilityCatalog::UtilityCatalog(nlohmann::json utility_whitelist)
+UtilityCatalog::UtilityCatalog(gUIkits::JsonValue utility_whitelist)
     : impl_(std::make_unique<Impl>(std::move(utility_whitelist))) {}
 
 UtilityCatalog::~UtilityCatalog() = default;
@@ -66,7 +66,7 @@ bool UtilityCatalog::contains(std::string_view token) const {
   return impl_->utility_whitelist.at("tokens").contains(std::string(token));
 }
 
-const nlohmann::json& UtilityCatalog::definitions() const {
+const gUIkits::JsonValue& UtilityCatalog::definitions() const {
   return impl_->utility_whitelist;
 }
 
@@ -84,6 +84,7 @@ struct UtilityJit::Impl {
     }
   }
 
+#ifdef GUIKITS_LEGACY_STYLES
   std::string compile_token(const std::string& token) {
     const auto cached = rule_cache.find(token);
     if (cached != rule_cache.end()) {
@@ -98,6 +99,7 @@ struct UtilityJit::Impl {
     return css;
   }
 
+#endif
   std::vector<std::string> ordered_tokens(const TokenSet& tokens) const {
     std::vector<std::string> result(tokens.begin(), tokens.end());
     const auto& definitions = utility_catalog->definitions().at("tokens");
@@ -115,7 +117,7 @@ struct UtilityJit::Impl {
   }
 
   UtilityCompileResult update(const std::vector<std::string>& class_tokens,
-                              bool replace_active) {
+                              bool replace_active, bool export_css = true) {
     const TokenSet requested = unique_tokens(class_tokens, options);
     const auto missing = find_missing_tokens(
         utility_catalog->definitions(),
@@ -144,17 +146,24 @@ struct UtilityJit::Impl {
     result.missing_tokens = missing;
     result.changed = next != active_tokens;
 
-    if (result.changed) {
+#ifdef GUIKITS_LEGACY_STYLES
+    if (export_css && (result.changed || compiled_stylesheet.empty())) {
       std::string next_stylesheet;
       for (const auto& token : ordered_tokens(next)) {
         next_stylesheet += compile_token(token);
       }
-      active_tokens = std::move(next);
       compiled_stylesheet = std::move(next_stylesheet);
+    }
+#endif
+    if (result.changed) {
+      if (!export_css) compiled_stylesheet.clear();
+      active_tokens = std::move(next);
       ++program_revision;
     }
 
-    result.stylesheet = compiled_stylesheet;
+#ifdef GUIKITS_LEGACY_STYLES
+    if (export_css) result.stylesheet = compiled_stylesheet;
+#endif
     result.active_tokens = ordered_tokens(active_tokens);
     result.revision = program_revision;
     return result;
@@ -168,7 +177,7 @@ struct UtilityJit::Impl {
   std::uint64_t program_revision = 0;
 };
 
-UtilityJit::UtilityJit(nlohmann::json utility_whitelist,
+UtilityJit::UtilityJit(gUIkits::JsonValue utility_whitelist,
                        UtilityJitOptions options)
     : UtilityJit(
           std::make_shared<const UtilityCatalog>(std::move(utility_whitelist)),
@@ -193,6 +202,12 @@ UtilityCompileResult UtilityJit::replace_tokens(
   return impl_->update(class_tokens, true);
 }
 
+UtilityCompileResult UtilityJit::replace_native_tokens(const std::vector<std::string>& tokens) {
+  return impl_->update(tokens, true, false);
+}
+
+const UtilityCatalog& UtilityJit::catalog() const { return *impl_->utility_catalog; }
+
 void UtilityJit::reset() {
   const bool program_changed = !impl_->active_tokens.empty();
   impl_->active_tokens.clear();
@@ -203,10 +218,15 @@ void UtilityJit::reset() {
   }
 }
 
+#ifdef GUIKITS_LEGACY_STYLES
 const std::string& UtilityJit::stylesheet() const {
+  if (impl_->compiled_stylesheet.empty() && !impl_->active_tokens.empty())
+    impl_->compiled_stylesheet = emit_css(impl_->utility_catalog->definitions(),
+                                         impl_->ordered_tokens(impl_->active_tokens));
   return impl_->compiled_stylesheet;
 }
 
+#endif
 std::uint64_t UtilityJit::revision() const {
   return impl_->program_revision;
 }

@@ -12,6 +12,8 @@
       },
       "private": {
         "deps": [
+          "vector_geometry",
+          "gUIkits_widgets",
           "mermaid_flowchart_layout",
           "chart_ui"
         ],
@@ -120,6 +122,7 @@
     "flowchart_guikits_test": {
       "private": {
         "deps": [
+          "gUIkits_widgets",
           "mermaid_flowchart",
           "chart_ui",
           "scene",
@@ -190,6 +193,7 @@
     "flowchart_renderer_test": {
       "private": {
         "deps": [
+          "json_parser",
           "mermaid_flowchart"
         ]
       },

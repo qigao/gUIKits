@@ -1691,7 +1691,7 @@ std::unique_ptr<GCanvasWindowHost> open(const std::filesystem::path &assets, int
   DesktopApplicationBuilder builder;
   builder.xml_entry(read_asset(assets / "shadcn-gallery.xml"))
       .widget_registry(std::move(registry))
-      .stylesheet(shadcn_stylesheet(read_asset(assets / "shadcn-gallery.css")))
+      .native_styles(shadcn_styles()).native_styles(read_asset(assets / "shadcn-gallery.styles.json"))
       .script(read_asset(assets / "shadcn-gallery.toad"), make_toad_desktop_module_factory(toad), "shadcn-gallery")
       .binding_input_string("section", "foundations")
       .binding_input_string("foundations_current", "page")
@@ -1709,7 +1709,7 @@ std::unique_ptr<GCanvasWindowHost> open(const std::filesystem::path &assets, int
   config.window.width = width;
   config.window.height = 780;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = GCanvasWindowHostFrameMode::Continuous;
   auto built = GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {

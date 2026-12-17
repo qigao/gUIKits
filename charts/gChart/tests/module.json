@@ -3,8 +3,9 @@
     "gChart_parser_tests": {
       "private": {
         "deps": [
-          "gChart",
-          "gChart_markdown",
+          "gCharts",
+          "gUIkits_widgets",
+          "gcanvas_core",
           "tinytest"
         ],
         "includeDirs": [

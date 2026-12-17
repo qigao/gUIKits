@@ -1,0 +1,15 @@
+[
+  {"targets":[[{"id":"page"}]],"apply":"flex flex-col w-full h-full text-[var(--color-base-content)] bg-[var(--color-base-200)]","set":[["font-family","sans-serif"]]},
+  {"targets":[[{"id":"scroll"}]],"apply":"w-full min-h-[0px] flex items-center overflow-y-auto","set":[["flex","1 1 0px"],["flex-direction","column"]]},
+  {"targets":[[{"class":["notes-content"]}]],"apply":"w-full max-w-[520px] shrink-0 box-border p-[20px] flex flex-col gap-[22px]"},
+  {"targets":[[{"class":["app-bar"]}]],"apply":"flex flex-row items-center justify-between gap-[12px]"},
+  {"targets":[[{"class":["app-name"]}],[{"class":["field-label"]}]],"apply":"text-[15px]","set":[["font-weight","700"]]},
+  {"targets":[[{"class":["intro"]}],[{"class":["note-card"]}]],"apply":"flex flex-col gap-[10px]"},
+  {"targets":[[{"class":["intro"]},{"tag":"h1"}]],"apply":"text-[36px]","set":[["font-weight","700"]]},
+  {"targets":[[{"class":["intro"]},{"tag":"p"}],[{"id":"status"}]],"apply":"text-[14px]"},
+  {"targets":[[{"class":["note-card"]}]],"apply":"box-border p-[18px] gap-[14px] bg-[var(--color-base-100)]","set":[["border","1px solid var(--color-base-300)"],["border-radius","16px"]]},
+  {"targets":[[{"id":"note"}],[{"id":"save"}]],"apply":"w-full h-[52px] box-border"},
+  {"targets":[[{"id":"note"}]],"set":[["font-family","note-font, sans-serif"]]},
+  {"targets":[[{"id":"theme"}]],"apply":"h-[46px]"},
+  {"targets":[[{"class":["notes-content"]}]],"minWidth":600,"apply":"pt-[32px]"}
+]

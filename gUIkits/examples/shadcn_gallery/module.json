@@ -4,25 +4,25 @@
       "kind": "static",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["gallery.cpp"] },
-      "public": { "deps": ["gUIkits_gcanvas_window_host"] },
-      "private": { "deps": ["gUIkits_shadcn", "gUIkits_controller_toad", "gChart"] },
+      "public": { "deps": ["gUIkits_widgets"] },
+      "private": { "deps": ["gUIkits_shadcn", "gCharts"] },
       "runtimeBins": [
-        "shadcn-gallery.xml", "shadcn-gallery.css", "shadcn-gallery.toad",
-        "$root/ToadStudio/studio-code-sc.otf", "$root/ToadStudio/OFL-Noto.txt"
+        "shadcn-gallery.xml", "shadcn-gallery.styles.json", "shadcn-gallery.toad",
+        "$root/gUIkits/examples/fonts/studio-code-sc.otf", "$root/gUIkits/examples/fonts/OFL-Noto.txt"
       ]
     },
     "shadcn_gallery": {
       "kind": "executable",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp"] },
-      "private": { "deps": ["shadcn_gallery_support"] },
+      "private": { "deps": ["release_link", "shadcn_gallery_support", "gUIkits_widgets"] },
       "install": {
         "assets": [
           { "from": "shadcn-gallery.xml", "to": "bin" },
-          { "from": "shadcn-gallery.css", "to": "bin" },
+          { "from": "shadcn-gallery.styles.json", "to": "bin" },
           { "from": "shadcn-gallery.toad", "to": "bin" },
-          { "from": "$root/ToadStudio/studio-code-sc.otf", "to": "bin" },
-          { "from": "$root/ToadStudio/OFL-Noto.txt", "to": "bin" }
+          { "from": "$root/gUIkits/examples/fonts/studio-code-sc.otf", "to": "bin" },
+          { "from": "$root/gUIkits/examples/fonts/OFL-Noto.txt", "to": "bin" }
         ]
       }
     }
@@ -31,8 +31,8 @@
     "test_shadcn_gallery": {
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_gallery.cpp"] },
-      "private": { "deps": ["shadcn_gallery_support"] },
-      "labels": ["guikits", "shadcn", "integration", "gpu"]
+      "private": { "deps": ["shadcn_gallery_support", "gUIkits_widgets"] },
+      "labels": ["example", "guikits", "shadcn", "integration", "gpu"]
     }
   }
 }

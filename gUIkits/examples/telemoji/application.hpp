@@ -53,47 +53,20 @@ constexpr auto xml = R"(
 </ui>
 )";
 
-constexpr auto css = R"(
-#app {
-  width: 100%; height: 100%; position: relative; overflow: hidden;
-  font-family: sans-serif;
-  --input-bg: 0,0,0,0;
-  --input-bg-hover: 0,0,0,0;
-  --input-border: 0,0,0,0;
-  --input-border-focus: 0,0,0,0;
-  --input-border-width: 0;
-  --input-padding-x: 0;
-  --input-placeholder: 0.56,0.63,0.73,1;
-  --textarea-bg: 0,0,0,0;
-  --textarea-border: 0,0,0,0;
-  --textarea-placeholder: 0.56,0.63,0.73,1;
-}
-#view { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-.field {
-  display: none;
-  position: absolute;
-  padding: 0;
-  margin: 0;
-  font-family: sans-serif, telemoji-cjk;
-  font-size: 14px;
-  border: none;
-  color: #1d293d;
-  z-index: 1;
-}
-.field.shown {
-  display: flex;
-  left: var(--field-x); top: var(--field-y);
-  width: var(--field-w); height: var(--field-h);
-}
-.field.small { font-size: 12px; }
-.field > placeholder { color: #90a1b9; }
-.field > text { color: #1d293d; }
-.field > caret { background-color: #1d293d; }
-#app.dark .field > text { color: #f1f5f9; }
-#app.dark .field > caret { background-color: #f1f5f9; }
-#composer { padding-top: 6px; line-height: 20px; }
-#composer > [part=placeholder] { color: #90a1b9; }
-)";
+constexpr auto styles = R"tw([
+  {"targets":[[{"id":"app"}]],"apply":"w-full h-full relative overflow-hidden","set":[["font-family","sans-serif"],["--input-bg","0,0,0,0"],["--input-bg-hover","0,0,0,0"],["--input-border","0,0,0,0"],["--input-border-focus","0,0,0,0"],["--input-border-width","0"],["--input-padding-x","0"],["--input-placeholder","0.56,0.63,0.73,1"],["--textarea-bg","0,0,0,0"],["--textarea-border","0,0,0,0"],["--textarea-placeholder","0.56,0.63,0.73,1"]]},
+  {"targets":[[{"id":"view"}]],"apply":"absolute left-0 top-0 w-full h-full"},
+  {"targets":[[{"class":["field"]}]],"apply":"hidden absolute p-0 m-[0] text-[#1d293d] z-[1]","set":[["font-family","sans-serif, telemoji-cjk"],["font-size","14px"],["border","none"]]},
+  {"targets":[[{"class":["field","shown"]}]],"apply":"flex left-[var(--field-x)] top-[var(--field-y)] w-[var(--field-w)] h-[var(--field-h)]"},
+  {"targets":[[{"class":["field","small"]}]],"apply":"text-[12px]"},
+  {"targets":[[{"class":["field"]},{"via":"parent","tag":"placeholder"}]],"apply":"text-[#90a1b9]"},
+  {"targets":[[{"class":["field"]},{"via":"parent","tag":"text"}]],"apply":"text-[#1d293d]"},
+  {"targets":[[{"class":["field"]},{"via":"parent","tag":"caret"}]],"apply":"bg-[#1d293d]"},
+  {"targets":[[{"id":"app","class":["dark"]},{"class":["field"]},{"via":"parent","tag":"text"}]],"apply":"text-[#f1f5f9]"},
+  {"targets":[[{"id":"app","class":["dark"]},{"class":["field"]},{"via":"parent","tag":"caret"}]],"apply":"bg-[#f1f5f9]"},
+  {"targets":[[{"id":"composer"}]],"apply":"pt-[6px] leading-[20px]"},
+  {"targets":[[{"id":"composer"},{"via":"parent","attrs":[["part","placeholder"]]}]],"apply":"text-[#90a1b9]"}
+])tw";
 
 class ComposerInput : public TextAreaWidget {
 public:
@@ -152,7 +125,10 @@ void load_preferences(const fs::path &file, Chat &chat) {
   std::ifstream input(file, std::ios::binary);
   if (!input)
     return;
-  const auto settings = Json::parse(input, nullptr, false);
+  const auto settings = [&]() {
+    try { return Json::parse(input); }
+    catch (const std::runtime_error&) { return Json{}; }
+  }();
   if (!settings.is_object())
     return;
   const auto read = [&](const char *key, bool &target) {
@@ -411,7 +387,7 @@ DesktopApplicationBuilder make_builder(HostView *&ui) {
     throw std::runtime_error(input.message);
 
   DesktopApplicationBuilder builder;
-  builder.widget_registry(std::move(registry)).xml_entry(xml).stylesheet(css);
+  builder.widget_registry(std::move(registry)).xml_entry(xml).native_styles(styles);
   return builder;
 }
 
@@ -453,7 +429,7 @@ void with_application(const fs::path &executable, const fs::path &preferences_fi
   config.window.width = width;
   config.window.height = height;
   config.window.visible = visible;
-  config.window.backend = gcanvas::Backend::OpenGL;
+  config.window.backend = gcanvas::Backend::Vulkan;
   config.frame_mode = GCanvasWindowHostFrameMode::Continuous;
   auto built = GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {

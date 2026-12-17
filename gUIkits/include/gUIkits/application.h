@@ -37,13 +37,16 @@ using ScriptModuleFactory =
 
 struct DesktopApplicationSources {
   std::string ui;
+#ifdef GUIKITS_LEGACY_STYLES
   std::string stylesheet;
+#endif
   std::string script;
   std::string script_module_name = "guikits-application";
   // The host supplies immutable owned module bytes with the UI revision.
   // Reload replaces the complete catalog rather than silently inheriting
   // stale imports from the preceding published generation.
   std::vector<UiXmlModuleSource> xml_modules = {};
+  std::string native_styles;
 };
 
 /// Registered before the UI is built. The component's XML is compiled
@@ -467,7 +470,10 @@ public:
   DesktopApplicationBuilder &binding_input_list(std::string name, UiListModel value);
 
 
+  DesktopApplicationBuilder &native_styles(std::string program);
+#ifdef GUIKITS_LEGACY_STYLES
   DesktopApplicationBuilder &stylesheet(std::string source);
+#endif
   DesktopApplicationBuilder &script(std::string source, ScriptModuleFactory factory,
                                     std::string module_name = "guikits-application");
   /// Replaces the borrowed renderer used by subsequently built candidates.

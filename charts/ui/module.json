@@ -63,10 +63,11 @@
       ],
       "public": {
         "deps": [
-          "gUIkits",
           "scene",
+          "tree",
           "expression",
-          "graphlayout"
+          "graphlayout",
+          "gUIkits"
         ],
         "includeDirs": [
           "include"
@@ -110,6 +111,7 @@
       "private": {
         "deps": [
           "chart_ui",
+          "gUIkits_widgets",
           "tinytest"
         ]
       },

@@ -46,7 +46,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -57,7 +57,7 @@
 #include <iostream>
 
 using namespace gUIkits;
-using json = nlohmann::json;
+using json = gUIkits::JsonValue;
 
 namespace {
 

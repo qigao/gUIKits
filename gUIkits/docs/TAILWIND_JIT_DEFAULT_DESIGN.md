@@ -50,13 +50,11 @@ JIT 管理。
   [ARCHITECTURE.md](ARCHITECTURE.md) 和
   [WIDGET_DEVELOPMENT.md](WIDGET_DEVELOPMENT.md)。
 - 当前 catalog 的生成输入是
-  [`tools/shadcn-ir/schema/utility_whitelist.json`](../../tools/shadcn-ir/schema/utility_whitelist.json)。
+  [`gUIkits/assets/utility_whitelist.json`](../assets/utility_whitelist.json)。
   它是受控的 Tailwind-like 子集，不是完整 Tailwind 编译器。
 - `Box::enable_utility_jit()` 已具备原子替换 stylesheet、资源上限和失败保持旧
   JIT 状态的测试基础。
 - JIT stylesheet 的 cascade 位置在启用时确定，之后替换内容不会改变位置。
-- shadcn Chart 已有 component/style/bridge IR，可作为 chart shell 的结构与状态
-  契约，但不包含数据模型、坐标轴、series 几何或 tooltip formatter。
 - DotGraph 已有 Box-owned Element adapter；gChart 和 Infographic 的公开构建
   路径仍返回裸 `flex::Group*`。
 
@@ -89,9 +87,7 @@ Tailwind-like catalog 编译位于 `gUIkits/modules/tailwindcss/`，CMake 目标
 实例化；它只产生完整 CSS snapshot。Core 扫描 Element 并原子替换 stylesheet，状态
 所有权因而保持不变。
 
-`<gUIkits/utility_jit.h>` 和 `gUIkits::shadcn_ir` 下的 utility emission API 暂时保留为
-兼容层。回滚时可以把 `utility_jit.cpp` 重新并入 Core target，但不得让独立模块反向依赖
-Core；否则会重新形成静态库循环依赖。
+使用 `gUIkits/tailwindcss.h` 提供的 `gUIkits::tailwind::emit_css` 和 `find_missing_tokens`。
 
 ### 1. `Box` 是默认样式运行时外观
 
@@ -267,7 +263,7 @@ ChartFrame create_chart_frame(
     const ChartFrameOptions& options);
 ```
 
-稳定结构参考已有 shadcn Chart IR：
+图表外层控件结构如下
 
 ```text
 chart root [data-slot=chart]
@@ -505,7 +501,7 @@ SVG 输出不随 adapter 迁移，因此无需数据回滚。
 
 - `test_utility_jit`
 - `test_style_engine`
-- `test_shadcn_ir_fixtures`
+- `test_tailwind_whitelist`
 - `test_shadcn_conformance`
 - `test_render_semantics`
 - DotGraph、gChart、Infographic 相邻测试
@@ -526,10 +522,7 @@ SVG 输出不随 adapter 迁移，因此无需数据回滚。
 - [Widget 开发指南](WIDGET_DEVELOPMENT.md)
 - [Shadcn conformance](SHADCN_CONFORMANCE.md)
 - [CSS 支持矩阵](CSS_SUPPORT_MATRIX.md)
-- [Utility whitelist](../../tools/shadcn-ir/schema/utility_whitelist.json)
-- [Chart component IR](../../tools/shadcn-ir/samples/chart.component.json)
-- [Chart style IR](../../tools/shadcn-ir/samples/chart.style.json)
-- [Chart bridge IR](../../tools/shadcn-ir/samples/chart.bridge.json)
+- [Utility whitelist](../assets/utility_whitelist.json)
 - [DotGraph gUIkits adapter](../../charts/dotgraph/src/guikits_dotgraph.cpp)
 - [gChart component](../../charts/gChart/src/chart_component.cpp)
 - [Infographic component](../../charts/infographic/src/infographic_component.cpp)

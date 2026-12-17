@@ -24,7 +24,7 @@ slate run --preset release-mingw --target guikits_chart_gallery -- flowchart
 ```
 
 Use the `release` preset on Linux and macOS. Slate stages the gallery's HTML,
-CSS, and image-marker assets beside the executable.
+native styles, and image-marker assets beside the executable.
 
 The independent Slate test opens every sample in a hidden window and checks
 mark selection through Toad, keyboard navigation, and the source view. It

@@ -1,6 +1,6 @@
 #include "pipeline.h"
 
-#include <nlohmann/json.hpp>
+#include <gUIkits/json_value.h>
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@
 
 namespace streamflow {
 
-using json = nlohmann::json;
+using json = gUIkits::JsonValue;
 
 gUIkits::Color hex_color(std::uint32_t rgb, float alpha) {
   return gUIkits::Color(
@@ -185,7 +185,7 @@ json node_settings(const FlowNode &node) {
     return settings;
   }
   if (node.category == NodeCategory::Router) {
-    return {{"hookUrl", p.hook_url}, {"gopCache", p.gop_cache}, {"routes", node.router_routes}};
+    return {{"hookUrl", p.hook_url}, {"gopCache", p.gop_cache}, {"routes", json::Object(node.router_routes.begin(), node.router_routes.end())}};
   }
   if (node.subtype == "app_ai") {
     return {{"model", p.ai_model}, {"confidence", p.ai_conf}, {"drawBoxes", p.ai_draw_boxes},

@@ -32,8 +32,7 @@
       "sources": { "files": ["gcanvas_renderer.cpp"] },
       "variants": [{
         "when": { "os": ["windows", "linux", "macos"] },
-        "public": { "deps": ["gcanvas_opengl"] },
-        "private": { "defines": { "GCANVAS_HAS_OPENGL": "1" } }
+        "public": { "deps": ["gcanvas_vulkan"] }
       }]
     }
   }

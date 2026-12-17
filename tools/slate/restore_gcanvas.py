@@ -50,7 +50,7 @@ def verify_sdk(prefix, host):
     required = {"gcanvas_core", "gcanvas_shader_runtime", "graphlayout", "tango", "tango_test_headers"}
     if missing := required - components:
         raise ValueError(f"missing SDK packages: {', '.join(sorted(missing))}")
-    components.update(("gcanvas_glad", "gcanvas_glfw_desktop", "gcanvas_vulkan_loader"))
+    components.update(("gcanvas_glfw_desktop", "gcanvas_vulkan_loader"))
     for name in sorted(components):
         path = prefix / "share" / "slate" / name / "pkg.json"
         package = json.loads(path.read_text(encoding="utf-8"))

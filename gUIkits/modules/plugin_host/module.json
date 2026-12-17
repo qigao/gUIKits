@@ -5,7 +5,7 @@
       "public": {
         "deps": [
           "gUIkits_plugin_sdk",
-          "gUIkits_services"
+          "gUIkits_widgets"
         ],
         "includeDirs": [
           "$root/gUIkits/include"
@@ -31,11 +31,6 @@
           "plugin_module.cpp"
         ]
       },
-      "install": {
-        "headers": [
-          { "from": "${envPath:SALTS_BASE_ROOT}/lib/libtoml_parser.a", "to": "lib" }
-        ]
-      },
       "variants": [
         {
           "when": {
@@ -46,29 +41,11 @@
               "NOMINMAX": null,
               "WIN32_LEAN_AND_MEAN": null
             }
-          },
-          "install": {
-            "headers": [
-              { "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a", "to": "lib" }
-            ]
           }
         },
         {
           "when": { "os": "linux" },
-          "private": { "libs": ["dl"] },
-          "install": {
-            "headers": [
-              { "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so", "to": "lib" }
-            ]
-          }
-        },
-        {
-          "when": { "os": "macos" },
-          "install": {
-            "headers": [
-              { "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib", "to": "lib" }
-            ]
-          }
+          "private": { "libs": ["dl"] }
         }
       ]
     },

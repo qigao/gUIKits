@@ -1781,6 +1781,18 @@ std::string color_to_css_variable_value(const Color& color) {
 }
 
 std::string normalize_css_for_parser(std::string css) {
+  char quote = 0;
+  for (size_t i = 0; i < css.size(); ++i) {
+    const char ch = css[i];
+    if (ch == '\\') { ++i; continue; }
+    if (quote) { if (quote == ch) quote = 0; continue; }
+    if (ch == '"' || ch == '\'') { quote = ch; continue; }
+    if (ch != '/' || i + 1 >= css.size() || css[i + 1] != '*') continue;
+    const auto end = css.find("*/", i + 2);
+    if (end == std::string::npos) throw std::runtime_error("unclosed comment");
+    for (; i <= end + 1; ++i) if (css[i] != '\n') css[i] = ' ';
+    --i;
+  }
   struct ReplacementRule {
     const char* needle;
     const char* replacement;
@@ -2382,6 +2394,8 @@ static bool matches_pseudo_class(Symbol pseudo, const Element* elem) {
   return elem->has_state(pseudo);
 }
 
+static bool subtree_has_match(const Element* elem, const ComplexSelector& selector);
+
 static bool matches_compound_selector(const ParsedSelector &sel,
                                       const Element *elem) {
   if (sel.id.id != 0 && sel.id != elem->element_id())
@@ -2390,6 +2404,9 @@ static bool matches_compound_selector(const ParsedSelector &sel,
   if (sel.type.id != 0 && sel.type != wildcard && sel.type != elem->tag_name())
     return false;
 
+  if (sel.excluded_attribute.id && elem->attribute(sel.excluded_attribute)) return false;
+  if (sel.descendant && !subtree_has_match(elem, *sel.descendant)) return false;
+  for (auto cls : sel.excluded_classes) if (elem->has_class(cls)) return false;
   for (const auto &cls : sel.classes) {
     if (!elem->has_class(cls))
       return false;
@@ -2751,8 +2768,10 @@ uint32_t calculate_specificity(const ParsedSelector &sel) {
   uint32_t spec = 0;
   if (sel.id.id != 0)
     spec += 100;
-  spec += static_cast<uint32_t>(sel.classes.size()) * 10;
+  spec += static_cast<uint32_t>(sel.classes.size() + sel.excluded_classes.size()) * 10;
   spec += static_cast<uint32_t>(sel.attributes.size()) * 10;
+  if (sel.excluded_attribute.id) spec += 10;
+  if (sel.descendant) spec += calculate_specificity(*sel.descendant);
   spec += static_cast<uint32_t>(sel.pseudo_classes.size()) * 10;
   spec += static_cast<uint32_t>(sel.pseudo_functions.size()) * 10;
   for (const auto& group : sel.is_groups) {
@@ -2827,6 +2846,7 @@ void collect_selector_pseudo_classes(
     }
   }
 
+  if (sel.descendant) collect_selector_pseudo_classes(*sel.descendant, out);
   const auto collect_group =
       [&](const std::vector<std::vector<std::string>>& groups) {
         for (const auto& group : groups) {

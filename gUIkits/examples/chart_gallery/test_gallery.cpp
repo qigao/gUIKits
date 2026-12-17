@@ -1,4 +1,5 @@
 #include "gallery.h"
+#include <gCharts/gCharts.h>
 
 #include <gUIkits/render_command.h>
 #include <gUIkits/render_manager.h>
@@ -483,6 +484,24 @@ int main(int, char **argv) {
     Gallery gallery(box, assets);
     const auto &catalog = samples();
     const auto &cats = categories();
+
+    // Markdown previews must own their commands after the temporary tree is gone.
+    check(host->pump_once(0));
+    const auto elements = box.owned_element_count();
+    for (const auto &sample : catalog) {
+      if (sample.family == Family::gChart) continue;
+      const auto language = sample.family == Family::Mermaid ? "mermaid" :
+                            sample.family == Family::DotGraph ? "dot" : "infographic";
+      auto plot = gCharts::api::create_markdown_diagram(*box.root(), language, sample.source);
+      gUIkits::RenderCommandList drawing(box.renderer_capabilities());
+      plot->emit_render_commands(*box.root(), drawing);
+      require(std::any_of(drawing.commands().begin(), drawing.commands().end(), [](const auto &cmd) {
+        return std::holds_alternative<gUIkits::DrawTextCommand>(cmd) ||
+               std::holds_alternative<gUIkits::FillPathCommand>(cmd) ||
+               std::holds_alternative<gUIkits::DrawLineCommand>(cmd);
+      }), std::string("Empty Markdown diagram: ") + sample.id);
+      require(box.owned_element_count() == elements, "Markdown leaked elements into the gallery");
+    }
 
     // 0. Verify removed header toolbar buttons are absent
     for (const char *removed : {"toggle-layout", "refresh-data", "toggle-live", "toggle-3d", "toggle-source"}) {

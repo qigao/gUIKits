@@ -1,6 +1,6 @@
 # shadcn/ui in gUIkits
 
-The gallery uses native gUIkits widgets with XML, CSS and Toad. Its light and
+The gallery uses native gUIkits widgets with XML, native Tailwind and Toad. Its light and
 dark neutral palettes use semantic variables such as `--primary`, `--card`
 and `--ring`. [shadcn/ui theming](https://ui.shadcn.com/docs/theming)
 
@@ -18,18 +18,18 @@ buttons to focus the examples, then use Page Up, Page Down, Home, or End.
 
 ## Use the styles in an application
 
-Add `gUIkits_shadcn` to the Slate target's dependencies and pass the stylesheet
+Add `gUIkits_shadcn` to the Slate target's dependencies and pass the native theme
 to your application builder.
 
 ```cpp
 #include <gUIkits/shadcn.h>
 
-builder.stylesheet(gUIkits::shadcn_stylesheet(app_css));
+builder.native_styles(gUIkits::shadcn_styles()).native_styles(app_styles);
 ```
 
 Opt in with `class="shadcn-ui"` on a container. Use `data-theme="dark"`, the
 `dark` class, or the application's root theme mode to switch palettes. Pass
-app CSS to override theme tokens and styles within your own scope.
+native style recipes to override theme tokens and styles within your own scope.
 
 ```xml
 <main class="shadcn-ui">
@@ -121,8 +121,8 @@ to change its setting, then close it with Done or Escape. Search the Command
 list by name and press Enter to run the first match, or use the arrow keys to
 focus a result.
 
-The shadcn IR fixtures exercise additional component structures and utility
-classes.
+The Tailwind whitelist tests check the utility classes used by the gallery
+and the cached registry summaries.
 
 Place sibling `<radio>` widgets inside a container with `role="radiogroup"`
 for exclusive selection. Give the group an accessible label.

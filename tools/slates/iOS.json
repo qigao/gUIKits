@@ -24,7 +24,8 @@
     }
   },
   "presets": {
-    "telemoji-ios": {
+    "telemoji-ios": {"inherits": "ios-arm64"},
+    "ios-arm64": {
       "inherits": "release",
       "targetPlatform": "ios-arm64",
       "toolchain": "iphoneos-clang-arm64"

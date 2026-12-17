@@ -1,7 +1,7 @@
 # gUIKits
 
 gUIKits is a native C/C++ UI and charting stack built around **gUIkits**, **gCanvas**,
-and **Tango**. Current applications use XML, the existing CSS/Tailwind utility
+and **Tango**. Current applications use XML, native component presets, the Tailwind utility
 catalog, and Toad controllers without requiring a browser runtime.
 
 gUIkits supports typed Native Tailwind paint and gCanvas Shader/Material
@@ -10,15 +10,17 @@ Gaussian blur. The broader authoring and effect contracts are tracked in
 [#17](https://github.com/qigao/gUIKits/issues/17) and
 [#414](https://github.com/qigao/gUIKits/issues/414).
 
-[ToadStudio](ToadStudio/README.md) is the visual UI designer. It combines a native widget canvas, the embedded NED editor and an interactive preview.
+See the [native Tailwind examples](gUIkits/examples/README.md) for desktop and terminal applications.
+ToadStudio now lives in the Lucid repository under `ToadStudio/`.
 
 ## Application authoring and ownership
 
 - **XML** describes UI structure and static properties; gUIkits compiles it into an
   immutable `CompiledUiProgram` before instantiation.
-- **Styles** use the existing CSS cascade and utility catalog, with a
-  Native Tailwind path for typed paint utilities. Both feed the same Element
-  tree and render pipeline.
+- **Styles** use native presets and Tailwind utilities. Presets contain ordered
+  assignments and conditions for tags, IDs, classes, attributes, states and ancestry.
+  Both feed the same Element tree and property registry. The desktop SDK accepts native style presets through
+  `DesktopApplicationBuilder::native_styles` or `Box::load_native_styles`.
 - **Toad** controllers receive typed event snapshots and request bounded
   UI mutations and service commands. The architecture keeps Element pointers,
   renderer access, and GPU resources in the native host.
@@ -40,7 +42,7 @@ The current implementation and remaining work follow these ownership rules.
 | --- | --- | --- |
 | Unicode/text | Strict scalar scanning, emoji property/presentation separation, grapheme-based approximate layout, and XML UTF-8 admission | Real shaping/measurement integration, editable grapheme geometry, complete application boundary coverage ([#15](https://github.com/qigao/gUIKits/issues/15)) |
 | XML | Registered content preflight, anonymous nodes, natural text, strict UTF-8 admission, and real headless load/reload regressions | Complete property/event/binding schemas, stable internal identity, precise decoded-text source maps, and ordered mixed content ([#16](https://github.com/qigao/gUIKits/issues/16)) |
-| CSS/Tailwind | Catalog-based CSS utilities and Native Tailwind typed paint | Native layout, general style migration, and broader effect admission ([#17](https://github.com/qigao/gUIKits/issues/17)) |
+| CSS/Tailwind | Native utility catalog, component presets and typed paint | Native layout, general style migration, and broader effect admission ([#17](https://github.com/qigao/gUIKits/issues/17)) |
 | Desktop delivery | Native application/controller code using the current Toad Host ABI v1 | SDK/runtime qualification ([#411](https://github.com/qigao/gUIKits/issues/411)), supported installed distributions/platforms, and physical-GPU qualification ([#31](https://github.com/qigao/gUIKits/issues/31)) |
 | Programmable effects | Released gCanvas shader assets, Shader/Material image tint, and isolated Gaussian layers | Broader backend effect coverage and resource contracts ([#414](https://github.com/qigao/gUIKits/issues/414)) |
 
@@ -53,31 +55,9 @@ The migration proposals cover [Native Tailwind and backend effects](gUIkits/docs
 and the [XML component module schema](gUIkits/docs/XML_COMPONENT_MODULE_SCHEMA_DESIGN.md).
 The application umbrella is [#1](https://github.com/qigao/gUIKits/issues/1).
 
-## DaisyUI examples
-
-The [DaisyUI gallery](gUIkits/examples/daisy_gallery/README.md) shows all 35 themes and 68 native component examples. The [Desktop Editor](gUIkits/examples/desktop_editor/editor.xml) and [XML/Toad chart integration test](gUIkits/tests/test_guikits_chart_toad.cpp) use the same opt-in `gUIkits_daisyui` Slate library.
-
-```powershell
-slate run --target guikits_daisy_gallery
-slate run --target guikits_desktop_editor
-```
-
-## shadcn/ui example
-
-The [shadcn/ui gallery](gUIkits/examples/shadcn_gallery/README.md) uses the
-opt-in `gUIkits_shadcn` Slate library. It demonstrates light and dark themes,
-form controls, navigation, and overlays in native XML.
-
-```powershell
-slate run --target shadcn_gallery
-```
-
 ## Major modules
 
-The [Chart Gallery](gUIkits/examples/chart_gallery/README.md) brings together
-gChart, Infographic, Mermaid, and DotGraph previews with their source examples.
-
-- `gUIkits/`: declarative UI, widgets, CSS, text, events, and application/controller runtime.
+- `gUIkits/`: declarative UI, widgets, native styles, text, events, and application/controller runtime.
 - `shared/`: graphics adapters, scene primitives, layout, and expression evaluation.
 - gView provides gCanvas for native rendering and windows, GraphLayout for graph layout, and Tango for terminal UI. [gView repository](https://github.com/qigao/gView)
 - `shared/markdown/`: the Stun forwarding adapter for SaltsBase's canonical C11
@@ -118,24 +98,60 @@ slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host
 slate doctor --preset release-mingw
 slate build --preset release-mingw
 slate test --preset release-mingw
-slate test --preset release-mingw --target guikits_desktop_editor_smoke_test
 ```
 
 Use `slate test --preset release-mingw --list` to see the registered tests,
 or add `--label charts`, `--label tango`, or `--label xml-runtime` to run
-a suite. GPU tests use a display and a compatible OpenGL or Vulkan driver.
+a suite. GPU tests use a display and a compatible Vulkan driver.
 
-NED has its own Slate project and exports `ned_embed` for gUIkits hosts. To build the gUIkits SDK used by NED, install the controller and desktop host targets from this checkout.
+### Desktop SDK
+
+Use a Vulkan-only build of the gCanvas window library. The original gView
+0.0.15 archive includes both backends. For a local build, restore the
+Vulkan, SVG and shader dependencies in the updated gCanvas checkout and
+run the following there with Slate 0.1.28 or later.
 
 ```powershell
-slate install --preset release-mingw --targets gUIkits_controller gUIkits_controller_toad gUIkits_gcanvas_window_host --components runtime,dev --prefix out/guikits-sdk/windows-x64
+slate exec restore-shader-sdk -- --target windows-llvm-mingw-x64
+slate install --preset sdk-mingw --prefix out/vulkan-sdk/windows-x64 --components runtime,dev --targets gcanvas gcanvas_core gcanvas_vulkan gcanvas_svg gcanvas_window gcanvas_font_discovery gcanvas_shader_runtime gcanvas_shader_model tango tango_test_headers graphlayout
 ```
 
-After installing `ned_embed` from the NED project, set `NED_EMBED_SDK_ROOT` in `.env` to its SDK prefix. Use the `release-mingw-ned-embed` preset for the Markdown, Toad Studio, and Tango examples that embed the editor.
+Set `GCANVAS_SDK_ROOT` in gUIkits and Lucid to this new prefix. GLFW handles
+windowing, input and Vulkan surface creation. The SDK checker rejects
+Windows builds carrying an OpenGL backend or GLAD.
+
+Use the `desktop-sdk` preset for distribution. It omits text stylesheet loading
+and CSS emission. The in-tree regression build also compiles the text reader
+under `gUIkits/tests/fixtures` to exercise historical rendering fixtures.
+Install into a fresh prefix when moving from a previous SDK. The three
+public shared libraries have matching `share/slate/<target>/pkg.json` files.
+Link the targets used by your application and deploy their runtime dependencies.
 
 ```powershell
-slate test --preset release-mingw-ned-embed --filter test_guikits_markdown_demo
+slate install --preset desktop-sdk --targets gUIkits gCharts markdown --components runtime,dev --prefix out/desktop-sdk/windows-x64
+python tools/slate/check_shared_sdk.py out/desktop-sdk/windows-x64
 ```
+
+| Target | Provides |
+| --- | --- |
+| `gUIkits` | Widgets, styling, controllers, services, Toad bindings and desktop window host |
+| `gCharts` | Charts, Infographic, Mermaid and DOT, including the existing `gChart` C++ API |
+| `markdown` | Native Markdown preview with local images and on-demand charts |
+
+Include `<gCharts/gCharts.h>` to use the combined `gCharts` API. Existing
+`<gChart/...>` includes and the `gChart` namespace remain supported.
+
+Internal static libraries stay in the build directory. Windows development
+files include MinGW import libraries (`*.dll.a`). DaisyUI and shadcn ship as native
+preset data under `share/gUIkits`. Lucid embeds these assets in ToadStudio.
+
+For Windows deployment, let Slate resolve the runtime dependencies from
+the matching gCanvas, Salts and Toad SDKs. Copying only this SDK's `bin`
+directory leaves out external dependencies such as `glfw3.dll`,
+`libfreetype.dll`, `libplutosvg.dll`, `libplutovg.dll`, `libsalts.dll`,
+`libunicode.dll` and `toad_script.dll`. Lucid's portable ZIP includes them.
+
+Set Lucid's `GUIKITS_SDK_ROOT` to the installed prefix.
 
 `slate exec restore-lemon` installs the locked `Qigao.Lemon.Binary` package for
 the build host. Supply a GitHub Packages read token through `GH_TOKEN` for the
@@ -143,11 +159,6 @@ download, or pass a cached package with `-- --archive path/to/package.nupkg`.
 If you use a different host or install location, set `LEMON_ROOT` to the
 payload root printed by the restore command.
 
-Stage the editor, its document plugin, and runtime DLLs with
-`slate install --preset release-mingw --target guikits_desktop_editor --components runtime --prefix build/editor`.
-
-Export the gUIkits plugin host and native Tailwind SDKs with
-`slate install --preset release-mingw --targets gUIkits_plugin_host gUIkits_tailwind_native --components runtime,dev --prefix build/guikits-sdk`.
 Consumers import the installed `share/slate/<target>/pkg.json` files.
 
 ### Focused validation
@@ -157,8 +168,7 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
   release matrix qualifies the GraphLayout algorithms.
 - Tango's source and native tests live in gView. From that checkout, run
   `slate test --preset tango-mingw --label tango` on Windows or use the `tango`
-  preset on Linux and macOS. gUIkits uses the installed Tango SDK for its examples
-  and integration tests.
+  preset on Linux and macOS. gUIkits uses the installed Tango SDK for its integration tests.
 - Run the highlighter loader with `slate test --root gUIkits/tests/highlighter_loader_contract`.
 - Linux CI uses `slate test --preset linux-asan --label xml-runtime` after
   restoring the Linux SDKs and vcpkg packages. The same preset supports the
