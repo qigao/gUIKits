@@ -233,8 +233,8 @@ void bind_graph_actions(gUIkits::Box &box,
     for (const auto &node : snapshot.nodes) x = std::max(x, node.x + node.width + 48.0);
     const std::string id = "node-" + std::to_string(snapshot.revision);
     return model.add_node({id, x, 36.0, width, height},
-        {{id + "-in", id, graphlayout::Side::West, 0, height / 2, false},
-         {id + "-out", id, graphlayout::Side::East, width, height / 2, true}});
+        {{id + "-in", id, glayout::Side::West, 0, height / 2, false},
+         {id + "-out", id, glayout::Side::East, width, height / 2, true}});
   });
 
   auto *control = box.get_by_id("graph-selection-layout");
@@ -279,8 +279,8 @@ charts::ui::GraphEditSnapshot default_graph() {
   initial_graph.nodes = {{"beta", 440.0, 36.0, 120.0, 72.0, false},
                          {"alpha", 55.0, 36.0, 125.0, 72.0, false}};
   initial_graph.ports = {
-      {"sink", "beta", graphlayout::Side::West, 0.0, 36.0, false},
-      {"source", "alpha", graphlayout::Side::East, 125.0, 36.0, true}};
+      {"sink", "beta", glayout::Side::West, 0.0, 36.0, false},
+      {"source", "alpha", glayout::Side::East, 125.0, 36.0, true}};
   return initial_graph;
 }
 

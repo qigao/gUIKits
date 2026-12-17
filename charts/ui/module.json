@@ -64,9 +64,8 @@
       "public": {
         "deps": [
           "scene",
-          "tree",
           "expression",
-          "graphlayout",
+          "glayout",
           "gUIkits"
         ],
         "includeDirs": [

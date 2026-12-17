@@ -14,7 +14,7 @@
 namespace charts::ui {
 namespace {
 
-namespace gl = graphlayout;
+namespace gl = glayout;
 
 struct JsonDeleter {
   void operator()(json_value_t *p) const noexcept { json_free(p); }

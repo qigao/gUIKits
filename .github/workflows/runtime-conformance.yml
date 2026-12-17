@@ -140,7 +140,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SDK_PROFILE: linux-clang-x64
       NANOGUI_VCPKG_INSTALLED_DIR: build/vcpkg-linux
-      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.15/linux-x64
+      GCANVAS_SDK_ROOT: build/dependencies/gcanvas-sdk-0.0.17/linux-x64
       ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
       UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
     steps:

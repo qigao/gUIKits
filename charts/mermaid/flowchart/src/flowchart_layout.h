@@ -1,8 +1,8 @@
 #pragma once
 
 #include "flowchart/flowchart_ast.h"
-#include "graphlayout/graph.h"
-#include "graphlayout/orthogonal.h"
+#include "glayout/graph.h"
+#include "glayout/orthogonal.h"
 
 #include <cstddef>
 #include <string>
@@ -12,7 +12,7 @@
 namespace mermaid::flowchart {
 
 // Mermaid flowchart AST and direction adapter, independent of the renderer.
-graphlayout::Layout place_flowchart_nodes(
+glayout::Layout place_flowchart_nodes(
     const FlowchartDiagram* diagram,
     const std::vector<FlowchartNode*>& nodes,
     const std::unordered_map<std::string, std::size_t>& index_of,
@@ -22,9 +22,9 @@ graphlayout::Layout place_flowchart_nodes(
 
 // Renderer-neutral Mermaid routing adapter. No implicit solver fallback,
 // bypass of obstacle constraints or silent unsupported-parameter behavior.
-graphlayout::Routes route_flowchart_edges(
+glayout::Routes route_flowchart_edges(
     const FlowchartDiagram* diagram,
     const std::unordered_map<std::string, std::size_t>& index_of,
-    const graphlayout::Layout& placement);
+    const glayout::Layout& placement);
 
 } // namespace mermaid::flowchart

@@ -372,7 +372,7 @@ spec("dotgraph") {
             check_not_null(box.query_selector(".dot-edge-label"));
         }
 
-        it("runs real DOT source through GraphLayout and XML widgets with rollback") {
+        it("runs real DOT source through gLayout and XML widgets with rollback") {
             gUIkits::Box box(nullptr);
             auto* page = box.create("main", "existing-page");
             auto* sibling = box.create("span", "existing-control");

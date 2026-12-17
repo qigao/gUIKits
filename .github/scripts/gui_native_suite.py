@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import gui_native_e2e as gui
 
 
-ASSETS = ("editor.xml", "editor.css", "editor.toad")
+ASSETS = ("editor.xml", "editor.styles.json", "editor.toad")
 PLUGIN = "libguikits_document_service.so"
 INITIAL_LABEL = "Save"
 # The real service response starts with these words; the rest may be ellipsized.
@@ -35,8 +35,8 @@ SCENARIOS = (
      "old": ">Save</button>", "new": ">Broken</button>",
      "failure_code": "initial_state_not_reached", "observed_label": "Broken",
      "observation": "initial_ocr_observed", "forbidden_label": "Save", "mouse": False},
-    {"name": "negative-layout", "asset": "editor.css",
-     "old": "width: 680px;", "new": "width: 600px;",
+    {"name": "negative-layout", "asset": "editor.styles.json",
+     "old": "w-[230px]", "new": "w-[150px]",
      "failure_code": "layout_mismatch", "observed_label": "Save",
      "observation": "initial_ocr_observed", "forbidden_label": "Saved", "mouse": False,
      "layout_offset": [-80, 0, -80, 0]},

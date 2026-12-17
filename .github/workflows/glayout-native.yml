@@ -1,4 +1,4 @@
-name: GraphLayout native algorithm qualification
+name: gLayout native algorithm qualification
 on:
   pull_request:
     paths:
@@ -6,9 +6,9 @@ on:
       - 'slate.json'
       - 'tools/slates/SDKReleases.json'
       - 'tools/slate/restore_gcanvas.py'
-      - '.ci/graphlayout/**'
+      - '.ci/glayout/**'
       - '.github/actions/setup-slate/**'
-      - '.github/workflows/graphlayout-native.yml'
+      - '.github/workflows/glayout-native.yml'
   push:
     branches: [master]
     paths:
@@ -16,16 +16,16 @@ on:
       - 'slate.json'
       - 'tools/slates/SDKReleases.json'
       - 'tools/slate/restore_gcanvas.py'
-      - '.ci/graphlayout/**'
+      - '.ci/glayout/**'
       - '.github/actions/setup-slate/**'
-      - '.github/workflows/graphlayout-native.yml'
+      - '.github/workflows/glayout-native.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  graphlayout:
+  glayout:
     name: ${{ matrix.os }} / ${{ matrix.toolchain }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -59,8 +59,8 @@ jobs:
           version: '20261020'
           target: x64
           build-type: toolchain-only
-      - name: Verify GraphLayout and chart adapters
+      - name: Verify gLayout and chart adapters
         shell: bash
         run: |
           slate exec restore-gcanvas
-          slate test --root .ci/graphlayout
+          slate test --root .ci/glayout

@@ -1,8 +1,8 @@
 #include "flowchart_layout.h"
-#include "graphlayout/layered.h"
-#include "graphlayout/polyline.h"
-#include "graphlayout/polyline_nudging.h"
-#include "graphlayout/nudging.h"
+#include "glayout/layered.h"
+#include "glayout/polyline.h"
+#include "glayout/polyline_nudging.h"
+#include "glayout/nudging.h"
 
 #include <stdexcept>
 #include <vector>
@@ -10,7 +10,7 @@
 
 namespace mermaid::flowchart {
 
-graphlayout::Layout place_flowchart_nodes(
+glayout::Layout place_flowchart_nodes(
     const FlowchartDiagram* diagram,
     const std::vector<FlowchartNode*>& nodes,
     const std::unordered_map<std::string, std::size_t>& index_of,
@@ -20,7 +20,7 @@ graphlayout::Layout place_flowchart_nodes(
     if (!diagram || nodes.size() != widths.size() || nodes.size() != heights.size())
         throw std::invalid_argument("flowchart: mismatched graph placement inputs");
 
-    graphlayout::Graph graph;
+    glayout::Graph graph;
     graph.nodes.reserve(nodes.size());
     for (std::size_t i = 0; i < nodes.size(); ++i) {
         if (!nodes[i] || !nodes[i]->id)
@@ -31,44 +31,44 @@ graphlayout::Layout place_flowchart_nodes(
         const auto source = index_of.find(edge->from ? edge->from : "");
         const auto target = index_of.find(edge->to ? edge->to : "");
         if (source == index_of.end() || target == index_of.end())
-            throw std::invalid_argument("graphlayout: Mermaid edge references missing node");
+            throw std::invalid_argument("glayout: Mermaid edge references missing node");
         graph.edges.push_back({source->second, target->second});
     }
 
-    graphlayout::Options options;
+    glayout::Options options;
     options.node_gap = node_gap;
     options.layer_gap = layer_gap;
     const std::string rankdir = diagram->direction ? diagram->direction : "";
     if (rankdir.empty() || rankdir == "TB" || rankdir == "TD")
-        options.direction = graphlayout::Direction::TopToBottom;
-    else if (rankdir == "BT") options.direction = graphlayout::Direction::BottomToTop;
-    else if (rankdir == "LR") options.direction = graphlayout::Direction::LeftToRight;
-    else if (rankdir == "RL") options.direction = graphlayout::Direction::RightToLeft;
-    else throw std::invalid_argument("graphlayout: unsupported Mermaid flowchart direction");
+        options.direction = glayout::Direction::TopToBottom;
+    else if (rankdir == "BT") options.direction = glayout::Direction::BottomToTop;
+    else if (rankdir == "LR") options.direction = glayout::Direction::LeftToRight;
+    else if (rankdir == "RL") options.direction = glayout::Direction::RightToLeft;
+    else throw std::invalid_argument("glayout: unsupported Mermaid flowchart direction");
 
-    graphlayout::Layout placement;
-    const auto result = graphlayout::layout_layered(graph, placement, options);
-    if (!result) throw std::invalid_argument("graphlayout: " + result.message);
+    glayout::Layout placement;
+    const auto result = glayout::layout_layered(graph, placement, options);
+    if (!result) throw std::invalid_argument("glayout: " + result.message);
     return placement;
 }
 
 
-graphlayout::Routes route_flowchart_edges(
+glayout::Routes route_flowchart_edges(
     const FlowchartDiagram* diagram,
     const std::unordered_map<std::string, std::size_t>& index_of,
-    const graphlayout::Layout& placement) {
-    using namespace graphlayout;
-    if (!diagram) throw std::invalid_argument("graphlayout: null Mermaid flowchart");
+    const glayout::Layout& placement) {
+    using namespace glayout;
+    if (!diagram) throw std::invalid_argument("glayout: null Mermaid flowchart");
     if (diagram->routing_mode != FC_ROUTE_ORTHOGONAL &&
         diagram->routing_mode != FC_ROUTE_POLYLINE)
-        throw std::invalid_argument("graphlayout: unsupported Mermaid routing mode");
+        throw std::invalid_argument("glayout: unsupported Mermaid routing mode");
     if (diagram->routing_crossing_penalty >= 0.0 ||
         diagram->routing_angle_penalty >= 0.0 ||
         diagram->routing_nudge_orthogonal_ends >= 0 ||
         diagram->routing_nudge_shared_paths >= 0 ||
         (diagram->routing_mode == FC_ROUTE_POLYLINE &&
          diagram->routing_segment_penalty >= 0.0))
-        throw std::invalid_argument("graphlayout: Mermaid native routing does not implement crossing/angle/terminal nudging or polyline segment penalty");
+        throw std::invalid_argument("glayout: Mermaid native routing does not implement crossing/angle/terminal nudging or polyline segment penalty");
     std::vector<RouteRequest> requests;
     for (const auto* edge = diagram->edges; edge; edge = edge->next) {
         const auto first = index_of.find(edge->from ? edge->from : "");
@@ -76,7 +76,7 @@ graphlayout::Routes route_flowchart_edges(
         if (first == index_of.end() || second == index_of.end() ||
             first->second >= placement.nodes.size() ||
             second->second >= placement.nodes.size())
-            throw std::invalid_argument("graphlayout: Mermaid edge references missing node");
+            throw std::invalid_argument("glayout: Mermaid edge references missing node");
         requests.push_back({{first->second}, {second->second}});
     }
     Routes paths;
@@ -111,7 +111,7 @@ graphlayout::Routes route_flowchart_edges(
         }
     }
     if (!status)
-        throw std::invalid_argument("graphlayout: Mermaid edge " +
+        throw std::invalid_argument("glayout: Mermaid edge " +
             std::to_string(status.route_index) + ": " + status.message);
     return paths;
 }

@@ -304,10 +304,8 @@
     "test_guikits_chart_dynamic_toad": {
       "private": {
         "deps": [
-          "scene",
           "gUIkits_widgets",
           "gUIkits_daisyui",
-          "chart_ui",
           "gCharts"
         ],
         "includeDirs": [

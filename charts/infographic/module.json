@@ -15,7 +15,7 @@
         "deps": [
           "salts",
           "expression",
-          "graphlayout"
+          "glayout"
         ]
       },
       "sources": {

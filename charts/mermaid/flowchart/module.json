@@ -49,7 +49,7 @@
       "kind": "static",
       "public": {
         "deps": [
-          "graphlayout"
+          "glayout"
         ]
       },
       "private": {

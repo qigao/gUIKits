@@ -1,7 +1,7 @@
 #include <layout/layout_engine.h>
 #include <ir/unified_infographic.h>
-#include <graphlayout/projection.h>
-#include <graphlayout/tidy_tree.h>
+#include <glayout/projection.h>
+#include <glayout/tidy_tree.h>
 #include <cmath>
 #include <algorithm>
 #include <memory>
@@ -20,8 +20,8 @@ namespace {
 void apply_graph_projection(LayoutResult& result) {
     const std::size_t count = result.nodes.size();
     if (count < 2) return;
-    graphlayout::Graph graph;
-    graphlayout::Layout desired;
+    glayout::Graph graph;
+    glayout::Layout desired;
     graph.nodes.reserve(count);
     desired.nodes.reserve(count);
     for (std::size_t i = 0; i < count; ++i) {
@@ -33,10 +33,10 @@ void apply_graph_projection(LayoutResult& result) {
         graph.nodes.push_back({"infographic:" + std::to_string(i), b.width, b.height});
         desired.nodes.push_back({b.x, b.y, b.width, b.height, 0, 0});
     }
-    graphlayout::ProjectionOptions options;
+    glayout::ProjectionOptions options;
     options.clearance = 1.0; // Keep a visible gap after float conversion.
-    graphlayout::Layout projected;
-    const auto status = graphlayout::project_graph(
+    glayout::Layout projected;
+    const auto status = glayout::project_graph(
         graph, desired, {}, projected, options);
     if (!status)
         throw std::invalid_argument("infographic graph projection: " + status.message);
@@ -339,7 +339,7 @@ LayoutResult TreeLayoutEngine::compute(const UnifiedInfographic& ast, int width,
     result.content_start_y = 100;
     if (ast.items.empty()) return result;
 
-    using namespace graphlayout;
+    using namespace glayout;
     Tree forest;
     std::vector<const DataItem*> items;
     std::vector<std::pair<const DataItem*, std::size_t>> todo;

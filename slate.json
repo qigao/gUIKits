@@ -1,5 +1,5 @@
 {
-  "version": "0.1.0",
+  "version": "0.2.0",
   "include": [
     "tools/slates/Platforms.json",
     "tools/slates/Android.json",
@@ -105,11 +105,21 @@
     }
   },
   "tools": {
+    "test-x11-input": {
+      "program": "python3",
+      "args": ["$root/.github/scripts/gcanvas_x11_capture_e2e.py"],
+      "description": "Check outside-window GraphCanvas release on X11 with python-xlib"
+    },
+    "test-native-paint": {
+      "program": "python3",
+      "args": ["$root/.github/scripts/gui_native_e2e.py", "--native-paint"],
+      "description": "Check native desktop editor paint against the X11 pixel oracles"
+    },
     "restore-gcanvas": {
       "program": "python",
       "args": [
         "$root/tools/slate/restore_gcanvas.py",
-        "$root/build/dependencies/gcanvas-sdk-0.0.15",
+        "$root/build/dependencies/gcanvas-sdk-0.0.17",
         "--host",
         "${host:rid}"
       ],
@@ -124,7 +134,7 @@
           "program": "python3"
         }
       ],
-      "description": "Restore the pinned gView Slate SDK with gCanvas, GraphLayout, and Tango"
+      "description": "Restore the pinned gView Slate SDK with gCanvas, gLayout, and Tango"
     },
     "restore-dependencies": {
       "program": "python",

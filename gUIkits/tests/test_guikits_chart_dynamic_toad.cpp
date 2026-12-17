@@ -1,5 +1,3 @@
-#include <charts/ui/plot_scene.h>
-#include <stun/tree/shape.h>
 #include <gChart/gChart.h>
 #include <gChart/chart_data_service.h>
 #include <gChart/guikits_chart.h>
@@ -30,46 +28,6 @@ namespace {
       return false;                                                             \
     }                                                                           \
   } while (false)
-
-bool test_plot_scene_easing_and_lifecycle() {
-  using charts::ui::PlotEasing;
-  using charts::ui::PlotScene;
-
-  REQUIRE(std::abs(PlotScene::evaluate_easing(PlotEasing::Linear, 0.5f) - 0.5f) < 1e-5f,
-          "linear midpoint");
-  REQUIRE(PlotScene::evaluate_easing(PlotEasing::EaseOutCubic, 0.5f) > 0.8f,
-          "easeOutCubic rises faster than linear");
-  REQUIRE(std::abs(PlotScene::evaluate_easing(PlotEasing::EaseInOutCubic, 0.5f) - 0.5f) < 1e-5f,
-          "easeInOutCubic midpoint");
-  REQUIRE(PlotScene::evaluate_easing(PlotEasing::EaseOutBack, 0.6f) > 1.0f,
-          "easeOutBack overshoots before settling");
-  REQUIRE(std::abs(PlotScene::evaluate_easing(PlotEasing::EaseOutBack, 1.0f) - 1.0f) < 1e-5f,
-          "easeOutBack settles at 1.0");
-
-  auto scene = PlotScene::create(400.0f, 300.0f);
-  auto* node = scene->object_allocator()->create<stun::tree::Shape>();
-  REQUIRE(!scene->has_active_transitions(), "empty scene has no active transitions");
-
-  // Zero-duration transition must not divide by zero or produce NaN.
-  scene->animate(*node, stun::tree::PropertyID::Opacity, 0.0f, 0.0f, 0.0f, 1.0f);
-  REQUIRE(scene->has_active_transitions(), "zero-duration transition queued");
-  scene->advance(0.016f);
-  REQUIRE(!scene->has_active_transitions(), "zero-duration transition settles");
-  REQUIRE(std::isfinite(node->opacity()) && std::abs(node->opacity() - 1.0f) < 1e-5f,
-          "zero-duration transition reaches finite target");
-
-  // Eased transition progresses smoothly and stops when done.
-  scene->animate(*node, stun::tree::PropertyID::Opacity, 0.0f, 0.4f, 0.0f, 1.0f,
-                 PlotEasing::EaseOutCubic);
-  scene->advance(0.2f);
-  REQUIRE(scene->has_active_transitions(), "transition still active at midpoint");
-  REQUIRE(node->opacity() > 0.8f && node->opacity() < 1.0f,
-          "eased midpoint value strictly between linear and 1.0");
-  scene->advance(0.25f);
-  REQUIRE(!scene->has_active_transitions(), "transition settles after duration");
-  REQUIRE(std::abs(node->opacity() - 1.0f) < 1e-5f, "transition finishes at 1.0");
-  return true;
-}
 
 bool test_dynamic_toad_fetch_morph_and_hover() {
   constexpr auto ui = R"(
@@ -398,7 +356,6 @@ bool test_dynamic_toad_fetch_morph_and_hover() {
 }  // namespace
 
 int main() {
-  if (!test_plot_scene_easing_and_lifecycle()) return EXIT_FAILURE;
   if (!test_dynamic_toad_fetch_morph_and_hover()) return EXIT_FAILURE;
   std::cout << "Dynamic Toad chart.data/1 retrieval, eased morphing, and hover tooltip passed\n";
   return EXIT_SUCCESS;

@@ -314,7 +314,7 @@ P4.1 已通过 PR #282 合入 master。本轮为复用的 XML 组件增加编译
 ## 2026-10-27 P4.1 组件作用域（已合并 PR #282）
 
 此阶段基于已合并的 Chart/Infographic/DOT XML 事务装配与完整 DOT
-源码→GraphLayout→Widget 测试。PR #282 已合并；以下为已验收契约。
+源码→gLayout→Widget 测试。PR #282 已合并；以下为已验收契约。
 
 - `DesktopApplicationBuilder::scoped_xml_component(scope, host_id, xml)` 仅在应用
   **首次挂载/完整 reload 前**组合组件；宿主必须是根 XML 中已存在的结构节点。

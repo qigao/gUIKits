@@ -1,6 +1,6 @@
 {
   "name": "stun",
-  "version-semver": "0.1.0",
+  "version-semver": "0.2.0",
   "vcpkg-configuration": {
     "default-registry": {
       "kind": "git",

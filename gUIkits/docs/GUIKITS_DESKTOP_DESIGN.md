@@ -648,7 +648,7 @@ minor/patch；改变调用约定、结构布局、ownership/lifetime 或错误�
 
 ```mermaid
 sequenceDiagram
-    participant UI as editor.xml + editor.css
+    participant UI as editor.xml + editor.styles.json
     participant TBS as editor.toad (JIT)
     participant Host as GCanvasPluginWindowHost
     participant DLL as document_service DLL

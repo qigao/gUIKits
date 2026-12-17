@@ -37,7 +37,7 @@ int main() {
         if (l.nodes[0]!=&root || l.nodes[1]!=&a || l.nodes[2]!=&b ||
             l.nodes[3]!=&grandchild || l.nodes[4]!=&other)
             throw std::runtime_error("Mindmap ordered preorder identity lost");
-        if (l.geometry.nodes[3].parent!=2 || l.geometry.nodes[4].parent!=graphlayout::TreeNoParent)
+        if (l.geometry.nodes[3].parent!=2 || l.geometry.nodes[4].parent!=glayout::TreeNoParent)
             throw std::runtime_error("Mindmap parent mapping incorrect");
         if (l.geometry.nodes[3].y<=l.geometry.nodes[2].y)
             throw std::runtime_error("grandchild must be lower");
@@ -48,12 +48,12 @@ int main() {
             if (l.geometry.nodes[i].x!=repeat.geometry.nodes[i].x)
                 throw std::runtime_error("Mindmap must be deterministic");
         root.next=&root;
-        if (layout_mindmap(diagram,measured,l).error!=graphlayout::TidyTreeError::InvalidForest ||
+        if (layout_mindmap(diagram,measured,l).error!=glayout::TidyTreeError::InvalidForest ||
             !l.nodes.empty())
             throw std::runtime_error("cyclic root sibling list rejected atomically");
         root.next=nullptr;
         b.parent=&a;
-        if (layout_mindmap(diagram,measured,l).error!=graphlayout::TidyTreeError::InvalidParent)
+        if (layout_mindmap(diagram,measured,l).error!=glayout::TidyTreeError::InvalidParent)
             throw std::runtime_error("invalid source parent rejected");
         std::cout<<"mindmap adapter: all checks passed\n";
         return EXIT_SUCCESS;

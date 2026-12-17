@@ -14,7 +14,7 @@
     },
     "scene": {
       "kind": "static",
-      "public": { "deps": ["tree", "tree_types", "vector_geometry"] },
+      "public": { "deps": ["gUIkits", "tree_types", "vector_geometry"] },
       "sources": {
         "files": ["component.cpp", "image.cpp", "scene.cpp", "shape.cpp", "svg.cpp", "text.cpp"]
       }

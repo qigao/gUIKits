@@ -1,9 +1,9 @@
-# Interactive GraphCanvas and GraphLayout
+# Interactive GraphCanvas and gLayout
 
 > **Status:** The linked `<graph>` widget implements manual editing, incremental routing,
 > nested groups, explicit layered layout of root nodes and groups, and fit to view.
 > **Tracking:** [GraphCanvas #378](https://github.com/qigao/gUIKits/issues/378) (end-to-end);
-> [GraphLayout #161](https://github.com/qigao/gUIKits/issues/161) (algorithms only);
+> [gLayout #161](https://github.com/qigao/gUIKits/issues/161) (algorithms only);
 > [gUIkits native Widget #375](https://github.com/qigao/gUIKits/issues/375) (host/SDK/plugin ABI).
 > Linked native Widget work is tracked in [#376](https://github.com/qigao/gUIKits/pull/376).
 > Downstream SDK validation is tracked in [#31](https://github.com/qigao/gUIKits/issues/31).
@@ -18,7 +18,7 @@ frequently breaks visual continuity.
 
 **Decisions:**
 
-1. Keep the existing **one** `graphlayout` C++17 algorithm kernel. It
+1. Keep the existing **one** `glayout` C++17 algorithm kernel. It
    knows only graphs, geometry, constraints and routes. No UI, gUIkits, ImGui,
    gCanvas, Qt, scripting, PluginHost or duplicate engine dependencies.
 2. Use gUIkits's existing **Box / Element / WidgetRegistry / EventDispatcher /
@@ -39,18 +39,18 @@ frequently breaks visual continuity.
 
 | Source and target | Accepted capability | Important boundary |
 | --- | --- | --- |
-| `graphlayout/graph.h` — GraphLayout core | stable node string ID and caller-order `Graph` / `Layout` | `Edge` is indexed by node position, has **no persistent edge ID, socket ID or editing history** |
+| `glayout/graph.h` — gLayout core | stable node string ID and caller-order `Graph` / `Layout` | `Edge` is indexed by node position, has **no persistent edge ID, socket ID or editing history** |
 | `layered.h` — `Stun::GraphLayered` | deterministic SCC / layered placement | stateless whole-graph layout, `Options::max_nodes=4096` |
 | `projection.h`, `vpsc.h` — `Stun::GraphProjection`, `GraphVPSC` | exact hard pins; alignments; separations; collision avoidance; bounded verification | batch solver, no persistent edit-session cache |
 | `orthogonal.h`, `polyline.h` — `GraphOrthogonal`, `GraphPolyline` | rectangle-obstacle paths and validated exact terminal anchors, no hidden fallback | default `max_nodes=256`, `max_routes=1024`; routed edges are returned in request order |
 | `port_bindings.h` — `GraphPortBindings` | measured named ports → exact boundary side and fractional offset | rejects synthetic/interior/unmeasured sockets |
 | `nudging.h` / `polyline_nudging.h` | bounded multi-edge local crossing/overlap improvement | not globally crossing-optimal or generally incremental |
 | `topology.h`, `topology_edits.h` | conservative signed crossing audit, optional explicit bend edits | not a universal drag gate: self-loops, ambiguous/shared paths and compound obstacles are not universally supported |
-| `charts/dotgraph/src/dotgraph_layout.cpp`, `guikits_dotgraph_snapshot.cpp` | parsed DOT → GraphLayout → immutable Box-owned visual snapshot | not a mutable editor; do **not** mutate/render the parser AST as editor state |
+| `charts/dotgraph/src/dotgraph_layout.cpp`, `guikits_dotgraph_snapshot.cpp` | parsed DOT → gLayout → immutable Box-owned visual snapshot | not a mutable editor; do **not** mutate/render the parser AST as editor state |
 
-NanoGUI consumes GraphLayout from the published Slate SDK. [gView v0.0.15](https://github.com/qigao/gView/releases/tag/v0.0.15)
+NanoGUI consumes gLayout from the published Slate SDK. [gView v0.0.17](https://github.com/qigao/gView/releases/tag/v0.0.17)
 Algorithm work remains tracked by #161.
-No forced `Stun::GraphLayout` monolith or solver/provider selector.
+No forced `Stun::gLayout` monolith or solver/provider selector.
 
 ## 3. Ownership and data flow
 
@@ -64,7 +64,7 @@ GraphEdit adapter/controller (UI-neutral data/geometry bridge, NOT a solver)
    edit delta -> affected nodes/obstacles/routes; route cache/validation
      | explicitly selects existing bounded algorithm
      v
-Stun GraphLayout (Layered / Projection / VPSC / Routing / Topology, as needed)
+Stun gLayout (Layered / Projection / VPSC / Routing / Topology, as needed)
      | validated geometry tagged with input revision
      v
 GraphCanvas (gUIkits Widget, Box-owned semantic parts, viewport transform)
@@ -78,7 +78,7 @@ gUIkits renderer -> gCanvas / native backend
 TurboMedia processing graphs are not this document's graph geometry model.
 The GraphEdit adapter should initially live alongside the real Charts/gUIkits
 graph editor integration, **not** inside the renderer-independent algorithm
-targets. Move only proven reusable pure geometry work into upstream GraphLayout.
+targets. Move only proven reusable pure geometry work into upstream gLayout.
 
 ### 3.1 Proposed contracts (pseudocode — NOT installed headers or ABI)
 
@@ -284,7 +284,7 @@ discards the stale result and retains current geometry. Cancellation joins
 before owner retirement and must not race a late completion. The expensive
 solver is **never** run synchronously per mouse movement.
 
-Benchmarks run in an **existing real** GraphLayout/GraphCanvas build and
+Benchmarks run in an **existing real** gLayout/GraphCanvas build and
 real GUI integration. A first measurement matrix:
 
 | Scale | Density / scenario | Record |
@@ -320,7 +320,7 @@ failure by changing the declared solver options without evidence.
 | Milestone / tracker | Owner / code location | Minimum objective evidence |
 | --- | --- | --- |
 | **M0**: Manual GraphCanvas + ToolInteraction | #378 / existing Charts/gUIkits Widget integration; one Box | real native window pointer capture, move/select, pan+zoom, connection, Escape/focus-out cancellation, one Undo step, independent graph instances |
-| **M1**: incremental route invalidation | #378 / editor adapter + independent GraphLayout validators | swept obstacle invalidates unrelated edges, exact measured ports, stable route IDs, correctness against complete reroute, typed rollback, stale-result cancellation |
+| **M1**: incremental route invalidation | #378 / editor adapter + independent gLayout validators | swept obstacle invalidates unrelated edges, exact measured ports, stable route IDs, correctness against complete reroute, typed rollback, stale-result cancellation |
 | **M2**: subgraph / groups | #378; pure new compound primitives only in #161 | collapse/expand with external routes and no lost IDs, Undo/Redo, nested groups, explicit unsupported obstacle status |
 | **M3**: scaling / optional dense GPU | #378; #161 for algorithmic scale; #375 for external GPU lease | 100/500/1,000 size + density baseline, p50/p95, capacity failures, memory, consistency; no GPU success claim until independent fence/texture gates |
 | Widget SDK / dynamic PluginHost | #375, #31, #298 | separate exact-head CI, installed SDK real downstream, plugin unload/capture leases — **not** inferred from a GraphCanvas demo |

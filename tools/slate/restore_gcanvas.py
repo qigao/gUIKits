@@ -47,7 +47,8 @@ def verify_sdk(prefix, host):
             or dependencies.get("cmeta", {}).get("version") != SHADER_DEPS["cmeta"]):
         raise ValueError("unexpected gCanvas shader runtime dependencies")
     components = set(provenance["components"])
-    required = {"gcanvas_core", "gcanvas_shader_runtime", "graphlayout", "tango", "tango_test_headers"}
+    required = {"gcanvas_core", "gcanvas_vulkan", "gcanvas_window",
+                "gcanvas_shader_runtime", "glayout", "tango", "tango_test_headers"}
     if missing := required - components:
         raise ValueError(f"missing SDK packages: {', '.join(sorted(missing))}")
     components.update(("gcanvas_glfw_desktop", "gcanvas_vulkan_loader"))

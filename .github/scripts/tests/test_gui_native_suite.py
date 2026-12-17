@@ -418,8 +418,8 @@ class IsolationTests(unittest.TestCase):
         assets.mkdir()
         (assets / "editor.xml").write_text('<button id="save">Save</button>\n', encoding="utf-8")
         (assets / "editor.toad").write_text('map {text: value.payload}\n', encoding="utf-8")
-        (assets / "editor.css").write_text(
-            '#title { width: 680px; }\n#save { color: white; }\n', encoding="utf-8")
+        (assets / "editor.styles.json").write_text(
+            '[{"targets":[[{"id":"title"}]],"apply":"w-[230px]"}]\n', encoding="utf-8")
         return exe
 
     def test_only_target_asset_changes_and_runtime_is_copied(self):

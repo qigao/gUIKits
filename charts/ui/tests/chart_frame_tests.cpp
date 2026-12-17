@@ -1,3 +1,5 @@
+#include <charts/ui/plot_scene.h>
+#include <stun/tree/shape.h>
 #include <charts/ui/chart_frame.h>
 #include <charts/ui/infographic_frame.h>
 #include <charts/ui/graph_canvas_widget.h>
@@ -119,6 +121,40 @@ ThemeSnapshot render_theme_snapshot(gUIkits::ThemeMode mode,
 }
 
 }  // namespace
+
+spec("PlotScene transitions") {
+  it("applies easing and settles zero-duration and timed animations") {
+    using charts::ui::PlotEasing;
+    using charts::ui::PlotScene;
+
+    check(std::abs(PlotScene::evaluate_easing(PlotEasing::Linear, 0.5f) - 0.5f) < 1e-5f, "%s", "linear midpoint");
+    check(PlotScene::evaluate_easing(PlotEasing::EaseOutCubic, 0.5f) > 0.8f, "%s", "easeOutCubic rises faster than linear");
+    check(std::abs(PlotScene::evaluate_easing(PlotEasing::EaseInOutCubic, 0.5f) - 0.5f) < 1e-5f, "%s", "easeInOutCubic midpoint");
+    check(PlotScene::evaluate_easing(PlotEasing::EaseOutBack, 0.6f) > 1.0f, "%s", "easeOutBack overshoots before settling");
+    check(std::abs(PlotScene::evaluate_easing(PlotEasing::EaseOutBack, 1.0f) - 1.0f) < 1e-5f, "%s", "easeOutBack settles at 1.0");
+
+    auto scene = PlotScene::create(400.0f, 300.0f);
+    auto* node = scene->object_allocator()->create<stun::tree::Shape>();
+    check(!scene->has_active_transitions(), "%s", "empty scene has no active transitions");
+
+    // Zero-duration transition must not divide by zero or produce NaN.
+    scene->animate(*node, stun::tree::PropertyID::Opacity, 0.0f, 0.0f, 0.0f, 1.0f);
+    check(scene->has_active_transitions(), "%s", "zero-duration transition queued");
+    scene->advance(0.016f);
+    check(!scene->has_active_transitions(), "%s", "zero-duration transition settles");
+    check(std::isfinite(node->opacity()) && std::abs(node->opacity() - 1.0f) < 1e-5f, "%s", "zero-duration transition reaches finite target");
+
+    // Eased transition progresses smoothly and stops when done.
+    scene->animate(*node, stun::tree::PropertyID::Opacity, 0.0f, 0.4f, 0.0f, 1.0f,
+                   PlotEasing::EaseOutCubic);
+    scene->advance(0.2f);
+    check(scene->has_active_transitions(), "%s", "transition still active at midpoint");
+    check(node->opacity() > 0.8f && node->opacity() < 1.0f, "%s", "eased midpoint value strictly between linear and 1.0");
+    scene->advance(0.25f);
+    check(!scene->has_active_transitions(), "%s", "transition settles after duration");
+    check(std::abs(node->opacity() - 1.0f) < 1e-5f, "%s", "transition finishes at 1.0");
+  }
+}
 
 spec("ChartFrame provides a Box-owned utility styled semantic shell") {
   it("creates stable slots without global ids") {
@@ -508,7 +544,7 @@ spec("Infographic native Plot uses the same atomic XML component pipeline") {
 // entry point; TinyTest embeds main() in each translation unit.
 namespace {
 
-namespace gl = graphlayout;
+namespace gl = glayout;
 using charts::ui::GraphEditDocument;
 using charts::ui::GraphEditError;
 using charts::ui::GraphEditSnapshot;
@@ -1634,7 +1670,7 @@ GraphEditSnapshot sibling_group_fixture() {
 // replacement from M2d remains an import operation and intentionally clears
 // history; these mutations preserve the SAME GraphEditDocument Undo/Redo.
 // M2h: nested Ungroup is a single application-owned graph edit, not a
-// document reimport. The canonical GraphLayout still validates the same
+// document reimport. The canonical gLayout still validates the same
 // original topology and measured named boundaries before Undo publication.
 // M2i: multi-node selection is view-local only; GroupId authoring edits the
 // ONE logical GraphEditDocument and never infers a hidden route proxy.
@@ -4553,7 +4589,7 @@ spec("GraphCanvas M0 uses real gUIkits Box-owned XML and EventDispatcher") {
   it("rejects over-budget semantic parts before publishing a mounted graph") {
     auto document = std::make_shared<GraphEditDocument>();
     auto source = example(false);
-    // GraphLayout accepts measured ports independently, but Box's existing
+    // gLayout accepts measured ports independently, but Box's existing
     // subtree borrower inspector caps each Widget at 1024 owned parts.
     for (int i = 0; i < 1023; ++i) {
       source.ports.push_back({"extra-" + std::to_string(i),

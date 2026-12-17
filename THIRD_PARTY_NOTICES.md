@@ -8,7 +8,7 @@ Bundled third-party components retain their upstream license terms.
 | TinyFSM | `vendor/tinyfsm/` | MIT | License text is embedded in `vendor/tinyfsm/tinyfsm.hpp`. |
 | miniblas / linalg | `vendor/miniblas/` | See upstream author (`Jan Zwiener`) | Bundled C linear algebra helpers; add upstream license text before binary redistribution. |
 | DaisyUI themes & catalog | `gUIkits/assets/daisyui/` | MIT | See `gUIkits/assets/daisyui/LICENSE`. |
-| Noto Sans CJK SC subsets | `ToadStudio/` | SIL OFL 1.1 | See `ToadStudio/OFL-Noto.txt`. |
+| Noto Sans CJK SC subsets | `gUIkits/examples/fonts/` | SIL OFL 1.1 | See `gUIkits/examples/fonts/OFL-Noto.txt`. |
 | Lucide / Feather derived icons | `gUIkits/examples/telemoji/` | ISC / MIT | See `gUIkits/examples/telemoji/LUCIDE-LICENSE`. |
 | unDraw SVG illustrations | `assets/undraw/` | unDraw License | See `assets/undraw/LICENSE`. |
 | d3-shape curve adaptation | `charts/mermaid/flowchart/src/flowchart_curve.cpp` | ISC | Adapted from `d3-shape 3.2.0`; copyright notice embedded in source header. |
@@ -19,4 +19,4 @@ Bundled third-party components retain their upstream license terms.
 Dependencies downloaded by vcpkg or another package manager are not relicensed
 by gUIKits and remain governed by their respective upstream licenses.
 
-The build restores gCanvas, GraphLayout, and Tango from the gView 0.0.15 Slate SDK. [Distribution notices](https://github.com/qigao/gView/blob/v0.0.15/THIRD_PARTY_NOTICES.md)
+The build restores gCanvas, gLayout, and Tango from the gView 0.0.17 Slate SDK. [Distribution notices](https://github.com/qigao/gView/blob/v0.0.17/THIRD_PARTY_NOTICES.md)

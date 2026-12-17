@@ -1,7 +1,7 @@
 #pragma once
 
-#include <graphlayout/layered.h>
-#include <graphlayout/orthogonal.h>
+#include <glayout/layered.h>
+#include <glayout/orthogonal.h>
 
 #include <atomic>
 #include <cstddef>
@@ -30,7 +30,7 @@ struct GraphEditNode {
 struct GraphEditPort {
   std::string id;
   std::string node_id;
-  graphlayout::Side side = graphlayout::Side::Auto;
+  glayout::Side side = glayout::Side::Auto;
   double local_x = 0.0;
   double local_y = 0.0;
   bool output = false;
@@ -44,16 +44,16 @@ struct GraphEditEdge {
 
 struct GraphEditRoute {
   std::string edge_id;
-  std::vector<graphlayout::Point> points;
+  std::vector<glayout::Point> points;
 };
 
 // Compound identity belongs to one logical document. Views use only the
-// existing native GraphLayout; proxy attachment positions are measured,
+// existing native gLayout; proxy attachment positions are measured,
 // stable mappings (never inferred by a second UI graph or route engine).
 struct GraphEditGroupProxyPort {
   std::string id;               // Stable, globally unique visible proxy port.
   std::string original_port_id; // Preserved endpoint of the logical edge.
-  graphlayout::Side side = graphlayout::Side::Auto;
+  glayout::Side side = glayout::Side::Auto;
   double local_x = 0.0;
   double local_y = 0.0;
 };
@@ -136,7 +136,7 @@ class GraphRouteWorker;
 // One owner-thread edit session. M1a reuses previously validated paths only
 // after conservative swept-obstacle invalidation and independent complete-graph
 // postcondition validation. No asynchronous solver, cache server, or second
-// GraphLayout engine is introduced.
+// gLayout engine is introduced.
 class GraphEditDocument {
 public:
   class PreparedMove;
@@ -175,7 +175,7 @@ public:
                           std::string edge_id);
   GraphEditStatus remove_edge(std::string_view edge_id);
   // M2f: application-owner topology edits. Every operation publishes a
-  // validated logical snapshot through the same GraphLayout and creates ONE
+  // validated logical snapshot through the same gLayout and creates ONE
   // Undo step. Removal also retires incident edges and dependent proxy
   // mappings atomically; never persist ephemeral visible graph IDs.
   GraphEditStatus add_node(GraphEditNode node,
@@ -196,7 +196,7 @@ public:
                               double padding = 16.0);
   // M2j: explicit measured boundary authoring. Original PortIds and the
   // actual group-local edge coordinates must be supplied by the caller,
-  // never synthesized by GraphLayout or nearest-obstacle inference.
+  // never synthesized by gLayout or nearest-obstacle inference.
   // The bulk setter admits every crossing port in ONE atomic transaction.
   GraphEditStatus set_group_boundary_ports(
       std::string_view group_id,
@@ -215,7 +215,7 @@ public:
   // Explicit layered placement of root nodes and rigid groups. Locks pin the
   // containing unit. The candidate is routed and committed as one undoable edit.
   GraphEditStatus auto_layout(
-      graphlayout::Direction direction = graphlayout::Direction::LeftToRight);
+      glayout::Direction direction = glayout::Direction::LeftToRight);
   // Alignment uses the selection footprint or a selected locked anchor.
   // Distribution keeps the first and last nodes fixed and equalizes edge gaps.
   GraphEditStatus layout_selection(const std::vector<std::string> &node_ids,

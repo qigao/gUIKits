@@ -21,7 +21,7 @@ Register `charts::ui::register_graph_canvas_widget` with a shared
 `GraphEditDocument`, then mount `<graph id="graph" />` in XML. The Box owns
 input, rendering and semantics. The application document owns graph geometry,
 ports, routes and history. Each mounted canvas owns its viewport and selection.
-See [GraphCanvas and GraphLayout](GRAPH_CANVAS_INTERACTIVE_LAYOUT.md) for the
+See [GraphCanvas and gLayout](GRAPH_CANVAS_INTERACTIVE_LAYOUT.md) for the
 editing commands and layout contracts.
 
 ## Core Concepts

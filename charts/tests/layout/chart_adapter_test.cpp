@@ -1,8 +1,8 @@
 #include "dotgraph_layout.h"
 #include "flowchart_layout.h"
-#include "graphlayout/polyline.h"
-#include "graphlayout/polyline_nudging.h"
-#include "graphlayout/nudging.h"
+#include "glayout/polyline.h"
+#include "glayout/polyline_nudging.h"
+#include "glayout/nudging.h"
 
 #include <cmath>
 #include <iostream>
@@ -85,15 +85,15 @@ int main() {
             diagram.routing_nudge_orthogonal_ends=-1;
             diagram.routing_nudge_shared_paths=-1;
             std::unordered_map<std::string,std::size_t> lookup{{"First",0},{"Second",1}};
-            graphlayout::Layout layout;
+            glayout::Layout layout;
             layout.nodes={{0,0,30,30},{140,80,30,30}};
             diagram.routing_mode=DG_ROUTE_POLYLINE;
             auto poly=dotgraph::route_dot_edges(&diagram,lookup,layout);
             check(poly.edges.size()==1 && poly.edges.front().points.size()>=4,
                   "DOT Polyline adapter returns native anchors and stubs");
-            graphlayout::PolylineOptions polyopt;
-            check(static_cast<bool>(graphlayout::validate_polyline_routes(
-                layout,{{{0,graphlayout::Side::South},{1,graphlayout::Side::North}}},poly,polyopt)),
+            glayout::PolylineOptions polyopt;
+            check(static_cast<bool>(glayout::validate_polyline_routes(
+                layout,{{{0,glayout::Side::South},{1,glayout::Side::North}}},poly,polyopt)),
                 "DOT native polyline geometry validated");
             diagram.routing_mode=DG_ROUTE_ORTHOGONAL;
             auto ortho=dotgraph::route_dot_edges(&diagram,lookup,layout);
@@ -111,20 +111,20 @@ int main() {
             diagram.routing_nudging_distance=12;
             auto nudged=dotgraph::route_dot_edges(&diagram,lookup,layout);
             check(nudged.edges.size()==2,"DOT paired nudging routes emitted");
-            graphlayout::RouteInteractions dot_audit;
-            graphlayout::NudgingOptions dot_options;
-            check(static_cast<bool>(graphlayout::audit_orthogonal_interactions(
-                layout,{{{0,graphlayout::Side::East},{1,graphlayout::Side::West}},
-                        {{0,graphlayout::Side::East},{1,graphlayout::Side::West}}},
+            glayout::RouteInteractions dot_audit;
+            glayout::NudgingOptions dot_options;
+            check(static_cast<bool>(glayout::audit_orthogonal_interactions(
+                layout,{{{0,glayout::Side::East},{1,glayout::Side::West}},
+                        {{0,glayout::Side::East},{1,glayout::Side::West}}},
                 nudged,dot_audit,dot_options)),"DOT nudging geometry audited");
             check(dot_audit.shared_length<140,"DOT native nudging reduces duplicate overlap");
             // The independent Polyline nudger also separates duplicate routes.
             diagram.routing_mode=DG_ROUTE_POLYLINE;
             auto nudged_poly=dotgraph::route_dot_edges(&diagram,lookup,layout);
-            graphlayout::PolylineInteractions poly_audit;
-            check(static_cast<bool>(graphlayout::audit_polyline_interactions(
-                layout,{{{0,graphlayout::Side::East},{1,graphlayout::Side::West}},
-                        {{0,graphlayout::Side::East},{1,graphlayout::Side::West}}},
+            glayout::PolylineInteractions poly_audit;
+            check(static_cast<bool>(glayout::audit_polyline_interactions(
+                layout,{{{0,glayout::Side::East},{1,glayout::Side::West}},
+                        {{0,glayout::Side::East},{1,glayout::Side::West}}},
                 nudged_poly,poly_audit)),"DOT polyline nudging independently audited");
             check(poly_audit.shared_length<140,"DOT native Polyline reduces duplicate overlap");
             diagram.routing_nudging_distance=-1;
@@ -143,14 +143,14 @@ int main() {
                   named.edges[0].points.back().x==170.0 &&
                   named.edges[0].points.back().y==22.5,
                   "named DOT endpoints keep actual measured anchors");
-            auto actual_requests=std::vector<graphlayout::RouteRequest>{
-                {{0,graphlayout::Side::East,0.25},
-                 {1,graphlayout::Side::West,0.75}}};
-            check(static_cast<bool>(graphlayout::validate_polyline_routes(
+            auto actual_requests=std::vector<glayout::RouteRequest>{
+                {{0,glayout::Side::East,0.25},
+                 {1,glayout::Side::West,0.75}}};
+            check(static_cast<bool>(glayout::validate_polyline_routes(
                 layout,actual_requests,named)),"named Polyline routes independently validated");
             diagram.routing_mode=DG_ROUTE_ORTHOGONAL;
             auto named_ortho=dotgraph::route_dot_edges(&diagram,lookup,layout,measured);
-            check(static_cast<bool>(graphlayout::validate_orthogonal_routes(
+            check(static_cast<bool>(glayout::validate_orthogonal_routes(
                 layout,actual_requests,named_ortho)),"named Orthogonal paths validated");
             edge.from_compass=DG_COMPASS_S;
             bool rejected=false;
@@ -183,13 +183,13 @@ int main() {
             diagram.routing_nudge_orthogonal_ends=-1;
             diagram.routing_nudge_shared_paths=-1;
             std::unordered_map<std::string,std::size_t> lookup{{"Top",0},{"Bottom",1}};
-            graphlayout::Layout layout;
+            glayout::Layout layout;
             layout.nodes={{0,0,30,30},{110,130,30,30}};
             diagram.routing_mode=FC_ROUTE_POLYLINE;
             auto poly=mermaid::flowchart::route_flowchart_edges(&diagram,lookup,layout);
             check(poly.edges.size()==1 && poly.edges[0].points.size()>=4,
                   "Mermaid Polyline separate solver selected");
-            check(static_cast<bool>(graphlayout::validate_polyline_routes(
+            check(static_cast<bool>(glayout::validate_polyline_routes(
                 layout,{{{0},{1}}},poly)),"Mermaid Polyline geometry validated");
             diagram.routing_mode=FC_ROUTE_ORTHOGONAL;
             auto ortho=mermaid::flowchart::route_flowchart_edges(&diagram,lookup,layout);
@@ -208,16 +208,16 @@ int main() {
             diagram.routing_nudging_distance=12;
             auto nudged=mermaid::flowchart::route_flowchart_edges(&diagram,lookup,layout);
             check(nudged.edges.size()==2,"Mermaid paired nudging routes emitted");
-            graphlayout::NudgingOptions joint;
-            graphlayout::RouteInteractions mermaid_audit;
-            check(static_cast<bool>(graphlayout::audit_orthogonal_interactions(
+            glayout::NudgingOptions joint;
+            glayout::RouteInteractions mermaid_audit;
+            check(static_cast<bool>(glayout::audit_orthogonal_interactions(
                 layout,{{{0},{1}},{{0},{1}}},nudged,mermaid_audit,joint)),
                 "Mermaid nudging geometry audited");
             check(mermaid_audit.shared_length<140,"Mermaid native nudging reduces shared overlap");
             diagram.routing_mode=FC_ROUTE_POLYLINE;
             auto nudged_poly=mermaid::flowchart::route_flowchart_edges(&diagram,lookup,layout);
-            graphlayout::PolylineInteractions poly_audit;
-            check(static_cast<bool>(graphlayout::audit_polyline_interactions(
+            glayout::PolylineInteractions poly_audit;
+            check(static_cast<bool>(glayout::audit_polyline_interactions(
                 layout,{{{0},{1}},{{0},{1}}},nudged_poly,poly_audit)),
                 "Mermaid native Polyline nudging geometry audited");
             check(poly_audit.shared_length<140,
