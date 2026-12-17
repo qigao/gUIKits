@@ -24,7 +24,7 @@ WIDTH, HEIGHT = 928, 608
 TITLE = "gUIkits Desktop Editor"
 # Exercise root/client coordinate translation in the production application.
 WINDOW_ORIGIN = (127, 83)
-# Independent client-space contract: 24px shell padding, 680px title,
+# Independent client-space contract: 24px shell padding, 680px toolbar content,
 # 16px gap and a 136x36 Save control. Never derive the oracle from the
 # runtime assets under test; a broken asset must not redefine correctness.
 EXPECTED_SAVE_BOX = (720, 24, 856, 60)
@@ -946,7 +946,7 @@ def run(args):
         metadata["requested_backend"] = backend
         if native_paint:
             command.append("--native-paint-vulkan" if backend == "vulkan" else "--native-paint")
-            names = ("editor_native_paint.xml", "editor.css", "editor.toad", "preview.ppm")
+            names = ("editor_native_paint.xml", "editor.styles.json", "editor.toad", "preview.ppm")
             assets = exe.parent / "desktop_editor_assets"
             metadata["native_paint_assets_sha256"] = {
                 name: sha256_file(assets / name) for name in names
