@@ -50,19 +50,19 @@
     },
     "gcanvas": {
       "repository": "qigao/gView",
-      "version": "0.0.15",
+      "version": "0.0.16",
       "asset_prefix": "gView",
       "environment": "GCANVAS_SDK_ROOT",
-      "source_commit": "b5004885c288a8d396606eaaa7e674be5ff22042",
+      "source_commit": "ecded77ba729d0a444979967616f80f817dffeaf",
       "shader_dependencies": {
         "salts-base": "0.1.17",
         "cmeta": "0.1.15"
       },
       "sha256": {
-        "windows-llvm-mingw-x64": "221a1ff77507e172b5a998eb48ce170e43d87de7a4b58297027f5170b554712b",
-        "linux-clang-x64": "e0e8cb6548ef0dafb4a3ca4639cecc31a33cbcc3c302d10004b055ade0ee331a",
-        "linux-clang-arm64": "8b5db14c5e8e0dd7e111914d625481d105ed22e765a750f841baf7e1e7782d6c",
-        "macos-clang-arm64": "0460ce9177a98395d2bfd8aaa320237895c93ccb12a52f12583cf3dbac705d1c"
+        "windows-llvm-mingw-x64": "df82b485779dc67f566584a5899cf659c864c1e003ed54d6cab9a3f6adf32ad8",
+        "linux-clang-x64": "c9806047a3c17e05bfb88ef7c35c85aab38b73220573cd29283d4714547f3ae2",
+        "linux-clang-arm64": "c3132f8de15d4d6bbebe5ed34910307960ce1bfbb5264876a9f994324abe05c0",
+        "macos-clang-arm64": "488f8606cb0ff4406c09506193a72f50122680dd096fadbb9ce990b0123bc29c"
       }
     }
   },

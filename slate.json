@@ -119,7 +119,7 @@
       "program": "python",
       "args": [
         "$root/tools/slate/restore_gcanvas.py",
-        "$root/build/dependencies/gcanvas-sdk-0.0.15",
+        "$root/build/dependencies/gcanvas-sdk-0.0.16",
         "--host",
         "${host:rid}"
       ],

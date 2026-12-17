@@ -106,19 +106,14 @@ a suite. GPU tests use a display and a compatible Vulkan driver.
 
 ### Desktop SDK
 
-Use a Vulkan-only build of the gCanvas window library. The original gView
-0.0.15 archive includes both backends. For a local build, restore the
-Vulkan, SVG and shader dependencies in the updated gCanvas checkout and
-run the following there with Slate 0.1.28 or later.
+Restore the [gView v0.0.16 SDK](https://github.com/qigao/gView/releases/tag/v0.0.16)
+with `slate exec restore-gcanvas`. On Windows, set `GCANVAS_SDK_ROOT` to
+`build/dependencies/gcanvas-sdk-0.0.16/windows-x64`. Update any existing
+local override when upgrading.
 
-```powershell
-slate exec restore-shader-sdk -- --target windows-llvm-mingw-x64
-slate install --preset sdk-mingw --prefix out/vulkan-sdk/windows-x64 --components runtime,dev --targets gcanvas gcanvas_core gcanvas_vulkan gcanvas_svg gcanvas_window gcanvas_font_discovery gcanvas_shader_runtime gcanvas_shader_model tango tango_test_headers graphlayout
-```
-
-Set `GCANVAS_SDK_ROOT` in gUIkits and Lucid to this new prefix. GLFW handles
-windowing, input and Vulkan surface creation. The SDK checker rejects
-Windows builds carrying an OpenGL backend or GLAD.
+The prebuilt SDK uses Vulkan for rendering and GLFW for windowing, input
+and surface creation. The SDK checker rejects Windows builds carrying an
+OpenGL backend or GLAD.
 
 Use the `desktop-sdk` preset for distribution. It omits text stylesheet loading
 and CSS emission. The in-tree regression build also compiles the text reader

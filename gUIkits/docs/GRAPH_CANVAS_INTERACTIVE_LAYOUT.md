@@ -48,7 +48,7 @@ frequently breaks visual continuity.
 | `topology.h`, `topology_edits.h` | conservative signed crossing audit, optional explicit bend edits | not a universal drag gate: self-loops, ambiguous/shared paths and compound obstacles are not universally supported |
 | `charts/dotgraph/src/dotgraph_layout.cpp`, `guikits_dotgraph_snapshot.cpp` | parsed DOT → GraphLayout → immutable Box-owned visual snapshot | not a mutable editor; do **not** mutate/render the parser AST as editor state |
 
-NanoGUI consumes GraphLayout from the published Slate SDK. [gView v0.0.15](https://github.com/qigao/gView/releases/tag/v0.0.15)
+NanoGUI consumes GraphLayout from the published Slate SDK. [gView v0.0.16](https://github.com/qigao/gView/releases/tag/v0.0.16)
 Algorithm work remains tracked by #161.
 No forced `Stun::GraphLayout` monolith or solver/provider selector.
 
