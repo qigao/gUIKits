@@ -109,10 +109,12 @@ def prepare_toad_sdk(destination, profile, packages):
 
 def export_environment(roots):
     environment = {name: root.as_posix() for name, root in roots.items()}
-    libraries = os.pathsep.join((root / "lib").as_posix() for root in roots.values())
-    loader = "DYLD_LIBRARY_PATH" if sys.platform == "darwin" else "LD_LIBRARY_PATH"
-    environment[loader] = libraries + (
-        os.pathsep + os.environ[loader] if os.environ.get(loader) else "")
+    # On Linux both Slate and its build outputs use their own ORIGIN runpaths.
+    # A job-wide LD_LIBRARY_PATH makes Slate load the target SDK's libsalts.
+    if sys.platform == "darwin":
+        libraries = os.pathsep.join((root / "lib").as_posix() for root in roots.values())
+        previous = os.environ.get("DYLD_LIBRARY_PATH")
+        environment["DYLD_LIBRARY_PATH"] = libraries + (os.pathsep + previous if previous else "")
     with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as output:
         for name, value in environment.items():
             output.write(f"{name}={value}\n")
