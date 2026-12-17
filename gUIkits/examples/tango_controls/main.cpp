@@ -19,6 +19,10 @@ using gUIkits::KeyCode;
 using namespace std::chrono_literals;
 
 constexpr int shift_flag = 0x1000;
+constexpr int pointer_message = 0x2000;
+// Tango 0.0.15 dispatches update immediately after event_map on the UI
+// thread. Copy the event because the mapping callback only returns an int.
+thread_local tui_event_t pointer_event{};
 constexpr std::uint32_t tick_message = 1;
 
 // The clock publishes ticks. The Tango owner thread is the sole UI/model writer.
@@ -81,6 +85,10 @@ struct Host {
 };
 
 int map_input(const tui_event_t* event) {
+    if (tui_event_is_mouse(event)) {
+        pointer_event = *event;
+        return pointer_message;
+    }
     if (tui_event_is_char(event, 'q') || tui_event_is_char(event, 'Q') || tui_event_is_ctrl(event, 'c'))
         return static_cast<int>(KeyCode::Q);
     if (!tui_event_is_key(event) || (event->mod & (TUI_MOD_ALT | TUI_MOD_CTRL))) return -1;
@@ -131,6 +139,7 @@ bool mouse_update(const tui_event_t* event, void* model) {
 }
 
 bool update(int message, void* model) {
+    if (message == pointer_message) return mouse_update(&pointer_event, model);
     auto& host = *static_cast<Host*>(model);
     const auto key = static_cast<KeyCode>(message & ~shift_flag);
     const int mods = message & shift_flag ? static_cast<int>(gUIkits::KeyMod::Shift) : 0;
@@ -174,8 +183,7 @@ int main() {
         Host host;
         const std::unique_ptr<tui_app_t, decltype(&tui_app_destroy)> app(
             tui_app_create(&host, update, view, map_input), &tui_app_destroy);
-        if (!app || !tui_app_set_async_update(app.get(), receive) ||
-            !tui_app_set_mouse_update(app.get(), mouse_update))
+        if (!app || !tui_app_set_async_update(app.get(), receive))
             throw std::runtime_error("Could not create the Tango app");
 
         host.mailbox = tui_app_async_queue(app.get());
