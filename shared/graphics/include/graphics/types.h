@@ -9,7 +9,7 @@
 #include <array>
 #include <string_view>
 
-namespace stun::graphics {
+namespace gUIkits::graphics {
 
 // ============================================================================
 // Linear Algebra Types
@@ -434,4 +434,4 @@ struct Bounds {
     }
 };
 
-} // namespace stun::graphics
+} // namespace gUIkits::graphics

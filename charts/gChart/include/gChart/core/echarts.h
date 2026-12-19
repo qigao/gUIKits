@@ -125,6 +125,10 @@ public:
     // Model & metadata inspection
     const GlobalModel& globalModel() const { return ecModel_; }
     const CoordinateSystemManager& coordManager() const { return coordMgr_; }
+    const zr::Storage& preparedStorage() {
+        ensurePrepared();
+        return storage_;
+    }
     const zr::Storage& zrenderStorage() const { return storage_; }
     const std::vector<LegendItemInfo>& legendItems();
 

@@ -1,11 +1,11 @@
 /*
  * Text Node Implementation
  */
-#include <stun/tree/text.h>
+#include <gUIkits/tree/text.h>
 #include <graphics/renderer.h>
 #include <algorithm>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 
 // ============================================================================
 // Text Measurement
@@ -144,4 +144,4 @@ bool Text::set_animated_property(PropertyID pid, const AnimValue& value) {
     return false;
 }
 
-} // namespace stun::tree
+} // namespace gUIkits::tree

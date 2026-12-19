@@ -41,7 +41,7 @@ void pump_until(gUIkits::GCanvasWindowHost &host, const std::function<bool()> &p
 }
 
 gUIkits::RenderCommandList render_chart(gUIkits::Element &el) {
-  gUIkits::RenderCommandList cmds(stun::graphics::RendererCapabilities{});
+  gUIkits::RenderCommandList cmds(gUIkits::graphics::RendererCapabilities{});
   el.widget->emit_render_commands(el, cmds);
   return cmds;
 }

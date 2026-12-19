@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace stun::layout {
+namespace gUIkits::layout {
 
 // ============================================================================
 // Layout Types - Flexbox-style layout
@@ -114,4 +114,4 @@ inline bool has_flag(DirtyFlags flags, DirtyFlags flag) {
   return (static_cast<uint32_t>(flags) & static_cast<uint32_t>(flag)) != 0;
 }
 
-} // namespace stun::layout
+} // namespace gUIkits::layout

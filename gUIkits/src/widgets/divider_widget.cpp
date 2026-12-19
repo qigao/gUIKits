@@ -51,7 +51,7 @@ void DividerWidget::emit_render_commands(const Element& elem, RenderCommandList&
     if (label_.empty()) {
       // Simple horizontal line
       char path[128];
-      stun::graphics::format_svg_path(path, sizeof(path), "M 0 %.4g L %.4g %.4g", y, elem.width(), y);
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M 0 %.4g L %.4g %.4g", y, elem.width(), y);
       if (commands.capabilities().path_drawing) {
         commands.stroke_path(path, stroke, thickness);
       }
@@ -67,7 +67,7 @@ void DividerWidget::emit_render_commands(const Element& elem, RenderCommandList&
 
       // Left segment
       char path1[128];
-      stun::graphics::format_svg_path(path1, sizeof(path1), "M 0 %.4g L %.4g %.4g",
+      gUIkits::graphics::format_svg_path(path1, sizeof(path1), "M 0 %.4g L %.4g %.4g",
                y, center - label_width / 2 - gap, y);
       if (commands.capabilities().path_drawing) {
         commands.stroke_path(path1, stroke, thickness);
@@ -75,7 +75,7 @@ void DividerWidget::emit_render_commands(const Element& elem, RenderCommandList&
 
       // Right segment
       char path2[128];
-      stun::graphics::format_svg_path(path2, sizeof(path2), "M %.4g %.4g L %.4g %.4g",
+      gUIkits::graphics::format_svg_path(path2, sizeof(path2), "M %.4g %.4g L %.4g %.4g",
                center + label_width / 2 + gap, y, elem.width(), y);
       if (commands.capabilities().path_drawing) {
         commands.stroke_path(path2, stroke, thickness);
@@ -92,7 +92,7 @@ void DividerWidget::emit_render_commands(const Element& elem, RenderCommandList&
     // Vertical line
     float x = elem.width() / 2;
     char path[128];
-    stun::graphics::format_svg_path(path, sizeof(path), "M %.4g 0 L %.4g %.4g", x, x, elem.height());
+    gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g 0 L %.4g %.4g", x, x, elem.height());
     if (commands.capabilities().path_drawing) {
       commands.stroke_path(path, stroke, thickness);
     }

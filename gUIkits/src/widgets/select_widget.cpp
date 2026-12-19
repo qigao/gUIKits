@@ -312,13 +312,13 @@ void SelectWidget::render_arrow(RenderCommandList& commands, const Element& elem
   char path[128];
   if (expanded_) {
     // 向上箭头
-    stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+    gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
              arrow_x - arrow_size, arrow_y + arrow_size / 2,
              arrow_x, arrow_y - arrow_size / 2,
              arrow_x + arrow_size, arrow_y + arrow_size / 2);
   } else {
     // 向下箭头
-    stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+    gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
              arrow_x - arrow_size, arrow_y - arrow_size / 2,
              arrow_x, arrow_y + arrow_size / 2,
              arrow_x + arrow_size, arrow_y - arrow_size / 2);
@@ -386,8 +386,8 @@ bool SelectWidget::handle_mouse_down(const Event& event, Element& elem) {
 
   float item_height = style->get_variable_float("--item-height", 32.0f);
 
-  const stun::graphics::Vec2 local_pos =
-      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+  const gUIkits::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
   float local_x = local_pos.x;
   float local_y = local_pos.y;
 

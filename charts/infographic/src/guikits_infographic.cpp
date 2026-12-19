@@ -38,6 +38,7 @@ GuiKitsInfographicResult create_guikits_infographic(
     InfographicComponentBuildOptions build_options;
     build_options.show_background = false;
     build_options.show_title = false;
+    build_options.chart_builder = options.chart_builder;
     auto* plot = InfographicComponent::build(
         infographic, *instance, options.width, options.height, build_options);
     if (!plot) {

@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace stun::graphics {
+namespace gUIkits::graphics {
 
 // Opaque handles for backend-specific objects
 using CanvasHandle = void*;
@@ -324,4 +324,4 @@ protected:
     bool retained_mode_ = false;
 };
 
-} // namespace stun::graphics
+} // namespace gUIkits::graphics

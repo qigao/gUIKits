@@ -10,7 +10,7 @@ The gallery covers the 68 components documented for DaisyUI 5.8.3. Use **Categor
 
 ## Use in a gUIkits application
 
-Add `gUIkits_daisyui` to your Slate target's `private.deps` and load the embedded native styles in the application builder.
+The generated DaisyUI header comes with `gUIkits`. Load its styles in the application builder.
 
 ```cpp
 #include <gUIkits/daisyui.h>

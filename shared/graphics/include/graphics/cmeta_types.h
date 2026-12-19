@@ -6,7 +6,7 @@
 
 #include <string>
 
-namespace stun::graphics {
+namespace gUIkits::graphics {
 
 // Canonical semantic identities for shared graphics and style values.
 // These descriptors describe meaning and ABI-visible object shape; runtime
@@ -29,4 +29,4 @@ inline const cmeta_type_desc cmeta_type_string = {
     "std::string", sizeof(std::string), alignof(std::string), CMETA_T_OBJECT,
     nullptr, nullptr, &cmeta_string_identity};
 
-} // namespace stun::graphics
+} // namespace gUIkits::graphics

@@ -286,7 +286,7 @@ spec("gCanvas application router gates text and owner-thread state") {
     check_within(target.caret_y, editor->absolute_y() + caret_y + caret_h, 0.001);
     const auto paints_caret = [](gUIkits::Element &element, float x, float y,
                                  float w, float h) {
-      gUIkits::RenderCommandList commands(stun::graphics::RendererCapabilities{});
+      gUIkits::RenderCommandList commands(gUIkits::graphics::RendererCapabilities{});
       element.widget->emit_render_commands(element, commands);
       return std::any_of(commands.commands().begin(), commands.commands().end(),
                          [&](const gUIkits::RenderCommand &command) {
@@ -297,7 +297,7 @@ spec("gCanvas application router gates text and owner-thread state") {
       });
     };
     const auto paints = [](gUIkits::Element &element, const std::string &text) {
-      gUIkits::RenderCommandList commands(stun::graphics::RendererCapabilities{});
+      gUIkits::RenderCommandList commands(gUIkits::graphics::RendererCapabilities{});
       element.widget->emit_render_commands(element, commands);
       return std::any_of(commands.commands().begin(), commands.commands().end(),
                          [&](const gUIkits::RenderCommand &command) {
@@ -314,7 +314,7 @@ spec("gCanvas application router gates text and owner-thread state") {
     check_within(moved.caret_x, editor->absolute_x() + caret_x, 0.001);
     using Attr = gcanvas::composition_attribute;
     const auto paints_target = [](gUIkits::Element &element) {
-      gUIkits::RenderCommandList commands(stun::graphics::RendererCapabilities{});
+      gUIkits::RenderCommandList commands(gUIkits::graphics::RendererCapabilities{});
       element.widget->emit_render_commands(element, commands);
       return std::any_of(commands.commands().begin(), commands.commands().end(),
                          [](const gUIkits::RenderCommand &command) {

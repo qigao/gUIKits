@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <application>
+        <service android:name="org.guikits.telemoji.PlaybackProbe"
+                 android:foregroundServiceType="mediaPlayback" android:exported="false"/>
+        <provider android:name="org.guikits.telemoji.FixtureProvider"
+                  android:authorities="${applicationId}.fixtures"
+                  android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                       android:resource="@xml/guikits_attachment_paths"/>
+        </provider>
+    </application>
+    <instrumentation android:name="org.guikits.telemoji.NavigationTest"
+                     android:targetPackage="${applicationId}"/>
+</manifest>

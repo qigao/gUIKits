@@ -1,6 +1,6 @@
 #include <charts/ui/plot_scene.h>
-#include <stun/tree/shape.h>
-#include <stun/tree/text.h>
+#include <gUIkits/tree/shape.h>
+#include <gUIkits/tree/text.h>
 #include "graphics/gcanvas.h"
 
 #include <gcanvas/window.hpp>
@@ -116,60 +116,60 @@ std::size_t count_bright_pixels(const std::vector<std::uint8_t>& pixels,
   return count;
 }
 
-stun::tree::Scene::RawPtr build_clip_scene(stun::tree::ArenaAllocator& arena) {
-  auto scene = stun::tree::Scene::create(static_cast<float>(kCanvasWidth),
+gUIkits::tree::Scene::RawPtr build_clip_scene(gUIkits::tree::ArenaAllocator& arena) {
+  auto scene = gUIkits::tree::Scene::create(static_cast<float>(kCanvasWidth),
                                    static_cast<float>(kCanvasHeight), arena);
-  auto clipper = stun::tree::Group::create(arena);
+  auto clipper = gUIkits::tree::Group::create(arena);
   clipper->set_position(80.0f, 80.0f);
   clipper->set_layout_width(20.0f);
   clipper->set_layout_height(16.0f);
   clipper->set_clip(true);
   scene->add_child(clipper);
 
-  auto inside = stun::tree::Shape::create(arena);
+  auto inside = gUIkits::tree::Shape::create(arena);
   inside->set_rect(12.0f, 12.0f);
-  inside->set_fill(stun::graphics::Color{1.0f, 0.2f, 0.2f, 1.0f});
+  inside->set_fill(gUIkits::graphics::Color{1.0f, 0.2f, 0.2f, 1.0f});
   clipper->add_child(inside);
 
-  auto outside = stun::tree::Shape::create(arena);
+  auto outside = gUIkits::tree::Shape::create(arena);
   outside->set_position(24.0f, 0.0f);
   outside->set_rect(12.0f, 12.0f);
-  outside->set_fill(stun::graphics::Color{0.2f, 0.8f, 0.4f, 1.0f});
+  outside->set_fill(gUIkits::graphics::Color{0.2f, 0.8f, 0.4f, 1.0f});
   clipper->add_child(outside);
   return scene;
 }
 
-stun::tree::Scene::RawPtr build_shadow_scene(stun::tree::ArenaAllocator& arena) {
-  auto scene = stun::tree::Scene::create(static_cast<float>(kCanvasWidth),
+gUIkits::tree::Scene::RawPtr build_shadow_scene(gUIkits::tree::ArenaAllocator& arena) {
+  auto scene = gUIkits::tree::Scene::create(static_cast<float>(kCanvasWidth),
                                    static_cast<float>(kCanvasHeight), arena);
 
-  auto rect = stun::tree::Shape::create(arena);
+  auto rect = gUIkits::tree::Shape::create(arena);
   rect->set_position(40.0f, 60.0f);
   rect->set_rect(24.0f, 16.0f, 3.0f);
-  rect->set_fill(stun::graphics::Color::White);
-  stun::graphics::Shadow rect_shadow = stun::graphics::Shadow::drop(
-      8.0f, 0.0f, 6.0f, stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f});
+  rect->set_fill(gUIkits::graphics::Color::White);
+  gUIkits::graphics::Shadow rect_shadow = gUIkits::graphics::Shadow::drop(
+      8.0f, 0.0f, 6.0f, gUIkits::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f});
   rect_shadow.spread = 2.0f;
   rect->set_shadow(rect_shadow);
   scene->add_child(rect);
 
-  auto circle = stun::tree::Shape::create(arena);
+  auto circle = gUIkits::tree::Shape::create(arena);
   circle->set_position(110.0f, 70.0f);
   circle->set_circle(10.0f);
-  circle->set_fill(stun::graphics::Color::White);
-  stun::graphics::Shadow circle_shadow = stun::graphics::Shadow::drop(
-      0.0f, 8.0f, 5.0f, stun::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f});
+  circle->set_fill(gUIkits::graphics::Color::White);
+  gUIkits::graphics::Shadow circle_shadow = gUIkits::graphics::Shadow::drop(
+      0.0f, 8.0f, 5.0f, gUIkits::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f});
   circle_shadow.spread = 2.0f;
   circle->set_shadow(circle_shadow);
   scene->add_child(circle);
   return scene;
 }
 
-std::vector<std::uint8_t> render_scene(gcanvas::Context& context, stun::graphics::Renderer& renderer,
-                                       stun::tree::Scene::RawPtr scene) {
+std::vector<std::uint8_t> render_scene(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer,
+                                       gUIkits::tree::Scene::RawPtr scene) {
   renderer.begin_frame(static_cast<float>(kCanvasWidth),
                        static_cast<float>(kCanvasHeight), 1.0f);
-  renderer.clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  renderer.clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
   scene->render(renderer);
   renderer.end_frame();
   auto pixels = context.read_pixels();
@@ -178,7 +178,7 @@ std::vector<std::uint8_t> render_scene(gcanvas::Context& context, stun::graphics
 }
 
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-void validate_image_tint(gcanvas::Context& context, stun::graphics::Renderer& renderer,
+void validate_image_tint(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer,
                          gcanvas::Backend backend) {
   const std::string source = "flex-gcanvas-image-tint-white.ppm";
   {
@@ -244,10 +244,10 @@ void validate_image_tint(gcanvas::Context& context, stun::graphics::Renderer& re
 #endif
 
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-void validate_isolated_layers(gcanvas::Context& context, stun::graphics::Renderer& renderer,
+void validate_isolated_layers(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer,
                               gcanvas::Backend backend) {
-  using stun::graphics::Color;
-  using stun::graphics::Paint;
+  using gUIkits::graphics::Color;
+  using gUIkits::graphics::Paint;
   check_true(renderer.capabilities().isolated_layers);
   renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 2, 3);
   check_throws_as(renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 17, 17),
@@ -292,7 +292,7 @@ void validate_isolated_layers(gcanvas::Context& context, stun::graphics::Rendere
   expect(8, 55, 64, 64, 64);
 }
 
-void validate_gaussian_layers(gcanvas::Context& context, stun::graphics::Renderer& renderer,
+void validate_gaussian_layers(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer,
                               gcanvas::Backend backend) {
   check_true(renderer.capabilities().gaussian_layers);
   renderer.validate_layer_plan(kCanvasWidth, kCanvasHeight, 1, 1, 1, 1);
@@ -301,7 +301,7 @@ void validate_gaussian_layers(gcanvas::Context& context, stun::graphics::Rendere
   renderer.begin_frame(kCanvasWidth, kCanvasHeight, 1);
   renderer.clear({0,0,0,1});
   renderer.begin_gaussian_layer(0.5f);
-  renderer.draw_rect(8,8,1,1,0,stun::graphics::Paint::solid(stun::graphics::Color{1,1,1,1}),stun::graphics::Paint::none(),0);
+  renderer.draw_rect(8,8,1,1,0,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,1,1,1}),gUIkits::graphics::Paint::none(),0);
   renderer.end_layer();
   renderer.end_frame();
   const auto pixels = context.read_pixels();
@@ -323,7 +323,7 @@ void validate_gaussian_layers(gcanvas::Context& context, stun::graphics::Rendere
   }
 }
 
-void validate_variable_gaussian_layers(gcanvas::Context& context, stun::graphics::Renderer& renderer,
+void validate_variable_gaussian_layers(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer,
                                        gcanvas::Backend backend) {
   check_true(renderer.capabilities().variable_gaussian_layers);
   const auto saved = context.metrics();
@@ -345,7 +345,7 @@ void validate_variable_gaussian_layers(gcanvas::Context& context, stun::graphics
     renderer.begin_gaussian_layer(1.0f, entry.logical);
     renderer.draw_rect(10.0f / entry.dpi, 10.0f / entry.dpi,
                        1.0f / entry.dpi, 1.0f / entry.dpi, 0,
-                       stun::graphics::Paint::solid(stun::graphics::Color{1,1,1,1}),stun::graphics::Paint::none(),0);
+                       gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,1,1,1}),gUIkits::graphics::Paint::none(),0);
     renderer.end_layer();
     renderer.end_frame();
     const auto pixels = context.read_pixels();
@@ -379,7 +379,7 @@ void validate_variable_gaussian_layers(gcanvas::Context& context, stun::graphics
   context.set_metrics(saved);
 }
 
-void validate_local_gaussian_selection(gcanvas::Context& context, stun::graphics::Renderer& renderer) {
+void validate_local_gaussian_selection(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer) {
   const auto saved = context.metrics();
   // Borrowed metrics override the Flex pixel_ratio. Compare the entire
   // framebuffer, then verify actual local allocation rather than a hint.
@@ -387,7 +387,7 @@ void validate_local_gaussian_selection(gcanvas::Context& context, stun::graphics
     const int lw = static_cast<int>(kCanvasWidth/dpi);
     const int lh = static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
-    const stun::graphics::LocalLayerSource source{20,15,32,25};
+    const gUIkits::graphics::LocalLayerSource source{20,15,32,25};
     const auto plan = renderer.select_local_gaussian_layer(
         static_cast<float>(lw),static_cast<float>(lh),1,0.75f,false,2.0f,source);
     check_true(plan.has_value());
@@ -397,8 +397,8 @@ void validate_local_gaussian_selection(gcanvas::Context& context, stun::graphics
       renderer.clear({0,0,0,1});
       if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,*plan);
       else renderer.begin_gaussian_layer(.75f,2.0f);
-      renderer.draw_rect(20,15,12,10,0,stun::graphics::Paint::solid(stun::graphics::Color{1,0,0,1}),
-                         stun::graphics::Paint::none(),0);
+      renderer.draw_rect(20,15,12,10,0,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,0,0,1}),
+                         gUIkits::graphics::Paint::none(),0);
       renderer.end_layer();
       renderer.end_frame();
       auto pixels = context.read_pixels();
@@ -423,7 +423,7 @@ void validate_local_gaussian_selection(gcanvas::Context& context, stun::graphics
 }
 
 void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
-                                              stun::graphics::Renderer& renderer,
+                                              gUIkits::graphics::Renderer& renderer,
                                               gcanvas::Backend backend) {
   const std::string image = "flex-gcanvas-local-image.ppm";
   {
@@ -439,7 +439,7 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
     const int lw = static_cast<int>(kCanvasWidth/dpi);
     const int lh = static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
-    const stun::graphics::LocalLayerSource source{20,15,44.25f,28.75f};
+    const gUIkits::graphics::LocalLayerSource source{20,15,44.25f,28.75f};
     const auto plan = renderer.select_local_gaussian_layer(
         static_cast<float>(lw),static_cast<float>(lh),1,0.75f,false,2.0f,source);
     check_true(plan.has_value());
@@ -448,15 +448,15 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
     // Always isolate source draws, a different allocation origin and
     // nearby image edges on the same physical surface. Every comparison
     // uses the same full-frame oracle and same per-component tolerance.
-    const auto draw = [&](bool local, const stun::graphics::LocalLayerSelection& selected,
+    const auto draw = [&](bool local, const gUIkits::graphics::LocalLayerSelection& selected,
                           bool rounded, bool raster, float delta) {
       renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),1);
       renderer.clear({0,0,0,1});
       if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,selected);
       else renderer.begin_gaussian_layer(.75f,2.0f);
       if (rounded)
-        renderer.draw_rect(20,15,12,10,3,stun::graphics::Paint::solid(stun::graphics::Color{1,0,0,1}),
-                           stun::graphics::Paint::none(),0);
+        renderer.draw_rect(20,15,12,10,3,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,0,0,1}),
+                           gUIkits::graphics::Paint::none(),0);
       if (raster) {
         renderer.save();
         renderer.translate(3.5f,-2.25f);
@@ -471,7 +471,7 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
       return pixels;
     };
     const auto compare = [&](const char* name, const auto& full, const auto& local,
-                             const stun::graphics::LocalLayerSelection& selected) {
+                             const gUIkits::graphics::LocalLayerSelection& selected) {
       check_equal(full.size(),local.size());
       if (full.size() != local.size()) return false;
       std::size_t mismatches = 0;
@@ -527,7 +527,7 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
       // the painted content exactly unchanged.
       const auto expanded = renderer.select_local_gaussian_layer(
           static_cast<float>(lw),static_cast<float>(lh),1,.75f,false,2.0f,
-          stun::graphics::LocalLayerSource{17,12,47.25f,31.75f});
+          gUIkits::graphics::LocalLayerSource{17,12,47.25f,31.75f});
       check_true(expanded.has_value());
       if (expanded)
         compare("mixed-expanded-bound",full,draw(true,*expanded,true,true,0),*expanded);
@@ -552,19 +552,19 @@ void validate_mixed_local_gaussian_selection(gcanvas::Context& context,
   check_equal(total_mismatches,std::size_t{0});
 }
 
-void validate_prepared_local_text(gcanvas::Context& context, stun::graphics::Renderer& renderer) {
+void validate_prepared_local_text(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer) {
   const auto saved = context.metrics();
   const std::string text = "j W\nFlex";
-  const auto transform = stun::graphics::make_translation(3.25f,-1.5f);
+  const auto transform = gUIkits::graphics::make_translation(3.25f,-1.5f);
   for (const float dpi : {1.0f,1.25f,2.0f}) {
     const int lw = static_cast<int>(kCanvasWidth/dpi);
     const int lh = static_cast<int>(kCanvasHeight/dpi);
     context.set_metrics({lw,lh,1.0f,1.0f,0.0f,0.0f,dpi});
     const auto proof = renderer.prepare_local_text(text,10.25f,6.5f,
-                                                   "sans-serif",18,false,transform,stun::graphics::Color::White,1.0f,{},{});
+                                                   "sans-serif",18,false,transform,gUIkits::graphics::Color::White,1.0f,{},{});
     check_true(proof.has_value());
     if (!proof) continue;
-    const stun::graphics::LocalLayerSource source{
+    const gUIkits::graphics::LocalLayerSource source{
       (std::min)(proof->source.left,10.0f),(std::min)(proof->source.top,10.0f),
       (std::max)(proof->source.right,24.0f),(std::max)(proof->source.bottom,23.0f)};
     const auto plan = renderer.select_local_gaussian_layer(lw,lh,1,.75f,false,2.0f,source);
@@ -575,11 +575,11 @@ void validate_prepared_local_text(gcanvas::Context& context, stun::graphics::Ren
       renderer.clear({0,0,0,1});
       if (local) renderer.begin_local_gaussian_layer(.75f,false,2.0f,*plan);
       else renderer.begin_gaussian_layer(.75f,2.0f);
-      renderer.draw_rect(10,10,14,13,0,stun::graphics::Paint::solid(stun::graphics::Color{1,0,0,1}),
-                         stun::graphics::Paint::none(),0);
+      renderer.draw_rect(10,10,14,13,0,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,0,0,1}),
+                         gUIkits::graphics::Paint::none(),0);
       renderer.set_transform(transform);
       if (local) proof->replay(renderer);
-      else renderer.draw_text(text,10.25f,6.5f,"sans-serif",18,false,stun::graphics::Color::White);
+      else renderer.draw_text(text,10.25f,6.5f,"sans-serif",18,false,gUIkits::graphics::Color::White);
       renderer.end_layer();
       renderer.end_frame();
       auto pixels=context.read_pixels();
@@ -608,7 +608,7 @@ void validate_prepared_local_text(gcanvas::Context& context, stun::graphics::Ren
 #if defined(GUIKITS_MIXED_GPU_TESTS)
 // Exercise the actual command compiler/selection/replay path. Full oracle
 // emits the identical drawing sequence directly through the native adapter.
-void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Renderer& native,
+void validate_mixed_command_replay(gcanvas::Context& context, gUIkits::graphics::Renderer& native,
                                    gcanvas::Backend backend) {
   const std::string image = "guikits-mixed-command-image.ppm";
   {
@@ -630,9 +630,9 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
     for (const float shift : {0.0f,11.5f}) {
       // The root marker and parent clip are not part of the isolated source.
       const auto root = [&](auto& target) {
-        target.clear(stun::graphics::Color{0,0,0,1});
-        target.draw_rect(3,3,6,6,0,stun::graphics::Paint::solid(stun::graphics::Color{0,0,1,1}),
-                         stun::graphics::Paint::none(),0);
+        target.clear(gUIkits::graphics::Color{0,0,0,1});
+        target.draw_rect(3,3,6,6,0,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{0,0,1,1}),
+                         gUIkits::graphics::Paint::none(),0);
         target.clip_rect(10,8,108,68);
       };
       const auto child = [&](auto& target) {
@@ -646,14 +646,14 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
           target.translate(-26,-20);
         }
         if (affine) {
-          stun::graphics::LinearGradient red(.20f,.15f,.32f,.25f);
-          red.add_stop(0,stun::graphics::Color{1,0,0,1});
-          red.add_stop(1,stun::graphics::Color{1,.12f,0,1});
-          target.draw_rect(20,15,12,10,3,stun::graphics::Paint(red),
-                           stun::graphics::Paint::solid(stun::graphics::Color{1,.3f,0,1}),1.5f);
+          gUIkits::graphics::LinearGradient red(.20f,.15f,.32f,.25f);
+          red.add_stop(0,gUIkits::graphics::Color{1,0,0,1});
+          red.add_stop(1,gUIkits::graphics::Color{1,.12f,0,1});
+          target.draw_rect(20,15,12,10,3,gUIkits::graphics::Paint(red),
+                           gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,.3f,0,1}),1.5f);
         } else {
-          target.draw_rect(20,15,12,10,3,stun::graphics::Paint::solid(stun::graphics::Color{1,0,0,1}),
-                           stun::graphics::Paint::none(),0);
+          target.draw_rect(20,15,12,10,3,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,0,0,1}),
+                           gUIkits::graphics::Paint::none(),0);
         }
         target.restore();
         target.save();
@@ -666,8 +666,8 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
         }
         target.set_global_alpha(.6f);
         if (affine) {
-          target.set_shadow(stun::graphics::Shadow::drop(2,3,1,stun::graphics::Color{0,1,1,.6f}));
-          target.set_blur(stun::graphics::BlurFilter(1));
+          target.set_shadow(gUIkits::graphics::Shadow::drop(2,3,1,gUIkits::graphics::Color{0,1,1,.6f}));
+          target.set_blur(gUIkits::graphics::BlurFilter(1));
           target.draw_image(image,24.75f,21.5f,16,9.5f);
         } else target.draw_image(image,24.75f,21.5f,16,9.5f);
         target.restore();
@@ -680,10 +680,10 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
           target.translate(-64,-24);
         }
         if (affine) {
-          target.set_shadow(stun::graphics::Shadow::inner(1,1,1,stun::graphics::Color{.5f,.5f,.5f,.4f}));
-          target.set_blur(stun::graphics::BlurFilter(.75f));
+          target.set_shadow(gUIkits::graphics::Shadow::inner(1,1,1,gUIkits::graphics::Color{.5f,.5f,.5f,.4f}));
+          target.set_blur(gUIkits::graphics::BlurFilter(.75f));
         }
-        target.draw_text("j W\nFlex",46.25f,9.5f,"sans-serif",15,false,stun::graphics::Color::White);
+        target.draw_text("j W\nFlex",46.25f,9.5f,"sans-serif",15,false,gUIkits::graphics::Color::White);
         target.restore();
         if (with_path) {
           target.save();
@@ -691,25 +691,25 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
           if (affine) {
             // Set an actual shear, including the inherited shift, then
             // compose rotate/nonuniform scale/translate in local space.
-            auto m=stun::graphics::make_translation(shift+30,52);
+            auto m=gUIkits::graphics::make_translation(shift+30,52);
             m.data[1]=.125f;
             target.set_transform(m);
             target.rotate(11);
             target.scale(.95f,1.05f);
             target.translate(-30,-52);
           }
-          stun::graphics::LinearGradient gradient(.20f,.44f,.40f,.61f);
-          gradient.add_stop(0.0f,stun::graphics::Color{1,0,1,1});
-          gradient.add_stop(1.0f,stun::graphics::Color{1,0,.4f,1});
+          gUIkits::graphics::LinearGradient gradient(.20f,.44f,.40f,.61f);
+          gradient.add_stop(0.0f,gUIkits::graphics::Color{1,0,1,1});
+          gradient.add_stop(1.0f,gUIkits::graphics::Color{1,0,.4f,1});
           const std::string path="M 20 44 C 24 39 35 42 40 48 L 37 61 Q 28 66 20 58 Z";
-          target.fill_path(path,stun::graphics::Paint(gradient));
-          target.stroke_path(path,stun::graphics::Paint::solid(stun::graphics::Color{1,1,0,1}),2.5f);
+          target.fill_path(path,gUIkits::graphics::Paint(gradient));
+          target.stroke_path(path,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,1,0,1}),2.5f);
           if (affine) {
-            target.draw_circle(48,52,4,stun::graphics::Paint::solid(stun::graphics::Color{0,1,0,1}),
-                               stun::graphics::Paint::solid(stun::graphics::Color::White),1);
-            target.draw_ellipse(62,53,6,3,stun::graphics::Paint::solid(stun::graphics::Color{0,0,1,1}),
-                                stun::graphics::Paint::none(),0);
-            target.draw_line(50,63,68,63,stun::graphics::Paint::solid(stun::graphics::Color{1,1,0,1}),2);
+            target.draw_circle(48,52,4,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{0,1,0,1}),
+                               gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White),1);
+            target.draw_ellipse(62,53,6,3,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{0,0,1,1}),
+                                gUIkits::graphics::Paint::none(),0);
+            target.draw_line(50,63,68,63,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,1,0,1}),2);
           }
           target.restore();
         }
@@ -786,7 +786,7 @@ void validate_mixed_command_replay(gcanvas::Context& context, stun::graphics::Re
 
 // Query the same native font and glyph geometry as the actual draw, not
 // layout advances. Check every non-background pixel in the real framebuffer.
-void validate_text_quad_bounds(gcanvas::Context& context, stun::graphics::Renderer& renderer,
+void validate_text_quad_bounds(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer,
                                gcanvas::Backend backend) {
   const auto saved = context.metrics();
   auto& font = context.get_default_font();
@@ -845,7 +845,7 @@ void validate_text_quad_bounds(gcanvas::Context& context, stun::graphics::Render
 
 // A full-frame/local comparison alone can accept identically misplaced
 // clips. Check independently known physical edges, including DPI and offset.
-void validate_physical_rect_clip(gcanvas::Context& context, stun::graphics::Renderer& renderer,
+void validate_physical_rect_clip(gcanvas::Context& context, gUIkits::graphics::Renderer& renderer,
                                  gcanvas::Backend backend) {
   const auto saved=context.metrics();
   for (const float dpi : {1.0f,1.25f,2.0f}) {
@@ -855,13 +855,13 @@ void validate_physical_rect_clip(gcanvas::Context& context, stun::graphics::Rend
     renderer.begin_frame(static_cast<float>(lw),static_cast<float>(lh),dpi);
     renderer.clear({0,0,0,1});
     renderer.clip_rect(6.0f,5.0f,16.0f,12.0f);
-    renderer.draw_rect(0,0,60,50,0,stun::graphics::Paint::solid(stun::graphics::Color{1,0,0,1}),
-                       stun::graphics::Paint::none(),0);
+    renderer.draw_rect(0,0,60,50,0,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1,0,0,1}),
+                       gUIkits::graphics::Paint::none(),0);
     renderer.reset_clip();
     // A zero-area clip must not leak a fractional pixel.
     renderer.clip_rect(31.5f,8.5f,0,10);
-    renderer.draw_rect(25,0,30,30,0,stun::graphics::Paint::solid(stun::graphics::Color{0,1,0,1}),
-                       stun::graphics::Paint::none(),0);
+    renderer.draw_rect(25,0,30,30,0,gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{0,1,0,1}),
+                       gUIkits::graphics::Paint::none(),0);
     renderer.reset_clip();
     renderer.end_frame();
     const auto pixels=context.read_pixels();
@@ -888,7 +888,7 @@ void validate_physical_rect_clip(gcanvas::Context& context, stun::graphics::Rend
 // coverage against its physical bounds and exercise exact prepared replay
 // inside the existing local Gaussian executor without a second parser.
 #if defined(GCANVAS_ENABLE_SHADER_RUNTIME)
-void validate_prepared_path_geometry(gcanvas::Context& context,stun::graphics::Renderer& renderer,
+void validate_prepared_path_geometry(gcanvas::Context& context,gUIkits::graphics::Renderer& renderer,
                                      gcanvas::Backend backend) {
   const auto saved=context.metrics();
   const auto path=gcanvas::Path::from_svg(
@@ -915,7 +915,7 @@ void validate_prepared_path_geometry(gcanvas::Context& context,stun::graphics::R
     const gcanvas::LayerPixelRect support{
         (std::min)(f.x0,t.x0),(std::min)(f.y0,t.y0),
         (std::max)(f.x1,t.x1),(std::max)(f.y1,t.y1)};
-    const stun::graphics::LocalLayerSource source{
+    const gUIkits::graphics::LocalLayerSource source{
         static_cast<float>(support.x0)/dpi,static_cast<float>(support.y0)/dpi,
         static_cast<float>(support.x1)/dpi,static_cast<float>(support.y1)/dpi};
     const auto selection=renderer.select_local_gaussian_layer(lw,lh,dpi,.75f,false,2.0f,source);
@@ -989,7 +989,7 @@ void validate_backend(gcanvas::Backend backend) {
 
   auto window = gcanvas::Window::create(config);
   gcanvas::Context& context = window->create_context();
-  auto renderer = stun::graphics::gcanvas::create_renderer(context);
+  auto renderer = gUIkits::graphics::gcanvas::create_renderer(context);
 
   const int framebuffer_width = context.get_width();
   const int framebuffer_height = context.get_height();
@@ -1025,33 +1025,33 @@ void validate_backend(gcanvas::Backend backend) {
   auto instance = charts::ui::PlotScene::create(kCanvasWidth, kCanvasHeight);
   auto& arena_for_plot = *instance->object_allocator();
   auto* root = instance->scene()->root();
-  auto* row = stun::tree::Group::create(arena_for_plot);
+  auto* row = gUIkits::tree::Group::create(arena_for_plot);
   row->set_position(10.0f, 20.0f);
   row->set_layout_size(140.0f, 40.0f);
-  row->set_layout(stun::layout::LayoutMode::Flex);
+  row->set_layout(gUIkits::layout::LayoutMode::Flex);
   row->set_gap(8.0f);
   row->set_padding(4.0f);
   root->add_child(row);
 
-  auto* first = row->add<stun::tree::Shape>();
+  auto* first = row->add<gUIkits::tree::Shape>();
   first->set_rect(20.0f, 10.0f);
-  first->set_fill(stun::graphics::Color::from_hex("#ff3333"));
-  auto* second = row->add<stun::tree::Shape>();
+  first->set_fill(gUIkits::graphics::Color::from_hex("#ff3333"));
+  auto* second = row->add<gUIkits::tree::Shape>();
   second->set_rect(30.0f, 12.0f);
-  second->set_fill(stun::graphics::Color::from_hex("#33cc66"));
+  second->set_fill(gUIkits::graphics::Color::from_hex("#33cc66"));
   second->set_opacity(0.5f);
 
-  auto* label = root->add<stun::tree::Text>();
+  auto* label = root->add<gUIkits::tree::Text>();
   label->set_position(200.0f, 30.0f);
   label->set_content("Plot");
   label->set_font_size(16.0f);
   label->set_font_family("sans-serif");
-  label->set_color(stun::graphics::Color::White);
+  label->set_color(gUIkits::graphics::Color::White);
 
-  auto* marker = root->add<stun::tree::Shape>();
+  auto* marker = root->add<gUIkits::tree::Shape>();
   marker->set_position(180.0f, 12.0f);
   marker->set_rect(10.0f, 10.0f);
-  marker->set_fill(stun::graphics::Color::from_hex("#3366ff"));
+  marker->set_fill(gUIkits::graphics::Color::from_hex("#3366ff"));
 
   auto pixels = render_scene(context, *renderer, instance->scene());
   check_true(is_red(sample_pixel(pixels, backend, 20, 28)));
@@ -1060,19 +1060,19 @@ void validate_backend(gcanvas::Backend backend) {
   check_true(is_background(sample_pixel(pixels, backend, 38, 28)));
   check_true(region_has_text(pixels, backend));
 
-  instance->animate(*marker, stun::tree::PropertyID::X, 0.0f, 1.0f, 180.0f, 220.0f);
+  instance->animate(*marker, gUIkits::tree::PropertyID::X, 0.0f, 1.0f, 180.0f, 220.0f);
   instance->advance(0.5f);
   pixels = render_scene(context, *renderer, instance->scene());
   check_true(is_background(sample_pixel(pixels, backend, 185, 17)));
   // EaseOutCubic(0.5) = 0.875, so the 10px marker starts at x=215.
   check_true(is_blue(sample_pixel(pixels, backend, 220, 17)));
 
-  stun::tree::ArenaAllocator arena(4096);
+  gUIkits::tree::ArenaAllocator arena(4096);
   pixels = render_scene(context, *renderer, build_clip_scene(arena));
   check_true(is_red(sample_pixel(pixels, backend, 85, 85)));
   check_true(is_background(sample_pixel(pixels, backend, 108, 85)));
 
-  stun::tree::ArenaAllocator shadow_arena(4096);
+  gUIkits::tree::ArenaAllocator shadow_arena(4096);
   pixels = render_scene(context, *renderer, build_shadow_scene(shadow_arena));
   const Pixel rect_shadow = sample_pixel(pixels, backend, 70, 68);
   const Pixel rect_falloff = sample_pixel(pixels, backend, 78, 68);
@@ -1088,33 +1088,33 @@ void validate_backend(gcanvas::Backend backend) {
       "<rect width='16' height='8' fill='#ff0000'/></svg>";
   renderer->begin_frame(static_cast<float>(kCanvasWidth),
                         static_cast<float>(kCanvasHeight), 1.0f);
-  renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
-  renderer->set_shadow(stun::graphics::Shadow::drop(
-      8.0f, 0.0f, 2.0f, stun::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}));
+  renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  renderer->set_shadow(gUIkits::graphics::Shadow::drop(
+      8.0f, 0.0f, 2.0f, gUIkits::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}));
   renderer->fill_path("M20 108 C30 100 42 106 40 120 C36 130 22 128 20 108 Z",
-                      stun::graphics::Paint::solid(stun::graphics::Color::White));
-  renderer->set_shadow(stun::graphics::Shadow::drop(
-      0.0f, 8.0f, 2.0f, stun::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}));
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White));
+  renderer->set_shadow(gUIkits::graphics::Shadow::drop(
+      0.0f, 8.0f, 2.0f, gUIkits::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}));
   renderer->draw_ellipse(78.0f, 114.0f, 12.0f, 6.0f,
-                         stun::graphics::Paint::solid(stun::graphics::Color::White),
-                         stun::graphics::Paint::none(), 0.0f);
-  renderer->set_shadow(stun::graphics::Shadow::drop(
-      8.0f, 0.0f, 2.0f, stun::graphics::Color{1.0f, 1.0f, 0.0f, 1.0f}));
+                         gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White),
+                         gUIkits::graphics::Paint::none(), 0.0f);
+  renderer->set_shadow(gUIkits::graphics::Shadow::drop(
+      8.0f, 0.0f, 2.0f, gUIkits::graphics::Color{1.0f, 1.0f, 0.0f, 1.0f}));
   renderer->draw_svg_data(shadow_svg, 112.0f, 108.0f, 16.0f, 8.0f);
-  renderer->set_shadow(stun::graphics::Shadow::drop(
-      8.0f, 0.0f, 2.0f, stun::graphics::Color{1.0f, 0.0f, 1.0f, 1.0f}));
+  renderer->set_shadow(gUIkits::graphics::Shadow::drop(
+      8.0f, 0.0f, 2.0f, gUIkits::graphics::Color{1.0f, 0.0f, 1.0f, 1.0f}));
   renderer->draw_text("GPU", 150.0f, 102.0f, "sans-serif", 18.0f, false,
-                      stun::graphics::Color::White);
-  renderer->set_shadow(stun::graphics::Shadow::inner(
-      4.0f, 0.0f, 6.0f, stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}));
+                      gUIkits::graphics::Color::White);
+  renderer->set_shadow(gUIkits::graphics::Shadow::inner(
+      4.0f, 0.0f, 6.0f, gUIkits::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}));
   renderer->draw_rect(220.0f, 104.0f, 30.0f, 20.0f, 3.0f,
-                      stun::graphics::Paint::solid(stun::graphics::Color::White),
-                      stun::graphics::Paint::none(), 0.0f);
-  renderer->set_shadow(stun::graphics::Shadow::inner(
-      0.0f, 4.0f, 5.0f, stun::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}));
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White),
+                      gUIkits::graphics::Paint::none(), 0.0f);
+  renderer->set_shadow(gUIkits::graphics::Shadow::inner(
+      0.0f, 4.0f, 5.0f, gUIkits::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}));
   renderer->draw_ellipse(282.0f, 114.0f, 14.0f, 9.0f,
-                         stun::graphics::Paint::solid(stun::graphics::Color::White),
-                         stun::graphics::Paint::none(), 0.0f);
+                         gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White),
+                         gUIkits::graphics::Paint::none(), 0.0f);
   renderer->clear_shadow();
   renderer->end_frame();
   pixels = context.read_pixels();
@@ -1141,26 +1141,26 @@ void validate_backend(gcanvas::Backend backend) {
 
   renderer->begin_frame(static_cast<float>(kCanvasWidth),
                         static_cast<float>(kCanvasHeight), 1.0f);
-  renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
   renderer->save();
   renderer->clip_rect(20.0f, 20.0f, 25.0f, 30.0f);
-  renderer->set_shadow(stun::graphics::Shadow::inner(
-      7.0f, 0.0f, 2.0f, stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}));
+  renderer->set_shadow(gUIkits::graphics::Shadow::inner(
+      7.0f, 0.0f, 2.0f, gUIkits::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f}));
   renderer->fill_path("M20 20 L62 20 L62 50 L20 50 Z",
-                      stun::graphics::Paint::solid(stun::graphics::Color::White));
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White));
   renderer->restore();
-  renderer->set_shadow(stun::graphics::Shadow::inner(
-      7.0f, 0.0f, 2.0f, stun::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}));
+  renderer->set_shadow(gUIkits::graphics::Shadow::inner(
+      7.0f, 0.0f, 2.0f, gUIkits::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f}));
   renderer->draw_svg_data(shadow_svg, 90.0f, 20.0f, 32.0f, 20.0f);
-  renderer->set_shadow(stun::graphics::Shadow::inner(
-      4.0f, 0.0f, 2.0f, stun::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}));
+  renderer->set_shadow(gUIkits::graphics::Shadow::inner(
+      4.0f, 0.0f, 2.0f, gUIkits::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f}));
   renderer->draw_text("GPU", 150.0f, 18.0f, "sans-serif", 24.0f, false,
-                      stun::graphics::Color::White);
-  renderer->set_shadow(stun::graphics::Shadow::inner(
-      5.0f, 0.0f, 2.0f, stun::graphics::Color{1.0f, 1.0f, 0.0f, 1.0f}));
+                      gUIkits::graphics::Color::White);
+  renderer->set_shadow(gUIkits::graphics::Shadow::inner(
+      5.0f, 0.0f, 2.0f, gUIkits::graphics::Color{1.0f, 1.0f, 0.0f, 1.0f}));
   renderer->draw_ellipse(255.0f, 35.0f, 18.0f, 10.0f,
-                         stun::graphics::Paint::none(),
-                         stun::graphics::Paint::solid(stun::graphics::Color::White), 5.0f);
+                         gUIkits::graphics::Paint::none(),
+                         gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), 5.0f);
   renderer->clear_shadow();
   renderer->end_frame();
   pixels = context.read_pixels();
@@ -1182,38 +1182,38 @@ void validate_backend(gcanvas::Backend backend) {
 
   renderer->begin_frame(static_cast<float>(kCanvasWidth),
                         static_cast<float>(kCanvasHeight), 1.0f);
-  renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
-  stun::graphics::Shadow contracted_outer = stun::graphics::Shadow::drop(
-      8.0f, 0.0f, 0.0f, stun::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f});
+  renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  gUIkits::graphics::Shadow contracted_outer = gUIkits::graphics::Shadow::drop(
+      8.0f, 0.0f, 0.0f, gUIkits::graphics::Color{1.0f, 0.0f, 0.0f, 1.0f});
   contracted_outer.spread = -3.0f;
   renderer->set_shadow(contracted_outer);
   renderer->fill_path("M20 20 L50 20 L50 50 L20 50 Z",
-                      stun::graphics::Paint::solid(stun::graphics::Color::White));
-  contracted_outer.color = stun::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f};
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White));
+  contracted_outer.color = gUIkits::graphics::Color{0.0f, 1.0f, 0.0f, 1.0f};
   contracted_outer.spread = -2.0f;
   renderer->set_shadow(contracted_outer);
   renderer->draw_svg_data(shadow_svg, 80.0f, 20.0f, 24.0f, 20.0f);
-  contracted_outer.color = stun::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f};
+  contracted_outer.color = gUIkits::graphics::Color{0.0f, 0.0f, 1.0f, 1.0f};
   contracted_outer.spread = -1.0f;
   renderer->set_shadow(contracted_outer);
   renderer->draw_text("GPU ", 140.0f, 18.0f, "sans-serif", 24.0f, false,
-                      stun::graphics::Color::White);
+                      gUIkits::graphics::Color::White);
 
-  stun::graphics::Shadow contracted_inset = stun::graphics::Shadow::inner(
-      8.0f, 0.0f, 0.0f, stun::graphics::Color{1.0f, 0.0f, 1.0f, 1.0f});
+  gUIkits::graphics::Shadow contracted_inset = gUIkits::graphics::Shadow::inner(
+      8.0f, 0.0f, 0.0f, gUIkits::graphics::Color{1.0f, 0.0f, 1.0f, 1.0f});
   contracted_inset.spread = -3.0f;
   renderer->set_shadow(contracted_inset);
   renderer->fill_path("M20 80 L50 80 L50 110 L20 110 Z",
-                      stun::graphics::Paint::solid(stun::graphics::Color::White));
-  contracted_inset.color = stun::graphics::Color{0.0f, 1.0f, 1.0f, 1.0f};
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White));
+  contracted_inset.color = gUIkits::graphics::Color{0.0f, 1.0f, 1.0f, 1.0f};
   contracted_inset.spread = -2.0f;
   renderer->set_shadow(contracted_inset);
   renderer->draw_svg_data(shadow_svg, 80.0f, 80.0f, 24.0f, 20.0f);
-  contracted_inset.color = stun::graphics::Color{1.0f, 1.0f, 0.0f, 1.0f};
+  contracted_inset.color = gUIkits::graphics::Color{1.0f, 1.0f, 0.0f, 1.0f};
   contracted_inset.spread = -1.0f;
   renderer->set_shadow(contracted_inset);
   renderer->draw_text("GPU ", 140.0f, 78.0f, "sans-serif", 24.0f, false,
-                      stun::graphics::Color::White);
+                      gUIkits::graphics::Color::White);
   renderer->clear_shadow();
   renderer->end_frame();
   pixels = context.read_pixels();
@@ -1246,7 +1246,7 @@ void validate_backend(gcanvas::Backend backend) {
       "<rect width='20' height='8' fill='#ff0000'/></svg>";
   renderer->begin_frame(static_cast<float>(kCanvasWidth),
                         static_cast<float>(kCanvasHeight), 1.0f);
-  renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
   renderer->save();
   renderer->translate(50.0f, 10.0f);
   renderer->rotate(90.0f);
@@ -1261,18 +1261,18 @@ void validate_backend(gcanvas::Backend backend) {
 
   renderer->begin_frame(static_cast<float>(kCanvasWidth),
                         static_cast<float>(kCanvasHeight), 1.0f);
-  renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
   renderer->translate(140.0f, 50.0f);
   renderer->rotate(45.0f);
   renderer->clip_rect(0.0f, 0.0f, 40.0f, 40.0f);
-  renderer->set_transform(stun::graphics::Transform{});
+  renderer->set_transform(gUIkits::graphics::Transform{});
   renderer->clip_rect(130.0f, 60.0f, 20.0f, 40.0f);
   renderer->draw_rect(105.0f, 45.0f, 70.0f, 70.0f, 0.0f,
-                      stun::graphics::Paint::solid(stun::graphics::Color::Red), stun::graphics::Paint::none(), 0.0f);
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Red), gUIkits::graphics::Paint::none(), 0.0f);
   renderer->fill_path("M 130 68 L 150 68 L 150 88 L 130 88 Z",
-                      stun::graphics::Paint::solid(stun::graphics::Color::Green));
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Green));
   renderer->draw_rect(105.0f, 45.0f, 20.0f, 20.0f, 0.0f,
-                      stun::graphics::Paint::solid(stun::graphics::Color::Red), stun::graphics::Paint::none(), 0.0f);
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Red), gUIkits::graphics::Paint::none(), 0.0f);
   renderer->end_frame();
   pixels = context.read_pixels();
   context.present_frame();
@@ -1282,12 +1282,12 @@ void validate_backend(gcanvas::Backend backend) {
 
   renderer->begin_frame(static_cast<float>(kCanvasWidth),
                         static_cast<float>(kCanvasHeight), 1.0f);
-  renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
   renderer->save();
   renderer->translate(75.0f, 5.0f);
   renderer->rotate(90.0f);
   renderer->draw_text("HI", 0.0f, 0.0f, "sans-serif", 24.0f, true,
-                      stun::graphics::Color::White);
+                      gUIkits::graphics::Color::White);
   renderer->restore();
   renderer->end_frame();
   pixels = context.read_pixels();
@@ -1298,28 +1298,28 @@ void validate_backend(gcanvas::Backend backend) {
 
   renderer->begin_frame(static_cast<float>(kCanvasWidth),
                         static_cast<float>(kCanvasHeight), 1.0f);
-  renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
-  renderer->set_blur(stun::graphics::BlurFilter{6.0f});
+  renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+  renderer->set_blur(gUIkits::graphics::BlurFilter{6.0f});
   renderer->draw_rect(40.0f, 60.0f, 20.0f, 16.0f, 2.0f,
-                      stun::graphics::Paint::solid(stun::graphics::Color::Red),
-                      stun::graphics::Paint::none(), 0.0f);
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Red),
+                      gUIkits::graphics::Paint::none(), 0.0f);
   renderer->draw_svg_data(shadow_svg, 100.0f, 60.0f, 16.0f, 8.0f);
   renderer->draw_text("GPU", 160.0f, 56.0f, "sans-serif", 20.0f, false,
-                      stun::graphics::Color::White);
-  stun::graphics::LinearGradient blur_gradient(2.6f, 0.0f, 3.0f, 0.0f);
-  blur_gradient.add_stop(0.0f, stun::graphics::Color::Red);
-  blur_gradient.add_stop(1.0f, stun::graphics::Color::Blue);
+                      gUIkits::graphics::Color::White);
+  gUIkits::graphics::LinearGradient blur_gradient(2.6f, 0.0f, 3.0f, 0.0f);
+  blur_gradient.add_stop(0.0f, gUIkits::graphics::Color::Red);
+  blur_gradient.add_stop(1.0f, gUIkits::graphics::Color::Blue);
   renderer->fill_path("M260 60 L300 60 L300 76 L260 76 Z",
-                      stun::graphics::Paint(blur_gradient));
+                      gUIkits::graphics::Paint(blur_gradient));
   renderer->save();
   renderer->clip_rect(30.0f, 108.0f, 20.0f, 20.0f);
   renderer->fill_path("M20 112 L60 112 L60 124 L20 124 Z",
-                      stun::graphics::Paint::solid(stun::graphics::Color{0.0f, 1.0f, 1.0f, 1.0f}));
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{0.0f, 1.0f, 1.0f, 1.0f}));
   renderer->restore();
   renderer->clear_blur();
   renderer->draw_rect(230.0f, 60.0f, 20.0f, 16.0f, 0.0f,
-                      stun::graphics::Paint::solid(stun::graphics::Color::Green),
-                      stun::graphics::Paint::none(), 0.0f);
+                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Green),
+                      gUIkits::graphics::Paint::none(), 0.0f);
   renderer->end_frame();
   pixels = context.read_pixels();
   context.present_frame();

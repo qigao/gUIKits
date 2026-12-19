@@ -36,6 +36,19 @@ int main() {
             auto tb=dotgraph::place_dot_nodes(&diagram,nodes,index,widths,heights,16,20);
             check(tb.nodes.size()==3 && tb.nodes[0].y<tb.nodes[1].y &&
                   tb.nodes[1].y<tb.nodes[2].y,"DOT top-to-bottom rank");
+#if __has_include(<glayout/compound.h>)
+            DotGraphNodeRef ref{};
+            ref.id=aid;
+            DotGraphSubGraph outer{}, inner{};
+            outer.is_cluster=inner.is_cluster=1;
+            outer.children=&inner;
+            outer.node_refs=inner.node_refs=&ref;
+            diagram.subgraphs=&outer;
+            auto nested=dotgraph::place_dot_nodes(&diagram,nodes,index,widths,heights,16,20);
+            check(nested.nodes[0].y >= 72-1e-7 && nested.nodes[0].x >= 40-1e-7,
+                  "DOT nested clusters retain both header and side paddings");
+            diagram.subgraphs=nullptr;
+#endif
             diagram.rankdir=DG_RANKDIR_RL;
             auto rl=dotgraph::place_dot_nodes(&diagram,nodes,index,widths,heights,16,20);
             check(rl.nodes[0].x>rl.nodes[1].x && rl.nodes[1].x>rl.nodes[2].x,
@@ -60,6 +73,19 @@ int main() {
             const std::vector<double> widths{24,48}, heights{18,30};
             auto tb=mermaid::flowchart::place_flowchart_nodes(&diagram,nodes,index,widths,heights,18,44);
             check(tb.nodes.size()==2 && tb.nodes[0].y<tb.nodes[1].y,"Mermaid top-to-bottom rank");
+#if __has_include(<glayout/compound.h>)
+            FlowchartNodeRef ref{};
+            ref.id=aid;
+            FlowchartSubGraph outer{}, inner{};
+            outer.children=&inner;
+            inner.node_refs=&ref;
+            diagram.subgraphs=&outer;
+            auto nested=mermaid::flowchart::place_flowchart_nodes(
+                &diagram,nodes,index,widths,heights,18,44);
+            check(nested.nodes[0].y >= 72-1e-7 && nested.nodes[0].x >= 40-1e-7,
+                  "Mermaid nested subgraphs retain both header and side paddings");
+            diagram.subgraphs=nullptr;
+#endif
             char left_to_right[]="LR";
             diagram.direction=left_to_right;
             auto lr=mermaid::flowchart::place_flowchart_nodes(&diagram,nodes,index,widths,heights,18,44);

@@ -54,14 +54,14 @@ GuiKitsDotGraphResult create_guikits_dotgraph(
     for (DotGraphNode* node = diagram->nodes; node; node = node->next) {
         const std::string label = dot_node_label(*node, diagram->node_defaults);
         const auto shape = dot_node_shape(*node, diagram->node_defaults);
-        stun::graphics::TextMetrics metrics{};
+        gUIkits::graphics::TextMetrics metrics{};
         const char separator = shape == DG_SHAPE_RECORD ? '|' : '\n';
         std::size_t start = 0;
         std::size_t end;
         do {
             end = label.find(separator, start);
             const auto part = label.substr(start, end - start);
-            stun::graphics::TextMetrics line{};
+            gUIkits::graphics::TextMetrics line{};
             if (!box.measure_text(part, options.font_family, options.font_size, false, line)) {
                 float visual_cols = 0.0f;
                 for (std::size_t bi = 0; bi < part.size();) {

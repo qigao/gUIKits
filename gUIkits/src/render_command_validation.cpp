@@ -51,12 +51,12 @@ class PayloadBudget {
     return true;
   }
 
-  bool stops(const std::vector<stun::graphics::ColorStop>& values) noexcept {
+  bool stops(const std::vector<gUIkits::graphics::ColorStop>& values) noexcept {
     if (values.size() > limits_.max_gradient_stops ||
-        values.size() > remaining_ / sizeof(stun::graphics::ColorStop)) {
+        values.size() > remaining_ / sizeof(gUIkits::graphics::ColorStop)) {
       return false;
     }
-    remaining_ -= values.size() * sizeof(stun::graphics::ColorStop);
+    remaining_ -= values.size() * sizeof(gUIkits::graphics::ColorStop);
     return true;
   }
 
@@ -78,8 +78,8 @@ bool finite_color(const Color& color) noexcept {
   return finite_values({color.r, color.g, color.b, color.a});
 }
 
-bool valid_stops(const std::vector<stun::graphics::ColorStop>& stops) noexcept {
-  return std::all_of(stops.begin(), stops.end(), [](const stun::graphics::ColorStop& stop) {
+bool valid_stops(const std::vector<gUIkits::graphics::ColorStop>& stops) noexcept {
+  return std::all_of(stops.begin(), stops.end(), [](const gUIkits::graphics::ColorStop& stop) {
     return std::isfinite(stop.offset) && finite_color(stop.color);
   });
 }

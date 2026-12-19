@@ -9,7 +9,7 @@
 
 namespace gUIkits::host {
 
-using stun::graphics::operator*;
+using gUIkits::graphics::operator*;
 
 inline Element* interaction_target_element(Box* box) {
   if (!box) return nullptr;
@@ -175,7 +175,7 @@ inline bool focused_text_input_caret_anchor(Box* box, float& x, float& y) {
 
   const auto screen_pos =
       detail::css_render_world_transform(focused) *
-      stun::graphics::Vec2(local_x, local_y + local_h);
+      gUIkits::graphics::Vec2(local_x, local_y + local_h);
   x = screen_pos.x;
   y = screen_pos.y;
   return true;

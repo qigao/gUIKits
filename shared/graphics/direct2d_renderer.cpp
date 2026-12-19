@@ -1,5 +1,6 @@
 #include <graphics/direct2d.h>
 #include <graphics/render_value_validation.h>
+#include "font_family.h"
 
 #include <gcanvas/svg.hpp>
 
@@ -26,7 +27,7 @@
   #define M_PI 3.14159265358979323846
 #endif
 
-namespace stun::graphics::d2d {
+namespace gUIkits::graphics::d2d {
 
 #ifdef _WIN32
 namespace {
@@ -1111,14 +1112,17 @@ private:
   }
 
   std::string resolve_font_family(const std::string &requested) const {
-    if (!requested.empty()) {
+    // DirectWrite takes one primary family and handles system fallback itself.
+    std::string_view stack(requested);
+    const auto primary = next_font_family(stack);
+    if (!primary.empty()) {
       std::lock_guard<std::mutex> lock(font_registry_mutex());
       auto &registry = font_registry();
-      auto it = registry.find(requested);
+      auto it = registry.find(primary);
       if (it != registry.end() && !it->second.empty()) {
         return it->second;
       }
-      return requested;
+      return primary;
     }
 
     {
@@ -1157,4 +1161,4 @@ std::unique_ptr<Renderer> create_renderer(ID2D1RenderTarget *render_target) {
 
 #endif
 
-} // namespace stun::graphics::d2d
+} // namespace gUIkits::graphics::d2d

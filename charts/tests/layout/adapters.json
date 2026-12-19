@@ -1,0 +1,70 @@
+{
+  "tests": {
+    "glayout_chart_adapter_tests": {
+      "private": {
+        "deps": [
+          "glayout"
+        ],
+        "includeDirs": [
+          "../../dotgraph/include",
+          "../../dotgraph/src",
+          "../../mermaid/flowchart/include",
+          "../../mermaid/flowchart/src"
+        ]
+      },
+      "sources": {
+        "files": [
+          "chart_adapter_test.cpp",
+          "../../dotgraph/src/dotgraph_layout.cpp",
+          "../../mermaid/flowchart/src/flowchart_layout.cpp"
+        ]
+      },
+      "name": "GraphChartAdaptersTests",
+      "labels": [
+        "charts"
+      ]
+    },
+    "glayout_infographic_tests": {
+      "private": {
+        "deps": [
+          "glayout"
+        ],
+        "includeDirs": [
+          "../../infographic/include/infographic"
+        ]
+      },
+      "sources": {
+        "files": [
+          "infographic_adapter_test.cpp",
+          "../../infographic/src/layout/layout_engine.cpp",
+          "../../infographic/src/ir/unified_infographic.cpp",
+          "../../infographic/src/ir/template_resolver.cpp"
+        ]
+      },
+      "name": "GraphInfographicAdapterTests",
+      "labels": [
+        "charts"
+      ]
+    },
+    "glayout_mindmap_tests": {
+      "private": {
+        "deps": [
+          "glayout"
+        ],
+        "includeDirs": [
+          "../../mermaid/mindmap/include"
+        ]
+      },
+      "sources": {
+        "files": [
+          "mindmap_adapter_test.cpp",
+          "../../mermaid/mindmap/src/mindmap_layout.cpp"
+        ]
+      },
+      "name": "GraphMindmapAdapterTests",
+      "labels": [
+        "charts"
+      ]
+    }
+  }
+}

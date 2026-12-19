@@ -1,13 +1,78 @@
 {
   "targets": {
+    "infographic_generated": {
+      "kind": "header_only",
+      "public": {
+        "includeDirs": [
+          "$builddir/generated/charts/infographic"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "infographic_parser_gen_grammar",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "src/parser/infographic_grammar.y"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_grammar.y"
+          ]
+        },
+        {
+          "name": "infographic_parser_gen_lemon",
+          "tool": "lemon",
+          "args": [
+            "-q",
+            "$builddir/generated/charts/infographic/infographic_grammar.y"
+          ],
+          "inputs": [
+            "$builddir/generated/charts/infographic/infographic_grammar.y",
+            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_grammar.c",
+            "$builddir/generated/charts/infographic/infographic_grammar.h"
+          ]
+        },
+        {
+          "name": "infographic_parser_gen_grammar_cpp",
+          "builtin": "copy_if_different",
+          "inputs": [
+            "$builddir/generated/charts/infographic/infographic_grammar.c"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_grammar.gen.cpp"
+          ]
+        },
+        {
+          "name": "infographic_lexer_gen_re2c",
+          "tool": "re2c",
+          "args": [
+            "-o",
+            "$builddir/generated/charts/infographic/infographic_lexer.gen.cpp",
+            "$moduledir/src/parser/infographic_lexer.re"
+          ],
+          "inputs": [
+            "src/parser/infographic_lexer.re",
+            "$builddir/generated/charts/infographic/infographic_grammar.h"
+          ],
+          "outputs": [
+            "$builddir/generated/charts/infographic/infographic_lexer.gen.cpp"
+          ]
+        }
+      ]
+    },
     "infographic": {
       "kind": "static",
       "public": {
         "deps": [
           "scene",
-          "chart_ui"
+          "chart_ui",
+          "infographic_generated"
         ],
         "includeDirs": [
+          "include",
           "include/infographic"
         ]
       },
@@ -15,19 +80,32 @@
         "deps": [
           "salts",
           "expression",
-          "glayout"
+          "glayout",
+          "gcanvas_core",
+          "gcanvas_svg"
+        ],
+        "includeDirs": [
+          "src/parser"
         ]
       },
       "sources": {
         "files": [
           "src/ir/unified_infographic.cpp",
+          "src/ir/template_resolver.cpp",
           "src/parser/unified_parser.cpp",
-          "src/flexinfographic_new.cpp",
+          "src/parser/brace_parser_driver.cpp",
+          "$builddir/generated/charts/infographic/infographic_grammar.gen.cpp",
+          "$builddir/generated/charts/infographic/infographic_lexer.gen.cpp",
+          "src/flexinfographic.cpp",
           "src/guikits_infographic.cpp",
           "src/infographic_component.cpp",
           "src/render_helpers.cpp",
-          "src/layout_renderer_factory.cpp",
           "src/layout/layout_engine.cpp",
+          "src/layout_renderer_factory.cpp",
+          "src/layout/text_measurer.cpp",
+          "src/layout/track_layout_solver.cpp",
+          "src/layout/proportional_layout_solver.cpp",
+          "src/layout/glayout_adapter.cpp",
           "src/layouts/bar_layout_renderer.cpp",
           "src/layouts/circular_layout_renderer.cpp",
           "src/layouts/funnel_layout_renderer.cpp",
@@ -43,7 +121,11 @@
           "src/renderer/sequence_renderer.cpp",
           "src/renderer/compare_renderer.cpp",
           "src/renderer/chart_renderer.cpp",
-          "src/renderer/hierarchy_renderer.cpp"
+          "src/renderer/hierarchy_renderer.cpp",
+          "src/renderer/rough_stylizer.cpp",
+          "src/renderer/svg_emitter.cpp",
+          "src/renderer/gcanvas_emitter.cpp",
+          "src/renderer/plot_scene_emitter.cpp"
         ]
       },
       "variants": [
@@ -98,7 +180,7 @@
       },
       "sources": {
         "files": [
-          "examples/new_templates_test.cpp"
+          "tests/layouts_test.cpp"
         ]
       },
       "variants": [
@@ -122,6 +204,7 @@
     "infographic_tests": {
       "private": {
         "deps": [
+          "tinytest",
           "infographic"
         ]
       },
@@ -144,6 +227,37 @@
         }
       ],
       "name": "InfographicTests",
+      "labels": [
+        "charts"
+      ]
+    },
+    "infographic_scene_emitters_test": {
+      "private": {
+        "deps": [
+          "infographic",
+          "scene",
+          "tinytest"
+        ]
+      },
+      "sources": {
+        "files": [
+          "tests/test_scene_emitters.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "name": "InfographicSceneEmittersTest",
       "labels": [
         "charts"
       ]

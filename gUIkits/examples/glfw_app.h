@@ -80,7 +80,7 @@ public:
 #endif
 
         canvas_ = guikits_examples::create_vulkan_canvas(window_);
-        renderer_ = stun::graphics::gcanvas::create_renderer(*canvas_);
+        renderer_ = gUIkits::graphics::gcanvas::create_renderer(*canvas_);
         if (!renderer_) {
             std::cerr << "Renderer creation failed" << std::endl;
             return false;
@@ -130,7 +130,7 @@ public:
     float mouse_y() const { return (float)mouse_y_; }
 
     // Accessors
-    stun::graphics::Renderer* renderer() { return renderer_.get(); }
+    gUIkits::graphics::Renderer* renderer() { return renderer_.get(); }
     GLFWwindow* window() { return window_; }
     int width() const { return width_; }
     int height() const { return height_; }
@@ -369,7 +369,7 @@ private:
 
     GLFWwindow* window_ = nullptr;
     std::unique_ptr<gcanvas::Context> canvas_;
-    std::unique_ptr<stun::graphics::Renderer> renderer_;
+    std::unique_ptr<gUIkits::graphics::Renderer> renderer_;
     std::string current_cursor_name_ = "default";
     std::string current_color_scheme_ = "normal";
     GLFWcursor* arrow_cursor_ = nullptr;

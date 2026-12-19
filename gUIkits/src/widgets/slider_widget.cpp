@@ -276,8 +276,8 @@ void SliderWidget::update(float delta_ms, Element& elem) {
 
 void SliderWidget::update_value_from_position(float x, float y,
                                               const Element& elem) {
-    const stun::graphics::Vec2 local_pos =
-        detail::css_render_to_local(&elem, stun::graphics::Vec2(x, y));
+    const gUIkits::graphics::Vec2 local_pos =
+        detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(x, y));
     float relative_x = local_pos.x;
     float position = relative_x / elem.width();
     position = std::max(0.0f, std::min(1.0f, position));

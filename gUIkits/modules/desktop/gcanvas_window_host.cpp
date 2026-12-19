@@ -3,6 +3,10 @@
 #include "gUIkits/host_bridge.h"
 #include "graphics/gcanvas.h"
 
+#if __has_include(<gcanvas/backends/vulkan.hpp>) && __has_include(<vulkan/vulkan.h>)
+#include <gcanvas/backends/vulkan.hpp>
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -19,6 +23,14 @@ namespace {
 
 constexpr double kMillisecondsPerSecond = 1000.0;
 constexpr std::size_t kNativeListenerCount = 9;
+
+// A relocated SDK from before Window::refresh_rate_hz still supports explicit intervals.
+template<class Window>
+auto display_rate(Window &window, int) -> decltype(window.refresh_rate_hz()) {
+  return window.refresh_rate_hz();
+}
+template<class Window>
+int display_rate(Window &, long) { return 0; }
 
 void wake_gcanvas_event_loop(void *) noexcept {
   gcanvas::Window::trigger_events();
@@ -48,18 +60,22 @@ GCanvasWindowHostError validate_config(const GCanvasWindowHostConfig &config) {
                 GCanvasWindowHostStage::Configuration,
                 "gCanvas window scales must be finite and positive");
   }
-  if (config.window.backend != gcanvas::Backend::Vulkan) {
+  bool supported = config.window.backend == gcanvas::Backend::Vulkan;
+#if defined(__APPLE__) && __has_include(<gcanvas/backends/metal.hpp>)
+  supported = supported || config.window.backend == gcanvas::Backend::Metal;
+#endif
+  if (!supported) {
     return fail(GCanvasWindowHostErrorCode::InvalidConfiguration,
                 GCanvasWindowHostStage::Configuration,
-                "gCanvas window host requires the Vulkan backend");
+                "unsupported desktop gCanvas backend");
   }
   if (!std::isfinite(config.continuous_interval_seconds) ||
-      config.continuous_interval_seconds <= 0.0 ||
+      config.continuous_interval_seconds < 0.0 ||
       config.continuous_interval_seconds >
           static_cast<double>((std::numeric_limits<float>::max)())) {
     return fail(GCanvasWindowHostErrorCode::InvalidConfiguration,
                 GCanvasWindowHostStage::Configuration,
-                "continuous frame interval must be finite, positive, and fit in float");
+                "continuous frame interval must be finite, nonnegative, and fit in float");
   }
   constexpr double kMaximumFloatDeltaSeconds =
       static_cast<double>((std::numeric_limits<float>::max)()) /
@@ -122,10 +138,19 @@ struct GCanvasWindowHost::Impl {
   ~Impl() { teardown_noexcept(); }
 
   GCanvasWindowHostConfig config;
+  FrameTiming timing;
+  double period = 1.0 / 60.0;
+  FrameTiming::Clock::time_point refresh_at{};
+
+  void refresh_period(FrameTiming::Clock::time_point now) {
+    if (now < refresh_at) return;
+    period = FrameTiming::interval(display_rate(*window, 0), config.continuous_interval_seconds);
+    refresh_at = now + std::chrono::seconds(1);
+  }
   std::thread::id owner_thread;
   std::unique_ptr<gcanvas::Window> window;
   gcanvas::Context *context = nullptr;
-  std::unique_ptr<stun::graphics::Renderer> renderer;
+  std::unique_ptr<gUIkits::graphics::Renderer> renderer;
   std::unique_ptr<DesktopApplication> application;
   std::unique_ptr<ApplicationServiceDispatcher> service_dispatcher;
   std::unique_ptr<GCanvasApplicationInputRouter> input;
@@ -409,6 +434,8 @@ struct GCanvasWindowHost::Impl {
       return finish_shutdown();
     }
 
+    const auto started = FrameTiming::Clock::now();
+    refresh_period(started);
     auto drained = drain_service_completions();
     if (!drained) {
       record_failure(std::move(drained.error));
@@ -445,7 +472,8 @@ struct GCanvasWindowHost::Impl {
           static_cast<float>(delta_seconds * kMillisecondsPerSecond));
       application->box().update();
       window->synchronize_text_input(input->composition_target());
-      context->present_frame();
+      timing.present(started, period, [&] { context->present_frame(); });
+      timing.collect_gpu(*context);
     } catch (const std::exception &exception) {
       record_failure(fail(GCanvasWindowHostErrorCode::FrameFailed,
                           GCanvasWindowHostStage::Frame,
@@ -531,7 +559,7 @@ GCanvasWindowHost::create(GCanvasWindowHostConfig config,
 
   try {
     impl->renderer =
-        stun::graphics::gcanvas::create_renderer(*impl->context);
+        gUIkits::graphics::gcanvas::create_renderer(*impl->context);
     if (impl->renderer == nullptr) {
       return {{}, fail(GCanvasWindowHostErrorCode::RendererCreationFailed,
                        GCanvasWindowHostStage::RendererCreation,
@@ -624,6 +652,22 @@ bool GCanvasWindowHost::is_owner_thread() const noexcept {
   return impl_->is_owner_thread();
 }
 
+std::shared_ptr<gcanvas::vulkan::DeviceLease> GCanvasWindowHost::retain_vulkan_device() const {
+  if (!is_owner_thread() || backend() != gcanvas::Backend::Vulkan) {
+    throw std::logic_error("A Vulkan host on its owner thread is required");
+  }
+#ifdef GCANVAS_VULKAN_DEVICE_LEASE
+  return gcanvas::vulkan::retain_device();
+#else
+  throw std::logic_error("The linked gCanvas SDK lacks Vulkan device leases");
+#endif
+}
+
+FrameStats GCanvasWindowHost::frame_stats() const {
+  if (!is_owner_thread()) throw std::logic_error("frame_stats requires the window owner");
+  return impl_->timing.stats();
+}
+
 gcanvas::Backend GCanvasWindowHost::backend() const noexcept {
   return impl_->window->get_backend();
 }
@@ -637,7 +681,7 @@ void GCanvasWindowHost::update_rgba_image(const std::string& source, int width, 
   if (!is_owner_thread() || impl_->application->state() != DesktopApplicationState::Ready) {
     throw std::logic_error("RGBA images require a ready gCanvas window on its owner thread");
   }
-  stun::graphics::gcanvas::update_rgba_image(*impl_->renderer, source, width, height, pixels, bytes);
+  gUIkits::graphics::gcanvas::update_rgba_image(*impl_->renderer, source, width, height, pixels, bytes);
   impl_->application->box().invalidate();
 }
 
@@ -753,7 +797,6 @@ GCanvasWindowHostResult GCanvasWindowHost::run(
     return hook_result;
   }
 
-  previous = std::chrono::steady_clock::now();
   while (impl_->application->state() == DesktopApplicationState::Ready &&
          impl_->window->is_running()) {
     try {
@@ -761,8 +804,12 @@ GCanvasWindowHostResult GCanvasWindowHost::run(
       if (impl_->config.frame_mode == GCanvasWindowHostFrameMode::EventDriven) {
         impl_->window->wait_events();
       } else {
-        impl_->window->wait_events(
-            static_cast<float>(impl_->config.continuous_interval_seconds));
+        const auto now = FrameTiming::Clock::now();
+        impl_->refresh_period(now);
+        const double elapsed = std::chrono::duration<double>(now - previous).count();
+        const float remaining = static_cast<float>(FrameTiming::remaining(impl_->period, elapsed));
+        if (remaining > 0) impl_->window->wait_events(remaining);
+        else impl_->window->poll_events();
       }
     } catch (const std::exception &exception) {
       impl_->record_failure(fail(
@@ -782,6 +829,9 @@ GCanvasWindowHostResult GCanvasWindowHost::run(
         std::isfinite(raw_elapsed) && raw_elapsed > 0.0
             ? (std::min)(raw_elapsed, impl_->config.max_frame_delta_seconds)
             : 0.0;
+    if (impl_->config.frame_mode == GCanvasWindowHostFrameMode::Continuous &&
+        impl_->window->is_running())
+      impl_->timing.record_cadence(raw_elapsed, impl_->period);
     previous = now;
     if (auto hook_result = run_before_hook(now, elapsed); !hook_result) {
       return hook_result;

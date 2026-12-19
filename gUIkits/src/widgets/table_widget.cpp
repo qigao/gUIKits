@@ -270,7 +270,7 @@ void TableWidget::render_header(RenderCommandList& commands, const Element& elem
 
       // Column divider (interactive zone hint)
       char path[64];
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g 12 L %.4g %.4g",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g 12 L %.4g %.4g",
                                       x + col.width, x + col.width, header_height_ - 12);
       if (commands.capabilities().path_drawing) {
         commands.stroke_path(path, Paint::solid(divider_color), 1);
@@ -281,7 +281,7 @@ void TableWidget::render_header(RenderCommandList& commands, const Element& elem
 
   // Header bottom border
   char bottom_path[64];
-  stun::graphics::format_svg_path(bottom_path, sizeof(bottom_path), "M 0 %.4g L %.4g %.4g",
+  gUIkits::graphics::format_svg_path(bottom_path, sizeof(bottom_path), "M 0 %.4g L %.4g %.4g",
                                   header_height_, elem.width(), header_height_);
   if (commands.capabilities().path_drawing) {
     commands.stroke_path(bottom_path, Paint::solid(divider_color), 1);
@@ -347,7 +347,7 @@ void TableWidget::render_rows(RenderCommandList& commands, const Element& elem) 
     // Row divider
     if (i < static_cast<int>(rows_.size()) - 1) {
         char path[64];
-        stun::graphics::format_svg_path(path, sizeof(path), "M 0 %.4g L %.4g %.4g",
+        gUIkits::graphics::format_svg_path(path, sizeof(path), "M 0 %.4g L %.4g %.4g",
                                         y + row_height_, elem.width(), y + row_height_);
         if (commands.capabilities().path_drawing) {
           commands.stroke_path(path, Paint::solid(divider_color), 1);
@@ -359,8 +359,8 @@ void TableWidget::render_rows(RenderCommandList& commands, const Element& elem) 
 }
 
 bool TableWidget::handle_event(const Event& event, Element& elem) {
-  const stun::graphics::Vec2 local_pos =
-      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+  const gUIkits::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
   float local_x = local_pos.x;
   float local_y = local_pos.y;
 

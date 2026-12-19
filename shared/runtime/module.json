@@ -1,0 +1,19 @@
+{
+  "targets": {
+    "guikits_runtime": {
+      "kind": "static",
+      "sources": { "files": ["executor.cpp"] },
+      "public": { "includeDirs": ["include"] },
+      "private": { "deps": ["cmeta_cflow", "native_threads"] }
+    }
+  },
+  "tests": {
+    "test_guikits_runtime": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "private": { "deps": ["guikits_runtime", "tinytest"] },
+      "sources": { "files": ["executor_test.cpp"] },
+      "labels": ["shared", "runtime"],
+      "timeout": 30
+    }
+  }
+}

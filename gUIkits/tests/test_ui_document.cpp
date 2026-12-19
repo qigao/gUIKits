@@ -170,7 +170,7 @@ spec("gUIkits documents instantiate Box-owned Element trees") {
   }
 
   it("distinguishes element ids with colliding symbols") {
-    check(stun::graphics::Symbol("costarring") == stun::graphics::Symbol("liquid"));
+    check(gUIkits::graphics::Symbol("costarring") == gUIkits::graphics::Symbol("liquid"));
     const auto compiled = gUIkits::compile_ui_xml(R"(
       <ui name="Main" xmlns:on="urn:guikits:event">
         <div id="root">

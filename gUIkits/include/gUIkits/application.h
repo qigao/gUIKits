@@ -419,7 +419,7 @@ private:
 class DesktopApplicationBuilder final {
 public:
   /// @param renderer Borrowed renderer; null is valid for headless operation.
-  explicit DesktopApplicationBuilder(stun::graphics::Renderer *renderer = nullptr);
+  explicit DesktopApplicationBuilder(gUIkits::graphics::Renderer *renderer = nullptr);
   ~DesktopApplicationBuilder();
 
   DesktopApplicationBuilder(const DesktopApplicationBuilder &) = delete;
@@ -477,7 +477,7 @@ public:
   DesktopApplicationBuilder &script(std::string source, ScriptModuleFactory factory,
                                     std::string module_name = "guikits-application");
   /// Replaces the borrowed renderer used by subsequently built candidates.
-  DesktopApplicationBuilder &renderer(stun::graphics::Renderer *renderer) noexcept;
+  DesktopApplicationBuilder &renderer(gUIkits::graphics::Renderer *renderer) noexcept;
   DesktopApplicationBuilder &box_options(BoxOptions options);
   /// Borrowed host capability; retained across atomic application reload.
   DesktopApplicationBuilder &clipboard_port(clipboard::Port port);

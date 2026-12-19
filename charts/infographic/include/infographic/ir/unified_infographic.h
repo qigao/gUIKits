@@ -1,6 +1,8 @@
 #pragma once
 
 #include <string>
+#include <string_view>
+#include <cstdint>
 #include <vector>
 #include <memory>
 #include <unordered_map>
@@ -112,7 +114,65 @@ enum class TemplateType {
     ProcessStepByStep,
     ProcessHowToGuide,
     ProcessWorkflow,
-    ProcessTutorial
+    ProcessTutorial,
+
+    // Dynamic orthogonal composition sentinel (appended last to preserve ABI order)
+    CustomComposed
+};
+
+// Layout type - determines which layout algorithm to use
+enum class LayoutType : uint8_t {
+    Grid,       // Grid of cards
+    Row,        // Horizontal row
+    Column,     // Vertical column
+    Zigzag,     // Alternating left-right
+    Timeline,   // Horizontal timeline
+    Funnel,     // Funnel/pyramid shape
+    Circular,   // Circular arrangement
+    Tree,       // Hierarchical tree
+    Quadrant,   // 4-quadrant (SWOT style)
+    Pie,        // Pie chart
+    Bar,        // Bar chart
+    // Extended primitives eliminating information loss across all 70 templates
+    Sector,
+    Roadmap,
+    Snake,
+    Stairs,
+    Pyramid,
+    BinaryVs,
+    BilateralTree,
+    Line,
+    Wordcloud,
+    GeoMap,
+    FlowGraph
+};
+
+// Five-dimensional orthogonal template descriptor replacing 70 hard-coded branches.
+enum class FlowOrientation : uint8_t { Auto = 0, Horizontal, Vertical, Upward, Downward, LeftRight };
+enum class NodeChrome : uint8_t {
+    PlainText = 0, UnderlineText, SimpleCard, BadgeCard, CompactCard,
+    CandyCardLite, RibbonCard, SimpleFold, RoundedRectNode, CircleNode, CapsuleItem
+};
+enum class AccentWidget : uint8_t {
+    None = 0, Icon, PillBadge, Illus, DoneCheck, VsEmblem, CircularProgress, Cylinders, Pucks
+};
+enum class ConnectorStyle : uint8_t { None = 0, StraightLine, IconLine, Arrow, IconArrow, CurvedLine };
+enum class ElevationStyle : uint8_t { Flat = 0, TechOutline, Folded, Pseudo3D };
+
+struct TemplateDescriptor {
+    TemplateCategory category = TemplateCategory::List;
+    LayoutType layout = LayoutType::Grid;
+    FlowOrientation orientation = FlowOrientation::Auto;
+    NodeChrome chrome = NodeChrome::SimpleCard;
+    AccentWidget accent = AccentWidget::None;
+    ConnectorStyle connector = ConnectorStyle::None;
+    ElevationStyle elevation = ElevationStyle::Flat;
+    bool is_donut = false;
+};
+
+struct ResolvedTemplate {
+    TemplateType type = TemplateType::CustomComposed;
+    TemplateDescriptor descriptor{};
 };
 
 // Theme configuration
@@ -152,8 +212,9 @@ struct DataItem {
 // Main infographic structure - unified for all templates
 class UnifiedInfographic {
 public:
-    TemplateType template_type;
-    TemplateCategory category;
+    TemplateType template_type = TemplateType::ListGridBadgeCard;
+    TemplateCategory category = TemplateCategory::List;
+    TemplateDescriptor descriptor{};
     
     std::optional<std::string> title;
     std::optional<std::string> desc;
@@ -186,22 +247,12 @@ public:
     bool empty() const { return items.empty(); }
 };
 
-// Layout type - determines which layout algorithm to use
-enum class LayoutType {
-    Grid,       // Grid of cards
-    Row,        // Horizontal row
-    Column,     // Vertical column
-    Zigzag,     // Alternating left-right
-    Timeline,   // Horizontal timeline
-    Funnel,     // Funnel/pyramid shape
-    Circular,   // Circular arrangement
-    Tree,       // Hierarchical tree
-    Quadrant,   // 4-quadrant (SWOT style)
-    Pie,        // Pie chart
-    Bar         // Bar chart
-};
-
 // Template utilities
+std::optional<ResolvedTemplate> try_resolve_template(std::string_view template_name) noexcept;
+TemplateDescriptor get_template_descriptor(TemplateType type) noexcept;
+// Canonical kebab-case name from the descriptor registry ("" for unknown/sentinel types).
+std::string canonical_template_name(TemplateType type) noexcept;
+
 TemplateType string_to_template_type(const std::string& template_name);
 std::string template_type_to_string(TemplateType type);
 TemplateCategory get_template_category(TemplateType type);

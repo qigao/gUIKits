@@ -40,17 +40,17 @@ frequently breaks visual continuity.
 | Source and target | Accepted capability | Important boundary |
 | --- | --- | --- |
 | `glayout/graph.h` — gLayout core | stable node string ID and caller-order `Graph` / `Layout` | `Edge` is indexed by node position, has **no persistent edge ID, socket ID or editing history** |
-| `layered.h` — `Stun::GraphLayered` | deterministic SCC / layered placement | stateless whole-graph layout, `Options::max_nodes=4096` |
-| `projection.h`, `vpsc.h` — `Stun::GraphProjection`, `GraphVPSC` | exact hard pins; alignments; separations; collision avoidance; bounded verification | batch solver, no persistent edit-session cache |
-| `orthogonal.h`, `polyline.h` — `GraphOrthogonal`, `GraphPolyline` | rectangle-obstacle paths and validated exact terminal anchors, no hidden fallback | default `max_nodes=256`, `max_routes=1024`; routed edges are returned in request order |
-| `port_bindings.h` — `GraphPortBindings` | measured named ports → exact boundary side and fractional offset | rejects synthetic/interior/unmeasured sockets |
+| `layered.h` — `glayout::layout_layered` | deterministic SCC / layered placement | stateless whole-graph layout, `Options::max_nodes=4096` |
+| `projection.h`, `vpsc.h` — `glayout::project_graph`, `glayout::solve_vpsc` | exact hard pins; alignments; separations; collision avoidance; bounded verification | batch solver, no persistent edit-session cache |
+| `orthogonal.h`, `polyline.h` — `glayout::route_orthogonal`, `glayout::route_polyline` | rectangle-obstacle paths and validated exact terminal anchors, no hidden fallback | default `max_nodes=256`, `max_routes=1024`; routed edges are returned in request order |
+| `port_bindings.h` — `glayout::bind_named_ports` | measured named ports → exact boundary side and fractional offset | rejects synthetic/interior/unmeasured sockets |
 | `nudging.h` / `polyline_nudging.h` | bounded multi-edge local crossing/overlap improvement | not globally crossing-optimal or generally incremental |
 | `topology.h`, `topology_edits.h` | conservative signed crossing audit, optional explicit bend edits | not a universal drag gate: self-loops, ambiguous/shared paths and compound obstacles are not universally supported |
 | `charts/dotgraph/src/dotgraph_layout.cpp`, `guikits_dotgraph_snapshot.cpp` | parsed DOT → gLayout → immutable Box-owned visual snapshot | not a mutable editor; do **not** mutate/render the parser AST as editor state |
 
-NanoGUI consumes gLayout from the published Slate SDK. [gView v0.0.17](https://github.com/qigao/gView/releases/tag/v0.0.17)
+NanoGUI consumes gLayout from the published Slate SDK. [gView v0.0.18](https://github.com/qigao/gView/releases/tag/v0.0.18)
 Algorithm work remains tracked by #161.
-No forced `Stun::gLayout` monolith or solver/provider selector.
+No forced `gLayout` monolith or solver/provider selector.
 
 ## 3. Ownership and data flow
 
@@ -64,7 +64,7 @@ GraphEdit adapter/controller (UI-neutral data/geometry bridge, NOT a solver)
    edit delta -> affected nodes/obstacles/routes; route cache/validation
      | explicitly selects existing bounded algorithm
      v
-Stun gLayout (Layered / Projection / VPSC / Routing / Topology, as needed)
+gLayout (Layered / Projection / VPSC / Routing / Topology, as needed)
      | validated geometry tagged with input revision
      v
 GraphCanvas (gUIkits Widget, Box-owned semantic parts, viewport transform)

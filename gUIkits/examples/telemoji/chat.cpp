@@ -51,7 +51,7 @@ Chat::Chat(Json fixture) : data(std::move(fixture)), chats(data.at("chats")) {
 void Chat::select(int index) {
   active = index;
   current()["unread"] = 0;
-  thread_open = true;
+  open_thread();
   search_messages = false;
   popup = Popup::None;
   selected.clear();
@@ -197,6 +197,22 @@ bool Chat::typing() const {
   return preferences.demo_replies && std::any_of(responses_.begin(), responses_.end(), [&](const Response &response) {
     return response.chat == active && response.stage == 2;
   });
+}
+
+int Chat::next_wake_ms(Clock::time_point now) const {
+  auto next = Clock::time_point::max();
+  if (!toast.empty()) next = toast_until;
+  if (!highlight.empty()) next = (std::min)(next, highlight_until);
+  if (recording != Clock::time_point{}) {
+    const auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - recording);
+    next = (std::min)(next, recording + elapsed + 1s);
+  }
+  for (const auto &response : responses_) {
+    auto delay = response.stage == 0 ? 850ms : response.stage == 1 ? 1050ms : 2600ms;
+    next = (std::min)(next, response.started + delay);
+  }
+  if (next == Clock::time_point::max()) return -1;
+  return static_cast<int>((std::max)(0ms, std::chrono::ceil<std::chrono::milliseconds>(next - now)).count());
 }
 
 bool Chat::advance(Clock::time_point now) {

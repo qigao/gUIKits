@@ -25,7 +25,7 @@ extern "C" {
 }
 #endif
 
-namespace stun::expression {
+namespace gUIkits::expression {
 namespace {
 
 extern "C" double flex_mir_sin(double v) { return std::sin(v); }
@@ -1175,4 +1175,4 @@ bool MirExpressionProgram::uses_jit() const {
 #endif
 }
 
-} // namespace stun::expression
+} // namespace gUIkits::expression

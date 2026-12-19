@@ -160,7 +160,6 @@
         "deps": [
           "release_link",
           "gUIkits_widgets",
-          "gUIkits_daisyui",
           "gCharts"
         ],
         "includeDirs": [

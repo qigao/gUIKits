@@ -8,9 +8,6 @@
 #include <memory>
 #include <string>
 
-namespace flex {
-}
-
 namespace flex::modules::infographic {
 
 // Render context passed to all layout renderers

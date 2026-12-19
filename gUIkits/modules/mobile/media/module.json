@@ -1,0 +1,66 @@
+{
+  "targets": {
+    "guikits_mobile_media_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": "android", "arch": "arm64" },
+      "sources": { "files": ["test_media.cpp"] },
+      "private": { "deps": ["guikits_mobile_media"] },
+      "variants": [
+        { "when": { "features": ["turbo-playback"] }, "private": { "deps": ["guikits_mobile_playback"] } },
+        { "when": { "features": ["turbo-audio"] }, "private": { "deps": ["guikits_mobile_voice"] } },
+        { "when": { "features": ["turbo-video"] }, "private": { "deps": ["guikits_mobile_video"] } },
+        { "when": { "features": ["video-surface"] }, "private": {
+          "deps": ["guikits_video_surface", "guikits_android_hdr"], "libDirs": ["$vcpkgConfig/lib"], "libs": ["EGL"]
+        }},
+        { "when": { "features": ["turbo-camera"] }, "private": { "deps": ["guikits_mobile_camera"] } },
+        { "when": { "features": ["turbo-rtc"] }, "private": { "deps": ["guikits_mobile_rtc"] } }
+      ]
+    },
+    "guikits_mobile_media": {
+      "kind": "header_only",
+      "public": { "includeDirs": ["../include"] }
+    },
+    "guikits_mobile_video": {
+      "kind": "header_only",
+      "when": { "os": ["android", "ios"], "features": ["turbo-video"] },
+      "public": {
+        "deps": ["guikits_mobile_media"],
+        "defines": { "GUIKITS_TURBO_VIDEO": "1" },
+        "requiredIncludeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include/video"],
+        "libs": [
+          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libturbo_media_video_codec.a",
+          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libvpx.a",
+          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libopenh264.a",
+          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libx265.a",
+          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libde265.a"
+        ]
+      },
+      "variants": [
+        { "when": { "os": "android" }, "public": { "libs": ["log", "m", "dl"] } }
+      ]
+    },
+    "guikits_mobile_rtc": {
+      "kind": "header_only",
+      "when": { "os": "android", "arch": "arm64", "features": ["turbo-rtc"] },
+      "runtimeBins": [
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libturbo_media_rtc_client.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libturbo_media_rtc.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libturbo_media_datachannel.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libturbo_media_codec.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libSaltsICE.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libchttp_client.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libcnet.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libsalts_crypto.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libdata_bind.so",
+        "${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libsalts_parser_regex.so"
+      ],
+      "public": {
+        "deps": ["guikits_mobile_media", "salts"],
+        "defines": { "GUIKITS_TURBO_RTC": "1" },
+        "requiredIncludeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include/rtc"],
+        "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/rtc/libturbo_media_rtc_client.so"]
+      }
+    }
+  }
+}

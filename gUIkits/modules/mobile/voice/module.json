@@ -1,0 +1,51 @@
+{
+  "targets": {
+    "guikits_mobile_playback": {
+      "kind": "static",
+      "when": { "os": ["android", "ios"], "features": ["turbo-playback"] },
+      "sources": { "files": ["playback.cpp"] },
+      "public": {
+        "defines": { "GUIKITS_TURBO_PLAYBACK": "1" },
+        "deps": ["guikits_mobile_media", "salts"],
+        "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libturbo_media_capture_playback.a"]
+      },
+      "private": { "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"] },
+      "variants": [
+        { "when": { "os": "android" }, "public": {
+          "libs": ["OpenSLES", "android", "log", "dl", "m"]
+        }},
+        { "when": { "os": "ios" }, "public": {
+          "linkFlags": ["-Wl,-framework,AVFoundation", "-Wl,-framework,CoreAudio",
+            "-Wl,-framework,AudioToolbox", "-Wl,-framework,CoreFoundation"]
+        }}
+      ]
+    },
+    "guikits_mobile_voice": {
+      "kind": "static",
+      "when": { "os": ["android", "ios"], "features": ["turbo-audio"] },
+      "sources": { "files": ["audio.cpp", "voice.cpp"] },
+      "public": {
+        "defines": { "GUIKITS_TURBO_AUDIO": "1" },
+        "deps": ["guikits_mobile_playback"],
+        "libs": [
+          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libturbo_media_audio_codec.a",
+          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libopus.a"
+        ]
+      },
+      "private": { "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"] },
+      "variants": [
+        { "when": { "os": "android" }, "public": {
+          "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libyuv.a",
+                   "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libjpeg.a",
+                   "mediandk", "camera2ndk"],
+          "linkFlags": ["-Wl,--exclude-libs,libyuv.a:libjpeg.a:libopus.a"]
+        }},
+        { "when": { "os": "ios" }, "public": {
+          "deps": ["guikits_ios_voice_access"],
+          "linkFlags": ["-Wl,-framework,CoreMedia", "-Wl,-framework,CoreVideo",
+            "-Wl,-framework,ReplayKit", "-Wl,-framework,UIKit", "-Wl,-framework,CoreGraphics"]
+        }}
+      ]
+    }
+  }
+}

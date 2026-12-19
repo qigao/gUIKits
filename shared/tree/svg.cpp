@@ -2,10 +2,10 @@
  * SVG Node Implementation
  */
 
-#include <stun/tree/svg.h>
+#include <gUIkits/tree/svg.h>
 #include <graphics/renderer.h>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 
 void Svg::render(Renderer& renderer) {
     if (!visible()) return;
@@ -32,4 +32,4 @@ void Svg::render(Renderer& renderer) {
 
     renderer.restore();
 }
-} // namespace stun::tree
+} // namespace gUIkits::tree

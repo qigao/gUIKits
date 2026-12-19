@@ -173,7 +173,7 @@ void run_tint_mutations(gUIkits::ToadExecutionMode mode) {
 
   // Actual ImageWidget CPU command emission under the supplied profile.
   // This does not qualify a native backend or real window input.
-  stun::graphics::RendererCapabilities caps;
+  gUIkits::graphics::RendererCapabilities caps;
   caps.image_tint = true;
   image->set_layout_bounds(0, 0, 16, 16);
   gUIkits::RenderCommandList commands(caps);

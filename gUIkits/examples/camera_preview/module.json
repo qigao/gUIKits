@@ -1,0 +1,16 @@
+{
+  "targets": {
+    "guikits_android_camera_preview": {
+      "kind": "shared",
+      "when": { "os": "android", "arch": "arm64", "features": ["video-surface", "turbo-camera"] },
+      "sources": { "files": ["android_host.cpp"] },
+      "runtimeBins": ["${envPath:ANDROID_NDK_TOOLCHAIN_DIR}/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"],
+      "private": {
+        "deps": ["guikits_mobile_camera", "guikits_android_hdr", "guikits_video_surface", "gcanvas_android_egl"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["android", "log", "dl"],
+        "linkFlags": ["-Wl,-z,defs", "-Wl,-z,max-page-size=16384"]
+      }
+    }
+  }
+}

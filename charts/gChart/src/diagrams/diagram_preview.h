@@ -19,7 +19,7 @@ constexpr auto diagram_font = "sans-serif";
 class Diagram {
 public:
   explicit Diagram(gUIkits::Box &box, float width = diagram_width, float height = diagram_height);
-  stun::graphics::TextMetrics measure(std::string_view label, float size = 14.0f, bool bold = false) const;
+  gUIkits::graphics::TextMetrics measure(std::string_view label, float size = 14.0f, bool bold = false) const;
   void text(std::string_view label, float x, float y, float size = 14.0f,
             gUIkits::Color color = ink, bool bold = false);
   void center(std::string_view label, float x, float y, float size = 14.0f,

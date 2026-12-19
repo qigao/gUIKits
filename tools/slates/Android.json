@@ -1,5 +1,5 @@
 {
-  "env": ["ANDROID_NDK_TOOLCHAIN_DIR", "GUIKITS_ANDROID_VCPKG_ROOT", "RELAY_SOURCE_ROOT", "RELAY_ANDROID_MEDIA_ROOT"],
+  "env": ["GUIKITS_TURBOMEDIA_ROOT", "ANDROID_NDK_TOOLCHAIN_DIR", "GUIKITS_ANDROID_VCPKG_ROOT", "RELAY_SOURCE_ROOT", "RELAY_ANDROID_MEDIA_ROOT"],
   "platforms": {
     "android-arm64": {
       "os": "android",
@@ -29,6 +29,14 @@
       "toolchain": "android-ndk-arm64"
     },
     "android-notes": { "inherits": "android-arm64" },
+    "media-android-audio": { "inherits": "android-arm64", "features": ["turbo-playback", "turbo-audio"] },
+    "media-android-surface": { "inherits": "android-arm64", "features": ["video-frames", "video-surface"] },
+    "media-android-camera": { "inherits": "android-arm64", "features": ["video-frames", "video-surface", "turbo-camera"] },
+    "media-android-playback": { "inherits": "android-arm64", "features": ["turbo-playback"] },
+    "media-android-video": { "inherits": "android-arm64", "features": ["turbo-video"] },
+    "media-android-rtc": { "inherits": "android-arm64", "features": ["turbo-rtc"] },
+    "media-android-all": { "inherits": "android-arm64", "features": ["turbo-playback", "turbo-audio", "turbo-video", "turbo-rtc", "video-frames", "video-surface", "turbo-camera"] },
+    "telemoji-android-voice": { "inherits": "telemoji-android", "features": ["turbo-playback", "turbo-audio"] },
     "telemoji-android": { "inherits": "android-arm64" },
     "relay-android": { "inherits": "android-arm64", "features": ["relay-android"] }
   },

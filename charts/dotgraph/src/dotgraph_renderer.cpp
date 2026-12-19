@@ -23,7 +23,7 @@
 namespace dotgraph {
 
 // ============================================================================
-// Geometry evaluator — thin layer over stun::expression::Expr with shape variable bindings
+// Geometry evaluator — thin layer over gUIkits::expression::Expr with shape variable bindings
 // ============================================================================
 
 class GeometryEval {
@@ -67,10 +67,10 @@ public:
         return expr_.eval_points(pairs);
     }
 
-    static std::string fmt_d(double v) { return stun::expression::Expr::format_number(v); }
+    static std::string fmt_d(double v) { return gUIkits::expression::Expr::format_number(v); }
 
 private:
-    stun::expression::Expr expr_;
+    gUIkits::expression::Expr expr_;
 };
 
 // ============================================================================

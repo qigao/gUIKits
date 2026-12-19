@@ -1,0 +1,62 @@
+{
+  "targets": {
+    "guikits_video_frames": {
+      "kind": "static",
+      "when": { "os": ["android", "ios"], "features": ["video-frames"] },
+      "sources": { "files": ["video_frames.cpp"] },
+      "private": { "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"] },
+      "public": {
+        "deps": ["guikits_mobile_media"],
+        "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libyuv.a"]
+      },
+      "variants": [
+        { "when": { "os": "android" }, "public": { "linkFlags": ["-Wl,--exclude-libs,libyuv.a"] } }
+      ]
+    },
+    "guikits_video_surface": {
+      "kind": "static",
+      "when": { "os": ["android", "ios"], "features": ["video-surface"] },
+      "sources": { "files": ["video_surface.cpp"] },
+      "public": {
+        "deps": ["guikits_video_frames"],
+        "defines": { "GUIKITS_VIDEO_SURFACE": "1" }
+      },
+      "variants": [
+        { "when": { "os": "android" }, "public": { "deps": ["gcanvas_opengles"] } },
+        { "when": { "os": "ios" }, "public": { "deps": ["gcanvas_core"] } }
+      ]
+    },
+    "guikits_android_hdr": {
+      "kind": "static",
+      "when": { "os": "android", "features": ["video-surface"] },
+      "sources": { "files": ["android_hdr_surface.cpp", "hdr_renderer.cpp"] },
+      "public": {
+        "deps": ["guikits_mobile_media"],
+        "libs": ["EGL", "GLESv3", "android", "log"]
+      }
+    },
+    "guikits_mobile_camera": {
+      "kind": "static",
+      "when": { "os": ["android", "ios"], "features": ["turbo-camera"] },
+      "sources": { "files": ["video_capture.cpp"] },
+      "private": { "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"] },
+      "public": {
+        "deps": ["guikits_video_frames", "salts"],
+        "defines": { "GUIKITS_TURBO_CAMERA": "1" },
+        "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libturbo_media_capture_playback.a"]
+      },
+      "variants": [
+        { "when": { "os": "android" }, "public": {
+          "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libjpeg.a",
+                   "OpenSLES", "mediandk", "camera2ndk", "android", "log", "dl", "m"],
+          "linkFlags": ["-Wl,--exclude-libs,libjpeg.a"]
+        }},
+        { "when": { "os": "ios" }, "public": {
+          "linkFlags": ["-Wl,-framework,AVFoundation", "-Wl,-framework,CoreAudio",
+            "-Wl,-framework,AudioToolbox", "-Wl,-framework,CoreMedia", "-Wl,-framework,CoreVideo",
+            "-Wl,-framework,ReplayKit", "-Wl,-framework,UIKit", "-Wl,-framework,CoreGraphics"]
+        }}
+      ]
+    }
+  }
+}

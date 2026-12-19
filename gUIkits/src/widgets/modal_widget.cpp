@@ -224,7 +224,7 @@ void ModalWidget::render_header(RenderCommandList& commands, const Element& elem
     float y = dialog_y + header_height / 2;
     Color close_color = {0.39f, 0.39f, 0.39f, opacity_};
     char close_path[128];
-    stun::graphics::format_svg_path(close_path, sizeof(close_path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
+    gUIkits::graphics::format_svg_path(close_path, sizeof(close_path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
              x - 6, y - 6, x + 6, y + 6,
              x + 6, y - 6, x - 6, y + 6);
     if (commands.capabilities().path_drawing) {
@@ -234,7 +234,7 @@ void ModalWidget::render_header(RenderCommandList& commands, const Element& elem
 
   // Divider
   char path[128];
-  stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g",
+  gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g",
            dialog_x, dialog_y + header_height,
            dialog_x + dialog_w, dialog_y + header_height);
   if (commands.capabilities().path_drawing) {
@@ -258,8 +258,8 @@ bool ModalWidget::handle_event(const Event& event, Element& elem) {
     float dialog_x = bounds.x;
     float dialog_y = bounds.y;
 
-    const stun::graphics::Vec2 local_pos =
-        detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+    const gUIkits::graphics::Vec2 local_pos =
+        detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
     float local_x = local_pos.x;
     float local_y = local_pos.y;
 

@@ -32,7 +32,7 @@ bool valid_value(float value) noexcept {
     return normalized_channel(value);
 }
 
-bool valid_value(const stun::graphics::Color& value) noexcept {
+bool valid_value(const gUIkits::graphics::Color& value) noexcept {
     return normalized_channel(value.r) && normalized_channel(value.g) &&
            normalized_channel(value.b) && normalized_channel(value.a);
 }
@@ -42,9 +42,9 @@ const cmeta_type_desc* value_type() noexcept {
     if constexpr (std::is_same_v<T, float>) {
         return &cmeta_type_float;
     } else {
-        static_assert(std::is_same_v<T, stun::graphics::Color>,
+        static_assert(std::is_same_v<T, gUIkits::graphics::Color>,
                       "Every native value requires its canonical CMeta type");
-        return &stun::graphics::cmeta_type_color;
+        return &gUIkits::graphics::cmeta_type_color;
     }
 }
 

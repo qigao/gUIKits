@@ -225,13 +225,54 @@ public:
   }
 
   View view;
+  std::string pending_copy;
 
-  void invalidate() { canvas_->mark_paint_dirty(); }
+  void invalidate() {
+    view.invalidate_content();
+    canvas_->mark_paint_dirty();
+  }
+
+  bool input(const Event &event) {
+    // During transitions input is consumed without changing page contents.
+    if (chat_.pages.busy()) return true;
+    if (!view.input(event)) return false;
+    invalidate();
+    return true;
+  }
+
+  bool advance_navigation(double seconds, bool reduced) {
+    const float before = view.back_offset();
+    const bool popped = view.advance_back(seconds, reduced);
+    if (popped || before != view.back_offset()) {
+      for (auto *field : elements_)
+        field->set_presentation_offset(view.back_offset(), 0);
+      canvas_->mark_paint_dirty();
+    }
+    return popped;
+  }
+
+  bool poll_has_next() const {
+    const int field = focused_field();
+    return chat_.popup == Popup::Poll && field >= Question && field < Question + chat_.poll_options;
+  }
+
+  bool poll_return() {
+    if (!view.sheet_active() || chat_.popup != Popup::Poll || focused_field() < Question)
+      return false;
+    if (poll_has_next())
+      view.focus_poll(static_cast<Field>(focused_field() + 1));
+    else
+      box_.set_focus(canvas_);
+    invalidate();
+    return true;
+  }
 
   void sync_fields() {
+    if (chat_.popup != Popup::Poll && pending_focus_ >= Question) pending_focus_ = FieldCount;
     for (int i = 0; i < FieldCount; ++i) {
       const auto area = view.fields()[i];
       auto &element = *elements_[i];
+      element.set_presentation_offset(view.back_offset(), 0);
       if (area.w > 0 && area.h > 0) {
         element.set_custom_property("--field-x", px(area.x));
         element.set_custom_property("--field-y", px(area.y));
@@ -248,6 +289,8 @@ public:
       box_.set_focus(elements_[pending_focus_]);
       pending_focus_ = FieldCount;
     }
+    if (pending_focus_ == FieldCount && focused_field() >= Question)
+      view.note_poll_focus(static_cast<Field>(focused_field()));
     if (dark_ != chat_.dark)
       apply_theme();
   }
@@ -303,8 +346,7 @@ public:
         chat_.emoji_scroll = 0;
       changed = true;
     }
-    if (changed)
-      invalidate();
+    if (changed) invalidate();
     previous_second_ = seconds;
   }
 
@@ -329,23 +371,25 @@ private:
             [this](Field i) { pending_focus_ = i; },
             [this](std::string_view text) {
               try {
-                box_.clipboard_port().write_text(text);
+                if (view.mobile_interactions) pending_copy = std::string(text);
+                else box_.clipboard_port().write_text(text);
                 chat_.notify("Copied to clipboard", "📋");
               } catch (const std::exception &) {
                 chat_.notify("Clipboard unavailable", "📋");
               }
             },
             [this](const std::string &text, float size, bool bold, bool emoji) {
-              stun::graphics::TextMetrics metrics{};
-              return box_.measure_text(text, emoji ? get_emoji_font_name() : "sans-serif", size,
-                                       bold && !emoji, metrics)
-                         ? metrics.width
+              float width = 0;
+              const auto family = emoji ? get_emoji_font_name() : "sans-serif";
+              return box_.measure_text_width(text, family, size, bold && !emoji, width)
+                         ? width
                          : size * .52f * text.size();
             },
             [this] {
               if (!store_preferences(preferences_file_, chat_))
                 chat_.notify("Could not save settings", "⚠️");
-            }};
+            },
+            [this] { invalidate(); }};
   }
 };
 
@@ -367,10 +411,9 @@ DesktopApplicationBuilder make_builder(HostView *&ui) {
     callbacks.input = [&ui](NativeCanvasWidget &widget, const Event &event, Element &) {
       if (!ui)
         return false;
-      const bool handled = ui->view.input(event);
-      if (handled)
-        ui->invalidate();
-      if (event.type == EventType::TouchStart)
+      const bool handled = ui->input(event);
+      if (event.type == EventType::TouchStart ||
+          (ui->view.mobile_interactions && event.type == EventType::MouseDown))
         widget.request_pointer_capture();
       if (event.type == EventType::TouchEnd)
         widget.release_pointer_capture();
@@ -396,12 +439,12 @@ void bind_shortcuts(Box &box, Chat &chat, HostView &ui) {
     if (event.target != &element || !element.has_class("field") || event.type != EventType::KeyDown)
       return;
     if (event.key == KeyCode::Escape && chat.popup != Popup::None) {
-      chat.popup = Popup::None;
+      ui.view.dismiss_popup();
       ui.invalidate();
     }
     if (chat.popup == Popup::Poll &&
         (event.key == KeyCode::Enter || event.key == KeyCode::KeypadEnter)) {
-      ui.view.submit_poll();
+      if (!ui.poll_return()) ui.view.submit_poll();
       ui.invalidate();
     }
   });

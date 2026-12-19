@@ -559,7 +559,7 @@ public:
     for (const auto& [property_id, value] : elem->registered_style_colors()) {
       if (const auto* property = detail::style_property_descriptor(property_id)) {
         (void)detail::style_property_write(
-            *property, *elem->computed_style, &stun::graphics::cmeta_type_color, &value);
+            *property, *elem->computed_style, &gUIkits::graphics::cmeta_type_color, &value);
       }
     }
 

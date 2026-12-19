@@ -11,6 +11,11 @@ Gaussian blur. The broader authoring and effect contracts are tracked in
 [#414](https://github.com/qigao/gUIKits/issues/414).
 
 See the [native Tailwind examples](gUIkits/examples/README.md) for desktop and terminal applications.
+For Android and iOS, start with the [mobile porting guide](gUIkits/docs/MOBILE_PORTING.md).
+The [feature recipes](gUIkits/docs/MOBILE_FEATURES.md) cover Markdown, fonts,
+threading, saves, reminders and power management.
+See [release checks](gUIkits/docs/RELEASE_CHECKS.md) for Windows GPU lifecycle
+tests, Android device tests and release bundles.
 ToadStudio now lives in the Lucid repository under `ToadStudio/`.
 
 ## Application authoring and ownership
@@ -60,10 +65,19 @@ The application umbrella is [#1](https://github.com/qigao/gUIKits/issues/1).
 - `gUIkits/`: declarative UI, widgets, native styles, text, events, and application/controller runtime.
 - `shared/`: graphics adapters, scene primitives, layout, and expression evaluation.
 - gView provides gCanvas for native rendering and windows, gLayout for graph layout, and Tango for terminal UI. [gView repository](https://github.com/qigao/gView)
-- `shared/markdown/`: the Stun forwarding adapter for SaltsBase's canonical C11
+- `shared/markdown/`: the gUIkits forwarding adapter for SaltsBase's canonical C11
   Markdown parser, plus the UI/CMeta semantic projection.
 - `charts/`: domain chart languages/renderers and reusable XML ChartFrame shells via `UiDocument` Fragment/Slot composition; plot/widgets remain native. See the [Mermaid documentation](charts/mermaid/README.md) and [chart composition design](gUIkits/docs/CHART_UI_DOCUMENT_COMPOSITION_DESIGN.md).
 
+
+## Shared C++ namespaces
+
+Shared types live in `gUIkits::graphics`, `gUIkits::layout`,
+`gUIkits::expression`, and `gUIkits::tree`. Use `<gUIkits/tree/node.h>`
+for scene nodes and `<gUIkits/ui_core.h>`, `<gUIkits/markdown_c11.h>`, or
+`<gUIkits/markdown_html.h>` for the C adapters. Rebuild C++ consumers
+after updating their namespace qualifiers and include paths. The public
+C function names and saved chart formats are unchanged.
 
 ## Build with Slate
 
@@ -106,9 +120,9 @@ a suite. GPU tests use a display and a compatible Vulkan driver.
 
 ### Desktop SDK
 
-Restore the [gView v0.0.17 SDK](https://github.com/qigao/gView/releases/tag/v0.0.17)
+Restore the [gView v0.0.18 SDK](https://github.com/qigao/gView/releases/tag/v0.0.18)
 with `slate exec restore-gcanvas`. On Windows, set `GCANVAS_SDK_ROOT` to
-`build/dependencies/gcanvas-sdk-0.0.17/windows-x64`. Update any existing
+`build/dependencies/gcanvas-sdk-0.0.18/windows-x64`. Update any existing
 local override when upgrading.
 
 The prebuilt SDK uses Vulkan for rendering and GLFW for windowing, input
@@ -133,8 +147,9 @@ python tools/slate/check_shared_sdk.py out/desktop-sdk/windows-x64
 | `gCharts` | Charts, Infographic, Mermaid and DOT, including the existing `gChart` C++ API |
 | `markdown` | Native Markdown preview with local images and on-demand charts |
 
-Include `<gCharts/gCharts.h>` to use the combined `gCharts` API. Existing
-`<gChart/...>` includes and the `gChart` namespace remain supported.
+Link the `gCharts` target and include the specific headers you use, such as
+`<gChart/gChart.h>` for the chart API or `<gChart/markdown_chart.h>` for
+the Markdown factories in `gChart::api`.
 
 Internal static libraries stay in the build directory. Windows development
 files include MinGW import libraries (`*.dll.a`). DaisyUI and shadcn ship as native

@@ -66,6 +66,8 @@ private:
     glyph.advance = source.find("bold") != std::string::npos ? 20 : 10;
     glyph.size = gcanvas::vec2(glyph.advance,12);
     glyph.bearing = gcanvas::vec2(-2,56);
+    if (source == "local.otf") return {{0, glyph}, {U'\u4e2d', glyph}};
+    if (source == "system.ttc") return {{0, glyph}, {U'\u4e2d', glyph}, {U'\u9f98', glyph}};
     return {{0, glyph}, {U'H', glyph}};
   }
 
@@ -257,13 +259,13 @@ public:
   gcanvas::Font& create_font(const std::string& source) override {
     return own_font(std::make_unique<RecordingFont>(source));
   }
-  gcanvas::Font& create_font(const unsigned char*, std::size_t) override {
-    throw std::logic_error("recording context has no fonts");
+  gcanvas::Font& create_font(const unsigned char* data, std::size_t size) override {
+    return create_font(std::string(reinterpret_cast<const char*>(data), size));
   }
 
   std::vector<RectCall> rects;
   std::vector<ShadowCall> shadows;
-  std::vector<stun::graphics::Bounds> masks;
+  std::vector<gUIkits::graphics::Bounds> masks;
   std::vector<std::vector<gcanvas::vec2>> convex_masks;
   int fill_circles = 0;
   int stroke_circles = 0;
@@ -380,12 +382,12 @@ suite("gCanvas renderer") {
 
   it("routes axis-aligned solid ellipses through analytic GPU primitives") {
     RecordingContext canvas(64, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(64.0f, 64.0f, 1.0f);
     renderer->draw_ellipse(24.0f, 20.0f, 12.0f, 6.0f,
-                           stun::graphics::Paint::solid(stun::graphics::Color::Green),
-                           stun::graphics::Paint::solid(stun::graphics::Color::White), 2.0f);
+                           gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Green),
+                           gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), 2.0f);
     renderer->end_frame();
 
     check_equal(canvas.fill_ellipses, 1);
@@ -395,7 +397,7 @@ suite("gCanvas renderer") {
 
   it("reports the exact supported capability subset") {
     RecordingContext canvas(320, 160);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
     const auto caps = renderer->capabilities();
 
     check_false(caps.retained_mode);
@@ -412,7 +414,7 @@ suite("gCanvas renderer") {
   it("uses logical metrics without replacing a borrowed physical extent") {
     RecordingContext canvas(120, 80);
     canvas.set_metrics({96, 64, 1.0f, 1.0f, 0.0f, 0.0f, 1.25f});
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     check_equal(canvas.get_width(), 120);
     check_equal(canvas.get_height(), 80);
@@ -424,17 +426,17 @@ suite("gCanvas renderer") {
 
   it("maps bounded blur state to path text image and save restore") {
     RecordingContext canvas(96, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(96.0f, 64.0f, 1.0f);
-    check_throws_as(renderer->set_blur(stun::graphics::BlurFilter{-1.0f}),
+    check_throws_as(renderer->set_blur(gUIkits::graphics::BlurFilter{-1.0f}),
                     std::invalid_argument);
-    renderer->set_blur(stun::graphics::BlurFilter{4.0f});
+    renderer->set_blur(gUIkits::graphics::BlurFilter{4.0f});
     renderer->draw_rect(8.0f, 8.0f, 16.0f, 12.0f, 2.0f,
-                        stun::graphics::Paint::solid(stun::graphics::Color::Red),
-                        stun::graphics::Paint::none(), 0.0f);
+                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Red),
+                        gUIkits::graphics::Paint::none(), 0.0f);
     renderer->draw_text("blur", 32.0f, 20.0f, "sans-serif", 12.0f,
-                        false, stun::graphics::Color::White);
+                        false, gUIkits::graphics::Color::White);
     renderer->draw_image("blur.png", 48.0f, 8.0f, 12.0f, 12.0f);
     const int blurred_paths = canvas.path_blur_samples;
     const int blurred_texts = canvas.texts;
@@ -442,12 +444,12 @@ suite("gCanvas renderer") {
     renderer->save();
     renderer->clear_blur();
     renderer->draw_rect(68.0f, 8.0f, 12.0f, 12.0f, 0.0f,
-                        stun::graphics::Paint::solid(stun::graphics::Color::Green),
-                        stun::graphics::Paint::none(), 0.0f);
+                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Green),
+                        gUIkits::graphics::Paint::none(), 0.0f);
     renderer->restore();
     renderer->draw_rect(68.0f, 28.0f, 12.0f, 12.0f, 0.0f,
-                        stun::graphics::Paint::solid(stun::graphics::Color::Blue),
-                        stun::graphics::Paint::none(), 0.0f);
+                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Blue),
+                        gUIkits::graphics::Paint::none(), 0.0f);
     renderer->end_frame();
 
     check_true(blurred_paths > 1);
@@ -459,23 +461,23 @@ suite("gCanvas renderer") {
 
   it("measures strict UTF-8 with the same registered font resolution") {
     RecordingContext canvas(96, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     check_true(renderer->register_font("ui", "ui-regular.ttf"));
     check_true(renderer->register_font("ui-bold", "ui-bold.ttf"));
 
-    stun::graphics::TextMetrics regular{};
+    gUIkits::graphics::TextMetrics regular{};
     check_true(renderer->measure_text("H", "ui", 64.0f, false, regular));
     check_within(regular.width, 10.0f, 0.001f);
     check_within(regular.height, 64.0f, 0.001f);
 
-    stun::graphics::TextMetrics bold{};
+    gUIkits::graphics::TextMetrics bold{};
     check_true(renderer->measure_text("H", "ui", 64.0f, true, bold));
     check_within(bold.width, 20.0f, 0.001f);
     check_within(bold.height, 64.0f, 0.001f);
 
     // float(INT_MAX) rounds up to 2^31; it must not pass the int boundary.
-    stun::graphics::TextMetrics refused{123.0f, 456.0f};
+    gUIkits::graphics::TextMetrics refused{123.0f, 456.0f};
     check_throws_as(renderer->measure_text(
                         "H", "ui", static_cast<float>((std::numeric_limits<int>::max)()),
                         false, refused), std::length_error);
@@ -486,7 +488,7 @@ suite("gCanvas renderer") {
     check_true(canvas.selected_font_source().empty());
     check_equal(canvas.font_size(), 10);
 
-    stun::graphics::TextMetrics unchanged{123.0f, 456.0f};
+    gUIkits::graphics::TextMetrics unchanged{123.0f, 456.0f};
     check_throws_as(renderer->measure_text(
                         std::string("\xF0\x28\x8C\x28", 4), "ui", 14.0f,
                         false, unchanged),
@@ -497,9 +499,29 @@ suite("gCanvas renderer") {
     check_equal(canvas.font_size(), 10);
   }
 
+  it("uses bundled glyphs before falling back to the system CJK face") {
+    RecordingContext canvas(96, 64);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
+    const unsigned char local[] = "local.otf";
+    check_true(renderer->register_font("sans-serif", "latin.ttf"));
+    check_true(renderer->register_font("cjk", "system.ttc"));
+    check_true(gUIkits::graphics::gcanvas::register_font_data(
+        *renderer, "Local, SC", local, sizeof(local) - 1));
+    const auto stack = R"(sans-serif, "Local, SC", cjk)";
+    renderer->begin_frame(96, 64, 1);
+    renderer->draw_text(u8"H\u4e2d", 0, 0, stack, 14, true, gUIkits::graphics::Color::White);
+    check_equal(canvas.last_font_source, "local.otf");
+    renderer->draw_text(u8"\u9f98", 0, 16, stack, 14, false, gUIkits::graphics::Color::White);
+    check_equal(canvas.last_font_source, "system.ttc");
+    renderer->unregister_font("Local, SC");
+    renderer->draw_text(u8"\u4e2d", 0, 32, stack, 14, false, gUIkits::graphics::Color::White);
+    check_equal(canvas.last_font_source, "system.ttc");
+    renderer->end_frame();
+  }
+
   it("resolves registered bold faces before regular and sans-serif fallbacks") {
     RecordingContext canvas(96, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     check_true(renderer->register_font("ui", "ui-regular.ttf"));
     check_true(renderer->register_font("ui-bold", "ui-bold.ttf"));
@@ -508,14 +530,14 @@ suite("gCanvas renderer") {
 
     renderer->begin_frame(96.0f, 64.0f, 1.0f);
     renderer->draw_text("Bold", 0.0f, 0.0f, "ui", 14.0f, true,
-                        stun::graphics::Color::White);
+                        gUIkits::graphics::Color::White);
     check_equal(canvas.last_font_source, "ui-bold.ttf");
     renderer->unregister_font("ui-bold");
     renderer->draw_text("Fallback", 0.0f, 16.0f, "ui", 14.0f, true,
-                        stun::graphics::Color::White);
+                        gUIkits::graphics::Color::White);
     check_equal(canvas.last_font_source, "ui-regular.ttf");
     renderer->draw_text("Sans", 0.0f, 32.0f, "missing", 14.0f, true,
-                        stun::graphics::Color::White);
+                        gUIkits::graphics::Color::White);
     check_equal(canvas.last_font_source, "sans-bold.ttf");
     renderer->end_frame();
   }
@@ -524,35 +546,35 @@ suite("gCanvas renderer") {
   it("replays prepared text with the original owned font after alias replacement") {
     RecordingContext canvas(96,64);
     canvas.local_text_fixture = true;
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
     check_true(renderer->register_font("ui","ui-regular.ttf"));
-    const auto transform = stun::graphics::make_translation(5,7) *
-        stun::graphics::create_transform(0,0,12,1,1) * stun::graphics::make_scale(1.2f,.8f) *
-        stun::graphics::make_translation(3,2);
-    const auto proof = renderer->prepare_local_text("H",8,9,"ui",32,false,transform,stun::graphics::Color::White,1.0f,{},{});
+    const auto transform = gUIkits::graphics::make_translation(5,7) *
+        gUIkits::graphics::create_transform(0,0,12,1,1) * gUIkits::graphics::make_scale(1.2f,.8f) *
+        gUIkits::graphics::make_translation(3,2);
+    const auto proof = renderer->prepare_local_text("H",8,9,"ui",32,false,transform,gUIkits::graphics::Color::White,1.0f,{},{});
     check_true(proof.has_value());
     check_equal(canvas.texts,0);
     check_true(canvas.selected_font_source().empty());
     check_true(renderer->register_font("ui","ui-bold.ttf"));
     renderer->begin_frame(96,64,1);
-    renderer->set_transform(stun::graphics::make_translation(5,7));
+    renderer->set_transform(gUIkits::graphics::make_translation(5,7));
     renderer->rotate(12);
     renderer->scale(1.2f,.8f);
     renderer->translate(3,2);
     proof->replay(*renderer);
     check_equal(canvas.last_font_source,"ui-regular.ttf");
     check_equal(canvas.font_size(),32);
-    renderer->draw_text("H",8,9,"ui",32,false,stun::graphics::Color::White);
+    renderer->draw_text("H",8,9,"ui",32,false,gUIkits::graphics::Color::White);
     check_equal(canvas.last_font_source,"ui-bold.ttf");
-    const auto shadow=stun::graphics::Shadow::drop(4,3,2,stun::graphics::Color{0,0,0,.8f});
-    const auto blur=stun::graphics::BlurFilter(2);
+    const auto shadow=gUIkits::graphics::Shadow::drop(4,3,2,gUIkits::graphics::Color{0,0,0,.8f});
+    const auto blur=gUIkits::graphics::BlurFilter(2);
     // The base image is outside the root. Its shifted shadow enters it.
     const auto shadow_image=renderer->prepare_local_image("outside.ppm",-12,20,4,4,
-        std::nullopt,stun::graphics::Transform{},1,stun::graphics::Shadow::drop(12,0,2,stun::graphics::Color::White),{});
+        std::nullopt,gUIkits::graphics::Transform{},1,gUIkits::graphics::Shadow::drop(12,0,2,gUIkits::graphics::Color::White),{});
     check_true(shadow_image.has_value());
     check_true(shadow_image->source.right>0);
     const auto sampled=renderer->prepare_local_text("H",8,9,"ui",32,false,transform,
-                                                   stun::graphics::Color::White,1,shadow,blur);
+                                                   gUIkits::graphics::Color::White,1,shadow,blur);
     check_true(sampled.has_value());
     renderer->set_shadow(shadow);
     renderer->set_blur(blur);
@@ -575,14 +597,14 @@ suite("gCanvas renderer") {
     limits.max_path_mesh_quads=8;
     RecordingContext canvas(96,64,limits);
     canvas.local_text_fixture=true;
-    auto renderer=stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer=gUIkits::graphics::gcanvas::create_renderer(canvas);
     const std::string data="M 4 4 L 20 4 L 20 20 L 4 20 Z";
-    const auto paint=stun::graphics::Paint::solid(stun::graphics::Color::White);
+    const auto paint=gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White);
     std::size_t budget=renderer->local_path_quad_budget();
     check_equal(budget,std::size_t{8});
-    const auto transform=stun::graphics::make_translation(2,3) *
-        stun::graphics::create_transform(0,0,25,1,1) * stun::graphics::make_scale(1.2f,.8f) *
-        stun::graphics::make_translation(4,5);
+    const auto transform=gUIkits::graphics::make_translation(2,3) *
+        gUIkits::graphics::create_transform(0,0,25,1,1) * gUIkits::graphics::make_scale(1.2f,.8f) *
+        gUIkits::graphics::make_translation(4,5);
     const auto first=renderer->prepare_local_path(data,paint,0,transform,.5f,budget);
     check_true(first.has_value());
     check_equal(budget,std::size_t{5});
@@ -594,7 +616,7 @@ suite("gCanvas renderer") {
     check_equal(budget,std::size_t{2});
     check_equal(canvas.paths,0);
     renderer->begin_frame(96,64,1);
-    renderer->set_transform(stun::graphics::make_translation(2,3));
+    renderer->set_transform(gUIkits::graphics::make_translation(2,3));
     renderer->rotate(25);
     renderer->scale(1.2f,.8f);
     renderer->translate(4,5);
@@ -611,16 +633,16 @@ suite("gCanvas renderer") {
   it("prepares affine styled primitives from the native draw geometry") {
     RecordingContext canvas(96,64);
     canvas.local_text_fixture=true;
-    auto renderer=stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer=gUIkits::graphics::gcanvas::create_renderer(canvas);
     auto budget=renderer->local_path_quad_budget();
     const auto initial=budget;
-    const auto solid=stun::graphics::Paint::solid(stun::graphics::Color::White);
-    const auto affine=stun::graphics::create_transform(32,12,20,1.2f,.8f);
-    const auto axis=stun::graphics::create_transform(4,5,0,2,2);
-    stun::graphics::LinearGradient gradient(.0f,.0f,.16f,.0f);
-    gradient.add_stop(0.0f,stun::graphics::Color::Red);
-    gradient.add_stop(1.0f,stun::graphics::Color::Blue);
-    const auto rect=renderer->prepare_local_rect(2,3,8,6,1,stun::graphics::Paint(gradient),solid,2,
+    const auto solid=gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White);
+    const auto affine=gUIkits::graphics::create_transform(32,12,20,1.2f,.8f);
+    const auto axis=gUIkits::graphics::create_transform(4,5,0,2,2);
+    gUIkits::graphics::LinearGradient gradient(.0f,.0f,.16f,.0f);
+    gradient.add_stop(0.0f,gUIkits::graphics::Color::Red);
+    gradient.add_stop(1.0f,gUIkits::graphics::Color::Blue);
+    const auto rect=renderer->prepare_local_rect(2,3,8,6,1,gUIkits::graphics::Paint(gradient),solid,2,
                                                   affine,.5f,budget);
     check_true(rect.has_value());
     check_true(budget<initial);
@@ -630,7 +652,7 @@ suite("gCanvas renderer") {
     const auto image=renderer->prepare_local_image("native-proof.ppm",1,2,8,6,
                                                    std::nullopt,affine,.5f,{},{});
     const auto tinted=renderer->prepare_local_image("native-proof.ppm",1,2,8,6,
-                                                    stun::graphics::Color{.5f,.8f,1,.6f},affine,.5f,{},{});
+                                                    gUIkits::graphics::Color{.5f,.8f,1,.6f},affine,.5f,{},{});
     check_true(tinted.has_value());
     check_equal(canvas.created_images,0);
     check_true(analytic.has_value());
@@ -638,7 +660,7 @@ suite("gCanvas renderer") {
     check_equal(budget,retained);
     const auto circle=renderer->prepare_local_round_shape(14,12,4,std::nullopt,solid,solid,1,
                                                           axis,.5f,budget);
-    const auto nonuniform=stun::graphics::create_transform(10,8,0,1.5f,.75f);
+    const auto nonuniform=gUIkits::graphics::create_transform(10,8,0,1.5f,.75f);
     const auto ellipse=renderer->prepare_local_round_shape(12,12,4,3.0f,solid,solid,1,
                                                            nonuniform,.5f,budget);
     check_true(circle.has_value());
@@ -695,17 +717,17 @@ suite("gCanvas renderer") {
     gcanvas::ResourceLimits limits;
     limits.max_blur_samples = 1;
     RecordingContext canvas(64, 64, limits);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(64.0f, 64.0f, 1.0f);
     check_throws_as(renderer->set_blur(
-                        stun::graphics::BlurFilter{(std::numeric_limits<float>::infinity)()}),
+                        gUIkits::graphics::BlurFilter{(std::numeric_limits<float>::infinity)()}),
                     std::invalid_argument);
-    renderer->set_blur(stun::graphics::BlurFilter{4.0f});
+    renderer->set_blur(gUIkits::graphics::BlurFilter{4.0f});
     check_throws_as(renderer->draw_rect(
                         8.0f, 8.0f, 16.0f, 12.0f, 0.0f,
-                        stun::graphics::Paint::solid(stun::graphics::Color::Red),
-                        stun::graphics::Paint::none(), 0.0f),
+                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Red),
+                        gUIkits::graphics::Paint::none(), 0.0f),
                     std::length_error);
     check_equal(canvas.path_blur_samples, 0);
     renderer->clear_blur();
@@ -714,10 +736,10 @@ suite("gCanvas renderer") {
 
   it("maps nested Flex transforms and clips to immediate gCanvas calls") {
     RecordingContext canvas(320, 160);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(320.0f, 160.0f, 1.0f);
-    renderer->clear(stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+    renderer->clear(gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
     renderer->save();
     renderer->translate(10.0f, 20.0f);
     renderer->clip_rect(0.0f, 0.0f, 32.0f, 16.0f);
@@ -725,8 +747,8 @@ suite("gCanvas renderer") {
     renderer->translate(4.0f, 4.0f);
     renderer->set_global_alpha(0.5f);
     renderer->draw_rect(0.0f, 0.0f, 20.0f, 10.0f, 2.0f,
-                        stun::graphics::Paint::solid(stun::graphics::Color{1.0f, 0.2f, 0.2f, 1.0f}),
-                        stun::graphics::Paint::none(), 0.0f);
+                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1.0f, 0.2f, 0.2f, 1.0f}),
+                        gUIkits::graphics::Paint::none(), 0.0f);
     renderer->restore();
     renderer->restore();
     renderer->end_frame();
@@ -750,7 +772,7 @@ suite("gCanvas renderer") {
 
   it("intersects transformed clips and forwards their convex polygon") {
     RecordingContext canvas(160, 160);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(160.0f, 160.0f, 1.0f);
     renderer->translate(80.0f, 40.0f);
@@ -772,7 +794,7 @@ suite("gCanvas renderer") {
 
   it("keeps DPI-scaled nested axis-aligned and near-tangent rotated clips strictly convex") {
     RecordingContext canvas(1280, 800);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     // 1. Nested DPI-scaled axis-aligned clips with coincident/fractional edges stay on exact rect mask path
     renderer->begin_frame(1280.0f, 800.0f, 1.25f);
@@ -812,21 +834,21 @@ suite("gCanvas renderer") {
 
   it("maps paths gradients ellipses lines and affine transforms") {
     RecordingContext canvas(64, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
-    stun::graphics::LinearGradient gradient(0.0f, 0.0f, 0.64f, 0.0f);
-    gradient.add_stop(0.0f, stun::graphics::Color::Red);
-    gradient.add_stop(0.5f, stun::graphics::Color::Green);
-    gradient.add_stop(1.0f, stun::graphics::Color::Blue);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
+    gUIkits::graphics::LinearGradient gradient(0.0f, 0.0f, 0.64f, 0.0f);
+    gradient.add_stop(0.0f, gUIkits::graphics::Color::Red);
+    gradient.add_stop(0.5f, gUIkits::graphics::Color::Green);
+    gradient.add_stop(1.0f, gUIkits::graphics::Color::Blue);
 
     renderer->begin_frame(64.0f, 64.0f, 1.0f);
     renderer->translate(32.0f, 16.0f);
     renderer->rotate(30.0f);
-    check_nothrow(renderer->fill_path("M0 0 L20 0 L10 20 Z", stun::graphics::Paint(gradient)));
+    check_nothrow(renderer->fill_path("M0 0 L20 0 L10 20 Z", gUIkits::graphics::Paint(gradient)));
     check_nothrow(renderer->draw_line(0.0f, 0.0f, 20.0f, 20.0f,
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White), 2.0f));
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), 2.0f));
     check_nothrow(renderer->draw_ellipse(10.0f, 10.0f, 8.0f, 4.0f,
-                                         stun::graphics::Paint::solid(stun::graphics::Color::Yellow),
-                                         stun::graphics::Paint::none(), 0.0f));
+                                         gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::Yellow),
+                                         gUIkits::graphics::Paint::none(), 0.0f));
     renderer->end_frame();
 
     check_equal(canvas.paths, 3);
@@ -835,9 +857,9 @@ suite("gCanvas renderer") {
 
   it("maps drop shadow state, opacity, offset, spread, and save restore") {
     RecordingContext canvas(320, 160);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
-    stun::graphics::Shadow shadow = stun::graphics::Shadow::drop(
-        3.0f, 4.0f, 5.0f, stun::graphics::Color{0.0f, 0.0f, 0.0f, 0.5f});
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
+    gUIkits::graphics::Shadow shadow = gUIkits::graphics::Shadow::drop(
+        3.0f, 4.0f, 5.0f, gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 0.5f});
     shadow.spread = 2.0f;
 
     renderer->begin_frame(320.0f, 160.0f, 1.0f);
@@ -846,14 +868,14 @@ suite("gCanvas renderer") {
     renderer->set_global_alpha(0.5f);
     renderer->set_shadow(shadow);
     renderer->draw_rect(1.0f, 2.0f, 10.0f, 6.0f, 1.0f,
-                        stun::graphics::Paint::solid(stun::graphics::Color::White), stun::graphics::Paint::none(), 0.0f);
+                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), gUIkits::graphics::Paint::none(), 0.0f);
     renderer->save();
     renderer->clear_shadow();
     renderer->draw_circle(20.0f, 10.0f, 3.0f,
-                          stun::graphics::Paint::solid(stun::graphics::Color::White), stun::graphics::Paint::none(), 0.0f);
+                          gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), gUIkits::graphics::Paint::none(), 0.0f);
     renderer->restore();
     renderer->draw_circle(20.0f, 10.0f, 3.0f,
-                          stun::graphics::Paint::solid(stun::graphics::Color::White), stun::graphics::Paint::none(), 0.0f);
+                          gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), gUIkits::graphics::Paint::none(), 0.0f);
     renderer->end_frame();
 
     check_equal(canvas.shadows.size(), std::size_t{2});
@@ -878,77 +900,77 @@ suite("gCanvas renderer") {
 
   it("supports signed-spread sampled shadows and transformed primitives") {
     RecordingContext canvas(64, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(64.0f, 64.0f, 1.0f);
-    stun::graphics::Shadow invalid = stun::graphics::Shadow::drop(
-        0.0f, 0.0f, -1.0f, stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+    gUIkits::graphics::Shadow invalid = gUIkits::graphics::Shadow::drop(
+        0.0f, 0.0f, -1.0f, gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
     check_throws_as(renderer->set_shadow(invalid), std::invalid_argument);
-    check_nothrow(renderer->set_shadow(stun::graphics::Shadow::inner(
-        1.0f, 1.0f, 2.0f, stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f})));
+    check_nothrow(renderer->set_shadow(gUIkits::graphics::Shadow::inner(
+        1.0f, 1.0f, 2.0f, gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f})));
     check_nothrow(renderer->draw_rect(0.0f, 0.0f, 8.0f, 8.0f, 2.0f,
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White),
-                                      stun::graphics::Paint::none(), 0.0f));
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White),
+                                      gUIkits::graphics::Paint::none(), 0.0f));
     check_equal(canvas.inset_shadows, 1);
     check_nothrow(renderer->fill_path("M0 0 L4 0 L0 4 Z",
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White)));
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White)));
     check_nothrow(renderer->draw_text("inset", 0.0f, 0.0f, "sans-serif", 12.0f,
-                                      false, stun::graphics::Color::White));
+                                      false, gUIkits::graphics::Color::White));
     check_nothrow(renderer->draw_image("image.png", 0.0f, 0.0f, 4.0f, 4.0f));
     check_nothrow(renderer->draw_ellipse(4.0f, 4.0f, 3.0f, 2.0f,
-                                         stun::graphics::Paint::none(),
-                                         stun::graphics::Paint::solid(stun::graphics::Color::White), 1.0f));
+                                         gUIkits::graphics::Paint::none(),
+                                         gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), 1.0f));
     check(canvas.path_inset_masks > 0);
     check(canvas.text_inset_masks > 0);
     check(canvas.image_inset_masks > 0);
 
-    renderer->set_shadow(stun::graphics::Shadow::drop(
-        1.0f, 1.0f, 2.0f, stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f}));
+    renderer->set_shadow(gUIkits::graphics::Shadow::drop(
+        1.0f, 1.0f, 2.0f, gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f}));
     check_nothrow(renderer->fill_path("M0 0 L4 0 L0 4 Z",
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White)));
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White)));
     check(canvas.paths > 1);
-    stun::graphics::Shadow contracted = stun::graphics::Shadow::drop(
-        1.0f, 1.0f, 2.0f, stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
+    gUIkits::graphics::Shadow contracted = gUIkits::graphics::Shadow::drop(
+        1.0f, 1.0f, 2.0f, gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f});
     contracted.spread = -1.0f;
     renderer->set_shadow(contracted);
     check_nothrow(renderer->fill_path("M0 0 L4 0 L0 4 Z",
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White)));
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White)));
     check(canvas.path_eroded_masks > 0);
     check_nothrow(renderer->draw_text("contracted", 0.0f, 0.0f, "sans-serif", 12.0f,
-                                      false, stun::graphics::Color::White));
+                                      false, gUIkits::graphics::Color::White));
     check_nothrow(renderer->draw_image("image.png", 0.0f, 0.0f, 4.0f, 4.0f));
     contracted.inset = true;
     renderer->set_shadow(contracted);
     check_nothrow(renderer->fill_path("M0 0 L4 0 L0 4 Z",
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White)));
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White)));
     check_nothrow(renderer->draw_rect(0.0f, 0.0f, 8.0f, 8.0f, 1.0f,
-                                      stun::graphics::Paint::none(),
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White), 1.0f));
-    check_nothrow(renderer->draw_circle(4.0f, 4.0f, 3.0f, stun::graphics::Paint::none(),
-                                        stun::graphics::Paint::solid(stun::graphics::Color::White), 1.0f));
-    renderer->set_shadow(stun::graphics::Shadow::drop(
-        1.0f, 1.0f, 2.0f, stun::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f}));
+                                      gUIkits::graphics::Paint::none(),
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), 1.0f));
+    check_nothrow(renderer->draw_circle(4.0f, 4.0f, 3.0f, gUIkits::graphics::Paint::none(),
+                                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White), 1.0f));
+    renderer->set_shadow(gUIkits::graphics::Shadow::drop(
+        1.0f, 1.0f, 2.0f, gUIkits::graphics::Color{0.0f, 0.0f, 0.0f, 1.0f}));
     renderer->rotate(10.0f);
     check_nothrow(renderer->draw_rect(0.0f, 0.0f, 8.0f, 8.0f, 0.0f,
-                                      stun::graphics::Paint::solid(stun::graphics::Color::White),
-                                      stun::graphics::Paint::none(), 0.0f));
+                                      gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White),
+                                      gUIkits::graphics::Paint::none(), 0.0f));
     renderer->end_frame();
   }
 
   it("maps ellipse text and image shadows through GPU alpha masks") {
     RecordingContext canvas(64, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(64.0f, 64.0f, 1.0f);
-    stun::graphics::Shadow shadow = stun::graphics::Shadow::drop(
-        2.0f, 3.0f, 2.0f, stun::graphics::Color{0.25f, 0.5f, 0.75f, 0.6f});
+    gUIkits::graphics::Shadow shadow = gUIkits::graphics::Shadow::drop(
+        2.0f, 3.0f, 2.0f, gUIkits::graphics::Color{0.25f, 0.5f, 0.75f, 0.6f});
     shadow.spread = 1.0f;
     renderer->set_shadow(shadow);
     renderer->draw_ellipse(12.0f, 12.0f, 7.0f, 4.0f,
-                           stun::graphics::Paint::solid(stun::graphics::Color::White),
-                           stun::graphics::Paint::none(), 0.0f);
+                           gUIkits::graphics::Paint::solid(gUIkits::graphics::Color::White),
+                           gUIkits::graphics::Paint::none(), 0.0f);
     renderer->draw_text("alpha", 2.0f, 20.0f, "sans-serif", 12.0f,
-                        false, stun::graphics::Color::White);
+                        false, gUIkits::graphics::Color::White);
     renderer->draw_image("image.png", 24.0f, 24.0f, 12.0f, 8.0f);
     renderer->end_frame();
 
@@ -961,7 +983,7 @@ suite("gCanvas renderer") {
 
   it("preserves alpha and still fails fast for unsupported semantics") {
     RecordingContext canvas(320, 160);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     check_throws_as(renderer->set_retained_mode(true), std::logic_error);
     check_throws_as(renderer->begin_frame(100.0f, 100.0f, 1.0f),
@@ -971,13 +993,13 @@ suite("gCanvas renderer") {
     renderer->save();
     check_nothrow(renderer->rotate(10.0f));
     renderer->restore();
-    check_nothrow(renderer->set_shadow(stun::graphics::Shadow{}));
+    check_nothrow(renderer->set_shadow(gUIkits::graphics::Shadow{}));
     renderer->set_global_alpha(0.5f);
     check_nothrow(renderer->draw_text("alpha", 0.0f, 0.0f, "sans-serif", 12.0f,
-                                      false, stun::graphics::Color::White));
+                                      false, gUIkits::graphics::Color::White));
     check_nothrow(renderer->draw_image("image.png", 0.0f, 0.0f, 10.0f, 10.0f));
-    renderer->draw_rect(0.0f, 0.0f, 10.0f, 10.0f, 0.0f, stun::graphics::Paint::none(),
-                        stun::graphics::Paint::solid(stun::graphics::Color{1.0f, 0.0f, 0.0f, 0.5f}), 1.0f);
+    renderer->draw_rect(0.0f, 0.0f, 10.0f, 10.0f, 0.0f, gUIkits::graphics::Paint::none(),
+                        gUIkits::graphics::Paint::solid(gUIkits::graphics::Color{1.0f, 0.0f, 0.0f, 0.5f}), 1.0f);
     renderer->end_frame();
 
     check_equal(canvas.texts, 1);
@@ -991,7 +1013,7 @@ suite("gCanvas renderer") {
 
   it("rasterizes inline SVG through PlutoSVG and reuses the gCanvas image") {
     RecordingContext canvas(320, 160);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
     const std::string svg =
         "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='4'>"
         "<rect width='8' height='4' fill='#ff0000'/></svg>";
@@ -1010,7 +1032,7 @@ suite("gCanvas renderer") {
 
   it("forwards affine image transforms without reducing them to axis-aligned bounds") {
     RecordingContext canvas(64, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(64.0f, 64.0f, 1.0f);
     renderer->translate(12.0f, 7.0f);
@@ -1029,14 +1051,14 @@ suite("gCanvas renderer") {
 
   it("forwards affine text transforms without pre-scaling the glyph size") {
     RecordingContext canvas(64, 64);
-    auto renderer = stun::graphics::gcanvas::create_renderer(canvas);
+    auto renderer = gUIkits::graphics::gcanvas::create_renderer(canvas);
 
     renderer->begin_frame(64.0f, 64.0f, 1.0f);
     renderer->translate(18.0f, 9.0f);
     renderer->rotate(90.0f);
     renderer->scale(2.0f, 0.5f);
     check_nothrow(renderer->draw_text("GPU", 0.0f, 0.0f, "sans-serif", 16.0f,
-                                     false, stun::graphics::Color::White));
+                                     false, gUIkits::graphics::Color::White));
     renderer->end_frame();
 
     check_equal(canvas.texts, 1);

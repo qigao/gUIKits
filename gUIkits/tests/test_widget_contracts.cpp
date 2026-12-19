@@ -36,7 +36,7 @@ Event ctrl_shift_key(KeyCode key) {
 void render_widget(Widget& widget, const Element& elem, Renderer& renderer) {
   RenderCommandList commands(
       renderer.capabilities(),
-      stun::graphics::make_translation(elem.absolute_x(), elem.absolute_y()));
+      gUIkits::graphics::make_translation(elem.absolute_x(), elem.absolute_y()));
   commands.save();
   commands.translate(elem.absolute_x(), elem.absolute_y());
   widget.emit_render_commands(elem, commands);
@@ -57,7 +57,7 @@ struct TextCall {
   float y;
 };
 
-class RecordingRenderer final : public stun::graphics::Renderer {
+class RecordingRenderer final : public gUIkits::graphics::Renderer {
 public:
   bool register_font(const std::string& family,
                      const std::string& path) override {
@@ -77,62 +77,62 @@ public:
   void save() override {}
   void restore() override {}
   void reset() override {}
-  void set_transform(const stun::graphics::Transform&) override {}
+  void set_transform(const gUIkits::graphics::Transform&) override {}
   void translate(float, float) override {}
   void rotate(float) override {}
   void scale(float, float) override {}
   void clip_rect(float, float, float, float) override {}
   void reset_clip() override {}
   void set_global_alpha(float) override {}
-  void set_shadow(const stun::graphics::Shadow&) override {}
+  void set_shadow(const gUIkits::graphics::Shadow&) override {}
   void clear_shadow() override {}
-  void set_blur(const stun::graphics::BlurFilter&) override {}
+  void set_blur(const gUIkits::graphics::BlurFilter&) override {}
   void clear_blur() override {}
-  void fill_path(const std::string&, const stun::graphics::Paint&) override {}
-  void stroke_path(const std::string&, const stun::graphics::Paint&, float) override {}
-  void draw_line(float, float, float, float, const stun::graphics::Paint&, float) override {}
-  void draw_rect(float x, float y, float w, float h, float, const stun::graphics::Paint&,
-                 const stun::graphics::Paint&, float) override {
+  void fill_path(const std::string&, const gUIkits::graphics::Paint&) override {}
+  void stroke_path(const std::string&, const gUIkits::graphics::Paint&, float) override {}
+  void draw_line(float, float, float, float, const gUIkits::graphics::Paint&, float) override {}
+  void draw_rect(float x, float y, float w, float h, float, const gUIkits::graphics::Paint&,
+                 const gUIkits::graphics::Paint&, float) override {
     rects.push_back({x, y, w, h});
   }
-  void draw_circle(float, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float) override {}
-  void draw_ellipse(float, float, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float) override {}
+  void draw_circle(float, float, float, const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float) override {}
+  void draw_ellipse(float, float, float, float, const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float) override {}
   void draw_text(const std::string& text, float x, float y, const std::string&, float, bool,
-                 const stun::graphics::Color&) override {
+                 const gUIkits::graphics::Color&) override {
     texts.push_back({text, x, y});
   }
   void draw_image(const std::string&, float, float, float, float) override {}
   void draw_svg(const std::string&, float, float, float, float) override {}
   void draw_svg_data(const std::string&, float, float, float, float) override {}
-  void clear(const stun::graphics::Color&) override {}
-  stun::graphics::Bounds viewport() const override { return viewport_; }
+  void clear(const gUIkits::graphics::Color&) override {}
+  gUIkits::graphics::Bounds viewport() const override { return viewport_; }
   bool supports_retained_mode() const override { return false; }
-  void remove_cached(stun::graphics::PaintHandle) override {}
-  stun::graphics::PaintHandle push_rect(float, float, float, float, float, const stun::graphics::Paint&,
-                              const stun::graphics::Paint&, float, const stun::graphics::Transform&, float) override {
+  void remove_cached(gUIkits::graphics::PaintHandle) override {}
+  gUIkits::graphics::PaintHandle push_rect(float, float, float, float, float, const gUIkits::graphics::Paint&,
+                              const gUIkits::graphics::Paint&, float, const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_circle(float, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
-                                const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_circle(float, float, float, const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float,
+                                const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_ellipse(float, float, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&,
-                                 float, const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_ellipse(float, float, float, float, const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&,
+                                 float, const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_polygon(int, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
-                                 const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_polygon(int, float, const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float,
+                                 const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_star(int, float, float, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
-                              const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_star(int, float, float, const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float,
+                              const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_path(const std::string&, const stun::graphics::Paint&, const stun::graphics::Paint&, float,
-                              const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_path(const std::string&, const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float,
+                              const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  void update_transform(stun::graphics::PaintHandle, const stun::graphics::Transform&) override {}
+  void update_transform(gUIkits::graphics::PaintHandle, const gUIkits::graphics::Transform&) override {}
 
   std::vector<DrawRectCall> rects;
   std::vector<TextCall> texts;
@@ -140,7 +140,7 @@ public:
   std::string unregistered_font;
 
 private:
-  stun::graphics::Bounds viewport_{0.0f, 0.0f, 320.0f, 200.0f};
+  gUIkits::graphics::Bounds viewport_{0.0f, 0.0f, 320.0f, 200.0f};
 };
 
 // Explicit test double, not a production fallback. A fixture owns it

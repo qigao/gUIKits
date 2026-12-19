@@ -3,11 +3,11 @@
  *
  * Clean implementation using Geometry variant and Paint.
  */
-#include <stun/tree/shape.h>
+#include <gUIkits/tree/shape.h>
 #include <graphics/renderer.h>
 #include <algorithm>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 
 // ============================================================================
 // Path Cache
@@ -286,8 +286,8 @@ Stroke Shape::stroke() const {
 // ============================================================================
 
 // Helper to render a rough path with "salted" (randomized) segment thicknesses
-static void split_and_render_rough(stun::graphics::Renderer &r, const std::string &path,
-                                   const stun::graphics::Paint &paint, float base_width, float salt,
+static void split_and_render_rough(gUIkits::graphics::Renderer &r, const std::string &path,
+                                   const gUIkits::graphics::Paint &paint, float base_width, float salt,
                                    unsigned int seed) {
   if (path.empty())
     return;
@@ -296,7 +296,7 @@ static void split_and_render_rough(stun::graphics::Renderer &r, const std::strin
     return;
   }
 
-  stun::graphics::detail::RoughRandom rng(seed + 123);
+  gUIkits::graphics::detail::RoughRandom rng(seed + 123);
 
   // Find each 'M' (MoveTo) and render segments independently with jittered width
   size_t start = 0;
@@ -615,4 +615,4 @@ bool Shape::set_animated_property(PropertyID pid, const AnimValue& value) {
     return false;
 }
 
-} // namespace stun::tree
+} // namespace gUIkits::tree

@@ -7,7 +7,7 @@
 #include <xlocale.h>
 #endif
 
-namespace stun::graphics {
+namespace gUIkits::graphics {
 namespace {
 
 struct SvgNumericLocale {
@@ -52,4 +52,4 @@ void format_svg_path(char* buffer, std::size_t capacity, const char* pattern, ..
     if (written < 0 || static_cast<std::size_t>(written) >= capacity) buffer[0] = '\0';
 }
 
-} // namespace stun::graphics
+} // namespace gUIkits::graphics

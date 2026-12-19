@@ -39,8 +39,8 @@ Color Diagram::series(std::size_t index) {
 Diagram::Diagram(Box &box, float width, float height)
     : commands(box.renderer_capabilities()), width(width), height(height), box_(box) {}
 
-stun::graphics::TextMetrics Diagram::measure(std::string_view label, float size, bool bold) const {
-  stun::graphics::TextMetrics result{};
+gUIkits::graphics::TextMetrics Diagram::measure(std::string_view label, float size, bool bold) const {
+  gUIkits::graphics::TextMetrics result{};
   if (!label.empty() && !box_.measure_text(std::string(label), diagram_font, size, bold, result)) {
     result = {static_cast<float>(label.size()) * size * 0.55f, size};
   }
@@ -81,7 +81,7 @@ void Diagram::arrow(float x1, float y1, float x2, float y2, Color color, bool da
     line(x1, y1, x2, y2, color, 1.5f);
   }
   char path[144];
-  stun::graphics::format_svg_path(path, sizeof(path), "M %.3f %.3f L %.3f %.3f L %.3f %.3f Z",
+  gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.3f %.3f L %.3f %.3f L %.3f %.3f Z",
       x2, y2, x2 - 8 * dx - 4 * dy, y2 - 8 * dy + 4 * dx,
       x2 - 8 * dx + 4 * dy, y2 - 8 * dy - 4 * dx);
   commands.fill_path(path, Paint::solid(color));

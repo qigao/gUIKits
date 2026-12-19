@@ -309,9 +309,9 @@ private:
         zr::Color nextTitle = titleColor_;
         std::string nextFont = fontFamily_;
         if (const auto* style = element.computed_style) {
-            nextAccent = style->get_variable_color(stun::graphics::Symbol("--chart-accent"),
+            nextAccent = style->get_variable_color(gUIkits::graphics::Symbol("--chart-accent"),
                                                    zr::Color(0.314f, 0.439f, 0.867f, 1.0f));
-            nextAxis = style->get_variable_color(stun::graphics::Symbol("--chart-axis-color"),
+            nextAxis = style->get_variable_color(gUIkits::graphics::Symbol("--chart-axis-color"),
                                                  zr::Color(0.329f, 0.333f, 0.353f, 1.0f));
             nextTitle = style->text_color;
             if (!style->font_family.empty()) nextFont = style->font_family;

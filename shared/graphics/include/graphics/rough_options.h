@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-namespace stun::graphics {
+namespace gUIkits::graphics {
 
 // ============================================================================
 // Rough (Hand-drawn) Style Options
@@ -35,4 +35,4 @@ struct RoughOptions {
     static RoughOptions very_rough() { return {5.0f, 2.0f, 3, 0, RoughFillStyle::CrossHatch, 1.5f, -45.0f, 6.0f, 0.6f}; }
 };
 
-} // namespace stun::graphics
+} // namespace gUIkits::graphics

@@ -96,7 +96,7 @@ constexpr char styles[] = R"tw([
   {"targets":[[{"id":"run-state","attrs":[["data-state","Complete"]]}]],"apply":"text-[#8de8cf]"},
   {"targets":[[{"id":"body"}]],"apply":"min-h-[0]","set":[["flex","1"],["overflow-y","scroll"]]},
   {"targets":[[{"id":"dashboard"}]],"apply":"flex flex-row w-full max-w-[960px] box-border items-stretch gap-[16px]","set":[["padding","16px 8px"]]},
-  {"targets":[[{"class":["panel"]}]],"apply":"flex min-w-[0] box-border p-[15px] bg-[#162332]","set":[["flex","1 1 0px"],["flex-direction","column"],["border","1px solid #3d586d"],["border-radius","8px"]]},
+  {"targets":[[{"class":["panel"]}]],"apply":"flex min-w-[0] box-border p-[16px] bg-[#162332]","set":[["flex","1 1 0px"],["flex-direction","column"],["border","1px solid #3d586d"],["border-radius","8px"]]},
   {"targets":[[{"id":"screen"},{"tag":"h2"}]],"apply":"text-[#a4c9eb] mb-[16px]","set":[["font-weight","bold"]]},
   {"targets":[[{"id":"profile"}],[{"id":"history-window"}]],"apply":"h-[16px]","set":[["--item-height","16px"],["--select-bg","#24394d"],["--select-border","transparent"],["--select-text","#eff6ff"],["--select-arrow","#a4c9eb"],["--dropdown-bg","#24394d"],["--dropdown-item-hover","#34546a"],["--dropdown-item-selected","#316e73"]]},
   {"targets":[[{"id":"profile"}]],"apply":"w-full mb-[16px]"},
@@ -140,7 +140,7 @@ constexpr char controller[] = R"toad(
     export("set_history_window");
 )toad";
 
-std::unique_ptr<gUIkits::DesktopApplication> build_dashboard(stun::graphics::Renderer& renderer) {
+std::unique_ptr<gUIkits::DesktopApplication> build_dashboard(gUIkits::graphics::Renderer& renderer) {
     auto registry = gUIkits::WidgetRegistry::builtins();
     const auto registration = registry.register_widget("progress-history", [](const gUIkits::UiNodeDefinition&) {
         return std::make_unique<ProgressHistoryWidget>();
@@ -169,7 +169,7 @@ void dispatch_key(gUIkits::DesktopApplication& application, gUIkits::KeyCode key
 
 } // namespace
 
-Application::Application(stun::graphics::Renderer& renderer)
+Application::Application(gUIkits::graphics::Renderer& renderer)
     : application_(build_dashboard(renderer)), box_(application_->box()) {
     profile_ = box_.get_by_id("profile")->widget_as<gUIkits::SelectWidget>();
     history_window_ = box_.get_by_id("history-window")->widget_as<gUIkits::SelectWidget>();
@@ -328,8 +328,8 @@ void Application::pointer(gUIkits::Event event) {
 }
 
 void Application::draw(int columns, int rows) {
-    box_.set_viewport(columns * stun::graphics::tango::cell_width,
-                      rows * stun::graphics::tango::cell_height);
+    box_.set_viewport(columns * gUIkits::graphics::tango::cell_width,
+                      rows * gUIkits::graphics::tango::cell_height);
     box_.update_time(0);
     box_.update();
     if (initial_focus_) {

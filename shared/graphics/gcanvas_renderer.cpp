@@ -1,5 +1,6 @@
 #include <graphics/gcanvas.h>
 #include <graphics/render_value_validation.h>
+#include "font_family.h"
 
 #include <gcanvas/context.hpp>
 #include <gcanvas/svg.hpp>
@@ -17,7 +18,7 @@
 #include <utility>
 #include <vector>
 
-namespace stun::graphics::gcanvas {
+namespace gUIkits::graphics::gcanvas {
 namespace {
 
 constexpr float kTransformEpsilon = 1.0e-5f;
@@ -1122,6 +1123,13 @@ public:
     return true;
   }
 
+  bool register_font_data(const std::string &family, const unsigned char *data, std::size_t size) {
+    if (family.empty() || !data || !size) return false;
+    auto &font = context_.create_font(data, size);
+    fonts_.insert_or_assign(family, &font);
+    return true;
+  }
+
   void unregister_font(const std::string &family) override { fonts_.erase(family); }
 
   void draw_image(const std::string &src, float x, float y, float width, float height) override {
@@ -1173,14 +1181,21 @@ public:
     }
     if (width == 0.0f || height == 0.0f)
       return;
-    if (!image_tint_material_) {
-      auto &shader = context_.create_shader(::gcanvas::shader::color_matrix_asset());
-      image_tint_material_ = &context_.create_material(shader);
-    }
     auto found = images_.find(src);
     if (found == images_.end()) {
       auto &image = context_.create_image(src);
       found = images_.emplace(src, &image).first;
+    }
+#if defined(__APPLE__) && __has_include(<gcanvas/backends/metal.hpp>)
+    if (context_.backend() == ::gcanvas::Backend::Metal) {
+      context_.set_fill_color(to_color(multiplier, state_.alpha));
+      context_.draw_image(x, y, width, height, *found->second, to_transform(state_.transform), true);
+      return;
+    }
+#endif
+    if (!image_tint_material_) {
+      auto &shader = context_.create_shader(::gcanvas::shader::color_matrix_asset());
+      image_tint_material_ = &context_.create_material(shader);
     }
     ::gcanvas::generated::ColorMatrixParams parameters{};
     parameters.matrix[0] = multiplier.r;
@@ -1805,26 +1820,9 @@ private:
       push_unique(find_font(token));
     };
 
-    // Parse comma-separated CSS font-family stack (stripping whitespace & quotes)
-    std::size_t pos = 0;
-    while (pos < family.size()) {
-      std::size_t comma = family.find(',', pos);
-      if (comma == std::string::npos)
-        comma = family.size();
-      std::size_t start = pos;
-      std::size_t end = comma;
-      while (start < end && (family[start] == ' ' || family[start] == '\t' ||
-                             family[start] == '\'' || family[start] == '"')) {
-        ++start;
-      }
-      while (end > start && (family[end - 1] == ' ' || family[end - 1] == '\t' ||
-                             family[end - 1] == '\'' || family[end - 1] == '"')) {
-        --end;
-      }
-      if (end > start) {
-        try_family(family.substr(start, end - start));
-      }
-      pos = comma + 1;
+    std::string_view stack(family);
+    while (!stack.empty()) {
+      try_family(next_font_family(stack));
     }
 
     // Standard fallback chain: sans-serif -> CJK -> default embedded font
@@ -2013,9 +2011,14 @@ std::unique_ptr<Renderer> create_renderer(::gcanvas::Context &context) {
   return std::make_unique<GCanvasRenderer>(context);
 }
 
+bool register_font_data(Renderer &renderer, const std::string &family,
+                        const unsigned char *data, std::size_t size) {
+  return dynamic_cast<GCanvasRenderer &>(renderer).register_font_data(family, data, size);
+}
+
 void update_rgba_image(Renderer &renderer, const std::string &name, int width, int height,
                        const std::uint8_t *pixels, std::size_t bytes) {
   dynamic_cast<GCanvasRenderer &>(renderer).update_rgba_image(name, width, height, pixels, bytes);
 }
 
-} // namespace stun::graphics::gcanvas
+} // namespace gUIkits::graphics::gcanvas

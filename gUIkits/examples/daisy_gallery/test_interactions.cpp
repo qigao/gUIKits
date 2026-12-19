@@ -101,7 +101,7 @@ void verify_mockups(gUIkits::GCanvasWindowHost &host, bool compact) {
 
   const auto &terminal = *code.child_at(1);
   const auto &font = *terminal.child_at(1)->child_at(1)->computed_style;
-  stun::graphics::TextMetrics narrow, wide;
+  gUIkits::graphics::TextMetrics narrow, wide;
   require(box.measure_text("iiii", font.font_family, font.font_size, false, narrow) &&
           box.measure_text("WWWW", font.font_family, font.font_size, false, wide) &&
           std::abs(narrow.width - wide.width) < 0.1f,

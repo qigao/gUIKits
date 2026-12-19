@@ -2,7 +2,7 @@
 
 #include <memory>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 class Group;
 }
 
@@ -24,7 +24,7 @@ class PlotScene;
  */
 std::unique_ptr<gUIkits::Widget> create_plot_widget(
     std::shared_ptr<PlotScene> instance,
-    stun::tree::Group* plot,
+    gUIkits::tree::Group* plot,
     float width,
     float height,
     bool perform_layout = true);

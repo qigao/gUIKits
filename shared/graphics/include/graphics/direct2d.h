@@ -25,7 +25,7 @@
 #pragma comment(lib, "dwrite.lib")
 #pragma comment(lib, "windowscodecs.lib")
 
-namespace stun::graphics::d2d {
+namespace gUIkits::graphics::d2d {
 
 inline Microsoft::WRL::ComPtr<ID2D1Factory>& d2d_factory() {
     static Microsoft::WRL::ComPtr<ID2D1Factory> factory;
@@ -169,6 +169,6 @@ inline void unload_font(const char* name) {
 
 std::unique_ptr<Renderer> create_renderer(ID2D1RenderTarget* render_target);
 
-} // namespace stun::graphics::d2d
+} // namespace gUIkits::graphics::d2d
 
 #endif // _WIN32

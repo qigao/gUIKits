@@ -1,6 +1,7 @@
 #pragma once
 
 #include <gUIkits/json_value.h>
+#include <gUIkits/navigation.h>
 
 #include <chrono>
 #include <string>
@@ -48,7 +49,12 @@ struct Chat {
   Popup popup = Popup::None;
   bool dark = false;
   Preferences preferences;
-  bool thread_open = false;
+  enum class Page { Chats, Thread };
+  gUIkits::NavigationStack<Page> pages{Page::Chats};
+  bool thread_open() const { return pages.current() == Page::Thread; }
+  void open_thread() {
+    if (!thread_open()) pages.push(Page::Thread);
+  }
   bool search_messages = false;
   std::string category = "All";
   std::string status;
@@ -81,6 +87,7 @@ struct Chat {
   void show_message(std::string id);
   bool typing() const;
   bool advance(Clock::time_point now);
+  int next_wake_ms(Clock::time_point now) const;
 
 private:
   struct Response {

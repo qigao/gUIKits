@@ -121,8 +121,8 @@ std::unique_ptr<gUIkits::Widget> create_markdown_diagram(
         commands.save();
         commands.translate(x, y);
         commands.scale(scale, scale);
-        commands.push_transform_prefix(stun::graphics::make_translation(x, y) *
-                                       stun::graphics::make_scale(scale, scale));
+        commands.push_transform_prefix(gUIkits::graphics::make_translation(x, y) *
+                                       gUIkits::graphics::make_scale(scale, scale));
         commands.append_with_transform_prefix(drawing.commands());
         commands.pop_transform_prefix();
         commands.restore();

@@ -1,5 +1,5 @@
 #include "dotgraph_layout.h"
-#include "glayout/layered.h"
+#include "../../compound_placement.h"
 #include "glayout/polyline.h"
 #include "glayout/polyline_nudging.h"
 #include "glayout/nudging.h"
@@ -47,10 +47,8 @@ glayout::Layout place_dot_nodes(
     case DG_RANKDIR_RL: options.direction = glayout::Direction::RightToLeft; break;
     default: throw std::invalid_argument("glayout: unsupported DOT rank direction");
     }
-    glayout::Layout placement;
-    const auto result = glayout::layout_layered(graph, placement, options);
-    if (!result) throw std::invalid_argument("glayout: " + result.message);
-    return placement;
+    return ::charts::detail::place_subgraphs(std::move(graph), options, diagram->subgraphs,
+        index_of, [](const auto& group) { return group.is_cluster != 0; });
 }
 
 

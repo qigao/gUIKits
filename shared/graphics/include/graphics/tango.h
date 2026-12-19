@@ -5,7 +5,7 @@
 
 #include <memory>
 
-namespace stun::graphics::tango {
+namespace gUIkits::graphics::tango {
 
 // Logical layout units per terminal cell.
 inline constexpr int cell_width = 8;
@@ -18,4 +18,4 @@ std::unique_ptr<Renderer> create_renderer(tui_terminal_t* terminal);
 // The caller owns the buffer and keeps it alive while the renderer borrows it.
 std::unique_ptr<Renderer> create_buffer_renderer(tui_buffer_t* buffer);
 
-} // namespace stun::graphics::tango
+} // namespace gUIkits::graphics::tango

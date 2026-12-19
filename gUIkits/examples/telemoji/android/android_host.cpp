@@ -4,12 +4,14 @@
 #include <android/native_window_jni.h>
 #include <jni.h>
 
-#include <graphics/gcanvas.h>
+#include <android_attachments.h>
+#include <android_presentation.h>
+#include <android_slide_layer.h>
 #include <gUIkits/text_util.h>
-#include <gcanvas/platform/android_egl.hpp>
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <stdexcept>
 
 namespace {
@@ -33,72 +35,149 @@ public:
       : chat_(std::move(data), std::move(preferences_file)), emoji_font_(std::move(emoji_font)) {}
 
   ~AndroidHost() {
+    slide_.shutdown();
+    backdrop_.shutdown();
     if (application_) {
       application_->request_close();
       application_->shutdown();
     }
   }
 
-  void attach(ANativeWindow *window, float density) {
-    if (!surface_) {
-      surface_ = gcanvas::android::AndroidEglHost::create(window);
-      gcanvas::opengles::CreateInfo config;
-      config.host = surface_->host_callbacks();
-      config.metrics = metrics(density);
-      canvas_ = gcanvas::opengles::create_context(config);
-      renderer_ = stun::graphics::gcanvas::create_renderer(*canvas_);
-      renderer_->register_font(gUIkits::get_emoji_font_name(), emoji_font_);
-      auto result = chat_.builder().renderer(renderer_.get()).build();
+  void attach(ANativeWindow *window, float density, bool profile) {
+    profiling_ = profile;
+    auto &renderer = presentation_.attach(window, density, profile, true);
+    if (!application_) {
+      renderer.register_font(gUIkits::get_emoji_font_name(), emoji_font_);
+      auto result = chat_.builder().renderer(&renderer).build();
       if (!result)
         throw std::runtime_error(result.error.message + " " + result.error.ui_error.message);
       application_ = std::move(result.application);
-      chat_.attach(application_->box());
-    } else {
-      surface_->resume(*canvas_, window);
+      application_->box().set_clear_color({0, 0, 0, 0});
+      auto layer = [this](gUIkits::mobile::AndroidSlideLayer &cache, bool background) {
+        return [this, &cache, background](const auto &commands, float progress, bool fresh) {
+          const auto start = profiling_ ? now_ns() : 0;
+          long long paint_start = 0, paint_end = 0;
+          const bool used = cache.request(presentation_.framebuffer_width(), presentation_.framebuffer_height(),
+                                          progress, background, commands, fresh, [&] {
+            if (profiling_) paint_start = now_ns();
+            presentation_.draw_snapshot(commands.commands());
+            if (profiling_) paint_end = now_ns();
+          });
+          if (paint_start) {
+            const auto end = now_ns();
+            __android_log_print(ANDROID_LOG_DEBUG, "gUIkitsFrames",
+                "snapshot page=%s start=%lld prepare=%lld paint=%lld resolve=%lld ns",
+                background ? "list" : "thread", start, paint_start - start, paint_end - paint_start,
+                end - paint_end);
+          }
+          if (profiling_ && (fresh || trace_gesture_)) {
+            auto &pass = background ? list_pass_ : thread_pass_;
+            pass = {start, now_ns(), fresh};
+          }
+          return used;
+        };
+      };
+      chat_.attach(application_->box(), layer(slide_, false), layer(backdrop_, true));
     }
-    resize(density);
+    presentation_.resize(application_->box(), density);
   }
 
   void detach() {
-    if (surface_ && surface_->has_surface()) surface_->suspend(*canvas_);
-    previous_ = {};
+    chat_.discard_pages();
+    expiry_ = {};
+    slide_.shutdown();
+    backdrop_.shutdown();
+    presentation_.detach();
   }
 
   void surface_changed(ANativeWindow *window, float density, int width, int height) {
-    if (!surface_ || !surface_->has_surface() || width <= 0 || height <= 0) return;
-    if (width != surface_->framebuffer_width() || height != surface_->framebuffer_height()) {
-      detach();
-      surface_->resume(*canvas_, window);
-    }
-    resize(density);
+    release_layers();
+    if (application_) presentation_.change(application_->box(), window, density, width, height);
   }
 
-  void draw() {
-    if (!application_ || !surface_->has_surface()) return;
-    const auto now = telemoji::Clock::now();
-    const double dt = previous_ == telemoji::Clock::time_point{} ? 0.0 :
-        std::clamp(std::chrono::duration<double>(now - previous_).count(), 0.0, 0.1);
-    previous_ = now;
-    chat_.advance();
+  int draw(float hz, double elapsed, double timestamp, bool resumed, bool reduced) {
+    if (!application_ || !presentation_.attached()) return -1;
     auto &box = application_->box();
-    box.update_time(static_cast<float>(dt * 1000.0));
-    if (!box.is_dirty()) return;
-    box.update();
-    canvas_->present_frame();
+    if (expiry_ != Clock::time_point{} && Clock::now() >= expiry_) {
+      if (profiling_)
+        __android_log_print(ANDROID_LOG_DEBUG, "gUIkitsFrames", "expired at=%lld", now_ns());
+      release_layers();
+    }
+    const auto start = profiling_ ? now_ns() : 0;
+    long long submitted = 0;
+    list_pass_ = thread_pass_ = {};
+    presentation_.render(hz, elapsed, [&] {
+      chat_.advance(box, timestamp, resumed, reduced);
+      if (!box.is_dirty()) return false;
+      box.update();
+      const bool used = slide_.requested() || backdrop_.requested();
+      const bool retain = !reduced && chat_.can_preview_back();
+      slide_.finish_over(backdrop_, retain);
+      // Keep a just-opened or cancelled conversation warm for a quick Back.
+      // Caret blinks and unrelated paints must not extend the deadline.
+      if (used) {
+        expiry_ = {};
+      } else if (!retain || (!slide_.resident() && !backdrop_.resident())) {
+        chat_.discard_pages();
+        expiry_ = {};
+      } else if (expiry_ == Clock::time_point{}) {
+        expiry_ = Clock::now() + std::chrono::seconds(2);
+      }
+      if (profiling_) submitted = now_ns();
+      return true;
+    });
+    if (submitted) {
+      const auto end = now_ns();
+      if (trace_gesture_ && (list_pass_.begin || thread_pass_.begin)) {
+        __android_log_print(ANDROID_LOG_DEBUG, "gUIkitsFrames",
+            "gesture start=%lld recordedList=%d recordedThread=%d",
+            start, list_pass_.recorded, thread_pass_.recorded);
+        trace_gesture_ = false;
+      }
+      if (list_pass_.begin || thread_pass_.begin || end - start > 16000000) {
+        __android_log_print(ANDROID_LOG_DEBUG, "gUIkitsFrames",
+            "frame start=%lld list=%lld,%lld thread=%lld,%lld submitted=%lld swapped=%lld",
+            start, list_pass_.begin, list_pass_.end, thread_pass_.begin, thread_pass_.end, submitted, end);
+      }
+    }
     chat_.sync_fields();
+    const int wake = chat_.next_wake_ms(box);
+    if (expiry_ == Clock::time_point{}) return wake;
+    const auto left = std::chrono::ceil<std::chrono::milliseconds>(expiry_ - Clock::now());
+    const int cleanup = std::max(0, static_cast<int>(left.count()));
+    return wake < 0 ? cleanup : std::min(wake, cleanup);
   }
 
-  void pointer(int phase, float x, float y) {
-    if (phase == 0) dispatch(gUIkits::Event::mouse_down(x, y));
-    if (phase == 1) dispatch(gUIkits::Event::mouse_move(x, y));
-    if (phase == 2) dispatch(gUIkits::Event::mouse_up(x, y));
-    // Move the release outside the canvas so an interrupted gesture cannot activate a control.
-    if (phase == 3) dispatch(gUIkits::Event::mouse_up(-1, -1));
+  bool pointer(int phase, float x, float y, float elapsed_ms) {
+    dispatch(telemoji::pointer_event(phase, x, y, elapsed_ms));
     chat_.sync_fields();
+    return chat_.take_swipe_feedback();
   }
+
+  bool long_press() { return chat_.long_press(); }
+
+  int audio(int token, bool granted) {
+    if (token) chat_.audio_access(token, granted);
+    return chat_.audio_token();
+  }
+
+  jbyteArray take_copy(JNIEnv *env) {
+    const auto text = chat_.take_copy();
+    if (text.empty()) return nullptr;
+    auto result = env->NewByteArray(static_cast<jsize>(text.size()));
+    if (result) env->SetByteArrayRegion(result, 0, static_cast<jsize>(text.size()),
+                                        reinterpret_cast<const jbyte *>(text.data()));
+    return result;
+  }
+
+  jlong attachment_session() {
+    return gUIkits::mobile::android_attachment_session(chat_.attachments());
+  }
+
+  bool poll_has_next() const { return chat_.poll_has_next(); }
 
   void submit() {
-    dispatch(gUIkits::Event::key_down(gUIkits::KeyCode::Enter));
+    if (!chat_.poll_return()) dispatch(gUIkits::Event::key_down(gUIkits::KeyCode::Enter));
     chat_.sync_fields();
   }
 
@@ -110,7 +189,30 @@ public:
     }
   }
 
-  bool back() { return chat_.back(); }
+  bool back(int phase, float progress) {
+    // Phases 1..4 match org.guikits.mobile.BackGesture.
+    switch (phase) {
+    case 0: return chat_.can_back();
+    case 1:
+      if (!chat_.begin_back()) return false;
+      trace_gesture_ = profiling_;
+      chat_.update_back(progress);
+      return true;
+    case 2:
+      chat_.update_back(progress);
+      return true;
+    case 3: return chat_.release_back(false);
+    case 4: return chat_.back();
+    case 5:
+      chat_.suspend_input();
+      release_layers();
+      return false;
+    case 6:
+      release_layers();
+      return false;
+    default: return false;
+    }
+  }
 
   jbyteArray snapshot(JNIEnv *env, bool force) {
     if (!application_) return nullptr;
@@ -127,20 +229,25 @@ public:
   }
 
 private:
-  gcanvas::CanvasMetrics metrics(float density) const {
-    const int width = std::max(1, static_cast<int>(std::lround(surface_->framebuffer_width() / density)));
-    const int height = std::max(1, static_cast<int>(std::lround(surface_->framebuffer_height() / density)));
-    return {width, height, 1.0f, 1.0f, 0, 0, density};
+  using Clock = std::chrono::steady_clock;
+  Clock::time_point expiry_{};
+
+  void release_layers() {
+    chat_.discard_pages();
+    expiry_ = {};
+    slide_.reset();
+    backdrop_.reset();
   }
 
-  void resize(float density) {
-    const auto size = metrics(density);
-    canvas_->resize_context(surface_->framebuffer_width(), surface_->framebuffer_height());
-    canvas_->set_metrics(size);
-    auto &box = application_->box();
-    box.set_viewport(static_cast<float>(size.width), static_cast<float>(size.height));
-    box.invalidate();
+  // Android steady_clock and System.nanoTime use the same monotonic time base.
+  static long long now_ns() {
+    return std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
   }
+  struct PassTiming { long long begin = 0, end = 0; bool recorded = false; };
+  bool trace_gesture_ = false;
+  PassTiming list_pass_, thread_pass_;
+  bool profiling_ = false;
 
   void dispatch(gUIkits::Event event) {
     auto result = application_->dispatch_event(event);
@@ -149,11 +256,9 @@ private:
 
   telemoji::App chat_;
   std::string emoji_font_;
-  std::unique_ptr<gcanvas::android::AndroidEglHost> surface_;
-  std::unique_ptr<gcanvas::Context> canvas_;
-  std::unique_ptr<stun::graphics::Renderer> renderer_;
+  gUIkits::mobile::AndroidPresentation presentation_;
+  gUIkits::mobile::AndroidSlideLayer slide_, backdrop_;
   std::unique_ptr<gUIkits::DesktopApplication> application_;
-  telemoji::Clock::time_point previous_{};
   int previous_field_ = -2;
   std::string previous_text_;
 };
@@ -184,7 +289,7 @@ Java_org_guikits_telemoji_TelemojiActivity_nativeCreate(JNIEnv *env, jclass, jby
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_guikits_telemoji_TelemojiActivity_nativeSurface(JNIEnv *env, jclass, jlong handle,
-    jobject surface, jfloat density, jint width, jint height) {
+    jobject surface, jfloat density, jint width, jint height, jboolean profile) {
   invoke(env, [&] {
     if (!surface) {
       host(handle).detach();
@@ -192,7 +297,7 @@ Java_org_guikits_telemoji_TelemojiActivity_nativeSurface(JNIEnv *env, jclass, jl
       Window window(ANativeWindow_fromSurface(env, surface));
       if (!window) throw std::runtime_error("Android surface unavailable");
       if (width == 0)
-        host(handle).attach(window.get(), density);
+        host(handle).attach(window.get(), density, profile);
       else
         host(handle).surface_changed(window.get(), density, width, height);
     }
@@ -200,15 +305,42 @@ Java_org_guikits_telemoji_TelemojiActivity_nativeSurface(JNIEnv *env, jclass, jl
   });
 }
 
-extern "C" JNIEXPORT void JNICALL
-Java_org_guikits_telemoji_TelemojiActivity_nativeDraw(JNIEnv *env, jclass, jlong handle) {
-  invoke(env, [&] { host(handle).draw(); return true; });
+extern "C" JNIEXPORT jint JNICALL
+Java_org_guikits_telemoji_TelemojiActivity_nativeDraw(JNIEnv *env, jclass, jlong handle,
+    jfloat hz, jdouble elapsed, jlong time, jboolean resumed, jboolean reduced) {
+  return invoke(env, [&] { return host(handle).draw(hz, elapsed, time * 1e-9, resumed, reduced); });
 }
 
-extern "C" JNIEXPORT void JNICALL
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_guikits_telemoji_TelemojiActivity_nativeLongPress(JNIEnv *env, jclass, jlong handle) {
+  return invoke(env, [&] { return host(handle).long_press(); });
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
 Java_org_guikits_telemoji_TelemojiActivity_nativePointer(JNIEnv *env, jclass, jlong handle,
-    jint phase, jfloat x, jfloat y) {
-  invoke(env, [&] { host(handle).pointer(phase, x, y); return true; });
+    jint phase, jfloat x, jfloat y, jfloat elapsed_ms) {
+  return invoke(env, [&] { return host(handle).pointer(phase, x, y, elapsed_ms); });
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_org_guikits_telemoji_TelemojiActivity_nativeAudio(JNIEnv *env, jclass, jlong handle,
+                                                     jint token, jboolean allowed) {
+  return invoke(env, [&] { return host(handle).audio(token, allowed); });
+}
+
+extern "C" JNIEXPORT jbyteArray JNICALL
+Java_org_guikits_telemoji_TelemojiActivity_nativeCopy(JNIEnv *env, jclass, jlong handle) {
+  return invoke(env, [&] { return host(handle).take_copy(env); });
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_org_guikits_telemoji_TelemojiActivity_nativeAttachmentSession(JNIEnv *env, jclass, jlong handle) {
+  return invoke(env, [&] { return host(handle).attachment_session(); });
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_guikits_telemoji_TelemojiActivity_nativePollHasNext(JNIEnv *env, jclass, jlong handle) {
+  return invoke(env, [&] { return host(handle).poll_has_next(); });
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -228,8 +360,9 @@ Java_org_guikits_telemoji_TelemojiActivity_nativeSnapshot(JNIEnv *env, jclass, j
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_org_guikits_telemoji_TelemojiActivity_nativeBack(JNIEnv *env, jclass, jlong handle) {
-  return invoke(env, [&] { return host(handle).back(); });
+Java_org_guikits_telemoji_TelemojiActivity_nativeBack(JNIEnv *env, jclass, jlong handle,
+                                                   jint phase, jfloat progress) {
+  return invoke(env, [&] { return host(handle).back(phase, progress); });
 }
 
 extern "C" JNIEXPORT void JNICALL

@@ -37,7 +37,7 @@ constexpr const char* kStyles = R"tw([
   {"targets":[[{"class":["btn-ghost"]}]],"apply":"bg-[#1f313a] text-[#d8f3ff]"}
 ])tw";
 
-bool load_demo_fonts(stun::graphics::Renderer& renderer) {
+bool load_demo_fonts(gUIkits::graphics::Renderer& renderer) {
     bool ok = false;
     ok |= renderer.register_font("Arial", "C:/Windows/Fonts/arial.ttf");
     ok |= renderer.register_font("Consolas", "C:/Windows/Fonts/consola.ttf");
@@ -151,7 +151,7 @@ public:
 #endif
 
         canvas_ = guikits_examples::create_vulkan_canvas(window_);
-        renderer_ = stun::graphics::gcanvas::create_renderer(*canvas_);
+        renderer_ = gUIkits::graphics::gcanvas::create_renderer(*canvas_);
         if (!renderer_) {
             std::cerr << "Vulkan renderer creation failed\n";
             return false;
@@ -408,7 +408,7 @@ private:
 
     GLFWwindow* window_ = nullptr;
     std::unique_ptr<gcanvas::Context> canvas_;
-    std::unique_ptr<stun::graphics::Renderer> renderer_;
+    std::unique_ptr<gUIkits::graphics::Renderer> renderer_;
     std::unique_ptr<gUIkits::Box> box_;
     float content_scale_x_ = 1.0f;
     float content_scale_y_ = 1.0f;

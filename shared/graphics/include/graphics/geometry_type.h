@@ -1,6 +1,6 @@
 #pragma once
 
-namespace stun::graphics {
+namespace gUIkits::graphics {
 
 // ============================================================================
 // Geometry Types
@@ -19,4 +19,4 @@ enum class GeometryType {
     Triangle,
 };
 
-} // namespace stun::graphics
+} // namespace gUIkits::graphics

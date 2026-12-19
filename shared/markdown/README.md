@@ -46,7 +46,7 @@ builds use the same packages as the main project.
 
 The current parser headers are `<markdown.h>` and `<markdown_html.h>`.
 Their functions and types use `md_*`; the published `SALTS_MD_*` constants
-remain unchanged. Stun's forwarding functions keep ownership in that parser,
+remain unchanged. The gUIkits forwarding functions keep ownership in that parser,
 and introduce no additional parsing or compatibility implementation.
 
 See the [SaltsBase parser](https://github.com/qigao/salts-base/tree/v0.1.17/parser/markdown)
@@ -56,7 +56,7 @@ dependency where its own modules are used; it no longer owns Markdown.
 
 ## Test ownership
 
-Stun-specific tests remain in Stun: UI/CMeta/Rect, the public C11 forwarding
+The gUIkits tests cover UI/CMeta/Rect, the public C11 forwarding
 adapter, real Tango and gUIkits MarkdownWidget. Parser-specific C11 tests,
 CommonMark 0.31.2 official `spec.txt`, pinned SAFE/SPEC baselines, cmark-gfm
 and Mistune independent oracles live in SaltsBase `parser/markdown/tests`.

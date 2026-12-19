@@ -2,10 +2,10 @@
  * Scene Implementation
  */
 
-#include <stun/tree/scene.h>
+#include <gUIkits/tree/scene.h>
 #include <graphics/renderer.h>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 
 Scene::Scene(float width, float height, ArenaAllocator& arena)
     : width_(width)
@@ -24,4 +24,4 @@ void Scene::render(Renderer& renderer) {
     root_->render(renderer);
 }
 
-} // namespace stun::tree
+} // namespace gUIkits::tree

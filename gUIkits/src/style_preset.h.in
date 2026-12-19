@@ -1,0 +1,19 @@
+#pragma once
+
+#include <string>
+#include <string_view>
+
+namespace gUIkits {
+
+inline std::string @PRESET_NAME@_styles() {
+  constexpr std::string_view themes =
+@THEMES_CPP@;
+  constexpr std::string_view components =
+@COMPONENTS_CPP@;
+  std::string result(themes.substr(0, themes.rfind(']')));
+  result += ',';
+  result.append(components.substr(components.find('[') + 1));
+  return result;
+}
+
+} // namespace gUIkits

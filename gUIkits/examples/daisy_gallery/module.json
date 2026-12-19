@@ -9,7 +9,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "catalog.cpp"] },
       "private": {
-        "deps": ["release_link", "gUIkits_widgets", "gUIkits_daisyui", "pugixml", "daisy_nativefiledialog"],
+        "deps": ["release_link", "gUIkits_widgets", "pugixml", "daisy_nativefiledialog"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -76,7 +76,6 @@
       "private": {
         "deps": [
           "gUIkits_widgets",
-          "gUIkits_daisyui",
           "pugixml",
           "daisy_nativefiledialog"
         ],

@@ -19,7 +19,7 @@
 #include <vector>
 #include <utility>
 
-namespace stun::expression {
+namespace gUIkits::expression {
 
 class Expr {
 public:
@@ -80,4 +80,4 @@ private:
     std::unique_ptr<Impl> pimpl_;
 };
 
-} // namespace stun::expression
+} // namespace gUIkits::expression

@@ -1,7 +1,11 @@
 #include "gChart/layout/layouts.h"
 #include "gChart/util/number.h"
 
+#include <glayout/force.h>
+#include <glayout/stress.h>
+#include <glayout/tidy_tree.h>
 #include <algorithm>
+#include <stdexcept>
 #include <cmath>
 #include <numeric>
 #include <queue>
@@ -548,138 +552,124 @@ void computeGraphLayout(GraphData& graph, const std::string& layoutType,
         graph.nodes[i].y = area.cy() + radius * std::sin(a);
     }
 
-    if (layoutType != "force") return;
-
-    // Deterministic Fruchterman-Reingold force-directed layout (60 iterations)
-    const float k = std::sqrt((area.width * area.height) / static_cast<float>((std::max)(std::size_t{1}, n))) * 0.55f;
-    float temp = (std::min)(area.width, area.height) * 0.15f;
-    std::vector<zr::Vec2> disp(n);
-
-    for (int iter = 0; iter < 60; ++iter) {
-        std::fill(disp.begin(), disp.end(), zr::Vec2{0.0f, 0.0f});
-        // Repulsion
-        for (std::size_t i = 0; i < n; ++i) {
-            for (std::size_t j = i + 1; j < n; ++j) {
-                float dx = graph.nodes[i].x - graph.nodes[j].x;
-                float dy = graph.nodes[i].y - graph.nodes[j].y;
-                float dist = std::hypot(dx, dy);
-                if (dist < 1.0f) { dx = 1.0f; dy = 0.0f; dist = 1.0f; }
-                const float force = (k * k) / dist;
-                const float fx = (dx / dist) * force;
-                const float fy = (dy / dist) * force;
-                disp[i].x += fx; disp[i].y += fy;
-                disp[j].x -= fx; disp[j].y -= fy;
-            }
+    if (layoutType != "force" && layoutType != "stress") return;
+    if (n == 1 || area.empty()) {
+        for (auto& nd : graph.nodes) {
+            nd.x = area.cx();
+            nd.y = area.cy();
         }
-        // Attraction
-        for (const auto& e : graph.edges) {
-            const auto u = static_cast<std::size_t>(e.source);
-            const auto v = static_cast<std::size_t>(e.target);
-            const float dx = graph.nodes[u].x - graph.nodes[v].x;
-            const float dy = graph.nodes[u].y - graph.nodes[v].y;
-            const float dist = (std::max)(1.0f, std::hypot(dx, dy));
-            const float force = (dist * dist) / k;
-            const float fx = (dx / dist) * force;
-            const float fy = (dy / dist) * force;
-            disp[u].x -= fx; disp[u].y -= fy;
-            disp[v].x += fx; disp[v].y += fy;
+        return;
+    }
+
+    glayout::Graph topology;
+    glayout::Layout seed;
+    seed.width = area.width;
+    seed.height = area.height;
+    for (const auto& node : graph.nodes) {
+        const double size = (std::max)(1.f, node.symbolSize);
+        topology.nodes.push_back({std::to_string(topology.nodes.size()), size, size});
+        seed.nodes.push_back({node.x - area.x - size / 2, node.y - area.y - size / 2, size, size});
+    }
+    for (const auto& edge : graph.edges) {
+        const auto from = static_cast<std::size_t>(edge.source);
+        const auto to = static_cast<std::size_t>(edge.target);
+        if (from >= n || to >= n) throw std::invalid_argument("Invalid graph edge index");
+        if (from != to) topology.edges.push_back({from, to});
+    }
+
+    // Bound interactive work. A chart outside the solver budget retains the
+    // deterministic circular seed, including disconnected components.
+    glayout::Layout placed;
+    if (layoutType == "stress") {
+        glayout::StressResult result;
+        const auto status = glayout::layout_stress_smacof(topology, seed, {}, result);
+        if (!status) {
+            if (status.error == glayout::StressError::CapacityExceeded) return;
+            throw std::invalid_argument("Chart stress layout: " + status.message);
         }
-        // Center gravity + clamp
-        for (std::size_t i = 0; i < n; ++i) {
-            disp[i].x += (area.cx() - graph.nodes[i].x) * 0.08f;
-            disp[i].y += (area.cy() - graph.nodes[i].y) * 0.08f;
-            const float d = std::hypot(disp[i].x, disp[i].y);
-            if (d > 1e-4f) {
-                const float step = (std::min)(d, temp);
-                graph.nodes[i].x = std::clamp(graph.nodes[i].x + (disp[i].x / d) * step,
-                                              area.x + 24.0f, area.right() - 24.0f);
-                graph.nodes[i].y = std::clamp(graph.nodes[i].y + (disp[i].y / d) * step,
-                                              area.y + 24.0f, area.bottom() - 24.0f);
-            }
-        }
-        temp *= 0.94f;
-    }
-}
-
-namespace {
-
-int assignTreeLeafSlots(TreeNode& node, int depth, int& nextSlot, int& maxDepth) {
-    node.depth = depth;
-    maxDepth = (std::max)(maxDepth, depth);
-    if (node.children.empty() || node.collapsed) {
-        const int slot = nextSlot++;
-        node.y = static_cast<float>(slot);
-        return slot;
-    }
-    float sum = 0.0f;
-    int count = 0;
-    for (auto& ch : node.children) {
-        assignTreeLeafSlots(*ch, depth + 1, nextSlot, maxDepth);
-        sum += ch->y;
-        ++count;
-    }
-    node.y = count > 0 ? (sum / static_cast<float>(count)) : static_cast<float>(nextSlot++);
-    return static_cast<int>(node.y);
-}
-
-void projectTreeCoords(TreeNode& node,
-                       int totalSlots,
-                       int maxDepth,
-                       const zr::BoundingRect& area,
-                       const std::string& layoutMode,
-                       const std::string& orient) {
-    const float u = maxDepth > 0
-        ? static_cast<float>(node.depth) / static_cast<float>(maxDepth)
-        : 0.0f;
-    const float v = totalSlots > 1
-        ? node.y / static_cast<float>(totalSlots - 1)
-        : 0.5f;
-
-    if (layoutMode == "radial") {
-        const float cx = area.cx();
-        const float cy = area.cy();
-        const float maxR = (std::min)(area.width, area.height) * 0.44f;
-        const float r = u * maxR;
-        const float ang = -kPi * 0.5f + v * kTwoPi * (totalSlots > 1 ? static_cast<float>(totalSlots - 1) / static_cast<float>(totalSlots) : 1.0f);
-        node.x = cx + r * std::cos(ang);
-        node.y = cy + r * std::sin(ang);
-    } else if (orient == "RL") {
-        node.x = area.right() - u * area.width;
-        node.y = area.y + v * area.height;
-    } else if (orient == "TB") {
-        node.x = area.x + v * area.width;
-        node.y = area.y + u * area.height;
-    } else if (orient == "BT") {
-        node.x = area.x + v * area.width;
-        node.y = area.bottom() - u * area.height;
+        placed = std::move(result.layout);
     } else {
-        // Default "LR"
-        node.x = area.x + u * area.width;
-        node.y = area.y + v * area.height;
+        glayout::ForceResult result;
+        const auto status = glayout::layout_force(topology, seed, {}, result);
+        if (!status) {
+            if (status.error == glayout::ForceError::CapacityExceeded) return;
+            throw std::invalid_argument("Chart force layout: " + status.message);
+        }
+        placed = std::move(result.layout);
     }
 
-    if (!node.collapsed) {
-        for (auto& ch : node.children) {
-            projectTreeCoords(*ch, totalSlots, maxDepth, area, layoutMode, orient);
-        }
+    // Project the solved centers with a common scale and a bounded margin.
+    double left = INFINITY, right = -INFINITY, top = INFINITY, bottom = -INFINITY;
+    for (const auto& node : placed.nodes) {
+        const double x = node.x + node.width / 2, y = node.y + node.height / 2;
+        left = (std::min)(left, x);
+        right = (std::max)(right, x);
+        top = (std::min)(top, y);
+        bottom = (std::max)(bottom, y);
+    }
+    const auto margin = (std::min)({24.f, area.width * .2f, area.height * .2f});
+    const double scale = (std::min)((area.width - 2 * margin) / (std::max)(1e-6, right - left),
+                                    (area.height - 2 * margin) / (std::max)(1e-6, bottom - top));
+    for (std::size_t i = 0; i < n; ++i) {
+        const auto& node = placed.nodes[i];
+        graph.nodes[i].x = area.cx() + static_cast<float>((node.x + (node.width - left - right) / 2) * scale);
+        graph.nodes[i].y = area.cy() + static_cast<float>((node.y + (node.height - top - bottom) / 2) * scale);
     }
 }
 
-} // namespace
+void computeTreeLayout(TreeNode& root, const zr::BoundingRect& area,
+                       const std::string& layoutMode, const std::string& orient) {
+    TreeNode* start = root.name == "__root__" && root.children.size() == 1
+        ? root.children.front().get() : &root;
+    glayout::Tree tree;
+    std::vector<TreeNode*> visible;
+    const auto append = [&](TreeNode* node, std::size_t parent) {
+        tree.nodes.push_back({std::to_string(visible.size()), 1, 1, parent});
+        visible.push_back(node);
+    };
+    append(start, glayout::TreeNoParent);
+    for (std::size_t i = 0; i < visible.size(); ++i) {
+        if (!visible[i]->collapsed)
+            for (const auto& child : visible[i]->children) append(child.get(), i);
+    }
 
-void computeTreeLayout(TreeNode& root,
-                       const zr::BoundingRect& area,
-                       const std::string& layoutMode,
-                       const std::string& orient) {
-    if (root.children.empty()) return;
-    // Handle virtual root (__root__) vs single root node cleanly
-    TreeNode* startNode = (root.name == "__root__" && root.children.size() == 1)
-        ? root.children[0].get()
-        : &root;
-    int nextSlot = 0;
-    int maxDepth = 0;
-    assignTreeLeafSlots(*startNode, 0, nextSlot, maxDepth);
-    projectTreeCoords(*startNode, (std::max)(1, nextSlot), maxDepth, area, layoutMode, orient);
+    glayout::TidyTreeLayout solved;
+    glayout::TidyTreeOptions options;
+    options.layer_gap = options.sibling_gap = 0;
+    const auto status = glayout::layout_tidy_tree(tree, solved, options);
+    if (!status) throw std::invalid_argument("Chart tree layout: " + status.message);
+
+    // Leave a one-slot gap across the radial seam.
+    const float angularSpan = static_cast<float>((solved.width - 1) / solved.width);
+    for (std::size_t i = 0; i < visible.size(); ++i) {
+        auto& node = *visible[i];
+        const auto& pos = solved.nodes[i];
+        node.depth = static_cast<int>(pos.depth);
+        const float u = solved.height > 1 ? static_cast<float>(pos.y / (solved.height - 1)) : 0.f;
+        const float v = solved.width > 1 ? static_cast<float>(pos.x / (solved.width - 1)) : .5f;
+        if (layoutMode == "radial") {
+            const float cx = area.cx();
+            const float cy = area.cy();
+            const float maxR = (std::min)(area.width, area.height) * 0.44f;
+            const float r = u * maxR;
+            const float ang = -kPi * 0.5f + v * kTwoPi * angularSpan;
+            node.x = cx + r * std::cos(ang);
+            node.y = cy + r * std::sin(ang);
+        } else if (orient == "RL") {
+            node.x = area.right() - u * area.width;
+            node.y = area.y + v * area.height;
+        } else if (orient == "TB") {
+            node.x = area.x + v * area.width;
+            node.y = area.y + u * area.height;
+        } else if (orient == "BT") {
+            node.x = area.x + v * area.width;
+            node.y = area.bottom() - u * area.height;
+        } else {
+            // Default "LR"
+            node.x = area.x + u * area.width;
+            node.y = area.y + v * area.height;
+        }
+    }
 }
 
 void computeChordLayout(GraphData& graph,

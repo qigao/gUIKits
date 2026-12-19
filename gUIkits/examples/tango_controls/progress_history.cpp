@@ -32,7 +32,7 @@ void ProgressHistoryWidget::clear() {
 
 void ProgressHistoryWidget::emit_render_commands(const gUIkits::Element& element,
                                                   gUIkits::RenderCommandList& commands) {
-    if (!element.computed_style || element.width() < stun::graphics::tango::cell_width) return;
+    if (!element.computed_style || element.width() < gUIkits::graphics::tango::cell_width) return;
     const auto& style = *element.computed_style;
     if (samples_.empty()) {
         commands.draw_text("No progress samples yet", 0, 0, "", style.font_size, false, style.text_color);
@@ -42,7 +42,7 @@ void ProgressHistoryWidget::emit_render_commands(const gUIkits::Element& element
     const auto window = style.get_variable_float("--chart-samples", capacity) == short_window
         ? short_window : capacity;
     const auto visible = std::min(samples_.size(), window);
-    const auto columns = static_cast<std::size_t>(element.width() / stun::graphics::tango::cell_width);
+    const auto columns = static_cast<std::size_t>(element.width() / gUIkits::graphics::tango::cell_width);
     const auto count = std::min(visible, columns);
     const auto first = samples_.size() - visible;
     std::string text;

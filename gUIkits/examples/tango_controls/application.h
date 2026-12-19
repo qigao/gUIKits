@@ -23,7 +23,7 @@ class ProgressHistoryWidget;
 
 class Application {
 public:
-    explicit Application(stun::graphics::Renderer& renderer);
+    explicit Application(gUIkits::graphics::Renderer& renderer);
 
     bool input(gUIkits::KeyCode key, int mods);
     void pointer(gUIkits::Event event);

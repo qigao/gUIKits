@@ -1,5 +1,7 @@
 #pragma once
 
+#include <infographic/ir/scene_ir.h>
+
 #include <string>
 
 namespace gUIkits {
@@ -16,6 +18,7 @@ struct InfographicViewOptions {
   float height = 500.0f;
   std::string view_id;
   std::string accessible_label = "Infographic";
+  GChartSceneBuilder chart_builder = nullptr;
 };
 
 struct GuiKitsInfographicResult {

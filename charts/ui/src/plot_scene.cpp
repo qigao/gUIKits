@@ -32,7 +32,7 @@ float PlotScene::evaluate_easing(PlotEasing easing, float t) noexcept {
   return x;
 }
 
-void PlotScene::animate(stun::tree::Node& node, stun::tree::PropertyID property,
+void PlotScene::animate(gUIkits::tree::Node& node, gUIkits::tree::PropertyID property,
                         float start_seconds, float end_seconds, float from, float to,
                         PlotEasing easing) {
   if (!std::isfinite(start_seconds) || !std::isfinite(end_seconds) ||

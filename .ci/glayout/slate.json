@@ -1,7 +1,7 @@
 {
   "libraries": [
-    "../../build/dependencies/gcanvas-sdk-0.0.17/${host:rid}/share/slate/glayout/pkg.json",
-    "../../charts/tests/layout/module.json"
+    "../../build/dependencies/gcanvas-sdk-0.0.18/${host:rid}/share/slate/glayout/pkg.json",
+    "../../charts/tests/layout/adapters.json"
   ],
   "defaultPreset": "layout",
   "presets": {

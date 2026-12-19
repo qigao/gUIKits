@@ -15,6 +15,10 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "gUIkits Android examples"
-include(":telemoji", ":pocket-notes")
+include(":camera-preview", ":telemoji", ":pocket-notes", ":guikits-attachments")
+include(":guikits-camera-screen")
+project(":guikits-camera-screen").projectDir = file("../../modules/mobile/video/android-screen")
+project(":guikits-attachments").projectDir = file("../../modules/mobile/android/attachments")
+project(":camera-preview").projectDir = file("../camera_preview")
 project(":telemoji").projectDir = file("../telemoji/android/app")
 project(":pocket-notes").projectDir = file("../android_notes")

@@ -3,8 +3,8 @@
  * MarkdownWidget/Tango parser switch. The candidate C11 parser owns
  * immutable source and metadata until the consumer returns.
  */
-#include <stun/markdown_c11.h>
-#include <stun/markdown_html.h>
+#include <gUIkits/markdown_c11.h>
+#include <gUIkits/markdown_html.h>
 #include <tui.h>
 
 #include <stdbool.h>

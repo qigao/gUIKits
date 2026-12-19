@@ -19,4 +19,4 @@ Bundled third-party components retain their upstream license terms.
 Dependencies downloaded by vcpkg or another package manager are not relicensed
 by gUIKits and remain governed by their respective upstream licenses.
 
-The build restores gCanvas, gLayout, and Tango from the gView 0.0.17 Slate SDK. [Distribution notices](https://github.com/qigao/gView/blob/v0.0.17/THIRD_PARTY_NOTICES.md)
+The build restores gCanvas, gLayout, and Tango from the gView 0.0.18 Slate SDK. [Distribution notices](https://github.com/qigao/gView/blob/v0.0.18/THIRD_PARTY_NOTICES.md)

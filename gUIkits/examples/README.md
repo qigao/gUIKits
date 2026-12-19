@@ -1,5 +1,9 @@
 # Native Tailwind examples
 
+For Android and iOS, follow the [mobile porting guide](../docs/MOBILE_PORTING.md)
+and [feature recipes](../docs/MOBILE_FEATURES.md). Try [Pocket Notes](android_notes/README.md)
+for native text editing or [Telemoji](telemoji/README.md) for a chat UI.
+
 Run these commands from the repository root after setting up the desktop dependencies.
 
 ```sh
@@ -39,4 +43,9 @@ slate run --preset release-lucid-embed --target tango_markdown_demo
 slate test --preset release-lucid-embed --filter test_guikits_markdown_demo
 ```
 
+## Android and iOS
+
 See [Pocket Notes](android_notes/) and [Telemoji](telemoji/) for the mobile examples.
+The [mobile design](../docs/MOBILE_APP_DESIGN.md) proposes a reusable screen host
+and an app runtime that handles [notifications, push, power and lock changes](../docs/MOBILE_SYSTEM_EVENTS.md)
+even when a screen is absent.

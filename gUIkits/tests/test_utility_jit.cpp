@@ -47,21 +47,21 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
   it("preserves class source text without breaking Symbol compatibility") {
     gUIkits::Element elem;
     elem.add_class("rounded-md");
-    elem.add_class(stun::graphics::Symbol("legacy-only"));
+    elem.add_class(gUIkits::graphics::Symbol("legacy-only"));
 
-    check(elem.has_class(stun::graphics::Symbol("rounded-md")));
-    check(elem.has_class(stun::graphics::Symbol("legacy-only")));
+    check(elem.has_class(gUIkits::graphics::Symbol("rounded-md")));
+    check(elem.has_class(gUIkits::graphics::Symbol("legacy-only")));
     check(elem.class_names().count("rounded-md") == 1);
     check(elem.class_names().count("legacy-only") == 0);
 
     elem.remove_class("rounded-md");
-    check_false(elem.has_class(stun::graphics::Symbol("rounded-md")));
-    elem.remove_class(stun::graphics::Symbol("legacy-only"));
-    check_false(elem.has_class(stun::graphics::Symbol("legacy-only")));
+    check_false(elem.has_class(gUIkits::graphics::Symbol("rounded-md")));
+    elem.remove_class(gUIkits::graphics::Symbol("legacy-only"));
+    check_false(elem.has_class(gUIkits::graphics::Symbol("legacy-only")));
 
     elem.add_class("bg-primary");
-    elem.remove_class(stun::graphics::Symbol("bg-primary"));
-    check_false(elem.has_class(stun::graphics::Symbol("bg-primary")));
+    elem.remove_class(gUIkits::graphics::Symbol("bg-primary"));
+    check_false(elem.has_class(gUIkits::graphics::Symbol("bg-primary")));
     check(elem.class_names().count("bg-primary") == 0);
   }
 
@@ -243,7 +243,7 @@ spec("UtilityJit incrementally compiles deterministic CSS snapshots") {
     media.prefers_dark_scheme = true;
     box.set_media_environment(media);
     box.update();
-    check_equal(root->computed_style->get_variable(stun::graphics::Symbol("--background")),
+    check_equal(root->computed_style->get_variable(gUIkits::graphics::Symbol("--background")),
                     "#0f172a");
     check_within(root->computed_style->background_color.r,
                    0x0f / 255.0f, 0.001f);

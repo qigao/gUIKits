@@ -8,10 +8,10 @@ const cmeta_type_identity vec2_identity = CMETA_TYPE_ID_ATOM_INIT("flex.Vec2");
 const cmeta_type_identity string_identity = CMETA_TYPE_ID_ATOM_INIT("flex.String");
 
 const cmeta_type_desc color_type = {
-    "peer Color", sizeof(stun::graphics::Color), alignof(stun::graphics::Color), CMETA_T_OBJECT,
+    "peer Color", sizeof(gUIkits::graphics::Color), alignof(gUIkits::graphics::Color), CMETA_T_OBJECT,
     nullptr, nullptr, &color_identity};
 const cmeta_type_desc vec2_type = {
-    "peer Vec2", sizeof(stun::graphics::Vec2), alignof(stun::graphics::Vec2), CMETA_T_OBJECT,
+    "peer Vec2", sizeof(gUIkits::graphics::Vec2), alignof(gUIkits::graphics::Vec2), CMETA_T_OBJECT,
     nullptr, nullptr, &vec2_identity};
 const cmeta_type_desc string_type = {
     "peer String", sizeof(std::string), alignof(std::string), CMETA_T_OBJECT,

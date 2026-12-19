@@ -1,5 +1,5 @@
 /*
- * gUIkits MarkdownWidget: exactly one canonical Markdown parser, Stun C11.
+ * gUIkits MarkdownWidget: one canonical SaltsBase Markdown parser.
  *
  * C11 RichDoc is the sole syntax/semantic authority, including Unicode 17
  * reference folding, task checkboxes and GFM table/list ownership. The
@@ -10,8 +10,8 @@
 #include <gUIkits/box.h>
 #include <gUIkits/element.h>
 #include <gUIkits/syntax_highlighter.h>
-#include <stun/markdown_c11.h>
-#include <stun/markdown_html.h>
+#include <gUIkits/markdown_c11.h>
+#include <gUIkits/markdown_html.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -519,9 +519,36 @@ MarkdownAppendStatus MarkdownWidget::append_markdown(std::string_view delta) {
     return MarkdownAppendStatus::Appended;
 }
 
-void MarkdownWidget::rebuild_elements(Element& elem) {
+struct MarkdownWidget::PreparedDocument {
+    std::string source;
+    std::unique_ptr<ui_markdown_document, decltype(&ui_markdown_document_destroy)>
+        owner{nullptr, &ui_markdown_document_destroy};
+
+    bool parse(std::string_view input) {
+        if (input.size() >= kMaxMarkdownBytes) return false;
+        ui_markdown_document* document = nullptr;
+        const auto status = ui_markdown_parse(
+            input.data(), input.size(), kMaxMarkdownNodes, input.size() + 1u, &document);
+        owner.reset(document);
+        return status == UI_OK && document && preflight(ui_markdown_document_view(document));
+    }
+};
+
+MarkdownWidget::Document MarkdownWidget::prepare(std::string source) {
+    auto prepared = std::make_shared<PreparedDocument>();
+    prepared->source = std::move(source);
+    if (!prepared->parse(prepared->source)) return {};
+    return prepared;
+}
+
+bool MarkdownWidget::apply_prepared(Element& elem, const Document& document) {
+    if (!document || elem.widget != this) return false;
+    return rebuild_elements(elem, document);
+}
+
+bool MarkdownWidget::rebuild_elements(Element& elem, const Document& prepared) {
     if (!elem.owner_box_ || rebuilding_ ||
-        (!needs_rebuild_ && pending_retirement_.empty())) return;
+        (!prepared && !needs_rebuild_ && pending_retirement_.empty())) return false;
     // Focus-out during retirement can synchronously invoke application
     // callbacks. Defer any reentrant update to the next outer UI update.
     rebuilding_ = true;
@@ -534,28 +561,19 @@ void MarkdownWidget::rebuild_elements(Element& elem) {
     // be drained safely; retry on the next owner-driven widget update.
     if (!pending_retirement_.empty()) {
         if (!elem.owner_box_->retire_detached_elements(pending_retirement_))
-            return;
+            return false;
         pending_retirement_.clear();
     }
-    if (!needs_rebuild_) return;
-    /* No-fallback C11 admission. Keep the previous element tree if the next
-     * source is over budget or invalid; never publish a partially built AST.
-     * The widget remains marked for update rather than adopting old grammar. */
-    if (markdown_.size() >= kMaxMarkdownBytes) return;
-    ui_markdown_document* document = nullptr;
-    const auto status = ui_markdown_parse(
-        markdown_.data(), markdown_.size(),
-        kMaxMarkdownNodes, markdown_.size() + 1u, &document);
-    if (status != UI_OK || !document) return;
-    // C11 document remains borrowed only during preflight/projection.
-    std::unique_ptr<ui_markdown_document, decltype(&ui_markdown_document_destroy)>
-        owned_document(document, &ui_markdown_document_destroy);
-    const auto view = ui_markdown_document_view(document);
-    if (!preflight(view)) return;
-
+    if (!prepared && !needs_rebuild_) return true;
+    PreparedDocument local;
+    if (!prepared && !local.parse(markdown_)) return false;
+    const auto& document = prepared ? *prepared : local;
+    const auto view = ui_markdown_document_view(document.owner.get());
+    std::string next_source;
     Projection staged;
     std::vector<Element*> next_projection;
     try {
+        if (prepared) next_source = document.source;
         project(view, staged, max_render_elements_);
         next_projection.reserve(staged.elements.size());
         for (const auto& element : staged.elements)
@@ -565,7 +583,7 @@ void MarkdownWidget::rebuild_elements(Element& elem) {
         // sole ownership; a failed stage leaves the old view untouched.
         elem.owner_box_->adopt_detached_elements(std::move(staged.elements));
     } catch (const std::exception&) {
-        return; // no legacy parser and no partial publication
+        return false; // no legacy parser and no partial publication
     }
 
     try {
@@ -577,12 +595,13 @@ void MarkdownWidget::rebuild_elements(Element& elem) {
         // detached batch to avoid persistent orphan nodes in the Box.
         if (!elem.owner_box_->retire_detached_elements(next_projection))
             pending_retirement_ = std::move(next_projection);
-        return;
+        return false;
     }
 
     elem.set_text("");
     if (elem.computed_style)
         elem.computed_style->flex_direction = FlexDirection::Column;
+    if (prepared) markdown_.swap(next_source);
     needs_rebuild_ = false;
     elem.mark_style_dirty();
 
@@ -593,6 +612,7 @@ void MarkdownWidget::rebuild_elements(Element& elem) {
     published_projection_ = std::move(next_projection);
     if (!elem.owner_box_->retire_detached_elements(previous))
         pending_retirement_ = std::move(previous);
+    return true;
 }
 
 void MarkdownWidget::emit_render_commands(const Element&, RenderCommandList&) {}

@@ -112,28 +112,28 @@ void TooltipWidget::render_arrow(RenderCommandList& commands, const Element& ele
   switch (position_) {
     case Position::Top:
       // Arrow pointing down at bottom
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
                cx - arrow_size, elem.height(),
                cx, elem.height() + arrow_size,
                cx + arrow_size, elem.height());
       break;
     case Position::Bottom:
       // Arrow pointing up at top
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
                cx - arrow_size, 0.0f,
                cx, -arrow_size,
                cx + arrow_size, 0.0f);
       break;
     case Position::Left:
       // Arrow pointing right at right side
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
                elem.width(), cy - arrow_size,
                elem.width() + arrow_size, cy,
                elem.width(), cy + arrow_size);
       break;
     case Position::Right:
       // Arrow pointing left at left side
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
                0.0f, cy - arrow_size,
                -arrow_size, cy,
                0.0f, cy + arrow_size);

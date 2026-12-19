@@ -80,7 +80,7 @@ void SpinnerWidget::render_ring(RenderCommandList& commands, const Element& elem
     float y = cy + radius * std::sin(a);
 
     char segment[64];
-    stun::graphics::format_svg_path(segment, sizeof(segment),
+    gUIkits::graphics::format_svg_path(segment, sizeof(segment),
                                     i == 0 ? "M %.4g %.4g" : " L %.4g %.4g", x, y);
     path += segment;
   }

@@ -13,9 +13,31 @@ plugins {
     id("com.android.application")
 }
 
+val embeddedCamera = providers.gradleProperty("telemoji.embeddedCamera").orNull?.toBooleanStrict() ?: false
+
 android {
+    buildFeatures.buildConfig = true
+    if (embeddedCamera) {
+        defaultConfig.testInstrumentationRunner = "org.guikits.preview.AttachmentCameraTest"
+        sourceSets.getByName("androidTest").java.srcDir("src/cameraTest/java")
+    }
+    buildTypes.create("soak") {
+        initWith(buildTypes.getByName("debug"))
+        matchingFallbacks += "debug"
+        applicationIdSuffix = ".soak"
+    }
     namespace = "org.guikits.telemoji"
-    defaultConfig { applicationId = "org.flexui.telemoji" }
+    defaultConfig {
+        applicationId = if (embeddedCamera) "org.flexui.telemoji.camera" else "org.flexui.telemoji"
+        manifestPlaceholders["telemojiLabel"] = if (embeddedCamera) "Telemoji Camera" else "Telemoji"
+        buildConfigField("boolean", "EMBEDDED_CAMERA", embeddedCamera.toString())
+    }
+}
+
+dependencies {
+    implementation(project(":guikits-attachments"))
+    if (embeddedCamera) implementation(project(":guikits-camera-screen"))
+    "soakImplementation"("androidx.core:core:1.15.0")
 }
 
 abstract class PrepareTelemojiAssets : DefaultTask() {

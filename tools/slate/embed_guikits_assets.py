@@ -77,13 +77,17 @@ def cpp_literals(path):
 
 def main():
     template, output, *assets = sys.argv[1:]
+    output = Path(output)
     source = Path(template).read_text(encoding="utf-8")
+    if "@PRESET_NAME@" in source:
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", output.stem):
+            raise ValueError(f"Invalid C++ preset name in {output}")
+        source = source.replace("@PRESET_NAME@", output.stem)
     for name, asset in zip(assets[::2], assets[1::2], strict=True):
         token = f"@{name}@"
         if token not in source:
             raise ValueError(f"Missing {token} in {template}")
         source = source.replace(token, cpp_literals(Path(asset)))
-    output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(source, encoding="utf-8")
 

@@ -17,13 +17,13 @@ GradientEditorWidget::GradientEditorWidget() {
     // Default: two-stop black to white gradient
     linear_.x1 = 0; linear_.y1 = 0;
     linear_.x2 = 1; linear_.y2 = 0;
-    linear_.stops.push_back({0.0f, stun::graphics::Color::Black});
-    linear_.stops.push_back({1.0f, stun::graphics::Color::White});
+    linear_.stops.push_back({0.0f, gUIkits::graphics::Color::Black});
+    linear_.stops.push_back({1.0f, gUIkits::graphics::Color::White});
 
     radial_.cx = 0.5f; radial_.cy = 0.5f;
     radial_.radius = 0.5f;
-    radial_.stops.push_back({0.0f, stun::graphics::Color::White});
-    radial_.stops.push_back({1.0f, stun::graphics::Color::Black});
+    radial_.stops.push_back({0.0f, gUIkits::graphics::Color::White});
+    radial_.stops.push_back({1.0f, gUIkits::graphics::Color::Black});
 }
 
 void GradientEditorWidget::set_type(GradientType t) {
@@ -34,14 +34,14 @@ void GradientEditorWidget::set_type(GradientType t) {
     }
 }
 
-void GradientEditorWidget::set_gradient(const stun::graphics::LinearGradient& g) {
+void GradientEditorWidget::set_gradient(const gUIkits::graphics::LinearGradient& g) {
     linear_ = g;
     type_ = GradientType::Linear;
     selected_stop_ = linear_.stops.empty() ? -1 : 0;
     dirty_ = true;
 }
 
-void GradientEditorWidget::set_gradient(const stun::graphics::RadialGradient& g) {
+void GradientEditorWidget::set_gradient(const gUIkits::graphics::RadialGradient& g) {
     radial_ = g;
     type_ = GradientType::Radial;
     selected_stop_ = radial_.stops.empty() ? -1 : 0;
@@ -54,18 +54,18 @@ int GradientEditorWidget::stop_count() const {
         : (int)radial_.stops.size();
 }
 
-stun::graphics::ColorStop GradientEditorWidget::get_stop(int index) const {
+gUIkits::graphics::ColorStop GradientEditorWidget::get_stop(int index) const {
     const auto& stops = (type_ == GradientType::Linear) ? linear_.stops : radial_.stops;
     if (index >= 0 && index < (int)stops.size()) {
         return stops[index];
     }
-    return {0, stun::graphics::Color::Black};
+    return {0, gUIkits::graphics::Color::Black};
 }
 
 void GradientEditorWidget::set_stop_color(int index, const Color& color) {
     auto& stops = (type_ == GradientType::Linear) ? linear_.stops : radial_.stops;
     if (index >= 0 && index < (int)stops.size()) {
-        stops[index].color = stun::graphics::Color(color.r, color.g, color.b, color.a);
+        stops[index].color = gUIkits::graphics::Color(color.r, color.g, color.b, color.a);
         dirty_ = true;
         notify_change();
     }
@@ -73,11 +73,11 @@ void GradientEditorWidget::set_stop_color(int index, const Color& color) {
 
 void GradientEditorWidget::add_stop(float offset, const Color& color) {
     auto& stops = (type_ == GradientType::Linear) ? linear_.stops : radial_.stops;
-    stun::graphics::ColorStop new_stop{offset, stun::graphics::Color(color.r, color.g, color.b, color.a)};
+    gUIkits::graphics::ColorStop new_stop{offset, gUIkits::graphics::Color(color.r, color.g, color.b, color.a)};
 
     // Insert in sorted order
     auto it = std::lower_bound(stops.begin(), stops.end(), new_stop,
-        [](const stun::graphics::ColorStop& a, const stun::graphics::ColorStop& b) {
+        [](const gUIkits::graphics::ColorStop& a, const gUIkits::graphics::ColorStop& b) {
             return a.offset < b.offset;
         });
     int new_index = (int)std::distance(stops.begin(), it);
@@ -175,7 +175,7 @@ void GradientEditorWidget::render_gradient_bar(RenderCommandList& commands, cons
         float t = (i + 0.5f) / segments;
 
         // Find surrounding stops
-        stun::graphics::Color c;
+        gUIkits::graphics::Color c;
         if (stops.size() == 1) {
             c = stops[0].color;
         } else {
@@ -253,8 +253,8 @@ bool GradientEditorWidget::handle_event(const Event& event, Element& elem) {
     float bar_x = padding;
     float bar_w = elem.width() - padding * 2;
 
-    const stun::graphics::Vec2 local_pos =
-        detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+    const gUIkits::graphics::Vec2 local_pos =
+        detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
     float local_x = local_pos.x;
     float local_y = local_pos.y;
 
@@ -277,7 +277,7 @@ bool GradientEditorWidget::handle_event(const Event& event, Element& elem) {
 
             // Interpolate color at this position
             const auto& stops = (type_ == GradientType::Linear) ? linear_.stops : radial_.stops;
-            stun::graphics::Color c = stun::graphics::Color::White;
+            gUIkits::graphics::Color c = gUIkits::graphics::Color::White;
             if (!stops.empty()) {
                 for (int j = 0; j < (int)stops.size() - 1; j++) {
                     if (stops[j].offset <= offset && stops[j + 1].offset >= offset) {

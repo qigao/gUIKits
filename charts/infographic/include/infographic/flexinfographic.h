@@ -1,5 +1,7 @@
 #pragma once
 
+#include <infographic/ir/scene_ir.h>
+
 #include <charts/ui/scene_types.h>
 
 #include <ir/unified_infographic.h>
@@ -8,22 +10,13 @@
 #include <string_view>
 #include <memory>
 
-namespace flex {
-}
-
 namespace flex::modules::infographic {
 
-/**
- * FlexInfographic - 信息图渲染引擎
- * 
- * 设计原则：
- * 1. 保持 API 稳定 (Never break userspace)
- * 2. 内部使用策略模式委托给具体渲染器
- * 3. 简洁的公共接口，复杂性封装在内部
- */
+// Both SVG and PlotScene consume the same laid-out InfographicSceneIR.
 class FlexInfographic {
 public:
     FlexInfographic();
+    explicit FlexInfographic(GChartSceneBuilder builder);
     ~FlexInfographic();
     
     // ========== 核心 API (保持不变) ==========
@@ -49,6 +42,7 @@ public:
 private:
     std::unique_ptr<UnifiedParser> parser_;
     Theme current_theme_;
+    GChartSceneBuilder chart_builder_ = nullptr;
     bool has_theme_override_ = false;
 };
 

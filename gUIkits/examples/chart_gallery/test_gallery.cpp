@@ -1,5 +1,5 @@
 #include "gallery.h"
-#include <gCharts/gCharts.h>
+#include <gChart/markdown_chart.h>
 
 #include <gUIkits/render_command.h>
 #include <gUIkits/render_manager.h>
@@ -492,7 +492,7 @@ int main(int, char **argv) {
       if (sample.family == Family::gChart) continue;
       const auto language = sample.family == Family::Mermaid ? "mermaid" :
                             sample.family == Family::DotGraph ? "dot" : "infographic";
-      auto plot = gCharts::api::create_markdown_diagram(*box.root(), language, sample.source);
+      auto plot = gChart::api::create_markdown_diagram(*box.root(), language, sample.source);
       gUIkits::RenderCommandList drawing(box.renderer_capabilities());
       plot->emit_render_commands(*box.root(), drawing);
       require(std::any_of(drawing.commands().begin(), drawing.commands().end(), [](const auto &cmd) {

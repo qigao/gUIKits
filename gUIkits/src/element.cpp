@@ -4,6 +4,7 @@
 
 #include "gUIkits/element.h"
 #include "gUIkits/box.h"
+#include "gUIkits/motion.h"
 #include "gUIkits/render_command.h"
 #include "gUIkits/renderer.h"
 #include <graphics/cmeta_types.h>
@@ -47,11 +48,11 @@ void mark_selector_scope_dirty(Element* elem) {
 }
 
 void emit_element_render_commands(Element& elem, RenderCommandList& commands,
-                                  const stun::graphics::Transform& parent_transform) {
+                                  const gUIkits::graphics::Transform& parent_transform) {
   if (!elem.is_visible()) return;
 
-  using stun::graphics::operator*;
-  const stun::graphics::Transform local_transform =
+  using gUIkits::graphics::operator*;
+  const gUIkits::graphics::Transform local_transform =
       parent_transform * elem.local_transform();
 
   commands.save();
@@ -77,7 +78,7 @@ void emit_element_render_commands(Element& elem, RenderCommandList& commands,
 
 } // namespace
 
-Element* Element::create(stun::tree::ArenaAllocator& arena, Symbol tag, const std::string& id) {
+Element* Element::create(gUIkits::tree::ArenaAllocator& arena, Symbol tag, const std::string& id) {
   auto* elem = arena.create<Element>(tag);
   if (!id.empty()) {
     elem->set_element_id(id);
@@ -85,7 +86,7 @@ Element* Element::create(stun::tree::ArenaAllocator& arena, Symbol tag, const st
   return elem;
 }
 
-Element* Element::create(stun::tree::ArenaAllocator& arena, const std::string& tag, const std::string& id) {
+Element* Element::create(gUIkits::tree::ArenaAllocator& arena, const std::string& tag, const std::string& id) {
   auto* elem = arena.create<Element>(Symbol(tag));
   elem->tag_str_ = tag;  // Store the tag string
   if (!id.empty()) {
@@ -382,6 +383,11 @@ void Element::set_attribute(Symbol name, const std::string& value) {
   if (it != attributes_.end() && it->second == value) {
     return;
   }
+  static const Symbol motion_layout("data-motion-layout");
+  if (name == motion_layout) {
+    set_layout_motion(value == "position" ? LayoutMotion::Position :
+                      value == "bounds" ? LayoutMotion::Bounds : LayoutMotion::None);
+  }
   attributes_[name] = value;
   mark_selector_scope_dirty(this);
 }
@@ -393,6 +399,8 @@ void Element::remove_attribute(Symbol name) {
     return;
   }
   if (attributes_.erase(name) > 0) {
+    static const Symbol motion_layout("data-motion-layout");
+    if (name == motion_layout) set_layout_motion(LayoutMotion::None);
     mark_selector_scope_dirty(this);
   }
 }
@@ -449,7 +457,7 @@ bool Element::set_registered_style_number(
     return true;
   }
   registered_style_numbers_[property.id] = value;
-  mark_dirty(stun::layout::DirtyFlags::Content);
+  mark_dirty(gUIkits::layout::DirtyFlags::Content);
   if (owner_box_) {
     owner_box_->notify_dirty_style();
   }
@@ -463,7 +471,7 @@ bool Element::remove_registered_style_number(
   if (!property || registered_style_numbers_.erase(property_id) == 0) {
     return false;
   }
-  mark_dirty(stun::layout::DirtyFlags::Content);
+  mark_dirty(gUIkits::layout::DirtyFlags::Content);
   if (owner_box_) {
     owner_box_->notify_dirty_style();
   }
@@ -496,7 +504,7 @@ void Element::set_state(Symbol state, bool active) {
   if (native_paint_ && state == Symbol("hover")) {
     // The admitted native effect is paint-only and non-inherited. Reuse
     // Box's existing style computation without invalidating layout.
-    mark_dirty(stun::layout::DirtyFlags::Content);
+    mark_dirty(gUIkits::layout::DirtyFlags::Content);
     if (owner_box_) owner_box_->notify_dirty_style();
     mark_paint_dirty();
   }
@@ -507,7 +515,12 @@ void Element::set_state(Symbol state, bool active) {
 
 void Element::set_text(const std::string& text) {
   if (text_content_ == text) return;
+  const bool replacing = !text_content_.empty() && !text.empty();
   text_content_ = text;
+  if (replacing) {
+    static const Symbol motion_text("data-motion-text");
+    motion::trigger(*this, motion_text);
+  }
   mark_layout_dirty();
 }
 
@@ -516,7 +529,7 @@ void Element::set_text(const std::string& text) {
 // ============================================================================
 
 void Element::mark_style_dirty() {
-  mark_dirty(stun::layout::DirtyFlags::Content | stun::layout::DirtyFlags::Layout | stun::layout::DirtyFlags::Visual);
+  mark_dirty(gUIkits::layout::DirtyFlags::Content | gUIkits::layout::DirtyFlags::Layout | gUIkits::layout::DirtyFlags::Visual);
   if (owner_box_) {
     owner_box_->notify_dirty_style();
     owner_box_->notify_dirty_layout();
@@ -524,8 +537,77 @@ void Element::mark_style_dirty() {
   }
 }
 
+void Element::set_layout_motion(LayoutMotion mode, float duration_ms) {
+  if (mode == LayoutMotion::None || !(duration_ms > 0) || !std::isfinite(duration_ms)) {
+    if (!layout_track_) return;
+    layout_track_.reset();
+  } else {
+    if (layout_track_ && layout_track_->mode == mode && layout_track_->duration == duration_ms)
+      return;
+    layout_track_ = std::make_unique<LayoutTrack>(LayoutTrack{mode, duration_ms});
+  }
+  mark_layout_dirty();
+}
+
+Element::LayoutTrack::Bounds Element::LayoutTrack::sample(float now) const {
+  if (!running || now >= start + duration) return target;
+  const float remaining = std::clamp(1 - (now - start) / duration, 0.0f, 1.0f);
+  const float t = remaining * remaining * remaining;
+  return {target.x + (from.x - target.x) * t, target.y + (from.y - target.y) * t,
+          target.w + (from.w - target.w) * t, target.h + (from.h - target.h) * t};
+}
+
+// Use parent-local geometry. Scrolling and ancestor transforms are applied
+// separately so a child does not animate its parent's displacement twice.
+float Element::commit_layout_motion(float now, bool reduced) {
+  auto& track = *layout_track_;
+  const LayoutTrack::Bounds next{x(), y(), width(), height()};
+  const Element* root = this;
+  while (root->parent_elem()) root = root->parent_elem();
+  if (root != owner_box_->root() || !(next.w > 0 && next.h > 0) ||
+      !std::isfinite(next.x) || !std::isfinite(next.y) ||
+      !std::isfinite(next.w) || !std::isfinite(next.h) || !is_effectively_visible()) {
+    track.measured = track.running = false;
+    return 0;
+  }
+  if (reduced || !track.measured) {
+    track.target = next;
+    track.measured = true;
+    track.running = false;
+    return 0;
+  }
+  const bool resize = track.mode == LayoutMotion::Bounds &&
+                      (track.target.w != next.w || track.target.h != next.h);
+  if (track.target.x != next.x || track.target.y != next.y || resize) {
+    track.from = track.sample(now);
+    track.start = now;
+    track.running = true;
+    mark_paint_dirty();
+  }
+  track.target = next;
+  if (now >= track.start + track.duration) track.running = false;
+  return track.running ? track.start + track.duration : 0;
+}
+
+Element::LayoutTransform Element::layout_transform() const {
+  if (!layout_track_ || !layout_track_->running || !owner_box_ ||
+      owner_box_->media_environment().prefers_reduced_motion) return {};
+  const auto& track = *layout_track_;
+  const float now = owner_box_->time();
+  if (now >= track.start + track.duration) return {};
+  const auto current = track.sample(now);
+  LayoutTransform result;
+  result.x = current.x - track.target.x;
+  result.y = current.y - track.target.y;
+  if (track.mode == LayoutMotion::Bounds) {
+    result.scale_x = current.w / track.target.w;
+    result.scale_y = current.h / track.target.h;
+  }
+  return result;
+}
+
 void Element::mark_layout_dirty() {
-  mark_dirty(stun::layout::DirtyFlags::Layout | stun::layout::DirtyFlags::Bounds);
+  mark_dirty(gUIkits::layout::DirtyFlags::Layout | gUIkits::layout::DirtyFlags::Bounds);
   if (owner_box_) {
     owner_box_->notify_dirty_layout();
     owner_box_->notify_dirty_paint();  // Layout changes require repaint
@@ -533,17 +615,17 @@ void Element::mark_layout_dirty() {
 }
 
 void Element::mark_paint_dirty() {
-  mark_dirty(stun::layout::DirtyFlags::Visual);
+  mark_dirty(gUIkits::layout::DirtyFlags::Visual);
   if (owner_box_) {
     owner_box_->notify_dirty_paint();
   }
 }
 
 void Element::emit_render_commands(RenderCommandList& commands) {
-  emit_element_render_commands(*this, commands, stun::graphics::make_identity());
+  emit_element_render_commands(*this, commands, gUIkits::graphics::make_identity());
 }
 
-void Element::render(stun::graphics::Renderer& renderer) {
+void Element::render(gUIkits::graphics::Renderer& renderer) {
   Renderer wrapped_renderer(&renderer);
   RenderCommandList commands(wrapped_renderer.capabilities());
   emit_render_commands(commands);

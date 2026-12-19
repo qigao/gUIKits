@@ -18,8 +18,7 @@ buttons to focus the examples, then use Page Up, Page Down, Home, or End.
 
 ## Use the styles in an application
 
-Add `gUIkits_shadcn` to the Slate target's dependencies and pass the native theme
-to your application builder.
+The generated shadcn header comes with `gUIkits`. Pass the native theme to your application builder.
 
 ```cpp
 #include <gUIkits/shadcn.h>

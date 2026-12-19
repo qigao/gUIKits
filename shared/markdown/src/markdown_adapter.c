@@ -1,8 +1,8 @@
 /* The UI Markdown entrypoints forward to the installed SaltsBase C11 libraries.
  * SaltsBase owns the grammar, document lifetime, RichDoc validation and HTML writer.
  */
-#include <stun/markdown_c11.h>
-#include <stun/markdown_html.h>
+#include <gUIkits/markdown_c11.h>
+#include <gUIkits/markdown_html.h>
 #include <markdown.h>
 #include <markdown_html.h>
 

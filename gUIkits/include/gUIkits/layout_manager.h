@@ -7,7 +7,7 @@
 #ifndef GUIKITS_LAYOUT_MANAGER_H
 #define GUIKITS_LAYOUT_MANAGER_H
 
-#include <stun/tree/group.h>
+#include <gUIkits/tree/group.h>
 #include <optional>
 #include "types.h"
 
@@ -38,22 +38,22 @@ private:
       std::optional<float> used_height = std::nullopt);
 
   // 类型转换（内联实现）
-  static stun::layout::PositionMode to_flex_position(Position p) {
+  static gUIkits::layout::PositionMode to_flex_position(Position p) {
     switch (p) {
-      case Position::Static:   return stun::layout::PositionMode::Static;
-      case Position::Relative: return stun::layout::PositionMode::Relative;
-      case Position::Absolute: return stun::layout::PositionMode::Absolute;
-      case Position::Fixed:    return stun::layout::PositionMode::Fixed;
-      case Position::Sticky:   return stun::layout::PositionMode::Relative;
-      default:                 return stun::layout::PositionMode::Static;
+      case Position::Static:   return gUIkits::layout::PositionMode::Static;
+      case Position::Relative: return gUIkits::layout::PositionMode::Relative;
+      case Position::Absolute: return gUIkits::layout::PositionMode::Absolute;
+      case Position::Fixed:    return gUIkits::layout::PositionMode::Fixed;
+      case Position::Sticky:   return gUIkits::layout::PositionMode::Relative;
+      default:                 return gUIkits::layout::PositionMode::Static;
     }
   }
 
-  static stun::layout::BoxSizing to_flex_box_sizing(BoxSizing b) {
+  static gUIkits::layout::BoxSizing to_flex_box_sizing(BoxSizing b) {
     switch (b) {
-      case BoxSizing::ContentBox: return stun::layout::BoxSizing::ContentBox;
-      case BoxSizing::BorderBox:  return stun::layout::BoxSizing::BorderBox;
-      default:                    return stun::layout::BoxSizing::ContentBox;
+      case BoxSizing::ContentBox: return gUIkits::layout::BoxSizing::ContentBox;
+      case BoxSizing::BorderBox:  return gUIkits::layout::BoxSizing::BorderBox;
+      default:                    return gUIkits::layout::BoxSizing::ContentBox;
     }
   }
 };

@@ -30,7 +30,7 @@ void require(bool condition, const std::string &message) {
 }
 
 std::vector<std::string> rendered_versions(Element &host) {
-  RenderCommandList commands(stun::graphics::RendererCapabilities{});
+  RenderCommandList commands(gUIkits::graphics::RendererCapabilities{});
   host.widget_as<TableWidget>()->emit_render_commands(host, commands);
   std::vector<std::string> versions;
   for (const auto &command : commands.commands()) {
@@ -940,7 +940,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
           std::to_string(preview_lead.computed_style->font_size) + ", body " +
           std::to_string(preview.computed_style->font_size) + ")");
   activate("preview-typeface", KeyCode::Space);
-  stun::graphics::TextMetrics narrow, wide;
+  gUIkits::graphics::TextMetrics narrow, wide;
   const auto &title_style = *preview_title.computed_style;
   require(typeface.attribute("aria-pressed") && *typeface.attribute("aria-pressed") == "true" &&
           title_style.font_family == "monospace" &&

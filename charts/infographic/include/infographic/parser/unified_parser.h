@@ -1,11 +1,20 @@
 #pragma once
 
 #include <ir/unified_infographic.h>
+#include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <optional>
 
 namespace flex::modules::infographic {
+
+// 语法风味:零分配嗅探后分流到花括号 DSL 或历史缩进语法
+enum class SyntaxFlavor : uint8_t {
+    AutoDetect = 0,
+    BraceDsl,
+    LegacyIndent
+};
 
 // 解析结果
 struct ParseResult {
@@ -14,19 +23,29 @@ struct ParseResult {
     std::optional<std::string> error;
     int error_line = 0;
     int error_column = 0;
+    SyntaxFlavor detected_flavor = SyntaxFlavor::BraceDsl;
     
     // 便利方法
     bool has_error() const { return !success; }
     std::string get_error() const { return error.value_or("Unknown error"); }
 };
 
-// 统一解析器 - 基于 FlexMaid 的"好品味"设计
+// 两种输入语法共用同一份模板与数据模型。
 class UnifiedParser {
 public:
-    // 解析 infographic 文本
-    ParseResult parse(const std::string& text);
-    
+    // 解析 infographic 文本 (自动嗅探语法风味)
+    ParseResult parse(const std::string& text) {
+        return parse(std::string_view(text), SyntaxFlavor::AutoDetect);
+    }
+    ParseResult parse(std::string_view text, SyntaxFlavor flavor);
+
+    static std::string format_as_brace_dsl(const UnifiedInfographic& infographic);
+
 private:
+    static SyntaxFlavor sniff_syntax_flavor(std::string_view text) noexcept;
+    ParseResult parse_brace_dsl(std::string_view text);
+    ParseResult parse_legacy_indent(const std::string& text);
+
     // 词法分析
     struct Token {
         enum Type {
@@ -80,24 +99,18 @@ private:
         
         // 辅助方法
         const Token& current_token() const;
-        const Token& peek_token(size_t offset = 1) const;
         bool match(Token::Type type) const;
-        bool match_indent(int expected_level) const;
         bool consume(Token::Type type);
         void advance();
         bool at_end() const;
         
         // 错误处理
-        void error(const std::string& message);
+        [[noreturn]] void error(const std::string& message);
         
         // 值解析
         std::string parse_string_value();
         double parse_number_value();
         bool parse_boolean_value();
-        std::vector<std::string> parse_string_array();
-        
-        // 模板识别
-        TemplateType identify_template_type(const std::string& template_name);
     };
 };
 

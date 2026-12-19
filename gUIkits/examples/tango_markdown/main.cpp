@@ -25,7 +25,7 @@
 namespace {
 
 using namespace std::chrono_literals;
-namespace terminal = stun::graphics::tango;
+namespace terminal = gUIkits::graphics::tango;
 
 constexpr uint64_t message_id = 1;
 constexpr std::size_t chunk_size = 29;
@@ -88,7 +88,7 @@ constexpr char styles[] = R"tw([
 
 class Console {
 public:
-    explicit Console(stun::graphics::Renderer& renderer)
+    explicit Console(gUIkits::graphics::Renderer& renderer)
         : box_(&renderer), stream_(tui_stream_create(message_id, sample.size(), chunk_size),
                                   &tui_stream_destroy) {
         if (!stream_) throw std::runtime_error("Could not create the Markdown stream");

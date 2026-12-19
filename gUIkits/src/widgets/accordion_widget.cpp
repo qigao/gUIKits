@@ -232,7 +232,7 @@ void AccordionWidget::render_section(RenderCommandList& commands, const Element&
 
   // Border line
   char path[128];
-  stun::graphics::format_svg_path(path, sizeof(path), "M 0 %.4g L %.4g %.4g",
+  gUIkits::graphics::format_svg_path(path, sizeof(path), "M 0 %.4g L %.4g %.4g",
                                   y + header_height, elem.width(), y + header_height);
   if (commands.capabilities().path_drawing) {
     commands.stroke_path(path, Paint::solid(border_color), 1);
@@ -262,10 +262,10 @@ void AccordionWidget::render_arrow(RenderCommandList& commands, float x, float y
   char path[128];
 
   if (expanded) {
-    stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+    gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
              x - 4, y - 2, x, y + 3, x + 4, y - 2);
   } else {
-    stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+    gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
              x - 2, y - 4, x + 3, y, x - 2, y + 4);
   }
 
@@ -278,8 +278,8 @@ bool AccordionWidget::handle_event(const Event& event, Element& elem) {
   if (event.type != EventType::MouseDown) return false;
 
   float header_height = 44.0f;
-  const stun::graphics::Vec2 local_pos =
-      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+  const gUIkits::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
   float local_y = local_pos.y;
   float y = 0;
 

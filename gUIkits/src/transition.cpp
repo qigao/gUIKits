@@ -22,7 +22,7 @@ bool transition_value_matches_type(const TransitionValue& value,
     if (detail::style_value_type_matches(type, &cmeta_type_float)) {
         return std::holds_alternative<float>(value.value);
     }
-    if (detail::style_value_type_matches(type, &stun::graphics::cmeta_type_color)) {
+    if (detail::style_value_type_matches(type, &gUIkits::graphics::cmeta_type_color)) {
         return std::holds_alternative<Color>(value.value);
     }
     return false;
@@ -89,7 +89,7 @@ const TransitionValueOps kFloatTransitionOps = {
 };
 
 const TransitionValueOps kColorTransitionOps = {
-    &stun::graphics::cmeta_type_color,
+    &gUIkits::graphics::cmeta_type_color,
     transition_color_equal,
     transition_color_interpolate,
 };
@@ -302,7 +302,7 @@ const TransitionValueOps* transition_type_ops(
     if (detail::style_value_type_matches(type, &cmeta_type_float)) {
         return &kFloatTransitionOps;
     }
-    if (detail::style_value_type_matches(type, &stun::graphics::cmeta_type_color)) {
+    if (detail::style_value_type_matches(type, &gUIkits::graphics::cmeta_type_color)) {
         return &kColorTransitionOps;
     }
     return nullptr;
@@ -483,15 +483,15 @@ bool TransitionManager::start_color(
     const Color& target_value,
     const TransitionDef& def,
     float current_time_ms) {
-    if (!detail::style_value_type_matches(property.type, &stun::graphics::cmeta_type_color)) {
+    if (!detail::style_value_type_matches(property.type, &gUIkits::graphics::cmeta_type_color)) {
         return false;
     }
     const TransitionValue baseline{
-        &stun::graphics::cmeta_type_color, TransitionStorage{previous_value}};
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{previous_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const TransitionValue target{
-        &stun::graphics::cmeta_type_color, TransitionStorage{target_value}};
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{target_value}};
     return start_typed(element_id, property, current, target, def,
                        current_time_ms);
 }
@@ -516,11 +516,11 @@ Color TransitionManager::get_color(
     const detail::StylePropertyDesc& property,
     const Color& default_value,
     float current_time_ms) const {
-    if (!detail::style_value_type_matches(property.type, &stun::graphics::cmeta_type_color)) {
+    if (!detail::style_value_type_matches(property.type, &gUIkits::graphics::cmeta_type_color)) {
         return default_value;
     }
     const TransitionValue baseline{
-        &stun::graphics::cmeta_type_color, TransitionStorage{default_value}};
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{default_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const auto* value = std::get_if<Color>(&current.value);
@@ -777,11 +777,11 @@ Color AnimationManager::get_color(
     const detail::StylePropertyDesc& property,
     const Color& default_value,
     float current_time_ms) const {
-    if (!detail::style_value_type_matches(property.type, &stun::graphics::cmeta_type_color)) {
+    if (!detail::style_value_type_matches(property.type, &gUIkits::graphics::cmeta_type_color)) {
         return default_value;
     }
     const TransitionValue baseline{
-        &stun::graphics::cmeta_type_color, TransitionStorage{default_value}};
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{default_value}};
     const TransitionValue current =
         get_typed(element_id, property, baseline, current_time_ms);
     const auto* value = std::get_if<Color>(&current.value);

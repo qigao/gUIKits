@@ -65,7 +65,7 @@ suite("gUIkits typed CSS declaration literals") {
         for (const auto* compiled : {&hex, &rgb, &hsl, &oklch, &mixed}) {
             check_true(compiled->has_value());
             check_true(cmeta_type_equal(compiled->type,
-                                        &stun::graphics::cmeta_type_color));
+                                        &gUIkits::graphics::cmeta_type_color));
             check_true(std::holds_alternative<Color>(compiled->value));
         }
 
