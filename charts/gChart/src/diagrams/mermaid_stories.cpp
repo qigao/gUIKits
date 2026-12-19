@@ -315,7 +315,7 @@ Element *gantt(Box &box, const Source &sample) {
     if (task.value->status & GANTT_STATUS_MILESTONE) {
       const float px = x(task.end), py = y + 8;
       char path[96];
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.3f %.3f l 7 7 l -7 7 l -7 -7 Z", px, py - 7);
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.3f %.3f l 7 7 l -7 7 l -7 -7 Z", px, py - 7);
       view.commands.fill_path(path, Paint::solid(color));
     } else {
       view.rect(x(task.start), y - 2, (std::max)(3.0f, x(task.end) - x(task.start)), 22, color);

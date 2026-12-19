@@ -12,12 +12,12 @@
 
 namespace gChart::zr {
 
-using Color = stun::graphics::Color;
-using ColorStop = stun::graphics::ColorStop;
-using LinearGradient = stun::graphics::LinearGradient;
-using RadialGradient = stun::graphics::RadialGradient;
-using Paint = stun::graphics::Paint;
-using Vec2 = stun::graphics::Vec2;
+using Color = gUIkits::graphics::Color;
+using ColorStop = gUIkits::graphics::ColorStop;
+using LinearGradient = gUIkits::graphics::LinearGradient;
+using RadialGradient = gUIkits::graphics::RadialGradient;
+using Paint = gUIkits::graphics::Paint;
+using Vec2 = gUIkits::graphics::Vec2;
 
 struct BoundingRect {
     float x = 0.0f;
@@ -125,8 +125,8 @@ struct Matrix2D {
         return {minX, minY, maxX - minX, maxY - minY};
     }
 
-    stun::graphics::Transform toStunTransform() const {
-        stun::graphics::Transform t;
+    gUIkits::graphics::Transform toStunTransform() const {
+        gUIkits::graphics::Transform t;
         t.data[0] = a; t.data[1] = c; t.data[2] = e;
         t.data[3] = b; t.data[4] = d; t.data[5] = f;
         t.data[6] = 0.0f; t.data[7] = 0.0f; t.data[8] = 1.0f;

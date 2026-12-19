@@ -442,7 +442,7 @@ bool is_binding_identifier(std::string_view value) {
 
 struct LoweredBinding {
   BindingDefinition definition;
-  std::shared_ptr<const stun::expression::MirExpressionProgram> mir_program;
+  std::shared_ptr<const gUIkits::expression::MirExpressionProgram> mir_program;
   UiNodeDefinition repeat_template;
   std::string source_property;
 };
@@ -500,7 +500,7 @@ UiDocumentError validate_binding_ownership(
 UiDocumentError lower_bindings(const UiNodeDefinition &node,
                                const UiDocumentLimits &limits,
                                std::vector<BindingDefinition> &definitions,
-                               std::vector<std::shared_ptr<const stun::expression::MirExpressionProgram>> &programs,
+                               std::vector<std::shared_ptr<const gUIkits::expression::MirExpressionProgram>> &programs,
                                std::vector<UiNodeDefinition> &repeat_templates) {
   std::vector<LoweredBinding> node_bindings;
   for (const auto &[name, value] : node.properties) {
@@ -575,8 +575,8 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                                       : UiBindingTargetKind::Disabled;
       lowered.definition.source = UiBindingSourceKind::BoolExpression;
       lowered.definition.dependencies =
-          stun::expression::MirExpressionProgram::collect_variables(expression);
-      auto mir_program = stun::expression::MirExpressionProgram::compile(
+          gUIkits::expression::MirExpressionProgram::collect_variables(expression);
+      auto mir_program = gUIkits::expression::MirExpressionProgram::compile(
           expression, lowered.definition.dependencies);
       if (!mir_program) {
         return make_error(UiDocumentErrorCode::InvalidBindingExpression,
@@ -584,7 +584,7 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                           span.line, span.column);
       }
       lowered.mir_program =
-          std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(mir_program));
+          std::shared_ptr<const gUIkits::expression::MirExpressionProgram>(std::move(mir_program));
       lowered.definition.uses_jit = lowered.mir_program->uses_jit();
     } else if (target_name.rfind("class_", 0) == 0 &&
                target_name.size() > 6) {
@@ -592,8 +592,8 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
       lowered.definition.source = UiBindingSourceKind::BoolExpression;
       lowered.definition.target_name = target_name.substr(6);
       lowered.definition.dependencies =
-          stun::expression::MirExpressionProgram::collect_variables(expression);
-      auto mir_program = stun::expression::MirExpressionProgram::compile(
+          gUIkits::expression::MirExpressionProgram::collect_variables(expression);
+      auto mir_program = gUIkits::expression::MirExpressionProgram::compile(
           expression, lowered.definition.dependencies);
       if (!mir_program) {
         return make_error(UiDocumentErrorCode::InvalidBindingExpression,
@@ -601,7 +601,7 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                           span.line, span.column);
       }
       lowered.mir_program =
-          std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(mir_program));
+          std::shared_ptr<const gUIkits::expression::MirExpressionProgram>(std::move(mir_program));
       lowered.definition.uses_jit = lowered.mir_program->uses_jit();
     } else if ((target_name.rfind("attr-", 0) == 0 ||
                 target_name.rfind("attr_", 0) == 0) &&
@@ -666,8 +666,8 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
     lowered.definition.expression = expression;
     lowered.definition.source_span = span;
     lowered.definition.dependencies =
-        stun::expression::MirExpressionProgram::collect_variables(expression);
-    auto mir_program = stun::expression::MirExpressionProgram::compile(
+        gUIkits::expression::MirExpressionProgram::collect_variables(expression);
+    auto mir_program = gUIkits::expression::MirExpressionProgram::compile(
         expression, lowered.definition.dependencies);
     if (!mir_program) {
       return make_error(UiDocumentErrorCode::InvalidBindingExpression,
@@ -675,7 +675,7 @@ UiDocumentError lower_bindings(const UiNodeDefinition &node,
                         span.line, span.column);
     }
     lowered.mir_program =
-        std::shared_ptr<const stun::expression::MirExpressionProgram>(std::move(mir_program));
+        std::shared_ptr<const gUIkits::expression::MirExpressionProgram>(std::move(mir_program));
     lowered.definition.uses_jit = lowered.mir_program->uses_jit();
     node_bindings.push_back(std::move(lowered));
   }
@@ -994,7 +994,7 @@ void apply_native_presentation(Element &element,
     style.top = p.y;
     style.right = NAN;
     style.bottom = NAN;
-    element.set_position_mode(stun::layout::PositionMode::Absolute);
+    element.set_position_mode(gUIkits::layout::PositionMode::Absolute);
     element.set_position_offsets(p.y, NAN, NAN, p.x);
     element.set_position(p.x, p.y);
   } else if (p.relative) {
@@ -1230,10 +1230,10 @@ Element *build_node(const UiNodeDefinition &definition, DetachedTree &tree,
 struct CompiledUiProgram::Impl {
   std::shared_ptr<const UiDocumentDefinition> definition;
   std::vector<EventBinding> event_bindings;
-  std::unordered_map<stun::graphics::Symbol, std::vector<std::size_t>, stun::graphics::SymbolHash>
+  std::unordered_map<gUIkits::graphics::Symbol, std::vector<std::size_t>, gUIkits::graphics::SymbolHash>
       event_binding_index;
   std::vector<BindingDefinition> bindings;
-  std::vector<std::shared_ptr<const stun::expression::MirExpressionProgram>> binding_programs;
+  std::vector<std::shared_ptr<const gUIkits::expression::MirExpressionProgram>> binding_programs;
   std::vector<UiNodeDefinition> repeat_templates;
   std::vector<UiResourceDefinition> resources;
 };
@@ -1258,7 +1258,7 @@ CompiledUiProgram::event_bindings() const noexcept {
 
 const EventBinding *CompiledUiProgram::find_event_binding(
     std::string_view element_id, UiEventKind event) const noexcept {
-  const auto found = impl_->event_binding_index.find(stun::graphics::Symbol(element_id));
+  const auto found = impl_->event_binding_index.find(gUIkits::graphics::Symbol(element_id));
   if (found == impl_->event_binding_index.end()) {
     return nullptr;
   }
@@ -1327,7 +1327,7 @@ UiDocumentCompileResult compile_ui_definition(
   impl->event_binding_index.reserve(impl->event_bindings.size());
   for (std::size_t index = 0; index < impl->event_bindings.size(); ++index) {
     const auto &binding = impl->event_bindings[index];
-    impl->event_binding_index[stun::graphics::Symbol(binding.element_id)].push_back(index);
+    impl->event_binding_index[gUIkits::graphics::Symbol(binding.element_id)].push_back(index);
   }
   result.error = lower_bindings(impl->definition->root, limits,
                                 impl->bindings, impl->binding_programs,

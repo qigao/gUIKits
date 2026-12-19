@@ -1,7 +1,7 @@
 /*
  * gUIkits - MarkdownWidget
  *
- * Markdown renderer using the sole Stun C11 RichDoc parser and owned gUIkits elements.
+ * Markdown renderer using the SaltsBase C11 RichDoc parser and owned gUIkits elements.
  */
 
 #ifndef GUIKITS_MARKDOWN_WIDGET_H
@@ -9,6 +9,7 @@
 
 #include "../widget.h"
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,6 +42,13 @@ public:
     void update(float delta_ms, Element& elem) override;
     const char* type_name() const override { return "MarkdownWidget"; }
 
+    // Parsing and validation are independent of Box and may run on a worker.
+    // Only the owner may publish the immutable document into this widget.
+    struct PreparedDocument;
+    using Document = std::shared_ptr<const PreparedDocument>;
+    static Document prepare(std::string source);
+    bool apply_prepared(Element& elem, const Document& document);
+
     // Markdown access
     const std::string& markdown() const { return markdown_; }
     void set_markdown(const std::string& markdown);
@@ -51,7 +59,7 @@ public:
     MarkdownAppendStatus append_markdown(std::string_view delta);
 
 private:
-    void rebuild_elements(Element& elem);
+    bool rebuild_elements(Element& elem, const Document& prepared = {});
 
     std::string markdown_;
     bool needs_rebuild_ = true;

@@ -247,10 +247,10 @@ void TreeWidget::render_node(RenderCommandList& commands, const Element& elem, T
       float ax = x + 4, ay = y + item_height_ / 2;
       char path[128];
       if (node->expanded) {
-        stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+        gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
                  ax - 4, ay - 2, ax, ay + 3, ax + 4, ay - 2);
       } else {
-        stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+        gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
                  ax - 2, ay - 4, ax + 3, ay, ax - 2, ay + 4);
       }
       if (commands.capabilities().path_drawing) {
@@ -292,8 +292,8 @@ TreeNode* TreeWidget::hit_test(float y, TreeNode* root, float& current_y, int de
 }
 
 bool TreeWidget::handle_event(const Event& event, Element& elem) {
-  const stun::graphics::Vec2 local_pos =
-      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+  const gUIkits::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
   float local_y = local_pos.y + scroll_y_;
 
   if (event.type == EventType::MouseDown) {

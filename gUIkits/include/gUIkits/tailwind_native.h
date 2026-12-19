@@ -60,7 +60,7 @@ struct NativeCompileLimits {
 
 struct NativeColorToken {
   std::string name;
-  stun::graphics::Color value;
+  gUIkits::graphics::Color value;
 };
 
 struct NativeTheme {
@@ -69,7 +69,7 @@ struct NativeTheme {
   std::vector<NativeColorToken> colors;
 };
 
-using NativeValue = std::variant<float, stun::graphics::Color>;
+using NativeValue = std::variant<float, gUIkits::graphics::Color>;
 
 struct NativeDeclaration {
   gUIkits::detail::StylePropertyId property = gUIkits::detail::StylePropertyId::Unknown;

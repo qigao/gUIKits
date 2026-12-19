@@ -1,18 +1,18 @@
 #pragma once
 
+#include <infographic/ir/scene_ir.h>
+
 #include <ir/unified_infographic.h>
 
 #include <charts/ui/scene_types.h>
 #include <string>
-
-namespace flex {
-}
 
 namespace flex::modules::infographic {
 
 struct InfographicComponentBuildOptions {
     bool show_background = true;
     bool show_title = true;
+    GChartSceneBuilder chart_builder = nullptr;
 };
 
 class InfographicComponent {

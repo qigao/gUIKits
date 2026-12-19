@@ -1276,14 +1276,14 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
 
   // Display mode
   if (style->display == Display::Flex) {
-    elem->set_layout(stun::layout::LayoutMode::Flex);
+    elem->set_layout(gUIkits::layout::LayoutMode::Flex);
   } else if (style->display == Display::Block) {
-    elem->set_layout(stun::layout::LayoutMode::Flex);
-    elem->set_flex_direction(stun::layout::FlexDirection::Column);
+    elem->set_layout(gUIkits::layout::LayoutMode::Flex);
+    elem->set_flex_direction(gUIkits::layout::FlexDirection::Column);
   } else if (style->display == Display::Grid) {
-    elem->set_layout(stun::layout::LayoutMode::None);
+    elem->set_layout(gUIkits::layout::LayoutMode::None);
   } else {
-    elem->set_layout(stun::layout::LayoutMode::None);
+    elem->set_layout(gUIkits::layout::LayoutMode::None);
   }
 
   // Flex container properties
@@ -1546,7 +1546,7 @@ void LayoutManager::sync_to_flex_impl(Element* elem, float container_w,
   float intrinsic_width = 0.0f;
   float intrinsic_height = 0.0f;
   const bool has_application_child = std::any_of(
-      elem->children().begin(), elem->children().end(), [](const stun::tree::Node* node) {
+      elem->children().begin(), elem->children().end(), [](const gUIkits::tree::Node* node) {
         const auto* child = dynamic_cast<const Element*>(node);
         return child && !child->is_widget_owned();
       });
@@ -1775,7 +1775,7 @@ void LayoutManager::perform_layout(Element* elem) {
   if (elem->computed_style && elem->computed_style->display == Display::Grid) {
     apply_grid_layout(elem);
   } else {
-    stun::layout::layout_children(*elem);
+    gUIkits::layout::layout_children(*elem);
   }
   apply_layout_constraints(elem);
 
@@ -1845,7 +1845,7 @@ void LayoutManager::perform_layout(Element* elem) {
     }
     if (std::fabs(next_height - elem->layout_height()) > 0.5f) {
       elem->set_layout_height(next_height);
-      stun::layout::layout_children(*elem);
+      gUIkits::layout::layout_children(*elem);
       apply_layout_constraints(elem);
     }
   }

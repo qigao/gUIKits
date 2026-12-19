@@ -1,5 +1,6 @@
 dark = false;
 saves = 0;
+reminders = 0;
 
 function switch_theme(event) {
   dark = !dark;
@@ -12,9 +13,15 @@ function switch_theme(event) {
 function save_note(event) {
   saves = saves + 1;
   return map {mutations: list(
-    map {type: "set_binding_number", name: "saves", value: saves},
-    map {type: "set_binding_string", name: "status", value: "Note saved on this device."})};
+    map {type: "set_binding_number", name: "saves", value: saves})};
 };
 
+function remind(event) {
+  reminders = reminders + 1;
+  return map {mutations: list(
+    map {type: "set_binding_number", name: "reminders", value: reminders})};
+};
+
+export("remind");
 export("switch_theme");
 export("save_note");

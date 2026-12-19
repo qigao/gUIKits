@@ -102,9 +102,9 @@ private:
     void update_shapes(const Element& elem);
     void render_ripples(RenderCommandList& commands, const Transform& local_transform, float opacity, const Element& elem);
     bool render_cache_matches(const Element& elem,
-                              const stun::graphics::RendererCapabilities& caps) const;
+                              const gUIkits::graphics::RendererCapabilities& caps) const;
     void update_render_cache_key(const Element& elem,
-                                 const stun::graphics::RendererCapabilities& caps);
+                                 const gUIkits::graphics::RendererCapabilities& caps);
     void invalidate_render_cache();
 
     // Ripple effect

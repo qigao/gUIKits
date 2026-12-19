@@ -355,8 +355,8 @@ bool TabsWidget::handle_event(const Event& event, Element& elem) {
 
   switch (event.type) {
     case EventType::MouseDown: {
-      const stun::graphics::Vec2 local_pos =
-          detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+      const gUIkits::graphics::Vec2 local_pos =
+          detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
       float local_x = local_pos.x;
       float x = 0;
       for (size_t i = 0; i < tabs_.size(); i++) {
@@ -371,8 +371,8 @@ bool TabsWidget::handle_event(const Event& event, Element& elem) {
     }
 
     case EventType::MouseMove: {
-      const stun::graphics::Vec2 local_pos =
-          detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+      const gUIkits::graphics::Vec2 local_pos =
+          detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
       float local_x = local_pos.x;
       float x = 0;
       int new_hover = -1;

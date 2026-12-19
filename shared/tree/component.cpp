@@ -2,12 +2,12 @@
  * Component System Implementation
  */
 
-#include <stun/tree/component.h>
-#include <stun/tree/node.h>
+#include <gUIkits/tree/component.h>
+#include <gUIkits/tree/node.h>
 #include <iostream>
 #include <variant>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 
 // ============================================================================
 // Component
@@ -144,4 +144,4 @@ std::vector<std::string> ComponentRegistry::list_components() const {
 
 void ComponentRegistry::clear() { components_.clear(); }
 
-} // namespace stun::tree
+} // namespace gUIkits::tree

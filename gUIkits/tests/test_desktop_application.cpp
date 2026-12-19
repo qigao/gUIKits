@@ -2971,7 +2971,7 @@ spec("Desktop XML components share one native ScriptController and Effects engin
       check_not_null(label);
       if (!label || !label->widget) return std::string{};
       label->set_layout_bounds(0.0f, 0.0f, 240.0f, 48.0f);
-      gUIkits::RenderCommandList commands(stun::graphics::RendererCapabilities{});
+      gUIkits::RenderCommandList commands(gUIkits::graphics::RendererCapabilities{});
       label->widget->emit_render_commands(*label, commands);
       std::string drawn;
       for (const auto &command : commands.commands()) {

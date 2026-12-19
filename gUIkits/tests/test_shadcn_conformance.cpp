@@ -69,8 +69,8 @@ struct DrawRectCall {
   float w;
   float h;
   float radius;
-  stun::graphics::Color fill_color;
-  stun::graphics::Color stroke_color;
+  gUIkits::graphics::Color fill_color;
+  gUIkits::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -78,8 +78,8 @@ struct DrawCircleCall {
   float cx;
   float cy;
   float radius;
-  stun::graphics::Color fill_color;
-  stun::graphics::Color stroke_color;
+  gUIkits::graphics::Color fill_color;
+  gUIkits::graphics::Color stroke_color;
   float stroke_width;
 };
 
@@ -88,16 +88,16 @@ struct TextCall {
   float x;
   float y;
   float size;
-  stun::graphics::Color color;
+  gUIkits::graphics::Color color;
 };
 
 struct PathCall {
   std::string path;
-  stun::graphics::Color stroke_color;
+  gUIkits::graphics::Color stroke_color;
   float stroke_width;
 };
 
-class RecordingRenderer final : public stun::graphics::Renderer {
+class RecordingRenderer final : public gUIkits::graphics::Renderer {
 public:
   void begin_frame(float width, float height, float) override {
     viewport_ = {0.0f, 0.0f, width, height};
@@ -126,9 +126,9 @@ public:
     ty_ = 0.0f;
   }
 
-  void set_transform(const stun::graphics::Transform& transform) override {
-    tx_ = stun::graphics::tx(transform);
-    ty_ = stun::graphics::ty(transform);
+  void set_transform(const gUIkits::graphics::Transform& transform) override {
+    tx_ = gUIkits::graphics::tx(transform);
+    ty_ = gUIkits::graphics::ty(transform);
   }
 
   void translate(float x, float y) override {
@@ -141,83 +141,83 @@ public:
   void clip_rect(float, float, float, float) override {}
   void reset_clip() override {}
   void set_global_alpha(float) override {}
-  void set_shadow(const stun::graphics::Shadow&) override {}
+  void set_shadow(const gUIkits::graphics::Shadow&) override {}
   void clear_shadow() override {}
-  void set_blur(const stun::graphics::BlurFilter&) override {}
+  void set_blur(const gUIkits::graphics::BlurFilter&) override {}
   void clear_blur() override {}
-  void fill_path(const std::string&, const stun::graphics::Paint&) override {}
-  void stroke_path(const std::string& path, const stun::graphics::Paint& stroke,
+  void fill_path(const std::string&, const gUIkits::graphics::Paint&) override {}
+  void stroke_path(const std::string& path, const gUIkits::graphics::Paint& stroke,
                    float stroke_width) override {
     paths.push_back(
-        {path, stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color
-                                                       : stun::graphics::Color{},
+        {path, stroke.type == gUIkits::graphics::Paint::Type::Solid ? stroke.color
+                                                       : gUIkits::graphics::Color{},
          stroke_width});
   }
-  void draw_line(float, float, float, float, const stun::graphics::Paint&, float) override {}
+  void draw_line(float, float, float, float, const gUIkits::graphics::Paint&, float) override {}
 
   void draw_rect(float x, float y, float w, float h, float radius,
-                 const stun::graphics::Paint& fill,
-                 const stun::graphics::Paint& stroke, float stroke_width) override {
+                 const gUIkits::graphics::Paint& fill,
+                 const gUIkits::graphics::Paint& stroke, float stroke_width) override {
     rects.push_back(
         {x + tx_, y + ty_, w, h, radius,
-         fill.type == stun::graphics::Paint::Type::Solid ? fill.color : stun::graphics::Color{},
-         stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color : stun::graphics::Color{},
+         fill.type == gUIkits::graphics::Paint::Type::Solid ? fill.color : gUIkits::graphics::Color{},
+         stroke.type == gUIkits::graphics::Paint::Type::Solid ? stroke.color : gUIkits::graphics::Color{},
          stroke_width});
   }
 
-  void draw_circle(float cx, float cy, float radius, const stun::graphics::Paint& fill,
-                   const stun::graphics::Paint& stroke, float stroke_width) override {
+  void draw_circle(float cx, float cy, float radius, const gUIkits::graphics::Paint& fill,
+                   const gUIkits::graphics::Paint& stroke, float stroke_width) override {
     circles.push_back(
         {cx + tx_, cy + ty_, radius,
-         fill.type == stun::graphics::Paint::Type::Solid ? fill.color : stun::graphics::Color{},
-         stroke.type == stun::graphics::Paint::Type::Solid ? stroke.color : stun::graphics::Color{},
+         fill.type == gUIkits::graphics::Paint::Type::Solid ? fill.color : gUIkits::graphics::Color{},
+         stroke.type == gUIkits::graphics::Paint::Type::Solid ? stroke.color : gUIkits::graphics::Color{},
          stroke_width});
   }
-  void draw_ellipse(float, float, float, float, const stun::graphics::Paint&,
-                    const stun::graphics::Paint&, float) override {}
+  void draw_ellipse(float, float, float, float, const gUIkits::graphics::Paint&,
+                    const gUIkits::graphics::Paint&, float) override {}
   void draw_text(const std::string& text, float x, float y, const std::string&,
-                 float size, bool, const stun::graphics::Color& color) override {
+                 float size, bool, const gUIkits::graphics::Color& color) override {
     texts.push_back({text, x + tx_, y + ty_, size, color});
   }
   void draw_image(const std::string&, float, float, float, float) override {}
   void draw_svg(const std::string&, float, float, float, float) override {}
   void draw_svg_data(const std::string&, float, float, float, float) override {}
-  void clear(const stun::graphics::Color&) override {}
-  stun::graphics::Bounds viewport() const override { return viewport_; }
-  stun::graphics::RendererCapabilities capabilities() const override { return capabilities_; }
+  void clear(const gUIkits::graphics::Color&) override {}
+  gUIkits::graphics::Bounds viewport() const override { return viewport_; }
+  gUIkits::graphics::RendererCapabilities capabilities() const override { return capabilities_; }
   bool supports_retained_mode() const override { return false; }
-  void remove_cached(stun::graphics::PaintHandle) override {}
-  stun::graphics::PaintHandle push_rect(float, float, float, float, float, const stun::graphics::Paint&,
-                              const stun::graphics::Paint&, float, const stun::graphics::Transform&,
+  void remove_cached(gUIkits::graphics::PaintHandle) override {}
+  gUIkits::graphics::PaintHandle push_rect(float, float, float, float, float, const gUIkits::graphics::Paint&,
+                              const gUIkits::graphics::Paint&, float, const gUIkits::graphics::Transform&,
                               float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_circle(float, float, float, const stun::graphics::Paint&,
-                                const stun::graphics::Paint&, float,
-                                const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_circle(float, float, float, const gUIkits::graphics::Paint&,
+                                const gUIkits::graphics::Paint&, float,
+                                const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_ellipse(float, float, float, float, const stun::graphics::Paint&,
-                                 const stun::graphics::Paint&, float,
-                                 const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_ellipse(float, float, float, float, const gUIkits::graphics::Paint&,
+                                 const gUIkits::graphics::Paint&, float,
+                                 const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_polygon(int, float, const stun::graphics::Paint&,
-                                 const stun::graphics::Paint&, float,
-                                 const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_polygon(int, float, const gUIkits::graphics::Paint&,
+                                 const gUIkits::graphics::Paint&, float,
+                                 const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_path(const std::string&, const stun::graphics::Paint&,
-                              const stun::graphics::Paint&, float,
-                              const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_path(const std::string&, const gUIkits::graphics::Paint&,
+                              const gUIkits::graphics::Paint&, float,
+                              const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_star(int, float, float, const stun::graphics::Paint&,
-                              const stun::graphics::Paint&, float,
-                              const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_star(int, float, float, const gUIkits::graphics::Paint&,
+                              const gUIkits::graphics::Paint&, float,
+                              const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  void update_transform(stun::graphics::PaintHandle, const stun::graphics::Transform&) override {}
+  void update_transform(gUIkits::graphics::PaintHandle, const gUIkits::graphics::Transform&) override {}
 
   std::vector<DrawRectCall> rects;
   std::vector<DrawCircleCall> circles;
@@ -229,11 +229,11 @@ private:
   float tx_ = 0.0f;
   float ty_ = 0.0f;
   std::vector<std::pair<float, float>> save_stack_;
-  stun::graphics::Bounds viewport_{};
-  stun::graphics::RendererCapabilities capabilities_{};
+  gUIkits::graphics::Bounds viewport_{};
+  gUIkits::graphics::RendererCapabilities capabilities_{};
 };
 
-bool color_matches(const stun::graphics::Color& actual, const json& expected) {
+bool color_matches(const gUIkits::graphics::Color& actual, const json& expected) {
   return approx_eq(actual.r, expected[0].get<float>(), 0.001f) &&
          approx_eq(actual.g, expected[1].get<float>(), 0.001f) &&
          approx_eq(actual.b, expected[2].get<float>(), 0.001f) &&

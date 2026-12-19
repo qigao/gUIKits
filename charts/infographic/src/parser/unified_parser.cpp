@@ -8,7 +8,7 @@
 
 namespace flex::modules::infographic {
 
-ParseResult UnifiedParser::parse(const std::string& text) {
+ParseResult UnifiedParser::parse_legacy_indent(const std::string& text) {
     try {
         auto tokens = tokenize(text);
         Parser parser(tokens);
@@ -227,12 +227,8 @@ bool UnifiedParser::Parser::parse_infographic() {
         }
     }
     
-    // 验证解析结果
-    if (!infographic_->validate()) {
-        error(infographic_->get_validation_error());
-        return false;
-    }
-    
+    const auto issue = infographic_->get_validation_error();
+    if (!issue.empty()) error(issue);
     return true;
 }
 
@@ -248,12 +244,15 @@ bool UnifiedParser::Parser::parse_header() {
     }
     
     std::string template_name = current_token().value;
-    TemplateType type = identify_template_type(template_name);
-    if (template_type_to_string(type) != template_name) {
+    const auto resolved = try_resolve_template(template_name);
+    if (!resolved) {
         error("Unknown infographic template: " + template_name);
+        return false;
     }
-    
-    infographic_ = create_infographic(type);
+    infographic_ = create_infographic(resolved->type);
+    infographic_->descriptor = resolved->descriptor;
+    infographic_->category = resolved->descriptor.category;
+    infographic_->set_prop("_raw_template", template_name);
     advance();
     
     return true;
@@ -519,21 +518,8 @@ const UnifiedParser::Token& UnifiedParser::Parser::current_token() const {
     return tokens_[current_];
 }
 
-const UnifiedParser::Token& UnifiedParser::Parser::peek_token(size_t offset) const {
-    size_t pos = current_ + offset;
-    if (pos >= tokens_.size()) {
-        static Token eof_token = {Token::END_OF_FILE, "", 0, 0, 0};
-        return eof_token;
-    }
-    return tokens_[pos];
-}
-
 bool UnifiedParser::Parser::match(Token::Type type) const {
     return current_token().type == type;
-}
-
-bool UnifiedParser::Parser::match_indent(int expected_level) const {
-    return current_token().indent_level == expected_level;
 }
 
 bool UnifiedParser::Parser::consume(Token::Type type) {
@@ -614,25 +600,6 @@ bool UnifiedParser::Parser::parse_boolean_value() {
         return value;
     }
     error("Expected boolean value");
-    return false;
-}
-
-std::vector<std::string> UnifiedParser::Parser::parse_string_array() {
-    std::vector<std::string> result;
-    
-    while (match(Token::DASH)) {
-        advance();
-        if (match(Token::STRING) || match(Token::IDENTIFIER)) {
-            result.push_back(current_token().value);
-            advance();
-        }
-    }
-    
-    return result;
-}
-
-TemplateType UnifiedParser::Parser::identify_template_type(const std::string& template_name) {
-    return string_to_template_type(template_name);
 }
 
 } // namespace flex::modules::infographic

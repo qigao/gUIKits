@@ -39,11 +39,11 @@ public:
    */
   RenderCommandList build_frame_commands(
       const RenderFrame& frame,
-      const stun::graphics::RendererCapabilities& capabilities);
+      const gUIkits::graphics::RendererCapabilities& capabilities);
 
   // Record only the element tree, without frame, clear or overlay commands.
   RenderCommandList build_tree_commands(const RenderFrame& frame,
-      const stun::graphics::RendererCapabilities& capabilities);
+      const gUIkits::graphics::RendererCapabilities& capabilities);
 
   // 渲染整个树
   void render_tree(Element* root);
@@ -53,12 +53,12 @@ public:
 
 private:
   class VisualDirtyRecording;
-  void render_element(Element* elem, const stun::graphics::Transform& parent_transform,
-                      const stun::graphics::RendererCapabilities& capabilities,
-                      const stun::graphics::Bounds& viewport, RenderCommandList& commands,
+  void render_element(Element* elem, const gUIkits::graphics::Transform& parent_transform,
+                      const gUIkits::graphics::RendererCapabilities& capabilities,
+                      const gUIkits::graphics::Bounds& viewport, RenderCommandList& commands,
                       VisualDirtyRecording& visual_dirty);
   void render_overlays(Element* root,
-                       const stun::graphics::RendererCapabilities& capabilities,
+                       const gUIkits::graphics::RendererCapabilities& capabilities,
                        RenderCommandList& commands);
 
   Renderer* renderer_;

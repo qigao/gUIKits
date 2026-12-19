@@ -74,7 +74,7 @@ int run_document_case(gUIkits::GCanvasPluginWindowHost &host,
   // Drive the real linked GraphCanvas through precisely the same application
   // EventDispatcher/Box as Timeline, TurboScript, and PluginHost. Ports are
   // measured on node boundaries, and a connection is only published after
-  // actual Stun::GraphOrthogonal routing + independent geometry validation.
+  // actual glayout::route_orthogonal routing + independent geometry validation.
   auto *graph = host.application().box().get_by_id("graph");
   if (!graph || !graph->widget) {
     return fail("native graph lookup", "registered GraphCanvas is absent");

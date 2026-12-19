@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Assert one Markdown grammar owner: imported SaltsBase, no Stun fallback."""
+"""Assert one Markdown grammar owner: imported SaltsBase, no gUIkits fallback."""
 from pathlib import Path
 import json
 import re
@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[3]
 
 def require(ok: bool, reason: str) -> None:
     if not ok:
-        raise SystemExit("Stun canonical Markdown: " + reason)
+        raise SystemExit("gUIkits canonical Markdown: " + reason)
 
 def read(p: str) -> str:
     return (ROOT / p).read_text(encoding="utf-8-sig")
@@ -20,7 +20,7 @@ def main() -> None:
     packages = json.loads(read("slate.json"))["libraries"]
     adapter = read("shared/markdown/src/markdown_adapter.c")
     ui = read("shared/markdown/src/ui_core.c")
-    header = read("shared/markdown/include/stun/ui_core.h")
+    header = read("shared/markdown/include/gUIkits/ui_core.h")
     widget = read("gUIkits/src/widgets/markdown_widget.cpp")
     tests = json.loads(read("shared/markdown/tests/module.json"))["tests"]
     for name in ("markdown_c11.c", "markdown_entities.c",
@@ -31,12 +31,12 @@ def main() -> None:
     require(not (ROOT / "tools/md/test/spec.txt").exists(),
             "original CommonMark spec corpus must belong to SaltsBase")
     allowed = {
-        "module.json", "ui_core_test.c", "markdown_adapter_test.c",
+        "module.json", "ui_core_test.c", "markdown_renderer_test.cpp", "markdown_adapter_test.c",
         "markdown_tango_candidate_test.c", "verify_single_markdown_parser.py",
     }
     actual = {p.name for p in (ROOT / "shared/markdown/tests").iterdir()
               if p.is_file()}
-    require(actual == allowed, "parser-only tests still in Stun: "
+    require(actual == allowed, "parser-only tests still in gUIkits: "
             + repr(sorted(actual - allowed)))
     for target in ("markdown_parser", "markdown_html"):
         require(target in deps and
@@ -45,10 +45,10 @@ def main() -> None:
     require("src/markdown_adapter.c" in sources, "missing forwarder")
     require("src/markdown_c11.c" not in sources and
             "src/markdown_html.c" not in sources,
-            "Stun Markdown grammar/renderer reintroduced")
+            "gUIkits Markdown grammar/renderer reintroduced")
     require(re.search(r"\bmd_parse\s*\(", adapter) is not None and
             re.search(r"\bmd_get_document_view\s*\(", adapter) is not None,
-            "public Stun C API must forward into canonical parser")
+            "public gUIkits C API must forward into canonical parser")
     require(re.search(r"\b(?:md_parse|ui_markdown_parse)\s*\(", ui) is None,
             "UI runtime must not parse Markdown")
     require("#include <markdown.h>" in header,
@@ -56,10 +56,10 @@ def main() -> None:
     require("ui_markdown_parse(" in widget and
             "ui_markdown_document_destroy" in widget and
             "ui_markdown_document_view" in widget,
-            "real MarkdownWidget not using Stun forwarding entrypoint")
+            "real MarkdownWidget not using gUIkits forwarding entrypoint")
     require("markdown_adapter_test" in tests and
             "markdown_tango_candidate_test" in tests,
-            "Stun real consumer tests missing")
+            "gUIkits real consumer tests missing")
     require(re.search(r'^\s*"test_markdown_widget"\s*:',
                       read("gUIkits/tests/module.json"), re.MULTILINE) is not None,
             "real MarkdownWidget test missing")
@@ -69,7 +69,7 @@ def main() -> None:
                 continue
             require(not re.search(r"\bmd::parse\s*\(",f.read_text(encoding="utf-8-sig")),
                     "deprecated C++ grammar: " + str(f))
-    print("PASS: Stun uses one imported SaltsBase Markdown frontend")
+    print("PASS: gUIkits uses one imported SaltsBase Markdown frontend")
 
 if __name__ == "__main__":
     main()

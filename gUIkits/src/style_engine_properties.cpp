@@ -1700,37 +1700,9 @@ public:
   }
 
   std::string parse_font_family_value(const std::string& value) {
-    bool in_string = false;
-    char quote_char = '\0';
-    int paren_depth = 0;
-    for (size_t i = 0; i < value.size(); ++i) {
-      const char ch = value[i];
-      if (in_string) {
-        if (ch == quote_char) {
-          in_string = false;
-        }
-        continue;
-      }
-      if (ch == '"' || ch == '\'') {
-        in_string = true;
-        quote_char = ch;
-        continue;
-      }
-      if (ch == '(') {
-        ++paren_depth;
-        continue;
-      }
-      if (ch == ')') {
-        if (paren_depth > 0) {
-          --paren_depth;
-        }
-        continue;
-      }
-      if (ch == ',' && paren_depth == 0) {
-        return strip_quotes_copy(trim_copy(value.substr(0, i)));
-      }
-    }
-    return strip_quotes_copy(trim_copy(value));
+    // Keep list delimiters and quoted commas intact until the renderer resolves the stack.
+    const auto family = trim_copy(value);
+    return family.find(',') == std::string::npos ? strip_quotes_copy(family) : family;
   }
 
   float parse_position_offset(const std::string &value) {
@@ -3065,7 +3037,7 @@ public:
     style->transform_scale_y = 1.0f;
     style->transform_rotate = 0.0f;
     style->has_transform_matrix = false;
-    style->transform_matrix = stun::graphics::Transform{};
+    style->transform_matrix = gUIkits::graphics::Transform{};
 
     size_t i = 0;
     while (i < value.size()) {
@@ -3117,7 +3089,7 @@ public:
       } else if (function_name == "rotate" || function_name == "rotatez") {
         style->transform_rotate = parse_angle_degrees(args[0]);
       } else if (function_name == "matrix" && args.size() == 6) {
-        stun::graphics::Transform matrix;
+        gUIkits::graphics::Transform matrix;
         matrix.data[0] = std::stof(args[0]);
         matrix.data[1] = std::stof(args[2]);
         matrix.data[2] = parse_length(args[4]);
@@ -3139,10 +3111,10 @@ public:
     sync_uniform_transform_scale(style);
   }
 
-  stun::graphics::Transform make_skew_transform(const std::string& x_angle,
+  gUIkits::graphics::Transform make_skew_transform(const std::string& x_angle,
                                       const std::string& y_angle) {
     constexpr float kPi = 3.14159265358979323846f;
-    stun::graphics::Transform transform;
+    gUIkits::graphics::Transform transform;
     if (!trim_copy(x_angle).empty()) {
       transform.data[1] =
           std::tan(parse_angle_degrees(x_angle) * kPi / 180.0f);
@@ -3155,8 +3127,8 @@ public:
   }
 
   void append_transform_matrix(ComputedStyle* style,
-                               const stun::graphics::Transform& transform) {
-    using stun::graphics::operator*;
+                               const gUIkits::graphics::Transform& transform) {
+    using gUIkits::graphics::operator*;
     style->transform_matrix =
         style->has_transform_matrix ? style->transform_matrix * transform
                                     : transform;

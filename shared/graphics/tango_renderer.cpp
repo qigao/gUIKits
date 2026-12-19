@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 
-namespace stun::graphics::tango {
+namespace gUIkits::graphics::tango {
 namespace {
 
 class TuiRenderer final : public Renderer {
@@ -516,4 +516,4 @@ std::unique_ptr<Renderer> create_buffer_renderer(tui_buffer_t *buffer) {
   return std::make_unique<TuiRenderer>(buffer);
 }
 
-} // namespace stun::graphics::tango
+} // namespace gUIkits::graphics::tango

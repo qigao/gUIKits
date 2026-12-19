@@ -1,17 +1,17 @@
 /*
- * Stun tree - Group Implementation
+ * gUIkits tree - Group Implementation
  */
 
-#include <stun/tree/group.h>
+#include <gUIkits/tree/group.h>
 #include <graphics/renderer.h>
 #include <layout/flexbox.h>
 #include <algorithm>
 #include <cmath>
 #include <iostream>
-namespace stun::tree {
+namespace gUIkits::tree {
 
 void Group::perform_layout() {
-    stun::layout::layout_children(*this);
+    gUIkits::layout::layout_children(*this);
 }
 
 // ============================================================================
@@ -317,4 +317,4 @@ void Group::render(Renderer& renderer) {
 
     renderer.restore();
 }
-} // namespace stun::tree
+} // namespace gUIkits::tree

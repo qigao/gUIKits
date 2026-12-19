@@ -9,12 +9,12 @@ extern "C" int flex_expr_eval_f64(const char* expression, double* out_value) {
         return 0;
     }
 
-    auto program = stun::expression::MirExpressionProgram::compile(expression, {});
+    auto program = gUIkits::expression::MirExpressionProgram::compile(expression, {});
     if (!program) {
         return 0;
     }
 
-    const std::unordered_map<stun::graphics::Symbol, double, stun::graphics::SymbolHash> inputs;
+    const std::unordered_map<gUIkits::graphics::Symbol, double, gUIkits::graphics::SymbolHash> inputs;
     *out_value = program->evaluate_double(inputs);
     return 1;
 }

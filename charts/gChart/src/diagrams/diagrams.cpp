@@ -38,7 +38,7 @@ Element *flowchart(Box &box, const Source &sample) {
   }
   constexpr float text_size = 15.0f;
   for (auto *node = diagram->nodes; node; node = node->next) {
-    stun::graphics::TextMetrics metrics{};
+    gUIkits::graphics::TextMetrics metrics{};
     if (!box.measure_text(node->label ? node->label : node->id, font, text_size, false, metrics)) {
       throw std::runtime_error("Cannot measure flowchart labels");
     }
@@ -60,10 +60,10 @@ Element *mindmap(Box &box, const Source &sample) {
       diagram(mindmap_parse(sample.source.c_str()), &mindmap_free);
   if (!diagram) throw std::runtime_error("Cannot parse the Mermaid mind map");
   constexpr float text_size = 15.0f;
-  std::vector<stun::graphics::TextMetrics> label_metrics;
+  std::vector<gUIkits::graphics::TextMetrics> label_metrics;
   mermaid::mindmap::Layout layout;
   const auto status = mermaid::mindmap::layout_mindmap(*diagram, [&](const MindmapNode &node) {
-    stun::graphics::TextMetrics metrics{};
+    gUIkits::graphics::TextMetrics metrics{};
     if (!box.measure_text(node.label, font, text_size, false, metrics)) {
       throw std::runtime_error("Cannot measure mind map labels");
     }
@@ -118,7 +118,7 @@ Element *create(Box &box, const Source &sample, float plot_width, float plot_hei
       auto parsed = engine.parse(sample.source);
       if (!parsed.success) throw std::runtime_error(parsed.get_error());
       const auto view = flex::modules::infographic::create_guikits_infographic(
-          box, *parsed.infographic, {plot_width, plot_height, sample.id, sample.name});
+          box, *parsed.infographic, {plot_width, plot_height, sample.id, sample.name, &flex::modules::infographic::build_gchart_delegated_scene});
       if (!view) throw std::runtime_error(view.error);
       return view.root;
     }

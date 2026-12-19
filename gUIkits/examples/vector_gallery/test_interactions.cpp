@@ -14,13 +14,13 @@ void verify_svg_coordinates() {
   if (!std::setlocale(LC_NUMERIC, "de-DE")) {
     std::setlocale(LC_NUMERIC, "de_DE.UTF-8");
   }
-  const auto path = stun::graphics::geometry_to_path(stun::graphics::LineData{1.25f, 2.5f});
+  const auto path = gUIkits::graphics::geometry_to_path(gUIkits::graphics::LineData{1.25f, 2.5f});
   std::setlocale(LC_NUMERIC, previous_locale.c_str());
   require(path == "M 0 0 L 1.25 2.5", "SVG coordinates depend on the numeric locale");
 }
 
 std::string sample_svg(gUIkits::Element &sample) {
-  stun::graphics::RendererCapabilities capabilities;
+  gUIkits::graphics::RendererCapabilities capabilities;
   capabilities.svg_images = true;
   gUIkits::RenderCommandList commands(capabilities);
   sample.widget->emit_render_commands(sample, commands);

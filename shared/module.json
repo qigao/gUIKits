@@ -3,6 +3,7 @@
     "expression",
     "graphics",
     "layout",
+    "runtime",
     "markdown",
     "markdown/tests",
     "tests",

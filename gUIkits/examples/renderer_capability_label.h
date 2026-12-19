@@ -10,7 +10,7 @@ inline const char* on_off(bool value) {
     return value ? "on" : "off";
 }
 
-inline std::string renderer_capability_label(const stun::graphics::RendererCapabilities& caps) {
+inline std::string renderer_capability_label(const gUIkits::graphics::RendererCapabilities& caps) {
     const bool effects = caps.shadow || caps.blur;
     const bool transforms = caps.rotation || caps.scaling;
     return std::string("IMG:") + on_off(caps.raster_images) +

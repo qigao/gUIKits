@@ -226,7 +226,7 @@ Element *sankey(Box &box, const Source &sample) {
     from.out_offset += thickness;
     to.in_offset += thickness;
     char path[384];
-    stun::graphics::format_svg_path(path, sizeof(path),
+    gUIkits::graphics::format_svg_path(path, sizeof(path),
         "M %.3f %.3f C %.3f %.3f %.3f %.3f %.3f %.3f V %.3f C %.3f %.3f %.3f %.3f %.3f %.3f Z",
         x1, y1, mid, y1, mid, y2, x2, y2, y2 + thickness,
         mid, y2 + thickness, mid, y1 + thickness, x1, y1 + thickness);

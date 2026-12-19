@@ -1,8 +1,8 @@
 /* Real Stun public C11 API consumption of the single SaltsBase Markdown
  * library. Never links the original Stun parser or a test-only grammar.
  */
-#include <stun/markdown_c11.h>
-#include <stun/markdown_html.h>
+#include <gUIkits/markdown_c11.h>
+#include <gUIkits/markdown_html.h>
 #include <markdown.h>
 #include <stdio.h>
 #include <string.h>

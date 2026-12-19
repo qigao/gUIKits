@@ -188,7 +188,7 @@ std::vector<TransitionDef> parse_transition_list(const std::string& value);
 // Active Transition State
 // ============================================================================
 
-using TransitionStorage = std::variant<float, std::string, Color, stun::graphics::Vec2>;
+using TransitionStorage = std::variant<float, std::string, Color, gUIkits::graphics::Vec2>;
 
 struct TransitionValue {
     // Metadata is borrowed; copying a value only owns its AnimValue storage.
@@ -407,6 +407,13 @@ public:
         return !typed_animations_.empty();
     }
     bool has_any_active(float current_time_ms) const;
+    // Paused tracks still contribute pixels but do not require another tick.
+    bool needs_frame(float time_ms) const {
+        for (const auto& entry : typed_animations_) {
+            if (!entry.second.paused && entry.second.is_active(time_ms)) return true;
+        }
+        return false;
+    }
     void set_play_state(std::uintptr_t element_id, AnimationPlayState play_state,
                         float current_time_ms);
     void clear_element(std::uintptr_t element_id);

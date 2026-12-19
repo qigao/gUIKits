@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CADisableMinimumFrameDurationOnPhone</key><true/>
+    <key>NSCameraUsageDescription</key>
+    <string>Take a photo to attach to this conversation.</string>
     <key>CFBundleName</key><string>Telemoji</string>
     <key>CFBundleDisplayName</key><string>Telemoji</string>
     <key>CFBundleExecutable</key><string>Telemoji</string>

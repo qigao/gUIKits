@@ -2,6 +2,7 @@
   "modules": [
     "examples",
     "examples/android_notes",
+    "examples/camera_preview",
     "examples/chart_gallery",
     "examples/daisy_gallery",
     "examples/desktop_editor",
@@ -16,8 +17,8 @@
     "examples/telemoji",
     "examples/vector_gallery",
     "modules/desktop",
+    "modules/mobile",
     "modules/plugin_host",
-    "modules/shadcn",
     "modules/tango",
     "tests"
   ],
@@ -31,36 +32,6 @@
           "gUIkits"
         ]
       }
-    },
-    "gUIkits_daisyui": {
-      "kind": "header_only",
-      "public": {
-        "includeDirs": [
-          "modules/daisyui/include",
-          "$builddir/generated/styles"
-        ]
-      },
-      "preTasks": [
-        {
-          "name": "embed_daisyui_styles",
-          "tool": "embed-guikits-assets",
-          "inputs": [
-            "modules/daisyui/daisyui_stylesheet.cpp.in",
-            "assets/daisyui/themes.styles.json",
-            "assets/daisy_components.styles.json",
-            "$root/tools/slate/embed_guikits_assets.py"
-          ],
-          "outputs": ["$builddir/generated/styles/gUIkits/daisyui_css.h"],
-          "args": [
-            "$moduledir/modules/daisyui/daisyui_stylesheet.cpp.in",
-            "$builddir/generated/styles/gUIkits/daisyui_css.h",
-            "DAISYUI_THEMES_CPP",
-            "$moduledir/assets/daisyui/themes.styles.json",
-            "DAISYUI_COMPONENTS_CPP",
-            "$moduledir/assets/daisy_components.styles.json"
-          ]
-        }
-      ]
     },
     "gUIkits_jinja_xml": {
       "kind": "static",
@@ -79,6 +50,10 @@
       "install": {
         "packageDeps": true,
         "headers": [
+          {
+            "from": "$builddir/generated/presets",
+            "to": "include"
+          },
           {
             "from": "include",
             "to": "include"
@@ -107,7 +82,7 @@
           },
           {
             "from": "assets/daisyui/LICENSE",
-            "to": "share/licenses/gUIkits_daisyui"
+            "to": "share/licenses/gUIkits/daisyui"
           },
           {
             "from": "assets/shadcn/themes.styles.json",
@@ -129,7 +104,7 @@
           "cmeta_cmeta",
           "json_parser"
         ],
-        "includeDirs": ["include"]
+        "includeDirs": ["include", "$builddir/generated/presets"]
       },
       "private": {
         "deps": [
@@ -241,6 +216,44 @@
         ]
       },
       "preTasks": [
+        {
+          "name": "embed_daisyui_styles",
+          "tool": "embed-guikits-assets",
+          "inputs": [
+            "src/style_preset.h.in",
+            "assets/daisyui/themes.styles.json",
+            "assets/daisy_components.styles.json",
+            "$root/tools/slate/embed_guikits_assets.py"
+          ],
+          "outputs": ["$builddir/generated/presets/gUIkits/daisyui.h"],
+          "args": [
+            "$moduledir/src/style_preset.h.in",
+            "$builddir/generated/presets/gUIkits/daisyui.h",
+            "THEMES_CPP",
+            "$moduledir/assets/daisyui/themes.styles.json",
+            "COMPONENTS_CPP",
+            "$moduledir/assets/daisy_components.styles.json"
+          ]
+        },
+        {
+          "name": "embed_shadcn_styles",
+          "tool": "embed-guikits-assets",
+          "inputs": [
+            "src/style_preset.h.in",
+            "assets/shadcn/themes.styles.json",
+            "assets/shadcn/components.styles.json",
+            "$root/tools/slate/embed_guikits_assets.py"
+          ],
+          "outputs": ["$builddir/generated/presets/gUIkits/shadcn.h"],
+          "args": [
+            "$moduledir/src/style_preset.h.in",
+            "$builddir/generated/presets/gUIkits/shadcn.h",
+            "THEMES_CPP",
+            "$moduledir/assets/shadcn/themes.styles.json",
+            "COMPONENTS_CPP",
+            "$moduledir/assets/shadcn/components.styles.json"
+          ]
+        },
         {
           "name": "embed_styles",
           "tool": "embed-guikits-assets",

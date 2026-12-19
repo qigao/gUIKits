@@ -3,6 +3,15 @@
 
 #include <tinytest.hpp>
 
+#ifdef _WIN32
+#include <windows.h>
+#include <psapi.h>
+#include <tlhelp32.h>
+#include <charconv>
+#include <cstdio>
+#include <stdexcept>
+#endif
+
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -206,6 +215,88 @@ gUIkits::ApplicationCompletionPostResult post_completion_from_worker(
   return posted;
 }
 
+#ifdef _WIN32
+struct ProcessUsage {
+  std::int64_t private_kib;
+  long handles, threads, user, gdi;
+};
+
+ProcessUsage process_usage() {
+  PROCESS_MEMORY_COUNTERS_EX memory{};
+  HANDLE process = GetCurrentProcess();
+  DWORD handles = 0;
+  if (!K32GetProcessMemoryInfo(process,
+          reinterpret_cast<PROCESS_MEMORY_COUNTERS *>(&memory), sizeof(memory)) ||
+      !GetProcessHandleCount(process, &handles)) {
+    throw std::runtime_error("Cannot sample host memory or handles");
+  }
+  HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (snapshot == INVALID_HANDLE_VALUE) {
+    throw std::runtime_error("Cannot enumerate the process list");
+  }
+  PROCESSENTRY32W entry{};
+  entry.dwSize = sizeof(entry);
+  long threads = 0;
+  for (BOOL ok = Process32FirstW(snapshot, &entry); ok;
+       ok = Process32NextW(snapshot, &entry)) {
+    if (entry.th32ProcessID == GetCurrentProcessId()) {
+      threads = static_cast<long>(entry.cntThreads);
+      break;
+    }
+  }
+  CloseHandle(snapshot);
+  if (!threads) throw std::runtime_error("Missing thread count");
+  return {static_cast<std::int64_t>(memory.PrivateUsage / 1024),
+          static_cast<long>(handles), threads,
+          static_cast<long>(GetGuiResources(process, GR_USEROBJECTS)),
+          static_cast<long>(GetGuiResources(process, GR_GDIOBJECTS))};
+}
+
+void exercise_windows_lifecycle(const char *value) {
+  int cycles = 0;
+  const auto end = value + std::char_traits<char>::length(value);
+  const auto parsed = std::from_chars(value, end, cycles);
+  if (parsed.ec != std::errc{} || parsed.ptr != end || cycles < 10 || cycles > 1000000)
+    throw std::invalid_argument("GUIKITS_SOAK_CYCLES must be 10..1000000");
+
+  // Compare like-for-like idle snapshots after destruction, including the
+  // host's renderer, context, window and worker completion mailbox.
+  ProcessUsage base{};
+  std::shared_ptr<gcanvas::vulkan::DeviceLease> device;
+  // Driver allocation pools can grow during the first few dozen swapchains.
+  constexpr int warmup = 30;
+  for (int cycle = -warmup + 1; cycle <= cycles; ++cycle) {
+    {
+      auto config = host_config(gcanvas::Backend::Vulkan, cycle % 2 == 0);
+      auto built = gUIkits::GCanvasWindowHost::create(config, application_builder());
+      if (!built) throw std::runtime_error(built.error.message);
+      auto &host = *built.host;
+      if (!device) device = host.retain_vulkan_device();
+      for (int frame = 0; frame < 3; ++frame) {
+        host.application().box().invalidate();
+        auto result = host.pump_once(1.0 / 60);
+        if (!result) throw std::runtime_error(result.error.message);
+      }
+      if (host.frame_stats().samples != 3 || !host.request_close() || !host.pump_once(0) ||
+          host.application().state() != gUIkits::DesktopApplicationState::Shutdown) {
+        throw std::runtime_error("Vulkan present or shutdown failed");
+      }
+    }
+    if (cycle < 0 || (cycle % 10 != 0 && cycle != cycles)) continue;
+    auto now = process_usage();
+    if (cycle == 0) base = now;
+    std::printf("Vulkan cycle=%d privateKiB=%lld handles=%ld threads=%ld user=%ld gdi=%ld\n",
+                cycle, static_cast<long long>(now.private_kib), now.handles,
+                now.threads, now.user, now.gdi);
+    std::fflush(stdout);
+    if (now.private_kib > base.private_kib + 64 * 1024 || now.handles > base.handles + 16 ||
+        now.threads > base.threads + 4 || now.user > base.user + 4 || now.gdi > base.gdi + 4) {
+      throw std::runtime_error("Host resource growth exceeded the lifecycle test budget");
+    }
+  }
+}
+#endif
+
 void exercise_backend(gcanvas::Backend backend) {
   auto built = gUIkits::GCanvasWindowHost::create(
       host_config(backend), application_builder());
@@ -243,6 +334,51 @@ void exercise_backend(gcanvas::Backend backend) {
 
 } // namespace
 
+spec("Frame timing") {
+  it("waits only the unused budget and respects explicit intervals") {
+    using T = gUIkits::FrameTiming;
+    for (double hz : {60., 90., 120., 144.}) {
+      check(T::interval(hz) == 1. / hz);
+      check(T::remaining(T::interval(hz), 0.02) == 0);
+    }
+    check(T::interval(0) == 1. / 60.);
+    check(T::interval(120., .005) == .005);
+    check(T::remaining(.016, .008) == .008);
+  }
+  it("estimates missed callbacks only during continuous work") {
+    gUIkits::FrameTiming timing;
+    const double period = timing.interval(120);
+    timing.record_cadence(0, period);
+    timing.record_cadence(1, 0);
+    timing.record_cadence(period * 1.05, period);
+    timing.record_cadence(period * 3.02, period);
+    auto stats = timing.stats();
+    check(stats.intervals == 2 && stats.missed_intervals == 2);
+    check(stats.over_budget == 0);
+    for (std::size_t i = 0; i < timing.capacity; ++i) timing.record_cadence(period, period);
+    check(timing.stats().missed_intervals == 0);
+  }
+
+  it("keeps rolling percentiles and separates vsync waits from GPU samples") {
+    gUIkits::FrameTiming timing;
+    for (int i = 1; i <= 100; ++i) timing.record(i, 200, 95);
+    timing.record(-1, 2, 8);
+    timing.record(1, 1, 0);
+    auto stats = timing.stats();
+    check(stats.samples == 100 && stats.over_budget == 5);
+    check(stats.work_p95_ms == 95 && stats.work_p99_ms == 99);
+    check(stats.present_p95_ms == 200 && stats.gpu_samples == 0);
+    for (int i = 0; i < 200; ++i) {
+      timing.record(1, 0, 8);
+      timing.record_gpu(2);
+    }
+    stats = timing.stats();
+    check(stats.samples == timing.capacity && stats.over_budget == 0);
+    check(stats.work_p99_ms == 1 && stats.gpu_p95_ms == 2);
+    check(stats.gpu_samples == timing.capacity);
+  }
+}
+
 spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
   it("rejects OpenGL before creating a desktop window") {
     auto built = gUIkits::GCanvasWindowHost::create(
@@ -253,6 +389,11 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
 
   it("drives a hidden Vulkan application") {
     exercise_backend(gcanvas::Backend::Vulkan);
+#ifdef _WIN32
+    if (const char *cycles = std::getenv("GUIKITS_SOAK_CYCLES")) {
+      exercise_windows_lifecycle(cycles);
+    }
+#endif
   }
 
   it("keeps a DPI-scaled Vulkan viewport in logical coordinates") {
@@ -593,6 +734,10 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
 
     const auto ran = built.host->run(std::move(hooks));
     check(static_cast<bool>(ran));
+    const auto frames = built.host->frame_stats();
+    check(frames.samples >= 2);
+    check(frames.intervals >= 1);
+    check(frames.work_p95_ms <= frames.work_p99_ms);
     check(all_deltas_valid);
     check(before_calls >= 2);
     check(after_calls == 2);

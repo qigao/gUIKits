@@ -1,5 +1,5 @@
 // Standalone, headless integration fixture: infographic placement consumes
-// Stun::gLayout and must not drag in Cola or UI/rendering backends.
+// gLayout and must not drag in Cola or UI/rendering backends.
 #include <ir/unified_infographic.h>
 #include <layout/layout_engine.h>
 

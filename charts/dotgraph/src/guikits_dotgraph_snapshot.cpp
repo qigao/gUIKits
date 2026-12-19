@@ -92,7 +92,7 @@ gUIkits::UiNodePresentation dot_bounds(float x, float y, float w, float h,
 }
 
 void set_border(gUIkits::UiNodePresentation& p,
-                const stun::graphics::Color& color, float width,
+                const gUIkits::graphics::Color& color, float width,
                 gUIkits::BorderStyle style) {
     p.border_color = color;
     p.border_width = width;
@@ -125,21 +125,21 @@ float parse_finite_float(const std::unordered_map<std::string, std::string>& val
     return value;
 }
 
-stun::graphics::Color parse_dot_color(const std::string& value,
-                            const stun::graphics::Color& fallback) {
+gUIkits::graphics::Color parse_dot_color(const std::string& value,
+                            const gUIkits::graphics::Color& fallback) {
     if (!value.empty() && value.front() == '#') {
-        return stun::graphics::Color::from_hex(value.c_str());
+        return gUIkits::graphics::Color::from_hex(value.c_str());
     }
-    static const std::unordered_map<std::string, stun::graphics::Color> named = {
-        {"black", stun::graphics::Color::Black},
-        {"white", stun::graphics::Color::White},
-        {"red", stun::graphics::Color::Red},
-        {"green", stun::graphics::Color::Green},
-        {"blue", stun::graphics::Color::Blue},
-        {"yellow", stun::graphics::Color::Yellow},
-        {"gray", stun::graphics::Color(0.5f, 0.5f, 0.5f)},
-        {"grey", stun::graphics::Color(0.5f, 0.5f, 0.5f)},
-        {"transparent", stun::graphics::Color::Transparent},
+    static const std::unordered_map<std::string, gUIkits::graphics::Color> named = {
+        {"black", gUIkits::graphics::Color::Black},
+        {"white", gUIkits::graphics::Color::White},
+        {"red", gUIkits::graphics::Color::Red},
+        {"green", gUIkits::graphics::Color::Green},
+        {"blue", gUIkits::graphics::Color::Blue},
+        {"yellow", gUIkits::graphics::Color::Yellow},
+        {"gray", gUIkits::graphics::Color(0.5f, 0.5f, 0.5f)},
+        {"grey", gUIkits::graphics::Color(0.5f, 0.5f, 0.5f)},
+        {"transparent", gUIkits::graphics::Color::Transparent},
     };
     std::string normalized = value;
     std::transform(normalized.begin(), normalized.end(), normalized.begin(),
@@ -150,7 +150,7 @@ stun::graphics::Color parse_dot_color(const std::string& value,
     return it == named.end() ? fallback : it->second;
 }
 
-std::string css_color(const stun::graphics::Color& color) {
+std::string css_color(const gUIkits::graphics::Color& color) {
     const auto channel = [](float value) {
         return static_cast<int>(std::lround(std::clamp(value, 0.0f, 1.0f) *
                                             255.0f));
@@ -270,7 +270,7 @@ public:
         const float fold = (std::min)(width, height) * 0.23f;
         if (shape_ == DG_SHAPE_CYLINDER) {
             char path[256];
-            using stun::graphics::format_svg_path;
+            using gUIkits::graphics::format_svg_path;
             format_svg_path(path, sizeof(path),
                 "M 0 %.3f A %.3f %.3f 0 0 1 %.3f %.3f V %.3f A %.3f %.3f 0 0 1 0 %.3f Z",
                 fold, width / 2, fold, width, fold, height - fold, width / 2, fold, height - fold);
@@ -433,7 +433,7 @@ ViewTransform make_view_transform(const LayoutSnapshot& snapshot,
 gUIkits::UiNodeDefinition make_label_definition(
     const char* tag, const std::string& text, float x, float y,
     float width, float height, const std::string& font_family,
-    float font_size, const stun::graphics::Color& color) {
+    float font_size, const gUIkits::graphics::Color& color) {
     gUIkits::UiNodeDefinition result;
     result.tag = tag;
     result.properties["class"] = "dot-label " + std::string(tag);
@@ -526,7 +526,7 @@ gUIkits::Element* create_guikits_dotgraph(
         root.properties["attr.data-dot-bgcolor"] = background->second;
         root.properties["var.dot-background"] = background->second;
         root_style.background_color = parse_dot_color(
-            background->second, stun::graphics::Color::White);
+            background->second, gUIkits::graphics::Color::White);
     }
     root.presentation = std::move(root_style);
 
@@ -554,10 +554,10 @@ gUIkits::Element* create_guikits_dotgraph(
         auto p = dot_bounds(
             static_cast<float>(top_left.x), static_cast<float>(top_left.y),
             width, height);
-        p.background_color = stun::graphics::Color::Transparent;
+        p.background_color = gUIkits::graphics::Color::Transparent;
         set_border(p,
                    parse_dot_color(cluster.color,
-                                   stun::graphics::Color(0.61f, 0.64f, 0.69f)),
+                                   gUIkits::graphics::Color(0.61f, 0.64f, 0.69f)),
                    kDefaultStrokeWidth, resolve_border_style(cluster.style));
         p.z_index = 0;
         element.presentation = std::move(p);
@@ -573,7 +573,7 @@ gUIkits::Element* create_guikits_dotgraph(
                     cluster.extra.count("label_fontcolor")
                         ? cluster.extra.at("label_fontcolor")
                         : std::string("#374151"),
-                    stun::graphics::Color(0.22f, 0.25f, 0.32f)));
+                    gUIkits::graphics::Color(0.22f, 0.25f, 0.32f)));
             label.properties["utility"] = std::string("absolute text-left");
             label.presentation->text_align = gUIkits::TextAlign::Left;
             element.children.push_back(std::move(label));
@@ -630,9 +630,9 @@ gUIkits::Element* create_guikits_dotgraph(
         element.properties["attr.data-dot-style"] = edge.style;
         element.properties["var.dot-stroke"] = edge.color;
         auto p = dot_bounds(left, top, width, height);
-        p.background_color = stun::graphics::Color::Transparent;
+        p.background_color = gUIkits::graphics::Color::Transparent;
         set_border(p, parse_dot_color(
-                       edge.color, stun::graphics::Color(0.29f, 0.33f, 0.39f)),
+                       edge.color, gUIkits::graphics::Color(0.29f, 0.33f, 0.39f)),
                    pen_width, gUIkits::BorderStyle::Solid);
         p.z_index = 1;
         p.opacity = std::clamp(
@@ -675,8 +675,8 @@ gUIkits::Element* create_guikits_dotgraph(
                 parse_dot_color(
                     edge.extra.count("label_fontcolor")
                         ? edge.extra.at("label_fontcolor") : edge.color,
-                    stun::graphics::Color(0.29f, 0.33f, 0.39f)));
-            label.presentation->background_color = stun::graphics::Color::White;
+                    gUIkits::graphics::Color(0.29f, 0.33f, 0.39f)));
+            label.presentation->background_color = gUIkits::graphics::Color::White;
             label.presentation->border_radius = 3.0f;
             element.children.push_back(std::move(label));
         }
@@ -723,12 +723,12 @@ gUIkits::Element* create_guikits_dotgraph(
             static_cast<float>(top_left.x), static_cast<float>(top_left.y),
             width, height);
         p.background_color = parse_dot_color(
-            node.fillcolor, stun::graphics::Color(0.91f, 0.91f, 1.0f));
+            node.fillcolor, gUIkits::graphics::Color(0.91f, 0.91f, 1.0f));
         const float pen_width = std::max(
             parse_finite_float(node.extra, "penwidth", kDefaultStrokeWidth) *
                 transform.scale, 0.5f);
         set_border(p, parse_dot_color(
-                       node.color, stun::graphics::Color(0.29f, 0.33f, 0.39f)),
+                       node.color, gUIkits::graphics::Color(0.29f, 0.33f, 0.39f)),
                    pen_width, resolve_border_style(node.style));
         p.border_radius =
             (node.shape == DG_SHAPE_ELLIPSE || node.shape == DG_SHAPE_CIRCLE ||
@@ -752,7 +752,7 @@ gUIkits::Element* create_guikits_dotgraph(
                 "dot-node-label", fields[i], label_x + i * field_width, label_y, field_width, height - label_y,
                 options.font_family, options.font_size * transform.scale,
                 parse_dot_color(node.fontcolor,
-                                stun::graphics::Color(0.12f, 0.16f, 0.22f)));
+                                gUIkits::graphics::Color(0.12f, 0.16f, 0.22f)));
             label.properties["attr.aria-hidden"] = std::string("true");
             element.children.push_back(std::move(label));
         }

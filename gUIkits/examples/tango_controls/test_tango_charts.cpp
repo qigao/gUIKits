@@ -48,7 +48,7 @@ spec("Tango build queue charts") {
         std::unique_ptr<tui_buffer_t, decltype(&tui_buffer_destroy)> buffer(
             tui_buffer_create(104, 24), &tui_buffer_destroy);
         check(buffer != nullptr);
-        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
+        auto renderer = gUIkits::graphics::tango::create_buffer_renderer(buffer.get());
         tango_demo::Application app(*renderer);
         app.draw(buffer->width, buffer->height);
         check_equal(prepare_bar_fill(*buffer), 0);

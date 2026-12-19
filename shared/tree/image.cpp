@@ -2,10 +2,10 @@
  * Image Node Implementation
  */
 
-#include <stun/tree/image.h>
+#include <gUIkits/tree/image.h>
 #include <graphics/renderer.h>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 
 Bounds Image::compute_bounds() const {
     return Bounds{0, 0, width_, height_};
@@ -31,4 +31,4 @@ void Image::render(Renderer& renderer) {
     renderer.restore();
 }
 
-} // namespace stun::tree
+} // namespace gUIkits::tree

@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-feature android:glEsVersion="0x00030000" android:required="true"/>
-    <application android:label="Telemoji" android:allowBackup="false"
+    <application android:label="${telemojiLabel}" android:allowBackup="false"
+                 android:enableOnBackInvokedCallback="true"
                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity android:name="org.guikits.telemoji.TelemojiActivity" android:exported="true"
                   android:windowSoftInputMode="adjustResize"

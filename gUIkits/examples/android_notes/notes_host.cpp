@@ -1,14 +1,12 @@
-#include <android/log.h>
+#include "notes_screen.h"
+
+#include <android/asset_manager_jni.h>
 #include <android/native_window_jni.h>
+#include <android_fonts.h>
+#include <android_presentation.h>
+#include <android_runnable.h>
 #include <jni.h>
 
-#include <graphics/gcanvas.h>
-#include <gUIkits/application_toad.h>
-#include <gUIkits/daisyui.h>
-#include <gcanvas/platform/android_egl.hpp>
-
-#include <algorithm>
-#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -28,138 +26,70 @@ struct WindowRelease {
 
 class NotesHost {
 public:
-  NotesHost(std::string xml, std::string styles, std::string toad, std::string note)
+  NotesHost(std::string xml, std::string styles, std::string toad, std::string note, std::function<void()> wake)
       : xml_(std::move(xml)), styles_(std::move(styles)), toad_(std::move(toad)),
-        note_(std::move(note)) {}
+        note_(std::move(note)), wake_(std::move(wake)) {}
 
-  ~NotesHost() {
-    if (app_) {
-      app_->request_close();
-      app_->shutdown();
+  void attach(ANativeWindow *window, float density, AAssetManager *assets, bool profile) {
+    auto &renderer = presentation_.attach(window, density, profile);
+    if (!screen_) {
+      using gUIkits::mobile::register_asset_font;
+      using gUIkits::mobile::register_system_font;
+      register_system_font(renderer, "sans-serif", {"/system/fonts/Roboto-Regular.ttf", "/system/fonts/DroidSans.ttf"});
+      register_system_font(renderer, "sans-serif-bold", {"/system/fonts/Roboto-Bold.ttf", "/system/fonts/DroidSans-Bold.ttf"});
+      register_system_font(renderer, "monospace", {"/system/fonts/DroidSansMono.ttf", "/system/fonts/RobotoMono-Regular.ttf"});
+      register_asset_font(renderer, "note-font", assets, "studio-ui-sc.otf");
+      register_asset_font(renderer, "note-code", assets, "studio-code-sc.otf");
+      register_system_font(renderer, "cjk", {"/system/fonts/NotoSansCJK-Regular.ttc",
+                                              "/product/fonts/NotoSansCJK-Regular.ttc",
+                                              "/system/fonts/DroidSansFallback.ttf"});
+      screen_ = std::make_unique<pocket_notes::Screen>(&renderer, xml_, styles_, toad_, note_, wake_);
     }
+    screen_->set_active(active_);
+    presentation_.resize(screen_->box(), density);
   }
 
-  void attach(ANativeWindow *window, float density) {
-    if (surface_) {
-      surface_->resume(*canvas_, window);
-      resize(density);
-      return;
-    }
-
-    surface_ = gcanvas::android::AndroidEglHost::create(window);
-    gcanvas::opengles::CreateInfo config;
-    config.host = surface_->host_callbacks();
-    config.metrics = metrics(density);
-    canvas_ = gcanvas::opengles::create_context(config);
-    renderer_ = stun::graphics::gcanvas::create_renderer(*canvas_);
-    gUIkits::ToadControllerOptions toad_options;
-    toad_options.execution_mode = gUIkits::ToadExecutionMode::Interpreter;
-    auto result = gUIkits::DesktopApplicationBuilder(renderer_.get())
-                      .widget_registry(gUIkits::WidgetRegistry::builtins())
-                      .xml_entry(xml_)
-                      .native_styles(gUIkits::daisyui_styles()).native_styles(styles_)
-                      .script(toad_, gUIkits::make_toad_desktop_module_factory(toad_options), "pocket-notes")
-                      .binding_input_string("note", note_)
-                      .binding_input_string("status", note_.empty() ? "" : "Loaded saved note.")
-                      .binding_input_string("theme", "light")
-                      .binding_input_number("saves", 0)
-                      .build();
-    if (!result) throw std::runtime_error("gUIkits application build: " + result.error.message);
-    app_ = std::move(result.application);
-    auto &box = app_->box();
-    box.bindings().targets().bind_attribute(*box.get_by_id("page"), "data-theme", "theme");
-    box.register_font("sans-serif", "/system/fonts/Roboto-Regular.ttf");
-    box.register_font("note-font", "/system/fonts/NotoSansCJK-Regular.ttc");
-    resize(density);
-    __android_log_print(ANDROID_LOG_INFO, "gUIkitsPocketNotes", "gUIkits mounted at %d x %d",
-                        canvas_->metrics().width, canvas_->metrics().height);
+  void set_active(bool active) {
+    active_ = active;
+    if (screen_) screen_->set_active(active && presentation_.attached());
   }
 
   void detach() {
-    if (surface_ && surface_->has_surface()) surface_->suspend(*canvas_);
+    if (screen_) screen_->set_active(false);
+    presentation_.detach();
   }
 
   void surface_changed(ANativeWindow *window, float density, int width, int height) {
-    if (!surface_ || !surface_->has_surface() || width <= 0 || height <= 0) return;
-    if (width != surface_->framebuffer_width() || height != surface_->framebuffer_height()) {
-      detach();
-      surface_->resume(*canvas_, window);
-    }
-    resize(density);
+    if (screen_) presentation_.change(screen_->box(), window, density, width, height);
   }
 
-  void resize(float density) {
-    if (!app_ || !surface_->has_surface()) return;
-    const auto size = metrics(density);
-    canvas_->resize_context(surface_->framebuffer_width(), surface_->framebuffer_height());
-    canvas_->set_metrics(size);
-    auto &box = app_->box();
-    box.set_viewport(static_cast<float>(size.width), static_cast<float>(size.height));
-    box.invalidate();
+  int draw(float hz, double elapsed, double timestamp, bool reduced) {
+    if (!screen_ || !presentation_.attached()) return -1;
+    presentation_.render(hz, elapsed, [&] { return screen_->draw(timestamp, reduced); });
+    return screen_->next_wake_ms();
   }
 
-  void draw() {
-    if (!app_ || !surface_->has_surface() || !app_->box().is_dirty()) return;
-    app_->box().update();
-    canvas_->present_frame();
-    if (!presented_) {
-      presented_ = true;
-      const auto *page = app_->box().get_by_id("page");
-      __android_log_print(ANDROID_LOG_INFO, "gUIkitsPocketNotes", "Presented first frame, page %.0f x %.0f",
-                          page->width(), page->height());
-      for (const auto *id : {"scroll", "theme", "note", "save"}) {
-        const auto *element = app_->box().get_by_id(id);
-        __android_log_print(ANDROID_LOG_INFO, "gUIkitsPocketNotes", "%s x=%.0f y=%.0f w=%.0f h=%.0f",
-                            id, element->absolute_x(), element->absolute_y(),
-                            element->width(), element->height());
-      }
-    }
+  void fling(float speed) {
+    if (screen_) screen_->fling(speed);
   }
 
-  int tap(float x, float y) {
-    if (!app_) return 0;
-    auto &box = app_->box();
-    const auto saves_before = box.bindings().inputs().number("saves");
-    dispatch(gUIkits::Event::mouse_move(x, y));
-    dispatch(gUIkits::Event::mouse_down(x, y));
-    dispatch(gUIkits::Event::mouse_up(x, y));
-    const bool editing = box.focused_element() == box.get_by_id("note");
-    const bool saved = box.bindings().inputs().number("saves") != saves_before;
-    if (saved) __android_log_write(ANDROID_LOG_INFO, "gUIkitsPocketNotes", "Toad handled Save");
-    return (editing ? 1 : 0) | (saved ? 2 : 0);
-  }
-
-  void scroll(float distance) {
-    if (!app_) return;
-    if (auto *scroll = app_->box().get_by_id("scroll"); scroll && scroll->scroll_by(0.0f, distance)) {
-      app_->box().invalidate();
-    }
+  int tap(float x, float y) { return static_cast<int>(screen_->tap(x, y)); }
+  void scroll(float distance) { screen_->scroll(distance); }
+  void status(std::string message) {
+    if (screen_) screen_->status(std::move(message));
   }
 
   void edit(std::string text) {
-    if (app_) app_->box().bindings().inputs().set_string("note", std::move(text));
+    if (screen_) screen_->edit(std::move(text));
+    else note_ = std::move(text);
   }
 
 private:
-  gcanvas::CanvasMetrics metrics(float density) const {
-    const auto width = static_cast<float>(surface_->framebuffer_width());
-    const auto height = static_cast<float>(surface_->framebuffer_height());
-    const int w = std::max(1, static_cast<int>(std::lround(width / density)));
-    const int h = std::max(1, static_cast<int>(std::lround(height / density)));
-    return {w, h, 1.0f, 1.0f, 0, 0, density};
-  }
-
-  void dispatch(gUIkits::Event event) {
-    const auto result = app_->dispatch_event(event);
-    if (!result) throw std::runtime_error(result.error.message);
-  }
-
   std::string xml_, styles_, toad_, note_;
-  std::unique_ptr<gcanvas::android::AndroidEglHost> surface_;
-  std::unique_ptr<gcanvas::Context> canvas_;
-  std::unique_ptr<stun::graphics::Renderer> renderer_;
-  std::unique_ptr<gUIkits::DesktopApplication> app_;
-  bool presented_ = false;
+  std::function<void()> wake_;
+  bool active_ = false;
+  gUIkits::mobile::AndroidPresentation presentation_;
+  std::unique_ptr<pocket_notes::Screen> screen_;
 };
 
 NotesHost &host(jlong handle) { return *reinterpret_cast<NotesHost *>(handle); }
@@ -169,7 +99,7 @@ auto jni_call(JNIEnv *env, Fn fn) -> decltype(fn()) {
   try {
     return fn();
   } catch (const std::exception &error) {
-    env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), error.what());
+    if (!env->ExceptionCheck()) env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), error.what());
     return {};
   }
 }
@@ -178,19 +108,20 @@ auto jni_call(JNIEnv *env, Fn fn) -> decltype(fn()) {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_org_guikits_pocketnotes_NotesActivity_nativeCreate(JNIEnv *env, jclass, jbyteArray xml,
-    jbyteArray styles, jbyteArray script, jbyteArray note) {
+    jbyteArray styles, jbyteArray script, jbyteArray note, jobject wake) {
   return jni_call(env, [&] {
-    return reinterpret_cast<jlong>(new NotesHost(utf8(env, xml), utf8(env, styles), utf8(env, script), utf8(env, note)));
+    return reinterpret_cast<jlong>(new NotesHost(utf8(env, xml), utf8(env, styles), utf8(env, script),
+                                                  utf8(env, note), gUIkits::mobile::android_runnable(env, wake)));
   });
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_org_guikits_pocketnotes_NotesActivity_nativeAttach(JNIEnv *env, jclass, jlong handle,
-    jobject surface, jfloat density) {
+    jobject surface, jfloat density, jobject assets, jboolean profile) {
   jni_call(env, [&] {
     std::unique_ptr<ANativeWindow, WindowRelease> window(ANativeWindow_fromSurface(env, surface));
     if (!window) throw std::runtime_error("Android surface unavailable");
-    host(handle).attach(window.get(), density);
+    host(handle).attach(window.get(), density, AAssetManager_fromJava(env, assets), profile);
     return true;
   });
 }
@@ -210,9 +141,15 @@ Java_org_guikits_pocketnotes_NotesActivity_nativeResize(JNIEnv *env, jclass, jlo
   });
 }
 
+extern "C" JNIEXPORT jint JNICALL
+Java_org_guikits_pocketnotes_NotesActivity_nativeDraw(JNIEnv *env, jclass, jlong handle,
+    jfloat hz, jdouble elapsed, jlong timestamp, jboolean reduced) {
+  return jni_call(env, [&] { return host(handle).draw(hz, elapsed, timestamp * 1e-9, reduced); });
+}
+
 extern "C" JNIEXPORT void JNICALL
-Java_org_guikits_pocketnotes_NotesActivity_nativeDraw(JNIEnv *env, jclass, jlong handle) {
-  jni_call(env, [&] { host(handle).draw(); return true; });
+Java_org_guikits_pocketnotes_NotesActivity_nativeFling(JNIEnv *env, jclass, jlong handle, jfloat speed) {
+  jni_call(env, [&] { host(handle).fling(speed); return true; });
 }
 
 extern "C" JNIEXPORT jint JNICALL
@@ -228,6 +165,24 @@ Java_org_guikits_pocketnotes_NotesActivity_nativeScroll(JNIEnv *env, jclass, jlo
 extern "C" JNIEXPORT void JNICALL
 Java_org_guikits_pocketnotes_NotesActivity_nativeEdit(JNIEnv *env, jclass, jlong handle, jbyteArray text) {
   jni_call(env, [&] { host(handle).edit(utf8(env, text)); return true; });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_guikits_pocketnotes_NotesActivity_nativeStatus(JNIEnv *env, jclass, jlong handle, jbyteArray text) {
+  jni_call(env, [&] { host(handle).status(utf8(env, text)); return true; });
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_org_guikits_pocketnotes_NotesActivity_nativeActive(JNIEnv *env, jclass, jlong handle, jboolean active) {
+  jni_call(env, [&] { host(handle).set_active(active); return true; });
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_guikits_pocketnotes_NotesRuntime_nativeWrite(JNIEnv *env, jclass, jobject runnable) {
+  return jni_call(env, [&] {
+    auto &io = gUIkits::runtime::serial_io_executor();
+    return io.try_post(gUIkits::mobile::android_runnable(env, runnable)) == gUIkits::runtime::Admission::Accepted;
+  });
 }
 
 extern "C" JNIEXPORT void JNICALL

@@ -151,7 +151,7 @@ struct BoxOptions {
  */
 class Box : private ViewPipelineHost {
 public:
-  explicit Box(stun::graphics::Renderer *renderer, BoxOptions options = {});
+  explicit Box(gUIkits::graphics::Renderer *renderer, BoxOptions options = {});
   ~Box();
 
   Box(const Box &) = delete;
@@ -273,16 +273,24 @@ public:
 
   // 视口
   void set_viewport(float width, float height);
+  void set_clear_color(Color color) {
+    clear_color_ = color;
+    invalidate();
+  }
   float viewport_width() const { return viewport_width_; }
   float viewport_height() const { return viewport_height_; }
   void set_media_environment(const MediaEnvironment &env);
   const MediaEnvironment &media_environment() const { return media_environment_; }
   void set_theme_mode(ThemeMode mode);
   ThemeMode theme_mode() const { return theme_mode_; }
-  stun::graphics::RendererCapabilities renderer_capabilities() const;
+  gUIkits::graphics::RendererCapabilities renderer_capabilities() const;
   /// Query the active renderer's registered typeface in logical pixels.
   bool measure_text(const std::string &text, const std::string &family,
-                    float size, bool bold, stun::graphics::TextMetrics &metrics) const;
+                    float size, bool bold, gUIkits::graphics::TextMetrics &metrics) const;
+
+  /// Measure a run in logical pixels, sharing the layout cache for short strings.
+  bool measure_text_width(const std::string &text, const std::string &family,
+                          float size, bool bold, float &width) const;
 
   /// Record an isolated widget tree using the host's font metrics. The
   /// temporary tree is destroyed before returning. No frame is submitted.
@@ -324,6 +332,10 @@ public:
   // 时间/动画
   void update_time(float delta_ms);
   float time() const { return time_ms_; }
+  bool needs_animation_frame() const {
+    return time_ms_ < layout_motion_until_ || transitions_.has_any_active() ||
+           animations_.needs_frame(time_ms_);
+  }
   TransitionManager &transitions() { return transitions_; }
   AnimationManager &animations() { return animations_; }
 
@@ -370,7 +382,7 @@ private:
   void validate_utility_token(std::string_view token) const;
   void apply_theme_to_root();
   bool owns_element(const Element *element) const;
-  using OwnedNodeMap = std::unordered_map<const stun::tree::Node *, const Element *>;
+  using OwnedNodeMap = std::unordered_map<const gUIkits::tree::Node *, const Element *>;
   bool stage_owned_nodes(OwnedNodeMap &nodes) const;
   void deactivate_subtree(Element *root);
   bool retire_structural_subtree_impl(
@@ -428,6 +440,7 @@ private:
   std::uint64_t next_element_generation_ = 1;
 
   // 视口
+  Color clear_color_{0.12f, 0.12f, 0.12f, 1.0f};
   float viewport_width_ = 800;
   float viewport_height_ = 600;
   MediaEnvironment media_environment_;
@@ -435,11 +448,14 @@ private:
 
   // 时间
   float time_ms_ = 0;
+  float layout_motion_until_ = 0;
+  bool layout_changed_ = false;
 
   // 脏标记
   bool dirty_style_ = true;
   bool dirty_layout_ = true;
   bool dirty_paint_ = true;
+  bool container_scan_pending_ = true;
   std::uint64_t style_request_revision_ = 0;
   std::uint64_t layout_request_revision_ = 0;
   std::uint64_t paint_request_revision_ = 0;

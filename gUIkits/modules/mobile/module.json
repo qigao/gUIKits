@@ -1,0 +1,38 @@
+{
+  "modules": ["ios", "voice", "media", "video"],
+  "targets": {
+    "guikits_mobile_attachments": {
+      "kind": "header_only",
+      "public": { "includeDirs": ["include"] }
+    },
+    "guikits_attachments_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["tests/attachments_test.cpp"] },
+      "private": { "deps": ["guikits_mobile_attachments"] }
+    },
+    "guikits_android_attachments": {
+      "kind": "static",
+      "when": { "os": "android", "arch": "arm64" },
+      "sources": { "files": ["android_attachments.cpp"] },
+      "public": { "includeDirs": ["."], "deps": ["guikits_mobile_attachments"] }
+    },
+    "guikits_android_presentation": {
+      "kind": "header_only",
+      "when": { "os": "android", "arch": "arm64" },
+      "public": {
+        "includeDirs": ["."],
+        "deps": ["gUIkits_widgets", "gcanvas_renderer", "gcanvas_android_egl"]
+      }
+    }
+  },
+  "tests": {
+    "mobile_attachments": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "name": "test_guikits_mobile_attachments",
+      "labels": ["guikits", "mobile"],
+      "program": "${artifact:guikits_attachments_test}"
+    }
+  }
+}

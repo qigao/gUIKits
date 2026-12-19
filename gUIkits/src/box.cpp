@@ -362,17 +362,17 @@ bool start_reflected_transition(
   }
 
   if (detail::style_value_type_matches(property.type,
-                                       &stun::graphics::cmeta_type_color)) {
+                                       &gUIkits::graphics::cmeta_type_color)) {
     Color previous_value;
     Color target_value;
     if (property.id == detail::StylePropertyId::BackgroundColor) {
       previous_value = previous_resolved_background;
       target_value = target_resolved_background;
     } else if (!detail::style_property_read(
-                   property, previous_style, &stun::graphics::cmeta_type_color,
+                   property, previous_style, &gUIkits::graphics::cmeta_type_color,
                    &previous_value) ||
                !detail::style_property_read(
-                   property, target_style, &stun::graphics::cmeta_type_color,
+                   property, target_style, &gUIkits::graphics::cmeta_type_color,
                    &target_value)) {
       return false;
     }
@@ -441,15 +441,15 @@ TransitionValue animation_base_value(
       return {&cmeta_type_float, TransitionStorage{value}};
     }
   } else if (detail::style_value_type_matches(
-                 property.type, &stun::graphics::cmeta_type_color)) {
+                 property.type, &gUIkits::graphics::cmeta_type_color)) {
     Color value;
     if (property.id == detail::StylePropertyId::BackgroundColor) {
       value = resolved_element_background(element, style);
     } else if (!detail::style_property_read(
-                   property, style, &stun::graphics::cmeta_type_color, &value)) {
+                   property, style, &gUIkits::graphics::cmeta_type_color, &value)) {
       return {};
     }
-    return {&stun::graphics::cmeta_type_color, TransitionStorage{value}};
+    return {&gUIkits::graphics::cmeta_type_color, TransitionStorage{value}};
   }
   return {};
 }
@@ -539,7 +539,7 @@ void register_element_animations(Box& box, Element* elem,
 
 } // namespace
 
-Box::Box(stun::graphics::Renderer* renderer, BoxOptions options)
+Box::Box(gUIkits::graphics::Renderer* renderer, BoxOptions options)
     : clipboard_(options.clipboard), theme_mode_(options.theme),
       bindings_([this]() {
         notify_dirty_style();
@@ -581,6 +581,7 @@ bool Box::needs_render_stage() const {
 }
 
 void Box::run_style_stage() {
+  container_scan_pending_ = true;
   const auto submitted_revision = style_request_revision_;
   sync_utility_stylesheet();
   compute_styles(root_);
@@ -590,12 +591,14 @@ void Box::run_style_stage() {
 }
 
 void Box::run_layout_stage() {
+  container_scan_pending_ = true;
   const auto submitted_revision = layout_request_revision_;
   root_->set_x(0);
   root_->set_y(0);
   LayoutManager::sync_to_flex(root_, viewport_width_, viewport_height_);
   LayoutManager::perform_layout(root_);
   snapshot_sticky_layout(root_);
+  layout_changed_ = true;
   if (layout_request_revision_ == submitted_revision) {
     dirty_layout_ = false;
   }
@@ -606,16 +609,33 @@ void Box::run_layout_semantics_stage() {
 }
 
 bool Box::run_container_query_stage() {
-  return reconcile_container_queries(root_, container_widths_);
+  // A paint-only frame cannot introduce an inline-size container. Avoid
+  // rediscovering an empty set in O(n) on every scroll. Existing containers
+  // still need width checks after positioning or widget updates.
+  if (!container_scan_pending_ && container_widths_.empty()) return false;
+  const bool changed = reconcile_container_queries(root_, container_widths_);
+  container_scan_pending_ = false;
+  return changed;
 }
 
 void Box::run_positioning_stage() {
   adjust_positioned_layout(root_, viewport_width_, viewport_height_);
+  // Container queries may perform several provisional layouts per update.
+  // Only the final positioned tree can start or retarget a track.
+  if (!layout_changed_) return;
+  layout_changed_ = false;
+  layout_motion_until_ = 0;
+  for (const auto& element : elements_) {
+    if (!element->layout_track_ || element->owner_box_ != this) continue;
+    const float end = element->commit_layout_motion(time_ms_, media_environment_.prefers_reduced_motion);
+    layout_motion_until_ = std::max(layout_motion_until_, end);
+  }
 }
 
 RenderFrame Box::make_render_frame() const {
   RenderFrame frame;
   frame.root = root_;
+  frame.clear_color = clear_color_;
   frame.viewport = {viewport_width_, viewport_height_, 1.0f};
   return frame;
 }
@@ -818,6 +838,9 @@ void Box::deactivate_subtree(Element* root) {
     const auto element_id = reinterpret_cast<std::uintptr_t>(element);
     transitions_.clear_element(element_id);
     animations_.clear_element(element_id);
+    if (element->layout_track_) {
+      element->layout_track_->measured = element->layout_track_->running = false;
+    }
     for (auto* child : element->children()) {
       pending.push_back(static_cast<Element*>(child));
     }
@@ -837,7 +860,7 @@ void Box::unregister_font(const std::string& family) {
 }
 
 bool Box::measure_text(const std::string &text, const std::string &family,
-                       float size, bool bold, stun::graphics::TextMetrics &metrics) const {
+                       float size, bool bold, gUIkits::graphics::TextMetrics &metrics) const {
   return renderer_ && renderer_->measure_text(text, family, size, bold, metrics);
 }
 
@@ -845,41 +868,35 @@ bool Box::cached_measure_text_cb(void* user, const std::string& text,
                                  const std::string& family, float font_size,
                                  bool bold, float& out_width) {
   const auto* box = static_cast<const Box*>(user);
-  if (!box || !box->renderer_) {
-    return false;
-  }
-  // Cache short UI strings (labels, buttons, tokens) by (family|size|bold|text).
-  if (text.size() <= 160U) {
-    const int size_tenths = static_cast<int>(std::lround(font_size * 10.0f));
-    std::string key;
-    key.reserve(family.size() + text.size() + 20U);
-    key.append(family);
-    key.push_back('|');
-    key.append(std::to_string(size_tenths));
+  return box && box->measure_text_width(text, family, font_size, bold, out_width);
+}
+
+bool Box::measure_text_width(const std::string &text, const std::string &family,
+                             float size, bool bold, float &width) const {
+  if (!renderer_) return false;
+  // Keep the exact size. Even two nearby sizes can select different glyph metrics.
+  std::string key;
+  const bool cache = text.size() <= 160U && family.size() <= 160U;
+  if (cache) {
+    key.reserve(sizeof(size) + 2 + family.size() + text.size());
+    key.append(reinterpret_cast<const char *>(&size), sizeof(size));
     key.push_back(bold ? 'B' : 'R');
-    key.push_back('|');
+    key.push_back(static_cast<char>(family.size()));
+    key.append(family);
     key.append(text);
-    const auto found = box->text_measure_cache_.find(key);
-    if (found != box->text_measure_cache_.end()) {
-      out_width = found->second;
+    const auto found = text_measure_cache_.find(key);
+    if (found != text_measure_cache_.end()) {
+      width = found->second;
       return true;
     }
-    stun::graphics::TextMetrics metrics{};
-    if (!box->renderer_->measure_text(text, family, font_size, bold, metrics)) {
-      return false;
-    }
-    if (box->text_measure_cache_.size() >= 4096U) {
-      box->text_measure_cache_.clear();
-    }
-    box->text_measure_cache_.emplace(std::move(key), metrics.width);
-    out_width = metrics.width;
-    return true;
   }
-  stun::graphics::TextMetrics metrics{};
-  if (!box->renderer_->measure_text(text, family, font_size, bold, metrics)) {
-    return false;
+  gUIkits::graphics::TextMetrics metrics{};
+  if (!measure_text(text, family, size, bold, metrics)) return false;
+  width = metrics.width;
+  if (cache) {
+    if (text_measure_cache_.size() >= 4096U) text_measure_cache_.clear();
+    text_measure_cache_.emplace(std::move(key), width);
   }
-  out_width = metrics.width;
   return true;
 }
 
@@ -1346,7 +1363,7 @@ BoxWidgetPartError Box::reconcile_widget_parts(
     next.reserve(desired.size());
     std::vector<std::unique_ptr<Element>> staged;
     staged.reserve(desired.size());
-    std::vector<stun::tree::Node::RawPtr> children;
+    std::vector<gUIkits::tree::Node::RawPtr> children;
     children.reserve(desired.size());
     std::unordered_set<Element *> retained;
     retained.reserve(desired.size());
@@ -1447,7 +1464,7 @@ BoxWidgetPartError Box::reconcile_widget_parts(
     // swaps ONLY after the allocation succeeded, preserving old topology
     // across bad_alloc. New nodes are still local unique_ptrs until success.
     for (auto &item : staged) item->owner_box_ = this;
-    host->stun::tree::Group::replace_children_prevalidated(children);
+    host->gUIkits::tree::Group::replace_children_prevalidated(children);
     for (auto &item : staged) elements_.push_back(std::move(item));
     widget.parts_.swap(next);
     // No external application callback, CMake/DLL runtime or new
@@ -1724,10 +1741,16 @@ void Box::set_media_environment(const MediaEnvironment& env) {
   }
 
   media_environment_ = env;
+  if (env.prefers_reduced_motion) {
+    layout_motion_until_ = 0;
+    for (const auto& element : elements_) {
+      if (element->layout_track_) element->layout_track_->running = false;
+    }
+  }
   if (root_) root_->mark_style_dirty();
 }
 
-stun::graphics::RendererCapabilities Box::renderer_capabilities() const {
+gUIkits::graphics::RendererCapabilities Box::renderer_capabilities() const {
   if (!renderer_) return {};
   return renderer_->capabilities();
 }
@@ -1803,6 +1826,7 @@ void Box::update_time(float delta_ms) {
     } guard(borrowed_tree_depth_);
     const float previous_time_ms = time_ms_;
     time_ms_ += delta_ms;
+    if (previous_time_ms < layout_motion_until_) invalidate();
     for (size_t i = 0; i < active_widgets_.size(); ++i) {
       auto* elem = active_widgets_[i];
       if (elem && !is_visible_in_tree(elem)) {
@@ -1816,7 +1840,7 @@ void Box::update_time(float delta_ms) {
     // before pruning. Otherwise crossing a track's end can leave the previous
     // intermediate pixels on screen forever, even though the model is final.
     // Delayed or newly started tracks are active at the prior sample as well.
-    if (transitions_.has_any_active() || animations_.has_any_active(previous_time_ms)) {
+    if (transitions_.has_any_active() || animations_.needs_frame(previous_time_ms)) {
       mark_visible_active_effects_dirty(root_, transitions_, animations_, previous_time_ms);
     }
     transitions_.update(time_ms_);
@@ -1851,7 +1875,7 @@ void Box::compute_styles(Element* elem, bool parent_recomputed) {
       styled_elements_.find(element_id) != styled_elements_.end();
   style_engine_.apply_styles(elem);
   styled_elements_.insert(element_id);
-  if (had_style_baseline &&
+  if (had_style_baseline && !media_environment_.prefers_reduced_motion &&
       !elem->computed_style->transition.empty()) {
     const auto defs = parse_transition_list(elem->computed_style->transition);
     bool started_any = false;
@@ -1896,7 +1920,7 @@ void Box::compute_styles(Element* elem, bool parent_recomputed) {
                                time_ms_);
     notify_dirty_paint();
   }
-  elem->clear_dirty(stun::layout::DirtyFlags::Content);
+  elem->clear_dirty(gUIkits::layout::DirtyFlags::Content);
   for (auto* node : elem->children()) {
     if (auto* child = static_cast<Element*>(node)) compute_styles(child, true);
   }

@@ -59,7 +59,7 @@ std::vector<FunnelSliceLayout> computeFunnelLayout(
 void computeSankeyLayout(GraphData& graph, const zr::BoundingRect& area,
                          float nodeWidth = 18.0f, float nodeGap = 10.0f);
 
-// Graph layout ("circular" | "force" | "none")
+// Graph layout ("circular" | "force" | "stress" | "none")
 void computeGraphLayout(GraphData& graph, const std::string& layoutType,
                         const zr::BoundingRect& area);
 

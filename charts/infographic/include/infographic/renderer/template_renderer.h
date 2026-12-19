@@ -102,10 +102,6 @@ public:
     static std::unique_ptr<TemplateRenderer> create(TemplateType type);
     static std::unique_ptr<TemplateRenderer> create(TemplateCategory category, TemplateType type);
     
-    // 注册自定义渲染器（扩展点）
-    using RendererCreator = std::unique_ptr<TemplateRenderer>(*)();
-    static void register_renderer(TemplateType type, RendererCreator creator);
-    
 private:
     static std::unique_ptr<TemplateRenderer> create_list_renderer(TemplateType type);
     static std::unique_ptr<TemplateRenderer> create_sequence_renderer(TemplateType type);

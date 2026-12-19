@@ -44,13 +44,23 @@ int main() {
         }
     }
 
+    snapshot.total_width = 800;
+    snapshot.total_height = 600;
     const std::string svg = FlowchartRenderer::to_svg(snapshot);
     if (svg.find("<svg") == std::string::npos || svg.find("Start") == std::string::npos ||
         svg.find("Is it working") == std::string::npos || svg.find("Yes") == std::string::npos ||
         svg.find("<rect") == std::string::npos || svg.find("<polygon") == std::string::npos ||
+        svg.find("width=\"800\"") == std::string::npos ||
+        svg.find("height=\"600\"") == std::string::npos ||
+        svg.find("<path") == std::string::npos ||
         svg.find("</svg>") == std::string::npos) {
         std::cerr << svg << std::endl;
         throw std::runtime_error("generated flowchart SVG missing expected shapes or labels");
     }
+    const auto empty = FlowchartRenderer::to_svg(LayoutSnapshot{});
+    if (empty.find("<svg") == std::string::npos || empty.find("</svg>") == std::string::npos ||
+        empty.find("width=\"200\"") == std::string::npos ||
+        empty.find("height=\"200\"") == std::string::npos)
+        throw std::runtime_error("empty flowchart must render with default dimensions");
     return 0;
 }

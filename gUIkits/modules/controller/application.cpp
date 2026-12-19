@@ -19,7 +19,7 @@ namespace gUIkits {
 namespace {
 
 struct ApplicationConfig {
-  stun::graphics::Renderer *renderer = nullptr;
+  gUIkits::graphics::Renderer *renderer = nullptr;
   BoxOptions box_options;
   DesktopApplicationLimits limits;
   WidgetRegistry registry;
@@ -580,7 +580,7 @@ struct DesktopApplication::Impl {
 };
 
 struct DesktopApplicationBuilder::Impl {
-  explicit Impl(stun::graphics::Renderer *renderer) {
+  explicit Impl(gUIkits::graphics::Renderer *renderer) {
     config.renderer = renderer;
     config.registry = WidgetRegistry::builtins();
   }
@@ -1377,7 +1377,7 @@ DesktopApplicationScopedResourceJoinResult DesktopApplication::join_scoped_servi
   }
 }
 
-DesktopApplicationBuilder::DesktopApplicationBuilder(stun::graphics::Renderer *renderer)
+DesktopApplicationBuilder::DesktopApplicationBuilder(gUIkits::graphics::Renderer *renderer)
     : impl_(std::make_unique<Impl>(renderer)) {}
 
 DesktopApplicationBuilder::~DesktopApplicationBuilder() = default;
@@ -1479,7 +1479,7 @@ DesktopApplicationBuilder &DesktopApplicationBuilder::script(std::string source,
   return *this;
 }
 
-DesktopApplicationBuilder &DesktopApplicationBuilder::renderer(stun::graphics::Renderer *renderer) noexcept {
+DesktopApplicationBuilder &DesktopApplicationBuilder::renderer(gUIkits::graphics::Renderer *renderer) noexcept {
   if (impl_) {
     impl_->config.renderer = renderer;
   }

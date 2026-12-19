@@ -329,7 +329,7 @@ void renderSankey(const SeriesModel& seriesModel, RenderContext& ctx) {
             const float sx1 = sx0 + e.dy;
             const float tx0 = dst.x + e.ty;
             const float tx1 = tx0 + e.dy;
-            stun::graphics::format_svg_path(buf, sizeof(buf),
+            gUIkits::graphics::format_svg_path(buf, sizeof(buf),
                 "M %.3f %.3f C %.3f %.3f %.3f %.3f %.3f %.3f L %.3f %.3f C %.3f %.3f %.3f %.3f %.3f %.3f Z",
                 sx0, y0, sx0, cy, tx0, cy, tx0, y1,
                 tx1, y1, tx1, cy, sx1, cy, sx1, y0);
@@ -341,7 +341,7 @@ void renderSankey(const SeriesModel& seriesModel, RenderContext& ctx) {
             const float sy1 = sy0 + e.dy;
             const float ty0 = dst.y + e.ty;
             const float ty1 = ty0 + e.dy;
-            stun::graphics::format_svg_path(buf, sizeof(buf),
+            gUIkits::graphics::format_svg_path(buf, sizeof(buf),
                 "M %.3f %.3f C %.3f %.3f %.3f %.3f %.3f %.3f L %.3f %.3f C %.3f %.3f %.3f %.3f %.3f %.3f Z",
                 x0, sy0, cx, sy0, cx, ty0, x1, ty0,
                 x1, ty1, cx, ty1, cx, sy1, x0, sy1);

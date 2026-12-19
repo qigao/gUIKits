@@ -246,7 +246,7 @@ spec("echarts_core") {
                 check(gcanvasCtx.draws + gcanvasCtx.paths > 0);
 
                 // 2. Direct gUIkits RenderCommandList backend
-                gUIkits::RenderCommandList cmds(stun::graphics::RendererCapabilities{});
+                gUIkits::RenderCommandList cmds(gUIkits::graphics::RendererCapabilities{});
                 ec.paint(cmds);
                 check(hasDrawCommand(cmds));
 
@@ -311,7 +311,7 @@ spec("echarts_core") {
                 ec.paint(gc);
                 check(gc.draws + gc.paths > 0);
 
-                gUIkits::RenderCommandList cmds(stun::graphics::RendererCapabilities{});
+                gUIkits::RenderCommandList cmds(gUIkits::graphics::RendererCapabilities{});
                 ec.paint(cmds);
                 check(hasDrawCommand(cmds));
 
@@ -737,7 +737,7 @@ spec("echarts_core") {
                 RecordingGCanvasContext gc;
                 ec.paint(gc);
                 check(gc.paths > 0);
-                gUIkits::RenderCommandList cmds(stun::graphics::RendererCapabilities{});
+                gUIkits::RenderCommandList cmds(gUIkits::graphics::RendererCapabilities{});
                 ec.paint(cmds);
                 check(hasDrawCommand(cmds));
 
@@ -1879,7 +1879,7 @@ spec("echarts_core") {
                 ec.paint(gc);
                 check(gc.draws + gc.paths > 0);
 
-                gUIkits::RenderCommandList cmds(stun::graphics::RendererCapabilities{});
+                gUIkits::RenderCommandList cmds(gUIkits::graphics::RendererCapabilities{});
                 ec.paint(cmds);
                 check(!cmds.commands().empty());
 

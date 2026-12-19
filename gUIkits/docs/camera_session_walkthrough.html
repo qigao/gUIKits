@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>gUIkits Mobile · 相机会话设计</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#162b31;background:#f5f6f1;font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif}
+main{max-width:1140px;padding:36px 28px;margin:auto}header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding-bottom:14px;border-bottom:1px solid #bfcac7}header b{letter-spacing:.04em}header span,small{font-size:13px;color:#486363}
+h1{font-size:clamp(28px,4vw,44px);margin:30px 0 4px;line-height:1.25}p{margin:0 0 22px}nav{display:flex;flex-wrap:wrap;gap:6px;margin:26px 0 20px}
+button{font:inherit;text-align:left;color:inherit;background:white;border:1px solid #c4cfca;cursor:pointer;padding:9px 15px;border-radius:8px;font-size:14px}
+nav button[aria-pressed=true],.primary{color:white;background:#04665e;border-color:#04665e}
+button:disabled{opacity:.48;cursor:default}button:enabled:hover{box-shadow:0 0 0 2px #88ada6}button:focus-visible{outline:3px solid #cb7018;outline-offset:2px}
+article{display:grid;grid-template-columns:31% 1fr;border:1px solid #d5dfd9;border-radius:16px;background:white;overflow:hidden}
+aside{background:#17343b;color:white;padding:25px 16px}aside div{padding:0 9px 14px;color:#afd2c9;font-size:14px}
+aside button{display:flex;align-items:center;width:100%;background:none;border-color:transparent;margin:2px 0;padding:11px 9px;gap:10px;color:#e2eceb}
+aside button span{font:14px monospace;color:#86b4a9}aside button[aria-current=step]{background:#d3f3e6;color:#143a3a;font-weight:bold}aside button[aria-current=step] span{color:#045047}
+section{padding:28px;display:flex;flex-direction:column;min-width:0}code{font:14px/1.5 Consolas,monospace;color:#036359;background:#e4f5ed;padding:4px 8px;border-radius:5px}
+h2{font-size:25px;margin:20px 0 12px}.cards{display:grid;grid-template-columns:repeat(3,1fr);margin:14px 0 22px;gap:10px}
+.cards div{display:grid;gap:8px;align-content:start;border:1px solid #d4e1de;border-top:3px solid #478d83;background:#f6faf8;border-radius:7px;padding:14px}
+.cards div:nth-child(2){border-top-color:#b37629}.cards div:last-child{border-top-color:#466bb0}.cards b{font-size:18px}
+#detail{min-height:80px;color:#375458}footer{margin-top:auto;padding-top:18px;border-top:1px solid #dce6e1}
+footer div{display:flex;gap:8px}#note{margin-top:18px;color:#486363;font-size:14px}
+@media(max-width:770px){main{padding:18px 12px}article{grid-template-columns:1fr}aside{display:flex;overflow:auto;padding:12px;gap:5px}aside div{display:none}aside button{white-space:nowrap;width:auto}section{padding:18px 12px}.cards div{padding:9px}.cards b{font-size:15px}.cards{gap:5px}nav button{flex:1 1 42%;padding:8px}code{font-size:12px}}
+</style>
+<main>
+<header><b>gUIkits Mobile</b><span>设计评审 · 离线演示</span></header>
+<h1>相机、照片和显示各有自己的生命周期</h1>
+<p>选择场景，逐步查看设备、数据和界面如何响应同一个事件。</p>
+<nav id="scenarios" aria-label="选择场景"></nav>
+<article><aside id="steps" aria-label="操作步骤"></aside>
+<section>
+<div aria-live="polite">
+<div class="bar"><small id="pos"></small><code id="event"></code></div>
+<h2 id="action"></h2>
+<div class="cards"><div><small>相机设备</small><b id="device"></b></div><div><small>数据归属</small><b id="asset"></b></div><div><small>显示状态</small><b id="view"></b></div></div>
+<p id="detail"></p></div>
+<footer><button id="reset">从头看</button><div><button id="prev">上一步</button><button id="next" class="primary">下一步 →</button></div></footer>
+</section></article>
+<p id="note"></p>
+<small>示意数据用于讨论接口和行为。页面不连接设备、不读取照片，也不执行真实的相机操作。</small></main>
+<script>
+const flows=[
+{title:'同一张照片切换 HDR / SDR',goal:'切换显示策略时复用原始照片。',steps:[
+['用户点击 10-bit HLG','打开相机','无','已绑定','capture #1','检查权限和设备模式，申请相机独占权。'],
+['收到完整 P010 帧','关闭中','照片 23','等待显示','capture.success','在回调返回前拷贝有效数据。页面拿到照片 ID，此时屏幕上还没有照片。'],
+['设备关闭完成','空闲','照片 23','等待显示','camera.closed','释放设备独占权。照片由页面持有，显示不依赖相机会话。'],
+['提交 HDR 画面','空闲','照片 23','HLG 10-bit','present #1','显示层接受了 BT.2020 HLG 帧。页面这时才报告已显示。'],
+['用户切到 SDR','空闲','照片 23','sRGB 8-bit','present #2','映射同一张 10 位原图。没有第二次采集，也不改写照片。'],
+['用户切回 HDR','空闲','照片 23','HLG 10-bit','present #3','重新呈现原始 P010。整个比较过程只打开过一次相机。'],
+['用户清除照片','空闲','无','已清除','asset.release','撤销绑定，最后一个持有者释放内存。']]},
+{title:'JPEG 拍到但显示失败',goal:'分别报告采集和显示结果，允许用户重试显示。',steps:[
+['请求 JPEG','打开相机','无','已绑定','capture #2','检查能否拍摄所需尺寸。'],
+['快照完成并释放相机','空闲','照片 24','等待显示','capture.success','已持有编码数据。头标记有效不足以证明图片能成功解码。'],
+['解码内存暂时不足','空闲','照片 24','显示失败','present.failed','页面显示失败原因及重试、丢弃操作。不能把这次请求标为已显示。'],
+['用户重试解码','空闲','照片 24','JPEG 已显示','present.success','使用相同的照片 ID 在工作线程重新解码。相机保持关闭。'],
+['用户确认添加到聊天','空闲','附件 9','已清除','attach.committed','附件存储先确认接收，再清除临时照片并返回聊天页面。']]},
+{title:'窗口重建与迟到回调',goal:'旧回调无法修改新窗口。慢设备关闭不阻塞窗口解绑。',steps:[
+['正在直播预览','采集中','流 12','窗口 5','stream.active','视频工作线程只可向当前窗口提交。'],
+['窗口开始销毁','关闭中','流 12 失效','禁止提交','surface.revoke','先撤销窗口 5 的使用权，丢弃排队中的提交。设备关闭单独进行。'],
+['视频线程确认解绑','关闭中','无','已解绑','surface.detached','窗口访问已结束，Android 销毁回调可以返回。相机仍在关闭。'],
+['创建新窗口','关闭中','无','窗口 6','camera.busy','窗口 6 可承载界面。旧设备释放之前，其他打开请求收到忙碌状态。'],
+['旧窗口的提交结果到达','关闭中','无','窗口 6','stale.discard','回调携带窗口 5 的版本。释放旧资源，不更新窗口 6。'],
+['收到相机关闭确认','空闲','无','窗口 6','lease.returned','归还设备。用户可以重新打开预览，不会自动恢复之前的拍摄。']]},
+{title:'实时预览突然冻结',goal:'按最后一次输入和最后一次提交区分两类故障。',steps:[
+['等待首帧','启动中','流 13','已绑定','stream.start','首帧计时开始。计时器独立于设备队列。'],
+['收到首帧并提交','采集中','流 13','预览中','preview.success','每次有效输入都会更新进度。首帧之后继续检测健康状态。'],
+['仍有输入，显示停顿','采集中','流 13','显示停顿','presentation.stalled','输入仍在前进，显示已超过期限。只重建显示绑定，丢弃积压预览帧。'],
+['新窗口提交成功','采集中','流 13','预览中','present.success','重新开始计算显示进度，保留原来的采集流。'],
+['连续收不到新帧','关闭中','流 13 失效','预览中断','stream.stalled','超过连续输入期限。撤销流，停止显示过期画面，向用户提供重试。'],
+['设备释放后用户重试','启动中','流 14','已绑定','stream.start','旧定时器和旧帧都不能关闭新流。']]}
+];
+const el=id=>document.getElementById(id);
+let current=0,index=0;
+function update(i){
+ const f=flows[current];index=Math.max(0,Math.min(i,f.steps.length-1));
+ const step=f.steps[index];
+ ['action','device','asset','view','event','detail'].forEach((id,n)=>el(id).textContent=step[n]);
+ el('pos').textContent='步骤 '+(index+1)+' / '+f.steps.length;
+ el('note').textContent='验收要求　'+f.goal;
+ el('prev').disabled=!index;el('next').disabled=index===f.steps.length-1;
+ el('steps').querySelectorAll('button').forEach((b,n)=>b.setAttribute('aria-current',n===index?'step':'false'));
+ const active=el('steps').querySelector('[aria-current="step"]');
+ if(innerWidth<=770)el('steps').scrollLeft=active.offsetLeft-el('steps').offsetLeft-12;
+}
+function selectFlow(n){
+ current=n;
+ el('scenarios').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===n));
+ const label=document.createElement('div');label.textContent='事件顺序';el('steps').replaceChildren(label);
+ flows[n].steps.forEach((s,i)=>{const b=document.createElement('button'),num=document.createElement('span');num.textContent=String(i+1).padStart(2,'0');b.append(num,s[0]);b.onclick=()=>update(i);el('steps').append(b)});
+ update(0);
+}
+flows.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f.title;b.onclick=()=>selectFlow(i);el('scenarios').append(b)});
+el('prev').onclick=()=>update(index-1);el('next').onclick=()=>update(index+1);el('reset').onclick=()=>update(0);
+selectFlow(0);
+</script></html>

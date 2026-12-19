@@ -1,5 +1,5 @@
 #include "flowchart_layout.h"
-#include "glayout/layered.h"
+#include "../../../compound_placement.h"
 #include "glayout/polyline.h"
 #include "glayout/polyline_nudging.h"
 #include "glayout/nudging.h"
@@ -46,10 +46,8 @@ glayout::Layout place_flowchart_nodes(
     else if (rankdir == "RL") options.direction = glayout::Direction::RightToLeft;
     else throw std::invalid_argument("glayout: unsupported Mermaid flowchart direction");
 
-    glayout::Layout placement;
-    const auto result = glayout::layout_layered(graph, placement, options);
-    if (!result) throw std::invalid_argument("glayout: " + result.message);
-    return placement;
+    return ::charts::detail::place_subgraphs(std::move(graph), options, diagram->subgraphs,
+        index_of, [](const auto&) { return true; });
 }
 
 

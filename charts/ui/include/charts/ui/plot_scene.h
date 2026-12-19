@@ -1,6 +1,6 @@
 #pragma once
 
-#include <stun/tree/scene.h>
+#include <gUIkits/tree/scene.h>
 
 #include <memory>
 #include <vector>
@@ -25,12 +25,12 @@ public:
 
   PlotScene(float width, float height) : scene_(width, height, arena_) {}
 
-  stun::tree::ArenaAllocator* object_allocator() { return &arena_; }
-  stun::tree::Scene* scene() { return &scene_; }
+  gUIkits::tree::ArenaAllocator* object_allocator() { return &arena_; }
+  gUIkits::tree::Scene* scene() { return &scene_; }
 
-  void render(stun::graphics::Renderer& renderer) { scene_.render(renderer); }
+  void render(gUIkits::graphics::Renderer& renderer) { scene_.render(renderer); }
 
-  void animate(stun::tree::Node& node, stun::tree::PropertyID property,
+  void animate(gUIkits::tree::Node& node, gUIkits::tree::PropertyID property,
                float start_seconds, float end_seconds, float from, float to,
                PlotEasing easing = PlotEasing::EaseOutCubic);
   void advance(float dt);
@@ -39,8 +39,8 @@ public:
 
 private:
   struct Transition {
-    stun::tree::Node* node;
-    stun::tree::PropertyID property;
+    gUIkits::tree::Node* node;
+    gUIkits::tree::PropertyID property;
     float start;
     float end;
     float from;
@@ -48,8 +48,8 @@ private:
     PlotEasing easing;
   };
 
-  stun::tree::ArenaAllocator arena_{1024 * 1024};
-  stun::tree::Scene scene_;
+  gUIkits::tree::ArenaAllocator arena_{1024 * 1024};
+  gUIkits::tree::Scene scene_;
   std::vector<Transition> transitions_;
   float time_ = 0.0f;
 };

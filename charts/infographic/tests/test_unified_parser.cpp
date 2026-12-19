@@ -14,7 +14,103 @@
 using namespace flex::modules::infographic;
 
 spec("infographic public parser") {
+    it("parses brace DSL and maps templates through the descriptor registry") {
+        UnifiedParser parser;
+        const std::string src = R"(
+// BraceDsl: every key supports arbitrary hyphenated identifiers
+infographic flowchart-business-process
+  data {
+    title: "Flow"
+    desc: "Brace <dsl> & roundtrip"
+    items: [
+      { label: "Start", desc: "entry", value: 3, done: true, next: "End" },
+      { label: "End" },
+    ]
+  }
+  theme {
+    preset: "dark"
+    palette: [ "#123456", "#abcdef" ]
+  }
+)";
+        ParseResult res = parser.parse(src);
+        check_true(res.success);
+        check(res.detected_flavor == SyntaxFlavor::BraceDsl);
+        check(res.infographic->template_type == TemplateType::FlowchartBusinessProcess);
+        check(res.infographic->descriptor.layout == LayoutType::FlowGraph);
+        check_equal(res.infographic->items.size(), 2);
+        check_equal(res.infographic->items[0]->label, std::string("Start"));
+        check_equal(res.infographic->items[0]->get_prop("next"), std::string("End"));
+        check_true(res.infographic->items[0]->done.value_or(false));
+        check_equal(res.infographic->items[0]->value.value_or(0.0), 3.0);
+        check_equal(res.infographic->title.value_or(""), std::string("Flow"));
+        check_equal(res.infographic->theme.palette.size(), 2);
+        check_equal(res.infographic->theme.preset.value_or(""), std::string("dark"));
+
+        // The formatter must round-trip back through the same grammar.
+        const std::string formatted = UnifiedParser::format_as_brace_dsl(*res.infographic);
+        ParseResult round = parser.parse(formatted);
+        check_true(round.success);
+        check_equal(round.infographic->items.size(), 2);
+        check_equal(round.infographic->items[0]->label, std::string("Start"));
+        check_equal(round.infographic->get_title(), std::string("Flow"));
+        check_equal(round.infographic->theme.palette.size(), 2);
+    }
+
+    it("resolves composed template descriptors without breaking legacy lookup") {
+        const auto composed = try_resolve_template("compare-binary-vs-badge-card");
+        check_true(composed.has_value());
+        check(composed->type == TemplateType::CustomComposed);
+        check(composed->descriptor.category == TemplateCategory::Compare);
+        check(composed->descriptor.layout == LayoutType::BinaryVs);
+
+        const auto builtin = try_resolve_template("chart-pie-donut-plain-text");
+        check_true(builtin.has_value());
+        check(builtin->type == TemplateType::ChartPieDonutPlainText);
+        check(builtin->descriptor.layout == LayoutType::Pie);
+    }
+
+    it("round-trips every builtin, historical spelling and composed descriptor") {
+        FlexInfographic api;
+        auto names = api.get_available_templates();
+        const auto count = static_cast<std::size_t>(TemplateType::CustomComposed);
+        check(names.size() == count);
+        for (std::size_t n = 0; n < count; ++n) {
+            const auto type = static_cast<TemplateType>(n);
+            const auto canonical = canonical_template_name(type);
+            check(!canonical.empty());
+            check(string_to_template_type(canonical) == type);
+            check(string_to_template_type(names[n]) == type);
+            if (names[n] != canonical) names.push_back(canonical);
+        }
+        names.push_back("compare-binary-vs-badge-card");
+        for (const auto& name : names) {
+            check(api.validate_template_name(name));
+            const auto resolved = try_resolve_template(name);
+            check_true(resolved.has_value());
+            std::string data = "\ndata\n  items\n    - label Strengths\n      value 3\n"
+                               "    - label Weaknesses\n      value 2\n";
+            if (resolved->type == TemplateType::CompareSwot ||
+                resolved->descriptor.category == TemplateCategory::Quadrant) {
+                data += "    - label Opportunities\n      value 1\n    - label Threats\n      value 2\n";
+            }
+            auto legacy = api.parse("infographic " + name + data);
+            check(legacy.success, "%s", name.c_str());
+            if (!legacy.success) continue;
+            check(legacy.infographic->template_type == resolved->type);
+            check(legacy.infographic->descriptor.layout == resolved->descriptor.layout);
+            auto brace = api.parse(UnifiedParser::format_as_brace_dsl(*legacy.infographic));
+            check(brace.success, "%s", name.c_str());
+            if (!brace.success) continue;
+            check(brace.infographic->template_type == resolved->type);
+            check(brace.infographic->descriptor.layout == resolved->descriptor.layout);
+            const auto svg = api.render_svg(*brace.infographic);
+            check(svg.find("<svg") != std::string::npos);
+            check(svg.find("Strengths") != std::string::npos, "%s", name.c_str());
+        }
+    }
+
     it("preserves nested children") {
+
         FlexInfographic api;
         auto result = api.parse(R"(
 infographic compare-binary-horizontal-underline-text-vs

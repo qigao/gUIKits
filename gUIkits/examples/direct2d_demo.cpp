@@ -44,9 +44,9 @@ constexpr const char* kStyles = R"tw([
 
 bool load_demo_fonts() {
     bool ok = false;
-    ok |= stun::graphics::d2d::load_font("Arial", "C:/Windows/Fonts/arial.ttf");
-    ok |= stun::graphics::d2d::load_font("Consolas", "C:/Windows/Fonts/consola.ttf");
-    ok |= stun::graphics::d2d::load_font("Segoe UI", "C:/Windows/Fonts/segoeui.ttf");
+    ok |= gUIkits::graphics::d2d::load_font("Arial", "C:/Windows/Fonts/arial.ttf");
+    ok |= gUIkits::graphics::d2d::load_font("Consolas", "C:/Windows/Fonts/consola.ttf");
+    ok |= gUIkits::graphics::d2d::load_font("Segoe UI", "C:/Windows/Fonts/segoeui.ttf");
     return ok;
 }
 
@@ -104,7 +104,7 @@ std::string utf8_from_codepoint(unsigned int codepoint) {
 struct DemoApp {
     HWND hwnd = nullptr;
     Microsoft::WRL::ComPtr<ID2D1HwndRenderTarget> render_target;
-    std::unique_ptr<stun::graphics::Renderer> renderer;
+    std::unique_ptr<gUIkits::graphics::Renderer> renderer;
     std::unique_ptr<gUIkits::Box> box;
     gUIkits::Element* progress_elem = nullptr;
     gUIkits::Element* status_elem = nullptr;
@@ -233,10 +233,10 @@ HRESULT ensure_render_target(DemoApp& app) {
     const UINT height = static_cast<UINT>(std::max<LONG>(client.bottom - client.top, 0));
     if (width == 0 || height == 0) return S_FALSE;
 
-    stun::graphics::d2d::init();
-    if (!stun::graphics::d2d::g_d2d_factory) return E_FAIL;
+    gUIkits::graphics::d2d::init();
+    if (!gUIkits::graphics::d2d::g_d2d_factory) return E_FAIL;
 
-    HRESULT hr = stun::graphics::d2d::g_d2d_factory->CreateHwndRenderTarget(
+    HRESULT hr = gUIkits::graphics::d2d::g_d2d_factory->CreateHwndRenderTarget(
         D2D1::RenderTargetProperties(
             D2D1_RENDER_TARGET_TYPE_DEFAULT,
             D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_UNKNOWN),
@@ -246,7 +246,7 @@ HRESULT ensure_render_target(DemoApp& app) {
         app.render_target.ReleaseAndGetAddressOf());
     if (FAILED(hr)) return hr;
 
-    app.renderer = stun::graphics::d2d::create_renderer(app.render_target.Get());
+    app.renderer = gUIkits::graphics::d2d::create_renderer(app.render_target.Get());
     if (!app.renderer) {
         app.render_target.Reset();
         return E_FAIL;
@@ -465,7 +465,7 @@ LRESULT CALLBACK demo_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 } // namespace
 
 int main() {
-    stun::graphics::d2d::init();
+    gUIkits::graphics::d2d::init();
     load_demo_fonts();
 
     HINSTANCE hinstance = GetModuleHandle(nullptr);
@@ -501,7 +501,7 @@ int main() {
         while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) {
                 discard_render_target(app);
-                stun::graphics::d2d::shutdown();
+                gUIkits::graphics::d2d::shutdown();
                 return static_cast<int>(msg.wParam);
             }
             TranslateMessage(&msg);

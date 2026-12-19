@@ -1,5 +1,5 @@
 #include <charts/ui/plot_scene.h>
-#include <stun/tree/shape.h>
+#include <gUIkits/tree/shape.h>
 #include <charts/ui/chart_frame.h>
 #include <charts/ui/infographic_frame.h>
 #include <charts/ui/graph_canvas_widget.h>
@@ -108,7 +108,7 @@ ThemeSnapshot render_theme_snapshot(gUIkits::ThemeMode mode,
   render_frame.viewport = {viewport_width, 240.0f, 1.0f};
   gUIkits::RenderManager render_manager(nullptr);
   auto commands = render_manager.build_frame_commands(
-      render_frame, stun::graphics::RendererCapabilities{});
+      render_frame, gUIkits::graphics::RendererCapabilities{});
   return {
       frame.root->computed_style->background_color,
       frame.root->computed_style->text_color,
@@ -134,18 +134,18 @@ spec("PlotScene transitions") {
     check(std::abs(PlotScene::evaluate_easing(PlotEasing::EaseOutBack, 1.0f) - 1.0f) < 1e-5f, "%s", "easeOutBack settles at 1.0");
 
     auto scene = PlotScene::create(400.0f, 300.0f);
-    auto* node = scene->object_allocator()->create<stun::tree::Shape>();
+    auto* node = scene->object_allocator()->create<gUIkits::tree::Shape>();
     check(!scene->has_active_transitions(), "%s", "empty scene has no active transitions");
 
     // Zero-duration transition must not divide by zero or produce NaN.
-    scene->animate(*node, stun::tree::PropertyID::Opacity, 0.0f, 0.0f, 0.0f, 1.0f);
+    scene->animate(*node, gUIkits::tree::PropertyID::Opacity, 0.0f, 0.0f, 0.0f, 1.0f);
     check(scene->has_active_transitions(), "%s", "zero-duration transition queued");
     scene->advance(0.016f);
     check(!scene->has_active_transitions(), "%s", "zero-duration transition settles");
     check(std::isfinite(node->opacity()) && std::abs(node->opacity() - 1.0f) < 1e-5f, "%s", "zero-duration transition reaches finite target");
 
     // Eased transition progresses smoothly and stops when done.
-    scene->animate(*node, stun::tree::PropertyID::Opacity, 0.0f, 0.4f, 0.0f, 1.0f,
+    scene->animate(*node, gUIkits::tree::PropertyID::Opacity, 0.0f, 0.4f, 0.0f, 1.0f,
                    PlotEasing::EaseOutCubic);
     scene->advance(0.2f);
     check(scene->has_active_transitions(), "%s", "transition still active at midpoint");
@@ -202,7 +202,7 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     check(*frame.tooltip->attribute("data-state") == "active");
     check(*frame.tooltip->attribute("aria-hidden") == "false");
     check(frame.tooltip->computed_style->display == gUIkits::Display::Block);
-    check(frame.tooltip->computed_style->get_variable(stun::graphics::Symbol("--tooltip-x")) ==
+    check(frame.tooltip->computed_style->get_variable(gUIkits::graphics::Symbol("--tooltip-x")) ==
           "24px");
     const auto x = frame.tooltip->absolute_x();
     const auto y = frame.tooltip->absolute_y();
@@ -303,7 +303,7 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     box.set_root(frame.root);
     box.update();
     check(frame.title->computed_style->get_variable(
-              stun::graphics::Symbol("--overflow-wrap")) == "anywhere");
+              gUIkits::graphics::Symbol("--overflow-wrap")) == "anywhere");
     check_equal(*frame.title->attribute("data-slot"), "chart-title");
   }
 
@@ -365,7 +365,7 @@ spec("ChartFrame and native Plot share one XML publication transaction") {
     box.update();
     check(assembled.frame.root->computed_style->display == gUIkits::Display::Flex);
     check(first->child_at(0)->computed_style->get_variable(
-          stun::graphics::Symbol("--series-color")) == "#3b82f6");
+          gUIkits::graphics::Symbol("--series-color")) == "#3b82f6");
     check_true(color_near(first->child_at(0)->computed_style->background_color,
                           gUIkits::Color(59 / 255.0f, 130 / 255.0f, 246 / 255.0f, 1)));
     const auto second_color = assembled.frame.legend->child_at(1)->child_at(0)->computed_style->background_color;
@@ -1728,7 +1728,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
     check_true(move.handled);
     check_equal(doc->snapshot().revision, rev);
     check_equal(doc->undo_count(), 0U);
-    gUIkits::RenderCommandList drawing(stun::graphics::RendererCapabilities{});
+    gUIkits::RenderCommandList drawing(gUIkits::graphics::RendererCapabilities{});
     auto *canvas = static_cast<gUIkits::NativeCanvasWidget *>(graph->widget);
     check_not_null(canvas);
     if (!canvas) return;
@@ -4251,7 +4251,7 @@ spec("GraphCanvas M1c optional mounted async owner-frame causality") {
     check_equal(model->snapshot().routes.size(), 1U);
     check_equal(model->undo_count(), 1U);
     check_equal(*graph->attribute("data-routing"), "committed");
-    gUIkits::RenderCommandList commands(stun::graphics::RendererCapabilities{});
+    gUIkits::RenderCommandList commands(gUIkits::graphics::RendererCapabilities{});
     auto *native = dynamic_cast<gUIkits::NativeCanvasWidget *>(graph->widget);
     check_not_null(native);
     if (native) {
@@ -4479,7 +4479,7 @@ spec("GraphCanvas M0 uses real gUIkits Box-owned XML and EventDispatcher") {
     check_true(redo_key.handled);
     check_equal(node_by_id(*model, "alpha")->x, 95.0);
 
-    gUIkits::RenderCommandList render(stun::graphics::RendererCapabilities{});
+    gUIkits::RenderCommandList render(gUIkits::graphics::RendererCapabilities{});
     native->emit_render_commands(*graph, render);
     check_true(render.commands().size() > 6);
   }

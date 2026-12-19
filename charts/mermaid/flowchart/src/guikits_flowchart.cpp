@@ -21,7 +21,7 @@ using gUIkits::RenderCommandList;
 
 struct Text {
     std::string value;
-    stun::graphics::TextMetrics metrics;
+    gUIkits::graphics::TextMetrics metrics;
     Point center;
 };
 
@@ -70,7 +70,7 @@ Point route_midpoint(const std::vector<Point>& route) {
 
 void paint_node(RenderCommandList& commands, const RenderedNode& node,
                 const Paint& fill, const Paint& border) {
-    using stun::graphics::format_svg_path;
+    using gUIkits::graphics::format_svg_path;
     const float x = static_cast<float>(node.x);
     const float y = static_cast<float>(node.y);
     const float w = static_cast<float>(node.width);
@@ -203,7 +203,7 @@ gUIkits::Element* create_guikits_flowchart(gUIkits::Box& box, const LayoutSnapsh
             for (std::size_t i = 0; i < c.size(); ++i) {
                 const auto p = c.points[i];
                 bounds.include(p);
-                stun::graphics::format_svg_path(segment, sizeof(segment), " %.3f %.3f", p.x, p.y);
+                gUIkits::graphics::format_svg_path(segment, sizeof(segment), " %.3f %.3f", p.x, p.y);
                 drawing.path += segment;
                 if (p.x != tip.x || p.y != tip.y) {
                     previous = tip;
@@ -217,7 +217,7 @@ gUIkits::Element* create_guikits_flowchart(gUIkits::Box& box, const LayoutSnapsh
             const double angle = std::atan2(dy, dx);
             constexpr double arrow_length = 9.0;
             constexpr double arrow_angle = 0.48;
-            stun::graphics::format_svg_path(segment, sizeof(segment), "M %.3f %.3f L %.3f %.3f L %.3f %.3f Z",
+            gUIkits::graphics::format_svg_path(segment, sizeof(segment), "M %.3f %.3f L %.3f %.3f L %.3f %.3f Z",
                 tip.x, tip.y,
                 tip.x - arrow_length * std::cos(angle + arrow_angle),
                 tip.y - arrow_length * std::sin(angle + arrow_angle),

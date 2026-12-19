@@ -12,7 +12,7 @@
 #include <variant>
 #include <vector>
 
-namespace stun::expression {
+namespace gUIkits::expression {
 class MirExpressionProgram;
 }
 
@@ -208,15 +208,15 @@ class UiBindingRuntime {
   UiBindingHandle bind_compiled_class(
       Element& target, std::string class_name,
       const std::vector<std::string>& dependencies,
-      std::shared_ptr<const stun::expression::MirExpressionProgram> program);
+      std::shared_ptr<const gUIkits::expression::MirExpressionProgram> program);
   UiBindingHandle bind_compiled_visible(
       Element& target,
       const std::vector<std::string>& dependencies,
-      std::shared_ptr<const stun::expression::MirExpressionProgram> program);
+      std::shared_ptr<const gUIkits::expression::MirExpressionProgram> program);
   UiBindingHandle bind_compiled_disabled(
       Element& target,
       const std::vector<std::string>& dependencies,
-      std::shared_ptr<const stun::expression::MirExpressionProgram> program);
+      std::shared_ptr<const gUIkits::expression::MirExpressionProgram> program);
   UiBindingHandle bind_repeat(
       Box& box, Element& host, std::string list_input, std::string key_field,
       std::string item_alias, const UiNodeDefinition& template_root,

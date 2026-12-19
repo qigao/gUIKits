@@ -492,7 +492,7 @@ spec("gUIkits linked native canvas widget uses the one XML and Box event path") 
     check_null(box.capturing_element());
     check_equal(counters->releases, 1);
 
-    gUIkits::RenderCommandList commands(stun::graphics::RendererCapabilities{});
+    gUIkits::RenderCommandList commands(gUIkits::graphics::RendererCapabilities{});
     native->emit_render_commands(*canvas, commands);
     check_equal(counters->paints, 1);
 

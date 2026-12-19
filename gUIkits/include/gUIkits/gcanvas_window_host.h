@@ -1,6 +1,7 @@
 #pragma once
 
 #include "gUIkits/application.h"
+#include "gUIkits/frame_timing.h"
 #include "gUIkits/application_service_dispatcher.h"
 #include "gUIkits/gcanvas_application_input.h"
 
@@ -12,6 +13,8 @@
 #include <functional>
 #include <memory>
 #include <string>
+
+namespace gcanvas::vulkan { class DeviceLease; }
 
 namespace gUIkits {
 
@@ -30,7 +33,8 @@ struct GCanvasWindowHostConfig {
 
   gcanvas::WindowConfig window;
   GCanvasWindowHostFrameMode frame_mode = GCanvasWindowHostFrameMode::EventDriven;
-  double continuous_interval_seconds = 1.0 / 60.0;
+  // Zero follows the window display. Positive values override the target interval.
+  double continuous_interval_seconds = 0.0;
   double max_frame_delta_seconds = 0.25;
   std::size_t max_service_completions_per_pump =
       kDefaultMaxServiceCompletionsPerPump;
@@ -136,6 +140,13 @@ public:
   bool is_owner_thread() const noexcept;
   gcanvas::Backend backend() const noexcept;
   bool has_native_pointer_capture() const noexcept;
+  /// Owner-thread snapshot of recent submitted frames.
+  FrameStats frame_stats() const;
+
+  /// Keep one owned Vulkan device across successive window lifetimes. Acquire
+  /// on the first host and release the last copy on its owner thread. Throws
+  /// for other backends or when linked against a pre-lease gCanvas SDK.
+  [[nodiscard]] std::shared_ptr<gcanvas::vulkan::DeviceLease> retain_vulkan_device() const;
 
   /// Copy RGBA pixels into an owner-thread image source and request a redraw.
   /// Reuse the same source and dimensions for successive frames.

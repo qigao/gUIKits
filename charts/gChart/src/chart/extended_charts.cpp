@@ -852,7 +852,7 @@ void renderChord(const SeriesModel& seriesModel, RenderContext& ctx) {
         const int tLarge = std::abs(e.dstEndAngle - e.dstStartAngle) > kPi ? 1 : 0;
 
         char buf[512];
-        stun::graphics::format_svg_path(buf, sizeof(buf),
+        gUIkits::graphics::format_svg_path(buf, sizeof(buf),
             "M %.3f %.3f A %.3f %.3f 0 %d %d %.3f %.3f Q %.3f %.3f %.3f %.3f "
             "A %.3f %.3f 0 %d %d %.3f %.3f Q %.3f %.3f %.3f %.3f Z",
             sx0, sy0, innerR, innerR, sLarge, sweepFlag, sx1, sy1,

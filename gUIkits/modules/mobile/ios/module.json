@@ -1,0 +1,119 @@
+{
+  "targets": {
+    "guikits_ios_hdr": {
+      "kind": "static",
+      "when": { "os": "ios", "arch": "arm64", "features": ["video-surface"] },
+      "sources": { "files": ["hdr_surface.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "public": { "includeDirs": ["."], "deps": ["guikits_mobile_media"],
+        "linkFlags": ["-Wl,-framework,Metal", "-Wl,-framework,QuartzCore",
+          "-Wl,-framework,CoreGraphics", "-Wl,-framework,Foundation"] }
+    },
+    "guikits_ios_camera_outputs": {
+      "kind": "static",
+      "when": { "os": "ios", "arch": "arm64" },
+      "sources": { "files": ["camera_outputs.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "public": { "includeDirs": ["."], "deps": ["guikits_mobile_media"],
+        "linkFlags": ["-Wl,-framework,AVFoundation", "-Wl,-framework,CoreMedia",
+          "-Wl,-framework,CoreVideo", "-Wl,-framework,CoreFoundation", "-Wl,-framework,Foundation"] }
+    },
+    "guikits_ios_music": {
+      "kind": "static",
+      "when": { "os": "ios" },
+      "sources": { "files": ["music_player.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "public": { "includeDirs": ["."], "linkFlags": ["-Wl,-framework,AVFoundation"] }
+    },
+    "guikits_ios_voice_access": {
+      "kind": "static",
+      "when": { "os": "ios", "features": ["turbo-audio"] },
+      "sources": { "files": ["voice_access.cpp", "call_audio.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "public": { "includeDirs": [".", "../include"], "linkFlags": [
+        "-Wl,-framework,AVFoundation", "-Wl,-framework,AudioToolbox", "-Wl,-framework,UIKit"] }
+    },
+    "guikits_ios_photo_screen": {
+      "kind": "static",
+      "when": { "os": "ios", "arch": "arm64" },
+      "sources": { "files": ["photo_controller.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "public": {
+        "includeDirs": ["."],
+        "deps": ["guikits_ios_camera_outputs"],
+        "linkFlags": ["-Wl,-framework,UIKit", "-Wl,-framework,ImageIO"]
+      }
+    },
+    "guikits_ios_attachments": {
+      "kind": "static",
+      "when": { "os": "ios", "arch": "arm64" },
+      "sources": { "files": ["ios_attachments.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "public": {
+        "includeDirs": ["."],
+        "deps": ["guikits_mobile_attachments", "guikits_ios_photo_screen"],
+        "linkFlags": ["-Wl,-framework,UIKit", "-Wl,-framework,PhotosUI",
+                      "-Wl,-framework,UniformTypeIdentifiers", "-Wl,-framework,ImageIO",
+                      "-Wl,-framework,AVFoundation"]
+      }
+    },
+    "guikits_ios_moltenvk": {
+      "kind": "header_only",
+      "when": { "os": "ios", "arch": "arm64", "features": ["moltenvk"] },
+      "public": {
+        "requiredIncludeDirs": ["$vcpkg/include"],
+        "libs": ["${envPath:TELEMOJI_MOLTENVK_ROOT}/libMoltenVK.a"],
+        "linkFlags": ["-framework", "Metal", "-framework", "QuartzCore",
+                      "-framework", "CoreGraphics", "-framework", "CoreFoundation",
+                      "-framework", "IOSurface", "-framework", "Foundation"]
+      }
+    },
+    "guikits_ios_presentation": {
+      "kind": "header_only",
+      "when": { "os": "ios", "arch": "arm64" },
+      "public": { "includeDirs": ["."] },
+      "variants": [
+        { "when": { "features": ["metal"] }, "public": { "deps": ["guikits_ios_native_metal"] } },
+        { "when": { "features": ["moltenvk"] }, "public": { "deps": ["guikits_ios_vulkan"] } }
+      ]
+    },
+    "guikits_ios_native_metal": {
+      "kind": "static",
+      "when": { "os": "ios", "arch": "arm64", "features": ["metal"] },
+      "sources": { "files": [
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/metal/context_metal.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/metal/metal_device.cpp"
+      ] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "public": {
+        "deps": ["gcanvas_core"],
+        "defines": { "GUIKITS_NATIVE_METAL": "1" },
+        "linkFlags": ["-Wl,-framework,Metal", "-Wl,-framework,QuartzCore", "-Wl,-framework,Foundation"]
+      },
+      "private": {
+        "deps": ["stb", "cmeta_cmeta"],
+        "includeDirs": ["${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src"]
+      }
+    },
+    "guikits_ios_vulkan": {
+      "kind": "static",
+      "when": { "os": "ios", "arch": "arm64", "features": ["moltenvk"] },
+      "sources": { "files": [
+        "metal_surface.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/context_impl_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/font_impl_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/image_impl_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/material_renderer_vulkan.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vertex.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vma.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vulkan_shared_info.cpp",
+        "${envPath:TELEMOJI_GCANVAS_SOURCE_ROOT}/gcanvas/src/backends/vulkan/vulkan_utils.cpp"
+      ] },
+      "public": { "includeDirs": ["."], "deps": ["gcanvas_core", "guikits_ios_moltenvk"] },
+      "private": {
+        "deps": ["stb"],
+        "includeDirs": ["$vcpkg/include/freetype2", "$vcpkg/include/freetype", "$vcpkg/include/vma"]
+      }
+    }
+  }
+}

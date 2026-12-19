@@ -5,10 +5,10 @@
       "when": { "os": "android", "arch": "arm64" },
       "sources": { "files": ["android_host.cpp"] },
       "private": {
-        "deps": ["guikits_telemoji_mobile", "gUIkits_widgets", "gcanvas_renderer", "gcanvas_android_egl"],
+        "deps": ["guikits_telemoji_mobile", "gUIkits_widgets", "guikits_android_presentation", "guikits_android_attachments"],
         "libDirs": ["$vcpkgConfig/lib"],
         "libs": ["android", "log", "dl"],
-        "linkFlags": ["-Wl,-z,max-page-size=16384"]
+        "linkFlags": ["-Wl,-z,defs", "-Wl,-z,max-page-size=16384"]
       }
     }
   }

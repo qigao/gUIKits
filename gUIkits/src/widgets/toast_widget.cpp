@@ -174,7 +174,7 @@ void ToastWidget::render_icon(RenderCommandList& commands, const Element& elem) 
   switch (type_) {
     case Type::Success:
       // Checkmark
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
                cx - 6, cy, cx - 2, cy + 4, cx + 6, cy - 4);
       if (commands.capabilities().path_drawing) {
         commands.stroke_path(path, Paint::solid(icon_color), 2);
@@ -183,7 +183,7 @@ void ToastWidget::render_icon(RenderCommandList& commands, const Element& elem) 
 
     case Type::Error:
       // X mark
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
                cx - 5, cy - 5, cx + 5, cy + 5,
                cx + 5, cy - 5, cx - 5, cy + 5);
       if (commands.capabilities().path_drawing) {
@@ -193,7 +193,7 @@ void ToastWidget::render_icon(RenderCommandList& commands, const Element& elem) 
 
     case Type::Warning:
       // Triangle
-      stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+      gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
                cx, cy - 7, cx + 8, cy + 6, cx - 8, cy + 6);
       if (commands.capabilities().path_drawing) {
         commands.stroke_path(path, Paint::solid(icon_color), 1.5f);
@@ -245,7 +245,7 @@ void ToastWidget::render_close_button(RenderCommandList& commands, const Element
   Color close_color = {1.0f, 1.0f, 1.0f, 0.78f * opacity_};
 
   char path[128];
-  stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
+  gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g M %.4g %.4g L %.4g %.4g",
            cx - 4, cy - 4, cx + 4, cy + 4,
            cx + 4, cy - 4, cx - 4, cy + 4);
   if (commands.capabilities().path_drawing) {
@@ -262,8 +262,8 @@ bool ToastWidget::handle_event(const Event& event, Element& elem) {
     float padding = 8.0f;
     float btn_x = elem.width() - padding - btn_size;
 
-    const stun::graphics::Vec2 local_pos =
-        detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+    const gUIkits::graphics::Vec2 local_pos =
+        detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
     float local_x = local_pos.x;
     if (local_x >= btn_x) {
       hide();

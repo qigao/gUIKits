@@ -62,6 +62,7 @@
         "deps": [
           "release_link",
           "chart_ui",
+          "glayout",
           "vector_geometry"
         ]
       },
@@ -93,7 +94,8 @@
               "src/diagrams/diagram_preview.cpp",
               "src/diagrams/mermaid_graphs.cpp",
               "src/diagrams/mermaid_stories.cpp",
-              "src/diagrams/mermaid_charts.cpp"
+              "src/diagrams/mermaid_charts.cpp",
+              "../infographic/src/layout/gchart_adapter.cpp"
             ]
           },
           "private": {

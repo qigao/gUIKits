@@ -7,7 +7,6 @@
       "public": { "deps": ["gUIkits_widgets"] },
       "private": {
         "deps": [
-          "gUIkits_shadcn",
           "gCharts"
         ]
       },

@@ -7,6 +7,7 @@
 #include <gUIkits/box.h>
 #include <gUIkits/detail/css_length.h>
 #include <gUIkits/detail/css_render_transform.h>
+#include <gUIkits/motion.h>
 #include <gUIkits/element.h>
 #include <gUIkits/event_dispatcher.h>
 #include <gUIkits/widget.h>
@@ -20,7 +21,7 @@ namespace gUIkits {
 
 namespace {
 
-using stun::graphics::operator*;
+using gUIkits::graphics::operator*;
 
 constexpr float kWheelScrollStep = 40.0f;
 constexpr float kScrollEpsilon = 0.001f;
@@ -280,13 +281,13 @@ bool dispatch_scroll_to_ancestor(Element *start, ScrollFn &&scroll_fn, Event &ev
 }
 
 Element *hit_test_element(Box *box, Element *elem, float x, float y,
-                          const stun::graphics::Transform &parent_transform) {
+                          const gUIkits::graphics::Transform &parent_transform) {
   if (!elem || !elem->is_visible())
     return nullptr;
 
-  const stun::graphics::Transform element_transform =
+  const gUIkits::graphics::Transform element_transform =
       parent_transform * detail::local_css_render_transform(elem);
-  const stun::graphics::Vec2 local_pos = stun::graphics::inverse(element_transform) * stun::graphics::Vec2(x, y);
+  const gUIkits::graphics::Vec2 local_pos = gUIkits::graphics::inverse(element_transform) * gUIkits::graphics::Vec2(x, y);
   const bool inside = local_pos.x >= 0.0f && local_pos.x <= elem->width() && local_pos.y >= 0.0f &&
                       local_pos.y <= elem->height();
   const bool clip_children =
@@ -310,10 +311,10 @@ Element *hit_test_element(Box *box, Element *elem, float x, float y,
     }
   }
 
-  stun::graphics::Transform content_transform = element_transform;
+  gUIkits::graphics::Transform content_transform = element_transform;
   if (elem->scroll_x() != 0.0f || elem->scroll_y() != 0.0f) {
     content_transform =
-        content_transform * stun::graphics::make_translation(-elem->scroll_x(), -elem->scroll_y());
+        content_transform * gUIkits::graphics::make_translation(-elem->scroll_x(), -elem->scroll_y());
   }
 
   const auto &ch = elem->children();
@@ -486,6 +487,8 @@ void EventDispatcher::dispatch(Event &event, Element *root) {
     click.target = click_target;
     click.handled = false;
     click.propagate = true;
+    static const Symbol motion_click("data-motion-click");
+    motion::trigger(*click_target, motion_click);
     notify_framework_event(click, click_target);
   }
 }
@@ -711,7 +714,7 @@ void EventDispatcher::set_focus(Element *elem) {
 }
 
 Element *EventDispatcher::hit_test(Element *elem, float x, float y) {
-  Element *hit = hit_test_element(box_, elem, x, y, stun::graphics::Transform{});
+  Element *hit = hit_test_element(box_, elem, x, y, gUIkits::graphics::Transform{});
   while (hit && hit->is_widget_owned()) {
     hit = hit->parent_elem();
   }

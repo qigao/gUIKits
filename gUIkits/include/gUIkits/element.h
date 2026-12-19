@@ -1,7 +1,7 @@
 /*
  * gUIkits - Element (DOM Node)
  *
- * Element 继承 stun::tree::Group，获得：
+ * Element 继承 gUIkits::tree::Group，获得：
  * - 变换、脏标记、事件回调（来自 Node）
  * - 子节点管理、布局计算（来自 Group）
  *
@@ -17,8 +17,9 @@
 #include "computed_style.h"
 #include "style_property.h"
 #include "widget.h"
-#include <stun/tree/group.h>
+#include <gUIkits/tree/group.h>
 #include <algorithm>
+#include <cmath>
 #include <memory>
 #include <stdexcept>
 #include <unordered_map>
@@ -43,9 +44,9 @@ enum class ElementOwnership {
 };
 
 /**
- * Element - 继承 stun::tree::Group 的 DOM 节点
+ * Element - 继承 gUIkits::tree::Group 的 DOM 节点
  *
- * 继承自 stun::tree::Group：
+ * 继承自 gUIkits::tree::Group：
  * - x_, y_, scale_x_, scale_y_, rotation_, opacity_, visible_ (来自 Node)
  * - dirty_flags_ (来自 Node)
  * - children_, layout 属性 (来自 Group)
@@ -55,14 +56,14 @@ enum class ElementOwnership {
  * - computed_style (内嵌样式)
  * - widget (可选组件)
  */
-class Element : public stun::tree::Group {
+class Element : public gUIkits::tree::Group {
 public:
   // Arena 分配工厂
-  static Element* create(stun::tree::ArenaAllocator& arena, Symbol tag, const std::string& id = "");
-  static Element* create(stun::tree::ArenaAllocator& arena, const std::string& tag, const std::string& id = "");
+  static Element* create(gUIkits::tree::ArenaAllocator& arena, Symbol tag, const std::string& id = "");
+  static Element* create(gUIkits::tree::ArenaAllocator& arena, const std::string& tag, const std::string& id = "");
 
   // 类型标识
-  stun::tree::NodeType type() const override { return stun::tree::NodeType::Group; }
+  gUIkits::tree::NodeType type() const override { return gUIkits::tree::NodeType::Group; }
   const char* type_name() const override { return "Element"; }
 
   // ========== 身份 ==========
@@ -181,12 +182,12 @@ public:
   const std::string& text() const { return text_content_; }
 
   // ========== 树操作 (委托给 Group) ==========
-  void add_child(stun::tree::Node::RawPtr child) {
+  void add_child(gUIkits::tree::Node::RawPtr child) {
     auto* elem = dynamic_cast<Element*>(child);
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    stun::tree::Group::add_child(elem);
+    gUIkits::tree::Group::add_child(elem);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
@@ -197,17 +198,17 @@ public:
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    stun::tree::Group::add_child(child);
+    gUIkits::tree::Group::add_child(child);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
 
-  void insert_child(stun::tree::Node::RawPtr child, size_t index) {
+  void insert_child(gUIkits::tree::Node::RawPtr child, size_t index) {
     auto* elem = dynamic_cast<Element*>(child);
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    stun::tree::Group::insert_child(elem, index);
+    gUIkits::tree::Group::insert_child(elem, index);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
@@ -218,17 +219,17 @@ public:
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    stun::tree::Group::insert_child(child, index);
+    gUIkits::tree::Group::insert_child(child, index);
     elem->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
 
-  void remove_child(stun::tree::Node::RawPtr child) {
+  void remove_child(gUIkits::tree::Node::RawPtr child) {
     auto* elem = dynamic_cast<Element*>(child);
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    stun::tree::Group::remove_child(elem);
+    gUIkits::tree::Group::remove_child(elem);
     mark_tree_structure_dirty();
   }
 
@@ -239,7 +240,7 @@ public:
     if (is_widget_owned() || !elem || elem->is_widget_owned()) {
       return;
     }
-    stun::tree::Group::remove_child_at(index);
+    gUIkits::tree::Group::remove_child_at(index);
     mark_tree_structure_dirty();
   }
 
@@ -267,7 +268,7 @@ public:
     }
     std::unordered_set<Element*> unique;
     unique.reserve(children.size());
-    std::vector<stun::tree::Node::RawPtr> prepared;
+    std::vector<gUIkits::tree::Node::RawPtr> prepared;
     prepared.reserve(children.size());
     for (auto* child : children) {
       if (!child || child == this || child->is_widget_owned() ||
@@ -283,7 +284,7 @@ public:
 
     // This operation preallocates all child storage while the old tree is
     // untouched, and commits only through no-throw pointer/container swaps.
-    stun::tree::Group::replace_children_prevalidated(prepared);
+    gUIkits::tree::Group::replace_children_prevalidated(prepared);
     for (auto* child : children) child->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
   }
@@ -343,7 +344,7 @@ public:
   // Absolute position (sum of all parent positions)
   float absolute_x() const {
     float ax = x();
-    for (stun::tree::Node* p = parent(); p; p = p->parent()) {
+    for (gUIkits::tree::Node* p = parent(); p; p = p->parent()) {
       ax += p->x();
       if (auto* elem = dynamic_cast<Element*>(p)) {
         ax -= elem->scroll_x_;
@@ -354,7 +355,7 @@ public:
 
   float absolute_y() const {
     float ay = y();
-    for (stun::tree::Node* p = parent(); p; p = p->parent()) {
+    for (gUIkits::tree::Node* p = parent(); p; p = p->parent()) {
       ay += p->y();
       if (auto* elem = dynamic_cast<Element*>(p)) {
         ay -= elem->scroll_y_;
@@ -394,7 +395,9 @@ public:
     }
     scroll_x_ = next_x;
     scroll_y_ = next_y;
-    mark_layout_dirty();
+    // Offsets translate already laid-out content. Positioning still runs on
+    // every update, and bindings or scroll handlers can request real layout.
+    mark_paint_dirty();
     if (onscroll_) {
       onscroll_(scroll_x_, scroll_y_);
     }
@@ -515,10 +518,28 @@ public:
    */
   void mark_paint_dirty();
 
+  enum class LayoutMotion { None, Position, Bounds };
+  struct LayoutTransform {
+    float x = 0, y = 0, scale_x = 1, scale_y = 1;
+  };
+  void set_layout_motion(LayoutMotion mode, float duration_ms = 200);
+  LayoutTransform layout_transform() const;
+
+  // Add a gesture displacement to the sampled CSS transform without reflow.
+  void set_presentation_offset(float x, float y) {
+    if (!std::isfinite(x) || !std::isfinite(y) ||
+        (presentation_x_ == x && presentation_y_ == y)) return;
+    presentation_x_ = x;
+    presentation_y_ = y;
+    mark_paint_dirty();
+  }
+  float presentation_x() const { return presentation_x_; }
+  float presentation_y() const { return presentation_y_; }
+
   // 兼容性方法
-  bool dirty_style() const { return is_dirty(stun::layout::DirtyFlags::Content); }
-  bool dirty_layout() const { return is_dirty(stun::layout::DirtyFlags::Layout); }
-  bool dirty_paint() const { return is_dirty(stun::layout::DirtyFlags::Visual); }
+  bool dirty_style() const { return is_dirty(gUIkits::layout::DirtyFlags::Content); }
+  bool dirty_layout() const { return is_dirty(gUIkits::layout::DirtyFlags::Layout); }
+  bool dirty_paint() const { return is_dirty(gUIkits::layout::DirtyFlags::Visual); }
 
   // ========== 可见性检查 ==========
   bool is_visible() const {
@@ -552,7 +573,7 @@ public:
 
   // ========== 渲染 ==========
   void emit_render_commands(RenderCommandList& commands);
-  void render(stun::graphics::Renderer& renderer) override;
+  void render(gUIkits::graphics::Renderer& renderer) override;
 
 public:
   // 公共默认构造函数（供旧代码使用 std::make_unique<Element>()）
@@ -569,21 +590,21 @@ private:
   friend class UiDocumentInstantiator;
   friend class Widget;
 
-  using stun::tree::Group::add;
+  using gUIkits::tree::Group::add;
 
   void mark_tree_structure_dirty();
   void sync_class_attribute();
 
   // Restore a cleared recording flag without running new invalidation callbacks.
   void restore_visual_dirty_flag() noexcept {
-    dirty_flags_ |= stun::layout::DirtyFlags::Visual;
+    dirty_flags_ |= gUIkits::layout::DirtyFlags::Visual;
   }
 
   Element* append_widget_part(Element* child) {
     if (!child || !child->is_widget_owned()) {
       return nullptr;
     }
-    stun::tree::Group::add_child(child);
+    gUIkits::tree::Group::add_child(child);
     child->owner_box_ = owner_box_;
     mark_tree_structure_dirty();
     return child;
@@ -610,6 +631,18 @@ private:
   ClickCallback onclick_;
   ScrollCallback onscroll_;
   bool scroll_container_ = false;
+  struct LayoutTrack {
+    struct Bounds { float x, y, w, h; };
+    LayoutMotion mode;
+    float duration;
+    float start = 0;
+    bool measured = false, running = false;
+    Bounds from{}, target{};
+    Bounds sample(float now) const;
+  };
+  float commit_layout_motion(float now, bool reduced);
+  std::unique_ptr<LayoutTrack> layout_track_;
+  float presentation_x_ = 0.0f, presentation_y_ = 0.0f;
   float scroll_x_ = 0.0f;
   float scroll_y_ = 0.0f;
   float max_scroll_x_ = 0.0f;

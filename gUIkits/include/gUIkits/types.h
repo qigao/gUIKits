@@ -15,14 +15,14 @@
 namespace gUIkits {
 
 // ============================================================================
-// 颜色 - Use stun::graphics::Color directly
+// 颜色 - Use gUIkits::graphics::Color directly
 // ============================================================================
-// stun::graphics::Color uses float (0.0-1.0) for r,g,b,a
+// gUIkits::graphics::Color uses float (0.0-1.0) for r,g,b,a
 // This replaces the old uint8_t based Color
 
-using Color = stun::graphics::Color;
-using Symbol = stun::graphics::Symbol;
-using SymbolHash = stun::graphics::SymbolHash;
+using Color = gUIkits::graphics::Color;
+using Symbol = gUIkits::graphics::Symbol;
+using SymbolHash = gUIkits::graphics::SymbolHash;
 
 // Helper to create Color from uint8_t values (0-255)
 inline Color color_from_u8(uint8_t r, uint8_t g, uint8_t b, uint8_t a = 255) {
@@ -37,7 +37,7 @@ inline void color_to_u8(const Color& c, uint8_t& r, uint8_t& g, uint8_t& b, uint
     a = static_cast<uint8_t>(c.a * 255.0f);
 }
 
-// Lerp helper (stun::graphics::Color doesn't have this)
+// Lerp helper (gUIkits::graphics::Color doesn't have this)
 inline Color color_lerp(const Color& a, const Color& b, float t) {
     return Color(
         a.r + (b.r - a.r) * t,
@@ -138,11 +138,11 @@ enum class FontStyle {
 // Shared Flexbox layout enums
 // ============================================================================
 
-using FlexDirection = stun::layout::FlexDirection;
-using JustifyContent = stun::layout::JustifyContent;
-using AlignItems = stun::layout::AlignItems;
-using AlignSelf = stun::layout::AlignSelf;
-using FlexWrap = stun::layout::FlexWrap;
+using FlexDirection = gUIkits::layout::FlexDirection;
+using JustifyContent = gUIkits::layout::JustifyContent;
+using AlignItems = gUIkits::layout::AlignItems;
+using AlignSelf = gUIkits::layout::AlignSelf;
+using FlexWrap = gUIkits::layout::FlexWrap;
 
 // ============================================================================
 // 过渡/动画

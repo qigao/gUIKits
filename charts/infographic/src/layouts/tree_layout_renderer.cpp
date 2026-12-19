@@ -3,6 +3,7 @@
 #include <locale>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace flex::modules::infographic {
@@ -13,34 +14,28 @@ void TreeLayoutRenderer::render(const UnifiedInfographic& info, LayoutRenderCont
         ctx.layout->nodes.size() != ctx.layout->parent_index.size())
         throw std::invalid_argument("infographic tree renderer requires a complete tree layout");
 
-    // The layout is the sole source of geometry and parent identities. Never
-    // switch to a root/first-level-only path when deeper descendants exist.
-    std::vector<const DataItem*> expected_items;
-    std::vector<const DataItem*> todo;
+    // Validate the whole preorder before adding anything to the scene.
+    std::vector<std::pair<const DataItem*, int>> pending;
     for (auto it = info.items.rbegin(); it != info.items.rend(); ++it)
-        todo.push_back(it->get());
-    while (!todo.empty()) {
-        const DataItem* item = todo.back();
-        todo.pop_back();
-        if (!item || expected_items.size() >= ctx.layout->nodes.size())
+        pending.emplace_back(it->get(), -1);
+    std::size_t index = 0;
+    while (!pending.empty()) {
+        const auto [item, parent] = pending.back();
+        pending.pop_back();
+        if (!item || index >= ctx.layout->nodes.size() ||
+            ctx.layout->nodes[index].item != item || ctx.layout->parent_index[index] != parent)
             throw std::invalid_argument("infographic tree layout/data mismatch");
-        expected_items.push_back(item);
         for (auto it = item->children.rbegin(); it != item->children.rend(); ++it)
-            todo.push_back(it->get());
+            pending.emplace_back(it->get(), static_cast<int>(index));
+        ++index;
     }
-    if (expected_items.size() != ctx.layout->nodes.size())
-        throw std::invalid_argument("infographic tree layout is missing descendants");
-    for (std::size_t i = 0; i < expected_items.size(); ++i)
-        if (ctx.layout->nodes[i].item != expected_items[i])
-            throw std::invalid_argument("infographic tree layout identity mismatch");
+    if (index != ctx.layout->nodes.size())
+        throw std::invalid_argument("infographic tree layout has extra nodes");
 
     // Edges are added first so cards cover the line endpoints.
     for (std::size_t i = 0; i < ctx.layout->nodes.size(); ++i) {
         const int parent = ctx.layout->parent_index[i];
         if (parent == -1) continue;
-        if (parent < 0 || static_cast<std::size_t>(parent) >= ctx.layout->nodes.size() ||
-            static_cast<std::size_t>(parent) >= i)
-            throw std::invalid_argument("invalid infographic parent index");
         const auto& pnode = ctx.layout->nodes[static_cast<std::size_t>(parent)];
         const auto& cnode = ctx.layout->nodes[i];
         const float px = pnode.bounds.x + pnode.bounds.width / 2.0f;
@@ -57,8 +52,6 @@ void TreeLayoutRenderer::render(const UnifiedInfographic& info, LayoutRenderCont
 
     for (std::size_t i = 0; i < ctx.layout->nodes.size(); ++i) {
         const auto& node = ctx.layout->nodes[i];
-        if (!node.item)
-            throw std::invalid_argument("infographic tree layout has a null item");
         auto bg = ctx.arena.create<flex::Shape>();
         bg->set_rect(node.bounds.width, node.bounds.height, 8.0f);
         bg->set_fill(get_palette_color(info.theme, i));

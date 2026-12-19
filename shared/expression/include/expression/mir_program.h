@@ -14,7 +14,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace stun::expression {
+namespace gUIkits::expression {
 
 using graphics::Symbol;
 using graphics::SymbolHash;
@@ -55,4 +55,4 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-} // namespace stun::expression
+} // namespace gUIkits::expression

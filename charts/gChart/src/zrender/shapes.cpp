@@ -54,7 +54,7 @@ float pointToSegmentDistSq(float px, float py, float x1, float y1, float x2, flo
 void appendSmoothPolylinePath(std::string& out, const std::vector<Vec2>& pts, float smooth, bool close) {
     if (pts.empty()) return;
     char buf[160];
-    stun::graphics::format_svg_path(buf, sizeof(buf), "M %.3f %.3f", pts[0].x, pts[0].y);
+    gUIkits::graphics::format_svg_path(buf, sizeof(buf), "M %.3f %.3f", pts[0].x, pts[0].y);
     out += buf;
     if (pts.size() == 1) {
         if (close) out += " Z";
@@ -62,7 +62,7 @@ void appendSmoothPolylinePath(std::string& out, const std::vector<Vec2>& pts, fl
     }
     if (smooth <= 0.0f || pts.size() < 3) {
         for (std::size_t i = 1; i < pts.size(); ++i) {
-            stun::graphics::format_svg_path(buf, sizeof(buf), " L %.3f %.3f", pts[i].x, pts[i].y);
+            gUIkits::graphics::format_svg_path(buf, sizeof(buf), " L %.3f %.3f", pts[i].x, pts[i].y);
             out += buf;
         }
         if (close) out += " Z";
@@ -80,7 +80,7 @@ void appendSmoothPolylinePath(std::string& out, const std::vector<Vec2>& pts, fl
         const float cp1y = p1.y + (p2.y - p0.y) * tension / 1.5f;
         const float cp2x = p2.x - (p3.x - p1.x) * tension / 1.5f;
         const float cp2y = p2.y - (p3.y - p1.y) * tension / 1.5f;
-        stun::graphics::format_svg_path(buf, sizeof(buf),
+        gUIkits::graphics::format_svg_path(buf, sizeof(buf),
             " C %.3f %.3f %.3f %.3f %.3f %.3f",
             cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
         out += buf;
@@ -117,7 +117,7 @@ std::string Rect::buildSvgPath() const {
     const float rBL = std::clamp(r[3], 0.0f, maxR);
 
     char buf[512];
-    stun::graphics::format_svg_path(buf, sizeof(buf),
+    gUIkits::graphics::format_svg_path(buf, sizeof(buf),
         "M %.3f %.3f H %.3f Q %.3f %.3f %.3f %.3f V %.3f Q %.3f %.3f %.3f %.3f H %.3f Q %.3f %.3f %.3f %.3f V %.3f Q %.3f %.3f %.3f %.3f Z",
         x0 + rTL, y0,
         x0 + w - rTR,
@@ -148,7 +148,7 @@ std::string Sector::buildSvgPath() const {
         const float oy0 = cy + r * std::sin(startAngle);
         const float ox1 = cx + r * std::cos(mid);
         const float oy1 = cy + r * std::sin(mid);
-        stun::graphics::format_svg_path(buf, sizeof(buf),
+        gUIkits::graphics::format_svg_path(buf, sizeof(buf),
             "M %.3f %.3f A %.3f %.3f 0 1 %d %.3f %.3f A %.3f %.3f 0 1 %d %.3f %.3f Z",
             ox0, oy0, r, r, sweepOut, ox1, oy1, r, r, sweepOut, ox0, oy0);
         out = buf;
@@ -157,7 +157,7 @@ std::string Sector::buildSvgPath() const {
             const float iy0 = cy + r0 * std::sin(startAngle);
             const float ix1 = cx + r0 * std::cos(mid);
             const float iy1 = cy + r0 * std::sin(mid);
-            stun::graphics::format_svg_path(buf, sizeof(buf),
+            gUIkits::graphics::format_svg_path(buf, sizeof(buf),
                 " M %.3f %.3f A %.3f %.3f 0 1 %d %.3f %.3f A %.3f %.3f 0 1 %d %.3f %.3f Z",
                 ix0, iy0, r0, r0, sweepIn, ix1, iy1, r0, r0, sweepIn, ix0, iy0);
             out += buf;
@@ -199,7 +199,7 @@ std::string Sector::buildSvgPath() const {
             const float oCtrl0X = cx + r * std::cos(startAngle), oCtrl0Y = cy + r * std::sin(startAngle);
 
             char rbuf[768];
-            stun::graphics::format_svg_path(rbuf, sizeof(rbuf),
+            gUIkits::graphics::format_svg_path(rbuf, sizeof(rbuf),
                 "M %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f "
                 "Q %.3f %.3f %.3f %.3f L %.3f %.3f Q %.3f %.3f %.3f %.3f "
                 "A %.3f %.3f 0 0 %d %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f "
@@ -222,7 +222,7 @@ std::string Sector::buildSvgPath() const {
     const float oy1 = cy + r * std::sin(endAngle);
 
     if (r0 <= 1e-4f) {
-        stun::graphics::format_svg_path(buf, sizeof(buf),
+        gUIkits::graphics::format_svg_path(buf, sizeof(buf),
             "M %.3f %.3f L %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f Z",
             cx, cy, ox0, oy0,
             r, r, sweepOut, oxm, oym,
@@ -237,7 +237,7 @@ std::string Sector::buildSvgPath() const {
     const float ix0 = cx + r0 * std::cos(startAngle);
     const float iy0 = cy + r0 * std::sin(startAngle);
 
-    stun::graphics::format_svg_path(buf, sizeof(buf),
+    gUIkits::graphics::format_svg_path(buf, sizeof(buf),
         "M %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f L %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f Z",
         ox0, oy0,
         r, r, sweepOut, oxm, oym,
@@ -277,7 +277,7 @@ std::string Arc::buildSvgPath() const {
     const float x1 = cx + r * std::cos(endAngle);
     const float y1 = cy + r * std::sin(endAngle);
     char buf[256];
-    stun::graphics::format_svg_path(buf, sizeof(buf),
+    gUIkits::graphics::format_svg_path(buf, sizeof(buf),
         "M %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f A %.3f %.3f 0 0 %d %.3f %.3f",
         x0, y0, r, r, sweep, xm, ym, r, r, sweep, x1, y1);
     return buf;
@@ -354,7 +354,7 @@ bool Polygon::containLocal(float lx, float ly) const {
 
 std::string BezierCurve::buildSvgPath() const {
     char buf[192];
-    stun::graphics::format_svg_path(buf, sizeof(buf),
+    gUIkits::graphics::format_svg_path(buf, sizeof(buf),
         "M %.3f %.3f C %.3f %.3f %.3f %.3f %.3f %.3f",
         x1, y1, cpx1, cpy1, cpx2, cpy2, x2, y2);
     return buf;

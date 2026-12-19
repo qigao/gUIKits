@@ -1,5 +1,5 @@
 #include <markdown/renderer.h>
-#include <gCharts/gCharts.h>
+#include <gChart/markdown_chart.h>
 #include <gUIkits/computed_style.h>
 #include <gUIkits/element.h>
 #include <gUIkits/render_command.h>
@@ -132,13 +132,13 @@ void Renderer::Impl::collect_charts(gUIkits::Element& host, const LoadImage& loa
       chart.plot = std::move(cached->plot);
       cached->source.clear();
     } else if (json_chart) {
-      chart.plot = gCharts::api::create_markdown_chart(chart.source, 640.0f, chart_height,
+      chart.plot = gChart::api::create_markdown_chart(chart.source, 640.0f, chart_height,
           [&](std::string_view src) {
             auto asset = image(src, load);
             return asset && asset->svg_data.empty() ? asset->path : std::string{};
           });
     } else {
-      chart.plot = gCharts::api::create_markdown_diagram(host, language, chart.source);
+      chart.plot = gChart::api::create_markdown_diagram(host, language, chart.source);
     }
   } catch (const std::exception& error) {
     // Older gChart fences started with a chart type such as "bar {".
@@ -244,7 +244,7 @@ void Renderer::Impl::paint(const gUIkits::Element& host, gUIkits::RenderCommandL
     commands.translate(content_x, content_y);
     commands.clip_rect(0, 0, slot.width(), slot.height());
     if (chart.plot) {
-      commands.push_transform_prefix(stun::graphics::make_translation(content_x, content_y));
+      commands.push_transform_prefix(gUIkits::graphics::make_translation(content_x, content_y));
       chart.plot->emit_render_commands(slot, commands);
       commands.pop_transform_prefix();
     } else if (const auto* style = slot.computed_style) {

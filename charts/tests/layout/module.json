@@ -1,5 +1,10 @@
 {
   "tests": {
+    "gchart_graph_layout_test": {
+      "private": { "deps": ["gCharts"] },
+      "sources": { "files": ["gchart_graph_layout_test.cpp"] },
+      "labels": ["charts"]
+    },
     "glayout_chart_adapter_tests": {
       "private": {
         "deps": [
@@ -19,7 +24,7 @@
           "../../mermaid/flowchart/src/flowchart_layout.cpp"
         ]
       },
-      "name": "StunGraphChartAdaptersTests",
+      "name": "GraphChartAdaptersTests",
       "labels": [
         "charts"
       ]
@@ -37,10 +42,11 @@
         "files": [
           "infographic_adapter_test.cpp",
           "../../infographic/src/layout/layout_engine.cpp",
-          "../../infographic/src/ir/unified_infographic.cpp"
+          "../../infographic/src/ir/unified_infographic.cpp",
+          "../../infographic/src/ir/template_resolver.cpp"
         ]
       },
-      "name": "StunGraphInfographicAdapterTests",
+      "name": "GraphInfographicAdapterTests",
       "labels": [
         "charts"
       ]
@@ -60,24 +66,15 @@
           "../../mermaid/mindmap/src/mindmap_layout.cpp"
         ]
       },
-      "name": "StunGraphMindmapAdapterTests",
+      "name": "GraphMindmapAdapterTests",
       "labels": [
         "charts"
       ]
     },
     "glayout_tree_renderer_tests": {
-      "private": {
-        "includeDirs": [
-          "stubs"
-        ]
-      },
-      "sources": {
-        "files": [
-          "infographic_tree_renderer_test.cpp",
-          "../../infographic/src/layouts/tree_layout_renderer.cpp"
-        ]
-      },
-      "name": "StunGraphTreeRendererTests",
+      "private": { "deps": ["infographic", "scene", "tinytest"] },
+      "sources": { "files": ["infographic_tree_renderer_test.cpp"] },
+      "name": "GraphTreeRendererTests",
       "labels": [
         "charts"
       ]

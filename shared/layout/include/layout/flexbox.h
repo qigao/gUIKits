@@ -7,7 +7,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace stun::layout {
+namespace gUIkits::layout {
 namespace detail {
 
 // Resolve a dimension that might be a percentage
@@ -731,4 +731,4 @@ template <class Container> void layout_children(Container &container) {
   container.clear_dirty(DirtyFlags::Layout);
 }
 
-} // namespace stun::layout
+} // namespace gUIkits::layout

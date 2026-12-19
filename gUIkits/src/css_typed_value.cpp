@@ -90,10 +90,10 @@ CompiledCssLiteral compile_css_literal(
         property->id == StylePropertyId::RingColor ||
         property->id == StylePropertyId::RingOffsetColor;
     if (safe_color_property &&
-        cmeta_type_equal(property->type, &stun::graphics::cmeta_type_color)) {
+        cmeta_type_equal(property->type, &gUIkits::graphics::cmeta_type_color)) {
         const auto parsed = parse_css_color_literal(raw_value);
         if (parsed.is_concrete()) {
-            return {&stun::graphics::cmeta_type_color, parsed.value};
+            return {&gUIkits::graphics::cmeta_type_color, parsed.value};
         }
     }
 

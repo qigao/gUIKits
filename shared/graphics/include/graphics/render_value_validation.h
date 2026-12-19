@@ -5,7 +5,7 @@
 
 #include <cmath>
 
-namespace stun::graphics::render_values {
+namespace gUIkits::graphics::render_values {
 
 inline bool valid_shadow(const Shadow& shadow) noexcept {
     return std::isfinite(shadow.offset_x) &&
@@ -22,4 +22,4 @@ inline bool valid_blur(const BlurFilter& blur) noexcept {
     return std::isfinite(blur.radius) && blur.radius >= 0.0f;
 }
 
-} // namespace stun::graphics::render_values
+} // namespace gUIkits::graphics::render_values

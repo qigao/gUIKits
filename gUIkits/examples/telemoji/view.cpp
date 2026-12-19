@@ -2,7 +2,7 @@
 
 #include <gUIkits/text_util.h>
 #include <unicode.h>
-#ifdef TELEMOJI_MOBILE
+#if defined(TELEMOJI_MOBILE) && !defined(__ANDROID__)
 #include <pugixml.hpp>
 #endif
 
@@ -51,6 +51,7 @@ int jumbo_count(const Json &msg) {
 
 float attachment_height(const Json &a) {
   const auto type = value(a, "type");
+  if (a.contains("localId")) return 74;
   if (type == "photo")
     return 108;
   if (type == "file")
@@ -90,8 +91,8 @@ Color color(unsigned rgb, float alpha) {
 
 View::View(Chat &chat, Controls controls)
     : chat_(chat), controls_(std::move(controls)), drafts_(chat.chats.size()) {
-#ifdef TELEMOJI_MOBILE
-  for (const auto &[name, source] : chat_.data.at("icons").items()) {
+#if defined(TELEMOJI_MOBILE) && !defined(__ANDROID__)
+  for (const auto &[name, source] : chat_.data.at("icons").as_object()) {
     pugi::xml_document document;
     const auto svg = source.get<std::string>();
     if (!document.load_buffer(svg.data(), svg.size(), pugi::parse_default | pugi::parse_fragment))
@@ -139,7 +140,7 @@ void View::gradient(Rect r, Color from, Color to, float radius) {
   box(r, {(from.r + to.r) / 2, (from.g + to.g) / 2, (from.b + to.b) / 2,
           (from.a + to.a) / 2}, radius);
 #else
-  stun::graphics::LinearGradient fill(r.x / 100, r.y / 100, r.right() / 100, r.bottom() / 100);
+  gUIkits::graphics::LinearGradient fill(r.x / 100, r.y / 100, r.right() / 100, r.bottom() / 100);
   fill.add_stop(0, from);
   fill.add_stop(1, to);
   out_->draw_rect(r.x, r.y, r.w, r.h, radius, gUIkits::Paint(fill), gUIkits::Paint::none(), 0);
@@ -158,7 +159,7 @@ void View::circle(float x, float y, float radius, Color fill) {
 }
 
 void View::glyph(std::string_view name, float x, float y, float size, Color stroke) {
-#ifdef TELEMOJI_MOBILE
+#if defined(TELEMOJI_MOBILE) && !defined(__ANDROID__)
   const auto icon = icons_.find(std::string(name));
   if (icon == icons_.end()) return;
   const auto paint = gUIkits::Paint::solid(stroke);
@@ -194,7 +195,18 @@ void View::glyph(std::string_view name, float x, float y, float size, Color stro
   svg += R"(" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">)";
   svg += shape;
   svg += "</g></svg>";
+#ifdef __ANDROID__
+  // Reuse the renderer's SVG image across placements and sizes. GLES
+  // batches texture bindings, so repeated icons need no stencil passes.
+  constexpr float icon_pixels = 96; // 24 logical pixels at 4x density.
+  out_->save();
+  out_->translate(x, y);
+  out_->scale(size / icon_pixels, size / icon_pixels);
+  out_->draw_svg_data(std::move(svg), 0, 0, icon_pixels, icon_pixels);
+  out_->restore();
+#else
   out_->draw_svg_data(std::move(svg), x, y, size, size);
+#endif
 #endif
 }
 
@@ -258,7 +270,8 @@ void View::text(std::string_view label, float x, float y, float size, Color ink,
     const bool emoji = run.type == gUIkits::TextSegmentType::Emoji;
     out_->draw_text(run.text, x, y, emoji ? gUIkits::get_emoji_font_name() : "sans-serif", size,
                     bold && !emoji, ink);
-    x += controls_.measure(run.text, size, bold, emoji);
+    if (&run != &runs.back())
+      x += controls_.measure(run.text, size, bold, emoji);
   }
 }
 
@@ -384,29 +397,100 @@ void View::menu_row(Rect r, std::string_view icon, std::string title, std::funct
 
 void View::toggle(Popup popup) {
   chat_.popup = chat_.popup == popup ? Popup::None : popup;
+  if (sheet_active()) {
+    sheet_.present();
+    actions_.clear();
+    focus_index_ = -1;
+  }
   chat_.selected.clear();
 }
 
 void View::choose(int index) {
+  const bool entering = mobile_interactions && compact_ && !chat_.thread_open();
   if (index == chat_.active) {
-    chat_.thread_open = true;
+    chat_.open_thread();
     chat_.current()["unread"] = 0;
     chat_.popup = Popup::None;
     chat_.selected.clear();
-    return;
+  } else {
+    cancel_voice();
+    attachments.cancel();
+    auto &previous = drafts_[chat_.active];
+    if (chat_.edit.empty())
+      previous.composer = controls_.read(Composer);
+    previous.options = chat_.poll_options;
+    for (int i = Question; i <= Option4; ++i)
+      previous.poll[i - Question] = controls_.read(static_cast<Field>(i));
+    chat_.select(index);
+    const auto &next = drafts_[index];
+    controls_.write(Composer, next.composer);
+    chat_.poll_options = next.options;
+    for (int i = Question; i <= Option4; ++i)
+      controls_.write(static_cast<Field>(i), next.poll[i - Question]);
+    controls_.write(SearchMessages, "");
   }
-  if (chat_.edit.empty())
-    drafts_[chat_.active] = controls_.read(Composer);
-  chat_.select(index);
-  controls_.write(Composer, drafts_[chat_.active]);
-  controls_.write(SearchMessages, "");
+  if (entering) chat_.pages.animate_entry();
+}
+
+bool View::can_preview_back() const {
+  return active_row_ < 0 && compact_ && chat_.pages.can_pop() && chat_.popup == Popup::None && chat_.selected.empty();
+}
+
+bool View::can_back() const {
+  return active_row_ >= 0 || chat_.popup != Popup::None || !chat_.selected.empty() || can_preview_back();
+}
+
+bool View::begin_back() {
+  if (!can_preview_back() || !chat_.pages.begin_back()) return false;
+  cancel_voice();
+  // A second gesture can interrupt the return spring before it reaches idle.
+  if (stale_backdrop_) discard_pages();
+  cancel_pointer();
+  return true;
+}
+
+void View::discard_pages() {
+  thread_commands_.reset();
+  backdrop_.reset();
+  list_avatar_ = {};
+  stale_backdrop_ = false;
+}
+
+void View::invalidate_content() {
+  if (chat_.pages.busy() && backdrop_) {
+    stale_backdrop_ = true;
+    thread_commands_.reset();
+  } else {
+    discard_pages();
+  }
+}
+
+bool View::advance_back(double seconds, bool reduced) {
+  auto &pages = chat_.pages;
+  if (pages.tracking() && !can_preview_back()) pages.release_back(false);
+  const bool popped = pages.advance(seconds, reduced || !compact_);
+  if (popped) finish_return();
+  back_offset_ = reduced || !can_preview_back() ? 0 : pages.progress() * window_.w;
+  // The Android host bounds CPU and GPU retention with the same deadline.
+  if (reduced || !can_preview_back() ||
+      (!pages.busy() && (stale_backdrop_ || !thread_layer || !backdrop_layer)))
+    discard_pages();
+  return popped;
 }
 
 void View::return_to_chats() {
-  chat_.thread_open = false;
+  if (mobile_interactions && begin_back()) {
+    chat_.pages.release_back(true);
+  } else if (chat_.pages.pop()) {
+    finish_return();
+  }
+}
+
+void View::finish_return() {
+  cancel_voice();
+  attachments.cancel();
   chat_.popup = Popup::None;
   chat_.selected.clear();
-  chat_.recording = {};
 }
 
 void View::toggle_message_search() {
@@ -422,17 +506,24 @@ void View::cancel_edit() {
   if (chat_.edit.empty())
     return;
   chat_.edit.clear();
-  controls_.write(Composer, drafts_[chat_.active]);
+  controls_.write(Composer, drafts_[chat_.active].composer);
 }
 
 void View::send(Json attachment) {
   auto input = controls_.read(Composer);
   if (trim(input).empty() && attachment.is_null())
     return;
+  if (sheet_active() && !attachment.is_null()) {
+    // An attachment has its own caption. Keep the unsent composer draft.
+    chat_.send({}, std::move(attachment));
+    sheet_ = {};
+    actions_.clear();
+    return;
+  }
   const bool editing = !chat_.edit.empty();
   chat_.send(std::move(input), std::move(attachment));
   chat_.edit.clear();
-  controls_.write(Composer, editing ? drafts_[chat_.active] : std::string{});
+  controls_.write(Composer, editing ? drafts_[chat_.active].composer : std::string{});
   controls_.focus(Composer);
 }
 
@@ -450,14 +541,21 @@ void View::insert(std::string emoji) {
 void View::paint(float width, float height, gUIkits::RenderCommandList &commands) {
   out_ = &commands;
   if (width != window_.w || height != window_.h) {
+    discard_pages();
     focus_index_ = -1;
-    dragging_ = pressed_ = false;
+    if (width != window_.w || !sheet_.dragging()) cancel_pointer();
+    dismiss_row();
+    if (chat_.pages.busy()) {
+      chat_.pages.release_back(false);
+      advance_back(0, true);
+    }
     hovered_message_.clear();
   }
   window_ = {0, 0, width, height};
   hit_clip_ = window_;
   fields_.fill({});
   actions_.clear();
+  chat_rows_.clear();
   message_regions_.clear();
   list_ = timeline_ = emoji_list_ = settings_body_ = {};
   palette();
@@ -465,14 +563,28 @@ void View::paint(float width, float height, gUIkits::RenderCommandList &commands
   const float sidebar_width = compact_ ? width : std::clamp(width / 3, 256.0f, 380.0f);
   sidebar_ = {0, 0, sidebar_width, height};
   conversation_ = compact_ ? window_ : Rect{sidebar_width, 0, width - sidebar_width, height};
-  const bool show_chats = !compact_ || !chat_.thread_open;
-  const bool show_thread = !compact_ || chat_.thread_open;
+  const bool show_chats = !compact_ || !chat_.thread_open();
+  const bool show_thread = !compact_ || chat_.thread_open();
   const bool settings = chat_.popup == Popup::Settings;
   if (!settings || !compact_) {
     if (show_chats)
       side();
-    if (show_thread)
-      thread();
+    if (show_thread) {
+      if (back_offset_ > 0) {
+        paint_backdrop();
+        commands.save();
+        commands.translate(back_offset_, 0);
+      }
+      paint_thread();
+      thread_title();
+      if (back_offset_ > 0) {
+        commands.restore();
+        if (list_avatar_.w > 0) {
+          const gUIkits::SharedElement<Rect> shared{header_avatar_, list_avatar_};
+          avatar(chat_.current(), shared.sample(avatar_progress()), true, surface_);
+        }
+      }
+    }
   }
   if (settings) {
     fields_.fill({});
@@ -484,6 +596,7 @@ void View::paint(float width, float height, gUIkits::RenderCommandList &commands
   } else {
     chat_.popup = Popup::None;
   }
+  if (active_row_ >= 0) paint_row_actions();
   if (restore_settings_focus_) {
     const auto trigger = std::find_if(actions_.begin(), actions_.end(),
                                       [](const Action &item) { return item.label == "Settings"; });
@@ -493,8 +606,9 @@ void View::paint(float width, float height, gUIkits::RenderCommandList &commands
   if (!chat_.toast.empty()) {
     const auto msg = chat_.toast_emoji + "  " + chat_.toast;
     const auto w = width_of(msg, 12) + 34;
-    shadow({(width - w) / 2, height - 114, w, 34}, color(0x0f172b, .94f), 17, clear);
-    centered(msg, {(width - w) / 2, height - 114, w, 34}, 12, white);
+    const Rect toast{(width - w) / 2, height - 114 + toast_offset, w, 34};
+    shadow(toast, color(0x0f172b, .94f), 17, clear);
+    centered(msg, toast, 12, white);
   }
   if (focus_index_ >= 0 && focus_index_ < static_cast<int>(actions_.size())) {
     auto focus = actions_[focus_index_].area;
@@ -506,7 +620,33 @@ void View::paint(float width, float height, gUIkits::RenderCommandList &commands
   out_ = nullptr;
 }
 
-void View::side() {
+// Freeze the previous page once per gesture. The search field is painted as
+// text, so the real editor and its focus remain owned by the conversation.
+void View::paint_backdrop() {
+  const bool fresh = !backdrop_;
+  if (fresh) {
+    auto *frame = out_;
+    out_ = &backdrop_.emplace(frame->capabilities());
+    side(true);
+    const auto query = controls_.read(SearchChats);
+    const auto field = fields_[SearchChats];
+    clipped(query.empty() ? "Search chats or messages..." : query,
+            {field.x, field.y + 10, field.w, 20}, 14, query.empty() ? faint_ : ink_);
+    out_ = frame;
+    fields_[SearchChats] = {};
+    actions_.clear();
+    list_ = {};
+  }
+  if (backdrop_layer && chat_.toast.empty() && focus_index_ < 0 &&
+      backdrop_layer(*backdrop_, chat_.pages.progress(), fresh)) return;
+  out_->save();
+  out_->clip_rect(0, 0, back_offset_, window_.h);
+  out_->append_with_transform_prefix(backdrop_->commands());
+  box(window_, color(0x0f172b, .16f * (1 - back_offset_ / window_.w)));
+  out_->restore();
+}
+
+void View::side(bool preview) {
   const Rect r = sidebar_;
   box(r, surface_);
   if (!compact_)
@@ -572,43 +712,54 @@ void View::side() {
   std::stable_partition(items.begin(), items.end(),
                         [&](int index) { return chat_.chats[index].value("pinned", false); });
   list_max_ = std::max(0.0f, 8 + items.size() * 70.0f - list_.h);
-  chat_.list_scroll = std::clamp(chat_.list_scroll, 0.0f, list_max_);
+  const float scroll = std::clamp(chat_.list_scroll, 0.0f, list_max_);
+  if (!preview) chat_.list_scroll = scroll;
   if (items.empty()) {
     centered("No conversations match your search", {list_.x, list_.y + 15, list_.w, 50}, 13,
              faint_);
     return;
   }
   clip(list_);
-  float y = r.y + 169.5f - chat_.list_scroll;
+  float y = r.y + 169.5f - scroll;
   for (const int index : items) {
     const auto &entry = chat_.chats[index];
     const auto &messages = entry.at("messages");
-    const Rect row{r.x + 8, y, r.w - 17, 68};
+    Rect row{r.x + 8, y, r.w - 17, 68};
     y += 70;
     if (row.bottom() < list_.y || row.y > list_.bottom())
       continue;
+    if (mobile_interactions && !preview) {
+      chat_rows_.emplace_back(row, index);
+      // Preserve identity while the trailing buttons slide in.
+      if (index == active_row_) row.w -= reveal_.offset();
+    }
     const bool selected = !compact_ && index == chat_.active;
-    if (selected || hovered(row))
+    const bool revealing = !preview && index == active_row_ && reveal_.offset() > 0;
+    if (selected || revealing || hovered(row))
       box(row, selected ? sky : muted_bg_, 16);
-    avatar(entry, {row.x + 10, row.y + 10, 48, 48}, true, selected ? sky : surface_);
-    const auto time = messages.empty() ? "" : value(messages.back(), "time");
-    const auto time_width = width_of(time, 11);
-    if (!messages.empty() && value(messages.back(), "sender") == "me") {
+    const Rect photo{row.x + 10, row.y + 10, 48, 48};
+    if (preview && index == chat_.active && photo.y >= list_.y && photo.bottom() <= list_.bottom())
+      list_avatar_ = photo;
+    else
+      avatar(entry, photo, true, selected ? sky : surface_);
+    const auto time = revealing || messages.empty() ? "" : value(messages.back(), "time");
+    const auto time_width = time.empty() ? 0.0f : width_of(time, 11);
+    if (!revealing && !messages.empty() && value(messages.back(), "sender") == "me") {
       glyph(value(messages.back(), "status") == "read" ? "CheckCheck" : "Check",
             row.right() - time_width - 29, row.y + 17, 13, selected ? white : blue_);
     }
     const auto name = value(entry, "name") + " " + value(entry, "statusEmoji");
     clipped(name, {row.x + 70, row.y + 13, row.w - 90 - time_width, 21}, 14,
             selected ? white : ink_, selected);
-    text(time, row.right() - 12 - time_width, row.y + 18, 11, selected ? white : faint_);
+    if (!time.empty()) text(time, row.right() - 12 - time_width, row.y + 18, 11, selected ? white : faint_);
     const bool typing = index == chat_.active && chat_.typing();
     const auto desc = typing             ? std::string("typing...")
                       : messages.empty() ? std::string("No messages yet")
                                          : content(messages.back());
     const auto prefix =
         !typing && !messages.empty() && value(messages.back(), "sender") == "me" ? "You: " : "";
-    const int unread = entry.value("unread", 0);
-    const bool pinned = entry.value("pinned", false);
+    const int unread = revealing ? 0 : entry.value("unread", 0);
+    const bool pinned = !revealing && entry.value("pinned", false);
     const float reserved = unread > 0 ? 38 : pinned ? 28 : 14;
     clipped(prefix + desc, {row.x + 70, row.y + 35, row.w - 70 - reserved, 20}, 12,
             selected     ? color(0xe0f2fe)
@@ -622,6 +773,125 @@ void View::side() {
       glyph("Pin", row.right() - 24, row.y + 40, 12, selected ? white : faint_);
     action(row, value(entry, "name"), [this, index] { choose(index); });
   }
+  unclip();
+}
+
+int View::row_at(float x, float y) const {
+  if (!list_.contains(x, y)) return -1;
+  for (const auto &[bounds, index] : chat_rows_)
+    if (bounds.contains(x, y)) return index;
+  return -1;
+}
+
+void View::dismiss_row() {
+  active_row_ = -1;
+  row_menu_ = swiping_ = swipe_feedback_ = false;
+  reveal_ = gUIkits::motion::SwipeReveal(action_width * 2);
+}
+
+bool View::long_press() {
+  if (!mobile_interactions || !pressed_ || touch_dragged_ || active_row_ >= 0 ||
+      chat_.pages.busy() || chat_.popup != Popup::None) return false;
+  if (pressed_row_ >= 0 && pressed_row_ == row_at(down_x_, down_y_)) {
+    active_row_ = pressed_row_;
+    row_menu_ = true;
+    actions_.clear();
+  } else if (target_ == ScrollTarget::Thread) {
+    const auto hit = std::find_if(message_regions_.begin(), message_regions_.end(),
+        [&](const auto &region) { return region.first.contains(down_x_, down_y_); });
+    if (hit == message_regions_.end()) return false;
+    chat_.selected = hit->second;
+  } else {
+    return false;
+  }
+  focus_index_ = -1;
+  cancel_pointer(); // Lifting this finger must not select a menu item.
+  return true;
+}
+
+bool View::take_swipe_feedback() {
+  const bool feedback = swipe_feedback_;
+  swipe_feedback_ = false;
+  return feedback;
+}
+
+bool View::advance_row(float ms, bool reduced) {
+  if (!reveal_.advance(ms, reduced)) return false;
+  if (!reveal_.settling() && !reveal_.open()) dismiss_row();
+  return true;
+}
+
+void View::toggle_pinned(int index) {
+  auto &entry = chat_.chats[index];
+  const bool pinned = entry.value("pinned", false);
+  entry["pinned"] = !pinned;
+  dismiss_row();
+  chat_.popup = Popup::None;
+  chat_.notify(pinned ? "Chat unpinned" : "Chat pinned", "📌");
+}
+
+void View::toggle_unread(int index) {
+  auto &entry = chat_.chats[index];
+  const bool unread = entry.value("unread", 0) > 0;
+  entry["unread"] = unread ? 0 : 1;
+  dismiss_row();
+  chat_.notify(unread ? "Marked as read" : "Marked as unread", "✓");
+}
+
+void View::paint_row_actions() {
+  const auto row = std::find_if(chat_rows_.begin(), chat_rows_.end(),
+      [&](const auto &item) { return item.second == active_row_; });
+  if (row == chat_rows_.end() || chat_.popup != Popup::None) {
+    dismiss_row();
+    return;
+  }
+  const auto bounds = row->first;
+  const int index = active_row_;
+  const auto &entry = chat_.chats[index];
+  const bool pinned = entry.value("pinned", false);
+  const bool unread = entry.value("unread", 0) > 0;
+  const auto pin = [this, index] {
+    if (index == active_row_) toggle_pinned(index);
+  };
+  const auto read = [this, index] {
+    if (index == active_row_) toggle_unread(index);
+  };
+  // Only the exposed actions participate in hit testing and keyboard focus.
+  actions_.clear();
+  if (row_menu_) {
+    const Rect search = fields_[SearchChats];
+    const auto query = controls_.read(SearchChats);
+    clipped(query.empty() ? "Search chats or messages..." : query,
+            {search.x, search.y + 10, search.w, 20}, 14, query.empty() ? faint_ : ink_);
+    fields_.fill({});
+    box(window_, color(0x0f172b, .32f));
+    const float width = std::min(272.0f, window_.w - 24);
+    const float top = bounds.bottom() + 168 < window_.h ? bounds.bottom() + 4 : bounds.y - 164;
+    const Rect panel{(window_.w - width) / 2, std::clamp(top, 8.0f, std::max(8.0f, window_.h - 168)),
+                     width, 160};
+    card(panel);
+    avatar(entry, {panel.x + 16, panel.y + 12, 32, 32});
+    clipped(value(entry, "name"), {panel.x + 58, panel.y, width - 72, 56}, 14, ink_, true);
+    box({panel.x + 14, panel.y + 55, width - 28, 1}, line_);
+    menu_row({panel.x + 8, panel.y + 56, width - 16, 48}, "Pin",
+             pinned ? "Unpin conversation" : "Pin conversation", pin, ink_);
+    menu_row({panel.x + 8, panel.y + 104, width - 16, 48}, "CheckCheck",
+             unread ? "Mark as read" : "Mark as unread", read, ink_);
+    return;
+  }
+
+  const float x = bounds.right() - reveal_.offset();
+  if (reveal_.offset() <= 0) return;
+  clip(intersect(list_, {x, bounds.y, reveal_.offset(), bounds.h}));
+  const auto tile = [&](float left, const char *icon, const char *label, Color fill, auto fn) {
+    const Rect area{left + 4, bounds.y + 3, action_width - 4, bounds.h - 6};
+    box(area, fill, 14);
+    glyph(icon, area.x + area.w / 2 - 9, area.y + 11, 18, white);
+    centered(label, {area.x, area.y + 33, area.w, 20}, 12, white, true);
+    if (reveal_.open() && !swiping_) action(area, label, fn);
+  };
+  tile(x, "Pin", pinned ? "Unpin" : "Pin", color(0x475569), pin);
+  tile(x + action_width, "CheckCheck", unread ? "Read" : "Unread", color(0x0369a1), read);
   unclip();
 }
 
@@ -729,6 +999,48 @@ void View::show_settings() {
   unclip();
 }
 
+float View::avatar_progress() const {
+  if (back_offset_ == 0 || list_avatar_.w <= 0) return 0;
+  // Dock by halfway so a held preview leaves the search field unobstructed.
+  const float remaining = std::max(0.0f, 1 - 2 * chat_.pages.progress());
+  return 1 - remaining * remaining;
+}
+
+// Keep title, shared avatar and editor widgets live above the opaque page.
+// No actions are dispatched during a transition, but the editor geometry
+// must survive every frame, including a reversal.
+void View::paint_thread() {
+  if (!thread_layer || back_offset_ <= 0 || !chat_.toast.empty() || focus_index_ >= 0) {
+    // Rebuild hit regions at rest without overwriting the transition recording.
+    if (back_offset_ > 0) thread_commands_.reset();
+    thread();
+    return;
+  }
+  const bool fresh = !thread_commands_;
+  if (fresh) {
+    auto *frame = out_;
+    out_ = &thread_commands_.emplace(frame->capabilities());
+    thread();
+    thread_fields_ = fields_;
+    out_ = frame;
+  }
+  fields_ = thread_fields_;
+  if (!thread_layer(*thread_commands_, chat_.pages.progress(), fresh))
+    out_->append_with_transform_prefix(thread_commands_->commands());
+}
+
+void View::thread_title() {
+  const auto &entry = chat_.current();
+  const Rect r = conversation_;
+  const auto title = value(entry, "name") + " " + value(entry, "statusEmoji");
+  const float title_x = header_avatar_.x + 50 * (1 - avatar_progress());
+  const float title_width = title_right_ - title_x;
+  clipped(title, {title_x, r.y + 12, title_width, 23}, 14, ink_, true);
+  clipped(chat_.typing() ? "typing..." : value(entry, "lastSeen"),
+          {title_x, r.y + 34, title_width, 17}, 12,
+          chat_.typing() || entry.value("online", false) ? blue_ : faint_);
+}
+
 void View::thread() {
   const Rect r = conversation_;
   box(r, wallpaper_);
@@ -742,9 +1054,10 @@ void View::thread() {
            [this] { return_to_chats(); });
     x = r.x + 48;
   }
-  avatar(entry, {x, r.y + 12, 40, 40}, true, surface_);
+  header_avatar_ = {x, r.y + 12, 40, 40};
+  if (back_offset_ == 0 || list_avatar_.w == 0)
+    avatar(entry, header_avatar_, true, surface_);
   const bool saved = entry.value("isSavedMessages", false);
-  const auto title = value(entry, "name") + " " + value(entry, "statusEmoji");
   float icon_x = r.right() - 10;
   const auto header_button = [&] {
     icon_x -= 40;
@@ -753,7 +1066,7 @@ void View::thread() {
   chat_menu_ = header_button();
   button(chat_menu_, "MoreVertical", "More options", muted_, [this] { toggle(Popup::Chat); });
   if (!saved && r.w >= inline_call_width) {
-    button(header_button(), "Phone", "Voice Call", muted_,
+    button(header_button(), "Phone", "Call preview", muted_,
            [this] { toggle(Popup::Call); });
   }
   if (r.w >= inline_search_width) {
@@ -763,11 +1076,7 @@ void View::thread() {
     button(search_button, "Search", "Search in conversation", chat_.search_messages ? white : muted_,
            [this] { toggle_message_search(); });
   }
-  const float title_width = icon_x - x - 58;
-  clipped(title, {x + 50, r.y + 12, title_width, 23}, 14, ink_, true);
-  clipped(chat_.typing() ? "typing..." : value(entry, "lastSeen"),
-          {x + 50, r.y + 34, title_width, 17}, 12,
-          chat_.typing() || entry.value("online", false) ? blue_ : faint_);
+  title_right_ = icon_x - 8;
   float y = r.y + header_h;
   if (chat_.search_messages) {
     box({r.x, y, r.w, 37}, surface_);
@@ -927,7 +1236,7 @@ void View::draw_message(const MessageLayout &layout, Rect row) {
   }
   if (chat_.highlight == id)
     box(bubble, clear, 16, blue_, 2);
-  const Rect hit = intersect(row, timeline_);
+  const Rect hit = intersect(mobile_interactions ? bubble : row, timeline_);
   if (hit.h > 0)
     message_regions_.emplace_back(hit, id);
   action(bubble, "Message actions", [this, id] {
@@ -1049,7 +1358,7 @@ void View::draw_tools(const Json &msg, Rect r) {
   if (can_edit) {
     add("Edit2", "Edit", [this, id, text = value(msg, "text")] {
       if (chat_.edit.empty())
-        drafts_[chat_.active] = controls_.read(Composer);
+        drafts_[chat_.active].composer = controls_.read(Composer);
       chat_.reply.clear();
       chat_.edit = id;
       chat_.selected.clear();
@@ -1066,6 +1375,10 @@ void View::draw_tools(const Json &msg, Rect r) {
   add("Trash2", "Delete", [this, id] {
     if (chat_.edit == id)
       cancel_edit();
+#ifdef GUIKITS_TURBO_AUDIO
+    if (playing == id) cancel_voice();
+    clips.erase(id);
+#endif
     chat_.erase(id);
   });
 }
@@ -1075,7 +1388,23 @@ void View::draw_attachment(const Json &msg, Rect r) {
   const auto type = value(a, "type");
   const auto title = value(a, "title");
   const auto id = value(msg, "id");
-  if (type == "photo") {
+  if (a.contains("localId")) {
+    const auto token = a.value("localId", 0);
+    const auto preview = value(a, "preview");
+    const auto ink = chat_.dark ? white : ink_;
+    box(r, color(0, chat_.dark ? .15f : .05f), 12);
+    std::error_code error;
+    if (!preview.empty() && std::filesystem::is_regular_file(preview, error)) {
+      out_->draw_image(preview, r.x + 8, r.y + 8, 52, 52);
+    } else {
+      glyph(type == "photo" ? "Image" : "FileText", r.x + 21, r.y + 21, 26, ink);
+    }
+    clipped(title, {r.x + 68, r.y + 12, r.w - 80, 21}, 13, ink, true);
+    clipped(value(a, "size") + "  /  Share", {r.x + 68, r.y + 34, r.w - 80, 21}, 12,
+            chat_.dark ? white : color(0x0369a1));
+    action(r, "Share " + title,
+           [this, token] { request_attachment(AttachmentRequest::Share, token); });
+  } else if (type == "photo") {
     gradient(r, sky, color(0xad46ff), 12);
     centered("🎨✨", {r.x, r.y + 13, r.w, 48}, 36, white);
     centered(title, {r.x, r.y + 64, r.w, 19}, 12, white, true);
@@ -1087,14 +1416,26 @@ void View::draw_attachment(const Json &msg, Rect r) {
     const auto size = value(a, "size");
     text((size.empty() ? "1.8 MB" : size) + " • PDF", r.x + 62, r.y + 32, 11, muted_);
   } else if (type == "voice") {
-    box({r.x, r.y + 4, 36, 36}, sky, 18);
-    glyph("Volume2", r.x + 10, r.y + 14, 16, white);
-    const int bars[] = {45, 75, 60, 95, 50, 80, 100, 65, 40, 85, 55, 70, 45, 60};
-    for (int i = 0; i < 14; ++i) {
-      const float h = bars[i] / 5.0f;
-      box({r.x + 48 + i * 6, r.y + 22 - h, 4, h}, chat_.dark ? color(0xb9e6fe) : sky, 2);
+#ifdef GUIKITS_TURBO_AUDIO
+    if (const auto it = clips.find(id); it != clips.end()) {
+      const bool active = playing == id;
+      box(r, color(0, .05f), 12);
+      glyph(active ? "Square" : "Volume2", r.x + 12, r.y + 12, 20, ink_);
+      text(active ? "Stop" : "Play voice note", r.x + 43, r.y + 14, 13, ink_, true);
+      text(value(a, "duration"), r.right() - 44, r.y + 15, 12, muted_);
+      action(r, active ? "Stop" : "Play voice note", [this, id, active] {
+        if (voice.token() > 0) return;
+        cancel_voice();
+        if (!active && clips.count(id)) {
+          if (voice.play(clips.at(id))) playing = id;
+          else chat_.notify("Audio device busy", "!");
+        }
+      });
+      return;
     }
-    text(value(a, "duration"), r.x + 48, r.y + 26, 10, muted_);
+#endif
+    // Imported metadata alone cannot be played.
+    clipped("Audio unavailable", {r.x, r.y + 12, r.w, 20}, 13, muted_);
   } else if (type == "poll") {
     glyph("BarChart2", r.x, r.y + 1, 15, blue_);
     text("INTERACTIVE POLL", r.x + 21, r.y + 1, 11, blue_, true);
@@ -1141,20 +1482,29 @@ void View::composer(Rect r) {
   const Rect input{r.x, r.y, r.w - 57, r.h};
   shadow(input, surface_, 25, line_, 1);
   const Rect send_button{r.right() - 48, r.bottom() - 48, 48, 48};
-  const bool recording = chat_.recording != Clock::time_point{};
   const bool typed = !trim(controls_.read(Composer)).empty();
-  if (recording) {
-    const auto sec =
-        std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - chat_.recording).count();
-    circle(input.x + 22, input.y + 26, 4, color(0xff2056));
+#ifdef GUIKITS_TURBO_AUDIO
+  constexpr auto mic_label = "Record Voice Note";
+  if (chat_.recording != Clock::time_point{}) {
+    auto sec = std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - chat_.recording).count();
+    if (voice.full()) sec = 30;
+    const Color dot = voice.full() || finalizing ? muted_ : color(0xff2056);
+    circle(input.x + 22, input.y + 26, 4, dot);
     text(duration(static_cast<int>(sec)), input.x + 36, input.y + 17, 14, ink_, true);
-    text("Recording...", input.x + 84, input.y + 18, 12, faint_);
+    const char *label = finalizing ? "Encoding..." : voice.full() ? "Limit reached" : "Recording...";
+    text(label, input.x + 84, input.y + 18, 12, muted_);
     button({input.right() - 42, input.y + 7, 36, 36}, "X", "Cancel recording", faint_,
-           [this] { chat_.recording = {}; });
+           [this] { cancel_voice(); });
     box(send_button, sky, 24);
-    button(send_button, "Square", "Send Voice Note", white, [this] { finish_voice(); }, 18);
+    button(send_button, "Square", "Send Voice Note", white, [this] {
+      finalizing = true;
+      voice.send();
+    }, 18);
     return;
   }
+#else
+  constexpr auto mic_label = "Voice input unavailable in this build";
+#endif
   emoji_button_ = {input.x + 7, input.bottom() - 44, 38, 37};
   button(
       emoji_button_, "Smile", "Emoji Picker", chat_.popup == Popup::Emoji ? blue_ : faint_,
@@ -1167,28 +1517,54 @@ void View::composer(Rect r) {
   shadow(send_button, typed ? sky : surface_, 24, typed ? clear : line_, 1);
   button(
       send_button, typed ? (chat_.edit.empty() ? "Send" : "Check") : "Mic",
-      typed ? (chat_.edit.empty() ? "Send Message" : "Save Changes") : "Record Voice Note",
+      typed ? (chat_.edit.empty() ? "Send Message" : "Save Changes") : mic_label,
       typed ? white : faint_,
       [this, typed] {
         if (typed)
           send();
         else {
-          chat_.recording = Clock::now();
           chat_.popup = Popup::None;
+#ifdef GUIKITS_TURBO_AUDIO
+          if (voice.token() > 0 || attachments.busy()) return;
+          cancel_voice();
+          if (clips.size() >= 32) chat_.notify("Delete a voice note to record more", "!");
+          else if (!voice.record()) chat_.notify("Microphone busy", "!");
+#else
+          chat_.notify(mic_label, "!");
+#endif
         }
       },
       21);
 }
 
-void View::finish_voice() {
-  const auto seconds =
-      std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - chat_.recording).count();
-  const auto formatted = duration(std::max(1, static_cast<int>(seconds)));
+void View::cancel_voice() {
+#ifdef GUIKITS_TURBO_AUDIO
+  voice.cancel();
+  playing.clear();
+  finalizing = false;
+#endif
   chat_.recording = {};
-  send(
-      {{"type", "voice"}, {"title", "Voice message (" + formatted + ")"}, {"duration", formatted}});
-  chat_.notify("Voice note sent", "🎙️");
 }
+
+#ifdef GUIKITS_TURBO_AUDIO
+void View::poll_voice() {
+  if ((voice.capturing() || voice.full()) && chat_.recording == Clock::time_point{}) {
+    chat_.recording = Clock::now();
+    controls_.invalidate();
+  }
+  gUIkits::mobile::Voice::Result result;
+  if (!voice.poll(result)) return;
+  cancel_voice();
+  if (!result.error.empty()) chat_.notify(result.error, "!");
+  else if (result.clip && chat_.thread_open()) {
+    const auto formatted = duration((result.clip->milliseconds() + 999) / 1000);
+    chat_.send({}, {{"type", "voice"}, {"title", "Voice message (" + formatted + ")"},
+                    {"duration", formatted}});
+    clips.emplace(value(chat_.messages().back(), "id"), std::move(result.clip));
+  }
+  controls_.invalidate();
+}
+#endif
 
 void View::popups() {
   switch (chat_.popup) {
@@ -1266,16 +1642,12 @@ void View::chat_popup() {
              [this] { toggle_message_search(); }, muted_);
   }
   if (call_in_menu) {
-    menu_row(next_row(), "Phone", "Voice Call", [this] { toggle(Popup::Call); }, muted_);
+    menu_row(next_row(), "Phone", "Call preview", [this] { toggle(Popup::Call); }, muted_);
   }
   const bool pinned = chat_.current().value("pinned", false);
   menu_row(
       next_row(), "Pin", pinned ? "Unpin Conversation" : "Pin Conversation",
-      [this, pinned] {
-        chat_.current()["pinned"] = !pinned;
-        chat_.popup = Popup::None;
-        chat_.notify(pinned ? "Chat unpinned from sidebar" : "Chat pinned in sidebar", "📌");
-      },
+      [this] { toggle_pinned(chat_.active); },
       muted_);
   if (compact_) {
     menu_row(
@@ -1392,33 +1764,220 @@ void View::emoji_popup() {
   unclip();
 }
 
+bool View::sheet_active() const {
+  return mobile_interactions && (chat_.popup == Popup::Attachment || chat_.popup == Popup::Poll);
+}
+
+bool View::advance_sheet(float ms, bool reduced) {
+  if (!sheet_active()) {
+    sheet_ = {};
+    return false;
+  }
+  if (!sheet_.visible()) sheet_.present();
+  if (!sheet_.advance(ms, reduced)) return false;
+  if (!sheet_.visible()) {
+    chat_.popup = Popup::None;
+    actions_.clear();
+    focus_index_ = -1;
+  }
+  return true;
+}
+
+void View::dismiss_popup() {
+  if (sheet_active() && sheet_.visible()) {
+    sheet_.dismiss();
+    actions_.clear();
+  } else {
+    chat_.popup = Popup::None;
+  }
+}
+
+Rect View::sheet_panel(float height, const char *title) {
+  // The native host has already removed the keyboard and safe-area insets.
+  // Keep the underlying composer visible without leaving its editor active.
+  const auto composer = fields_[Composer];
+  const auto draft = controls_.read(Composer);
+  clipped(draft.empty() ? "Message..." : draft, composer, 14, draft.empty() ? faint_ : ink_);
+  fields_.fill({});
+  actions_.clear();
+  message_regions_.clear();
+  const float width = std::min(520.0f, window_.w);
+  height = std::min(height, window_.h);
+  const Rect r{(window_.w - width) / 2, window_.h - height * sheet_.progress(), width, height};
+  sheet_bounds_ = r;
+  box(window_, color(0x020618, .42f * sheet_.progress()));
+  box({r.x, r.y, r.w, r.h + 24}, surface_, 24);
+  box({r.x + r.w / 2 - 18, r.y + 8, 36, 4}, faint_, 2);
+  text(title, r.x + 20, r.y + 25, 17, ink_, true);
+  button({r.right() - 52, r.y + 12, 44, 44}, "X", "Close", muted_,
+         [this] { dismiss_popup(); }, 18);
+  return r;
+}
+
+void View::note_poll_focus(Field field) {
+  if (field >= Question && field <= Option4) poll_field_ = field;
+}
+
+void View::focus_poll(Field field) {
+  note_poll_focus(field);
+  controls_.focus(field);
+}
+
+bool View::valid_poll() const {
+  if (trim(controls_.read(Question)).empty()) return false;
+  int count = 0;
+  for (int i = 0; i < chat_.poll_options; ++i)
+    if (!trim(controls_.read(static_cast<Field>(Option1 + i))).empty()) ++count;
+  return count >= 2;
+}
+
+void View::mobile_poll() {
+  const int count = chat_.poll_options + 1;
+  // In landscape with the IME up, show one editor at a time. Keeping
+  // the focused field mounted avoids a resize / keyboard-hide loop.
+  const bool single = window_.h < 124 + count * 36;
+  const int first = single ? std::clamp(int(poll_field_ - Question), 0, count - 1) : 0;
+  const int shown = single ? 1 : count;
+  const std::string label = first ? "Option " + std::to_string(first) : "Question";
+  const bool show_label = window_.h >= 146 + shown * 36;
+  const Rect r = sheet_panel(146 + count * 54, show_label ? "New poll" : label.c_str());
+  if (show_label) text(label, r.x + 20, r.y + 60, 13, muted_, true);
+  const float footer = std::clamp(r.h - 92, 36.0f, 62.0f);
+  const float top = std::min(show_label ? 84.0f : 62.0f, std::max(0.0f, r.h - footer - 30));
+  const float step = std::min(54.0f, (r.h - top - footer) / shown);
+  for (int i = 0; i < shown; ++i) {
+    const Field field = static_cast<Field>(Question + first + i);
+    const Rect input{r.x + 16, r.y + top + i * step, r.w - 32, std::max(0.0f, step - 6)};
+    box(input, muted_bg_, 12, line_, 1);
+    const auto area = input.inset(12, 1);
+    if (sheet_.needs_frame() || sheet_.dragging())
+      clipped(controls_.read(field), area, 14, ink_);
+    else
+      fields_[field] = area;
+  }
+  const float y = r.bottom() - footer + 2;
+  const float height = std::min(46.0f, footer - 4);
+  float x = r.x + 12;
+  if (single) {
+    if (first > 0)
+      button({x, y, 42, height}, "ArrowLeft", "Previous field", blue_,
+             [this, first] { focus_poll(static_cast<Field>(Question + first - 1)); });
+    x += 44;
+    if (first + 1 < count) {
+      const Rect next{x, y, 56, height};
+      centered("Next", next, 14, blue_, true);
+      action(next, "Next field", [this, first] { focus_poll(static_cast<Field>(Question + first + 1)); });
+      x += 56;
+    }
+  }
+  if (chat_.poll_options < 4) {
+    const Rect add{x, y, single ? 44.0f : 124.0f, height};
+    glyph("Plus", x + 7, y + height / 2 - 9, 18, blue_);
+    if (!single) text("Add option", x + 31, y + height / 2 - 7, 14, blue_, true);
+    action(add, "Add option", [this] {
+      ++chat_.poll_options;
+      focus_poll(static_cast<Field>(Question + chat_.poll_options));
+    });
+  }
+  const Rect send_button{r.right() - 120, y, 104, height};
+  const bool valid = valid_poll();
+  pill("Send poll", send_button, valid ? color(0x0369a1) : muted_bg_, valid ? white : muted_, 14);
+  if (valid) action(send_button, "Send poll", [this] { submit_poll(); });
+}
+
+void View::request_attachment(AttachmentRequest::Kind kind, int id) {
+  auto complete = [this, reply = chat_.reply](const AttachmentRequest &request,
+                                            const AttachmentResult &result) {
+    const bool accepted = accept_attachment(request, result, reply);
+    controls_.invalidate();
+    return accepted;
+  };
+  const bool started = kind == AttachmentRequest::Share ? attachments.share(id, complete)
+                                                        : attachments.pick(kind, complete);
+  if (!started) {
+    chat_.notify("Finish the current attachment first", "...");
+    return;
+  }
+  if (sheet_active()) dismiss_popup();
+}
+
+bool View::accept_attachment(const AttachmentRequest &request, const AttachmentResult &result,
+                             const std::string &reply) {
+  const auto kind = request.kind;
+  if (!result.error.empty()) {
+    chat_.notify(result.error, "!");
+    return false;
+  }
+  if (kind == AttachmentRequest::Share) return true;
+  if (result.name.empty() || !chat_.thread_open() || chat_.pages.busy()) return false;
+  // Import can finish well after the external picker disappears. Never
+  // replace a newer form or consume a reply composed in the meantime.
+  if ((chat_.popup != Popup::None &&
+       !(chat_.popup == Popup::Attachment && sheet_.dismissing())) ||
+      chat_.reply != reply) {
+    chat_.notify("Attachment cancelled", "!");
+    return false;
+  }
+  const int bytes = result.bytes;
+  const auto size = bytes < 1024 ? std::to_string(bytes) + " B" :
+                    bytes < 1048576 ? std::to_string(bytes / 1024) + " KB" :
+                    std::to_string(bytes / 1048576) + "." +
+                    std::to_string(bytes % 1048576 * 10 / 1048576) + " MB";
+  chat_.send({}, {{"type", kind == AttachmentRequest::Document ? "file" : "photo"},
+                  {"localId", request.file_id}, {"title", result.name},
+                  {"size", size}, {"preview", result.preview}});
+  sheet_ = {};
+  actions_.clear();
+  chat_.selected.clear();
+  return true;
+}
+
 void View::attachment_popup() {
+  const auto create_poll = [this] {
+    chat_.popup = Popup::Poll;
+    actions_.clear();
+    focus_poll(Question);
+  };
+  if (mobile_interactions) {
+    const Rect panel = sheet_panel(284, "Share in chat");
+    const float step = std::max(0.0f, (panel.h - 76) / 4);
+    const auto row = [&](int i) {
+      return Rect{panel.x + 15, panel.y + 59 + i * step, panel.w - 30, step};
+    };
+    menu_row(row(0), "Image", "Photo", [this] { request_attachment(AttachmentRequest::Photo); },
+             sky, step >= 50 ? "Choose from your library" : "");
+    menu_row(row(1), "Camera", "Camera", [this] { request_attachment(AttachmentRequest::Camera); },
+             color(0x009966), step >= 50 ? "Take a photo" : "");
+    menu_row(row(2), "FileText", "File", [this] { request_attachment(AttachmentRequest::Document); },
+             color(0x615fff), step >= 50 ? "Choose a document" : "");
+    menu_row(row(3), "BarChart2", "Create Poll", create_poll,
+             color(0xfe9a00), step >= 50 ? "Ask the group to vote" : "");
+    return;
+  }
   const float width = std::min(208.0f, conversation_.w - 24);
   const float x = std::clamp(attach_button_.right() - width, conversation_.x + 12,
                              conversation_.right() - width - 12);
   const Rect r{x, std::max(8.0f, fields_[Composer].y - 184), width, 168};
   popover(r, "Attachments");
+  const float step = std::min(52.0f, std::max(0.0f, (r.h - 10) / 3));
+  const bool details = step >= 50;
   menu_row(
-      {r.x + 5, r.y + 5, r.w - 10, 52}, "Image", "Photo or Visual",
+      {r.x + 5, r.y + 5, r.w - 10, step}, "Image", "Photo or Visual",
       [this] {
         send({{"type", "photo"},
               {"title", "UI_Concept_Preview.png"},
               {"caption", "✨ Fresh preview from our design board!"}});
       },
-      sky, "Send instant mock card");
+      sky, details ? "Send a sample image" : "");
   menu_row(
-      {r.x + 5, r.y + 57, r.w - 10, 52}, "FileText", "Document File",
+      {r.x + 5, r.y + 5 + step, r.w - 10, step}, "FileText", "Document File",
       [this] {
         send({{"type", "file"}, {"title", "Telemoji_Design_Specs_v2.pdf"}, {"size", "2.4 MB"}});
       },
-      color(0x615fff), "Share spec sheet PDF");
+      color(0x615fff), details ? "Share the sample PDF" : "");
   menu_row(
-      {r.x + 5, r.y + 109, r.w - 10, 52}, "BarChart2", "Create Poll",
-      [this] {
-        chat_.popup = Popup::Poll;
-        controls_.focus(Question);
-      },
-      color(0xfe9a00), "Ask group to vote");
+      {r.x + 5, r.y + 5 + 2 * step, r.w - 10, step}, "BarChart2", "Create Poll",
+      create_poll, color(0xfe9a00), details ? "Ask the group to vote" : "");
 }
 
 void View::submit_poll() {
@@ -1442,6 +2001,10 @@ void View::submit_poll() {
 }
 
 void View::poll_popup() {
+  if (mobile_interactions) {
+    mobile_poll();
+    return;
+  }
   fields_.fill({});
   actions_.clear();
   box(window_, color(0x020618, .54f));
@@ -1494,7 +2057,7 @@ void View::call_popup() {
   const Rect r{(window_.w - width) / 2, (window_.h - height) / 2, width, height};
   const auto &entry = chat_.current();
   shadow(r, color(0x0f172b), 24, color(0x1d293d), 4);
-  centered("🔒 END-TO-END ENCRYPTED: 🦄 🚀 🌈 🎧", {r.x, r.y + 24, r.w, 25}, 11, color(0x38bdf8),
+  centered("Voice call preview", {r.x, r.y + 24, r.w, 25}, 11, color(0x38bdf8),
            true);
   const float avatar_size = std::clamp(height - 220, 48.0f, 96.0f);
   const float avatar_bottom = r.bottom() - 151;
@@ -1502,7 +2065,7 @@ void View::call_popup() {
   avatar(entry, {r.x + (r.w - avatar_size) / 2, avatar_bottom - avatar_size, avatar_size, avatar_size});
   centered(value(entry, "name") + " " + value(entry, "statusEmoji"), {r.x, r.bottom() - 132, r.w, 25}, 18,
            white, true);
-  centered("Ringing...", {r.x, r.bottom() - 104, r.w, 20}, 12, color(0x38bdf8));
+  centered("No call connected", {r.x, r.bottom() - 104, r.w, 20}, 12, color(0x38bdf8));
   const Rect end{r.x + (r.w - 56) / 2, r.bottom() - 76, 56, 56};
   box(end, color(0xff2056), 28);
   out_->save();
@@ -1510,19 +2073,82 @@ void View::call_popup() {
   out_->rotate(135);
   glyph("Phone", -12, -12, 24, white);
   out_->restore();
-  action(end, "End voice call", [this] { chat_.popup = Popup::None; });
+  action(end, "Close call preview", [this] { chat_.popup = Popup::None; });
+}
+
+// Pick the topmost scroll region once. Crossing a panel boundary during
+// a drag must not transfer the gesture to a different viewport.
+View::ScrollTarget View::scroll_target(float x, float y) const {
+  if (chat_.popup == Popup::Settings && settings_body_.contains(x, y))
+    return ScrollTarget::Settings;
+  if (chat_.popup == Popup::Emoji && emoji_list_.contains(x, y))
+    return ScrollTarget::Emoji;
+  if (chat_.popup != Popup::None) return ScrollTarget::None;
+  if (list_.contains(x, y)) return ScrollTarget::Chats;
+  if (timeline_.contains(x, y)) return ScrollTarget::Thread;
+  return ScrollTarget::None;
+}
+
+bool View::scroll_by(ScrollTarget target, float dy) {
+  const auto apply = [](float &offset, float maximum, float delta) {
+    offset = std::clamp(offset + delta, 0.0f, maximum);
+    return delta > 0 ? offset < maximum : offset > 0;
+  };
+  switch (target) {
+  case ScrollTarget::Chats:
+    return chat_.popup == Popup::None && list_.h > 0 && apply(chat_.list_scroll, list_max_, -dy);
+  case ScrollTarget::Thread:
+    // The conversation's origin is at its newest message.
+    return chat_.popup == Popup::None && timeline_.h > 0 &&
+           apply(chat_.scroll_from_bottom, max_scroll_, dy);
+  case ScrollTarget::Emoji:
+    return chat_.popup == Popup::Emoji && apply(chat_.emoji_scroll, emoji_max_, -dy);
+  case ScrollTarget::Settings:
+    return chat_.popup == Popup::Settings && apply(settings_scroll_, settings_max_, -dy);
+  case ScrollTarget::None:
+    return false;
+  }
+  return false;
+}
+
+void View::cancel_pointer() {
+  if (sheet_active()) mouse_x_ = mouse_y_ = -1;
+  if (sheet_.dragging()) sheet_.release(0, true);
+  if (swiping_) dismiss_row();
+  pressed_row_ = -1;
+  fling_.stop();
+  target_ = ScrollTarget::None;
+  pressed_ = touch_dragged_ = false;
+}
+
+bool View::advance_scroll(float ms, bool reduced) {
+  if (reduced || chat_.pages.busy()) fling_.stop();
+  bool advanced = false;
+  fling_.advance(ms, [&](float distance) {
+    advanced = true;
+    return scroll_by(target_, distance);
+  });
+  return advanced;
 }
 
 bool View::input(const gUIkits::Event &e) {
+  if (chat_.pages.busy()) return true;
   using gUIkits::EventType;
   using gUIkits::KeyCode;
   const bool settings = chat_.popup == Popup::Settings;
+  if (sheet_active() && sheet_.needs_frame() &&
+      !(e.type == EventType::KeyDown && e.key == KeyCode::Escape))
+    return true;
   if (e.type == EventType::KeyDown) {
+    cancel_pointer();
     if (e.key == KeyCode::Escape) {
-      if (settings)
+      if (!can_back()) return false;
+      if (active_row_ >= 0)
+        dismiss_row();
+      else if (settings)
         close_settings();
       else if (chat_.popup != Popup::None)
-        chat_.popup = Popup::None;
+        dismiss_popup();
       else if (!chat_.selected.empty())
         chat_.selected.clear();
       else if (compact_)
@@ -1552,6 +2178,8 @@ bool View::input(const gUIkits::Event &e) {
       return true;
     }
     if (e.key == KeyCode::PageUp || e.key == KeyCode::PageDown) {
+      if (sheet_active()) return true;
+      if (active_row_ >= 0) dismiss_row();
       if (settings) {
         const float step = e.key == KeyCode::PageUp ? -settings_body_.h : settings_body_.h;
         settings_scroll_ = std::clamp(settings_scroll_ + step, 0.0f, settings_max_);
@@ -1566,7 +2194,7 @@ bool View::input(const gUIkits::Event &e) {
   }
   if (e.type == EventType::FocusOut) {
     focus_index_ = -1;
-    dragging_ = false;
+    cancel_pointer();
     return false;
   }
   if (e.type == EventType::MouseLeave) {
@@ -1577,18 +2205,44 @@ bool View::input(const gUIkits::Event &e) {
   if (e.type == EventType::MouseMove || e.type == EventType::TouchMove) {
     mouse_x_ = e.x;
     mouse_y_ = e.y;
-    if (dragging_ && (touch_dragged_ || std::abs(e.y - drag_y_) > 3)) {
-      touch_dragged_ = true;
-      if (settings) {
-        settings_scroll_ = std::clamp(settings_scroll_ - e.y + drag_y_, 0.0f, settings_max_);
-      } else if (timeline_.contains(drag_x_, drag_y_)) {
-        chat_.scroll_from_bottom =
-            std::clamp(chat_.scroll_from_bottom + e.y - drag_y_, 0.0f, max_scroll_);
-      } else if (list_.contains(drag_x_, drag_y_)) {
-        chat_.list_scroll = std::clamp(chat_.list_scroll - e.y + drag_y_, 0.0f, list_max_);
-      } else if (emoji_list_.contains(drag_x_, drag_y_)) {
-        chat_.emoji_scroll = std::clamp(chat_.emoji_scroll - e.y + drag_y_, 0.0f, emoji_max_);
+    const float dx = e.x - down_x_, dy = e.y - down_y_;
+    if (sheet_active() && pressed_) {
+      if (sheet_.dragging()) {
+        mouse_x_ = mouse_y_ = -1;
+        sheet_.drag(e.y, e.timestamp_ms);
       }
+      if (std::abs(dx) > 8 || std::abs(dy) > 8) touch_dragged_ = true;
+      return true;
+    }
+    if (pressed_ && pressed_row_ >= 0 && !touch_dragged_ && !row_menu_) {
+      if (std::max(std::abs(dx), std::abs(dy)) < 8) return true;
+      if (std::abs(dx) > std::abs(dy) * 1.25f) {
+        active_row_ = pressed_row_;
+        swiping_ = touch_dragged_ = true;
+        reveal_.begin();
+        actions_.clear();
+        focus_index_ = -1;
+      }
+    }
+    if (swiping_) {
+      reveal_.drag(dx);
+      return true;
+    }
+    if (pressed_ && active_row_ >= 0 && std::max(std::abs(dx), std::abs(dy)) >= 8) {
+      if (row_menu_) {
+        touch_dragged_ = true;
+        return true;
+      }
+      dismiss_row();
+    }
+    // Horizontal motion over a bubble must not turn into a hold or tap.
+    if (mobile_interactions && pressed_ && target_ == ScrollTarget::Thread && std::abs(dx) >= 8)
+      touch_dragged_ = true;
+    if (pressed_ && target_ != ScrollTarget::None &&
+        (touch_dragged_ || std::abs(e.y - drag_y_) > 3)) {
+      touch_dragged_ = true;
+      velocity_.move(e.y, e.timestamp_ms);
+      scroll_by(target_, e.y - drag_y_);
       drag_y_ = e.y;
     }
     hovered_message_.clear();
@@ -1601,53 +2255,82 @@ bool View::input(const gUIkits::Event &e) {
     return true;
   }
   if (e.type == EventType::MouseWheel) {
-    const float steps = e.delta_y * 48;
-    if (settings) {
-      if (settings_body_.contains(e.x, e.y))
-        settings_scroll_ = std::clamp(settings_scroll_ - steps, 0.0f, settings_max_);
-    } else if (emoji_list_.contains(e.x, e.y)) {
-      chat_.emoji_scroll = std::clamp(chat_.emoji_scroll - steps, 0.0f, emoji_max_);
-    } else if (list_.contains(e.x, e.y)) {
-      chat_.list_scroll = std::clamp(chat_.list_scroll - steps, 0.0f, list_max_);
-    } else if (timeline_.contains(e.x, e.y)) {
-      chat_.scroll_from_bottom = std::clamp(chat_.scroll_from_bottom + steps, 0.0f, max_scroll_);
-    }
+    cancel_pointer();
+    dismiss_row();
+    scroll_by(scroll_target(e.x, e.y), e.delta_y * 48);
     return true;
   }
   if (e.type == EventType::TouchStart ||
       (e.type == EventType::MouseDown && e.button == gUIkits::MouseButton::Left)) {
+    const bool stopping = fling_.running();
+    cancel_pointer();
     pressed_ = true;
-    touch_dragged_ = false;
-    if (settings ? (settings_max_ > 0 && settings_body_.contains(e.x, e.y))
-                 : ((compact_ || e.type == EventType::TouchStart) &&
-                    chat_.popup != Popup::Call && chat_.popup != Popup::Poll &&
-                    (list_.contains(e.x, e.y) || timeline_.contains(e.x, e.y) ||
-                     emoji_list_.contains(e.x, e.y)))) {
-      drag_x_ = e.x;
+    touch_dragged_ = stopping;
+    down_x_ = e.x;
+    down_y_ = e.y;
+    if (sheet_active()) {
+      if (sheet_bounds_.contains(e.x, e.y) && e.y < sheet_bounds_.y + 56 &&
+          e.x < sheet_bounds_.right() - 56)
+        sheet_.begin_drag(e.y, sheet_bounds_.h, e.timestamp_ms);
+      return true;
+    }
+    if (settings || compact_ || mobile_interactions || e.type == EventType::TouchStart) {
+      target_ = row_menu_ ? ScrollTarget::None : scroll_target(e.x, e.y);
+      if (mobile_interactions && target_ == ScrollTarget::Chats) {
+        pressed_row_ = row_at(e.x, e.y);
+        if (active_row_ >= 0 && pressed_row_ != active_row_) pressed_row_ = -1;
+      }
       drag_y_ = e.y;
-      dragging_ = true;
-      touch_dragged_ = false;
+      velocity_.reset(e.y, e.timestamp_ms);
     }
     return false;
   }
   if (e.type != EventType::MouseUp && e.type != EventType::TouchEnd)
     return false;
-  dragging_ = false;
   if (!pressed_ || (e.type == EventType::MouseUp && e.button != gUIkits::MouseButton::Left))
     return false;
   pressed_ = false;
+  if (sheet_active()) mouse_x_ = mouse_y_ = -1;
+  if (sheet_.dragging()) {
+    const bool cancelled = e.x == -1 && e.y == -1 && e.timestamp_ms == 0;
+    sheet_.release(e.timestamp_ms, cancelled);
+    return true;
+  }
+  if (swiping_) {
+    const bool cancelled = e.x == -1 && e.y == -1 && e.timestamp_ms == 0;
+    if (!cancelled) reveal_.drag(e.x - down_x_);
+    swipe_feedback_ = reveal_.release(cancelled);
+    swiping_ = touch_dragged_ = false;
+    if (!reveal_.open() && !reveal_.settling()) dismiss_row();
+    return true;
+  }
   if (touch_dragged_) {
+    if (mobile_interactions && target_ != ScrollTarget::None && e.timestamp_ms > 0)
+      fling_.start(velocity_.release(e.timestamp_ms));
     touch_dragged_ = false;
     return true;
   }
+  if (!window_.contains(e.x, e.y)) return true;
   focus_index_ = -1;
   for (auto it = actions_.rbegin(); it != actions_.rend(); ++it) {
-    if (!it->area.contains(e.x, e.y))
+    if (!it->area.contains(e.x, e.y) ||
+        ((active_row_ >= 0 || sheet_active()) && !it->area.contains(down_x_, down_y_)))
       continue;
     if (settings && &*it != &actions_.front() && !settings_body_.contains(e.x, e.y))
       continue;
     auto apply = it->apply;
     apply();
+    return true;
+  }
+  if (active_row_ >= 0) {
+    actions_.clear();
+    if (!row_menu_) reveal_.close();
+    if (!reveal_.settling()) dismiss_row();
+    return true;
+  }
+  if (sheet_active()) {
+    if (!sheet_bounds_.contains(down_x_, down_y_) && !sheet_bounds_.contains(e.x, e.y))
+      dismiss_popup();
     return true;
   }
   if (!settings && chat_.popup != Popup::Call && chat_.popup != Popup::Poll)

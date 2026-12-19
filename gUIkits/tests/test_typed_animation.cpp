@@ -35,7 +35,7 @@ suite("gUIkits typed AnimationManager core") {
         check(strength == style_property_descriptor(StylePropertyId::ImageTintStrength));
         check(color == style_property_descriptor(StylePropertyId::ImageTintColor));
         check_true(cmeta_type_equal(strength->type, &cmeta_type_float));
-        check_true(cmeta_type_equal(color->type, &stun::graphics::cmeta_type_color));
+        check_true(cmeta_type_equal(color->type, &gUIkits::graphics::cmeta_type_color));
         check(strength->domain == StylePropertyDomain::UnitInterval);
         check(color->domain == StylePropertyDomain::UnitInterval);
         check_true((strength->flags & STYLE_PROPERTY_ANIMATABLE) != 0u);
@@ -252,7 +252,7 @@ suite("gUIkits typed AnimationManager core") {
 
         std::vector<TypedAnimationPoint> mixed = {
             {0.0f, {&cmeta_type_float, TransitionStorage{0.0f}}},
-            {1.0f, {&stun::graphics::cmeta_type_color,
+            {1.0f, {&gUIkits::graphics::cmeta_type_color,
                     TransitionStorage{Color{1.0f, 1.0f, 1.0f, 1.0f}}}},
         };
         check_false(manager.start_typed(
@@ -275,9 +275,9 @@ suite("gUIkits typed AnimationManager core") {
         if (!background) return;
 
         std::vector<TypedAnimationPoint> colors = {
-            {0.0f, {&stun::graphics::cmeta_type_color,
+            {0.0f, {&gUIkits::graphics::cmeta_type_color,
                     TransitionStorage{Color{1.0f, 0.0f, 0.0f, 0.25f}}}},
-            {1.0f, {&stun::graphics::cmeta_type_color,
+            {1.0f, {&gUIkits::graphics::cmeta_type_color,
                     TransitionStorage{Color{0.0f, 0.0f, 1.0f, 0.75f}}}},
         };
         check_true(manager.start_typed(

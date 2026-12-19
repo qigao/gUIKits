@@ -15,7 +15,7 @@
 #include <algorithm>
 #include <graphics/svg_path_format.h>
 
-namespace stun::graphics {
+namespace gUIkits::graphics {
 
 inline constexpr float geometry_pi = 3.14159265358979f;
 
@@ -811,4 +811,4 @@ inline size_t geometry_type_index(const Geometry& geom) {
     return geom.index();
 }
 
-} // namespace stun::graphics
+} // namespace gUIkits::graphics

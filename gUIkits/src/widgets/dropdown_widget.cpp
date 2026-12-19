@@ -179,12 +179,12 @@ void DropdownWidget::render_arrow(RenderCommandList& commands, const Element& el
 
   char path[128];
   if (open_) {
-    stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+    gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
              cx - arrow_size / 2, cy + 2,
              cx, cy - 3,
              cx + arrow_size / 2, cy + 2);
   } else {
-    stun::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+    gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
              cx - arrow_size / 2, cy - 2,
              cx, cy + 3,
              cx + arrow_size / 2, cy - 2);
@@ -257,7 +257,7 @@ void DropdownWidget::render_dropdown(RenderCommandList& commands, const Element&
       float cx = dropdown_x + dropdown_w - padding - 6;
       float cy = item_y + item_height / 2;
       char check_path[128];
-      stun::graphics::format_svg_path(check_path, sizeof(check_path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
+      gUIkits::graphics::format_svg_path(check_path, sizeof(check_path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g",
                cx - 4, cy,
                cx - 1, cy + 3,
                cx + 4, cy - 3);
@@ -351,8 +351,8 @@ bool DropdownWidget::handle_event(const Event& event, Element& elem) {
       return false;
 
     case EventType::MouseDown: {
-      const stun::graphics::Vec2 local_pos =
-          detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+      const gUIkits::graphics::Vec2 local_pos =
+          detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
       float local_x = local_pos.x;
       float local_y = local_pos.y;
 
@@ -378,8 +378,8 @@ bool DropdownWidget::handle_event(const Event& event, Element& elem) {
     case EventType::MouseMove: {
       if (!open_) return false;
 
-      const stun::graphics::Vec2 local_pos =
-          detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+      const gUIkits::graphics::Vec2 local_pos =
+          detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
       (void)local_pos;
 
       // Check if within dropdown bounds

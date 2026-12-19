@@ -1,13 +1,13 @@
 /*
- * Stun tree - Node Implementation
+ * gUIkits tree - Node Implementation
  */
 
-#include <stun/tree/node.h>
-#include <stun/tree/group.h>
+#include <gUIkits/tree/node.h>
+#include <gUIkits/tree/group.h>
 #include <algorithm>
 #include <limits>
 
-namespace stun::tree {
+namespace gUIkits::tree {
 
 // ============================================================================
 // Constructor / Destructor
@@ -344,4 +344,4 @@ bool Node::set_animated_property(PropertyID pid, const AnimValue& value) {
     }
 }
 
-} // namespace stun::tree
+} // namespace gUIkits::tree

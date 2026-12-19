@@ -2,7 +2,7 @@
 
 此目录中的 conformance fixtures 用于验证 `gUIkits` 是否能承载 `shadcn` 常见组件所依赖的高频 CSS / state 语义。
 
-应用可使用 `gUIkits_shadcn` 加载原生组件样式与亮色、暗色主题。[shadcn/ui 示例](../examples/shadcn_gallery/README.md)
+应用可使用 `gUIkits::shadcn_styles()` 加载原生组件样式与亮色、暗色主题。[shadcn/ui 示例](../examples/shadcn_gallery/README.md)
 
 ## Ready scope
 

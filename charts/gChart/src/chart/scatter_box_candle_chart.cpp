@@ -189,7 +189,7 @@ void renderBoxplot(const SeriesModel& seriesModel, RenderContext& ctx) {
             const float yMax = cart.yAxis->dataToCoord(vMax);
 
             char buf[256];
-            stun::graphics::format_svg_path(buf, sizeof(buf),
+            gUIkits::graphics::format_svg_path(buf, sizeof(buf),
                 "M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f",
                 cx, yMax, cx, yQ3,
                 cx, yQ1, cx, yMin,
@@ -239,7 +239,7 @@ void renderBoxplot(const SeriesModel& seriesModel, RenderContext& ctx) {
             const float xMax = cart.xAxis->dataToCoord(vMax);
 
             char buf[256];
-            stun::graphics::format_svg_path(buf, sizeof(buf),
+            gUIkits::graphics::format_svg_path(buf, sizeof(buf),
                 "M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f",
                 xMin, cy, xQ1, cy,
                 xQ3, cy, xMax, cy,
@@ -690,7 +690,7 @@ void renderCustom(const SeriesModel& seriesModel, RenderContext& ctx) {
             const zr::Color col = item.visualColor.value_or(sColor);
 
             char buf[256];
-            stun::graphics::format_svg_path(buf, sizeof(buf),
+            gUIkits::graphics::format_svg_path(buf, sizeof(buf),
                 "M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f M %.3f %.3f L %.3f %.3f",
                 px, yTop, px, yBot,
                 px - capHalf, yTop, px + capHalf, yTop,

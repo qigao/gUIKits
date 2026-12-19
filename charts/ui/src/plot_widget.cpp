@@ -13,10 +13,10 @@
 namespace charts::ui {
 namespace {
 
-class CommandListRenderer final : public stun::graphics::Renderer {
+class CommandListRenderer final : public gUIkits::graphics::Renderer {
  public:
   CommandListRenderer(gUIkits::RenderCommandList& commands, float width,
-                      float height, const stun::graphics::Transform& base_transform)
+                      float height, const gUIkits::graphics::Transform& base_transform)
       : commands_(commands),
         viewport_{0.0f, 0.0f, width, height},
         base_transform_(base_transform) {}
@@ -27,7 +27,7 @@ class CommandListRenderer final : public stun::graphics::Renderer {
   void save() override { commands_.save(); }
   void restore() override { commands_.restore(); }
   void reset() override { commands_.set_transform(base_transform_); }
-  void set_transform(const stun::graphics::Transform& transform) override {
+  void set_transform(const gUIkits::graphics::Transform& transform) override {
     commands_.set_transform(transform);
   }
   void translate(float x, float y) override { commands_.translate(x, y); }
@@ -45,44 +45,44 @@ class CommandListRenderer final : public stun::graphics::Renderer {
   void set_global_alpha(float alpha) override {
     commands_.set_global_alpha(alpha);
   }
-  void set_shadow(const stun::graphics::Shadow& shadow) override {
+  void set_shadow(const gUIkits::graphics::Shadow& shadow) override {
     commands_.set_shadow(shadow);
   }
   void clear_shadow() override { commands_.clear_shadow(); }
-  void set_blur(const stun::graphics::BlurFilter& blur) override {
+  void set_blur(const gUIkits::graphics::BlurFilter& blur) override {
     commands_.set_blur(blur);
   }
   void clear_blur() override { commands_.clear_blur(); }
-  void fill_path(const std::string& path, const stun::graphics::Paint& paint) override {
+  void fill_path(const std::string& path, const gUIkits::graphics::Paint& paint) override {
     commands_.fill_path(path, paint);
   }
-  void stroke_path(const std::string& path, const stun::graphics::Paint& paint,
+  void stroke_path(const std::string& path, const gUIkits::graphics::Paint& paint,
                    float width) override {
     commands_.stroke_path(path, paint, width);
   }
   void draw_line(float x1, float y1, float x2, float y2,
-                 const stun::graphics::Paint& paint, float width) override {
+                 const gUIkits::graphics::Paint& paint, float width) override {
     commands_.draw_line(x1, y1, x2, y2, paint, width);
   }
   void draw_rect(float x, float y, float width, float height, float radius,
-                 const stun::graphics::Paint& fill, const stun::graphics::Paint& stroke,
+                 const gUIkits::graphics::Paint& fill, const gUIkits::graphics::Paint& stroke,
                  float stroke_width) override {
     commands_.draw_rect(x, y, width, height, radius, fill, stroke,
                         stroke_width);
   }
-  void draw_circle(float x, float y, float radius, const stun::graphics::Paint& fill,
-                   const stun::graphics::Paint& stroke, float stroke_width) override {
+  void draw_circle(float x, float y, float radius, const gUIkits::graphics::Paint& fill,
+                   const gUIkits::graphics::Paint& stroke, float stroke_width) override {
     commands_.draw_circle(x, y, radius, fill, stroke, stroke_width);
   }
   void draw_ellipse(float x, float y, float radius_x, float radius_y,
-                    const stun::graphics::Paint& fill, const stun::graphics::Paint& stroke,
+                    const gUIkits::graphics::Paint& fill, const gUIkits::graphics::Paint& stroke,
                     float stroke_width) override {
     commands_.draw_ellipse(x, y, radius_x, radius_y, fill, stroke,
                            stroke_width);
   }
   void draw_text(const std::string& value, float x, float y,
                  const std::string& font, float size, bool bold,
-                 const stun::graphics::Color& color) override {
+                 const gUIkits::graphics::Color& color) override {
     commands_.draw_text(value, x, y, font, size, bold, color);
   }
   void draw_image(const std::string& source, float x, float y, float width,
@@ -97,54 +97,54 @@ class CommandListRenderer final : public stun::graphics::Renderer {
                      float height) override {
     commands_.draw_svg_data(data, x, y, width, height);
   }
-  void clear(const stun::graphics::Color&) override {}
-  stun::graphics::Bounds viewport() const override { return viewport_; }
-  stun::graphics::RendererCapabilities capabilities() const override { return {}; }
+  void clear(const gUIkits::graphics::Color&) override {}
+  gUIkits::graphics::Bounds viewport() const override { return viewport_; }
+  gUIkits::graphics::RendererCapabilities capabilities() const override { return {}; }
   bool supports_retained_mode() const override { return false; }
-  void remove_cached(stun::graphics::PaintHandle) override {}
-  stun::graphics::PaintHandle push_rect(float, float, float, float, float,
-                              const stun::graphics::Paint&, const stun::graphics::Paint&, float,
-                              const stun::graphics::Transform&, float) override {
+  void remove_cached(gUIkits::graphics::PaintHandle) override {}
+  gUIkits::graphics::PaintHandle push_rect(float, float, float, float, float,
+                              const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float,
+                              const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_circle(float, float, float, const stun::graphics::Paint&,
-                                const stun::graphics::Paint&, float,
-                                const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_circle(float, float, float, const gUIkits::graphics::Paint&,
+                                const gUIkits::graphics::Paint&, float,
+                                const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_ellipse(float, float, float, float,
-                                 const stun::graphics::Paint&, const stun::graphics::Paint&, float,
-                                 const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_ellipse(float, float, float, float,
+                                 const gUIkits::graphics::Paint&, const gUIkits::graphics::Paint&, float,
+                                 const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_polygon(int, float, const stun::graphics::Paint&,
-                                 const stun::graphics::Paint&, float,
-                                 const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_polygon(int, float, const gUIkits::graphics::Paint&,
+                                 const gUIkits::graphics::Paint&, float,
+                                 const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_star(int, float, float, const stun::graphics::Paint&,
-                              const stun::graphics::Paint&, float,
-                              const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_star(int, float, float, const gUIkits::graphics::Paint&,
+                              const gUIkits::graphics::Paint&, float,
+                              const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  stun::graphics::PaintHandle push_path(const std::string&, const stun::graphics::Paint&,
-                              const stun::graphics::Paint&, float,
-                              const stun::graphics::Transform&, float) override {
+  gUIkits::graphics::PaintHandle push_path(const std::string&, const gUIkits::graphics::Paint&,
+                              const gUIkits::graphics::Paint&, float,
+                              const gUIkits::graphics::Transform&, float) override {
     return nullptr;
   }
-  void update_transform(stun::graphics::PaintHandle,
-                        const stun::graphics::Transform&) override {}
+  void update_transform(gUIkits::graphics::PaintHandle,
+                        const gUIkits::graphics::Transform&) override {}
 
  private:
   gUIkits::RenderCommandList& commands_;
-  stun::graphics::Bounds viewport_;
-  stun::graphics::Transform base_transform_;
+  gUIkits::graphics::Bounds viewport_;
+  gUIkits::graphics::Transform base_transform_;
 };
 
 class PlotWidget final : public gUIkits::Widget {
  public:
   PlotWidget(std::shared_ptr<PlotScene> instance,
-                     stun::tree::Group* plot, float width, float height,
+                     gUIkits::tree::Group* plot, float width, float height,
                      bool perform_layout)
       : instance_(std::move(instance)), width_(width), height_(height) {
     if (!instance_ || !plot) {
@@ -174,7 +174,7 @@ class PlotWidget final : public gUIkits::Widget {
     const float tx = (element.width() - canvas_width * scale) / 2.0f;
     const float ty = (element.height() - canvas_height * scale) / 2.0f;
     const auto base_transform =
-        stun::graphics::make_translation(tx, ty) * stun::graphics::make_scale(scale, scale);
+        gUIkits::graphics::make_translation(tx, ty) * gUIkits::graphics::make_scale(scale, scale);
     commands.save();
     commands.clip_rect(0.0f, 0.0f, element.width(), element.height());
     commands.translate(tx, ty);
@@ -214,7 +214,7 @@ class PlotWidget final : public gUIkits::Widget {
 }  // namespace
 
 std::unique_ptr<gUIkits::Widget> create_plot_widget(
-    std::shared_ptr<PlotScene> instance, stun::tree::Group* plot, float width,
+    std::shared_ptr<PlotScene> instance, gUIkits::tree::Group* plot, float width,
     float height, bool perform_layout) {
   return std::make_unique<PlotWidget>(std::move(instance), plot, width,
                                               height, perform_layout);

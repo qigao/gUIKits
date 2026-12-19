@@ -393,13 +393,13 @@
         }
         value = {&cmeta_type_float, TransitionStorage{scalar}};
       } else if (detail::style_value_type_matches(
-                     property.type, &stun::graphics::cmeta_type_color)) {
+                     property.type, &gUIkits::graphics::cmeta_type_color)) {
         Color color;
         if (!detail::style_property_read(
-                property, style, &stun::graphics::cmeta_type_color, &color)) {
+                property, style, &gUIkits::graphics::cmeta_type_color, &color)) {
           return false;
         }
-        value = {&stun::graphics::cmeta_type_color, TransitionStorage{color}};
+        value = {&gUIkits::graphics::cmeta_type_color, TransitionStorage{color}};
       } else {
         return false;
       }
@@ -564,7 +564,7 @@
       const bool color_target = std::all_of(
           targets.begin(), targets.end(), [](const auto* target) {
             return target && detail::style_value_type_matches(
-                                 target->type, &stun::graphics::cmeta_type_color);
+                                 target->type, &gUIkits::graphics::cmeta_type_color);
           });
       if (color_target && property != "box-shadow" &&
           !detail::parse_css_color_literal(value).is_concrete()) {

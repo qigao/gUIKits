@@ -9,7 +9,7 @@
 #include <map>
 #include <sstream>
 
-namespace stun::expression {
+namespace gUIkits::expression {
 
 struct Expr::Impl {
     struct CachedProgram {
@@ -131,4 +131,4 @@ std::string Expr::format_number(double v) {
     return s;
 }
 
-} // namespace stun::expression
+} // namespace gUIkits::expression

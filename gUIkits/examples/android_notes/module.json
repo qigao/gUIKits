@@ -1,20 +1,47 @@
 {
   "targets": {
+    "guikits_notes_screen": {
+      "kind": "static",
+      "sources": { "files": ["notes_screen.cpp"] },
+      "public": { "deps": ["gUIkits_widgets", "guikits_runtime"] }
+    },
+    "guikits_notes_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["notes_screen_test.cpp"] },
+      "private": { "deps": ["guikits_notes_screen"] }
+    },
+    "guikits_ios_notes": {
+      "kind": "executable",
+      "when": { "os": "ios", "arch": "arm64" },
+      "sources": { "files": ["ios/ios_host.cpp"] },
+      "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
+      "private": {
+        "deps": ["guikits_notes_screen", "gcanvas_renderer", "guikits_ios_presentation"],
+        "linkFlags": ["-Wl,-rpath,@executable_path/Frameworks", "-framework", "UIKit",
+                      "-framework", "CoreText", "-framework", "UserNotifications"]
+      }
+    },
     "guikits_android_notes": {
       "kind": "shared",
       "when": { "os": "android", "arch": "arm64" },
       "sources": { "files": ["notes_host.cpp"] },
       "private": {
-        "deps": [
-                 "gUIkits_widgets",
-                 "gUIkits_daisyui",
-                 "gcanvas_renderer",
-                 "gcanvas_android_egl"
-               ],
+        "deps": ["guikits_notes_screen", "guikits_android_presentation"],
         "libDirs": ["$vcpkgConfig/lib"],
         "libs": ["android", "log", "dl"],
         "linkFlags": ["-Wl,-z,max-page-size=16384"]
       }
+    }
+  },
+  "tests": {
+    "pocket_notes": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "name": "test_pocket_notes_markdown",
+      "labels": ["example", "guikits", "markdown"],
+      "program": "${artifact:guikits_notes_test}",
+      "args": ["$moduledir/src/main/assets"]
     }
   }
 }

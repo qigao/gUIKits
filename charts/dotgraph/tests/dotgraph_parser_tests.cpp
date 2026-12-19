@@ -6,8 +6,8 @@
 #include "dotgraph/guikits_dotgraph.h"
 #include "dotgraph_renderer.h"
 
-#include <stun/tree/component.h>
-#include <stun/tree/svg.h>
+#include <gUIkits/tree/component.h>
+#include <gUIkits/tree/svg.h>
 
 #include "gUIkits/box.h"
 #include "gUIkits/element.h"

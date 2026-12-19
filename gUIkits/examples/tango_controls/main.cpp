@@ -102,7 +102,7 @@ int map_input(const tui_event_t* event) {
 
 bool mouse_update(const tui_event_t* event, void* model) {
     auto& host = *static_cast<Host*>(model);
-    using namespace stun::graphics::tango;
+    using namespace gUIkits::graphics::tango;
     using gUIkits::Event;
     using gUIkits::MouseButton;
     // Hit test the center of the terminal cell in gUIkits layout coordinates.
@@ -179,7 +179,7 @@ int main() {
             throw std::runtime_error("Could not create the Tango app");
 
         host.mailbox = tui_app_async_queue(app.get());
-        auto renderer = stun::graphics::tango::create_renderer(tui_app_terminal(app.get()));
+        auto renderer = gUIkits::graphics::tango::create_renderer(tui_app_terminal(app.get()));
         tango_demo::Application ui(*renderer);
         QueueClock clock(host.mailbox);
         host.ui = &ui;

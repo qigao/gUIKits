@@ -214,7 +214,7 @@ void CalendarWidget::render_header(RenderCommandList& commands, const Element& e
 
   // Prev arrow (filled triangle)
   char prev_path[128];
-  stun::graphics::format_svg_path(prev_path, sizeof(prev_path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+  gUIkits::graphics::format_svg_path(prev_path, sizeof(prev_path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
            padding + 14, header_h / 2 - 6,
            padding + 14, header_h / 2 + 6,
            padding + 8, header_h / 2);
@@ -222,7 +222,7 @@ void CalendarWidget::render_header(RenderCommandList& commands, const Element& e
   // Next arrow (filled triangle)
   float nx = elem.width() - padding - 8;
   char next_path[128];
-  stun::graphics::format_svg_path(next_path, sizeof(next_path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
+  gUIkits::graphics::format_svg_path(next_path, sizeof(next_path), "M %.4g %.4g L %.4g %.4g L %.4g %.4g Z",
            nx - 6, header_h / 2 - 6,
            nx - 6, header_h / 2 + 6,
            nx, header_h / 2);
@@ -336,8 +336,8 @@ void CalendarWidget::render_selected_day(RenderCommandList& commands, const Elem
 
 bool CalendarWidget::handle_event(const Event& event, Element& elem) {
   const auto metrics = calendar_grid_metrics(elem);
-  const stun::graphics::Vec2 local_pos =
-      detail::css_render_to_local(&elem, stun::graphics::Vec2(event.x, event.y));
+  const gUIkits::graphics::Vec2 local_pos =
+      detail::css_render_to_local(&elem, gUIkits::graphics::Vec2(event.x, event.y));
   float local_x = local_pos.x, local_y = local_pos.y;
 
   if (event.type == EventType::MouseMove) {

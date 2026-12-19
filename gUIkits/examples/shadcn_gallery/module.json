@@ -5,7 +5,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["gallery.cpp"] },
       "public": { "deps": ["gUIkits_widgets"] },
-      "private": { "deps": ["gUIkits_shadcn", "gCharts"] },
+      "private": { "deps": ["gCharts"] },
       "runtimeBins": [
         "shadcn-gallery.xml", "shadcn-gallery.styles.json", "shadcn-gallery.toad",
         "$root/gUIkits/examples/fonts/studio-code-sc.otf", "$root/gUIkits/examples/fonts/OFL-Noto.txt"

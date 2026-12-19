@@ -240,7 +240,7 @@ spec("gUIkits decorative paths use the Tango capability profile") {
         std::unique_ptr<tui_buffer_t, decltype(&tui_buffer_destroy)> buffer(
             tui_buffer_create(40, 8), &tui_buffer_destroy);
         check(buffer != nullptr);
-        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
+        auto renderer = gUIkits::graphics::tango::create_buffer_renderer(buffer.get());
         check(renderer != nullptr);
         check_false(renderer->capabilities().path_drawing);
 
@@ -259,12 +259,12 @@ spec("gUIkits decorative paths use the Tango capability profile") {
 
 spec("Tango text layout") {
     it("keeps text backgrounds and bold weight across a terminal panel") {
-        using stun::graphics::Color;
-        using stun::graphics::Paint;
+        using gUIkits::graphics::Color;
+        using gUIkits::graphics::Paint;
         std::unique_ptr<tui_buffer_t, decltype(&tui_buffer_destroy)> buffer(
             tui_buffer_create(8, 3), &tui_buffer_destroy);
         check(buffer != nullptr);
-        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
+        auto renderer = gUIkits::graphics::tango::create_buffer_renderer(buffer.get());
         renderer->begin_frame(64, 48, 1);
         renderer->clear(Color::Blue);
         renderer->draw_rect(16, 16, 16, 16, 0, Paint::solid(Color::Red), Paint::none(), 0);
@@ -285,12 +285,12 @@ spec("Tango text layout") {
     }
 
     it("uses rounded box glyphs and clips the original border") {
-        using stun::graphics::Color;
-        using stun::graphics::Paint;
+        using gUIkits::graphics::Color;
+        using gUIkits::graphics::Paint;
         std::unique_ptr<tui_buffer_t, decltype(&tui_buffer_destroy)> buffer(
             tui_buffer_create(8, 4), &tui_buffer_destroy);
         check(buffer != nullptr);
-        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
+        auto renderer = gUIkits::graphics::tango::create_buffer_renderer(buffer.get());
         renderer->begin_frame(64, 64, 1);
         renderer->clear(Color::Blue);
         renderer->clip_rect(16, 0, 48, 64);
@@ -307,12 +307,12 @@ spec("Tango text layout") {
         std::unique_ptr<tui_buffer_t, decltype(&tui_buffer_destroy)> buffer(
             tui_buffer_create(10, 2), &tui_buffer_destroy);
         check(buffer != nullptr);
-        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
+        auto renderer = gUIkits::graphics::tango::create_buffer_renderer(buffer.get());
         const std::string text = "Ae\xCC\x81\xE4\xB8\xAD";
-        stun::graphics::TextMetrics metrics{};
+        gUIkits::graphics::TextMetrics metrics{};
         check(renderer->measure_text(text, "", 16, false, metrics));
-        check_equal(metrics.width, 4.0f * stun::graphics::tango::cell_width);
-        check_equal(metrics.height, 1.0f * stun::graphics::tango::cell_height);
+        check_equal(metrics.width, 4.0f * gUIkits::graphics::tango::cell_width);
+        check_equal(metrics.height, 1.0f * gUIkits::graphics::tango::cell_height);
 
         renderer->begin_frame(80, 32, 1);
         renderer->draw_text(text, 0, 0, "", 16, false, {1, 1, 1, 1});
@@ -331,11 +331,11 @@ spec("gUIkits MarkdownWidget through Tango async transport and cell renderer") {
             tui_buffer_create(14, 8), &tui_buffer_destroy);
         check(buffer != nullptr);
         if (!buffer) return;
-        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
+        auto renderer = gUIkits::graphics::tango::create_buffer_renderer(buffer.get());
         check(renderer != nullptr);
         if (!renderer) return;
 
-        const stun::graphics::Color color(1.0f, 1.0f, 1.0f);
+        const gUIkits::graphics::Color color(1.0f, 1.0f, 1.0f);
         const auto draw = [&](const std::string& str, int col, int row) {
             renderer->draw_text(str, static_cast<float>(col * 8),
                 static_cast<float>(row * 16), "", 14.0f, false, color);
@@ -399,9 +399,9 @@ spec("gUIkits MarkdownWidget through Tango async transport and cell renderer") {
         check(buffer != nullptr);
         if (!buffer) return;
 
-        auto renderer = stun::graphics::tango::create_buffer_renderer(buffer.get());
+        auto renderer = gUIkits::graphics::tango::create_buffer_renderer(buffer.get());
         check(renderer != nullptr);
-        check(stun::graphics::tango::create_buffer_renderer(nullptr) == nullptr);
+        check(gUIkits::graphics::tango::create_buffer_renderer(nullptr) == nullptr);
         if (!renderer) return;
 
         gUIkits::Box box(renderer.get());
@@ -484,7 +484,7 @@ spec("gUIkits MarkdownWidget through Tango async transport and cell renderer") {
         check(host->child_count() == 1u);
         if (host->child_count() == 1u) {
             const auto* p = host->child_at(0u);
-            check(p->has_class(stun::graphics::Symbol("md-p")));
+            check(p->has_class(gUIkits::graphics::Symbol("md-p")));
             check(p->text() == "A中B");
         }
 
@@ -549,7 +549,7 @@ spec("gUIkits MarkdownWidget through Tango async transport and cell renderer") {
         terminal->color_mode = TUI_COLOR_TRUECOLOR;
         terminal->write_output = mock_terminal_write;
 
-        auto renderer = stun::graphics::tango::create_renderer(terminal);
+        auto renderer = gUIkits::graphics::tango::create_renderer(terminal);
         check(renderer != nullptr);
         if (!renderer) {
             terminal->initialized = false;
@@ -4079,9 +4079,9 @@ spec("gUIkits MarkdownWidget through Tango async transport and cell renderer") {
         check(widget->markdown() == source);
         check(host->child_count() == 3u);
         if (host->child_count() == 3u) {
-            check(host->child_at(0u)->has_class(stun::graphics::Symbol("h1")));
-            check(host->child_at(1u)->has_class(stun::graphics::Symbol("md-table")));
-            check(host->child_at(2u)->has_class(stun::graphics::Symbol("md-code-block")));
+            check(host->child_at(0u)->has_class(gUIkits::graphics::Symbol("h1")));
+            check(host->child_at(1u)->has_class(gUIkits::graphics::Symbol("md-table")));
+            check(host->child_at(2u)->has_class(gUIkits::graphics::Symbol("md-code-block")));
         }
         gUIkits::Box reference(nullptr);
         auto* root_reference = reference.create("div", "reference");
