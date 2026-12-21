@@ -7,6 +7,8 @@
  * copied text/elements. No alternate grammar or fallback.
  */
 #include <gUIkits/widgets/markdown_widget.h>
+#include <gUIkits/widgets/markdown_viewport.h>
+#include "../text_layout_internal.h"
 #include <gUIkits/box.h>
 #include <gUIkits/element.h>
 #include <gUIkits/syntax_highlighter.h>
@@ -490,6 +492,15 @@ void project(const ui_rich_document_view& view,
 }
 
 } // namespace
+
+std::size_t MarkdownViewport::prose_chunk_size(std::string_view text, std::size_t target) {
+    if (text.size() <= target) return text.size();
+    const auto space = text.substr(0, target).find_last_of(" \t\n");
+    if (space != text.npos && space > target / 2) target = space + 1;
+    // Keep malformed input together for the parser's normal validation.
+    const auto prefix = detail::grapheme_prefix(text, std::max<std::size_t>(1, target));
+    return prefix ? prefix : text.size();
+}
 
 MarkdownWidget::MarkdownWidget(const std::string& markdown,
                                std::size_t max_render_elements)

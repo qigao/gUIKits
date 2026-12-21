@@ -1,4 +1,4 @@
-#include <gUIkits/text_layout.h>
+#include "text_layout_internal.h"
 #include <gUIkits/render_command.h>
 #include <gUIkits/text_util.h>
 #include <unicode.h>
@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <sstream>
 #include <stdexcept>
+#include <string_view>
 
 namespace gUIkits {
 
@@ -15,6 +16,7 @@ namespace {
 
 thread_local TextMeasureFn g_active_text_measure_fn = nullptr;
 thread_local void* g_active_text_measure_user = nullptr;
+thread_local detail::FrameTextCache* g_frame_cache = nullptr;
 
 bool try_measure_real_width(const ComputedStyle* style, const std::string& text,
                             float& out_width) {
@@ -157,16 +159,43 @@ bool grapheme_is_unicode_whitespace(vstr cluster) {
   return saw_scalar;
 }
 
+// Salts validates the whole supplied span on each call. At a known
+// grapheme boundary only the next cluster and its lookahead are needed.
+// Grow the span for long combining/ZWJ sequences, never split a scalar.
+unicode_status next_cluster(std::string_view text, size_t* cursor, vstr* cluster) {
+  text.remove_prefix(*cursor);
+  if (text.empty()) return SALTS_UNICODE_END;
+  if (static_cast<unsigned char>(text[0]) < 128 && text[0] != '\r' &&
+      (text.size() == 1 || static_cast<unsigned char>(text[1]) < 128)) {
+    *cluster = vstr_from_buf(text.data(), 1);
+    ++*cursor;
+    return SALTS_UNICODE_OK;
+  }
+  size_t extent = std::min<size_t>(32, text.size());
+  for (;;) {
+    size_t n = extent;
+    while (n && n < text.size() && (static_cast<unsigned char>(text[n]) & 0xc0) == 0x80) --n;
+    if (!n) return SALTS_UNICODE_ERR_INVALID_UTF8;
+    size_t consumed = 0;
+    const auto status = unicode_grapheme_next(vstr_from_buf(text.data(), n), &consumed, cluster);
+    if (status != SALTS_UNICODE_OK) return status;
+    if (consumed < n || n == text.size()) {
+      *cursor += consumed;
+      return status;
+    }
+    extent += std::min(extent, text.size() - extent);
+  }
+}
+
 size_t count_letter_spacing_gaps(const std::string& text) {
   size_t gaps = 0u;
   size_t run_length = 0u;
   size_t cursor = 0u;
   vstr cluster{};
-  const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
     const unicode_status status =
-        unicode_grapheme_next(input, &cursor, &cluster);
+        next_cluster(text, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("gUIkits text contains invalid UTF-8");
     }
@@ -195,11 +224,10 @@ size_t count_word_spacing_gaps(const std::string& text) {
   size_t gaps = 0u;
   size_t cursor = 0u;
   vstr cluster{};
-  const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
     const unicode_status status =
-        unicode_grapheme_next(input, &cursor, &cluster);
+        next_cluster(text, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("gUIkits text contains invalid UTF-8");
     }
@@ -218,15 +246,6 @@ size_t count_word_spacing_gaps(const std::string& text) {
 
 float resolve_word_spacing(const ComputedStyle* style) {
   return style ? std::max(style->word_spacing, 0.0f) : 0.0f;
-}
-
-std::string trim_leading_whitespace_copy(const std::string& value) {
-  size_t start = 0;
-  while (start < value.size() &&
-         std::isspace(static_cast<unsigned char>(value[start]))) {
-    ++start;
-  }
-  return value.substr(start);
 }
 
 std::string collapse_whitespace_runs(const std::string& text) {
@@ -251,11 +270,10 @@ std::vector<size_t> unicode_grapheme_boundaries(const std::string& text) {
   std::vector<size_t> boundaries;
   size_t cursor = 0u;
   vstr cluster{};
-  const vstr input = vstr_from_buf(text.data(), text.size());
 
   while (cursor < text.size()) {
     const unicode_status status =
-        unicode_grapheme_next(input, &cursor, &cluster);
+        next_cluster(text, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("gUIkits text contains invalid UTF-8");
     }
@@ -268,183 +286,167 @@ std::vector<size_t> unicode_grapheme_boundaries(const std::string& text) {
   return boundaries;
 }
 
-std::vector<size_t> unicode_line_break_boundaries(const std::string& text) {
-  std::vector<size_t> boundaries;
-  size_t cursor = 0u;
-  size_t break_offset = 0u;
-  unicode_line_break_opportunity opportunity =
-      SALTS_UNICODE_LINE_BREAK_ALLOWED;
-  const vstr input = vstr_from_buf(text.data(), text.size());
-
-  while (cursor < text.size()) {
-    const size_t before = cursor;
-    const unicode_status status = unicode_line_break_next(
-        input, &cursor, &break_offset, &opportunity);
-    if (status == SALTS_UNICODE_END) {
-      break;
-    }
-    if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
-      throw std::invalid_argument("gUIkits text contains invalid UTF-8");
-    }
-    if (status != SALTS_UNICODE_OK || cursor != break_offset ||
-        cursor <= before || cursor > text.size()) {
-      throw std::runtime_error(
-          "Salts::Unicode failed to enumerate line-break opportunities");
-    }
-    boundaries.push_back(break_offset);
+// Search by grapheme, measuring complete shaped prefixes rather than
+// summing independently measured glyphs. Bracket the fit locally so a
+// narrow column never measures half the remaining document per row.
+size_t fitting_end(const ComputedStyle* style, const std::string& text,
+                   const std::vector<size_t>& ends, size_t start,
+                   float width, float suffix = 0.0f) {
+  const size_t begin = start ? ends[start - 1] : 0;
+  size_t lo = start, hi = ends.size() + 1;
+  while (lo + 1 < hi) {
+    const auto probe = hi > ends.size()
+        ? start + std::min(ends.size() - start, std::max<size_t>(16, 2 * (lo - start)))
+        : lo + (hi - lo) / 2;
+    const auto candidate = text.substr(begin, ends[probe - 1] - begin);
+    if (approximate_text_width(style, candidate) + suffix <= width) lo = probe;
+    else hi = probe;
   }
-  return boundaries;
+  return lo;
 }
 
-std::vector<std::string> wrap_line_to_width(const ComputedStyle* style,
+// Query Unicode line breaking only through this row and its lookahead.
+// A temporary span end is never a legal break. For an unbreakable word
+// that may overflow, extend until its first real break or end of input.
+size_t legal_end(const std::string& text, const std::vector<size_t>& ends,
+                 size_t start, size_t fit, bool break_spaces, bool break_word) {
+  const size_t begin = start ? ends[start - 1] : 0;
+  size_t best = start;
+  if (break_spaces) {
+    for (size_t i = start; i < fit; ++i)
+      if (text[ends[i] - 1] == ' ') best = i + 1;
+  }
+  // break-spaces also contributes opportunities *after* an overflowing
+  // token, before the Unicode opportunity at the end of a run of spaces.
+  const auto overflow_end = [&](size_t until) {
+    if (break_spaces) {
+      for (size_t i = fit; i < until; ++i)
+        if (text[ends[i] - 1] == ' ') return i + 1;
+    }
+    return until;
+  };
+  size_t limit = fit + std::min<size_t>(8, ends.size() - fit);
+  size_t cursor = 0;
+  for (;;) {
+    const size_t size = ends[limit - 1] - begin;
+    const auto input = vstr_from_buf(text.data() + begin, size);
+    size_t offset = 0;
+    unicode_line_break_opportunity opportunity{};
+    while (cursor < size) {
+      const size_t before = cursor;
+      const auto status = unicode_line_break_next(input, &cursor, &offset, &opportunity);
+      if (status == SALTS_UNICODE_END || (status == SALTS_UNICODE_OK && offset == size)) {
+        cursor = before;
+        break;
+      }
+      if (status != SALTS_UNICODE_OK || cursor != offset || cursor <= before || cursor > size)
+        throw std::runtime_error("Salts::Unicode failed to enumerate line breaks");
+      const auto it = std::lower_bound(ends.begin() + start, ends.begin() + limit, begin + offset);
+      if (*it != begin + offset) continue;
+      const auto next = static_cast<size_t>(it - ends.begin()) + 1;
+      if (next > fit) {
+        if (best != start) return best;
+        return break_word ? fit : overflow_end(next);
+      }
+      best = std::max(best, next);
+    }
+    if (best != start) return best;
+    if (break_word) return fit;
+    if (limit == ends.size()) return overflow_end(limit);
+    limit += std::min(limit - start, ends.size() - limit);
+  }
+}
+
+std::vector<std::string> wrap_uncached(const ComputedStyle* style,
                                             const std::string& line,
                                             float max_width,
                                             bool preserve_spaces,
                                             bool break_spaces,
                                             bool break_word,
                                             bool break_all) {
-  if (!style) {
-    return {};
-  }
+  if (!style) return {};
   if (max_width <= 0.0f || line.empty() ||
-      approximate_text_width(style, line) <= max_width) {
+      (line.size() <= 160 && approximate_text_width(style, line) <= max_width))
     return {line};
-  }
 
+  const auto ends = unicode_grapheme_boundaries(line);
   std::vector<std::string> wrapped;
-  std::string remaining = line;
-
-  while (!remaining.empty()) {
-    if (approximate_text_width(style, remaining) <= max_width) {
-      wrapped.push_back(remaining);
-      break;
-    }
-
-    const std::vector<size_t> grapheme_boundaries =
-        unicode_grapheme_boundaries(remaining);
-    std::vector<size_t> line_break_boundaries =
-        unicode_line_break_boundaries(remaining);
-    if (break_spaces) {
-      for (size_t index = 0u; index < remaining.size(); ++index) {
-        if (remaining[index] == ' ') {
-          line_break_boundaries.push_back(index + 1u);
-        }
-      }
-      std::sort(line_break_boundaries.begin(), line_break_boundaries.end());
-      line_break_boundaries.erase(
-          std::unique(line_break_boundaries.begin(), line_break_boundaries.end()),
-          line_break_boundaries.end());
-    }
-
-    size_t fit = 0u;
-    for (const size_t boundary : grapheme_boundaries) {
-      const std::string candidate = remaining.substr(0, boundary);
-      if (approximate_text_width(style, candidate) > max_width) {
-        break;
-      }
-      fit = boundary;
-    }
-
-    size_t last_line_break = std::string::npos;
-    size_t first_line_break_after_fit = std::string::npos;
-    for (const size_t boundary : line_break_boundaries) {
-      if (!std::binary_search(grapheme_boundaries.begin(),
-                              grapheme_boundaries.end(), boundary)) {
-        continue;
-      }
-      if (boundary <= fit) {
-        last_line_break = boundary;
-        continue;
-      }
-      first_line_break_after_fit = boundary;
-      break;
-    }
-
-    size_t break_pos = 0u;
-    if (break_all) {
-      break_pos = fit;
-    } else if (last_line_break != std::string::npos) {
-      break_pos = last_line_break;
-    } else if (break_word) {
-      break_pos = fit;
-    } else if (first_line_break_after_fit != std::string::npos) {
-      // An unbreakable unit may overflow its line, but later text should
-      // still continue after the first legal Unicode opportunity.
-      break_pos = first_line_break_after_fit;
-    } else {
-      wrapped.push_back(remaining);
-      break;
-    }
-
-    if (break_pos == 0u) {
-      if (grapheme_boundaries.empty()) {
-        break;
-      }
-      if (!break_word && !break_all) {
-        wrapped.push_back(remaining);
-        break;
-      }
-      break_pos = grapheme_boundaries.front();
-    }
-
-    std::string segment = remaining.substr(0, break_pos);
-    remaining = remaining.substr(break_pos);
-
+  size_t start = 0;
+  while (start < ends.size()) {
+    const size_t begin = start ? ends[start - 1] : 0;
+    const size_t fit = fitting_end(style, line, ends, start, max_width);
+    size_t end = fit;
+    if (!break_all && fit < ends.size())
+      end = legal_end(line, ends, start, fit, break_spaces, break_word);
+    // Progress even when one grapheme is wider than the column.
+    end = std::max(start + 1, end);
+    auto segment = line.substr(begin, ends[end - 1] - begin);
+    start = end;
     if (!preserve_spaces) {
       segment = trim_copy(segment);
-      remaining = trim_leading_whitespace_copy(remaining);
+      while (start < ends.size() && ends[start] == ends[start - 1] + 1 &&
+             std::isspace(static_cast<unsigned char>(line[ends[start - 1]]))) ++start;
     }
-
-    if (segment.empty()) {
-      if (remaining.empty()) {
-        break;
-      }
-      const auto next_boundaries = unicode_grapheme_boundaries(remaining);
-      if (next_boundaries.empty()) {
-        break;
-      }
-      const size_t first = next_boundaries.front();
-      segment = remaining.substr(0, first);
-      remaining.erase(0, first);
-    }
-
-    wrapped.push_back(segment);
+    if (!segment.empty()) wrapped.push_back(std::move(segment));
   }
-
-  if (wrapped.empty()) {
-    wrapped.push_back("");
-  }
+  if (wrapped.empty()) wrapped.emplace_back();
   return wrapped;
+}
+
+std::vector<std::string> wrap_line_to_width(const ComputedStyle* style,
+                                            const std::string& line,
+                                            float width, bool preserve_spaces,
+                                            bool break_spaces, bool break_word,
+                                            bool break_all) {
+  const auto wrap = [&] {
+    return wrap_uncached(style, line, width, preserve_spaces, break_spaces,
+                         break_word, break_all);
+  };
+  auto* cache = g_frame_cache;
+  if (!cache || cache->measure != g_active_text_measure_fn ||
+      cache->user != g_active_text_measure_user || !style ||
+      line.size() < 32 || line.size() > 8192 || style->font_family.size() > 256)
+    return wrap();
+
+  // Only inputs to width measurement and wrapping belong in the key.
+  // Alignment, color and decoration are resolved after wrapping.
+  std::string key;
+  key.reserve(40 + style->font_family.size() + line.size());
+  const auto append = [&](const auto& value) {
+    key.append(reinterpret_cast<const char*>(&value), sizeof(value));
+  };
+  append(width);
+  append(style->font_size);
+  append(style->font_weight);
+  append(style->text_transform);
+  append(style->letter_spacing);
+  append(style->word_spacing);
+  append(style->tab_size);
+  append(has_tabular_nums(style));
+  append(preserve_spaces);
+  append(break_spaces);
+  append(break_word);
+  append(break_all);
+  append(style->font_family.size());
+  key += style->font_family;
+  key += line;
+  if (const auto it = cache->rows.find(key); it != cache->rows.end()) return it->second;
+  auto result = wrap();
+  constexpr size_t max_bytes = 256 * 1024;
+  const auto bytes = key.size() + line.size() + result.size() * sizeof(std::string);
+  if (cache->rows.size() < 256 && bytes <= max_bytes - cache->bytes) {
+    if (cache->rows.emplace(std::move(key), result).second) cache->bytes += bytes;
+  }
+  return result;
 }
 
 std::string truncate_grapheme_prefix_to_width(const ComputedStyle* style,
                                               const std::string& text,
                                               float max_width,
                                               float suffix_width) {
-  std::vector<size_t> grapheme_ends{0};
-  size_t cursor = 0;
-  vstr cluster{};
-  const vstr input = vstr_from_buf(text.data(), text.size());
-
-  while (cursor < text.size()) {
-    const unicode_status status =
-        unicode_grapheme_next(input, &cursor, &cluster);
-    if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
-      throw std::invalid_argument("gUIkits text contains invalid UTF-8");
-    }
-    if (status != SALTS_UNICODE_OK) {
-      throw std::runtime_error("Salts::Unicode failed to segment grapheme clusters");
-    }
-    grapheme_ends.push_back(cursor);
-  }
-
-  std::string truncated = text;
-  while (!truncated.empty() &&
-         approximate_text_width(style, truncated) + suffix_width > max_width) {
-    grapheme_ends.pop_back();
-    truncated.resize(grapheme_ends.back());
-  }
-  return truncated;
+  const auto ends = unicode_grapheme_boundaries(text);
+  const auto fit = fitting_end(style, text, ends, 0, max_width, suffix_width);
+  return text.substr(0, fit ? ends[fit - 1] : 0);
 }
 
 std::string truncate_text_with_ellipsis(const ComputedStyle* style,
@@ -704,6 +706,36 @@ TextAlign resolve_text_align_last(const ComputedStyle* style,
 
 } // namespace
 
+detail::FrameTextCache::FrameTextCache()
+    : previous(g_frame_cache), measure(g_active_text_measure_fn),
+      user(g_active_text_measure_user) {
+  g_frame_cache = this;
+}
+
+detail::FrameTextCache::~FrameTextCache() { g_frame_cache = previous; }
+
+void detail::FrameTextCache::invalidate(const void* owner) {
+  for (auto* cache = g_frame_cache; cache; cache = cache->previous) {
+    if (cache->user == owner) {
+      cache->rows.clear();
+      cache->bytes = 0;
+    }
+  }
+}
+
+size_t detail::grapheme_prefix(std::string_view text, size_t minimum) {
+  size_t cursor = 0;
+  vstr cluster{};
+  while (cursor < minimum && cursor < text.size()) {
+    if (next_cluster(text, &cursor, &cluster) != SALTS_UNICODE_OK) return 0;
+  }
+  return cursor;
+}
+
+size_t detail::text_line_count(const ComputedStyle* style, const std::string& text, float width) {
+  return normalize_text_lines(style, text, width).size();
+}
+
 Direction resolve_text_direction_for_content(const ComputedStyle* style,
                                              const std::string& text) {
   const Direction fallback = style ? style->direction : Direction::Ltr;
@@ -782,15 +814,16 @@ float approximate_text_width(const ComputedStyle* style, const std::string& text
   }
 
   const float font_size = style->font_size > 0.0f ? style->font_size : 14.0f;
-  const float spacing_width =
-      static_cast<float>(count_letter_spacing_gaps(transformed)) *
-      std::max(style->letter_spacing, 0.0f);
-  const float word_spacing_width =
-      static_cast<float>(count_word_spacing_gaps(transformed)) *
-      resolve_word_spacing(style);
+  const float spacing_width = style->letter_spacing > 0.0f
+      ? static_cast<float>(count_letter_spacing_gaps(transformed)) * style->letter_spacing : 0.0f;
+  const float word_spacing_width = resolve_word_spacing(style) > 0.0f
+      ? static_cast<float>(count_word_spacing_gaps(transformed)) * resolve_word_spacing(style) : 0.0f;
 
-  // Prefer real renderer typeface measurement when a live Box measurer is active.
+  // Spacing used to validate text as a side effect. Preserve the error
+  // contract for real measurers even when both spacing passes are skipped.
   if (g_active_text_measure_fn != nullptr && !has_tabular_nums(style)) {
+    if (!vstr_utf8_valid(vstr_from_buf(transformed.data(), transformed.size())))
+      throw std::invalid_argument("gUIkits text contains invalid UTF-8");
     if (transformed.find('\t') == std::string::npos &&
         transformed.find('\n') == std::string::npos &&
         transformed.find('\r') == std::string::npos) {
@@ -835,10 +868,9 @@ float approximate_text_width(const ComputedStyle* style, const std::string& text
 
   size_t cursor = 0u;
   vstr cluster{};
-  const vstr input = vstr_from_buf(transformed.data(), transformed.size());
   while (cursor < transformed.size()) {
     const unicode_status status =
-        unicode_grapheme_next(input, &cursor, &cluster);
+        next_cluster(transformed, &cursor, &cluster);
     if (status == SALTS_UNICODE_ERR_INVALID_UTF8) {
       throw std::invalid_argument("gUIkits text contains invalid UTF-8");
     }
@@ -948,13 +980,11 @@ float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle*
         if (g_active_text_measure_fn != nullptr && letter_spacing > 0.0f) {
           size_t cluster_cursor = 0u;
           vstr cluster{};
-          const vstr segment_view =
-              vstr_from_buf(segment.text.data(), segment.text.size());
           size_t emitted_in_segment = 0u;
           while (cluster_cursor < segment.text.size()) {
             const size_t cluster_start = cluster_cursor;
             const unicode_status status =
-                unicode_grapheme_next(segment_view, &cluster_cursor, &cluster);
+                next_cluster(segment.text, &cluster_cursor, &cluster);
             if (status != SALTS_UNICODE_OK) {
               throw std::runtime_error(
                   "Salts::Unicode failed to segment emitted text");
@@ -983,13 +1013,11 @@ float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle*
           size_t cluster_cursor = 0u;
           size_t run_start = 0u;
           vstr cluster{};
-          const vstr segment_view =
-              vstr_from_buf(segment.text.data(), segment.text.size());
 
           while (cluster_cursor < segment.text.size()) {
             const size_t cluster_start = cluster_cursor;
             const unicode_status status =
-                unicode_grapheme_next(segment_view, &cluster_cursor, &cluster);
+                next_cluster(segment.text, &cluster_cursor, &cluster);
             if (status != SALTS_UNICODE_OK) {
               throw std::runtime_error(
                   "Salts::Unicode failed to segment emitted text");
@@ -1331,7 +1359,7 @@ void emit_text_block(RenderCommandList& commands, const TextLayoutBlock& block) 
         size_t count = 0;
         size_t pos = 0;
         while (pos < segment.text.size()) {
-          utf8_next_scalar(segment.text, pos).value;
+          (void)utf8_next_scalar(segment.text, pos);
           count++;
         }
         current_x += static_cast<float>(count) * block.font_size;

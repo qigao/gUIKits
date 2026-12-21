@@ -7,7 +7,7 @@
 #include <gUIkits/element.h>
 #include <gUIkits/computed_style.h>
 #include <gUIkits/detail/css_length.h>
-#include <gUIkits/text_layout.h>
+#include "text_layout_internal.h"
 #include <layout/flexbox.h>
 #include <algorithm>
 #include <cctype>
@@ -278,10 +278,8 @@ float measure_text_leaf_height(const ComputedStyle* style, const std::string& te
   const float layout_width = std::max(available_width, style->font_size > 0.0f
                                                            ? style->font_size
                                                            : 1.0f);
-  const auto block =
-      layout_text_block(style, text, 0.0f, 0.0f, layout_width, line_height,
-                        Color{0.0f, 0.0f, 0.0f, 1.0f}, TextVerticalAlign::Top);
-  const size_t line_count = std::max<size_t>(block.lines.size(), 1);
+  // Height does not need per-line paint metrics, alignment or decoration.
+  const size_t line_count = std::max<size_t>(detail::text_line_count(style, text, layout_width), 1);
   return line_height * static_cast<float>(line_count);
 }
 
@@ -1761,6 +1759,10 @@ void LayoutManager::sync_to_flex(Element* elem, float container_w,
 
 void LayoutManager::perform_layout(Element* elem) {
   if (!elem) return;
+  // Match sync_to_flex_impl. A display:none subtree has no layout boxes.
+  // visibility:hidden still participates in layout.
+  if ((elem->computed_style && elem->computed_style->display == Display::None) ||
+      elem->has_attribute("hidden")) return;
 
   std::vector<ChildSizeBeforeLayout> child_sizes;
   child_sizes.reserve(elem->children().size());

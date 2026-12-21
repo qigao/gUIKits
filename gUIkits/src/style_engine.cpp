@@ -417,8 +417,10 @@ public:
     current_element_ = elem;
     container_registrations_[elem] = ContainerRegistration{};
 
-    auto [baseline_it, inserted] = baseline_styles_.emplace(elem, *elem->computed_style);
-    *elem->computed_style = baseline_it->second;
+    // A repeated pass must restore the baseline without constructing and
+    // discarding a copy of the current style (including inherited variables).
+    auto [baseline_it, inserted] = baseline_styles_.try_emplace(elem, *elem->computed_style);
+    if (!inserted) *elem->computed_style = baseline_it->second;
 
     // Step 1: Inherit properties from parent
     if (elem->parent_elem() && elem->parent_elem()->computed_style) {
