@@ -1,6 +1,8 @@
 #include <tinytest.hpp>
 #include "test_support.h"
 #include <gUIkits/text_layout.h>
+#include <gUIkits/widgets/markdown_viewport.h>
+#include "../src/text_layout_internal.h"
 #include <gUIkits/render_command.h>
 #include <stdexcept>
 #include <variant>
@@ -91,5 +93,114 @@ spec("Unicode segmented text command spacing") {
     const std::string text = std::string("A") + "\xED\xA0\x80";
     check_throws_as(approximate_text_width(&style, text), std::invalid_argument);
     check_throws_as(approximate_segmented_text_width(&style, text), std::invalid_argument);
+  }
+}
+
+namespace {
+struct Measurements {
+  size_t calls = 0;
+  size_t bytes = 0;
+};
+
+bool measure_cells(void* user, const std::string& text, const std::string&, float size,
+                   bool, float& width) {
+  auto& stats = *static_cast<Measurements*>(user);
+  ++stats.calls;
+  stats.bytes += text.size();
+  width = static_cast<float>(text.size()) * size;
+  return true;
+}
+}
+
+spec("Bounded line fitting and reuse") {
+  it("avoids measuring every prefix or every remaining suffix") {
+    ComputedStyle style;
+    style.font_size = 1;
+    style.variables[Symbol("--overflow-wrap")] = "anywhere";
+    const std::string text(4096, 'x');
+    Measurements stats;
+    ScopedTextMeasurer measured(measure_cells, &stats);
+    auto block = layout_text_block(&style, text, 0, 0, 64, 80, Color{});
+    check_equal(block.lines.size(), size_t{64});
+    check_less(stats.calls, size_t{1024});
+    check_less(stats.bytes, text.size() * 20);
+    for (const auto& row : block.lines) check_equal(row.text, std::string(64, 'x'));
+  }
+
+  it("keeps long combining sequences intact at a narrow width") {
+    ComputedStyle style;
+    style.variables[Symbol("--word-break")] = "break-all";
+    std::string cluster = "x";
+    for (int i = 0; i < 40; ++i) cluster += "\xCC\x81";
+    const auto block = layout_text_block(&style, cluster + "b", 0, 0, 1, 80, Color{});
+    check_equal(block.lines.size(), size_t{2});
+    check_equal(block.lines.front().text, cluster);
+    check_equal(block.lines.back().text, "b");
+  }
+
+  it("respects ordinary words, overflowing tokens, trailing spaces and invalid UTF-8") {
+    ComputedStyle style;
+    style.font_size = 1;
+    Measurements stats;
+    ScopedTextMeasurer measured(measure_cells, &stats);
+    const std::string word(150, 'w');
+    const auto block = layout_text_block(&style, word + " abc def", 0, 0, 5, 80, Color{});
+    check_equal(block.lines.size(), size_t{3});
+    check_equal(block.lines.front().text, word);
+    check_equal(block.lines.back().text, "def");
+    style.variables[Symbol("--white-space")] = "break-spaces";
+    const auto spaces = layout_text_block(&style, "ab    cd", 0, 0, 4, 80, Color{});
+    check_equal(spaces.lines.front().text, "ab  ");
+    const auto narrow = layout_text_block(&style, "abc  ", 0, 0, 1, 80, Color{});
+    check_equal(narrow.lines.size(), size_t{2});
+    check_equal(narrow.lines.front().text, "abc ");
+    check_equal(narrow.lines.back().text, " ");
+    const std::string invalid = std::string("valid") + "\xed\xa0\x80";
+    check_throws_as(approximate_text_width(&style, invalid), std::invalid_argument);
+  }
+
+  it("reuses rows within a frame and respects width, font and invalidation") {
+    ComputedStyle style;
+    style.font_size = 1;
+    style.variables[Symbol("--overflow-wrap")] = "anywhere";
+    Measurements stats;
+    ScopedTextMeasurer measured(measure_cells, &stats);
+    const std::string text(128, 'z');
+    {
+      detail::FrameTextCache cache;
+      check_equal(detail::text_line_count(&style, text, 32), size_t{4});
+      const auto calls = stats.calls;
+      check_equal(detail::text_line_count(&style, text, 32), size_t{4});
+      check_equal(stats.calls, calls);
+      check_equal(detail::text_line_count(&style, text, 64), size_t{2});
+      style.font_size = 2;
+      check_equal(detail::text_line_count(&style, text, 32), size_t{8});
+      detail::FrameTextCache::invalidate(&stats);
+      check(cache.rows.empty());
+      for (int i = 0; i < 300; ++i)
+        detail::text_line_count(&style, text + std::to_string(i), 32);
+      check(cache.rows.size() <= 256 && cache.bytes <= 256 * 1024);
+    }
+    const auto calls = stats.calls;
+    check_equal(detail::text_line_count(&style, text, 32), size_t{8});
+    check(stats.calls > calls);
+  }
+
+  it("keeps an overscan window stable and bounds jumps to the document") {
+    const std::string emoji = u8"👩‍💻";
+    check_equal(MarkdownViewport::prose_chunk_size(emoji + "abc", 4), emoji.size());
+    check_equal(MarkdownViewport::prose_chunk_size("one two three", 9), size_t{8});
+    MarkdownViewport view;
+    auto top = [](size_t i) { return static_cast<float>(i * 24); };
+    check(view.select_range(0, 480, 2000, top));
+    check_equal(view.first, size_t{0});
+    check(view.end < 50);
+    check(!view.select_range(30, 480, 2000, top));
+    check(view.select_range(24000, 480, 2000, top));
+    check(view.first < 1000 && view.end > 1000);
+    check(view.select_range(48000, 480, 2000, top));
+    check_equal(view.end, size_t{2000});
+    check(view.select_range(0, 480, 0, top));
+    check_equal(view.end, size_t{0});
   }
 }

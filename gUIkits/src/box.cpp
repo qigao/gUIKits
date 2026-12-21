@@ -6,7 +6,7 @@
 #include <gUIkits/renderer.h>
 #include <gUIkits/layout_manager.h>
 #include <gUIkits/render_manager.h>
-#include <gUIkits/text_layout.h>
+#include "text_layout_internal.h"
 #include <gUIkits/view_pipeline.h>
 #include <gUIkits/tailwindcss.h>
 #include <gUIkits/detail/css_typed_value.h>
@@ -849,11 +849,13 @@ void Box::deactivate_subtree(Element* root) {
 
 bool Box::register_font(const std::string& family, const std::string& path) {
   text_measure_cache_.clear();
+  detail::FrameTextCache::invalidate(this);
   return renderer_ && renderer_->register_font(family, path);
 }
 
 void Box::unregister_font(const std::string& family) {
   text_measure_cache_.clear();
+  detail::FrameTextCache::invalidate(this);
   if (renderer_) {
     renderer_->unregister_font(family);
   }
@@ -1781,6 +1783,7 @@ RenderCommandList Box::record_preview(const Element &host, float width, float he
 
 void Box::update() {
   ScopedTextMeasurer text_measurer(&Box::cached_measure_text_cb, this);
+  detail::FrameTextCache text_cache;
   refresh_dynamic_widget_parts();
   {
     struct TreeBorrowScope {
@@ -1869,12 +1872,13 @@ void Box::compute_styles(Element* elem, bool parent_recomputed) {
     return;
   }
   if (!elem->computed_style) elem->computed_style = &elem->style_;
-  const auto previous_style = *elem->computed_style;
   const auto element_id = reinterpret_cast<std::uintptr_t>(elem);
   const bool had_style_baseline =
       styled_elements_.find(element_id) != styled_elements_.end();
+  // Newly projected elements have no prior transitions or animations.
+  const auto previous_style = had_style_baseline ? *elem->computed_style : ComputedStyle{};
   style_engine_.apply_styles(elem);
-  styled_elements_.insert(element_id);
+  if (!had_style_baseline) styled_elements_.insert(element_id);
   if (had_style_baseline && !media_environment_.prefers_reduced_motion &&
       !elem->computed_style->transition.empty()) {
     const auto defs = parse_transition_list(elem->computed_style->transition);
