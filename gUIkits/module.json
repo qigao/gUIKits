@@ -299,11 +299,28 @@
             "files": [
               "modules/desktop/gcanvas_application_input.cpp",
               "modules/desktop/gcanvas_input.cpp",
-              "modules/desktop/gcanvas_window_host.cpp"
+              "modules/desktop/gcanvas_window_host.cpp",
+              "modules/desktop/global_hotkey.cpp"
             ]
           },
           "public": { "deps": ["gcanvas_window"] },
           "private": { "deps": ["gcanvas_renderer"] }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "private": {
+            "libs": ["X11"]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "private": {
+            "linkFlags": ["-framework", "Carbon"]
+          }
         }
       ]
     }

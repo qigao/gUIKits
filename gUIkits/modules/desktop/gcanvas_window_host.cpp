@@ -888,4 +888,92 @@ GCanvasWindowHostResult GCanvasWindowHost::request_close() {
   return {};
 }
 
+namespace {
+
+template <typename Fn>
+GCanvasWindowHostResult forward_window_call(bool owner_thread,
+                                            DesktopApplicationState state,
+                                            const char *op_name, Fn &&fn) {
+  if (!owner_thread) {
+    return {fail(GCanvasWindowHostErrorCode::WrongThread,
+                 GCanvasWindowHostStage::NativeEvent,
+                 std::string("gCanvas window ") + op_name +
+                     " must run on its owner thread")};
+  }
+  if (state != DesktopApplicationState::Ready) {
+    return {fail(GCanvasWindowHostErrorCode::InvalidState,
+                 GCanvasWindowHostStage::NativeEvent,
+                 std::string("gCanvas window ") + op_name +
+                     " requires a Ready application")};
+  }
+  try {
+    std::forward<Fn>(fn)();
+  } catch (const std::exception &exception) {
+    return {fail(GCanvasWindowHostErrorCode::NativeEventFailed,
+                 GCanvasWindowHostStage::NativeEvent,
+                 std::string("gCanvas window ") + op_name +
+                     " failed: " + exception.what())};
+  } catch (...) {
+    return {fail(GCanvasWindowHostErrorCode::NativeEventFailed,
+                 GCanvasWindowHostStage::NativeEvent,
+                 std::string("gCanvas window ") + op_name +
+                     " failed with an unknown exception")};
+  }
+  return {};
+}
+
+} // namespace
+
+GCanvasWindowHostResult GCanvasWindowHost::minimize() {
+  return forward_window_call(is_owner_thread(), impl_->application->state(),
+                             "minimize", [this] { impl_->window->minimize(); });
+}
+
+GCanvasWindowHostResult GCanvasWindowHost::maximize() {
+  return forward_window_call(is_owner_thread(), impl_->application->state(),
+                             "maximize", [this] { impl_->window->maximize(); });
+}
+
+GCanvasWindowHostResult GCanvasWindowHost::restore() {
+  return forward_window_call(is_owner_thread(), impl_->application->state(),
+                             "restore", [this] { impl_->window->restore(); });
+}
+
+bool GCanvasWindowHost::is_minimized() const noexcept {
+  if (!is_owner_thread() || !impl_ || !impl_->window) {
+    return false;
+  }
+  return impl_->window->is_minimized();
+}
+
+GCanvasWindowHostResult GCanvasWindowHost::set_title(const std::string &title) {
+  return forward_window_call(is_owner_thread(), impl_->application->state(),
+                             "set_title",
+                             [this, &title] { impl_->window->set_title(title); });
+}
+
+GCanvasWindowHostResult GCanvasWindowHost::set_position(int x, int y) {
+  return forward_window_call(
+      is_owner_thread(), impl_->application->state(), "set_position",
+      [this, x, y] { impl_->window->set_position(x, y); });
+}
+
+GCanvasWindowHostResult GCanvasWindowHost::set_size(int width, int height) {
+  if (!is_owner_thread()) {
+    return {fail(GCanvasWindowHostErrorCode::WrongThread,
+                 GCanvasWindowHostStage::NativeEvent,
+                 "gCanvas window set_size must run on its owner thread")};
+  }
+  if (width <= 0 || height <= 0) {
+    return {fail(GCanvasWindowHostErrorCode::InvalidConfiguration,
+                 GCanvasWindowHostStage::Configuration,
+                 "gCanvas window size must be positive")};
+  }
+  return forward_window_call(
+      true, impl_->application->state(), "set_size",
+      [this, width, height] { impl_->window->set_size(width, height); });
+}
+
+void GCanvasWindowHost::wake() noexcept { gcanvas::Window::trigger_events(); }
+
 } // namespace gUIkits

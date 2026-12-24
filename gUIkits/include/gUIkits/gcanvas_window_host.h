@@ -166,6 +166,19 @@ public:
   /// the subsequent controller shutdown; repeated calls are idempotent.
   GCanvasWindowHostResult request_close();
 
+  /// Window lifecycle and geometry controls forwarded to the owned gCanvas window.
+  /// Must be called on the owner thread while the host application is Ready.
+  GCanvasWindowHostResult minimize();
+  GCanvasWindowHostResult maximize();
+  GCanvasWindowHostResult restore();
+  bool is_minimized() const noexcept;
+  GCanvasWindowHostResult set_title(const std::string &title);
+  GCanvasWindowHostResult set_position(int x, int y);
+  GCanvasWindowHostResult set_size(int width, int height);
+
+  /// Thread-safe wakeup for an EventDriven run() loop waiting for native events.
+  static void wake() noexcept;
+
 private:
   struct Impl;
   explicit GCanvasWindowHost(std::unique_ptr<Impl> impl) noexcept;
