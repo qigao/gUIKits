@@ -949,6 +949,40 @@
         "guikits"
       ]
     },
+    "test_global_hotkey": {
+      "private": {
+        "deps": [
+          "gUIkits_widgets",
+          "tinytest"
+        ],
+        "includeDirs": [
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "test_global_hotkey.cpp"
+        ]
+      },
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "private": {
+            "defines": {
+              "NOMINMAX": null,
+              "WIN32_LEAN_AND_MEAN": null
+            }
+          }
+        }
+      ],
+      "name": "test_global_hotkey",
+      "labels": [
+        "guikits"
+      ]
+    },
     "test_host_bridge": {
       "private": {
         "deps": [

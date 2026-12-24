@@ -12,6 +12,7 @@
 #include <stdexcept>
 #endif
 
+#include <atomic>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -766,5 +767,62 @@ spec("gUIkits gCanvas window host owns the GPU desktop lifecycle") {
 
     check(built.host->request_close());
     check(built.host->pump_once(0.0));
+  }
+
+  it("forwards window lifecycle and geometry controls and enforces owner-thread checks") {
+    auto config = host_config(gcanvas::Backend::Vulkan);
+    auto built = gUIkits::GCanvasWindowHost::create(config, application_builder());
+    check(static_cast<bool>(built));
+    if (!built) {
+      return;
+    }
+
+    check(static_cast<bool>(built.host->set_title("Updated Host Title")));
+    check(static_cast<bool>(built.host->set_position(40, 40)));
+    check(static_cast<bool>(built.host->set_size(128, 96)));
+    const auto bad_size = built.host->set_size(0, 64);
+    check_false(static_cast<bool>(bad_size));
+    check(bad_size.error.code ==
+          gUIkits::GCanvasWindowHostErrorCode::InvalidConfiguration);
+
+    check(static_cast<bool>(built.host->minimize()));
+    check(static_cast<bool>(built.host->restore()));
+    check(static_cast<bool>(built.host->maximize()));
+    check(static_cast<bool>(built.host->restore()));
+    // Safe no-crash query on owner thread.
+    static_cast<void>(built.host->is_minimized());
+
+    gUIkits::GCanvasWindowHostResult wrong_thread_result;
+    std::thread([&] {
+      wrong_thread_result = built.host->set_title("Wrong Thread");
+    }).join();
+    check_false(static_cast<bool>(wrong_thread_result));
+    check(wrong_thread_result.error.code ==
+          gUIkits::GCanvasWindowHostErrorCode::WrongThread);
+
+    // EventDriven run() can be woken from a background thread via static wake().
+    std::atomic<bool> wake_requested{false};
+    gUIkits::GCanvasWindowHostFrameHooks hooks;
+    hooks.before_frame = [&](std::chrono::steady_clock::time_point, double) {
+      if (wake_requested.load()) {
+        check(built.host->request_close());
+      }
+    };
+    std::thread waker([&] {
+      std::this_thread::sleep_for(std::chrono::milliseconds(30));
+      wake_requested.store(true);
+      gUIkits::GCanvasWindowHost::wake();
+    });
+    const auto ran = built.host->run(std::move(hooks));
+    waker.join();
+    check(static_cast<bool>(ran));
+    check(built.host->application().state() ==
+          gUIkits::DesktopApplicationState::Shutdown);
+
+    // Lifecycle calls after shutdown are cleanly rejected as InvalidState.
+    const auto after_close = built.host->minimize();
+    check_false(static_cast<bool>(after_close));
+    check(after_close.error.code ==
+          gUIkits::GCanvasWindowHostErrorCode::InvalidState);
   }
 }
