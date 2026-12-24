@@ -25,6 +25,10 @@
 #elif defined(__linux__)
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
+#undef None
+#undef Status
+#undef Success
+#undef Bool
 #endif
 
 namespace gUIkits {
@@ -164,7 +168,7 @@ unsigned int map_x11_modifiers(GlobalHotkeyModifier mods) noexcept {
   return out;
 }
 
-KeySym map_x11_keysym(GlobalHotkeyKey key) noexcept {
+::KeySym map_x11_keysym(GlobalHotkeyKey key) noexcept {
   const auto v = static_cast<std::uint32_t>(key);
   if (v >= static_cast<std::uint32_t>(GlobalHotkeyKey::A) &&
       v <= static_cast<std::uint32_t>(GlobalHotkeyKey::Z)) {
@@ -189,7 +193,7 @@ KeySym map_x11_keysym(GlobalHotkeyKey key) noexcept {
 
 thread_local int g_x11_grab_error_code = 0;
 
-int x11_grab_error_handler(Display *, XErrorEvent *ev) {
+int x11_grab_error_handler(::Display *, ::XErrorEvent *ev) {
   if (ev) {
     g_x11_grab_error_code = ev->error_code;
   }
@@ -367,7 +371,7 @@ struct GlobalHotkeyRegistry::Impl final {
   }
 
 #elif defined(__linux__)
-  Display *display = nullptr;
+  ::Display *display = nullptr;
 
   bool ensure_display() {
     if (display) return true;
@@ -379,7 +383,7 @@ struct GlobalHotkeyRegistry::Impl final {
 
   void ungrab_entry(const RegisteredEntry &entry) noexcept {
     if (!display || entry.x11_keycode == 0) return;
-    const Window root = DefaultRootWindow(display);
+    const ::Window root = DefaultRootWindow(display);
     static constexpr unsigned int kLockMasks[] = {
         0, LockMask, Mod2Mask, LockMask | Mod2Mask};
     for (unsigned int mask : kLockMasks) {
@@ -519,14 +523,14 @@ GlobalHotkeyRegisterResult GlobalHotkeyRegistry::register_hotkey(
     return {0, make_error(GlobalHotkeyErrorCode::Unsupported,
                           "X11 DISPLAY is unavailable for global hotkeys")};
   }
-  const KeySym sym = map_x11_keysym(spec.key);
-  const KeyCode kc = sym != NoSymbol ? XKeysymToKeycode(impl_->display, sym) : 0;
+  const ::KeySym sym = map_x11_keysym(spec.key);
+  const ::KeyCode kc = sym != NoSymbol ? XKeysymToKeycode(impl_->display, sym) : 0;
   if (kc == 0) {
     return {0, make_error(GlobalHotkeyErrorCode::InvalidSpec,
                           "X11 keysym could not be mapped to a keycode")};
   }
   const unsigned int mods = map_x11_modifiers(spec.modifiers);
-  const Window root = DefaultRootWindow(impl_->display);
+  const ::Window root = DefaultRootWindow(impl_->display);
   static constexpr unsigned int kLockMasks[] = {
       0, LockMask, Mod2Mask, LockMask | Mod2Mask};
   g_x11_grab_error_code = 0;
@@ -615,7 +619,7 @@ std::size_t GlobalHotkeyRegistry::poll() {
   if (impl_->display) {
     const unsigned int mask_clean = ControlMask | Mod1Mask | ShiftMask | Mod4Mask;
     while (XPending(impl_->display) > 0) {
-      XEvent ev{};
+      ::XEvent ev{};
       XNextEvent(impl_->display, &ev);
       if (ev.type != KeyPress) continue;
       const unsigned int kc = ev.xkey.keycode;
