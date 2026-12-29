@@ -1,0 +1,109 @@
+@import "tailwindcss";
+
+#editor-shell {
+  @apply w-[880px] h-[560px] p-[24px] gap-[16px] bg-[var(--color-base-200)] text-[var(--color-base-content)];
+}
+
+#toolbar {
+  @apply w-[832px] h-[44px];
+}
+
+#title {
+  @apply w-[230px] h-[36px] text-[22px];
+}
+
+#graph-add-node,
+#graph-layout {
+  @apply w-[108px] h-[36px] box-border;
+}
+
+#graph-selection-layout {
+  @apply w-[186px] h-[36px] box-border text-[13px];
+}
+
+#graph-selection-layout > [part="popup"] {
+  max-height: 264px;
+}
+
+#graph:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+#save {
+  @apply w-[136px] h-[36px] box-border text-center whitespace-nowrap overflow-hidden;
+  text-overflow: ellipsis;
+}
+
+#document {
+  @apply w-[832px] h-[68px] min-h-[68px] box-border p-[16px] text-[16px];
+}
+
+#graph,
+#timeline {
+  @apply w-[832px] h-[160px];
+}
+
+#runtime {
+  @apply w-[832px] h-[24px] text-[var(--daisy-muted)] text-[13px];
+}
+
+#preview-toolbar {
+  @apply flex flex-row w-[680.0px] h-[36px] gap-[16px];
+}
+
+#preview {
+  @apply w-[96px] h-[36px];
+  transition: image-tint-strength 800ms linear, image-tint-color 800ms linear;
+}
+
+#layer-swatch {
+  @apply w-[144px] h-[36px] bg-[#000000];
+}
+
+#layer-group {
+  @apply relative w-[144px] h-[36px];
+  transition: group-opacity 800ms linear;
+}
+
+#layer-red {
+  @apply absolute left-[8px] top-[6px] w-[80px] h-[24px] bg-[#ff0000] pointer-events-none;
+}
+
+#layer-blue {
+  @apply absolute left-[56px] top-[6px] w-[80px] h-[24px] bg-[#0000ff] pointer-events-none;
+}
+
+#gaussian-swatch,
+#blur-swatch {
+  @apply w-[96px] h-[36px] bg-[#000000];
+}
+
+#gaussian-group,
+#blur-group {
+  @apply relative w-[96px] h-[36px];
+}
+
+#blur-group {
+  transition: group-blur 1600ms linear;
+}
+
+#gaussian-red,
+#blur-red {
+  @apply absolute left-[12px] top-[10px] w-[24px] h-[16px] bg-[#ff0000] pointer-events-none;
+}
+
+#gaussian-blue,
+#blur-blue {
+  @apply absolute left-[28px] top-[10px] w-[24px] h-[16px] bg-[#0000ff] pointer-events-none;
+}
+
+#gaussian-impulse,
+#blur-impulse {
+  @apply absolute left-[76px] top-[18px] w-px h-px bg-[#ffffff] pointer-events-none;
+}
+
+#preview-caption {
+  @apply w-[184px] h-[36px] text-[#f8fafc] text-[18px];
+}
+

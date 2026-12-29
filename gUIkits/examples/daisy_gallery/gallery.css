@@ -1,0 +1,230 @@
+@import "tailwindcss";
+
+.gallery {
+  @apply relative bg-[var(--daisy-base)] text-[14px];
+}
+
+.gallery .page-width {
+  @apply w-full max-w-[1120px] box-border pl-[24px] pr-[24px];
+  margin: 0 auto;
+}
+
+.appbar {
+  @apply pt-[13px] pb-[13px] bg-[var(--daisy-surface)];
+  border-bottom: 1px solid var(--daisy-border);
+}
+
+.brand-mark {
+  @apply w-[32px] h-[32px] leading-[32px] text-center rounded-[9px] bg-[var(--daisy-primary)] text-[var(--daisy-primary-content)];
+  font-weight: 700;
+}
+
+.brand-name {
+  @apply text-[17px];
+  font-weight: 700;
+}
+
+.gallery-scroll {
+  @apply min-h-[0];
+}
+
+.page-content {
+  @apply pt-[24px] pb-[24px];
+}
+
+.gallery-title {
+  padding: 4px 0 8px;
+}
+
+.intro-title {
+  @apply text-[36px] leading-[44px];
+  font-weight: 700;
+}
+
+.theme-picker {
+  @apply w-[150px];
+}
+
+#catalog-host,
+.component-catalog,
+.catalog-content,
+.catalog-category {
+  @apply w-full min-w-[0];
+}
+
+.catalog-shell {
+  @apply w-full;
+}
+
+.catalog-sidebar {
+  @apply box-border w-[220px] shrink-0 p-[12px];
+}
+
+.catalog-sidebar-heading {
+  @apply px-[8px] pt-[4px] pb-[8px];
+}
+
+.category-nav-trigger {
+  @apply w-full min-w-[0] justify-start text-left px-[10px];
+  min-height: 40px;
+}
+
+.category-nav-active {
+  @apply bg-[var(--color-primary)] text-[var(--color-primary-content)];
+}
+
+.category-nav-panel {
+  @apply ml-[12px] mr-[4px] pl-[12px] pr-[6px] pt-[7px] pb-[9px] text-sm text-[var(--daisy-muted)];
+  border-left: 2px solid var(--color-primary);
+}
+
+.category-nav-panel p {
+  overflow-wrap: anywhere;
+}
+
+.component-catalog .catalog-category {
+  @apply hidden;
+}
+
+.component-catalog[data-category="all"] .catalog-category,
+.component-catalog[data-category="actions"] #category-actions,
+.component-catalog[data-category="display"] #category-display,
+.component-catalog[data-category="navigation"] #category-navigation,
+.component-catalog[data-category="feedback"] #category-feedback,
+.component-catalog[data-category="input"] #category-input,
+.component-catalog[data-category="layout"] #category-layout,
+.component-catalog[data-category="mockup"] #category-mockup {
+  @apply flex;
+}
+
+.catalog-grid {
+  @apply grid w-full min-w-[0] items-stretch;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.mockup-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.specimen {
+  @apply box-border min-w-[0] flex flex-col gap-[10px] p-[16px];
+}
+
+.specimen h3 {
+  @apply text-[16px] leading-[22px];
+  font-weight: 700;
+}
+
+#sample-tabs > tab {
+  @apply hidden;
+}
+
+.sample-row {
+  @apply flex items-center flex-wrap gap-[8px];
+}
+
+.swatch {
+  @apply min-h-[64px] p-[12px] rounded-[var(--radius-box)];
+}
+
+.swatch-primary {
+  @apply bg-[var(--color-primary)] text-[var(--color-primary-content)];
+}
+
+.swatch-accent {
+  @apply bg-[var(--color-accent)] text-[var(--color-accent-content)];
+}
+
+.swatch-secondary {
+  @apply bg-[var(--color-secondary)] text-[var(--color-secondary-content)];
+}
+
+.gallery-modal {
+  @apply absolute left-0 top-0 w-full h-full z-[100];
+}
+
+.gallery-modal > [part="panel"] {
+  height: 150px;
+}
+
+.gallery-grid {
+  @apply items-start;
+  align-content: flex-start;
+}
+
+.gallery-grid > .preferences {
+  @apply min-w-[0];
+  flex: 1.15 1 375px;
+}
+
+.gallery-grid > .overview {
+  @apply min-w-[0];
+  flex: 1 1 320px;
+}
+
+.card-title {
+  @apply text-[20px] leading-[26px];
+  font-weight: 700;
+}
+
+.field-label {
+  @apply text-[13px] font-semibold leading-[18px];
+}
+
+.muted {
+  @apply text-[var(--daisy-muted)];
+}
+
+.options {
+  @apply w-full items-start;
+}
+
+.preview-summary {
+  @apply p-[15px] bg-[var(--daisy-base)] rounded-[10px];
+}
+
+.workspace-name {
+  @apply text-[17px] font-semibold;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .gallery .page-width {
+    @apply pl-[14px] pr-[14px];
+  }
+}
+
+@media (max-width: 520px) {
+  .page-content {
+    @apply pt-[14px];
+  }
+}
+
+@media (max-width: 520px) {
+  .intro-title {
+    @apply text-[28px] leading-[36px];
+  }
+}
+
+@media (max-width: 520px) {
+  .theme-label {
+    @apply hidden;
+  }
+}
+
+@media (max-width: 720px) {
+  .catalog-shell {
+    @apply flex-col;
+  }
+
+  .catalog-sidebar {
+    @apply w-full;
+  }
+}
+
+@media (max-width: 520px) {
+  .catalog-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

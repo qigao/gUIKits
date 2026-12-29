@@ -1,8 +1,8 @@
 #include "specimens.h"
 
 #include <graphics/geometry.h>
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/render_command.h>
 
 #include <algorithm>

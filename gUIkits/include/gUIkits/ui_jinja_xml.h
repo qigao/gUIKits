@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/ui_document.h>
 
 #include <cmeta/data.h>
@@ -11,7 +13,7 @@
 
 namespace gUIkits {
 
-class WidgetRegistry;
+class GUIKITS_API WidgetRegistry;
 
 // Optional author-source preprocessing only. This is NOT the typed XML
 // Component/Slot/ItemTemplate compiler, a live data-binding evaluator or a

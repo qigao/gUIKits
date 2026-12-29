@@ -1,10 +1,10 @@
 #ifndef GUIKITS_TEXT_INPUT_COMMON_H
 #define GUIKITS_TEXT_INPUT_COMMON_H
 
-#include <gUIkits/box.h>
+#include <gUIkits/core/box.h>
 #include <gUIkits/clipboard.h>
 #include <stdexcept>
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/event.h>
 #include <gUIkits/render_command.h>
 

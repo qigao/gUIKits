@@ -1,3 +1,4 @@
+#include <cmath>
 #include <iostream>
 #include <string>
 #include <stdexcept>
@@ -27,8 +28,22 @@ int main() {
     json_serialize_free(json);
 
     using namespace mermaid::flowchart;
+    RenderedEdge bent;
+    bent.points = {{0, 0}, {0, 10}, {0, 10}, {90, 10}};
+    const auto mid = bent.midpoint();
+    if (mid.x != 40 || mid.y != 10)
+        throw std::runtime_error("edge label must follow route length across repeated bends");
     FlowchartRenderer renderer;
     LayoutSnapshot snapshot = renderer.layout(diagram);
+    const auto compact = renderer.layout(diagram, 44, 58);
+    if (compact.nodes.size() != 2 || snapshot.nodes.size() != 2 ||
+        std::abs(compact.nodes[1].y - compact.nodes[0].y) >=
+        std::abs(snapshot.nodes[1].y - snapshot.nodes[0].y))
+        throw std::runtime_error("native layout ignored custom layer spacing");
+    try {
+        renderer.layout(diagram, -1, 58);
+        throw std::runtime_error("accepted negative node spacing");
+    } catch (const std::invalid_argument&) {}
     flowchart_diagram_free(diagram);
 
     if (snapshot.nodes.size() < 2 || snapshot.edges.empty())

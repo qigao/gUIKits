@@ -148,7 +148,7 @@ void journey_add_task(JourneyParserContext* ctx, const char* title, const char* 
          const char *colon = strchr(p, ':');
          const char *score_end = colon ? colon : p + strlen(p);
 
-         // Parse score through the shared MIR backend.
+         // Parse score through the shared AST backend.
          t->score = eval_score_expr(p, score_end);
 
          if(colon) {

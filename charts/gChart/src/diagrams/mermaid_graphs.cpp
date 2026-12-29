@@ -11,23 +11,22 @@
 #include <unordered_map>
 
 extern "C" {
-BlockDiagram *block_parse(const char*);
-void block_free(BlockDiagram*);
-C4Diagram *c4_parse(const char*);
-void c4_free_diagram(C4Diagram*);
-ClassDiagram *classdiagram_parse(const char*);
-void classdiagram_free(ClassDiagram*);
-ERDiagram *er_parse(const char*);
-void er_free(ERDiagram*);
-StateDiagram *statediagram_parse(const char*);
-void statediagram_free(StateDiagram*);
+BlockDiagram *block_parse(const char *);
+void block_free(BlockDiagram *);
+C4Diagram *c4_parse(const char *);
+void c4_free_diagram(C4Diagram *);
+ClassDiagram *classdiagram_parse(const char *);
+void classdiagram_free(ClassDiagram *);
+ERDiagram *er_parse(const char *);
+void er_free(ERDiagram *);
+StateDiagram *statediagram_parse(const char *);
+void statediagram_free(StateDiagram *);
 }
 
 namespace gChart::diagrams {
 namespace {
 
 using gUIkits::Box;
-using gUIkits::Element;
 
 const char *value(const char *s) { return s ? s : ""; }
 
@@ -44,13 +43,13 @@ std::string quoted(std::string_view text) {
   return out + '"';
 }
 
-// Reuse DotGraph's projection, routing, and semantic node/label widgets.
+// Reuse DotGraph's layout & routing, then strip internal prefix for clean Toad node IDs.
 class RelationGraph {
 public:
   RelationGraph(const Source &sample, std::string_view direction)
-      : prefix_(std::string(sample.id) + "-") {
+      : prefix_(std::string(sample.id ? sample.id : "m") + "-") {
     source_ << "digraph { rankdir=" << quoted(direction) << ";\n"
-            << "node [shape=box fillcolor=\"#e8eefb\" color=\"#8093b8\"];\n";
+            << "node [shape=box];\n";
   }
 
   void node(std::string_view id, std::string_view label, const char *shape = "box") {
@@ -64,9 +63,9 @@ public:
             << " { label=" << quoted(label) << ";\n";
   }
   void end_group() { source_ << "}\n"; }
-  Element *mount(Box &box) {
+  DiagramScene build(const Box *box, const charts::ui::ChartThemeTokens &theme) {
     source_ << "}\n";
-    return dot_preview(box, source_.str());
+    return build_dot_scene(box, source_.str(), theme, false, prefix_);
   }
 
 private:
@@ -75,7 +74,8 @@ private:
   std::ostringstream source_;
 };
 
-Element *class_diagram(Box &box, const Source &sample) {
+DiagramScene class_diagram(const Box *box, const Source &sample,
+                           const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<classdiagram_parse, classdiagram_free>(sample);
   RelationGraph graph(sample, "LR");
   for (auto *node = diagram->classes; node; node = node->next) {
@@ -100,10 +100,11 @@ Element *class_diagram(Box &box, const Source &sample) {
       label = std::string(value(edge->from_cardinality)) + " " + label + " " + value(edge->to_cardinality);
     graph.edge(value(edge->from), value(edge->to), label);
   }
-  return graph.mount(box);
+  return graph.build(box, theme);
 }
 
-Element *entity_relationship(Box &box, const Source &sample) {
+DiagramScene entity_relationship(const Box *box, const Source &sample,
+                                 const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<er_parse, er_free>(sample);
   RelationGraph graph(sample, "LR");
   for (auto *entity = diagram->entities; entity; entity = entity->next) {
@@ -120,7 +121,7 @@ Element *entity_relationship(Box &box, const Source &sample) {
                        " " + cardinality[edge->card2];
     graph.edge(value(edge->entity1), value(edge->entity2), label);
   }
-  return graph.mount(box);
+  return graph.build(box, theme);
 }
 
 void c4_nodes(RelationGraph &graph, const C4Element *elements) {
@@ -139,7 +140,8 @@ void c4_nodes(RelationGraph &graph, const C4Element *elements) {
   }
 }
 
-Element *c4_diagram(Box &box, const Source &sample) {
+DiagramScene c4_diagram(const Box *box, const Source &sample,
+                        const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<c4_parse, c4_free_diagram>(sample);
   RelationGraph graph(sample, "LR");
   c4_nodes(graph, diagram->elements);
@@ -149,7 +151,7 @@ Element *c4_diagram(Box &box, const Source &sample) {
     graph.edge(value(rel->from), value(rel->to), label);
     if (rel->type == C4_RT_BIREL) graph.edge(value(rel->to), value(rel->from), "");
   }
-  return graph.mount(box);
+  return graph.build(box, theme);
 }
 
 void state_nodes(RelationGraph &graph, const StateDoc &doc, const std::string &scope) {
@@ -178,19 +180,22 @@ void state_nodes(RelationGraph &graph, const StateDoc &doc, const std::string &s
   }
 }
 
-Element *state_diagram(Box &box, const Source &sample) {
+DiagramScene state_diagram(const Box *box, const Source &sample,
+                           const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<statediagram_parse, statediagram_free>(sample);
   RelationGraph graph(sample, diagram->direction ? diagram->direction : "LR");
   if (diagram->root) state_nodes(graph, *diagram->root, "");
-  return graph.mount(box);
+  return graph.build(box, theme);
 }
 
 struct BlockCard {
+  std::string id;
   float x, y, width, height;
   std::string label;
 };
 
-Element *block_diagram(Box &box, const Source &sample) {
+DiagramScene block_diagram(const Box *box, const Source &sample,
+                           const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<block_parse, block_free>(sample);
   constexpr float margin = 30, col = 170, row = 88, gap = 24;
   int columns = 3;
@@ -212,12 +217,12 @@ Element *block_diagram(Box &box, const Source &sample) {
       }
       const int span = std::clamp(node.width, 1, columns);
       if (cell % columns + span > columns) cell += columns - cell % columns;
-      cards.push_back({margin + (cell % columns) * col, margin + (cell / columns) * row,
+      cards.push_back({value(node.id), margin + (cell % columns) * col, margin + (cell / columns) * row,
                        span * col - gap, row - gap, node.label ? node.label : value(node.id)});
       cell += span;
     }
   }
-  Diagram view(box, 2 * margin + columns * col - gap,
+  Diagram view(box, theme, 2 * margin + columns * col - gap,
                2 * margin + ((cell + columns - 1) / columns) * row - gap);
   for (auto *stmt = diagram->statements; stmt; stmt = stmt->next) {
     if (stmt->type != BLOCK_STMT_EDGE) continue;
@@ -236,24 +241,26 @@ Element *block_diagram(Box &box, const Source &sample) {
       const float direction = by > ay ? 1.0f : -1.0f;
       view.arrow(ax, ay + direction * a.height / 2, bx, by - direction * b.height / 2);
     }
-    if (edge.label) view.center(edge.label, (ax + bx) / 2, (ay + by) / 2 - 14, 12);
+    if (edge.label) view.center(edge.label, (ax + bx) / 2, (ay + by) / 2 - 14, 12, view.muted());
   }
   for (const auto &card : cards) {
-    view.rect(card.x, card.y, card.width, card.height, Diagram::surface, Diagram::rule);
-    view.center(card.label, card.x + card.width / 2, card.y + card.height / 2, 15, Diagram::ink, true);
+    view.rect(card.x, card.y, card.width, card.height, view.surface(), view.rule());
+    view.center(card.label, card.x + card.width / 2, card.y + card.height / 2, 15, view.ink(), true);
+    view.hit_box(card.id, "block", card.label, card.x, card.y, card.width, card.height);
   }
-  return view.mount();
+  return view.finish();
 }
 
 } // namespace
 
-Element *mermaid_graph(Box &box, const Source &sample) {
+DiagramScene build_mermaid_graph_scene(const Box *box, const Source &sample,
+                                       const charts::ui::ChartThemeTokens &theme) {
   switch (sample.kind) {
-  case Kind::Block: return block_diagram(box, sample);
-  case Kind::C4: return c4_diagram(box, sample);
-  case Kind::ClassDiagram: return class_diagram(box, sample);
-  case Kind::ER: return entity_relationship(box, sample);
-  case Kind::StateDiagram: return state_diagram(box, sample);
+  case Kind::Block: return block_diagram(box, sample, theme);
+  case Kind::C4: return c4_diagram(box, sample, theme);
+  case Kind::ClassDiagram: return class_diagram(box, sample, theme);
+  case Kind::ER: return entity_relationship(box, sample, theme);
+  case Kind::StateDiagram: return state_diagram(box, sample, theme);
   default: throw std::logic_error("Unknown Mermaid graph");
   }
 }

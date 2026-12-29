@@ -103,8 +103,14 @@ void check_stream() {
   assert(next.authorize(call, true) && next.can_record() && next.can_play());
   assert(player.start(next) && recorder.start(next, sink, nullptr));
   assert(!recorder.failed());
+  gUIkits::media::AudioOutput second_output;
+  gUIkits::media::AudioInput second_input;
+  assert(!second_output.start(next) && !second_input.start(next, sink, nullptr));
   recorder.stop();
   player.stop();
+  assert(second_output.start(next));
+  second_output.stop();
+  assert(gUIkits::media::DeviceManager::shared().try_acquire(gUIkits::media::Endpoint::Microphone));
   next.release();
   assert(!player.start(next) && !recorder.start(next, sink, nullptr));
   assert(starts == 1 && stops == 1);

@@ -1,3 +1,4 @@
+#include <gUIkits/components/registry.h>
 #include "gallery.h"
 #include <gChart/diagrams.h>
 
@@ -7,9 +8,9 @@
 #include <gUIkits/binding_runtime.h>
 #include <gUIkits/native_canvas_widget.h>
 #include <gUIkits/render_command.h>
-#include <gUIkits/widget_registry.h>
-#include <gUIkits/widgets/button_widget.h>
-#include <gUIkits/widgets/textarea_widget.h>
+#include <gUIkits/core/widget_registry.h>
+#include <gUIkits/components/button_widget.h>
+#include <gUIkits/components/textarea_widget.h>
 
 #include <algorithm>
 #include <array>
@@ -27,196 +28,6 @@ constexpr float plot_width = 460.0f;
 constexpr float plot_height = 310.0f;
 constexpr std::array family_ids{"show-gchart", "show-infographic", "show-mermaid", "show-dotgraph"};
 constexpr std::array<const char *, 4> kCardThemes{"default", "dark", "macarons", "vintage"};
-
-constexpr auto chart_controller = R"toad(
-  var chart_kind = "kline";
-  var tick_seq = 0;
-  var day_num = 6;
-  var last_close = 193;
-  var zoom_on = false;
-  var theme_idx = 0;
-  var live_on = false;
-  var live_elapsed = 0.0;
-
-  function kline_option_json() {
-    return "{\"title\":{\"text\":\"AAPL Daily K-Line (Toad setOption)\",\"left\":12},\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"show\":true,\"top\":6,\"right\":16},\"grid\":{\"left\":56,\"right\":24,\"top\":46,\"bottom\":54},\"xAxis\":{\"type\":\"category\"},\"yAxis\":{\"type\":\"value\",\"scale\":true},\"dataZoom\":[{\"type\":\"inside\",\"start\":0,\"end\":100},{\"type\":\"slider\",\"start\":0,\"end\":100,\"height\":18,\"bottom\":8}],\"series\":[{\"name\":\"AAPL\",\"type\":\"candlestick\",\"data\":[[\"D1\",172,178,170,180],[\"D2\",178,175,173,181],[\"D3\",175,184,174,186],[\"D4\",184,181,179,187],[\"D5\",181,189,180,191],[\"D6\",189,193,187,195]]},{\"name\":\"MA5\",\"type\":\"line\",\"smooth\":true,\"data\":[[\"D1\",174],[\"D2\",176],[\"D3\",179],[\"D4\",181],[\"D5\",184],[\"D6\",187]]}]}";
-  };
-
-  function bar_option_json() {
-    return "{\"title\":{\"text\":\"Quarterly Revenue (Toad setOption)\",\"left\":12},\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"show\":true,\"top\":6,\"right\":16},\"grid\":{\"left\":56,\"right\":24,\"top\":46,\"bottom\":54},\"xAxis\":{\"type\":\"category\"},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\",\"start\":0,\"end\":100},{\"type\":\"slider\",\"start\":0,\"end\":100,\"height\":18,\"bottom\":8}],\"series\":[{\"name\":\"Revenue\",\"type\":\"bar\",\"data\":[[\"Q1\",42],[\"Q2\",68],[\"Q3\",55],[\"Q4\",89],[\"Q5\",74],[\"Q6\",96]]}]}";
-  };
-
-  function area_option_json() {
-    return "{\"title\":{\"text\":\"Throughput Trend (Toad setOption)\",\"left\":12},\"tooltip\":{\"trigger\":\"axis\"},\"legend\":{\"show\":true,\"top\":6,\"right\":16},\"grid\":{\"left\":56,\"right\":24,\"top\":46,\"bottom\":54},\"xAxis\":{\"type\":\"category\"},\"yAxis\":{\"type\":\"value\"},\"dataZoom\":[{\"type\":\"inside\",\"start\":0,\"end\":100},{\"type\":\"slider\",\"start\":0,\"end\":100,\"height\":18,\"bottom\":8}],\"series\":[{\"name\":\"RPS\",\"type\":\"line\",\"smooth\":true,\"areaStyle\":{\"opacity\":0.28},\"data\":[[\"T1\",120],[\"T2\",148],[\"T3\",135],[\"T4\",172],[\"T5\",164],[\"T6\",195]]}]}";
-  };
-
-  function on_mount() {
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_chart_cmd", value: kline_option_json()},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: "Toad -> setOption({ title: 'AAPL Daily K-Line', series: [candlestick, line] })"}
-    )};
-  };
-
-  function select_chart_point(event) {
-    if (!event.item_present || event.target.id == "") { return null; };
-    var label = event.item_id;
-    if (event.series_id != "" && event.series_id != event.item_id) {
-      label = label + " (" + event.series_id + ")";
-    };
-    label = label + ": " + to_str(event.item_value);
-    return map {mutations: list(
-      map {type: "set_attribute", target: event.target, name: "data-chart-selection", value: event.item_id},
-      map {type: "set_attribute", target: event.target, name: "data-chart-selection-series", value: event.series_id},
-      map {type: "set_binding_string", name: "chart_selection", value: label}
-    )};
-  };
-
-  function toad_set_kline(event) {
-    chart_kind = "kline";
-    day_num = 6;
-    last_close = 193;
-    zoom_on = false;
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_chart_cmd", value: kline_option_json()},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: "Toad -> setOption(K-Line + MA5)"},
-      map {type: "set_binding_string", name: "chart_selection", value: "Switched to K-Line via Toad setOption"}
-    )};
-  };
-
-  function toad_set_bar(event) {
-    chart_kind = "bar";
-    day_num = 6;
-    last_close = 96;
-    zoom_on = false;
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_chart_cmd", value: bar_option_json()},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: "Toad -> setOption(Bar Chart)"},
-      map {type: "set_binding_string", name: "chart_selection", value: "Switched to Bar via Toad setOption"}
-    )};
-  };
-
-  function toad_set_area(event) {
-    chart_kind = "area";
-    day_num = 6;
-    last_close = 195;
-    zoom_on = false;
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_chart_cmd", value: area_option_json()},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: "Toad -> setOption(Area Line)"},
-      map {type: "set_binding_string", name: "chart_selection", value: "Switched to Area via Toad setOption"}
-    )};
-  };
-
-  function make_tick_mutations() {
-    tick_seq = tick_seq + 1;
-    day_num = day_num + 1;
-    var delta = 4;
-    if (tick_seq == 2 || tick_seq == 5 || tick_seq == 8 || tick_seq == 11) {
-      delta = -3;
-    };
-    if (tick_seq == 3 || tick_seq == 7 || tick_seq == 10) {
-      delta = 6;
-    };
-    var open = last_close;
-    var close = open + delta;
-    if (close < 30) { close = 45; };
-    last_close = close;
-    var low = open - 2;
-    var high = close + 3;
-    if (close < open) {
-      low = close - 3;
-      high = open + 2;
-    };
-    var cmd = "";
-    var summary = "";
-    if (chart_kind == "kline") {
-      var lbl = "D" + to_str(day_num);
-      cmd = "{\"append\":{\"seriesIndex\":0,\"data\":[[\"" + lbl + "\"," + to_str(open) + "," + to_str(close) + "," + to_str(low) + "," + to_str(high) + "]]},\"seq\":" + to_str(tick_seq) + "}";
-      summary = "Toad -> appendData(seriesIndex: 0, [" + lbl + ", " + to_str(open) + ", " + to_str(close) + ", " + to_str(low) + ", " + to_str(high) + "])";
-    } else {
-      var prefix = "Q";
-      if (chart_kind == "area") { prefix = "T"; };
-      var lbl = prefix + to_str(day_num);
-      cmd = "{\"append\":{\"seriesIndex\":0,\"data\":[[\"" + lbl + "\"," + to_str(close) + "]]},\"seq\":" + to_str(tick_seq) + "}";
-      summary = "Toad -> appendData(seriesIndex: 0, [" + lbl + ", " + to_str(close) + "])";
-    };
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_chart_cmd", value: cmd},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: summary}
-    )};
-  };
-
-  function toad_append_tick(event) {
-    return make_tick_mutations();
-  };
-
-  function toad_toggle_zoom(event) {
-    zoom_on = !zoom_on;
-    tick_seq = tick_seq + 1;
-    var start = 0;
-    var summary = "Toad -> dispatchAction({ type: 'dataZoom', start: 0, end: 100 })";
-    if (zoom_on) {
-      start = 40;
-      summary = "Toad -> dispatchAction({ type: 'dataZoom', start: 40, end: 100 })";
-    };
-    var cmd = "{\"action\":{\"type\":\"dataZoom\",\"start\":" + to_str(start) + ",\"end\":100},\"seq\":" + to_str(tick_seq) + "}";
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_chart_cmd", value: cmd},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: summary}
-    )};
-  };
-
-  function toad_cycle_theme(event) {
-    theme_idx = theme_idx + 1;
-    if (theme_idx >= 4) { theme_idx = 0; };
-    var name = "default";
-    if (theme_idx == 1) { name = "dark"; };
-    if (theme_idx == 2) { name = "macarons"; };
-    if (theme_idx == 3) { name = "vintage"; };
-    var cmd = "{\"theme\":\"" + name + "\"}";
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_chart_cmd", value: cmd},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: "Toad -> setTheme('" + name + "')"}
-    )};
-  };
-
-  function toad_toggle_live(event) {
-    live_on = !live_on;
-    live_elapsed = 0.0;
-    var lbl = "Live: Off";
-    var pressed = "false";
-    var info = "Toad live stream paused";
-    if (live_on) {
-      lbl = "Live: On";
-      pressed = "true";
-      info = "Toad live stream active (on_frame -> appendData)";
-    };
-    return map {mutations: list(
-      map {type: "set_binding_string", name: "toad_live_label", value: lbl},
-      map {type: "set_attribute", target: event.target, name: "aria-pressed", value: pressed},
-      map {type: "set_binding_string", name: "toad_cmd_label", value: info}
-    )};
-  };
-
-  function on_frame(delta) {
-    if (!live_on) { return null; };
-    live_elapsed = live_elapsed + delta;
-    if (live_elapsed < 0.8) { return null; };
-    live_elapsed = 0.0;
-    return make_tick_mutations();
-  };
-
-  export("on_mount");
-  export("on_frame");
-  export("select_chart_point");
-  export("toad_set_kline");
-  export("toad_set_bar");
-  export("toad_set_area");
-  export("toad_append_tick");
-  export("toad_toggle_zoom");
-  export("toad_cycle_theme");
-  export("toad_toggle_live");
-)toad";
 
 std::string read_asset(const fs::path &path) {
   std::ifstream file(path, std::ios::binary);
@@ -268,7 +79,7 @@ void check(const gUIkits::GCanvasWindowHostResult &result) {
 }
 
 std::unique_ptr<gUIkits::GCanvasWindowHost> open(const fs::path &assets, int width, bool visible) {
-  auto registry = gUIkits::WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   if (const auto reg = gChart::api::register_chart_widget(registry)) {
     throw std::runtime_error("Failed to register <chart/> widget: " + reg.message);
   }
@@ -277,13 +88,14 @@ std::unique_ptr<gUIkits::GCanvasWindowHost> open(const fs::path &assets, int wid
   gUIkits::ToadControllerOptions toad_options;
   toad_options.execution_mode = gUIkits::ToadExecutionMode::Interpreter;
   builder.xml_entry(read_asset(assets / "chart-gallery.html"))
+      .css_entry(read_asset(assets / "chart-gallery.css"))
       .widget_registry(std::move(registry))
-      .native_styles(read_asset(assets / "chart-gallery.styles.json"))
       .binding_input_string("chart_selection", "")
       .binding_input_string("toad_chart_cmd", "")
       .binding_input_string("toad_cmd_label", "Ready — Toad setOption")
       .binding_input_string("toad_live_label", "Live: Off")
-      .script(chart_controller, gUIkits::make_toad_desktop_module_factory(toad_options),
+      .binding_input_string("chart_run", "")
+      .script(read_asset(assets / "chart-gallery.toad"), gUIkits::make_toad_desktop_module_factory(toad_options),
               "chart-gallery");
   gUIkits::GCanvasWindowHostConfig config;
   config.window.title = "gUIkits Chart Gallery";
@@ -291,7 +103,8 @@ std::unique_ptr<gUIkits::GCanvasWindowHost> open(const fs::path &assets, int wid
   config.window.height = 760;
   config.window.visible = visible;
   config.window.backend = gcanvas::Backend::Vulkan;
-  config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
+  config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Adaptive;
+  config.adaptive_idle_interval_seconds = .1; // Toad live data timer.
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {
     throw std::runtime_error(built.error.message + " " + built.error.application_error.message);

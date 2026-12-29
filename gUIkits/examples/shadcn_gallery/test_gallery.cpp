@@ -2,17 +2,17 @@
 
 #include <gUIkits/computed_style.h>
 #include <gUIkits/render_command.h>
-#include <gUIkits/widgets/calendar_widget.h>
-#include <gUIkits/widgets/checkbox_widget.h>
-#include <gUIkits/widgets/dropdown_widget.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/radio_widget.h>
-#include <gUIkits/widgets/select_widget.h>
-#include <gUIkits/widgets/slider_widget.h>
-#include <gUIkits/widgets/spinner_widget.h>
-#include <gUIkits/widgets/switch_widget.h>
-#include <gUIkits/widgets/table_widget.h>
-#include <gUIkits/widgets/toast_widget.h>
+#include <gUIkits/components/calendar_widget.h>
+#include <gUIkits/components/checkbox_widget.h>
+#include <gUIkits/components/dropdown_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/radio_widget.h>
+#include <gUIkits/components/select_widget.h>
+#include <gUIkits/components/slider_widget.h>
+#include <gUIkits/components/spinner_widget.h>
+#include <gUIkits/components/switch_widget.h>
+#include <gUIkits/components/table_widget.h>
+#include <gUIkits/components/toast_widget.h>
 
 #include <algorithm>
 #include <cmath>
@@ -75,13 +75,13 @@ void verify(GCanvasWindowHost &host, bool compact) {
   auto &root = element("shadcn-gallery");
   require(element("foundations").has_layout() && element("primary-button").width() > 40,
           "Foundations did not render");
-  const auto light = root.computed_style->background_color;
+  const auto light = root.computed_style().background_color;
   require(light.r > 0.95f &&
-          element("primary-button").computed_style->get_variable_color("--button-bg", Color::White).r < 0.3f,
+          element("primary-button").computed_style().background_color.r < 0.3f,
           "Light theme tokens did not reach the native button");
-  require(element("outline-button").computed_style->get_variable_color("--button-bg", Color::Black).r > 0.95f &&
-          element("clear-button").computed_style->get_variable_color("--button-bg", Color::Black).r > 0.65f &&
-          element("ghost-button").computed_style->get_variable_color("--button-bg", Color::White).a == 0,
+  require(element("outline-button").computed_style().background_color.r > 0.95f &&
+          element("clear-button").computed_style().background_color.r > 0.65f &&
+          element("ghost-button").computed_style().background_color.a == 0,
           "The shadcn button variants did not reach native rendering");
   activate("primary-button");
   require(element("button-status").text() == "Example completed.", "Button did not run its Toad action");
@@ -91,8 +91,8 @@ void verify(GCanvasWindowHost &host, bool compact) {
   require(!element("overview-panel").is_visible() && element("activity-panel").is_visible(),
           "Right Arrow did not select the next tab panel");
   activate("theme-toggle");
-  require(root.computed_style->background_color.r < 0.2f && element("theme-toggle").text() == "Light" &&
-          element("primary-button").computed_style->get_variable_color("--button-bg", Color::Black).r > 0.85f,
+  require(root.computed_style().background_color.r < 0.2f && element("theme-toggle").text() == "Light" &&
+          element("primary-button").computed_style().background_color.r > 0.85f,
           "Dark theme did not recolor the gallery and native button");
 
   auto &release_table = element("release-table");
@@ -207,6 +207,17 @@ void verify(GCanvasWindowHost &host, bool compact) {
   require(element("project-preview").text() == "Release workspace lab", "Text entry did not update the preview");
   activate("channel", KeyCode::Down);
   require(element("channel").widget_as<SelectWidget>()->selected_value() == "Stable", "Select did not change");
+  const auto part_color = [&](const char *selector, const char *token) {
+    const auto *part = box.query_selector(selector);
+    require(part, std::string("Missing control part ") + selector);
+    const auto expected = root.computed_style().get_variable_color(token, Color{});
+    const auto actual = part->computed_style().background_color;
+    return actual.a > 0.99f && std::abs(expected.r - actual.r) < 0.005f &&
+           std::abs(expected.g - actual.g) < 0.005f && std::abs(expected.b - actual.b) < 0.005f;
+  };
+  require(part_color("#activity > box", "--primary") && part_color("#reminders > track", "--input") &&
+          part_color("#daily > circle", "--primary") && part_color("#daily > dot", "--primary-foreground"),
+          "Initial form parts did not use the active shadcn palette");
   activate("activity", KeyCode::Space);
   activate("reminders", KeyCode::Space);
   activate("weekly", KeyCode::Space);
@@ -214,6 +225,9 @@ void verify(GCanvasWindowHost &host, bool compact) {
   require(element("reminders").widget_as<SwitchWidget>()->is_checked(), "Switch did not toggle");
   require(element("weekly").widget_as<RadioWidget>()->is_checked() &&
           !element("daily").widget_as<RadioWidget>()->is_checked(), "Radio selection was not exclusive");
+  require(part_color("#activity > box", "--background") && part_color("#reminders > track", "--primary") &&
+          part_color("#daily > circle", "--background") && part_color("#weekly > circle", "--primary"),
+          "Form parts did not repaint after keyboard selection");
   activate("volume", KeyCode::Right);
   require(element("volume").widget_as<SliderWidget>()->value() == 50, "Slider did not advance by one step");
 
@@ -410,7 +424,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
 
   activate("checklist-direction", KeyCode::Down);
   require(checklist.attribute("dir") && *checklist.attribute("dir") == "rtl" &&
-          checklist.computed_style->direction == Direction::Rtl && platform.absolute_x() > platform_toggle.absolute_x(),
+          checklist.computed_style().direction == Direction::Rtl && platform.absolute_x() > platform_toggle.absolute_x(),
           "Changing the native select did not reverse the checklist's direction or control placement");
   activate("checklist-next");
   require(checklist_progress.text() == "Question 2 of 3" && box.focused_element() == &element("checklist-checks-heading"),
@@ -454,7 +468,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
   require(summary.is_visible() && element("checklist-summary-platform").text() == "Platform: Linux x64" &&
           element("checklist-summary-checks").text() == "Checks skipped.", "Skipping the checks did not clear the previous answers");
   activate("checklist-direction", KeyCode::Up);
-  require(checklist.computed_style->direction == Direction::Ltr, "The native select did not restore left-to-right direction");
+  require(checklist.computed_style().direction == Direction::Ltr, "The native select did not restore left-to-right direction");
 
   click(overlays_button);
   require(element("overlays").has_layout() && !element("forms").is_visible() && scroll.scroll_y() == 0,
@@ -767,7 +781,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
   check(host.pump_once(0));
   require(!manifest_overlay.is_visible() && box.focused_element() == &archive && !scroll.has_attribute("inert"),
           "Escape did not close the drawer and restore the archive focus. Focus is on " +
-          (box.focused_element() ? box.focused_element()->id() : "no element") +
+          (box.focused_element() ? box.focused_element()->element_id_text() : "no element") +
           (manifest_overlay.is_visible() ? ", drawer is visible" : ", drawer is hidden") +
           (scroll.has_attribute("inert") ? ", background is inert" : ""));
 
@@ -831,7 +845,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
   require(workspace_title.text() == "Releases" && workspace_location.text() == "Releases" &&
           !breadcrumb_parent.is_visible() && box.focused_element() == &workspace_title,
           "The Releases breadcrumb did not return to its parent page. Current page is " + workspace_title.text() +
-          " and focus is on " + (box.focused_element() ? box.focused_element()->id() : "no element"));
+          " and focus is on " + (box.focused_element() ? box.focused_element()->element_id_text() : "no element"));
   activate("open-workspace-version", KeyCode::Space);
   require(workspace_title.text() == "Version 2.4.0", "Opening a version from the releases page did not navigate");
   activate("sidebar-workspace-home");
@@ -872,7 +886,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
           previous_metric.has_state("disabled") && !next_metric.has_state("disabled") &&
           metric_position.text() == "Chart 1 of 2", "The chart carousel did not start on Weekly downloads");
   const auto bars = chart_commands("downloads-frame", "downloads-chart");
-  const auto downloads_color = element("downloads-chart").computed_style->get_variable_color("--chart-accent", Color::Black);
+  const auto downloads_color = element("downloads-chart").computed_style().get_variable_color("--chart-accent", Color::Black);
   require(std::count_if(bars.commands().begin(), bars.commands().end(), [&](const auto &command) {
     const auto *path = std::get_if<FillPathCommand>(&command);
     return path && path->paint.type == Paint::Type::Solid && path->paint.color == downloads_color;
@@ -892,7 +906,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
   require(metric_position.text() == "Chart 2 of 2", "Right Arrow advanced past the last chart");
   key(KeyCode::Tab);
   require(box.focused_element() == &previous_metric, "Tab did not reach the enabled carousel control. Focus is on " +
-          (box.focused_element() ? box.focused_element()->id() : "no element"));
+          (box.focused_element() ? box.focused_element()->element_id_text() : "no element"));
   key(KeyCode::Space);
   check(host.pump_once(0));
   require(downloads_slide.is_visible() && !duration_slide.is_visible() && box.focused_element() == &metrics,
@@ -910,7 +924,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
 
   auto &code_block = element("gallery-code-text");
   require(code_block.text().find("`\n  --target shadcn_gallery\n\nslate test") != std::string::npos &&
-          code_block.computed_style->font_family == "monospace" && code_block.height() >= 5 * 19,
+          code_block.computed_style().font_family == "monospace" && code_block.height() >= 5 * 19,
           "The code block did not preserve the displayed commands and line breaks");
 
   auto &typography = element("typography-example");
@@ -921,7 +935,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
   auto &reset = element("reset-preview-size");
   auto &increase = element("increase-preview-size");
   auto &typeface = element("preview-typeface");
-  require(reset.text() == "100%" && preview_title.computed_style->font_size == 24,
+  require(reset.text() == "100%" && preview_title.computed_style().font_size == 24,
           "The typography preview did not start at its default size");
   require(reset.absolute_x() >= decrease.absolute_x() + decrease.width() &&
           increase.absolute_x() >= reset.absolute_x() + reset.width() &&
@@ -932,16 +946,16 @@ void verify(GCanvasWindowHost &host, bool compact) {
   box.set_focus(&increase);
   check(host.pump_once(0));
   click(increase);
-  require(reset.text() == "110%" && std::abs(preview_title.computed_style->font_size - 26.4f) < 0.1f &&
-          std::abs(preview_lead.computed_style->font_size - 17.6f) < 0.1f &&
-          std::abs(preview.computed_style->font_size - 15.4f) < 0.1f,
+  require(reset.text() == "110%" && std::abs(preview_title.computed_style().font_size - 26.4f) < 0.1f &&
+          std::abs(preview_lead.computed_style().font_size - 17.6f) < 0.1f &&
+          std::abs(preview.computed_style().font_size - 15.4f) < 0.1f,
           "The size buttons did not scale all levels of the preview at " + reset.text() + " (title " +
-          std::to_string(preview_title.computed_style->font_size) + ", lead " +
-          std::to_string(preview_lead.computed_style->font_size) + ", body " +
-          std::to_string(preview.computed_style->font_size) + ")");
+          std::to_string(preview_title.computed_style().font_size) + ", lead " +
+          std::to_string(preview_lead.computed_style().font_size) + ", body " +
+          std::to_string(preview.computed_style().font_size) + ")");
   activate("preview-typeface", KeyCode::Space);
   gUIkits::graphics::TextMetrics narrow, wide;
-  const auto &title_style = *preview_title.computed_style;
+  const auto &title_style = preview_title.computed_style();
   require(typeface.attribute("aria-pressed") && *typeface.attribute("aria-pressed") == "true" &&
           title_style.font_family == "monospace" &&
           box.measure_text("iiii", title_style.font_family, title_style.font_size, true, narrow) &&
@@ -963,7 +977,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
           "Left Arrow did not stop shrinking the preview at 80%");
   key(KeyCode::Num0);
   check(host.pump_once(0));
-  require(reset.text() == "100%" && !decrease.has_state("disabled") && preview_title.computed_style->font_size == 24,
+  require(reset.text() == "100%" && !decrease.has_state("disabled") && preview_title.computed_style().font_size == 24,
           "0 did not restore the original preview size");
   activate("decrease-preview-size");
   require(reset.text() == "90%", "Enter did not decrease the preview size");
@@ -971,7 +985,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
   require(reset.text() == "100%", "Enter did not reset the preview size");
   click(typeface);
   require(typeface.attribute("aria-pressed") && *typeface.attribute("aria-pressed") == "false" &&
-          preview_title.computed_style->font_family == "sans-serif", "The toggle did not restore the default typeface");
+          preview_title.computed_style().font_family == "sans-serif", "The toggle did not restore the default typeface");
 
   auto &discussion = element("discussion-viewport");
   auto &discussion_first = element("discussion-first-message");
@@ -998,7 +1012,7 @@ void verify(GCanvasWindowHost &host, bool compact) {
           "The attachment preview did not open inside the transcript without moving focus. Report: " + report.text() +
           ", y=" + std::to_string(report.absolute_y()) + ", height=" + std::to_string(report.height()) +
           ", viewport y=" + std::to_string(discussion.absolute_y()) + ", scroll=" + std::to_string(discussion.scroll_y()) +
-          ", focus=" + (box.focused_element() ? box.focused_element()->id() : "none"));
+          ", focus=" + (box.focused_element() ? box.focused_element()->element_id_text() : "none"));
   click(report_button);
   require(!report.is_visible() && report_button.attribute("aria-expanded") &&
           *report_button.attribute("aria-expanded") == "false", "The attachment preview did not close");

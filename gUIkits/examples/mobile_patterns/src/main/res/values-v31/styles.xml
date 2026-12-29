@@ -1,0 +1,5 @@
+<resources>
+    <style name="PocketTheme" parent="@style/PocketBars">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/pocket_launch</item>
+    </style>
+</resources>

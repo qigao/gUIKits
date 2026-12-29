@@ -1,0 +1,757 @@
+/*
+ * gUIkits - CSS Transitions Implementation
+ */
+
+#include <gUIkits/detail/style_motion.h>
+#include <graphics/cmeta_types.h>
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdlib>
+#include <string_view>
+#include <sstream>
+
+namespace gUIkits {
+
+namespace {
+
+bool transition_value_matches_type(const TransitionValue& value,
+                                   const cmeta_type_desc* type) {
+    if (!value.has_value() || !type ||
+        !detail::style_value_type_matches(value.type, type)) {
+        return false;
+    }
+    if (detail::style_value_type_matches(type, &cmeta_type_float)) {
+        return std::holds_alternative<float>(value.value);
+    }
+    if (detail::style_value_type_matches(type, &gUIkits::graphics::cmeta_type_color)) {
+        return std::holds_alternative<Color>(value.value);
+    }
+    return false;
+}
+
+const void* transition_value_data(const TransitionValue& value) {
+    if (const auto* scalar = std::get_if<float>(&value.value)) {
+        return scalar;
+    }
+    if (const auto* color = std::get_if<Color>(&value.value)) {
+        return color;
+    }
+    return nullptr;
+}
+
+void* transition_value_data(TransitionValue& value) {
+    if (auto* scalar = std::get_if<float>(&value.value)) {
+        return scalar;
+    }
+    if (auto* color = std::get_if<Color>(&value.value)) {
+        return color;
+    }
+    return nullptr;
+}
+
+bool transition_float_equal(const void* lhs, const void* rhs) {
+    if (!lhs || !rhs) return false;
+    return std::fabs(*static_cast<const float*>(lhs) -
+                     *static_cast<const float*>(rhs)) <= 0.0001f;
+}
+
+bool transition_float_interpolate(const void* from, const void* to,
+                                  float t, void* out) {
+    if (!from || !to || !out) return false;
+    const float first = *static_cast<const float*>(from);
+    const float last = *static_cast<const float*>(to);
+    *static_cast<float*>(out) = first + (last - first) * t;
+    return true;
+}
+
+bool transition_color_equal(const void* lhs, const void* rhs) {
+    if (!lhs || !rhs) return false;
+    const auto& a = *static_cast<const Color*>(lhs);
+    const auto& b = *static_cast<const Color*>(rhs);
+    return std::fabs(a.r - b.r) <= 0.0001f &&
+           std::fabs(a.g - b.g) <= 0.0001f &&
+           std::fabs(a.b - b.b) <= 0.0001f &&
+           std::fabs(a.a - b.a) <= 0.0001f;
+}
+
+bool transition_color_interpolate(const void* from, const void* to,
+                                  float t, void* out) {
+    if (!from || !to || !out) return false;
+    const auto& a = *static_cast<const Color*>(from);
+    const auto& b = *static_cast<const Color*>(to);
+    *static_cast<Color*>(out) = color_lerp(a, b, t);
+    return true;
+}
+
+const TransitionValueOps kFloatTransitionOps = {
+    &cmeta_type_float,
+    transition_float_equal,
+    transition_float_interpolate,
+};
+
+const TransitionValueOps kColorTransitionOps = {
+    &gUIkits::graphics::cmeta_type_color,
+    transition_color_equal,
+    transition_color_interpolate,
+};
+
+std::string trim_copy(const std::string& value) {
+    size_t start = 0;
+    while (start < value.size() &&
+           std::isspace(static_cast<unsigned char>(value[start]))) {
+        ++start;
+    }
+
+    size_t end = value.size();
+    while (end > start &&
+           std::isspace(static_cast<unsigned char>(value[end - 1]))) {
+        --end;
+    }
+
+    return value.substr(start, end - start);
+}
+
+// Property names such as motion-progress and border-radius also end in s.
+// Only accept a unit immediately following a complete numeric token.
+bool parse_transition_time_ms(const std::string& part, float& result) {
+    if (part.empty() || part.back() != 's') return false;
+    char* end = nullptr;
+    const float value = std::strtof(part.c_str(), &end);
+    if (end == part.c_str()) return false;
+    const std::string_view unit(end);
+    if (unit != "ms" && unit != "s") return false;
+    result = unit == "s" ? value * 1000.f : value;
+    return std::isfinite(result);
+}
+
+TransitionDef parse_single_transition(const std::string& value) {
+    TransitionDef def;
+    std::string normalized;
+    int paren_depth = 0;
+    for (char ch : value) {
+        if (ch == '(') {
+            paren_depth++;
+            normalized.push_back(ch);
+        } else if (ch == ')') {
+            if (paren_depth > 0) paren_depth--;
+            normalized.push_back(ch);
+        } else if (std::isspace(static_cast<unsigned char>(ch))) {
+            if (paren_depth == 0) {
+                normalized.push_back(ch);
+            }
+        } else {
+            normalized.push_back(ch);
+        }
+    }
+
+    std::istringstream stream(normalized);
+    std::string part;
+    bool has_duration = false;
+    bool has_delay = false;
+
+    while (stream >> part) {
+        if (part.empty()) continue;
+
+        float val = 0;
+        if (parse_transition_time_ms(part, val)) {
+            if (!has_duration) {
+                def.duration_ms = val;
+                has_duration = true;
+            } else if (!has_delay) {
+                def.delay_ms = val;
+                has_delay = true;
+            }
+        } else if (part.find("ease") != std::string::npos ||
+                   part == "linear" ||
+                   part.find("cubic") != std::string::npos) {
+            if (part.find("cubic-bezier(") == 0) {
+                def.easing = EasingType::CubicBezier;
+                size_t open_paren = part.find('(');
+                size_t close_paren = part.find(')');
+                if (open_paren != std::string::npos && close_paren != std::string::npos && close_paren > open_paren) {
+                    std::string params = part.substr(open_paren + 1, close_paren - open_paren - 1);
+                    std::replace(params.begin(), params.end(), ',', ' ');
+                    std::istringstream param_stream(params);
+                    param_stream >> def.bezier[0] >> def.bezier[1] >> def.bezier[2] >> def.bezier[3];
+                }
+            }
+            else if (part == "linear") def.easing = EasingType::Linear;
+            else if (part == "ease") def.easing = EasingType::Ease;
+            else if (part == "ease-in") def.easing = EasingType::EaseIn;
+            else if (part == "ease-out") def.easing = EasingType::EaseOut;
+            else if (part == "ease-in-out") def.easing = EasingType::EaseInOut;
+            else def.easing = EasingType::Ease;
+        } else {
+            def.property = part;
+        }
+    }
+
+    if (def.property.empty()) {
+        def.property = "all";
+    }
+
+    return def;
+}
+
+} // namespace
+
+const TransitionValueOps* transition_type_ops(
+    const cmeta_type_desc* type) noexcept {
+    if (detail::style_value_type_matches(type, &cmeta_type_float)) {
+        return &kFloatTransitionOps;
+    }
+    if (detail::style_value_type_matches(type, &gUIkits::graphics::cmeta_type_color)) {
+        return &kColorTransitionOps;
+    }
+    return nullptr;
+}
+
+TransitionValue ActiveTransition::current_value(float time_ms) const {
+    if (!property || !ops ||
+        !transition_value_matches_type(start_value, property->type) ||
+        !transition_value_matches_type(end_value, property->type)) {
+        return {};
+    }
+
+    const float elapsed = time_ms - start_time_ms - delay_ms;
+    if (elapsed < 0.0f) return start_value;
+    if (elapsed >= duration_ms || duration_ms <= 0.0f) return end_value;
+
+    TransitionValue out = start_value;
+    void* out_data = transition_value_data(out);
+    const void* from_data = transition_value_data(start_value);
+    const void* to_data = transition_value_data(end_value);
+    if (!out_data || !from_data || !to_data) return {};
+
+    float eased_t = progress(time_ms);
+    // A bounded property interpolates within its authored endpoints even
+    // when a timing curve overshoots. Legacy unrestricted properties retain
+    // their existing easing semantics.
+    if (property->domain == detail::StylePropertyDomain::UnitInterval ||
+        property->domain == detail::StylePropertyDomain::GroupBlurRadius) {
+        if (!std::isfinite(eased_t)) return {};
+        eased_t = std::clamp(eased_t, 0.0f, 1.0f);
+    }
+    if (!ops->interpolate(from_data, to_data, eased_t, out_data)) return {};
+    return out;
+}
+
+// ============================================================================
+// Parse CSS transition shorthand
+// ============================================================================
+
+TransitionDef parse_transition(const std::string& value) {
+    return parse_single_transition(value);
+}
+
+std::vector<TransitionDef> parse_transition_list(const std::string& value) {
+    std::vector<TransitionDef> defs;
+    std::string current;
+    int paren_depth = 0;
+
+    for (char ch : value) {
+        if (ch == '(') {
+            ++paren_depth;
+            current.push_back(ch);
+            continue;
+        }
+        if (ch == ')') {
+            if (paren_depth > 0) {
+                --paren_depth;
+            }
+            current.push_back(ch);
+            continue;
+        }
+        if (ch == ',' && paren_depth == 0) {
+            const std::string item = trim_copy(current);
+            if (!item.empty()) {
+                defs.push_back(parse_single_transition(item));
+            }
+            current.clear();
+            continue;
+        }
+
+        current.push_back(ch);
+    }
+
+    const std::string tail = trim_copy(current);
+    if (!tail.empty()) {
+        defs.push_back(parse_single_transition(tail));
+    }
+
+    return defs;
+}
+
+// ============================================================================
+// TransitionManager Implementation
+// ============================================================================
+
+void TransitionManager::start(std::uintptr_t element_id,
+                              const std::string& property,
+                              float from, float to,
+                              const TransitionDef& def,
+                              float current_time_ms) {
+    const auto* descriptor = detail::style_property_find(property);
+    if (!descriptor) return;
+    start_float(element_id, *descriptor, from, to, def, current_time_ms);
+}
+
+bool TransitionManager::start_typed(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const TransitionValue& from,
+    const TransitionValue& to,
+    const TransitionDef& def,
+    float current_time_ms) {
+    const auto* ops = transition_type_ops(property.type);
+    if ((property.flags & detail::STYLE_PROPERTY_TRANSITIONABLE) == 0u ||
+        !ops || !ops->equal || !ops->interpolate ||
+        !transition_value_matches_type(from, property.type) ||
+        !transition_value_matches_type(to, property.type)) {
+        return false;
+    }
+
+    const void* from_data = transition_value_data(from);
+    const void* to_data = transition_value_data(to);
+    if (!detail::style_property_accepts_value(property, from.type, from_data) ||
+        !detail::style_property_accepts_value(property, to.type, to_data) ||
+        ops->equal(from_data, to_data)) return false;
+
+    ActiveTransition trans;
+    trans.property = &property;
+    trans.start_value = from;
+    trans.end_value = to;
+    trans.ops = ops;
+    trans.start_time_ms = current_time_ms;
+    trans.duration_ms = def.duration_ms;
+    trans.delay_ms = def.delay_ms;
+    trans.easing_type = def.easing;
+    std::copy(std::begin(def.bezier), std::end(def.bezier),
+              std::begin(trans.bezier));
+
+    transitions_[{element_id, property.id}] = std::move(trans);
+    return true;
+}
+
+TransitionValue TransitionManager::get_typed(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const TransitionValue& default_value,
+    float current_time_ms) const {
+    if (!transition_value_matches_type(default_value, property.type)) {
+        return default_value;
+    }
+
+    const auto it = transitions_.find({element_id, property.id});
+    if (it == transitions_.end() || !it->second.property ||
+        it->second.property->id != property.id ||
+        !detail::style_value_type_matches(it->second.property->type,
+                                          property.type)) {
+        return default_value;
+    }
+
+    const TransitionValue current = it->second.current_value(current_time_ms);
+    return current.has_value() ? current : default_value;
+}
+
+bool TransitionManager::start_float(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    float previous_value,
+    float target_value,
+    const TransitionDef& def,
+    float current_time_ms) {
+    if (!detail::style_value_type_matches(property.type, &cmeta_type_float)) {
+        return false;
+    }
+    const TransitionValue baseline{&cmeta_type_float, TransitionStorage{previous_value}};
+    const TransitionValue current =
+        get_typed(element_id, property, baseline, current_time_ms);
+    const TransitionValue target{&cmeta_type_float, TransitionStorage{target_value}};
+    return start_typed(element_id, property, current, target, def,
+                       current_time_ms);
+}
+
+bool TransitionManager::start_color(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const Color& previous_value,
+    const Color& target_value,
+    const TransitionDef& def,
+    float current_time_ms) {
+    if (!detail::style_value_type_matches(property.type, &gUIkits::graphics::cmeta_type_color)) {
+        return false;
+    }
+    const TransitionValue baseline{
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{previous_value}};
+    const TransitionValue current =
+        get_typed(element_id, property, baseline, current_time_ms);
+    const TransitionValue target{
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{target_value}};
+    return start_typed(element_id, property, current, target, def,
+                       current_time_ms);
+}
+
+float TransitionManager::get_float(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    float default_value,
+    float current_time_ms) const {
+    if (!detail::style_value_type_matches(property.type, &cmeta_type_float)) {
+        return default_value;
+    }
+    const TransitionValue baseline{&cmeta_type_float, TransitionStorage{default_value}};
+    const TransitionValue current =
+        get_typed(element_id, property, baseline, current_time_ms);
+    const auto* value = std::get_if<float>(&current.value);
+    return value ? *value : default_value;
+}
+
+Color TransitionManager::get_color(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const Color& default_value,
+    float current_time_ms) const {
+    if (!detail::style_value_type_matches(property.type, &gUIkits::graphics::cmeta_type_color)) {
+        return default_value;
+    }
+    const TransitionValue baseline{
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{default_value}};
+    const TransitionValue current =
+        get_typed(element_id, property, baseline, current_time_ms);
+    const auto* value = std::get_if<Color>(&current.value);
+    return value ? *value : default_value;
+}
+
+float TransitionManager::get(std::uintptr_t element_id,
+                             const std::string& property,
+                             float default_value,
+                             float current_time_ms) {
+    if (const auto* descriptor = detail::style_property_find(property)) {
+        return get_float(element_id, *descriptor, default_value, current_time_ms);
+    }
+
+    return default_value;
+}
+
+bool TransitionManager::has_active(std::uintptr_t element_id,
+                                   float current_time_ms) {
+    for (const auto& [key, trans] : transitions_) {
+        if (key.first == element_id && !trans.is_complete(current_time_ms)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool TransitionManager::retains_element(std::uintptr_t element_id) const noexcept {
+    const auto it = transitions_.lower_bound(
+        {element_id, detail::StylePropertyId::Unknown});
+    return it != transitions_.end() && it->first.first == element_id;
+}
+
+std::uint32_t TransitionManager::active_impact(
+    std::uintptr_t element_id, float current_time_ms) const noexcept {
+    std::uint32_t impact = detail::STYLE_IMPACT_NONE;
+    for (const auto& [key, transition] : transitions_) {
+        if (key.first != element_id || transition.is_complete(current_time_ms) ||
+            !transition.property) {
+            continue;
+        }
+        impact |= transition.property->impact;
+    }
+    return impact;
+}
+
+void TransitionManager::clear_element(std::uintptr_t element_id) {
+    for (auto it = transitions_.begin(); it != transitions_.end();) {
+        if (it->first.first == element_id) {
+            it = transitions_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void TransitionManager::update(float current_time_ms) {
+    for (auto it = transitions_.begin(); it != transitions_.end();) {
+        if (it->second.is_complete(current_time_ms)) {
+            it = transitions_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+TransitionValue TypedActiveAnimation::current_value(
+    const TransitionValue& default_value,
+    float time_ms) const {
+    if (!property || !ops || keyframes.empty() ||
+        !transition_value_matches_type(default_value, property->type)) {
+        return default_value;
+    }
+
+    const auto position = progress(time_ms);
+    if (!position) return default_value;
+    const auto sampled = motion::sample_keyframes(keyframes, *position,
+        [this](const TransitionValue& from, const TransitionValue& to, float fraction) {
+            TransitionValue out = from;
+            const auto* a = transition_value_data(from);
+            const auto* b = transition_value_data(to);
+            auto* dst = transition_value_data(out);
+            if (!a || !b || !dst || !ops->interpolate(a, b, fraction, dst))
+                return TransitionValue{};
+            return out;
+        });
+    return sampled.has_value() ? sampled : default_value;
+}
+
+bool AnimationManager::start_typed(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const std::vector<TypedAnimationPoint>& keyframes,
+    const AnimationDef& def,
+    float current_time_ms) {
+    const auto* ops = transition_type_ops(property.type);
+    if (!ops || keyframes.empty() || def.duration_ms < 0.0f) {
+        return false;
+    }
+
+    float previous_offset = -1.0f;
+    for (const auto& point : keyframes) {
+        if (!std::isfinite(point.offset) || point.offset < 0.0f ||
+            point.offset > 1.0f || point.offset < previous_offset ||
+            !transition_value_matches_type(point.value, property.type) ||
+            !detail::style_property_accepts_value(
+                property, point.value.type, transition_value_data(point.value))) {
+            return false;
+        }
+        previous_offset = point.offset;
+    }
+
+    TypedActiveAnimation animation;
+    animation.run_id = def.run_id;
+    animation.timeline = def.timeline;
+    animation.step = def.step;
+    animation.relative_translation = def.relative_translation;
+    animation.property = &property;
+    animation.keyframes = keyframes;
+    animation.ops = ops;
+    animation.start_time_ms = animation.timeline ? 0.f : current_time_ms;
+    animation.duration_ms = def.duration_ms;
+    animation.delay_ms = def.delay_ms;
+    animation.iteration_count = std::max(def.iteration_count, 0.0f);
+    animation.infinite = def.infinite;
+    animation.fill_mode = def.fill_mode;
+    animation.direction = def.direction;
+    animation.play_state = def.play_state;
+    animation.paused = def.play_state == AnimationPlayState::Paused;
+    animation.paused_at_ms = animation.paused ? animation.start_time_ms : 0.0f;
+    animation.total_paused_ms = 0.0f;
+    animation.easing_fn = easing::get(def.easing);
+
+    typed_animations_[{element_id, property.id}] = std::move(animation);
+    return true;
+}
+
+bool AnimationManager::start_float(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const std::vector<AnimationValuePoint>& keyframes,
+    const AnimationDef& def,
+    float current_time_ms) {
+    if (!detail::style_value_type_matches(property.type, &cmeta_type_float)) {
+        return false;
+    }
+
+    std::vector<TypedAnimationPoint> typed;
+    typed.reserve(keyframes.size());
+    for (const auto& point : keyframes) {
+        typed.push_back(
+            {point.offset,
+             TransitionValue{&cmeta_type_float,
+                             TransitionStorage{point.value}}});
+    }
+    return start_typed(element_id, property, typed, def, current_time_ms);
+}
+
+TransitionValue AnimationManager::get_typed(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const TransitionValue& default_value,
+    float current_time_ms) const {
+    if (!transition_value_matches_type(default_value, property.type)) {
+        return default_value;
+    }
+    const auto it = typed_animations_.find({element_id, property.id});
+    if (it == typed_animations_.end() || !it->second.property ||
+        it->second.property->id != property.id ||
+        !detail::style_value_type_matches(it->second.property->type,
+                                          property.type)) {
+        return default_value;
+    }
+    return it->second.current_value(default_value, current_time_ms);
+}
+
+float AnimationManager::get_float(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    float default_value,
+    float current_time_ms, float reference) const {
+    if (!detail::style_value_type_matches(property.type, &cmeta_type_float)) return default_value;
+    const auto it = typed_animations_.find({element_id, property.id});
+    if (it == typed_animations_.end()) return default_value;
+    const auto& track = it->second;
+    const float factor = track.relative_translation ? reference : 1.f;
+    if (!(factor > 0) || !std::isfinite(factor)) return default_value;
+    const TransitionValue baseline{
+        &cmeta_type_float, TransitionStorage{default_value / factor}};
+    const auto current = track.current_value(baseline, current_time_ms);
+    const auto* value = std::get_if<float>(&current.value);
+    return value ? *value * factor : default_value;
+}
+
+Color AnimationManager::get_color(
+    std::uintptr_t element_id,
+    const detail::StylePropertyDesc& property,
+    const Color& default_value,
+    float current_time_ms) const {
+    if (!detail::style_value_type_matches(property.type, &gUIkits::graphics::cmeta_type_color)) {
+        return default_value;
+    }
+    const TransitionValue baseline{
+        &gUIkits::graphics::cmeta_type_color, TransitionStorage{default_value}};
+    const TransitionValue current =
+        get_typed(element_id, property, baseline, current_time_ms);
+    const auto* value = std::get_if<Color>(&current.value);
+    return value ? *value : default_value;
+}
+
+bool AnimationManager::has_active(std::uintptr_t element_id,
+                                  float current_time_ms) const {
+    for (const auto& [key, animation] : typed_animations_) {
+        if (key.first == element_id && animation.is_active(current_time_ms)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AnimationManager::retains_element(std::uintptr_t element_id) const noexcept {
+    const auto it = typed_animations_.lower_bound(
+        {element_id, detail::StylePropertyId::Unknown});
+    return it != typed_animations_.end() && it->first.first == element_id;
+}
+
+std::uint32_t AnimationManager::active_impact(
+    std::uintptr_t element_id, float current_time_ms) const noexcept {
+    std::uint32_t impact = detail::STYLE_IMPACT_NONE;
+    for (const auto& [key, animation] : typed_animations_) {
+        if (key.first != element_id || !animation.is_active(current_time_ms) ||
+            !animation.property) {
+            continue;
+        }
+        impact |= animation.property->impact;
+    }
+    return impact;
+}
+
+bool AnimationManager::has_effect(std::uintptr_t element_id,
+                                  float current_time_ms) const {
+    for (const auto& [key, animation] : typed_animations_) {
+        if (key.first == element_id &&
+            (animation.is_active(current_time_ms) ||
+             animation.retains_fill_value())) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AnimationManager::has_any_active(float current_time_ms) const {
+    for (const auto& [key, animation] : typed_animations_) {
+        if (animation.is_active(current_time_ms)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool AnimationManager::has_finite_track(std::uint64_t run_id, float time_ms) const {
+    for (const auto& [key, track] : typed_animations_) {
+        if (track.run_id == run_id && !track.infinite && track.is_active(time_ms)) return true;
+    }
+    return false;
+}
+
+float AnimationManager::compose_run(std::uint64_t run_id) {
+    if (!run_id) return 0;
+    motion::StepSchedule schedule;
+    for (const auto& [key, track] : typed_animations_) {
+        if (track.run_id == run_id && track.timeline) schedule.add(track);
+    }
+    const float span = schedule.compose();
+    for (auto& [key, track] : typed_animations_) {
+        if (track.run_id == run_id && track.timeline && !track.infinite)
+            track.start_time_ms = schedule.start(track.step);
+    }
+    return span;
+}
+
+float AnimationManager::run_duration(std::uint64_t run_id) const {
+    float span = 0;
+    for (const auto& [key, track] : typed_animations_) {
+        if (track.run_id != run_id || track.infinite) continue;
+        const float start = track.timeline ? track.start_time_ms : 0.f;
+        span = std::max(span, start + track.delay_ms + track.duration_ms * track.iteration_count);
+    }
+    return span;
+}
+
+void AnimationManager::reduce_motion(float time_ms) {
+    for (auto it = typed_animations_.begin(); it != typed_animations_.end();) {
+        auto& track = it->second;
+        if (track.run_id && track.reduce(time_ms)) ++it;
+        else it = typed_animations_.erase(it);
+    }
+}
+
+void AnimationManager::set_play_state(std::uintptr_t element_id,
+                                      AnimationPlayState play_state,
+                                      float current_time_ms) {
+    for (auto& [key, animation] : typed_animations_) {
+        if (key.first == element_id) {
+            animation.set_paused(play_state == AnimationPlayState::Paused,
+                                 current_time_ms);
+        }
+    }
+}
+
+void AnimationManager::clear_element(std::uintptr_t element_id) {
+    for (auto it = typed_animations_.begin();
+         it != typed_animations_.end();) {
+        if (it->first.first == element_id) {
+            it = typed_animations_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void AnimationManager::update(float current_time_ms) {
+    for (auto it = typed_animations_.begin();
+         it != typed_animations_.end();) {
+        // A rewind can revisit a short, non-filling track while a sibling
+        // is still playing. Release it once the whole group has finished.
+        if (!(it->second.timeline && it->second.timeline->pending) &&
+            !it->second.is_active(current_time_ms) &&
+            !it->second.retains_fill_value()) {
+            it = typed_animations_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+} // namespace gUIkits

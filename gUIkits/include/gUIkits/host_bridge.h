@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gUIkits/box.h>
+#include <gUIkits/core/box.h>
 #include <gUIkits/detail/css_render_transform.h>
 #include <gUIkits/event.h>
 
@@ -21,18 +21,16 @@ inline Element* interaction_target_element(Box* box) {
 inline std::string requested_cursor(Box* box,
                                     const std::string& fallback = "default") {
   auto* target = interaction_target_element(box);
-  if (!target || !target->computed_style) return fallback;
-  const std::string cursor =
-      target->computed_style->get_variable(Symbol("--cursor"), "");
+  if (!target) return fallback;
+  const std::string& cursor = target->computed_style().cursor;
   return cursor.empty() ? fallback : cursor;
 }
 
 inline std::string requested_appearance(Box* box,
                                         const std::string& fallback = "auto") {
   auto* target = interaction_target_element(box);
-  if (!target || !target->computed_style) return fallback;
-  const std::string appearance =
-      target->computed_style->get_variable(Symbol("--appearance"), "");
+  if (!target) return fallback;
+  const std::string& appearance = target->computed_style().appearance;
   return appearance.empty() ? fallback : appearance;
 }
 
@@ -54,9 +52,8 @@ inline bool sync_cursor(Box* box,
 inline std::string requested_user_select(Box* box,
                                          const std::string& fallback = "auto") {
   auto* target = interaction_target_element(box);
-  if (!target || !target->computed_style) return fallback;
-  const std::string policy =
-      target->computed_style->get_variable(Symbol("--user-select"), "");
+  if (!target) return fallback;
+  const std::string& policy = target->computed_style().user_select;
   return policy.empty() ? fallback : policy;
 }
 
@@ -67,9 +64,8 @@ inline bool should_enable_native_text_selection(Box* box) {
 inline std::string requested_touch_action(Box* box,
                                           const std::string& fallback = "auto") {
   auto* target = interaction_target_element(box);
-  if (!target || !target->computed_style) return fallback;
-  const std::string action =
-      target->computed_style->get_variable(Symbol("--touch-action"), "");
+  if (!target) return fallback;
+  const std::string& action = target->computed_style().touch_action;
   return action.empty() ? fallback : action;
 }
 
@@ -80,9 +76,8 @@ inline bool should_disable_native_touch_actions(Box* box) {
 inline std::string requested_color_scheme(Box* box,
                                           const std::string& fallback = "normal") {
   auto* target = interaction_target_element(box);
-  if (!target || !target->computed_style) return fallback;
-  const std::string scheme =
-      target->computed_style->get_variable(Symbol("--color-scheme"), "");
+  if (!target) return fallback;
+  const std::string& scheme = target->computed_style().color_scheme;
   return scheme.empty() ? fallback : scheme;
 }
 
@@ -96,9 +91,8 @@ inline std::string requested_document_color_scheme(
     Box* box, const std::string& fallback = "normal") {
   if (!box) return fallback;
   auto* root = box->root();
-  if (!root || !root->computed_style) return fallback;
-  const std::string scheme =
-      root->computed_style->get_variable(Symbol("--color-scheme"), "");
+  if (!root) return fallback;
+  const std::string& scheme = root->computed_style().color_scheme;
   return scheme.empty() ? fallback : scheme;
 }
 

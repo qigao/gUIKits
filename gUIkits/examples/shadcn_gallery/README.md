@@ -5,11 +5,11 @@ dark neutral palettes use semantic variables such as `--primary`, `--card`
 and `--ring`. [shadcn/ui theming](https://ui.shadcn.com/docs/theming)
 
 ```powershell
-slate run --preset release-mingw --target shadcn_gallery
-slate test --preset release-mingw --target test_shadcn_gallery
+slate run --preset windows-llvm-mingw --target shadcn_gallery
+slate test --preset windows-llvm-mingw --target test_shadcn_gallery
 ```
 
-Use the `release` preset on Linux and macOS. Slate stages the gallery assets
+Use `--preset native` on Linux and macOS. Slate stages the gallery assets
 beside the executable.
 
 The category bar and theme switch stay visible while the examples scroll.
@@ -18,17 +18,20 @@ buttons to focus the examples, then use Page Up, Page Down, Home, or End.
 
 ## Use the styles in an application
 
-The generated shadcn header comes with `gUIkits`. Pass the native theme to your application builder.
+Link `gUIkits_presets` for the shadcn theme layer. Load it first, then add
+the application's concrete Tailwind CSS.
 
 ```cpp
-#include <gUIkits/shadcn.h>
+#include <gUIkits/presets/shadcn.h>
 
-builder.native_styles(gUIkits::shadcn_styles()).native_styles(app_styles);
+builder.style_layer(gUIkits::shadcn_style_layer())
+    .css_entry(css_source);
 ```
 
 Opt in with `class="shadcn-ui"` on a container. Use `data-theme="dark"`, the
 `dark` class, or the application's root theme mode to switch palettes. Pass
-native style recipes to override theme tokens and styles within your own scope.
+the concrete [shadcn-gallery.css](shadcn-gallery.css) file to override theme
+tokens and styles within your own scope.
 
 ```xml
 <main class="shadcn-ui">

@@ -68,7 +68,7 @@ $env:ANDROID_HOME = $env:ANDROID_HOME.Trim('"')
 
 On macOS or Linux, use `sh gUIkits/examples/android/gradlew` with the same arguments. Gradle property paths are relative to the repo root. Both commands write `build/android-telemoji/telemoji-debug.apk` and reuse `build/android-telemoji/debug.keystore` when it exists. Use `:telemoji:bundleRelease` for a release AAB and configure release signing separately.
 
-For the native library alone, configure the SDK environment described in the Pocket Notes instructions and run `slate build --preset telemoji-android --target guikits_android_telemoji`.
+For the native library alone, configure the SDK environment described in the Pocket Notes instructions and run `slate build --preset android-ndk-arm64 --target guikits_android_telemoji`.
 
 ### Embedded Android camera
 
@@ -315,4 +315,4 @@ slate exec telemoji-ios -- --sdk-bundle /path/to/iphoneos-sdk-exports --vcpkg-ro
 
 The workflow builds the `guikits_ios_telemoji` executable and writes `build/ios-telemoji/Telemoji.app`. The bundle is unsigned. Device installation requires an Apple development signing identity and provisioning profile for the app’s bundle identifier.
 
-For the executable alone, set `IPHONEOS_SDK_ROOT` to the result of `xcrun --sdk iphoneos --show-sdk-path`, set `GUIKITS_IOS_VCPKG_ROOT`, `TELEMOJI_GCANVAS_SOURCE_ROOT`, and `TELEMOJI_MOLTENVK_ROOT`, and point the SDK environment variables at the iPhoneOS exports. Then run `slate build --preset telemoji-ios --target guikits_ios_telemoji`.
+For the executable alone, set `IPHONEOS_SDK_ROOT` to the result of `xcrun --sdk iphoneos --show-sdk-path`, set `GUIKITS_IOS_VCPKG_ROOT`, `TELEMOJI_GCANVAS_SOURCE_ROOT`, and `TELEMOJI_MOLTENVK_ROOT`, and point the SDK environment variables at the iPhoneOS exports. Then run `slate exec with-options -- build --preset ios-clang-arm64 --features moltenvk --target guikits_ios_telemoji`.

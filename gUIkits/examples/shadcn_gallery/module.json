@@ -4,10 +4,10 @@
       "kind": "static",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["gallery.cpp"] },
-      "public": { "deps": ["gUIkits_widgets"] },
+      "public": { "deps": ["gUIkits_presets", "gUIkits_platform", "gUIkits_toad"] },
       "private": { "deps": ["gCharts"] },
       "runtimeBins": [
-        "shadcn-gallery.xml", "shadcn-gallery.styles.json", "shadcn-gallery.toad",
+        "shadcn-gallery.xml", "shadcn-gallery.css", "shadcn-gallery.toad",
         "$root/gUIkits/examples/fonts/studio-code-sc.otf", "$root/gUIkits/examples/fonts/OFL-Noto.txt"
       ]
     },
@@ -15,11 +15,11 @@
       "kind": "executable",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp"] },
-      "private": { "deps": ["release_link", "shadcn_gallery_support", "gUIkits_widgets"] },
+      "private": { "deps": ["release_link", "shadcn_gallery_support", "gUIkits_platform", "gUIkits_toad"] },
       "install": {
         "assets": [
           { "from": "shadcn-gallery.xml", "to": "bin" },
-          { "from": "shadcn-gallery.styles.json", "to": "bin" },
+          { "from": "shadcn-gallery.css", "to": "bin" },
           { "from": "shadcn-gallery.toad", "to": "bin" },
           { "from": "$root/gUIkits/examples/fonts/studio-code-sc.otf", "to": "bin" },
           { "from": "$root/gUIkits/examples/fonts/OFL-Noto.txt", "to": "bin" }
@@ -31,7 +31,7 @@
     "test_shadcn_gallery": {
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_gallery.cpp"] },
-      "private": { "deps": ["shadcn_gallery_support", "gUIkits_widgets"] },
+      "private": { "deps": ["shadcn_gallery_support", "gUIkits_platform", "gUIkits_toad"] },
       "labels": ["example", "guikits", "shadcn", "integration", "gpu"]
     }
   }

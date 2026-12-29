@@ -13,7 +13,7 @@
 - 每阶段先运行最小相关测试，再运行相邻回归；未运行必须记录原因和剩余风险。
 - 公开 API、DSL 语义、配置 schema 或 DLL ABI 变化在实施前单独审查。
 - 不通过 silent fallback、异常吞噬、自动 backend 切换或自动脚本解释器切换通过测试。
-- 不向跨模块接口暴露 `Element*`、Renderer、gCanvas resource、exprtk/MIR internal handle 或
+- 不向跨模块接口暴露 `Element*`、Renderer、gCanvas resource、expression AST internal handle 或
   C++ STL container。
 - 先实现 fake module/plugin，再接真实 Toad/DLL，确保宿主状态机可独立测试。
 - checklist 中的建议路径可在结构审计后调整，但模块职责与依赖方向不能被穿透。
@@ -55,7 +55,7 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
   Toad controller 文档和 gCanvas host protocol。
 - [x] 确认 `UiDocumentInstantiator` 已有 validate/build/commit 和失败不修改 Box 契约。
 - [x] 确认 P0 基线中的 `on.*` 仅生成 `data-guikits-on-*` metadata。
-- [x] 确认 binding 表达式已有 MIR compile-once 与 input version 跳过机制。
+- [x] 确认 binding 表达式已有 AST parse-once 与 input version 跳过机制。
 - [x] 确认 gCanvas renderer 与可选 GLFW window helper 已分离，Context 为单线程。
 
 ### 决策
@@ -87,11 +87,11 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 
 - [x] 扩展 `.flex` property semantic，识别并校验 `bind.*`。
 - [x] 将 `on.*` lower 为类型化 `EventBinding`，保留 source location。
-- [x] 将 bool `bind.*` 表达式编译为 MIR program，string binding 收集直接 input dependency。
+- [x] 将 bool `bind.*` 表达式解析为 AST program，string binding 收集直接 input dependency。
 - [x] 在 load 阶段拒绝重复 `on.*`/`bind.*` 属性，并报告后一处属性的 source span。
 - [x] 在 compiled lowering 阶段拒绝 class-list/class-token target ownership 冲突；runtime
   继续保留同语义校验作为防线。
-- [x] 拒绝首批 string target 的非单 input 表达式和 class toggle 的非法 MIR 表达式。
+- [x] 拒绝首批 string target 的非单 input 表达式和 class toggle 的非法 AST 表达式。
 - [x] 保留 `data-guikits-on-*` 为 compiled event table 的兼容投影。
 - [x] compiled event table 提供 element/event 的只读索引查询；runtime attribute mutation
   不会反向修改 handler table。
@@ -110,9 +110,9 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 - [x] semantic：未知 event/target、重复 event/binding、binding ownership 冲突、类型错误和
   event/binding 数量超限。
 - [x] semantic：resource 超限。
-- [x] MIR：数字/布尔/string 输入、dependency version 和 invalid expression。
+- [x] AST：数字/布尔/string 输入、dependency version 和 invalid expression。
 - [x] compatibility：旧 `on.*` attribute 查询结果不变。
-- [x] binding install：text/classes/utilities 与 MIR class toggle 随 input version 更新，且复用 compiled MIR。
+- [x] binding install：text/classes/utilities 与 AST class toggle 随 input version 更新，且复用 parsed AST。
 - [x] binding transaction：失败不安装 root/index/bindings，且不消耗 binding handle。
 - [x] assets、component、scene 与 ui 顶层结构互不吞噬的回归。
 
@@ -137,7 +137,7 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 - [ ] 写明所有 input/output value、string 和 error buffer 的所有权与有效期。
 - [ ] 定义 `status + structured error`，禁止只向 stdout/stderr 报错。
 - [ ] 错误包含 module、function、source location、phase 和 cause code。
-- [ ] ABI 使用纯 C 和 opaque handle，不暴露 exprtk/MIR arena/value。
+- [ ] ABI 使用纯 C 和 opaque handle，不暴露 expression AST arena/value。
 
 ### 预算与中断
 
@@ -152,7 +152,7 @@ P1、P2、P4、P5 可以独立推进；P6 前必须全部完成。不得为提�
 - [ ] 验证 MSVC Debug/Release runtime 和 shared/static 组合。
 - [ ] 添加独立 C host 和 C++ host consumer tests。
 - [ ] 覆盖 load/call/repeat/error/type/ownership/interrupt/stale module。
-- [ ] MIR interpreter/JIT 同输入结果一致。
+- [ ] AST evaluator 对同一输入产生确定性结果。
 - [ ] 建立 compile、first call、steady call 和 interrupt latency benchmark。
 
 完成条件：独立 host 只包含 Toad public header 即可安全加载、重复调用 export、限制资源并
@@ -415,7 +415,7 @@ UI 状态，默认 Box 路径仍未被隐式接管。
 
 ### Benchmark
 
-- [ ] 建立 cold load 分项 benchmark：plugin/document/CSS/MIR/Toad/first frame。
+- [ ] 建立 cold load 分项 benchmark：plugin/document/CSS/AST/Toad/first frame。
 - [ ] 建立 steady callback、mutation commit、binding update 和 frame benchmark。
 - [ ] 覆盖典型、峰值和资源上限：1k/10k nodes、binding burst、event burst、queue saturation。
 - [ ] 记录每帧 allocation；热事件路径避免动态分配和字符串查找。

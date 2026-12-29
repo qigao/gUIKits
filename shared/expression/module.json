@@ -6,17 +6,16 @@
         "includeDirs": ["include"],
         "deps": ["graphics"]
       },
-      "sources": { "files": ["expr.cpp", "expr_c.cpp", "mir_program.cpp"] },
-      "variants": [
-        {
-          "when": { "os": "ios" },
-          "private": { "defines": { "EXPRESSION_INTERPRETED": "1" } }
-        },
-        {
-          "when": { "os": ["windows", "linux", "macos", "android", "freebsd", "netbsd", "openbsd", "dragonfly", "emscripten"] },
-          "private": { "deps": ["mir_static"] }
-        }
-      ]
+      "sources": { "files": ["src/expr.cpp", "src/expr_c.cpp", "src/ast_program.cpp"] }
+    }
+  },
+  "tests": {
+    "test_expr_c": {
+      "private": { "deps": ["expression", "tinytest"] },
+      "sources": { "files": ["tests/test_expr_c.c"] },
+      "name": "test_expr_c",
+      "labels": ["shared", "parser"],
+      "timeout": 30
     }
   }
 }

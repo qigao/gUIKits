@@ -228,12 +228,12 @@ public:
     std::string text;
     float tx = 0.0f;
     float ty = 0.0f;
+    // Optional screen bounds of a symbol whose label can move around it.
+    std::optional<BoundingRect> labelAnchor;
 
     ElementType type() const override { return ElementType::Text; }
 
-    float estimatedWidth() const {
-        return static_cast<float>(text.size()) * style.fontSize * 0.56f;
-    }
+    float estimatedWidth() const;
 
     float estimatedHeight() const {
         return style.fontSize * 1.2f;

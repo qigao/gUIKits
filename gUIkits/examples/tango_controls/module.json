@@ -4,7 +4,7 @@
       "kind": "executable",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["application.cpp", "main.cpp", "progress_history.cpp"] },
-      "private": { "deps": ["release_link", "gUIkits_tango", "gUIkits_widgets", "native_threads"] }
+      "private": { "deps": ["release_link", "gUIkits_tango", "gUIkits", "gUIkits_toad", "native_threads"] }
     }
   },
   "tests": {
@@ -16,7 +16,7 @@
     "test_guikits_tango_queue_charts": {
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_tango_charts.cpp", "application.cpp", "progress_history.cpp"] },
-      "private": { "deps": ["gUIkits_tango", "gUIkits_widgets", "tinytest"] },
+      "private": { "deps": ["gUIkits_tango", "gUIkits", "gUIkits_toad", "tinytest"] },
       "labels": ["example", "guikits", "tango", "charts", "toad"]
     }
   }

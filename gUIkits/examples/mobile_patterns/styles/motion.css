@@ -1,0 +1,143 @@
+@keyframes launch-reveal {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes launch-lift {
+  0% { translateY: 0; }
+  100% { translateY: -25; }
+}
+
+@keyframes launch-wave {
+  0% { scale: 1; opacity: 0; }
+  33% { opacity: 0.9; }
+  100% { scale: 2.8; opacity: 0; }
+}
+
+@keyframes launch-title {
+  0% { opacity: 0; translateY: 94; }
+  33% { opacity: 1; translateY: 84; }
+  65% { opacity: 1; }
+  100% { opacity: 0; translateY: 84; }
+}
+
+@keyframes takeoff {
+  0% { motion-progress: 0; }
+  100% { motion-progress: 1; }
+}
+
+@keyframes veil-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+@keyframes veil-out {
+  100% { opacity: 0; }
+}
+
+@keyframes panel-in {
+  0% { translateY: 16; }
+  100% { translateY: 0; }
+}
+
+@keyframes panel-out {
+  100% { translateY: 12; }
+}
+
+@keyframes trip-parallax {
+  0% { translateY: 0; scale: 1; }
+  37% { translateY: -12; scale: 1.025; }
+  100% { translateY: -68; scale: 1.09; }
+}
+
+@keyframes trip-dim {
+  0% { opacity: 0; }
+  37% { opacity: 0.04; }
+  100% { opacity: 0.36; }
+}
+
+@keyframes caption-in {
+  0% { opacity: 0; translateY: 16; }
+  100% { opacity: 1; translateY: 0; }
+}
+
+@keyframes guide-swipe {
+  0% { translateX: 0; }
+  100% { translateX: 100%; }
+}
+
+@keyframes guide-swipe-from-right {
+  0% { translateX: 0; }
+  100% { translateX: -100%; }
+}
+
+@keyframes guide-clear {
+  0% { opacity: 0.32; }
+  68% { opacity: 0.08; }
+  100% { opacity: 0; }
+}
+
+@keyframes guide-stop-in {
+  0% { opacity: 0; translateY: 12; }
+  100% { opacity: 1; translateY: 0; }
+}
+
+@keyframes guide-in {
+  0% { translateY: 56; }
+  100% { translateY: 0; }
+}
+
+@keyframes guide-out {
+  100% { translateY: 36; }
+}
+
+@keyframes guide-depth {
+  0% { translateY: 0; scale: 1; }
+  100% { translateY: -88; scale: 1.16; }
+}
+
+@keyframes guide-frost {
+  0% { opacity: 0; }
+  75% { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+@keyframes guide-collapse {
+  0% { opacity: 0; translateY: 10; }
+  58% { opacity: 0; translateY: 10; }
+  100% { opacity: 1; translateY: 0; }
+}
+
+@keyframes guide-progress {
+  0% { scaleX: 0; opacity: 0; }
+  5% { opacity: 1; }
+  100% { scaleX: 1; opacity: 1; }
+}
+
+@keyframes party-reveal {
+  0% { opacity: 0; translateY: 12; }
+  18% { opacity: 0; translateY: 12; }
+  31% { opacity: 1; translateY: 0; }
+  100% { opacity: 1; translateY: 0; }
+}
+
+@keyframes extras-reveal {
+  0% { opacity: 0; }
+  18% { opacity: 0; }
+  34% { opacity: 1; }
+  57% { opacity: 1; }
+  68% { opacity: 0; }
+  100% { opacity: 0; }
+}
+
+@keyframes plan-reveal {
+  0% { opacity: 0; translateY: 14; }
+  68% { opacity: 0; translateY: 14; }
+  82% { opacity: 1; translateY: 0; }
+  100% { opacity: 1; translateY: 0; }
+}
+
+@keyframes notice-in {
+  0% { opacity: 0; translateY: -10; }
+  100% { opacity: 1; translateY: 0; }
+}

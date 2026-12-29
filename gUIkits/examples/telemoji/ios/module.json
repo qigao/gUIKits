@@ -6,7 +6,7 @@
       "sources": { "files": ["ios_host.cpp"] },
       "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
       "private": {
-        "deps": ["guikits_telemoji_mobile", "gUIkits_widgets", "gcanvas_renderer", "guikits_ios_presentation", "guikits_ios_attachments"],
+        "deps": ["guikits_telemoji_mobile", "gUIkits_platform", "guikits_ios_attachments"],
         "linkFlags": ["-Wl,-rpath,@executable_path/Frameworks", "-framework", "UIKit", "-framework", "CoreText"]
       }
     }

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gUIkits/widget_registry.h>
+#include <gUIkits/core/widget_registry.h>
 
 namespace vector_gallery {
 

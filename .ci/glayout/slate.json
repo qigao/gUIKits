@@ -3,9 +3,9 @@
     "../../build/dependencies/gcanvas-sdk-0.0.18/${host:rid}/share/slate/glayout/pkg.json",
     "../../charts/tests/layout/adapters.json"
   ],
-  "defaultPreset": "layout",
+  "defaultPreset": "native",
   "presets": {
-    "layout": {
+    "native": {
       "config": "layout",
       "cxxStd": "c++17",
       "options": {

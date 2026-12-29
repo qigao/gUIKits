@@ -303,7 +303,7 @@ P4.1 已通过 PR #282 合入 master。本轮为复用的 XML 组件增加编译
 **显式**输入映射。例如模板中 `bind:text="$caption"`，可用
 `builder.scoped_binding_alias("sales", "caption", "sales_caption")`
 将此处源绑定到 `builder.binding_input_string("sales_caption", "Revenue")`，
-而第二实例 `costs` 可以选择另一个声明的输入。布尔/数值 MIR 表达式亦可
+而第二实例 `costs` 可以选择另一个声明的输入。布尔/数值 AST 表达式亦可
 对完整变量名做定向重写，字符串字面量与函数名不受改写。
 
 组件不会获得独立的 `UiDataContext`；全部输入由单一应用 Box 持有。
@@ -330,7 +330,7 @@ P4.1 已通过 PR #282 合入 master。本轮为复用的 XML 组件增加编译
   两个组件若要独立值应声明不同输入名称，而非假定存在隐式组件私有数据源。
   还提供 `binding_input_number` 和 `binding_input_bool`。配置中的同名输入、
   超限字符串、非有限数字、与 Binding 不匹配的输入类型在候选发布前拒绝。
-  布尔/数值输入可供编译后的 MIR 表达式使用；成功 reload 会按声明的初始输入
+  布尔/数值输入可供解析后的 immutable AST 表达式使用；成功 reload 会按声明的初始输入
   重新构建候选，运行中修改的输入值**不会被隐式继承**，应用如需保留状态应显式重放。
 - `slot` 保持实例局部语义，静态组合仅把重复的 slot 降为 `data-slot`，
   不在全局建立重复 Slot 键。每个节点的真实身份仍归 Box 唯一索引管理。
@@ -412,7 +412,7 @@ gUIkits 需要形成类似 Qt `.ui` + QtScript 的桌面应用开发模型，但
 - CSS 是视觉、状态样式、transition 与 keyframes 的同一个 cascade；Tailwind utility 编译到该 pipeline。
 - Toad（TBS）是交互、应用状态和命令编排的唯一可执行脚本语言；TBS 不创建或遍历一个
   通用 DOM，也不逐帧驱动动画。
-- Flex 的原生 Timeline、Track、Curve、显式三次贝塞尔、Physics/Box2D 和数值 MIR 保留为运行时
+- Flex 的原生 Timeline、Track、Curve、显式三次贝塞尔、Physics/Box2D 和数值 AST evaluator 保留为运行时
   能力；它们不属于要删除的 Flex DSL。
 - `.flex` parser、lexer、AST、binary DSL format 和 `Flex::Compiler` 在迁移完成后删除。
 - XML、CSS 和 TBS 都先编译为不可变程序，再在 UI owner thread 上实例化或执行。
@@ -507,8 +507,8 @@ XML 解析采用仓库 vcpkg manifest 已声明的 pugixml，并通过其 CMake 
 
 ## 表达式策略
 
-短期保留现有数值 MIR 作为 CSS animation、binding 与原生 runtime 的编译后执行后端。这不是保留
-Flex DSL：用户不再编写 `.flex` 文档，MIR 也不负责 UI 结构或事件编排。
+数值/布尔 binding 使用 immutable AST 作为执行后端。这不是保留 Flex DSL：用户不再编写
+`.flex` 文档，AST evaluator 也不负责 UI 结构、样式或事件编排。
 
 如果后续要求所有表达式都使用 TBS 语法，应在 Toad 仓库提供受限的 pure-expression profile：
 禁止 I/O、宿主调用、分配和循环，编译一次后通过类型化输入槽执行。该能力可替换表达式前端，但不应

@@ -7,6 +7,8 @@
 
 #ifndef GUIKITS_SHAPES_H
 #define GUIKITS_SHAPES_H
+
+#include <gUIkits/export.h>
  
 #include <algorithm>
 #include "gUIkits/group.h"
@@ -170,7 +172,7 @@ private:
 /**
  * TextShape - Text rendering
  */
-class TextShape : public Drawable {
+class GUIKITS_API TextShape : public Drawable {
 public:
     TextShape() = default;
     TextShape(float x, float y, const std::string& text)

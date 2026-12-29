@@ -7,6 +7,8 @@
 #ifndef GUIKITS_RENDER_COMMAND_H
 #define GUIKITS_RENDER_COMMAND_H
 
+#include <gUIkits/export.h>
+
 #include "render_frame.h"
 #include <graphics/renderer.h>
 #include <cstddef>
@@ -20,7 +22,7 @@
 namespace gUIkits {
 
 class Renderer;
-class RenderCommandCache;
+class GUIKITS_API RenderCommandCache;
 using gUIkits::graphics::Paint;
 using gUIkits::graphics::PaintHandle;
 using gUIkits::graphics::Transform;
@@ -84,6 +86,8 @@ struct ClipRectCommand {
   float y = 0.0f;
   float width = 0.0f;
   float height = 0.0f;
+  float radius = 0.0f;
+  bool continuous = false;
 };
 
 struct ResetClipCommand {};
@@ -193,7 +197,7 @@ struct RenderValidationLimits {
   std::size_t max_state_depth = 256;
 };
 
-class RenderCommandList {
+class GUIKITS_API RenderCommandList {
 public:
   RenderCommandList() = delete;
   explicit RenderCommandList(const gUIkits::graphics::RendererCapabilities& capabilities);
@@ -224,6 +228,10 @@ public:
   void set_blur(const gUIkits::graphics::BlurFilter& blur);
   void clear_blur();
   void clip_rect(float x, float y, float width, float height);
+  // Intersect the current clip with a circular or continuous (superellipse)
+  // corner contour. Draw exterior shadows before installing the clip.
+  void clip_rounded_rect(float x, float y, float width, float height,
+                         float radius, bool continuous = false);
   void reset_clip();
   void push_transform_prefix(const Transform& transform);
   void pop_transform_prefix();
@@ -285,7 +293,7 @@ private:
   std::vector<RenderCommand> commands_;
 };
 
-class RenderCommandCache {
+class GUIKITS_API RenderCommandCache {
 public:
   ~RenderCommandCache() = default;
   void clear(Renderer& renderer);

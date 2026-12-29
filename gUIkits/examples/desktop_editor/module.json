@@ -6,7 +6,9 @@
         "deps": [
           "release_link",
           "gUIkits_gcanvas_plugin_window_host",
-          "gUIkits_widgets",
+          "gUIkits_presets",
+          "gUIkits_platform",
+          "gUIkits_toad",
           "gUIkits_plugin_host",
           "chart_ui",
           "salts",
@@ -85,13 +87,13 @@
           ]
         },
         {
-          "name": "stage_editor_styles",
+          "name": "stage_editor_css",
           "builtin": "copy_if_different",
           "inputs": [
-            "editor.styles.json"
+            "editor.css"
           ],
           "outputs": [
-            "$builddir/bin/desktop_editor_assets/editor.styles.json"
+            "$builddir/bin/desktop_editor_assets/editor.css"
           ]
         },
         {
@@ -126,7 +128,7 @@
             "to": "bin/desktop_editor_assets"
           },
           {
-            "from": "editor.styles.json",
+            "from": "editor.css",
             "to": "bin/desktop_editor_assets"
           },
           {
@@ -147,7 +149,9 @@
       "private": {
         "deps": [
           "gUIkits_gcanvas_plugin_window_host",
-          "gUIkits_widgets",
+          "gUIkits_presets",
+          "gUIkits_platform",
+          "gUIkits_toad",
           "gUIkits_plugin_host",
           "chart_ui",
           "salts",

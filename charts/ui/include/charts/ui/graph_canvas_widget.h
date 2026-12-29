@@ -1,7 +1,7 @@
 #pragma once
 
 #include <charts/ui/graph_edit_document.h>
-#include <gUIkits/widget_registry.h>
+#include <gUIkits/core/widget_registry.h>
 
 #include <memory>
 

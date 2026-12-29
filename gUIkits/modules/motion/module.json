@@ -1,0 +1,17 @@
+{
+  "targets": {
+    "gUIkits_motion": {
+      "kind": "static",
+      "public": { "includeDirs": ["include"] },
+      "sources": { "files": ["timeline.cpp", "spring.cpp"] },
+      "install": { "headers": [{ "from": "include", "to": "include" }] }
+    }
+  },
+  "tests": {
+    "test_motion": {
+      "sources": { "files": ["test_motion.cpp"] },
+      "private": { "deps": ["gUIkits_motion"] },
+      "labels": ["guikits", "motion"]
+    }
+  }
+}

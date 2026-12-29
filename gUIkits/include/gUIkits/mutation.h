@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include "gUIkits/binding_runtime.h"
 #include "gUIkits/ui_handle.h"
 
@@ -125,7 +127,7 @@ struct MutationResult {
 };
 
 /// Owning, bounded command batch produced by one script callback.
-class UiMutationBatch final {
+class GUIKITS_API UiMutationBatch final {
 public:
   explicit UiMutationBatch(MutationLimits limits = {});
 
@@ -177,7 +179,7 @@ public:
 };
 
 /// Normalizes an untrusted batch, prepares host staging, then commits once.
-class UiMutationEngine final {
+class GUIKITS_API UiMutationEngine final {
 public:
   explicit UiMutationEngine(IUiMutationHost &host,
                             MutationLimits limits = {});

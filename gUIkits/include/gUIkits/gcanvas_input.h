@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include "gUIkits/event.h"
 
 #include <gcanvas/event.hpp>
@@ -62,7 +64,7 @@ struct GCanvasViewportResult {
 /// auto move = input.mouse_move({10.0, 20.0});
 /// if (move) application.dispatch_event(*move.event);
 /// @endcode
-class GCanvasInputNormalizer final {
+class GUIKITS_HOST_API GCanvasInputNormalizer final {
 public:
   /// @param native Logical-pixel pointer coordinates from gCanvas.
   /// @return MouseMove, or NonFiniteScalar when conversion to float is unsafe.

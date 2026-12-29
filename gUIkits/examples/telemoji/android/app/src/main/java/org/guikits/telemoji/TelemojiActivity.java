@@ -50,7 +50,9 @@ public final class TelemojiActivity extends Activity implements BackGesture.Hand
     private static native void nativeSubmit(long host);
     private static native void nativeEdit(long host, int field, byte[] value, int cursor);
     private static native byte[] nativeSnapshot(long host, boolean force);
-    private static final int QUERY_BACK = 0, SUSPEND_BACK = 5, TRIM_LAYERS = 6;
+    // Private commands shared only with android_host.cpp.
+    private static final int QUERY_BACK = 0, BEGIN_BACK = 1, UPDATE_BACK = 2, CANCEL_BACK = 3,
+            COMMIT_BACK = 4, SUSPEND_BACK = 5, TRIM_LAYERS = 6;
     private static native boolean nativeBack(long host, int phase, float progress);
     private static native void nativeDestroy(long host);
 
@@ -99,17 +101,28 @@ public final class TelemojiActivity extends Activity implements BackGesture.Hand
         setContentView(root);
     }
 
-    @Override public void onBack(int phase, float progress) {
+    @Override public void onBackStarted(float progress, boolean fromRight) {
+        // Both edges reveal the same chat list in stack order.
+        dispatchBack(BEGIN_BACK, progress);
+    }
+
+    @Override public void onBackProgressed(float progress) { dispatchBack(UPDATE_BACK, progress); }
+
+    @Override public void onBackCancelled() { dispatchBack(CANCEL_BACK, 0); }
+
+    @Override public void onBackInvoked() { dispatchBack(COMMIT_BACK, 1); }
+
+    private void dispatchBack(int phase, float progress) {
         if (!active || !chat.attached) return;
         if (!nativeBack(chat.host, phase, progress)) return;
-        if (phase == BackGesture.BEGIN && android.animation.ValueAnimator.areAnimatorsEnabled())
+        if (phase == BEGIN_BACK && android.animation.ValueAnimator.areAnimatorsEnabled())
             chat.frames.requestInteraction();
         else
             chat.frames.request();
     }
 
     @Override public void onBackPressed() {
-        if (chat != null && chat.attached && nativeBack(chat.host, BackGesture.INVOKE, 1)) {
+        if (chat != null && chat.attached && nativeBack(chat.host, COMMIT_BACK, 1)) {
             chat.frames.request();
             return;
         }

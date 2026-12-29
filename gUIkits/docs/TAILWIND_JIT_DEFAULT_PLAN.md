@@ -295,7 +295,7 @@ legacy path 可重复验证。
 
 - [x] 为 JIT tree scan 增加典型 Element tree benchmark。
 - [x] 增加大树和高 class-count benchmark。
-- [x] 记录 active-token 数量、stylesheet 字节数、首次更新时间和增量更新时间。
+- [x] 记录 active-token 数量、JIT 版本号、首次更新时间和增量更新时间。
 - [x] 确认普通 `data-state` 高频变化不触发全量 token revision。
 - [x] 只有 profiling 证明扫描占显著比例时才设计增量 token refcount；当前无证据，
   不增加 refcount 双状态。

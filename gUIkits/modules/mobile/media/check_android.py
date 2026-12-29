@@ -32,11 +32,13 @@ def check(args, case):
         run(*stage)
         env["GUIKITS_TURBOMEDIA_ROOT"] = str(out / "sdk")
     target = "guikits_mobile_media_test"
-    preset = "android-arm64" if case == "none" else "media-android-" + case
+    features = {"none": "", "surface": "video-surface",
+                "all": "turbo-audio,turbo-video,turbo-rtc,turbo-camera"}.get(case, "turbo-" + case)
     build = out / "native"
     out.mkdir(parents=True, exist_ok=True)
     with (out / "build.log").open("w") as log:
-        subprocess.run([args.slate, "build", "--preset", preset, "--tests", "--target", target,
+        subprocess.run([args.python, ROOT / "tools/slate/with_options.py", "build", "--slate", args.slate,
+                        "--preset", "android-ndk-arm64", "--features", features, "--tests", "--target", target,
                         "--build-dir", build], check=True, stdout=log, stderr=subprocess.STDOUT,
                        cwd=ROOT, env=env)
     program = build / "bin" / target

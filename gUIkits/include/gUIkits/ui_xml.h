@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/ui_document.h>
 
 #include <cstddef>
@@ -15,17 +17,17 @@ namespace gUIkits {
 /// The document must contain a non-empty `name`, exactly one widget root and
 /// at most one optional `<resources>` section. Widget elements require an `id`.
 /// Event, binding and raw attributes use `on:`, `bind:` and `attr:` prefixes.
-UiDocumentParseResult parse_ui_xml(std::string_view source, const UiDocumentLimits &limits = {});
+GUIKITS_API UiDocumentParseResult parse_ui_xml(std::string_view source, const UiDocumentLimits &limits = {});
 
 /// Typed XML admission through the SAME parser and the caller's immutable
 /// WidgetRegistry descriptor. String Props remain strings even when they look
 /// numeric; unknown or invalid declared Props fail before a Widget is built.
-UiDocumentParseResult parse_ui_xml(std::string_view source,
+GUIKITS_API UiDocumentParseResult parse_ui_xml(std::string_view source,
                                    const WidgetRegistry &registry,
                                    const UiDocumentLimits &limits);
 
 /// Parses and semantically lowers one XML UI document into an immutable program.
-UiDocumentCompileResult compile_ui_xml(std::string_view source,
+GUIKITS_API UiDocumentCompileResult compile_ui_xml(std::string_view source,
                                        const UiDocumentLimits &limits = {});
 
 /// Compile via the one XML compiler and preflight typed Registry schemas
@@ -40,7 +42,7 @@ UiDocumentCompileResult compile_ui_xml(std::string_view source,
 /// component using the SAME compile_scoped_ui_components pipeline.
 /// M2b: no external imports, nested calls in fills, dynamic props, optional
 /// slots or multiple-root fills. The untyped overload is unchanged.
-UiDocumentCompileResult compile_ui_xml(std::string_view source,
+GUIKITS_API UiDocumentCompileResult compile_ui_xml(std::string_view source,
                                        const WidgetRegistry &registry,
                                        const UiDocumentLimits &limits);
 
@@ -82,7 +84,7 @@ struct UiXmlSha256Provider {
  * dependencies, dynamic module runtime, or fallback. The prior overloads
  * remain source-compatible and reject undeclared imported tags.
  */
-UiDocumentCompileResult compile_ui_xml(
+GUIKITS_API UiDocumentCompileResult compile_ui_xml(
     std::string_view source, const WidgetRegistry &registry,
     const std::vector<UiXmlModuleSource> &modules,
     const UiXmlSha256Provider &sha256,
@@ -113,7 +115,7 @@ struct UiXmlImportInspectionResult {
  * count and digest shape. Does not read, hash or admit any module source.
  * Both inspection and full compilation share the same import policy.
  */
-UiXmlImportInspectionResult inspect_ui_xml_imports(
+GUIKITS_API UiXmlImportInspectionResult inspect_ui_xml_imports(
     std::string_view source, const UiDocumentLimits &limits = {});
 
 } // namespace gUIkits

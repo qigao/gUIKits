@@ -7,9 +7,15 @@ Both examples build for ARM64. The platform hosts are source examples.
 The reusable pieces are the presentation adapters, font helpers, renderer
 and task runtime.
 
+For shared Mobile UI styles, link `gUIkits_presets`, include
+`<gUIkits/presets/mobile_ui.h>` and load `gUIkits::mobile_ui_style_layer()`
+before the screen's own rules.
+
 | I want to… | Start here |
 | --- | --- |
 | Run a screen on a phone | [Build Pocket Notes](#build-pocket-notes) |
+| Try touch gestures, forms, notifications and native Tailwind layouts | [Pocket UI for Android and desktop](../examples/mobile_patterns/README.md) |
+| Review interactions for maps, passes and photos | [Mobile interaction design and status](MOBILE_PATTERNS_DESIGN.md) |
 | Add my own screen to a native project | [Define the shared screen](#define-the-shared-screen), then [Android](#android-host) or [iOS](#ios-host) |
 | Check audio, camera, video and call support by platform | [Media capabilities and test coverage](MEDIA_CAPABILITIES.md) |
 | Add a photo picker, still camera, file import or sharing | [Attachment module](../modules/mobile/ATTACHMENTS.md) |
@@ -74,7 +80,7 @@ slate exec notes-ios -- --sdk-bundle /path/to/iphoneos-sdk-exports --vcpkg-root 
 The default iPhoneOS build uses Vulkan with MoltenVK. To build the
 experimental native Metal path, append `--backend metal` to either
 `slate exec notes-ios -- ...` or `slate exec telemoji-ios -- ...`.
-This selects `notes-ios-metal` or `telemoji-ios-metal` and writes
+This selects the `metal` feature on `ios-clang-arm64` and writes
 `build/ios-notes-metal` or `build/ios-telemoji-metal` without restoring
 MoltenVK. Re-export the iPhoneOS `gcanvas_core` and `gcanvas_svg` packages
 from the same revision as `--gcanvas-source`. The new virtual GPU timer
@@ -90,6 +96,19 @@ installing. The example has no simulator target.
 
 ## Define the shared screen
 
+Use `gUIkits_platform` in the native entry point. It selects a static desktop
+host with a shared UI core, Android EGL with a static core, or the iOS
+presentation backend with a static core. Within this source tree, a scripted
+screen can depend on `gUIkits_app_toad` without pulling in a window. The
+mobile Toad adapter links statically. The Toad interpreter is still external.
+When migrating an existing iOS build, use an empty output directory so
+previously staged dynamic libraries stay out of the new app bundle.
+
+Slate fixes the library kind before applying variants. After changing the
+core or Toad target in `gUIkits/module.json`, run
+`python tools/slate/mobile_libraries.py` to regenerate the mobile targets.
+CI checks that both sets of targets use the same sources.
+
 1. Start from [the shared screen interface](../examples/android_notes/notes_screen.h)
    and [implementation](../examples/android_notes/notes_screen.cpp). Keep
    app state, UI bindings and actions in C++. Keep windows, input methods,
@@ -97,7 +116,7 @@ installing. The example has no simulator target.
 2. In the [Slate module](../examples/android_notes/module.json), follow
    `guikits_notes_screen` for the static library. Link it to a headless
    desktop test and each platform entry point. The screen uses
-   `gUIkits_widgets`, `guikits_runtime` and the DaisyUI styles.
+   `gUIkits_app_toad`, `guikits_runtime` and the DaisyUI styles.
 3. Build the Element tree once per screen. Pocket Notes passes the renderer
    to `DesktopApplicationBuilder` and selects the Toad interpreter. Its
    native host owns the event loop. Supply the same [XML, styles and
@@ -118,7 +137,7 @@ installing. The example has no simulator target.
 Follow [NotesActivity.java](../examples/android_notes/src/main/java/org/guikits/pocketnotes/NotesActivity.java),
 [notes_host.cpp](../examples/android_notes/notes_host.cpp) and
 [AndroidPresentation](../modules/mobile/android_presentation.h).
-The JNI library links `guikits_android_presentation`. Java loads the Slate
+The JNI library gets `guikits_android_presentation` through `gUIkits_platform`. Java loads the Slate
 target name without the `lib` prefix or `.so` extension.
 
 | Callback | Work on the view thread |
@@ -140,7 +159,7 @@ in `gcanvas/src/platform/README.md`.
 
 Use the [Objective-C++ controller](../examples/android_notes/ios/ios_host.cpp)
 and [Metal adapter](../modules/mobile/ios/metal_surface.h). The target
-links `guikits_ios_presentation` and builds its host with Objective-C++ and ARC.
+gets `guikits_ios_presentation` through `gUIkits_platform` and builds its host with Objective-C++ and ARC.
 
 1. Let a UIKit view own the `CAMetalLayer` for the lifetime of the canvas.
    Pass it to `gUIkits::mobile::create_ios_context(layer, metrics)`.
@@ -162,10 +181,10 @@ links `guikits_ios_presentation` and builds its host with Objective-C++ and ARC.
 ## Verify a port
 
 ```sh
-slate test --preset release --filter test_pocket_notes_markdown
-slate test --preset release --filter test_guikits_runtime
-slate test --preset release --filter test_style_engine
-slate test --preset release --filter test_gcanvas_renderer
+slate test --preset native --filter test_pocket_notes_markdown
+slate test --preset native --filter test_guikits_runtime
+slate test --preset native --filter test_style_engine
+slate test --preset native --filter test_gcanvas_renderer
 ```
 
 The [headless test](../examples/android_notes/notes_screen_test.cpp)

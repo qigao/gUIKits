@@ -21,5 +21,29 @@
         ]
       } 
     }
+  },
+  "tests": {
+    "markdown_adapter_test": {
+      "private": {"deps": ["ui_core"]},
+      "sources": {"files": ["tests/markdown_adapter_test.c"]},
+      "name": "markdown_adapter_test",
+      "labels": ["shared", "xml-runtime"],
+      "timeout": 120
+    },
+    "markdown_tango_candidate_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["ui_core", "tango"]},
+      "sources": {"files": ["tests/markdown_tango_candidate_test.c"]},
+      "name": "markdown_tango_candidate_test",
+      "labels": ["shared", "tango", "xml-runtime"],
+      "timeout": 120
+    },
+    "ui_core_test": {
+      "private": {"deps": ["ui_core"]},
+      "sources": {"files": ["tests/ui_core_test.c"]},
+      "name": "ui_core_test",
+      "labels": ["shared", "xml-runtime"],
+      "timeout": 120
+    }
   }
 }

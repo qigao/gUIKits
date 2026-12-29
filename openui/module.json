@@ -1,0 +1,68 @@
+{
+  "modules": ["examples/agent_stream", "tests/consumer"],
+  "targets": {
+    "openui": {
+      "kind": "shared",
+      "when": {"os": ["windows", "linux", "macos"]},
+      "sources": {"files": [
+        "src/streaming.cpp", "src/agent_stream.cpp", "src/agent_preview.cpp", "src/reading_line.cpp",
+        "src/openui.cpp", "src/openui_values.cpp", "src/openui_message.cpp", "src/openui_queries.cpp",
+        "src/openui_functions.cpp", "src/openui_native.cpp", "src/openui_react.cpp",
+        "src/openui_react_schema.cpp", "src/openui_charts.cpp", "src/openui_forms.cpp",
+        "src/openui_groups.cpp", "src/openui_group_view.cpp", "src/openui_choice_view.cpp",
+        "src/openui_collections.cpp",
+        "src/openui_editors.cpp", "src/openui_editor_view.cpp"
+      ]},
+      "public": {"includeDirs": ["include"], "deps": ["gUIkits", "markdown"]},
+      "private": {
+        "deps": ["release_link", "gCharts", "json_parser"],
+        "defines": {"OPENUI_BUILD": null}
+      },
+      "variants": [{
+        "when": {"os": "windows"},
+        "private": {"linkFlags": ["-Wl,--delayload=gCharts.dll"]}
+      }, {
+        "when": {"os": ["linux", "macos"]},
+        "private": {"flags": ["-fvisibility=hidden", "-fvisibility-inlines-hidden"]}
+      }],
+      "install": {
+        "packageDeps": true,
+        "headers": [{"from": "include", "to": "include"}]
+      }
+    },
+    "openui_benchmark": {
+      "kind": "executable",
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["openui", "gUIkits", "tinytest"]},
+      "sources": {"files": ["tests/openui_benchmark.cpp"]}
+    }
+  },
+  "tests": {
+    "openui_library_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["openui", "gUIkits"]},
+      "sources": {"files": ["tests/openui_library_test.cpp"]},
+      "args": ["$root/openui/docs/agent_streaming_ui/analytics.openui",
+               "$root/openui/docs/agent_streaming_ui/openui_gallery.md"],
+      "labels": ["openui", "shared", "guikits"]
+    },
+    "openui_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["openui", "json_parser", "gUIkits"]},
+      "sources": {"files": ["tests/openui_test.cpp"]},
+      "args": ["$root/openui/docs/agent_streaming_ui/dashboard.openui"],
+      "labels": ["openui", "shared", "guikits"]
+    },
+    "openui_agent_stream_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["openui", "json_parser", "gUIkits"]},
+      "sources": {"files": ["tests/agent_stream_test.cpp"]},
+      "args": [
+        "$root/openui/docs/agent_streaming_ui/example.md",
+        "$root/openui/docs/agent_streaming_ui/layouts.md",
+        "$root/openui/docs/agent_streaming_ui/forms.md"
+      ],
+      "labels": ["openui", "shared", "guikits"]
+    }
+  }
+}

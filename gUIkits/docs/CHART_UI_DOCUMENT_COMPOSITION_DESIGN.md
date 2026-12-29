@@ -45,6 +45,48 @@ function select_month(event) {
 export("select_month");
 ```
 
+## 2026-12-28 XML + CSS + Toad + Motion runtime contract
+
+The three native chart-family leaves now share one application-facing model:
+
+- XML owns the `<chart>`, `<diagram>`, and `<infographic>` structure, event routes,
+  accessibility attributes, and binding declarations.
+- CSS/Tailwind owns size, color tokens, states, and Motion spring tokens such as
+  `--spring-frequency` and `--spring-damping`.
+- Toad owns source changes, selected IDs, highlights, and explicit camera/renderer
+  commands through bounded bindings or attribute mutations.
+- The native widgets retain parsing, layout, hit testing, rendering, and Motion's
+  reveal/pan/zoom sampling. Toad is never called once per animation sample.
+
+```xml
+<diagram id="release" kind="flowchart"
+         bind:value="$diagram_source"
+         bind:selected="$diagram_selection"
+         bind:attr-data-diagram-action="$diagram_action"
+         on:click="select_diagram_item" />
+<infographic id="metrics"
+             bind:value="$infographic_source"
+             bind:selected="$infographic_selection"
+             bind:attr-data-infographic-action="$infographic_action"
+             on:click="select_metric" />
+```
+
+`<chart bind:value>` accepts an ECharts command envelope (`option`, `append`,
+`action`/`actions`, `theme`, `group`, `clear`, or the selection/zoom shorthands).
+Add `motion="progress"` and a [Motion progress track](MOTION_DESIGN.md#让-gchart-和说明文字同步播放)
+to synchronize a chart with its caption. Toad can restart the group on successful
+data replacement and leave the timeline unchanged for incremental updates.
+`<diagram bind:value>` and `<infographic bind:value>` replace their DSL source.
+Their `bind:selected` values drive native selection. `data-diagram-action` and
+`data-infographic-action` accept `reset`, `zoom-in`, `zoom-out`, or `focus:<id>`.
+Hover, selection, error, and zoom results are reflected through the corresponding
+`data-chart-*`, `data-diagram-*`, or `data-infographic-*` attributes. Click/change
+events expose `item_id`, `series_id`, and `item_value` to Toad.
+
+Replacing a diagram or infographic source retriggers its native reveal motion.
+Reduced-motion policy settles it immediately; it does not change application state
+or suppress selection and camera commands.
+
 Bar and point clicks expose `event.item_id`, `event.series_id`, and numeric `event.item_value`. An explicit `id` field supplies the item ID, with the x-axis label as its default. The `item_present` field identifies clicks on a data point. `data-chart-rows` accepts a JSON array of flat scalar records to replace the named inline dataset. Rows must agree on field names and types and include the declared dataset fields. A rejected update leaves the previous plot visible and reports the reason in `data-chart-error`. Use `[]` to clear rows or remove the attribute to restore the declared data.
 
 ToadStudio exposes Chart in the data component palette. Its `spec` property contains the Chart DSL source. In the native preview, a connection from `onSelect(point)` to a Toad slot exposes the same item fields.
@@ -83,7 +125,7 @@ gUIkits ChartFrame definition              |
 - `charts/gChart/src/chart_parser_dispatch.cpp` 按 mark 类型分派独立 parser，生成
   `gChart::AstChart`，不经过 Flex `AstUiDocument`。
 - `charts/infographic/src/parser/unified_parser.cpp` 和 DOT parser 也拥有各自语法与领域模型。
-- `charts/ui/src/chart_frame.cpp` 手工创建 figure、title、surface、legend 和 tooltip。
+- `charts/ui/src/frames/chart_frame.cpp` 手工创建 figure、title、surface、legend 和 tooltip。
 - gChart 与 Infographic 先创建 C++ shell，再创建 legacy `flex::Group` plot，并通过
   `FlexNodePlotWidget` 桥接到 gUIkits。
 - DOT 直接创建 Box-owned cluster、edge、node 和 label Element，并为 edge/node 安装专用

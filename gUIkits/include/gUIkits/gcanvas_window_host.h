@@ -1,12 +1,15 @@
 #pragma once
 
-#include "gUIkits/application.h"
+#include <gUIkits/export.h>
+
+#include <gUIkits/application/application.h>
 #include "gUIkits/frame_timing.h"
 #include "gUIkits/application_service_dispatcher.h"
 #include "gUIkits/gcanvas_application_input.h"
 
 #include <gcanvas/window.hpp>
 
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +24,7 @@ namespace gUIkits {
 enum class GCanvasWindowHostFrameMode {
   EventDriven,
   Continuous,
+  Adaptive,
 };
 
 struct GCanvasWindowHostConfig {
@@ -32,14 +36,18 @@ struct GCanvasWindowHostConfig {
       ApplicationServiceDispatcherLimits::kMaximumRequestsPerPump;
 
   gcanvas::WindowConfig window;
-  GCanvasWindowHostFrameMode frame_mode = GCanvasWindowHostFrameMode::EventDriven;
-  // Zero follows the window display. Positive values override the target interval.
+  GCanvasWindowHostFrameMode frame_mode = GCanvasWindowHostFrameMode::Adaptive;
+  // Continuous and Adaptive follow the display when zero. A positive value
+  // overrides the frame period (seconds).
   double continuous_interval_seconds = 0.0;
   double max_frame_delta_seconds = 0.25;
   std::size_t max_service_completions_per_pump =
       kDefaultMaxServiceCompletionsPerPump;
   std::size_t max_service_requests_per_pump =
       kDefaultMaxServiceRequestsPerPump;
+  // Optional timer for on_frame and host hooks during idle or minimization.
+  // Zero sleeps until input, a completion wake or visual work.
+  double adaptive_idle_interval_seconds = 0.0;
 };
 
 enum class GCanvasWindowHostStage {
@@ -107,7 +115,7 @@ struct GCanvasWindowHostFrameHooks {
   std::function<void()> after_frame;
 };
 
-class GCanvasWindowHost;
+class GUIKITS_HOST_API GCanvasWindowHost;
 
 struct GCanvasWindowHostBuildResult {
   std::unique_ptr<GCanvasWindowHost> host;
@@ -123,7 +131,7 @@ struct GCanvasWindowHostBuildResult {
 /// The host owns its native window, GPU context, Flex renderer, application,
 /// input router, and listener subscriptions. It must be destroyed on the
 /// thread that called create(). Core gUIkits remains independent of GLFW.
-class GCanvasWindowHost final {
+class GUIKITS_HOST_API GCanvasWindowHost final {
 public:
   static GCanvasWindowHostBuildResult create(GCanvasWindowHostConfig config,
                                               DesktopApplicationBuilder builder);
@@ -143,10 +151,21 @@ public:
   /// Owner-thread snapshot of recent submitted frames.
   FrameStats frame_stats() const;
 
+  /// Schedule a one-shot owner-thread pump in Adaptive mode without invalidating
+  /// the view. The earliest request wins. Input and service wakes remain live.
+  void request_wake_at(std::chrono::steady_clock::time_point deadline);
+
+  /// For a secondary window driven with pump_once(). Returns max() while
+  /// minimized or visually idle. The caller also schedules its own timers.
+  std::chrono::steady_clock::time_point next_visual_wake() const;
+
   /// Keep one owned Vulkan device across successive window lifetimes. Acquire
   /// on the first host and release the last copy on its owner thread. Throws
-  /// for other backends or when linked against a pre-lease gCanvas SDK.
+  /// for other backends or calls outside the owner thread.
   [[nodiscard]] std::shared_ptr<gcanvas::vulkan::DeviceLease> retain_vulkan_device() const;
+
+  /// Read a 3 by 3 palette from a cached image on the owner thread before rendering.
+  std::array<graphics::Color, 9> image_palette(const std::string& source);
 
   /// Copy RGBA pixels into an owner-thread image source and request a redraw.
   /// Reuse the same source and dimensions for successive frames.
@@ -157,7 +176,8 @@ public:
   /// and presents it. A close request is finalized as application shutdown.
   GCanvasWindowHostResult pump_once(double delta_seconds);
 
-  /// Runs an event-driven or bounded continuous owner-thread loop until close.
+  /// Runs the selected owner-thread loop until close. Adaptive dispatches
+  /// input in order and coalesces paints at the display cadence.
   /// Elapsed time is capped by max_frame_delta_seconds before frame dispatch.
   GCanvasWindowHostResult run();
   GCanvasWindowHostResult run(GCanvasWindowHostFrameHooks hooks);

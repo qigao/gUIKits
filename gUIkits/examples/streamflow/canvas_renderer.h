@@ -2,7 +2,7 @@
 
 #include "pipeline.h"
 
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/event.h>
 #include <gUIkits/native_canvas_widget.h>
 #include <gUIkits/render_command.h>

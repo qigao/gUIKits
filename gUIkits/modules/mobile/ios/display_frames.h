@@ -3,6 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 #include <gUIkits/frame_timing.h>
+#include "../lifecycle.h"
 #include <algorithm>
 
 namespace gUIkits::mobile {
@@ -28,11 +29,28 @@ struct DisplayCadence {
   double period = 0;
   bool adjacent = false;
 
-  void request() { adjacent = last > 0 && CACurrentMediaTime() - last < 1.5 * period; }
+  Lifecycle scene;
+  bool resumed = false;
+
+  void request() {
+    scene.surface(true);
+    scene.resume();
+    adjacent = last > 0 && CACurrentMediaTime() - last < 1.5 * period;
+  }
+
+  void suspend() {
+    scene.pause();
+    scene.surface(false);
+    last = period = 0;
+    adjacent = false;
+  }
 
   double tick(CADisplayLink *link, FrameTiming &timing) {
+    // These scenes use display cadence only, with no wall-clock deadlines.
+    const auto stamp = static_cast<std::int64_t>(link.timestamp * 1e9);
+    resumed = scene.begin_frame(stamp, stamp).resumed;
     const double current = frame_period(link);
-    if (adjacent && std::abs(current - period) < 0.0005)
+    if (!resumed && adjacent && std::abs(current - period) < 0.0005)
       timing.record_cadence(link.timestamp - last, current);
     last = link.timestamp;
     period = current;

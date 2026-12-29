@@ -1,15 +1,16 @@
 #pragma once
 
+#include <gUIkits/components/registry.h>
 #include "app.h"
 #include "view.h"
 
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #ifndef TELEMOJI_MOBILE
 #include <gUIkits/gcanvas_window_host.h>
 #endif
 #include <gUIkits/text_util.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/textarea_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/textarea_widget.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -53,20 +54,43 @@ constexpr auto xml = R"(
 </ui>
 )";
 
-constexpr auto styles = R"tw([
-  {"targets":[[{"id":"app"}]],"apply":"w-full h-full relative overflow-hidden","set":[["font-family","sans-serif"],["--input-bg","0,0,0,0"],["--input-bg-hover","0,0,0,0"],["--input-border","0,0,0,0"],["--input-border-focus","0,0,0,0"],["--input-border-width","0"],["--input-padding-x","0"],["--input-placeholder","0.56,0.63,0.73,1"],["--textarea-bg","0,0,0,0"],["--textarea-border","0,0,0,0"],["--textarea-placeholder","0.56,0.63,0.73,1"]]},
-  {"targets":[[{"id":"view"}]],"apply":"absolute left-0 top-0 w-full h-full"},
-  {"targets":[[{"class":["field"]}]],"apply":"hidden absolute p-0 m-[0] text-[#1d293d] z-[1]","set":[["font-family","sans-serif, telemoji-cjk"],["font-size","14px"],["border","none"]]},
-  {"targets":[[{"class":["field","shown"]}]],"apply":"flex left-[var(--field-x)] top-[var(--field-y)] w-[var(--field-w)] h-[var(--field-h)]"},
-  {"targets":[[{"class":["field","small"]}]],"apply":"text-[12px]"},
-  {"targets":[[{"class":["field"]},{"via":"parent","tag":"placeholder"}]],"apply":"text-[#90a1b9]"},
-  {"targets":[[{"class":["field"]},{"via":"parent","tag":"text"}]],"apply":"text-[#1d293d]"},
-  {"targets":[[{"class":["field"]},{"via":"parent","tag":"caret"}]],"apply":"bg-[#1d293d]"},
-  {"targets":[[{"id":"app","class":["dark"]},{"class":["field"]},{"via":"parent","tag":"text"}]],"apply":"text-[#f1f5f9]"},
-  {"targets":[[{"id":"app","class":["dark"]},{"class":["field"]},{"via":"parent","tag":"caret"}]],"apply":"bg-[#f1f5f9]"},
-  {"targets":[[{"id":"composer"}]],"apply":"pt-[6px] leading-[20px]"},
-  {"targets":[[{"id":"composer"},{"via":"parent","attrs":[["part","placeholder"]]}]],"apply":"text-[#90a1b9]"}
-])tw";
+inline gUIkits::StyleLayerSpec styles_layer() {
+  using namespace gUIkits;
+  using namespace gUIkits::style;
+  StyleLayerSpec layer;
+  layer.rule({id("app")}).apply("w-full h-full relative overflow-hidden").set("font-family", "sans-serif");
+  layer.rule({id("app"), tag("input")}).set({
+      {"background-color", "#00000000"},
+      {"border-color", "#00000000"},
+      {"border-width", "0px"},
+      {"padding-left", "0px"},
+      {"padding-right", "0px"},
+  });
+  layer.rule({id("app"), tag("input").state("hover")}).set("background-color", "#00000000");
+  layer.rule({id("app"), tag("input").state("focus")}).set("border-color", "#00000000");
+  layer.rule({id("app"), tag("input"), child_part("placeholder")}).set("color", "#8fa1baff");
+  layer.rule({id("app"), tag("textarea")}).set({
+      {"background-color", "#00000000"},
+      {"border-color", "#00000000"},
+  });
+  layer.rule({id("app"), tag("textarea"), child_part("placeholder")}).set("color", "#8fa1baff");
+  layer.rule({id("view")}).apply("absolute left-0 top-0 w-full h-full");
+  layer.rule({cls("field")}).apply("hidden absolute p-0 m-[0] text-[#1d293d] z-[1]").set({
+      {"font-family", "sans-serif, telemoji-cjk"},
+      {"font-size", "14px"},
+      {"border", "none"},
+  });
+  layer.rule({classes({"field", "shown"})}).apply("flex left-[var(--field-x)] top-[var(--field-y)] w-[var(--field-w)] h-[var(--field-h)]");
+  layer.rule({classes({"field", "small"})}).apply("text-[12px]");
+  layer.rule({cls("field"), child_tag("placeholder")}).apply("text-[#90a1b9]");
+  layer.rule({cls("field"), child_tag("text")}).apply("text-[#1d293d]");
+  layer.rule({cls("field"), child_tag("caret")}).apply("bg-[#1d293d]");
+  layer.rule({id("app").cls("dark"), cls("field"), child_tag("text")}).apply("text-[#f1f5f9]");
+  layer.rule({id("app").cls("dark"), cls("field"), child_tag("caret")}).apply("bg-[#f1f5f9]");
+  layer.rule({id("composer")}).apply("pt-[6px] leading-[20px]");
+  layer.rule({id("composer"), child_part("placeholder")}).apply("text-[#90a1b9]");
+  return layer;
+}
 
 class ComposerInput : public TextAreaWidget {
 public:
@@ -401,7 +425,7 @@ DesktopApplicationBuilder make_builder(HostView *&ui) {
     ui->invalidate();
     return true;
   };
-  auto registry = WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   auto surface = registry.register_widget("telemoji-view", [&ui](const UiNodeDefinition &) {
     NativeCanvasWidget::Callbacks callbacks;
     callbacks.paint = [&ui](const Element &element, RenderCommandList &commands) {
@@ -430,7 +454,7 @@ DesktopApplicationBuilder make_builder(HostView *&ui) {
     throw std::runtime_error(input.message);
 
   DesktopApplicationBuilder builder;
-  builder.widget_registry(std::move(registry)).xml_entry(xml).native_styles(styles);
+  builder.widget_registry(std::move(registry)).xml_entry(xml).style_layer(styles_layer());
   return builder;
 }
 

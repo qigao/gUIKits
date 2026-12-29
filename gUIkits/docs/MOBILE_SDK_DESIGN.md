@@ -66,7 +66,7 @@ frame becomes a visible still, including cancellation and failure.
 | Owner | Reuse now | Proposed addition |
 | --- | --- | --- |
 | App | [Notes model](../examples/android_notes/notes_screen.cpp), [Telemoji](../examples/telemoji/app.cpp) | Screen factory, domain store, action policy and user-visible fallbacks |
-| gUIkits | [DesktopApplicationBuilder and DesktopApplication](../include/gUIkits/application.h), [NavigationStack](../include/gUIkits/navigation.h) | A thin mobile session around the current application. Preserve its public ABI and desktop loop |
+| gUIkits | [DesktopApplicationBuilder and DesktopApplication](../include/gUIkits/application/application.h), [NavigationStack](../modules/interaction/include/gUIkits/interaction/navigation.h) | A thin mobile session around the current application. Preserve its public ABI and desktop loop |
 | gUIkits Mobile | [Device adapters](../modules/mobile/module.json), [media targets](../modules/mobile/media/README.md) | Typed clients, device leases, media sessions, platform registration, view bindings and capability snapshots |
 | Shared runtime | [CFlow task ownership](../../shared/runtime/README.md) | Process-owned executor lifetime, cancellation and ordered writes. Use dedicated serial owners for devices |
 | TurboMedia | [Selected components](../modules/mobile/voice/stage.py) | Raw device I/O, codec and transport implementations where supported. Keep Android Camera2 and Apple AVFoundation paths for unsupported profiles |

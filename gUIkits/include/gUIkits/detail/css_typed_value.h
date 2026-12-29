@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/detail/style_property_registry.h>
 
 #include <array>
@@ -38,11 +40,11 @@ struct CompiledPropertyWriteList {
     }
 };
 
-CompiledCssLiteral compile_css_literal(
+GUIKITS_API CompiledCssLiteral compile_css_literal(
     const StylePropertyDesc* property,
     std::string_view raw_value) noexcept;
 
-CompiledPropertyWriteList compile_css_property_writes(
+GUIKITS_API CompiledPropertyWriteList compile_css_property_writes(
     std::string_view property_name,
     std::string_view raw_value) noexcept;
 

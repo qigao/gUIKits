@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gUIkits/transition.h>
+#include <gUIkits/detail/style_motion.h>
 
 namespace gUIkits::detail {
 

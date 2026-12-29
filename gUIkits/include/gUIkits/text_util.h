@@ -8,6 +8,8 @@
 #ifndef GUIKITS_TEXT_UTIL_H
 #define GUIKITS_TEXT_UTIL_H
 
+#include <gUIkits/export.h>
+
 #include <cstddef>
 #include <string>
 #include <vector>
@@ -54,23 +56,23 @@ struct Utf8Scalar {
  * is unchanged on every failure. Embedded NUL is an ordinary scalar; no
  * normalization is performed. One call validates only the scalar at cursor.
  */
-Utf8Scalar utf8_next_scalar(const std::string& text, size_t& cursor);
+GUIKITS_API Utf8Scalar utf8_next_scalar(const std::string& text, size_t& cursor);
 
 /**
  * Count Unicode scalars after strictly validating the complete UTF-8 string.
  * This is not a grapheme count or a text measurement API.
  */
-size_t utf8_scalar_count(const std::string& text);
+GUIKITS_API size_t utf8_scalar_count(const std::string& text);
 
 /**
  * Query the Unicode 17 Emoji property for one scalar.
  */
-bool is_emoji(uint32_t codepoint);
+GUIKITS_API bool is_emoji(uint32_t codepoint);
 
 /**
  * Query whether a scalar is an Emoji_Modifier or Emoji_Component.
  */
-bool is_emoji_modifier(uint32_t codepoint);
+GUIKITS_API bool is_emoji_modifier(uint32_t codepoint);
 
 // ============================================================================
 // Text Segmentation
@@ -87,14 +89,14 @@ bool is_emoji_modifier(uint32_t codepoint);
  *     {text: "🌍", type: Emoji}
  *   ]
  */
-std::vector<TextSegment> segment_text(const std::string& text);
+GUIKITS_API std::vector<TextSegment> segment_text(const std::string& text);
 
 /**
  * Check if text contains any emoji, validating the complete UTF-8 input first.
  * Malformed input throws std::invalid_argument even after an earlier match.
  * Embedded NUL does not end the input. No normalization is performed.
  */
-bool has_emoji(const std::string& text);
+GUIKITS_API bool has_emoji(const std::string& text);
 
 // ============================================================================
 // Font Names
@@ -103,12 +105,12 @@ bool has_emoji(const std::string& text);
 /**
  * Get the recommended emoji font name for the current platform
  */
-const char* get_emoji_font_name();
+GUIKITS_API const char* get_emoji_font_name();
 
 /**
  * Get the recommended symbol font name for the current platform
  */
-const char* get_symbol_font_name();
+GUIKITS_API const char* get_symbol_font_name();
 
 } // namespace gUIkits
 

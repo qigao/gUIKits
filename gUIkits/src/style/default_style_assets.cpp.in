@@ -1,0 +1,25 @@
+#include "style/default_style_assets.h"
+
+#include <gUIkits/tailwindcss.h>
+
+#include <gUIkits/json_value.h>
+
+#include <memory>
+#include <string_view>
+
+namespace gUIkits::detail {
+
+namespace {
+
+constexpr std::string_view kUtilityWhitelistJson =
+@GUIKITS_DEFAULT_UTILITY_WHITELIST_CPP@;
+
+}  // namespace
+
+std::shared_ptr<const tailwind::UtilityCatalog> builtin_utility_catalog() {
+  static const auto catalog = std::make_shared<const tailwind::UtilityCatalog>(
+      gUIkits::JsonValue::parse(kUtilityWhitelistJson), true);
+  return catalog;
+}
+
+}  // namespace gUIkits::detail

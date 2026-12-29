@@ -1,10 +1,13 @@
 {
   "targets": {
+    "toad_script": {
+      "provider": { "path": "${envPath:TOAD_ROOT}/share/slate/toad_script/pkg.json" }
+    },
     "release_link": {
       "kind": "header_only",
       "variants": [{
         "when": {"os": "windows", "driver": "llvm-mingw", "config": "vulkan"},
-        "public": {"linkFlags": ["-Wl,--strip-all"]}
+        "public": {"linkFlags": ["-Wl,--strip-all", "-Wl,--gc-sections"]}
       }]
     },
     "boost_nowide": {
@@ -15,12 +18,6 @@
     "miniz": {
       "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "root": "$vcpkg", "port": "miniz" }
-    },
-    "mir_static": {
-      "provider": { "root": "$vcpkg", "port": "mir-jit" },
-      "variants": [
-        { "when": { "os": "linux" }, "private": { "libs": ["pthread", "dl", "m"] } }
-      ]
     },
     "OpenXLSX": {
       "when": { "os": ["windows", "linux", "macos"] },

@@ -5,8 +5,6 @@
     "layout",
     "runtime",
     "markdown",
-    "markdown/tests",
-    "tests",
     "tree"
   ]
 }

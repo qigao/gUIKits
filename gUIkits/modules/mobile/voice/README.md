@@ -34,15 +34,15 @@ slate exec telemoji-android
 The Android stage includes Opus, libyuv and JPEG archives in addition to
 the two TurboMedia archives. The debug and release variants merge the
 microphone permission and include the licenses. The isolated soak APK
-does not request microphone access. The Android Slate preset is
-`telemoji-android-voice`. Pass the normal SDK and vcpkg options from the
+does not request microphone access. Gradle selects `turbo-audio` on
+`android-ndk-arm64`. Pass the normal SDK and vcpkg options from the
 [Telemoji build guide](../../../examples/telemoji/README.md) if needed.
 
 On macOS run the staging script with `--platform ios`, iPhoneOS arm64
 archives, and an iOS vcpkg directory containing Opus and the license files.
 Export the absolute path as `GUIKITS_TURBOMEDIA_ROOT` before running the
-regular iOS bundle builder. It selects `telemoji-ios-voice` or
-`telemoji-ios-metal-voice` and adds the microphone usage description.
+regular iOS bundle builder. It enables `turbo-audio` alongside the selected
+`moltenvk` or `metal` renderer and adds the microphone usage description.
 Unset the variable for builds without voice support.
 
 ## Integrate a host
@@ -97,8 +97,8 @@ device and removes it after both runs.
 python -B gUIkits/modules/mobile/voice/check_android.py --serial $Serial --adb "$env:ANDROID_HOME/platform-tools/adb.exe" --clang "$env:ANDROID_NDK_TOOLCHAIN_DIR/bin/clang++.exe" --sdk $env:GUIKITS_TURBOMEDIA_ROOT --runtime build/android-telemoji/gradle/app/generated/slate/jniLibs/release/arm64-v8a
 ```
 
-Compile `playback.cpp`, `audio.cpp`, `voice.cpp` and [test_voice.cpp](test_voice.cpp) as C++17 against
-the staged headers, TurboMedia audio codec and Opus with assertions enabled.
+Compile `../../media/playback.cpp`, `../../media/audio.cpp`, `audio.cpp`, `voice.cpp` and [test_voice.cpp](test_voice.cpp) as C++17 against
+both gUIkits and mobile include directories, the staged headers, TurboMedia audio codec and Opus with assertions enabled.
 This test substitutes the device endpoints and checks split input buffers,
 backpressure, cancellation, stale permissions, a concurrent PCM queue,
 two-way Opus with one lost packet and an actual Opus round trip.

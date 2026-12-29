@@ -43,6 +43,7 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
+            'charts/module.json' 'charts/common/*' 'charts/mermaid/module.json' \
             'charts/mermaid/flowchart/*' 'charts/tests/layout/*' \
             'charts/mermaid/golden/flowchart/*' \
             '.github/scripts/ci-affected.sh' \
@@ -55,12 +56,12 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'gUIkits/src/box.cpp' 'gUIkits/src/render_manager.cpp' \
-            'gUIkits/src/transition.cpp' 'gUIkits/src/style_property_registry.cpp' \
-            'gUIkits/src/style_property_impact.cpp' \
+            'gUIkits/src/core/box.cpp' 'gUIkits/src/render/render_manager.cpp' \
+            'gUIkits/src/style/style_motion.cpp' 'gUIkits/modules/motion/*' 'gUIkits/src/style/style_property_registry.cpp' \
+            'gUIkits/src/style/style_property_impact.cpp' \
             'gUIkits/include/*' 'shared/graphics/include/*' 'shared/tree/include/*' \
-            'gUIkits/tests/test_typed_animation.cpp' 'gUIkits/tests/test_typed_transition.cpp' \
-            'gUIkits/tests/typed_value_test_support.h' 'gUIkits/tests/cmeta_types_peer.cpp' \
+            'gUIkits/tests/style/test_typed_animation.cpp' 'gUIkits/tests/style/test_typed_transition.cpp' \
+            'gUIkits/tests/style/typed_value_test_support.h' 'gUIkits/tests/style/cmeta_types_peer.cpp' \
             'gUIkits/tests/module.json' 'gUIkits/module.json' \
             '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
@@ -70,9 +71,8 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'shared/graphics/*' \
-            'shared/tests/test_gcanvas_*.cpp' 'shared/tests/module.json' \
-            'gUIkits/tests/test_gcanvas_window_host.cpp' 'gUIkits/tests/module.json' \
+            'shared/graphics/*' 'shared/module.json' \
+            'gUIkits/tests/hosts/test_gcanvas_window_host.cpp' 'gUIkits/tests/module.json' \
             'gUIkits/modules/desktop/*' \
             'gUIkits/examples/desktop_editor/*' \
             'shared/graphics/include/graphics/renderer.h' 'gUIkits/include/gUIkits/renderer.h' \
@@ -84,7 +84,7 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'gUIkits/*' 'shared/*' 'charts/ui/*' 'charts/dotgraph/*' \
+            'gUIkits/*' 'shared/*' 'charts/module.json' 'charts/common/*' 'charts/ui/*' 'charts/dotgraph/*' \
             'vendor/miniblas/*' 'vendor/tinyfsm/*' \
             '.github/scripts/ci-affected.sh' \
             '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml'
@@ -95,10 +95,10 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'gUIkits/src/text_util.cpp' 'gUIkits/include/gUIkits/text_util.h' \
-            'gUIkits/src/text_layout.cpp' 'gUIkits/src/widgets/input_widget.cpp' \
-            'gUIkits/src/widgets/textarea_widget.cpp' 'gUIkits/tests/test_text_util_unicode.cpp' \
-            'gUIkits/tests/test_widget_contracts.cpp' 'gUIkits/tests/test_text_layout_unicode.cpp' \
+            'gUIkits/src/text/text_util.cpp' 'gUIkits/include/gUIkits/text_util.h' \
+            'gUIkits/src/text/text_layout.cpp' 'gUIkits/src/components/basic/input_widget.cpp' \
+            'gUIkits/src/components/basic/textarea_widget.cpp' 'gUIkits/tests/text/test_text_util_unicode.cpp' \
+            'gUIkits/tests/components/test_widget_contracts.cpp' 'gUIkits/tests/text/test_text_layout_unicode.cpp' \
             'gUIkits/tests/module.json' \
             '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
@@ -108,8 +108,7 @@ jobs:
         run: |
           bash .github/scripts/ci-affected.sh \
             'slate.json' 'tools/slates/*' 'vcpkg.json' 'tools/slate/*' '.github/actions/setup-slate/*' \
-            'shared/expression/*' 'shared/graphics/include/graphics/types.h' \
-            'shared/tests/test_expr_c.c' 'shared/tests/module.json' \
+            'shared/expression/*' 'shared/module.json' 'shared/graphics/include/graphics/types.h' \
             'charts/mermaid/sankey/*' 'charts/mermaid/golden/sankey/*' \
             'charts/mermaid/block/*' 'charts/mermaid/golden/block/*' \
             'charts/mermaid/kanban/*' 'charts/mermaid/golden/kanban/*' \
@@ -124,7 +123,7 @@ jobs:
             'charts/mermaid/timeline/*' 'charts/mermaid/golden/timeline/*' \
             'charts/mermaid/classdiagram/*' 'charts/mermaid/golden/class/*' \
             'charts/mermaid/c4/*' 'charts/mermaid/golden/c4/*' \
-            'charts/mermaid/*/module.json' \
+            'charts/module.json' 'charts/mermaid/module.json' 'charts/mermaid/*/module.json' \
             '.github/scripts/restore-guikits-tango-sdk.py' '.github/workflows/runtime-conformance.yml' '.github/scripts/ci-affected.sh'
 
   # Run the installed-SDK AST and exact JSON suite for every applicable
@@ -153,6 +152,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check platform presets and optional build settings
+        run: python3 -B tools/slate/test_with_options.py
       - uses: ./.github/actions/setup-slate
         with:
           profile: linux-x64
@@ -224,7 +225,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          slate test --preset linux-asan --build-dir build/runtime-conformance \
+          slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
             --label flowchart 2>&1 | tee build/flowchart.log
           svg=build/runtime-conformance/flowchart-linkstyle.svg
           python3 charts/mermaid/flowchart/tests/verify_linkstyle_svg.py "$svg"
@@ -237,7 +238,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          slate test --preset linux-asan --build-dir build/runtime-conformance \
+          slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
             --label animation 2>&1 | tee build/typed-animation.log
 
       - name: Run headless text and SVG measurement tests
@@ -245,7 +246,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          slate test --preset linux-asan --build-dir build/runtime-conformance \
+          slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
             --label measurement 2>&1 | tee build/measurement.log
 
       - name: Run XML loading and Streaming TUI tests
@@ -253,7 +254,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          slate test --preset linux-asan --build-dir build/runtime-conformance \
+          slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
             --label xml-runtime 2>&1 | tee build/xml-runtime.log
           git diff --exit-code
 
@@ -273,13 +274,13 @@ jobs:
           vulkan_icd="$(find /usr/share/vulkan/icd.d -maxdepth 1 -name 'lvp_icd*.json' -print -quit)"
           test -n "$vulkan_driver" && test -n "$vulkan_icd"
           xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
-            slate test --preset linux-asan --build-dir build/runtime-conformance \
+            slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
               --filter test_gcanvas_window_host
           xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
-            slate test --preset linux-asan --build-dir build/runtime-conformance \
+            slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
               --filter test_guikits_desktop_editor_smoke
           xvfb-run -a env LD_PRELOAD="$driver:$vulkan_driver" VK_DRIVER_FILES="$vulkan_icd" \
-            slate test --preset linux-asan --build-dir build/runtime-conformance \
+            slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
               --filter test_gcanvas_gpu
 
       # Record the one actual native sanitizer run. ASan on Linux enables
@@ -592,7 +593,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          slate test --preset linux-asan --build-dir build/runtime-conformance \
+          slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
             --label unicode 2>&1 | tee build/unicode.log
 
       - name: Run Mermaid parser goldens against the installed SDKs
@@ -600,7 +601,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          slate test --preset linux-asan --build-dir build/runtime-conformance \
+          slate exec with-options -- test --preset linux-clang --sanitize address,undefined --build-dir build/runtime-conformance \
             --label parser 2>&1 | tee build/mermaid-parsers.log
           git diff --exit-code
 

@@ -1,15 +1,18 @@
 /*
  * gUIkits - StyleEngine
  *
- * CSS parsing and rule matching engine
+ * Native style layers, utility programs and rule matching
  */
 
 #ifndef GUIKITS_STYLE_ENGINE_H
 #define GUIKITS_STYLE_ENGINE_H
 
+#include <gUIkits/export.h>
+
 #include "computed_style.h"
-#include "transition.h"
-#include "element.h"
+#include "style_program.h"
+#include <gUIkits/detail/style_motion.h>
+#include <gUIkits/core/element.h>
 #include <string>
 #include <memory>
 #include <cstdint>
@@ -21,62 +24,25 @@ namespace tailwind { class UtilityCatalog; }
 
 using StylesheetId = uint64_t;
 
-enum class CssDiagnosticSeverity {
-  Warning,
-  Error,
-};
+// The smallest safe restyle scope for selector mutations in the current layers.
+enum class SelectorScope { Subtree, Siblings, Tree };
 
-struct CssDiagnostic {
-  CssDiagnosticSeverity severity = CssDiagnosticSeverity::Warning;
-  std::string source;
-  size_t line = 0;
-  size_t column = 0;
-  std::string selector;
-  std::string property;
-  std::string value;
-  std::string message;
-};
-
-#ifdef GUIKITS_LEGACY_STYLES
-struct CssLoadOptions {
-  std::string source = "<inline>";
-  // Strict mode rejects the whole load when any warning or error is found.
-  bool strict = false;
-};
-
-struct CssLoadResult {
-  StylesheetId stylesheet_id = 0;
-  bool applied = false;
-  std::vector<CssDiagnostic> diagnostics;
-
-  bool has_errors() const;
-};
-
-#endif
 // Native component presets and utilities share the property registry and cascade.
-class StyleEngine {
+class GUIKITS_API StyleEngine {
 public:
   StyleEngine();
   ~StyleEngine();
 
-  StylesheetId load_native_styles(const std::string& program);
+  // A nonzero id replaces that layer in place after the entire program compiles.
+  StylesheetId load_style_layer(const StyleLayerSpec& spec, StylesheetId id = 0);
   StylesheetId set_utilities(StylesheetId id, const tailwind::UtilityCatalog& catalog,
                              const std::vector<std::string>& tokens);
-#ifdef GUIKITS_LEGACY_STYLES
-  void parse_css(const std::string& css);
-  void append_css(const std::string& css);
-  CssLoadResult load_stylesheet(const std::string& css,
-                                const CssLoadOptions& options = {});
-  CssLoadResult replace_stylesheet(StylesheetId stylesheet_id,
-                                   const std::string& css,
-                                   const CssLoadOptions& options = {});
-  bool remove_stylesheet(StylesheetId id) { return remove_styles(id); }
-#endif
   bool remove_styles(StylesheetId id);
   void apply_styles(Element* elem);
   bool matches(const Element* elem, const std::string& selector) const;
   const CompiledAnimationProgram* keyframes(const std::string& name) const;
   bool uses_pseudo_class(Symbol pseudo) const;
+  SelectorScope selector_scope() const;
   void clear();
   void clear_baseline_styles();
   // A retired Box-owned Element must not leave pointer-keyed CSS baselines

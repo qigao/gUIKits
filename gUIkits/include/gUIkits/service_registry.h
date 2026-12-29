@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include "gUIkits/application_command.h"
 #include "gUIkits/application_completion.h"
 #include "gUIkits/application_service.h"
@@ -152,7 +154,7 @@ struct ApplicationServiceScopeJoinResult {
   explicit operator bool() const noexcept { return !static_cast<bool>(error); }
 };
 
-class ApplicationServiceRegistry;
+class GUIKITS_API ApplicationServiceRegistry;
 
 struct ApplicationServiceRegistryBuildResult {
   std::shared_ptr<const ApplicationServiceRegistry> registry;
@@ -173,7 +175,7 @@ struct ApplicationServiceResolveResult {
 };
 
 /// Mutable, owner-thread-only registry construction surface.
-class ApplicationServiceRegistryBuilder final {
+class GUIKITS_API ApplicationServiceRegistryBuilder final {
 public:
   explicit ApplicationServiceRegistryBuilder(ApplicationServiceRegistryLimits limits = {});
   ~ApplicationServiceRegistryBuilder();
@@ -194,7 +196,7 @@ private:
 };
 
 /// Immutable application-scoped service descriptor and endpoint snapshot.
-class ApplicationServiceRegistry final {
+class GUIKITS_API ApplicationServiceRegistry final {
 public:
   ~ApplicationServiceRegistry();
 

@@ -41,7 +41,7 @@
       "private": {
         "deps": [
           "release_link",
-          "gUIkits_widgets",
+          "gUIkits_platform",
           "d2d_renderer"
         ],
         "includeDirs": [
@@ -77,11 +77,13 @@
     "markdown_demo": {
       "kind": "executable",
       "when": {"features": "lucid-embed"},
+      "runtimeBins": ["fonts/studio-emoji.ttf", "fonts/studio-emoji.tsv", "fonts/OFL-Emoji.txt"],
       "private": {
         "deps": [
           "release_link",
-          "gUIkits_widgets",
-          "markdown_editor"
+          "gUIkits_platform",
+          "markdown_editor",
+          "markdown"
         ]
       },
       "sources": {
@@ -108,14 +110,14 @@
       "when": {"features": "lucid-embed"},
       "testOnly": true,
       "sources": { "files": ["markdown_demo_test.cpp"] },
-      "private": { "deps": ["gUIkits_widgets", "markdown_editor"] }
+      "private": { "deps": ["gUIkits_platform", "markdown_editor", "markdown"] }
     },
     "vulkan_demo": {
       "kind": "executable",
       "private": {
         "deps": [
           "release_link",
-          "gUIkits_widgets",
+          "gUIkits_platform",
           "gcanvas_glfw_desktop",
           "gcanvas_renderer",
           "gcanvas_vulkan"
@@ -159,7 +161,9 @@
       "private": {
         "deps": [
           "release_link",
-          "gUIkits_widgets",
+          "gUIkits_presets",
+          "gUIkits_platform",
+          "gUIkits_toad",
           "gCharts"
         ],
         "includeDirs": [
@@ -186,7 +190,7 @@
       "private": {
         "deps": [
           "release_link",
-          "gUIkits_widgets",
+          "gUIkits_platform",
           "gcanvas_glfw_desktop",
           "gcanvas_renderer",
           "gcanvas_vulkan"

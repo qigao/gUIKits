@@ -1,0 +1,205 @@
+{
+  "targets": {
+    "gUIkits_mobile_core": {
+      "kind": "static",
+      "when": {
+        "os": [
+          "android",
+          "ios"
+        ],
+        "arch": "arm64"
+      },
+      "public": {
+        "deps": [
+          "gUIkits_motion",
+          "graphics",
+          "layout",
+          "salts",
+          "native_threads",
+          "cmeta_cmeta",
+          "json_parser",
+          "gUIkits_interaction"
+        ],
+        "includeDirs": [
+          "include",
+          "$root/shared/tree/include"
+        ]
+      },
+      "private": {
+        "deps": [
+          "expression",
+          "vector_geometry",
+          "unicode",
+          "tree_sitter",
+          "pugixml",
+          "ui_core"
+        ],
+        "includeDirs": [
+          "src",
+          "modules/tailwindcss",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ]
+      },
+      "sources": {
+        "files": [
+          "$root/shared/tree/src/core/node.cpp",
+          "$root/shared/tree/src/core/group.cpp",
+          "src/core/box.cpp",
+          "src/core/json_value.cpp",
+          "src/document/binding_runtime.cpp",
+          "src/document/ui_document.cpp",
+          "src/document/ui_xml.cpp",
+          "src/document/ui_xml_admission.cpp",
+          "src/core/widget_registry.cpp",
+          "src/document/keyed_repeater.cpp",
+          "src/core/view_pipeline.cpp",
+          "src/core/element.cpp",
+          "src/core/widget.cpp",
+          "src/style/computed_style.cpp",
+          "src/style/default_theme.cpp",
+          "src/style/style_engine.cpp",
+          "src/style/style_engine_selectors.cpp",
+          "src/style/style_engine_properties.cpp",
+          "src/style/style_property_registry.cpp",
+          "src/style/tailwind_style_apply.cpp",
+          "src/style/style_property_impact.cpp",
+          "src/style/css_semantic_value.cpp",
+          "src/style/css_typed_value.cpp",
+          "src/style/css_stylesheet.cpp",
+          "src/text/clipboard.cpp",
+          "src/text/textedit.cpp",
+          "src/style/style_motion.cpp",
+          "src/text/text_util.cpp",
+          "src/text/text_layout.cpp",
+          "src/core/event_dispatcher.cpp",
+          "src/core/layout_manager.cpp",
+          "src/render/render_manager.cpp",
+          "src/render/render_command.cpp",
+          "src/render/render_command_validation.cpp",
+          "src/text/syntax_highlighter.cpp",
+          "$builddir/generated/gUIkits/generated/default_style_assets.cpp",
+          "modules/tailwindcss/native_compiler.cpp",
+          "modules/tailwindcss/compiler.cpp",
+          "modules/tailwindcss/utility_compiler.cpp",
+          "modules/tailwindcss/utility_jit.cpp",
+          "src/components/basic/input_widget.cpp",
+          "src/components/common/widget_transition.cpp",
+          "src/components/basic/button_widget.cpp",
+          "src/components/basic/label_widget.cpp",
+          "src/components/selection/checkbox_widget.cpp",
+          "src/components/basic/slider_widget.cpp",
+          "src/components/basic/progressbar_widget.cpp",
+          "src/components/selection/radio_widget.cpp",
+          "src/components/basic/textarea_widget.cpp",
+          "src/components/selection/select_widget.cpp",
+          "src/components/selection/switch_widget.cpp",
+          "src/components/feedback/tooltip_widget.cpp",
+          "src/components/feedback/modal_widget.cpp",
+          "src/components/selection/tabs_widget.cpp",
+          "src/components/content/image_widget.cpp",
+          "src/components/basic/badge_widget.cpp",
+          "src/components/basic/spinner_widget.cpp",
+          "src/components/basic/divider_widget.cpp",
+          "src/components/feedback/toast_widget.cpp",
+          "src/components/selection/dropdown_widget.cpp",
+          "src/components/selection/accordion_widget.cpp",
+          "src/components/selection/calendar_widget.cpp",
+          "src/components/mobile_widgets.cpp",
+          "src/components/feedback/motion_widgets.cpp",
+          "src/components/selection/picker_widgets.cpp",
+          "src/components/collections/table_widget.cpp",
+          "src/components/collections/data_table_widget.cpp",
+          "src/components/content/dropzone_widget.cpp",
+          "src/components/collections/tree_widget.cpp",
+          "src/components/collections/listview_widget.cpp",
+          "src/components/desktop/desktop_commands.cpp",
+          "src/components/desktop/desktop_control.cpp",
+          "src/components/desktop/command_bar_widget.cpp",
+          "src/components/desktop/popup_menu_widget.cpp",
+          "src/components/desktop/toolbar_dock.cpp",
+          "src/components/desktop/desktop_registry.cpp",
+          "src/components/desktop/status_bar_widget.cpp",
+          "src/components/desktop/virtual_tree_widget.cpp",
+          "src/components/selection/colorpicker_widget.cpp",
+          "src/components/selection/group_button_widget.cpp",
+          "src/components/selection/toggle_group_widget.cpp",
+          "src/components/content/avatar_widget.cpp",
+          "src/components/content/card_widget.cpp",
+          "src/components/selection/breadcrumb_widget.cpp",
+          "src/components/selection/pagination_widget.cpp",
+          "src/components/selection/stepper_widget.cpp",
+          "src/components/content/gradient_editor_widget.cpp",
+          "src/components/content/markdown_widget.cpp",
+          "src/components/view.cpp",
+          "src/components/registry.cpp",
+          "modules/controller/application.cpp",
+          "modules/controller/application_command.cpp",
+          "modules/controller/application_completion.cpp",
+          "modules/controller/application_service_requests.cpp",
+          "modules/controller/application_service_dispatcher.cpp",
+          "modules/controller/application_host_bridge.cpp",
+          "modules/controller/controller.cpp",
+          "modules/controller/mutation.cpp",
+          "modules/controller/box_mutation_host.cpp",
+          "modules/services/service_registry.cpp"
+        ]
+      },
+      "preTasks": [
+        {
+          "name": "embed_styles",
+          "tool": "embed-guikits-assets",
+          "args": [
+            "$root/gUIkits/src/style/default_style_assets.cpp.in",
+            "$builddir/generated/gUIkits/generated/default_style_assets.cpp",
+            "GUIKITS_DEFAULT_UTILITY_WHITELIST_CPP",
+            "$moduledir/assets/utility_whitelist.json"
+          ],
+          "inputs": [
+            "$root/gUIkits/src/style/default_style_assets.cpp.in",
+            "$moduledir/assets/utility_whitelist.json",
+            "$root/tools/slate/embed_guikits_assets.py"
+          ],
+          "outputs": [
+            "$builddir/generated/gUIkits/generated/default_style_assets.cpp"
+          ]
+        }
+      ]
+    },
+    "gUIkits_mobile_toad": {
+      "kind": "static",
+      "when": {
+        "os": [
+          "android",
+          "ios"
+        ],
+        "arch": "arm64"
+      },
+      "public": {
+        "deps": [
+          "gUIkits_mobile_core"
+        ]
+      },
+      "private": {
+        "deps": [
+          "toad_script",
+          "salts"
+        ],
+        "includeDirs": [
+          "src",
+          "$vcpkg/include",
+          "$root/vendor/tinyfsm"
+        ],
+        "defines": {
+          "TOAD_SCRIPT_USE_SHARED": null
+        }
+      },
+      "sources": {
+        "files": [
+          "modules/controller/application_toad.cpp",
+          "modules/controller/controller_toad.cpp"
+        ]
+      }
+    }
+  }
+}

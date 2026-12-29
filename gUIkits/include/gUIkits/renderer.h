@@ -7,13 +7,19 @@
 #ifndef GUIKITS_RENDERER_H
 #define GUIKITS_RENDERER_H
 
+#include <gUIkits/export.h>
+
 #include "graphics/renderer.h"
+#include <cstdint>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 
 namespace gUIkits {
 
-class RenderCommandList;
-class RenderCommandCache;
+class GUIKITS_API RenderCommandList;
+class GUIKITS_API RenderCommandCache;
 
 // Re-export flex types for convenience
 using gUIkits::graphics::Paint;
@@ -34,6 +40,9 @@ public:
   gUIkits::graphics::Bounds viewport() const { return flex_renderer_->viewport(); }
   gUIkits::graphics::RendererCapabilities capabilities() const { return flex_renderer_->capabilities(); }
   bool requires_surface_recreation() const { return flex_renderer_->requires_surface_recreation(); }
+  graphics::IncrementalRenderer* incremental() const {
+    return dynamic_cast<graphics::IncrementalRenderer*>(flex_renderer_);
+  }
 
   bool supports_rotation() const { return capabilities().rotation; }
   bool supports_scaling() const { return capabilities().scaling; }
@@ -43,15 +52,22 @@ public:
 
   bool measure_text(const std::string& text, const std::string& font,
                     float size, bool bold, gUIkits::graphics::TextMetrics& out_metrics) {
+    std::string glyphs;
     return flex_renderer_->measure_text(
-        text, font.empty() ? "Arial" : font, size, bold, out_metrics);
+        font_text(text,font,glyphs), font.empty() ? "Arial" : font, size, bold, out_metrics);
   }
 
+  GUIKITS_API bool register_emoji_font(const std::string& path, std::string_view sequences);
   bool register_font(const std::string& family, const std::string& path) {
-    return flex_renderer_->register_font(family, path);
+    if (!flex_renderer_->register_font(family, path)) return false;
+    if (emoji_ && family == emoji_->family) emoji_.reset();
+    ++font_revision_;
+    return true;
   }
   void unregister_font(const std::string& family) {
     flex_renderer_->unregister_font(family);
+    if (emoji_ && family == emoji_->family) emoji_.reset();
+    ++font_revision_;
   }
 
 private:
@@ -143,7 +159,8 @@ private:
       const std::string& text, float x, float y, const std::string& font,
       float size, bool bold, const gUIkits::graphics::Transform& transform,const gUIkits::graphics::Color& color,
       float alpha,const gUIkits::graphics::Shadow& shadow,const gUIkits::graphics::BlurFilter& blur) const {
-    return flex_renderer_->prepare_local_text(text,x,y,font.empty() ? "Arial" : font,
+    std::string glyphs;
+    return flex_renderer_->prepare_local_text(font_text(text,font,glyphs),x,y,font.empty() ? "Arial" : font,
                                                size,bold,transform,color,alpha,shadow,blur);
   }
   std::size_t local_path_quad_budget() const {
@@ -186,7 +203,8 @@ private:
 
   void draw_text(const std::string& text, float x, float y,
                  const std::string& font, float size, bool bold, const gUIkits::graphics::Color& col) {
-    flex_renderer_->draw_text(text, x, y, font.empty() ? "Arial" : font, size, bold, col);
+    std::string glyphs;
+    flex_renderer_->draw_text(font_text(text,font,glyphs), x, y, font.empty() ? "Arial" : font, size, bold, col);
   }
 
   void draw_image(const std::string& src, float x, float y, float w, float h) {
@@ -209,6 +227,9 @@ private:
 
   void clip_rect(float x, float y, float w, float h) {
     flex_renderer_->clip_rect(x, y, w, h);
+  }
+  void clip_rounded_rect(float x, float y, float w, float h, float r, bool continuous) {
+    flex_renderer_->clip_rounded_rect(x, y, w, h, r, continuous);
   }
 
   void reset_clip() { flex_renderer_->reset_clip(); }
@@ -252,7 +273,8 @@ private:
                               const std::string& font, float size, bool bold,
                               const gUIkits::graphics::Color& color,
                               const gUIkits::graphics::Transform& transform, float alpha) {
-    return flex_renderer_->push_text(text, font.empty() ? "Arial" : font, size,
+    std::string glyphs;
+    return flex_renderer_->push_text(font_text(text,font,glyphs), font.empty() ? "Arial" : font, size,
                                      bold, color, transform, alpha);
   }
 
@@ -279,6 +301,17 @@ private:
 
 private:
   gUIkits::graphics::Renderer* flex_renderer_;
+  std::uint64_t font_revision_ = 0;
+  struct EmojiMapping {
+    std::string family;
+    std::unordered_map<std::string, std::string> aliases;
+    GUIKITS_API const std::string& map(const std::string& text, std::string& storage) const;
+  };
+  std::shared_ptr<const EmojiMapping> emoji_;
+  const std::string& font_text(const std::string& text, const std::string& font, std::string& storage) const {
+    if (!emoji_ || font != emoji_->family) return text;
+    return emoji_->map(text, storage);
+  }
 };
 
 } // namespace gUIkits

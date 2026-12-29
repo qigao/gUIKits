@@ -3,7 +3,7 @@
     "guikits_video_frames": {
       "kind": "static",
       "when": { "os": ["android", "ios"], "features": ["video-frames"] },
-      "sources": { "files": ["video_frames.cpp"] },
+      "sources": { "files": ["../../media/video_frames.cpp"] },
       "private": { "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"] },
       "public": {
         "deps": ["guikits_mobile_media"],
@@ -16,7 +16,7 @@
     "guikits_video_surface": {
       "kind": "static",
       "when": { "os": ["android", "ios"], "features": ["video-surface"] },
-      "sources": { "files": ["video_surface.cpp"] },
+      "sources": { "files": ["../../media/video_surface.cpp"] },
       "public": {
         "deps": ["guikits_video_frames"],
         "defines": { "GUIKITS_VIDEO_SURFACE": "1" }
@@ -38,7 +38,7 @@
     "guikits_mobile_camera": {
       "kind": "static",
       "when": { "os": ["android", "ios"], "features": ["turbo-camera"] },
-      "sources": { "files": ["video_capture.cpp"] },
+      "sources": { "files": ["../../media/camera.cpp"] },
       "private": { "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"] },
       "public": {
         "deps": ["guikits_video_frames", "salts"],

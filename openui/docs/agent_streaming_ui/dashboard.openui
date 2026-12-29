@@ -1,0 +1,8 @@
+root = Stack([summary, details, plot])
+summary = Card("Server 🇸🇬", [status, cpu])
+cpu = Progress(load, "CPU")
+status = Badge("Healthy", "green")
+details = Table(["Service", "Latency"], rows)
+rows = [["API", "48 ms"], ["Worker", "112 ms"]]
+load = 75
+plot = Chart({xAxis: {type: "category", data: ["API", "Worker"]}, yAxis: {type: "value"}, series: [{type: "bar", data: [48, 112]}]})

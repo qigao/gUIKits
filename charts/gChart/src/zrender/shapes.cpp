@@ -1,5 +1,6 @@
 #include "gChart/zrender/shapes.h"
 
+#include <graphics/detail/grapheme.h>
 #include <graphics/svg_path_format.h>
 
 #include <algorithm>
@@ -7,6 +8,31 @@
 #include <cstdio>
 
 namespace gChart::zr {
+
+float Text::estimatedWidth() const {
+    // Layout runs before a painter is selected. Estimate one advance per
+    // displayed cluster so CJK text, flags and joined emoji stay centered.
+    std::size_t narrow = 0, wide = 0;
+    std::size_t cursor = 0;
+    while (cursor < text.size()) {
+        vstr cluster{};
+        if (gUIkits::graphics::unicode_text::next_cluster(text, &cursor, &cluster) != SALTS_UNICODE_OK)
+            return static_cast<float>(text.size()) * style.fontSize * 0.56f;
+        if (cluster.len == 1) {
+            ++narrow;
+            continue;
+        }
+        std::size_t offset = 0;
+        unicode_scalar first{};
+        if (unicode_utf8_next(cluster, &offset, &first) != SALTS_UNICODE_OK) continue;
+        const bool full = first.value >= 0x2e80 ||
+            (first.properties & (SALTS_UNICODE_PROPERTY_EMOJI_PRESENTATION |
+                                 SALTS_UNICODE_PROPERTY_EXTENDED_PICTOGRAPHIC)) != 0;
+        if (full) ++wide;
+        else ++narrow;
+    }
+    return static_cast<float>(narrow) * style.fontSize * 0.56f + static_cast<float>(wide) * style.fontSize;
+}
 
 namespace {
 constexpr float kPi = 3.14159265358979323846f;

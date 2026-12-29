@@ -1,12 +1,14 @@
 #pragma once
 
+#include <gUIkits/interaction/swipe_reveal.h>
+#include <gUIkits/motion/drag_velocity.h>
+#include <gUIkits/motion/fling.h>
 #include "app.h"
 #ifdef GUIKITS_TURBO_AUDIO
 #include <gUIkits/mobile/voice.h>
 #endif
 
-#include <gUIkits/bottom_sheet.h>
-#include <gUIkits/motion.h>
+#include <gUIkits/interaction/bottom_sheet.h>
 #include <gUIkits/native_canvas_widget.h>
 #include <gUIkits/render_command.h>
 
@@ -122,7 +124,7 @@ private:
   std::vector<std::pair<Rect, std::string>> message_regions_;
   std::vector<std::pair<Rect, int>> chat_rows_;
   static constexpr float action_width = 72;
-  gUIkits::motion::SwipeReveal reveal_{action_width * 2};
+  gUIkits::interaction::SwipeReveal reveal_{action_width * 2};
   int active_row_ = -1, pressed_row_ = -1;
   bool row_menu_ = false, swiping_ = false, swipe_feedback_ = false;
   float down_x_ = 0, down_y_ = 0;
@@ -134,7 +136,7 @@ private:
   Rect window_, sidebar_, conversation_, timeline_, list_, emoji_list_;
   Rect profile_, chat_menu_, emoji_button_, attach_button_;
   Rect settings_body_;
-  gUIkits::motion::BottomSheet sheet_;
+  gUIkits::interaction::BottomSheet sheet_;
   Rect sheet_bounds_;
   bool accept_attachment(const AttachmentRequest &request, const AttachmentResult &result,
                          const std::string &reply);

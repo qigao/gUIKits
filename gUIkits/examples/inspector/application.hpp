@@ -8,8 +8,10 @@
  * with keyed widget reuse, deferred re-entrant-safe updates, and native Tailwind recipes.
  */
 
-#include <gUIkits.h>
+#include <gUIkits/components/registry.h>
+#include <gUIkits/core/box.h>
 #include <gUIkits/gcanvas_window_host.h>
+#include <gUIkits/view.h>
 
 #include <algorithm>
 #include <chrono>
@@ -711,9 +713,9 @@ void with_application(const std::filesystem::path &executable, int width, int he
   const auto assets = std::filesystem::absolute(executable).parent_path() / "inspector_assets";
 
   gUIkits::DesktopApplicationBuilder builder;
-  builder.widget_registry(gUIkits::WidgetRegistry::builtins())
+  builder.widget_registry(gUIkits::components::standard_registry())
       .xml_entry(R"(<ui name="FlexInspector"><div id="mount"/></ui>)")
-      .native_styles(read_text_file(assets / "inspector.styles.json"));
+      .css_entry(read_text_file(assets / "inspector.css"));
 
   gUIkits::GCanvasWindowHostConfig config;
   config.window.title = "gUIkits Mode B Inspector";

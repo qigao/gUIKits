@@ -19,11 +19,15 @@ SDK 组合与执行结果为准，不能把历史旧 SDK 的测试结果当作�
 | Toad adapter | 编译 module、创建隔离 instance、export 解析、值转换、限额与错误转换 |
 | `UiMutationEngine` | 校验并提交一整个 UI mutation batch |
 | 服务 dispatcher / completion queue | 请求准入、异步服务执行及 owner-thread completion 交付 |
-| Timeline / NumericExpression | 原生属性插值、动画采样与已有 MIR 表达式执行 |
+| Timeline / NumericExpression | 原生属性插值、动画采样与 immutable AST 表达式执行 |
 | gCanvas / ShaderSystem | GPU 资源、shader 资产、绘制、同步与退休 |
 
 Toad 运行 CPU 应用行为。脚本获得有界事件快照和 `{id, generation}` UI handle，
 不获得 `Element*`、`Renderer*`、GPU handle 或引擎内部值。UI tree 仍是唯一 UI 状态源。
+
+[动画设计与应用边界](MOTION_DESIGN.md#播放组与退场) 描述了绑定到 `data-motion-run`
+的播放组。组根的 `on:animation_end` 和 `on:animation_cancel` 从 `event.value`
+读取播放标识。应用用 Toad 编排状态变化，原生运行时负责逐帧采样。
 
 ## 2. 当前公开入口
 
@@ -44,8 +48,8 @@ Toad 的其他 native callback ABI 与此 module Host ABI 是不同接口，不�
 - `gUIkits/application_toad.h`：`make_toad_desktop_module_factory()`。
 - `gUIkits/controller.h`：与具体语言无关的 module/controller 契约。
 
-应用可选择 `Interpreter` 或 `Jit`。当前 Toad 的解释执行也使用 MIR lowering；
-它不是另一套 AST interpreter。adapter 不会在执行失败后自动切换模式。
+应用可选择 `Interpreter` 或 `Jit`。这是 Toad SDK 自己的脚本执行策略，不复用 UI binding
+的 expression AST；adapter 不会在执行失败后自动切换模式。
 
 脚本资产使用 `.toad` 后缀；现有 desktop editor 部署 `editor.toad`，XML script 引用、
 测试路径和截图套件使用同一文件。上游保留的脚本函数名称和 `tbs_` native-plugin

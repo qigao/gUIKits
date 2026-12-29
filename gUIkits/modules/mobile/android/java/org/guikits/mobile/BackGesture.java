@@ -9,10 +9,12 @@ import android.window.OnBackInvokedDispatcher;
 
 /** Register only while the foreground screen owns Back. Older hosts use onBackPressed. */
 public final class BackGesture {
-    public static final int BEGIN = 1, UPDATE = 2, CANCEL = 3, INVOKE = 4;
-
+    /** Swipe previews report their starting edge. A button may invoke Back directly. */
     public interface Handler {
-        void onBack(int phase, float progress);
+        void onBackStarted(float progress, boolean fromRight);
+        void onBackProgressed(float progress);
+        void onBackCancelled();
+        void onBackInvoked();
     }
 
     private final Activity activity;
@@ -35,31 +37,52 @@ public final class BackGesture {
     }
 
     @android.annotation.TargetApi(33)
-    private static final class Api33 {
+    private static class Api33 implements OnBackInvokedCallback {
+        Handler handler;
+
         static Runnable register(Activity activity, Handler handler) {
             OnBackInvokedDispatcher dispatcher = activity.getOnBackInvokedDispatcher();
-            OnBackInvokedCallback callback = Build.VERSION.SDK_INT >= 34
-                    ? new Api34(handler) : () -> handler.onBack(INVOKE, 1);
+            Api33 callback = Build.VERSION.SDK_INT >= 34 ? new Api34() : new Api33();
+            callback.handler = handler;
             dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback);
-            return () -> dispatcher.unregisterOnBackInvokedCallback(callback);
+            return () -> {
+                // Ignore events already queued for a previous surface or route.
+                callback.handler = null;
+                dispatcher.unregisterOnBackInvokedCallback(callback);
+            };
+        }
+
+        @Override public void onBackInvoked() {
+            if (handler != null) handler.onBackInvoked();
         }
     }
 
     @android.annotation.TargetApi(34)
-    private static final class Api34 implements OnBackAnimationCallback {
-        private final Handler handler;
-
-        Api34(Handler handler) { this.handler = handler; }
+    private static final class Api34 extends Api33 implements OnBackAnimationCallback {
+        private boolean edgeSwipe;
 
         @Override public void onBackStarted(BackEvent event) {
-            handler.onBack(BEGIN, event.getProgress());
+            if (edgeSwipe) onBackCancelled();
+            int edge = event.getSwipeEdge();
+            // Three-button and hardware Back may send events without an edge.
+            edgeSwipe = edge == BackEvent.EDGE_LEFT || edge == BackEvent.EDGE_RIGHT;
+            if (handler != null && edgeSwipe)
+                handler.onBackStarted(event.getProgress(), edge == BackEvent.EDGE_RIGHT);
         }
 
         @Override public void onBackProgressed(BackEvent event) {
-            handler.onBack(UPDATE, event.getProgress());
+            if (handler != null && edgeSwipe) handler.onBackProgressed(event.getProgress());
         }
 
-        @Override public void onBackCancelled() { handler.onBack(CANCEL, 0); }
-        @Override public void onBackInvoked() { handler.onBack(INVOKE, 1); }
+        @Override public void onBackCancelled() {
+            if (!edgeSwipe) return;
+            edgeSwipe = false;
+            if (handler != null) handler.onBackCancelled();
+        }
+
+        @Override public void onBackInvoked() {
+            edgeSwipe = false;
+            super.onBackInvoked();
+        }
     }
 }

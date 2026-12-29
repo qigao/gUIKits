@@ -1,9 +1,10 @@
 #pragma once
 
-#include <gUIkits/application.h>
-#include <gUIkits/motion.h>
+#include <gUIkits/motion/fling.h>
+#include <gUIkits/motion/frame_clock.h>
+#include <gUIkits/application/application.h>
 #include <gUIkits/runtime/latest_task.h>
-#include <gUIkits/widgets/markdown_widget.h>
+#include <gUIkits/components/markdown_widget.h>
 
 namespace pocket_notes {
 
@@ -13,7 +14,7 @@ public:
   enum class Action { None = 0, Save = 1, Remind = 2, Theme = 3 };
 
   Screen(gUIkits::graphics::Renderer *renderer, const std::string &xml,
-         const std::string &styles, const std::string &script, std::string source,
+         const std::string &css, const std::string &script, std::string source,
          std::function<void()> wake);
   ~Screen();
 

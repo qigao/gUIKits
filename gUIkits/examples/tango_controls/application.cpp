@@ -1,12 +1,13 @@
+#include <gUIkits/components/registry.h>
 #include "application.h"
 #include "progress_history.h"
 
 #include <gUIkits/application_toad.h>
-#include <gUIkits/widget_registry.h>
-#include <gUIkits/widgets/checkbox_widget.h>
-#include <gUIkits/widgets/progressbar_widget.h>
-#include <gUIkits/widgets/select_widget.h>
-#include <gUIkits/widgets/slider_widget.h>
+#include <gUIkits/core/widget_registry.h>
+#include <gUIkits/components/checkbox_widget.h>
+#include <gUIkits/components/progressbar_widget.h>
+#include <gUIkits/components/select_widget.h>
+#include <gUIkits/components/slider_widget.h>
 #include <graphics/tango.h>
 
 #include <stdexcept>
@@ -85,50 +86,168 @@ constexpr char layout[] = R"xml(
 </ui>
 )xml";
 
-constexpr char styles[] = R"tw([
-  {"targets":[[{"id":"screen"}]],"apply":"w-full h-full flex flex-col bg-[#101923] text-[#e1edf6]","set":[["--chart-accent","#60c1aa"],["--chart-track","#354a5d"]]},
-  {"targets":[[{"id":"screen"}],[{"id":"screen"},{"tag":"*"}]],"apply":"text-[16px] leading-[16px]"},
-  {"targets":[[{"id":"screen"},{"tag":"h1"}],[{"id":"screen"},{"tag":"h2"}],[{"id":"screen"},{"tag":"p"}]],"apply":"m-[0] whitespace-nowrap"},
-  {"targets":[[{"id":"header"}],[{"id":"footer"}]],"apply":"shrink-0 bg-[#203348]","set":[["padding","0 8px"]]},
-  {"targets":[[{"id":"header"}]],"apply":"h-[16px] flex justify-between items-center"},
-  {"targets":[[{"id":"header"},{"tag":"h1"}]],"apply":"text-[#8de8cf]","set":[["font-weight","bold"]]},
-  {"targets":[[{"id":"run-state"}],[{"id":"focus"}]],"apply":"text-[#f9d189]"},
-  {"targets":[[{"id":"run-state","attrs":[["data-state","Complete"]]}]],"apply":"text-[#8de8cf]"},
-  {"targets":[[{"id":"body"}]],"apply":"min-h-[0]","set":[["flex","1"],["overflow-y","scroll"]]},
-  {"targets":[[{"id":"dashboard"}]],"apply":"flex flex-row w-full max-w-[960px] box-border items-stretch gap-[16px]","set":[["padding","16px 8px"]]},
-  {"targets":[[{"class":["panel"]}]],"apply":"flex min-w-[0] box-border p-[16px] bg-[#162332]","set":[["flex","1 1 0px"],["flex-direction","column"],["border","1px solid #3d586d"],["border-radius","8px"]]},
-  {"targets":[[{"id":"screen"},{"tag":"h2"}]],"apply":"text-[#a4c9eb] mb-[16px]","set":[["font-weight","bold"]]},
-  {"targets":[[{"id":"profile"}],[{"id":"history-window"}]],"apply":"h-[16px]","set":[["--item-height","16px"],["--select-bg","#24394d"],["--select-border","transparent"],["--select-text","#eff6ff"],["--select-arrow","#a4c9eb"],["--dropdown-bg","#24394d"],["--dropdown-item-hover","#34546a"],["--dropdown-item-selected","#316e73"]]},
-  {"targets":[[{"id":"profile"}]],"apply":"w-full mb-[16px]"},
-  {"targets":[[{"id":"workers"}]],"apply":"h-[16px]","set":[["margin","16px 8px"],["--thumb-size","8px"],["--thumb-bg","#e1edf6"],["--track-height","8px"],["--track-bg","#354a5d"],["--track-fill","#60c1aa"],["--transition-duration","0"]]},
-  {"targets":[[{"id":"workers"},{"via":"parent","tag":"thumb"}]],"set":[["border","0"]]},
-  {"targets":[[{"id":"verify"}]],"apply":"h-[16px] mb-[16px]","set":[["--checkbox-size","0px"],["--label-spacing","0px"],["--transition-duration","0"]]},
-  {"targets":[[{"id":"verify"},{"via":"parent","tag":"box"}],[{"id":"verify"},{"via":"parent","tag":"indicator"}]],"apply":"w-[0px] h-[0px]"},
-  {"targets":[[{"id":"actions"}]],"apply":"flex flex-wrap gap-[16px]"},
-  {"targets":[[{"id":"actions"},{"tag":"button"}]],"apply":"h-[32px] text-[#eff6ff] bg-[#24394d]","set":[["padding","0 8px"],["border","0"],["border-radius","0"],["box-shadow","none"],["--transition-duration","0"],["--button-border","transparent"],["--button-border-focus","transparent"]]},
-  {"targets":[[{"id":"actions"},{"id":"action"}]],"apply":"bg-[#25534d] min-w-[112px]"},
-  {"targets":[[{"id":"profile","state":["focus-visible"]}],[{"id":"history-window","state":["focus-visible"]}]],"set":[["--select-bg","#34546a"]]},
-  {"targets":[[{"id":"workers","state":["focus-visible"]}]],"set":[["--thumb-bg","#f9d189"]]},
-  {"targets":[[{"id":"verify","state":["focus-visible"]}],[{"id":"verify","state":["focus-visible"]},{"via":"parent","tag":"label"}]],"apply":"text-[#f9d189]","set":[["font-weight","bold"]]},
-  {"targets":[[{"id":"actions"},{"tag":"button","state":["focus-visible"]}],[{"id":"actions"},{"id":"action","state":["focus-visible"]}]],"apply":"bg-[#316e73] text-[#f4fffd]","set":[["--button-text","#f4fffd"],["font-weight","bold"]]},
-  {"targets":[[{"class":["job-row"]}]],"apply":"flex items-center h-[16px] gap-[8px]"},
-  {"targets":[[{"id":"screen"},{"class":["job"]}]],"apply":"h-[16px] text-[#b5c6d7]","set":[["flex","0 0 168px"],["white-space","pre"]]},
-  {"targets":[[{"id":"screen"},{"class":["job"],"attrs":[["data-state","Running"]]}],[{"id":"screen"},{"class":["job"],"attrs":[["data-state","Done"]]}]],"apply":"text-[#8de8cf]"},
-  {"targets":[[{"id":"screen"},{"class":["job"],"attrs":[["data-state","Paused"]]}]],"apply":"text-[#f9d189]"},
-  {"targets":[[{"class":["job-bar"]}]],"apply":"min-w-[0]","set":[["flex","1"]]},
-  {"targets":[[{"id":"screen"},{"id":"progress-text"}]],"apply":"mt-[16px]"},
-  {"targets":[[{"id":"progress"}],[{"class":["job-bar"]}]],"apply":"h-[16px]","set":[["--progress-height","16px"],["--progress-bg","var(--chart-track)"],["--progress-fill","var(--chart-accent)"]]},
-  {"targets":[[{"id":"history-tools"}]],"apply":"flex flex-wrap justify-between items-center gap-x-[8px] mt-[16px]"},
-  {"targets":[[{"id":"screen"},{"id":"history-title"}]],"apply":"m-[0]"},
-  {"targets":[[{"id":"history-window"}]],"apply":"w-[128px]"},
-  {"targets":[[{"id":"history"}]],"apply":"w-full h-[16px] text-[#b5c6d7]"},
-  {"targets":[[{"id":"history-window","attrs":[["data-window","12"]]},{"via":"previous","id":"history"}]],"set":[["--chart-samples","12"]]},
-  {"targets":[[{"id":"screen"},{"id":"activity-title"}]],"set":[["margin","16px 0 0"]]},
-  {"targets":[[{"id":"screen"},{"class":["activity"]}]],"apply":"h-[16px] text-[#b5c6d7]"},
-  {"targets":[[{"id":"footer"}]],"apply":"h-[32px] text-[#b5c6d7] overflow-hidden"},
-  {"targets":[[{"id":"dashboard"}]],"maxWidth":639,"apply":"flex-col"},
-  {"targets":[[{"class":["panel"]}]],"maxWidth":639,"apply":"w-full","set":[["flex","0 0 auto"]]}
-])tw";
+gUIkits::StyleLayerSpec styles_layer() {
+  using namespace gUIkits;
+  using namespace gUIkits::style;
+  StyleLayerSpec layer;
+  layer.rule({id("screen")}).apply("w-full h-full flex flex-col bg-[#101923] text-[#e1edf6]").set({
+      {"--chart-accent", "#60c1aa"},
+      {"--chart-track", "#354a5d"},
+  });
+  layer.rule({
+      {id("screen")},
+      {id("screen"), tag("*")}
+  }).apply("text-[16px] leading-[16px]");
+  layer.rule({
+      {id("screen"), tag("h1")},
+      {id("screen"), tag("h2")},
+      {id("screen"), tag("p")}
+  }).apply("m-[0] whitespace-nowrap");
+  layer.rule({
+      {id("header")},
+      {id("footer")}
+  }).apply("shrink-0 bg-[#203348]").set("padding", "0 8px");
+  layer.rule({id("header")}).apply("h-[16px] flex justify-between items-center");
+  layer.rule({id("header"), tag("h1")}).apply("text-[#8de8cf]").set("font-weight", "bold");
+  layer.rule({
+      {id("run-state")},
+      {id("focus")}
+  }).apply("text-[#f9d189]");
+  layer.rule({id("run-state").attr("data-state", "Complete")}).apply("text-[#8de8cf]");
+  layer.rule({id("body")}).apply("min-h-[0]").set({
+      {"flex", "1"},
+      {"overflow-y", "scroll"},
+  });
+  layer.rule({id("dashboard")}).apply("flex flex-row w-full max-w-[960px] box-border items-stretch gap-[16px]").set("padding", "16px 8px");
+  layer.rule({cls("panel")}).apply("flex min-w-[0] box-border p-[16px] bg-[#162332]").set({
+      {"flex", "1 1 0px"},
+      {"flex-direction", "column"},
+      {"border", "1px solid #3d586d"},
+      {"border-radius", "8px"},
+  });
+  layer.rule({id("screen"), tag("h2")}).apply("text-[#a4c9eb] mb-[16px]").set("font-weight", "bold");
+  layer.rule({
+      {id("profile")},
+      {id("history-window")}
+  }).apply("h-[16px]").set({
+      {"background-color", "#24394d"},
+      {"border-color", "transparent"},
+      {"color", "#eff6ff"},
+  });
+  layer.rule({
+      {id("profile"), child_part("option")},
+      {id("history-window"), child_part("option")}
+  }).set("height", "16px");
+  layer.rule({
+      {id("profile"), child_part("popup")},
+      {id("history-window"), child_part("popup")}
+  }).set({
+      {"border-color", "transparent"},
+      {"background-color", "#24394d"},
+  });
+  layer.rule({
+      {id("profile"), child_part("arrow")},
+      {id("history-window"), child_part("arrow")}
+  }).set("color", "#a4c9eb");
+  layer.rule({
+      {id("profile"), child_part("highlight")},
+      {id("history-window"), child_part("highlight")}
+  }).set("background-color", "#34546a");
+  layer.rule({
+      {id("profile"), child_part("selection")},
+      {id("history-window"), child_part("selection")}
+  }).set("background-color", "#316e73");
+  layer.rule({id("profile")}).apply("w-full mb-[16px]");
+  layer.rule({id("workers")}).apply("h-[16px]").set("margin", "16px 8px");
+  layer.rule({id("workers"), child_part("thumb")}).set("background-color", "#e1edf6");
+  layer.rule({id("workers"), child_part("track")}).set("background-color", "#354a5d");
+  layer.rule({id("workers"), child_part("fill")}).set("background-color", "#60c1aa");
+  layer.rule({id("workers"), child_part("thumb")}).set({
+      {"width", "8px"},
+      {"height", "8px"},
+  });
+  layer.rule({
+      {id("workers"), child_part("track")},
+      {id("workers"), child_part("fill")}
+  }).set("height", "8px");
+  layer.rule({id("workers"), child_tag("thumb")}).set("border", "0");
+  layer.rule({id("verify")}).apply("h-[16px] mb-[16px]").set("gap", "0px");
+  layer.rule({id("verify"), child_part("box")}).set({
+      {"width", "0px"},
+      {"height", "0px"},
+  });
+  layer.rule({
+      {id("verify"), child_tag("box")},
+      {id("verify"), child_tag("indicator")}
+  }).apply("w-[0px] h-[0px]");
+  layer.rule({id("actions")}).apply("flex flex-wrap gap-[16px]");
+  layer.rule({id("actions"), tag("button")}).apply("h-[32px] text-[#eff6ff] bg-[#24394d]").set({
+      {"padding", "0 8px"},
+      {"border", "0"},
+      {"border-radius", "0"},
+      {"box-shadow", "none"},
+      {"border-color", "transparent"},
+  });
+  layer.rule({id("actions"), tag("button").state("focus")}).set("border-color", "transparent");
+  layer.rule({id("actions"), id("action")}).apply("bg-[#25534d] min-w-[112px]");
+  layer.rule({
+      {id("profile").state("focus-visible")},
+      {id("history-window").state("focus-visible")}
+  }).set("background-color", "#34546a");
+  layer.rule({id("workers").state("focus-visible"), child_part("thumb")}).set("background-color", "#f9d189");
+  layer.rule({
+      {id("verify").state("focus-visible")},
+      {id("verify").state("focus-visible"), child_tag("label")}
+  }).apply("text-[#f9d189]").set("font-weight", "bold");
+  layer.rule({
+      {id("actions"), tag("button").state("focus-visible")},
+      {id("actions"), id("action").state("focus-visible")}
+  }).apply("bg-[#316e73] text-[#f4fffd]").set({
+      {"color", "#f4fffd"},
+      {"font-weight", "bold"},
+  });
+  layer.rule({cls("job-row")}).apply("flex items-center h-[16px] gap-[8px]");
+  layer.rule({id("screen"), cls("job")}).apply("h-[16px] text-[#b5c6d7]").set({
+      {"flex", "0 0 168px"},
+      {"white-space", "pre"},
+  });
+  layer.rule({
+      {id("screen"), cls("job").attr("data-state", "Running")},
+      {id("screen"), cls("job").attr("data-state", "Done")}
+  }).apply("text-[#8de8cf]");
+  layer.rule({id("screen"), cls("job").attr("data-state", "Paused")}).apply("text-[#f9d189]");
+  layer.rule({cls("job-bar")}).apply("min-w-[0]").set("flex", "1");
+  layer.rule({id("screen"), id("progress-text")}).apply("mt-[16px]");
+  layer.rule({
+      {id("progress")},
+      {cls("job-bar")}
+  }).apply("h-[16px]");
+  layer.rule({
+      {id("progress"), child_part("track")},
+      {cls("job-bar"), child_part("track")}
+  }).set("background-color", "var(--chart-track)");
+  layer.rule({
+      {id("progress"), child_part("fill")},
+      {cls("job-bar"), child_part("fill")}
+  }).set("background-color", "var(--chart-accent)");
+  layer.rule({
+      {id("progress"), child_part("track")},
+      {id("progress"), child_part("fill")},
+      {cls("job-bar"), child_part("track")},
+      {cls("job-bar"), child_part("fill")}
+  }).set("height", "16px");
+  layer.rule({id("history-tools")}).apply("flex flex-wrap justify-between items-center gap-x-[8px] mt-[16px]");
+  layer.rule({id("screen"), id("history-title")}).apply("m-[0]");
+  layer.rule({id("history-window")}).apply("w-[128px]");
+  layer.rule({id("history")}).apply("w-full h-[16px] text-[#b5c6d7]");
+  layer.rule({id("history-window").attr("data-window", "12"), id("history").with_via(StyleRelation::Previous)}).set("--chart-samples", "12");
+  layer.rule({id("screen"), id("activity-title")}).set("margin", "16px 0 0");
+  layer.rule({id("screen"), cls("activity")}).apply("h-[16px] text-[#b5c6d7]");
+  layer.rule({id("footer")}).apply("h-[32px] text-[#b5c6d7] overflow-hidden");
+  layer.rule({id("dashboard")}).max_width(639.0f).apply("flex-col");
+  layer.rule({cls("panel")}).max_width(639.0f).apply("w-full").set("flex", "0 0 auto");
+  return layer;
+}
 
 constexpr char controller[] = R"toad(
     function set_history_window(event) {
@@ -141,7 +260,7 @@ constexpr char controller[] = R"toad(
 )toad";
 
 std::unique_ptr<gUIkits::DesktopApplication> build_dashboard(gUIkits::graphics::Renderer& renderer) {
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     const auto registration = registry.register_widget("progress-history", [](const gUIkits::UiNodeDefinition&) {
         return std::make_unique<ProgressHistoryWidget>();
     }, gUIkits::UiContentModel::Empty);
@@ -152,7 +271,7 @@ std::unique_ptr<gUIkits::DesktopApplication> build_dashboard(gUIkits::graphics::
     gUIkits::DesktopApplicationBuilder builder(&renderer);
     auto result = builder.widget_registry(std::move(registry))
                         .xml_entry(layout)
-                        .native_styles(styles)
+                        .style_layer(styles_layer())
                         .script(controller, gUIkits::make_toad_desktop_module_factory(options), "tango-build-queue")
                         .build();
     if (!result) throw std::runtime_error(result.error.message);
@@ -282,7 +401,7 @@ void Application::refresh() {
 
 void Application::refresh_focus() {
     const auto* focused = box_.focused_element();
-    const auto id = focused ? focused->id() : "";
+    const auto id = focused ? focused->element_id_text() : "";
     const char* help = "Tab to choose a control";
     if (id == "profile") help = "Profile: Up/Down or Enter";
     else if (id == "workers") help = "Workers: Left/Right";

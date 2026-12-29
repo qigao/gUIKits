@@ -5,6 +5,7 @@
 #include "gChart/util/number.h"
 #include "gChart/visual/visual.h"
 #include "gChart/zrender/animator.h"
+#include <gUIkits/motion/timeline.h>
 #include "gChart/zrender/painter_gcanvas.h"
 #include "gChart/zrender/painter_guikits.h"
 #include "gChart/zrender/painter_svg.h"
@@ -110,13 +111,24 @@ void ECharts::setGroup(const std::string& groupName) {
     }
 }
 
+static std::optional<int> geoForFinder(const GlobalModel& model, const Option& finder) {
+    if (finder.contains("geoIndex")) return finder.value("geoIndex", 0);
+    if (finder.contains("seriesIndex")) {
+        const auto series = model.getSeriesByIndex(finder.value("seriesIndex", 0));
+        if (series && series->coordinateSystem() == "geo") return series->geoIndex();
+    }
+    return std::nullopt;
+}
+
 std::optional<zr::Vec2> ECharts::convertToPixel(const Option& finder, const Option& value) {
     ensurePrepared();
     if (!finder.is_object()) return std::nullopt;
 
-    if (finder.contains("geoIndex")) {
-        const auto* geo = coordMgr_.getGeo(finder.value("geoIndex", 0));
-        if (geo && value.is_array() && value.size() >= 2) {
+    if (const auto index = geoForFinder(ecModel_, finder)) {
+        const auto* geo = coordMgr_.getGeo(*index);
+        if (!geo || geo->regions.empty()) return std::nullopt;
+        if (value.is_string()) return geo->regionToPoint(value.get_ref<const std::string&>());
+        if (value.is_array() && value.size() >= 2) {
             auto lon = util::tryToNumber(value[0]);
             auto lat = util::tryToNumber(value[1]);
             if (lon && lat) return geo->dataToPoint(*lon, *lat);
@@ -202,6 +214,13 @@ std::optional<zr::Vec2> ECharts::convertToPixel(const Option& finder, const Opti
 std::optional<Option> ECharts::convertFromPixel(const Option& finder, zr::Vec2 point) {
     ensurePrepared();
     if (!finder.is_object()) return std::nullopt;
+    if (const auto index = geoForFinder(ecModel_, finder)) {
+        const auto* geo = coordMgr_.getGeo(*index);
+        if (!geo) return std::nullopt;
+        const auto position = geo->pointToData(point);
+        if (!position) return std::nullopt;
+        return Option::array({position->x, position->y});
+    }
     if (finder.contains("singleAxisIndex")) {
         const auto* sa = coordMgr_.getSingleAxis(finder.value("singleAxisIndex", 0));
         if (sa && sa->axis) {
@@ -225,12 +244,17 @@ std::optional<Option> ECharts::convertFromPixel(const Option& finder, zr::Vec2 p
 void ECharts::setOption(const Option& option, bool notMerge) {
     if (notMerge) {
         typedSeriesData_.clear();
-    }
-    // Capture previous geometry for universalTransition morphing if a scene already exists
-    if (!modelDirty_ && !sceneDirty_) {
-        snapshotTransitionGeometry();
+        // Data-only refreshes keep the current viewport. A new map or
+        // explicit change of view must start at its own center and zoom.
+        const auto& previous = getOption();
+        if (previous.contains("geo") != option.contains("geo") ||
+            (previous.contains("geo") && previous["geo"] != option["geo"])) {
+            ecModel_.roamState() = {};
+            handlePointerLeave();
+        }
     }
     optionManager_.setOption(option, notMerge);
+    captureTransition_ = true;
     modelDirty_ = true;
     sceneDirty_ = true;
 
@@ -254,7 +278,7 @@ void ECharts::setOption(const Option& option, bool notMerge) {
         animDurationMs_ = option.is_object() && option.contains("animationDuration")
             ? option.value("animationDuration", renderOpts_.animationDurationMs)
             : renderOpts_.animationDurationMs;
-        if (animDurationMs_ <= 0.0f) {
+        if (!std::isfinite(animDurationMs_) || animDurationMs_ <= 0.0f) {
             animActive_ = false;
             animProgress_ = 1.0f;
         } else {
@@ -279,6 +303,19 @@ void ECharts::appendData(int seriesIndex, const Option& data) {
     sceneDirty_ = true;
 }
 
+void ECharts::appendData(int seriesIndex, const Option& data, float transitionMs) {
+    appendData(seriesIndex, data);
+    captureTransition_ = true;
+    if (!renderOpts_.animate || !std::isfinite(transitionMs) || transitionMs <= 0.0f) {
+        finishAnimation();
+        return;
+    }
+    animActive_ = true;
+    animDurationMs_ = transitionMs;
+    animElapsedMs_ = 0.0f;
+    animProgress_ = 0.001f;
+}
+
 void ECharts::appendData(const Option& params) {
     if (!params.is_object() || !params.contains("data")) return;
     appendData(params.value("seriesIndex", 0), params["data"]);
@@ -299,16 +336,18 @@ void ECharts::appendTypedData(int seriesIndex, const TypedSeriesData& data) {
     if (dst.columns.empty()) {
         dst = data;
     } else {
+        const auto firstRow = dst.rowCount();
         if (dst.columns.size() < nCols) dst.columns.resize(nCols);
         for (std::size_t c = 0; c < nCols; ++c) {
             auto& dcol = dst.columns[c];
             const auto& scol = data.columns[c];
             dcol.insert(dcol.end(), scol.begin(), scol.end());
         }
-        if (!data.labels.empty()) {
+        if (!data.labels.empty() || !dst.labels.empty()) {
+            // Keep labels aligned when earlier batches omitted them.
+            dst.labels.resize(firstRow);
             dst.labels.insert(dst.labels.end(), data.labels.begin(), data.labels.end());
-        } else if (!dst.labels.empty()) {
-            dst.labels.resize(dst.labels.size() + nRows);
+            dst.labels.resize(firstRow + nRows);
         }
     }
     modelDirty_ = true;
@@ -339,6 +378,7 @@ void ECharts::clear() {
     hovered_.reset();
     selected_.reset();
     legendItems_.clear();
+    captureTransition_ = false;
     prevTransitionGeom_.clear();
     ecModel_.clearTreemapRoots();
     ecModel_.clearSunburstRoots();
@@ -382,12 +422,10 @@ void ECharts::setThemeOverrides(const ThemeOverrides& overrides) {
 }
 
 void ECharts::setRenderOptions(const RenderOptions& opts) {
+    if (opts.showTitle != renderOpts_.showTitle || opts.showLegend != renderOpts_.showLegend)
+        sceneDirty_ = true;
     renderOpts_ = opts;
-    if (!opts.animate && animActive_) {
-        animActive_ = false;
-        animProgress_ = 1.0f;
-    }
-    sceneDirty_ = true;
+    if (!opts.animate && animActive_) finishAnimation();
 }
 
 void ECharts::setSelection(std::optional<SelectionInfo> sel) {
@@ -441,12 +479,12 @@ void ECharts::dispatchAction(const Option& action) {
     } else if (type == "unselect") {
         setSelection(std::nullopt);
     } else if (type == "timelineChange") {
-        snapshotTransitionGeometry();
+        captureTransition_ = true;
         const int idx = action.value("currentIndex", 0);
         optionManager_.setTimelineIndex(idx);
         modelDirty_ = true;
         sceneDirty_ = true;
-        if (renderOpts_.animate) {
+        if (renderOpts_.animate && animDurationMs_ > 0.0f && std::isfinite(animDurationMs_)) {
             animActive_ = true;
             animElapsedMs_ = 0.0f;
             animProgress_ = 0.001f;
@@ -506,6 +544,7 @@ void ECharts::dispatchAction(const Option& action) {
         ep.value = static_cast<double>(areas.size());
         emitEvent("brushselected", ep);
     } else if (type == "restore") {
+        handlePointerLeave();
         ecModel_.setMagicTypeOverride("");
         ecModel_.setDataViewVisible(false);
         ecModel_.brushAreas().clear();
@@ -788,15 +827,17 @@ void ECharts::update(float deltaMs) {
     if (!std::isfinite(deltaMs) || deltaMs <= 0.0f) return;
     if (animActive_) {
         animElapsedMs_ += deltaMs;
-        const float rawT = animDurationMs_ > 0.0f
-            ? std::clamp(animElapsedMs_ / animDurationMs_, 0.0f, 1.0f)
-            : 1.0f;
-        animProgress_ = zr::evaluateEasing(renderOpts_.animationEasing, rawT);
-        if (rawT >= 1.0f) {
-            animActive_ = false;
-            animProgress_ = 1.0f;
+        // Standalone ECharts callers supply deltas. Use Motion for the time
+        // interval, preserving the ECharts-specific easing names and overshoot.
+        gUIkits::motion::Transition track;
+        track.duration_ms = animDurationMs_;
+        track.easing_type = gUIkits::EasingType::Linear;
+        if (track.is_complete(animElapsedMs_)) {
+            finishAnimation();
+        } else {
+            animProgress_ = zr::evaluateEasing(renderOpts_.animationEasing, track.progress(animElapsedMs_));
+            sceneDirty_ = true;
         }
-        sceneDirty_ = true;
     }
     if (timelinePlaying_) {
         timelineElapsedMs_ += deltaMs;
@@ -820,16 +861,29 @@ void ECharts::update(float deltaMs) {
     }
 }
 
-void ECharts::finishAnimation() {
+void ECharts::setMotionProgress(float progress) {
+    if (!std::isfinite(progress)) return;
+    progress = std::clamp(progress, 0.0f, 1.0f);
     animActive_ = false;
-    animProgress_ = 1.0f;
+    if (animProgress_ == progress) return;
+    animProgress_ = progress;
     sceneDirty_ = true;
+}
+
+void ECharts::finishAnimation() {
+    setMotionProgress(1.0f);
 }
 
 void ECharts::ensurePrepared() {
     if (modelDirty_) {
         // ECharts staged pipeline: Model -> Typed Fast-Path -> Filter -> Stack -> Visual -> CoordinateSystem
         ecModel_.init(optionManager_.getResolvedOptionForViewport(width_, height_), themeOption_, themeOverrides_);
+        // The new model identifies which series need the last painted geometry.
+        // Keep that snapshot for backward seeks until the next data replacement.
+        if (captureTransition_) {
+            snapshotTransitionGeometry();
+            captureTransition_ = false;
+        }
         if (!typedSeriesData_.empty()) {
             for (const auto& [sIdx, typed] : typedSeriesData_) {
                 if (auto s = ecModel_.getSeriesByIndex(sIdx)) {
@@ -886,16 +940,19 @@ void ECharts::rebuildScene() {
     if (ecModel_.has3DScene()) {
         chart::render3DScene(ctx);
     }
+    const bool canMorph = animProgress_ < 1.0f && !prevTransitionGeom_.empty();
     for (const auto& s : ecModel_.series()) {
+        if (canMorph) {
+            const auto prev = prevTransitionGeom_.find(s->seriesIndex());
+            // Morph to final geometry without also applying an entrance effect.
+            if (prev != prevTransitionGeom_.end() && !prev->second.empty()) ctx.animProgress = 1.0f;
+        }
         chart::renderSeries(*s, ctx);
+        ctx.animProgress = animProgress_;
     }
 
     // 3b. UniversalTransition smooth morphing from previous state when animating
-    if (animActive_ && animProgress_ < 0.999f && !prevTransitionGeom_.empty()) {
-        applyTransitionMorph();
-    } else if (!animActive_) {
-        prevTransitionGeom_.clear();
-    }
+    if (canMorph) applyTransitionMorph();
 
     // 4. Axis break overlays & label overlap avoidance pass
     component::renderAxisBreaks(ctx);
@@ -934,10 +991,19 @@ std::optional<HoverInfo> ECharts::hitTest(float x, float y) {
 
 void ECharts::snapshotTransitionGeometry() {
     prevTransitionGeom_.clear();
-    const auto list = storage_.getDisplayList();
+    for (const auto& s : ecModel_.series()) {
+        const auto* transition = s->getRaw("universalTransition", true);
+        if (transition && ((transition->is_boolean() && transition->get<bool>()) ||
+                           (transition->is_object() && transition->value("enabled", true)))) {
+            prevTransitionGeom_.try_emplace(s->seriesIndex());
+        }
+    }
+    if (prevTransitionGeom_.empty()) return;
+    const auto& list = storage_.getDisplayList();
     for (const zr::Displayable* el : list) {
         if (!el || !el->ecData.hasDatum || el->ecData.dataId.empty()) continue;
-        const std::string key = std::to_string(el->ecData.seriesIndex) + ":" + el->ecData.dataId;
+        auto series = prevTransitionGeom_.find(el->ecData.seriesIndex);
+        if (series == prevTransitionGeom_.end()) continue;
         ElementSnapshot snap;
         snap.type = el->type();
         if (el->type() == zr::ElementType::Rect) {
@@ -953,32 +1019,21 @@ void ECharts::snapshotTransitionGeometry() {
         } else {
             continue;
         }
-        prevTransitionGeom_[key] = snap;
+        series->second[el->ecData.dataId] = snap;
     }
 }
 
 void ECharts::applyTransitionMorph() {
-    bool hasUniversal = false;
-    for (const auto& s : ecModel_.series()) {
-        if (const auto* ut = s->getRaw("universalTransition", true)) {
-            if ((ut->is_boolean() && ut->get<bool>()) ||
-                (ut->is_object() && ut->value("enabled", true))) {
-                hasUniversal = true;
-                break;
-            }
-        }
-    }
-    if (!hasUniversal) return;
-
     const float t = std::clamp(animProgress_, 0.0f, 1.0f);
     auto lerp = [t](float a, float b) { return a + (b - a) * t; };
 
-    auto list = storage_.getDisplayList();
+    const auto& list = storage_.getDisplayList();
     for (zr::Displayable* el : list) {
         if (!el || !el->ecData.hasDatum || el->ecData.dataId.empty()) continue;
-        const std::string key = std::to_string(el->ecData.seriesIndex) + ":" + el->ecData.dataId;
-        auto it = prevTransitionGeom_.find(key);
-        if (it == prevTransitionGeom_.end() || it->second.type != el->type()) continue;
+        const auto series = prevTransitionGeom_.find(el->ecData.seriesIndex);
+        if (series == prevTransitionGeom_.end()) continue;
+        const auto it = series->second.find(el->ecData.dataId);
+        if (it == series->second.end() || it->second.type != el->type()) continue;
         const auto& prev = it->second;
         if (el->type() == zr::ElementType::Rect) {
             auto& r = static_cast<zr::Rect&>(*el);
@@ -1069,6 +1124,7 @@ bool ECharts::handlePointerDown(float x, float y) {
     if (ecModel_.isRoamEnabled() &&
         (!hit || (!hit->ecData.isLegendItem && !hit->ecData.isTimelineControl && !hit->ecData.isToolboxButton))) {
         draggingRoam_ = true;
+        roamMoved_ = false;
         roamDragStartX_ = x;
         roamDragStartY_ = y;
         roamInitPanX_ = ecModel_.roamState().panX;
@@ -1161,8 +1217,12 @@ bool ECharts::handlePointerMove(float x, float y) {
     }
 
     if (draggingRoam_) {
-        ecModel_.roamState().panX = roamInitPanX_ + (x - roamDragStartX_);
-        ecModel_.roamState().panY = roamInitPanY_ + (y - roamDragStartY_);
+        const float dx = x - roamDragStartX_, dy = y - roamDragStartY_;
+        if (!roamMoved_ && dx * dx + dy * dy < 4.0f) return true;
+        roamMoved_ = true;
+        hovered_.reset();
+        ecModel_.roamState().panX = roamInitPanX_ + dx;
+        ecModel_.roamState().panY = roamInitPanY_ + dy;
         modelDirty_ = true;
         sceneDirty_ = true;
         EventParams ep;
@@ -1265,7 +1325,7 @@ bool ECharts::handlePointerUp(float x, float y) {
     }
     if (draggingRoam_) {
         draggingRoam_ = false;
-        return true;
+        if (roamMoved_) return true;
     }
     ensurePrepared();
     zr::Displayable* hit = storage_.pick(x, y);
@@ -1393,7 +1453,8 @@ bool ECharts::handlePointerLeave() {
     return true;
 }
 
-bool ECharts::handleWheel(float /*x*/, float /*y*/, float deltaY) {
+bool ECharts::handleWheel(float x, float y, float deltaY) {
+    if (!std::isfinite(deltaY) || deltaY == 0.0f) return false;
     ensurePrepared();
     const auto& dzComps = ecModel_.getComponents("dataZoom");
     auto& windows = ecModel_.zoomWindows();
@@ -1426,7 +1487,26 @@ bool ECharts::handleWheel(float /*x*/, float /*y*/, float deltaY) {
     }
     if (ecModel_.isRoamEnabled()) {
         const float factor = deltaY > 0.0f ? 0.88f : 1.14f;
-        ecModel_.roamState().zoom = std::clamp(ecModel_.roamState().zoom * factor, 0.25f, 8.0f);
+        auto& roam = ecModel_.roamState();
+        const float zoom = std::clamp(roam.zoom * factor, 0.25f, 8.0f);
+        if (zoom == roam.zoom) return false;
+        if (!coordMgr_.geos().empty()) {
+            // Geographic points scale about the plot center plus pan. Offset
+            // the pan by the actual (possibly clamped) change at the pointer.
+            const auto& rect = coordMgr_.geos().front().rect;
+            if (!std::isfinite(x) || !std::isfinite(y) || !(roam.zoom > 0)) return false;
+            const float shift = 1.0f - zoom / roam.zoom;
+            const float dx = (x - rect.cx() - roam.panX) * shift;
+            const float dy = (y - rect.cy() - roam.panY) * shift;
+            roam.panX += dx;
+            roam.panY += dy;
+            if (draggingRoam_) {
+                roamInitPanX_ += dx;
+                roamInitPanY_ += dy;
+            }
+            hovered_.reset();
+        }
+        roam.zoom = zoom;
         modelDirty_ = true;
         sceneDirty_ = true;
         EventParams ep;

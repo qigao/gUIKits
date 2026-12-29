@@ -5,24 +5,29 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp"] },
       "private": {
-        "deps": ["release_link", "gUIkits_widgets"],
+        "deps": ["release_link", "gUIkits_platform"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
         {
-          "name": "stage_inspector_styles",
+          "name": "stage_inspector_css",
           "builtin": "copy_if_different",
-          "inputs": ["inspector.styles.json"],
-          "outputs": ["$builddir/bin/inspector_assets/inspector.styles.json"]
+          "inputs": ["inspector.css"],
+          "outputs": ["$builddir/bin/inspector_assets/inspector.css"]
         }
-      ]
+      ],
+      "install": {
+        "assets": [
+          { "from": "inspector.css", "to": "bin/inspector_assets" }
+        ]
+      }
     },
     "guikits_inspector_test_driver": {
       "kind": "executable",
       "testOnly": true,
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_interactions.cpp"] },
-      "private": { "deps": ["gUIkits_widgets"], "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"] }
+      "private": { "deps": ["gUIkits_platform"], "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"] }
     }
   },
   "tests": {

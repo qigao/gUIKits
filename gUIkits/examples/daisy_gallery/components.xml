@@ -1,17 +1,70 @@
-<section xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:bind" id="component-catalog" class="component-catalog flex flex-col gap-4">
-  <div class="flex items-center gap-3">
-    <label for="category" class="field-label">Category</label>
-    <select id="category" class="select category-picker" aria-label="Component category" bind:selected="$category">
-      <option value="all">All components</option>
-      <option value="actions">Actions</option>
-      <option value="display">Data display</option>
-      <option value="navigation">Navigation</option>
-      <option value="feedback">Feedback</option>
-      <option value="input">Data input</option>
-      <option value="layout">Layout</option>
-      <option value="mockup">Mockups</option>
-    </select>
-  </div>
+<section xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:bind" id="component-catalog" class="component-catalog">
+  <div class="catalog-shell flex items-start gap-4">
+    <aside class="catalog-sidebar card flex flex-col gap-2" aria-label="Component categories">
+      <div class="catalog-sidebar-heading flex flex-col gap-1">
+        <h2 class="field-label">Categories</h2>
+        <p class="muted text-sm">Browse the component library.</p>
+      </div>
+      <nav class="category-nav flex flex-col gap-1" aria-label="Component category navigation">
+        <div class="category-nav-item">
+          <button id="category-nav-actions" class="btn btn-ghost category-nav-trigger"
+                  aria-controls="category-nav-actions-panel"
+                  bind:class_category-nav-active="$category_actions_open" on:click="show_category_actions">Actions</button>
+          <div id="category-nav-actions-panel" class="category-nav-panel" bind:visible="$category_actions_open">
+            <p>Button, dropdown, FAB, modal, swap, theme controller</p>
+          </div>
+        </div>
+        <div class="category-nav-item">
+          <button id="category-nav-display" class="btn btn-ghost category-nav-trigger"
+                  aria-controls="category-nav-display-panel"
+                  bind:class_category-nav-active="$category_display_open" on:click="show_category_display">Data display</button>
+          <div id="category-nav-display-panel" class="category-nav-panel" bind:visible="$category_display_open">
+            <p>Accordion, avatar, card, carousel, table, timeline and more</p>
+          </div>
+        </div>
+        <div class="category-nav-item">
+          <button id="category-nav-navigation" class="btn btn-ghost category-nav-trigger"
+                  aria-controls="category-nav-navigation-panel"
+                  bind:class_category-nav-active="$category_navigation_open" on:click="show_category_navigation">Navigation</button>
+          <div id="category-nav-navigation-panel" class="category-nav-panel" bind:visible="$category_navigation_open">
+            <p>Breadcrumbs, dock, menu, navbar, pagination, steps, tabs</p>
+          </div>
+        </div>
+        <div class="category-nav-item">
+          <button id="category-nav-feedback" class="btn btn-ghost category-nav-trigger"
+                  aria-controls="category-nav-feedback-panel"
+                  bind:class_category-nav-active="$category_feedback_open" on:click="show_category_feedback">Feedback</button>
+          <div id="category-nav-feedback-panel" class="category-nav-panel" bind:visible="$category_feedback_open">
+            <p>Alert, loading, progress, skeleton, toast, tooltip</p>
+          </div>
+        </div>
+        <div class="category-nav-item">
+          <button id="category-nav-input" class="btn btn-ghost category-nav-trigger"
+                  aria-controls="category-nav-input-panel"
+                  bind:class_category-nav-active="$category_input_open" on:click="show_category_input">Data input</button>
+          <div id="category-nav-input-panel" class="category-nav-panel" bind:visible="$category_input_open">
+            <p>Calendar, checkbox, input, radio, select, toggle and more</p>
+          </div>
+        </div>
+        <div class="category-nav-item">
+          <button id="category-nav-layout" class="btn btn-ghost category-nav-trigger"
+                  aria-controls="category-nav-layout-panel"
+                  bind:class_category-nav-active="$category_layout_open" on:click="show_category_layout">Layout</button>
+          <div id="category-nav-layout-panel" class="category-nav-panel" bind:visible="$category_layout_open">
+            <p>Divider, drawer, footer, hero, indicator, join, mask, stack</p>
+          </div>
+        </div>
+        <div class="category-nav-item">
+          <button id="category-nav-mockup" class="btn btn-ghost category-nav-trigger"
+                  aria-controls="category-nav-mockup-panel"
+                  bind:class_category-nav-active="$category_mockup_open" on:click="show_category_mockup">Mockups</button>
+          <div id="category-nav-mockup-panel" class="category-nav-panel" bind:visible="$category_mockup_open">
+            <p>Browser, code, phone and window mockups</p>
+          </div>
+        </div>
+      </nav>
+    </aside>
+    <div class="catalog-content flex flex-col gap-4">
   <section id="category-actions" class="catalog-category flex flex-col gap-3">
     <h2 class="card-title">Actions</h2>
     <div class="catalog-grid gap-3">
@@ -501,4 +554,6 @@
       </article>
     </div>
   </section>
+    </div>
+  </div>
 </section>

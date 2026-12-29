@@ -1,22 +1,13 @@
 {
   "targets": {
-    "tree_types": {
-      "kind": "header_only",
-      "public": {
-        "includeDirs": ["include"],
-        "deps": ["graphics", "layout", "salts"]
-      }
-    },
-    "tree": {
-      "kind": "static",
-      "public": { "deps": ["tree_types"] },
-      "sources": { "files": ["node.cpp", "group.cpp"] }
-    },
     "scene": {
       "kind": "static",
-      "public": { "deps": ["gUIkits", "tree_types", "vector_geometry"] },
+      "public": { "deps": ["gUIkits", "vector_geometry"] },
       "sources": {
-        "files": ["component.cpp", "image.cpp", "scene.cpp", "shape.cpp", "svg.cpp", "text.cpp"]
+        "files": [
+          "src/scene/component.cpp", "src/scene/image.cpp", "src/scene/scene.cpp",
+          "src/scene/shape.cpp", "src/scene/svg.cpp", "src/scene/text.cpp"
+        ]
       }
     }
   }

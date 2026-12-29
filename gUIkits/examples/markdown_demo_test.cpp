@@ -37,6 +37,12 @@ void verify_markdown(gUIkits::GCanvasWindowHost& host, const lucid::Document& do
         return preview.child_count() > 0 && preview.child_at(0)->text() == title;
     };
     require(heading_is("gUIkits Markdown Renderer"), "Initial Markdown preview did not render");
+    bool chart_found = false;
+    preview.for_each_child([&](const auto* child) {
+        const auto* state = child->attribute("data-chart-state");
+        if (state && *state == "completed" && child->height() > 0) chart_found = true;
+    });
+    require(chart_found, "The live chart did not render in the preview");
     input(gUIkits::Event::key_down(gUIkits::KeyCode::End));
     input(gUIkits::Event::text_input(" (edited)"));
     frame();
@@ -56,9 +62,27 @@ void verify_markdown(gUIkits::GCanvasWindowHost& host, const lucid::Document& do
     input(gUIkits::Event::key_down(gUIkits::KeyCode::PageDown));
     require(scroller->scroll_y() > 0, "Page Down did not scroll the live preview");
 
+    auto* stream = host.application().box().get_by_id("markdown")->widget_as<markdown::StreamingWidget>();
+    require(stream != nullptr, "Preview is missing stream support");
+    stream->begin_stream();
+    auto receive = [&](std::string_view bytes, std::string_view expected) {
+        require(stream->append_markdown(bytes) == gUIkits::MarkdownAppendStatus::Appended,
+                "Preview rejected a chart chunk");
+        frame();
+        const auto* chart = preview.child_at(0);
+        const auto* state = chart ? chart->attribute("data-chart-state") : nullptr;
+        require(state && *state == expected, "Unexpected chart state on the desktop renderer");
+    };
+    receive("```gcharts\n{\"series\":[{\"type\":\"bar\",\"data\":[", "pending");
+    receive("10,", "ready");
+    receive("20,", "updating");
+    receive("30]}]}\n```\n", "completed");
+    stream->finish_stream();
+    frame();
+
     require(static_cast<bool>(host.request_close()), "Could not close the test window");
     frame();
-    std::cout << "Markdown highlighting, live preview, undo, and keyboard scrolling passed\n";
+    std::cout << "Markdown highlighting, preview, undo, scrolling and streaming charts passed\n";
 }
 
 } // namespace

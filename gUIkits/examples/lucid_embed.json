@@ -4,7 +4,7 @@
       "when": {"features": "lucid-embed", "os": ["windows", "linux", "macos"]},
       "provider": {"root": "${envPath:LUCID_SOURCE_ROOT}"},
       "public": {
-        "deps": ["gUIkits_widgets", "tree_sitter"],
+        "deps": ["gUIkits_platform", "tree_sitter"],
         "requiredIncludeDirs": [".", "guikits/views"],
         "libDirs": ["${envPath:LUCID_BUILD_DIR}/lib"],
         "libs": ["lucid_embed", "pcre2-8"]

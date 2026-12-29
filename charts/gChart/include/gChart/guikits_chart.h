@@ -25,11 +25,18 @@ using ChartSpecResolver =
 /// data-chart-option, data-chart-not-merge, data-chart-action, data-chart-append,
 /// data-chart-clear, data-chart-theme, data-chart-group, data-chart-selection,
 /// data-chart-selection-series, data-chart-animate, data-chart-duration, data-chart-easing).
+/// With motion="progress", the plot follows the element's motion-progress track.
+/// Drive its playback group from Toad using data-motion-run/state/seek/rate.
+/// The group owns timing and easing, including when animate or duration are present.
 gUIkits::WidgetRegistryError register_chart_widget(gUIkits::WidgetRegistry& registry,
                                                   ChartSpecResolver resolve);
 
 /// Registers <chart/> for purely script-driven / inline-option apps without a C++ spec catalog.
 gUIkits::WidgetRegistryError register_chart_widget(gUIkits::WidgetRegistry& registry);
+
+/// Registers all declarative chart widgets: <chart/>, <diagram/> (Mermaid + DOT), and <infographic/>.
+gUIkits::WidgetRegistryError register_all_chart_widgets(gUIkits::WidgetRegistry& registry,
+                                                        ChartSpecResolver resolve = {});
 
 struct ChartViewOptions {
     float width = 800.0f;
@@ -56,6 +63,12 @@ GuiKitsChartResult create_guikits_chart(
 
 /// Create a standalone ECharts plot widget without allocating a Box subtree.
 std::unique_ptr<gUIkits::Widget> create_guikits_chart_plot(
+    const gChart::Option& option, float width, float height);
+
+enum class PlotUpdate { Created, Unchanged, Appended, Replaced };
+// Reconcile a complete snapshot with a standalone plot. Only an unchanged
+// series prefix and identical surrounding options qualify for appendData.
+PlotUpdate update_guikits_chart_plot(std::unique_ptr<gUIkits::Widget>& plot,
     const gChart::Option& option, float width, float height);
 
 } // namespace gChart::api

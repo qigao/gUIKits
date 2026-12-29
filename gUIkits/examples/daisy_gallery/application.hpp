@@ -1,10 +1,10 @@
 #pragma once
 
 #include <gUIkits/application_toad.h>
-#include <gUIkits/daisyui.h>
+#include <gUIkits/presets/daisyui.h>
 #include <gUIkits/detail/css_render_transform.h>
 #include <gUIkits/gcanvas_window_host.h>
-#include <gUIkits/widgets/dropdown_widget.h>
+#include <gUIkits/components/dropdown_widget.h>
 #include <gUIkits/json_value.h>
 
 #include "catalog.h"
@@ -34,10 +34,18 @@ std::unique_ptr<gUIkits::GCanvasWindowHost> open_gallery(const std::filesystem::
   builder.widget_registry(daisy_gallery::widget_registry())
       .xml_entry(daisy_gallery::compose_xml(read_asset(assets / "gallery.xml"), read_asset(assets / "components.xml"),
                                            inventory.at("themes").get<std::vector<std::string>>()))
-      .native_styles(gUIkits::daisyui_styles()).native_styles(read_asset(assets / "gallery.styles.json"))
+      .style_layer(gUIkits::daisyui_style_layer())
+      .css_entry(read_asset(assets / "gallery.css"))
       .script(read_asset(assets / "gallery.toad"), gUIkits::make_toad_desktop_module_factory(toad), "daisy-gallery")
       .binding_input_string("theme", "light")
       .binding_input_string("category", "actions")
+      .binding_input_bool("category_actions_open", true)
+      .binding_input_bool("category_display_open", false)
+      .binding_input_bool("category_navigation_open", false)
+      .binding_input_bool("category_feedback_open", false)
+      .binding_input_bool("category_input_open", false)
+      .binding_input_bool("category_layout_open", false)
+      .binding_input_bool("category_mockup_open", false)
       .binding_input_bool("workspace", false)
       .binding_input_string("feedback", "Use Save to send an action.")
       .binding_input_string("countdown", "00:10")
@@ -71,10 +79,6 @@ std::unique_ptr<gUIkits::GCanvasWindowHost> open_gallery(const std::filesystem::
 
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {
-    for (const auto &diagnostic : built.error.application_error.css_diagnostics) {
-      std::cerr << diagnostic.selector << ' ' << diagnostic.property << ' ' << diagnostic.value
-                << ' ' << diagnostic.message << '\n';
-    }
     throw std::runtime_error(built.error.message + " " + built.error.application_error.message);
   }
   auto &box = built.host->application().box();

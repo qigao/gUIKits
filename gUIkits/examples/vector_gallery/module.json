@@ -4,7 +4,7 @@
       "kind": "executable",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "specimens.cpp"] },
-      "private": { "deps": ["release_link", "gUIkits_widgets", "vector_geometry"] },
+      "private": { "deps": ["release_link", "gUIkits_platform", "vector_geometry"] },
       "preTasks": [
         {
           "name": "stage_vector_gallery_html",
@@ -13,16 +13,16 @@
           "outputs": ["$builddir/bin/vector_gallery_assets/gallery.html"]
         },
         {
-          "name": "stage_vector_gallery_styles",
+          "name": "stage_vector_gallery_css",
           "builtin": "copy_if_different",
-          "inputs": ["gallery.styles.json"],
-          "outputs": ["$builddir/bin/vector_gallery_assets/gallery.styles.json"]
+          "inputs": ["gallery.css"],
+          "outputs": ["$builddir/bin/vector_gallery_assets/gallery.css"]
         }
       ],
       "install": {
         "assets": [
           { "from": "gallery.html", "to": "bin/vector_gallery_assets" },
-          { "from": "gallery.styles.json", "to": "bin/vector_gallery_assets" }
+          { "from": "gallery.css", "to": "bin/vector_gallery_assets" }
         ]
       }
     },
@@ -31,7 +31,7 @@
       "testOnly": true,
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_interactions.cpp", "specimens.cpp"] },
-      "private": { "deps": ["gUIkits_widgets", "vector_geometry"] }
+      "private": { "deps": ["gUIkits_platform", "vector_geometry"] }
     }
   },
   "tests": {

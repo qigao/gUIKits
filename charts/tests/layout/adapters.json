@@ -7,16 +7,17 @@
         ],
         "includeDirs": [
           "../../dotgraph/include",
-          "../../dotgraph/src",
+          "../../common",
+          "../../dotgraph/src/layout",
           "../../mermaid/flowchart/include",
-          "../../mermaid/flowchart/src"
+          "../../mermaid/flowchart/src/layout"
         ]
       },
       "sources": {
         "files": [
           "chart_adapter_test.cpp",
-          "../../dotgraph/src/dotgraph_layout.cpp",
-          "../../mermaid/flowchart/src/flowchart_layout.cpp"
+          "../../dotgraph/src/layout/dotgraph_layout.cpp",
+          "../../mermaid/flowchart/src/layout/flowchart_layout.cpp"
         ]
       },
       "name": "GraphChartAdaptersTests",

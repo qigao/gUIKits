@@ -35,6 +35,14 @@ void SeriesData::initFromOption(const Option& seriesOpt,
     dimNames_.clear();
 
     const std::string seriesType = seriesOpt.value("type", std::string{});
+    const bool geoScatter = (seriesType == "scatter" || seriesType == "effectScatter") &&
+        seriesOpt.contains("coordinateSystem") && seriesOpt["coordinateSystem"] == "geo";
+    if (geoScatter) {
+        // A Cartesian category axis elsewhere in the chart must not turn a
+        // region name into an ordinal longitude.
+        xAxisCategories = nullptr;
+        yAxisCategories = nullptr;
+    }
     const Option* dataArr = nullptr;
     bool usingDataset = false;
 
@@ -67,8 +75,8 @@ void SeriesData::initFromOption(const Option& seriesOpt,
 
     const std::string xAxisType = seriesOpt.value("__xAxisType", std::string{});
     const std::string yAxisType = seriesOpt.value("__yAxisType", std::string{});
-    const bool xIsCategory = (xAxisCategories != nullptr) || (xAxisType == "category");
-    const bool yIsCategory = (yAxisCategories != nullptr) || (yAxisType == "category");
+    const bool xIsCategory = !geoScatter && (xAxisCategories != nullptr || xAxisType == "category");
+    const bool yIsCategory = !geoScatter && (yAxisCategories != nullptr || yAxisType == "category");
     auto resolveCatIdxHelper = [](const std::string& s, const Option* cats) -> std::optional<double> {
         if (!cats || !cats->is_array()) return std::nullopt;
         for (std::size_t ci = 0; ci < cats->size(); ++ci) {
@@ -148,6 +156,7 @@ void SeriesData::initFromOption(const Option& seriesOpt,
                 di.name = cat;
                 di.id = cat;
                 di.values = {static_cast<double>(c - 1), jsonToDoubleOrNaN(row[c])};
+                di.scalarDimension = 1;
                 di.strValues = {cat, ""};
                 items_.push_back(std::move(di));
             }
@@ -169,10 +178,14 @@ void SeriesData::initFromOption(const Option& seriesOpt,
             di.rawIndex = idx;
             di.rawItem = row;
             const std::string xs = jsonScalarToString(row[0]);
-            const double xn = resolveCoordNum(&row[0], xIsCategory, xAxisCategories, idx, static_cast<double>(idx));
+            const double xn = resolveCoordNum(&row[0], xIsCategory, xAxisCategories, idx,
+                geoScatter ? std::numeric_limits<double>::quiet_NaN() : static_cast<double>(idx));
             di.name = xs;
             di.id = !xs.empty() ? xs : std::to_string(idx);
-            if (is3DSeries && row.size() >= 3) {
+            if (geoScatter && std::isfinite(xn) && row.size() >= 2) {
+                di.values = {xn, jsonToDoubleOrNaN(row[1])};
+                if (row.size() >= 3) di.values.push_back(jsonToDoubleOrNaN(row[2]));
+            } else if (is3DSeries && row.size() >= 3) {
                 const std::string ys = jsonScalarToString(row[1]);
                 const double ry = resolveCoordNum(&row[1], yIsCategory, yAxisCategories, idx, static_cast<double>(idx));
                 const double zn = jsonToDoubleOrNaN(row[2]);
@@ -188,6 +201,7 @@ void SeriesData::initFromOption(const Option& seriesOpt,
                                                       : (row.size() > 1 ? jsonToDoubleOrNaN(row[1]) : std::numeric_limits<double>::quiet_NaN());
                 di.values = {xn, yn};
                 di.strValues = {xs, ""};
+                if (geoScatter && row[0].is_string() && !std::isfinite(xn)) di.scalarDimension = 1;
             }
             items_.push_back(std::move(di));
         }
@@ -264,7 +278,8 @@ void SeriesData::initFromOption(const Option& seriesOpt,
                 const auto* yf = resolveFieldFromRow(rowRef, (*encode)["y"]);
                 const std::string xs = xf ? jsonScalarToString(*xf) : std::string{};
                 const std::string ys = yf ? jsonScalarToString(*yf) : std::string{};
-                const double rx = resolveCoordNum(xf, xIsCategory, xAxisCategories, idx, static_cast<double>(idx));
+                const double rx = resolveCoordNum(xf, xIsCategory, xAxisCategories, idx,
+                    geoScatter ? std::numeric_limits<double>::quiet_NaN() : static_cast<double>(idx));
                 const double ry = resolveCoordNum(yf, yIsCategory, yAxisCategories, idx, std::numeric_limits<double>::quiet_NaN());
                 di.values = {rx, ry};
                 di.strValues = {xs, ys};
@@ -279,9 +294,11 @@ void SeriesData::initFromOption(const Option& seriesOpt,
             } else if (encode->contains("value")) {
                 const auto* vf = resolveFieldFromRow(rowRef, (*encode)["value"]);
                 di.values = {vf ? jsonToDoubleOrNaN(*vf) : std::numeric_limits<double>::quiet_NaN()};
+                di.scalarDimension = 0;
             } else if (encode->contains("y")) {
                 const auto* yf = resolveFieldFromRow(rowRef, (*encode)["y"]);
                 di.values = {static_cast<double>(idx), yf ? jsonToDoubleOrNaN(*yf) : std::numeric_limits<double>::quiet_NaN()};
+                di.scalarDimension = 1;
             }
             if (encode->contains("size")) {
                 if (const auto* sf = resolveFieldFromRow(rowRef, (*encode)["size"])) {
@@ -318,6 +335,7 @@ void SeriesData::initFromOption(const Option& seriesOpt,
                 di.values = {val};
             } else {
                 di.values = {static_cast<double>(idx), val};
+                di.scalarDimension = 1;
             }
             if (xAxisCategories && xAxisCategories->is_array() && static_cast<std::size_t>(idx) < xAxisCategories->size()) {
                 di.name = jsonScalarToString((*xAxisCategories)[static_cast<std::size_t>(idx)]);
@@ -342,6 +360,8 @@ void SeriesData::initFromOption(const Option& seriesOpt,
                 }
                 di.values.push_back(num);
             }
+            if (geoScatter && raw.size() == 2 && raw[0].is_string() && !std::isfinite(di.values[0]))
+                di.scalarDimension = 1;
             if (!di.strValues.empty()) {
                 if (isCandle) {
                     // 5-tuple [date/x, open, close, low, high] uses col 0 as name; 4-tuple [o,c,l,h] uses xAxisCategories[idx]
@@ -392,10 +412,12 @@ void SeriesData::initFromOption(const Option& seriesOpt,
                         di.values = {v};
                     } else {
                         di.values = {static_cast<double>(idx), v};
+                        di.scalarDimension = 1;
                         di.strValues = {di.name, ""};
                     }
                 } else {
                     di.values = {jsonToDoubleOrNaN(val)};
+                    di.scalarDimension = 0;
                 }
             } else if (usingDataset) {
                 // Dataset object without explicit encode: take first string as name and first number as value
@@ -408,6 +430,7 @@ void SeriesData::initFromOption(const Option& seriesOpt,
                 }
                 if (di.name.empty()) di.name = firstStr;
                 di.values = {static_cast<double>(idx), firstNum};
+                di.scalarDimension = 1;
                 di.strValues = {di.name, ""};
             }
             if (di.id.empty()) di.id = !di.name.empty() ? di.name : std::to_string(idx);
@@ -444,6 +467,7 @@ void SeriesData::appendTyped(const TypedSeriesData& typed) {
         }
         if (nCols == 1) {
             di.values = {static_cast<double>(globalIdx), typed.columns[0][r]};
+            di.scalarDimension = 1;
             if (!di.name.empty()) di.strValues = {di.name, ""};
         } else {
             di.values.resize(nCols);

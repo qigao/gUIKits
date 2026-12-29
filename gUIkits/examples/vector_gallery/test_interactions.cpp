@@ -1,3 +1,4 @@
+#include <gUIkits/detail/motion_access.h>
 #include "application.hpp"
 
 #include <graphics/geometry.h>
@@ -47,7 +48,7 @@ void verify_gallery(gUIkits::GCanvasWindowHost &host, Gallery &gallery) {
     frame();
   };
   const auto active = [&](const char *id) {
-    return box.animations().has_active(reinterpret_cast<std::uintptr_t>(&element(box, id)),
+    return gUIkits::detail::MotionAccess::animations(box).has_active(reinterpret_cast<std::uintptr_t>(&element(box, id)),
                                        box.time());
   };
 

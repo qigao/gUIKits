@@ -1,9 +1,29 @@
 {
   "targets": {
+    "guikits_mobile_playback_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": "android", "arch": "arm64", "features": ["turbo-audio"] },
+      "sources": { "files": ["test_playback.cpp"] },
+      "private": {
+        "deps": ["guikits_mobile_voice"],
+        "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"]
+      }
+    },
+    "guikits_mobile_voice_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": "android", "arch": "arm64", "features": ["turbo-audio"] },
+      "sources": { "files": ["test_voice.cpp"] },
+      "private": {
+        "deps": ["guikits_mobile_voice"],
+        "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"]
+      }
+    },
     "guikits_mobile_playback": {
       "kind": "static",
       "when": { "os": ["android", "ios"], "features": ["turbo-playback"] },
-      "sources": { "files": ["playback.cpp"] },
+      "sources": { "files": ["../../media/playback.cpp"] },
       "public": {
         "defines": { "GUIKITS_TURBO_PLAYBACK": "1" },
         "deps": ["guikits_mobile_media", "salts"],
@@ -23,7 +43,7 @@
     "guikits_mobile_voice": {
       "kind": "static",
       "when": { "os": ["android", "ios"], "features": ["turbo-audio"] },
-      "sources": { "files": ["audio.cpp", "voice.cpp"] },
+      "sources": { "files": ["audio.cpp", "../../media/audio.cpp", "voice.cpp"] },
       "public": {
         "defines": { "GUIKITS_TURBO_AUDIO": "1" },
         "deps": ["guikits_mobile_playback"],

@@ -239,6 +239,18 @@ spec("flowchart_parser") {
             flowchart_diagram_free(diagram);
         }
 
+        it("keeps Unicode node and edge labels intact in quoted and unquoted text") {
+            FlowchartDiagram* diagram = NULL;
+            const char* input = "flowchart LR\nA[提交API代码] -->|通过| B[\"发布 👩🏽‍💻\"]\n";
+            check_true(flowchart_parse_ex(input, &diagram) == FLOWCHART_PARSE_COMPLETE);
+            REQUIRE(diagram != NULL);
+            const FlowchartNode* a = diagram->nodes;
+            check_true(a && a->label && strcmp(a->label, "提交API代码") == 0);
+            check_true(a && a->next && a->next->label && strcmp(a->next->label, "发布 👩🏽‍💻") == 0);
+            check_true(diagram->edges && diagram->edges->label && strcmp(diagram->edges->label, "通过") == 0);
+            flowchart_diagram_free(diagram);
+        }
+
         it("distinguishes complete and partial parses") {
             FlowchartDiagram* diagram = NULL;
             check_true(flowchart_parse_ex("flowchart LR\nA[Good label]", &diagram) ==

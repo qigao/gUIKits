@@ -7,6 +7,8 @@
 namespace gUIkits {
 class Box;
 class Element;
+class WidgetRegistry;
+struct WidgetRegistryError;
 }
 
 namespace flex::modules::infographic {
@@ -28,6 +30,14 @@ struct GuiKitsInfographicResult {
 
   explicit operator bool() const noexcept { return root != nullptr; }
 };
+
+/// Registers the interactive XML <infographic source="..." interactive="..."/> widget
+/// with CSS/Tailwind theming, per-item hit-testing, PanZoom + gUIkits::motion spring reveal,
+/// and bidirectional Toad bindings (bind:value, bind:selected, data-infographic-selection,
+/// data-infographic-highlight, data-infographic-action, on:click, on:change).
+gUIkits::WidgetRegistryError register_infographic_widget(
+    gUIkits::WidgetRegistry& registry,
+    GChartSceneBuilder chart_builder = nullptr);
 
 GuiKitsInfographicResult create_guikits_infographic(
     gUIkits::Box& box,

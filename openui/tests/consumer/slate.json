@@ -1,0 +1,51 @@
+{
+  "env": [
+    "OPENUI_SDK_ROOT", "SALTS_BASE_ROOT", "CMETA_ROOT", "SALTS_UTILS_ROOT",
+    "GCANVAS_SDK_ROOT", "LLVM_MINGW_ROOT"
+  ],
+  "libraries": [
+    "${envPath:OPENUI_SDK_ROOT}/share/slate/openui/pkg.json",
+    "${envPath:OPENUI_SDK_ROOT}/share/slate/gUIkits/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/salts/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/json_parser/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/xml_parser/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/unicode/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/markdown_parser/pkg.json",
+    "${envPath:SALTS_BASE_ROOT}/share/slate/markdown_html/pkg.json",
+    "${envPath:CMETA_ROOT}/share/slate/cmeta_cmeta/pkg.json",
+    "${envPath:SALTS_UTILS_ROOT}/share/slate/mustache/pkg.json",
+    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_core/pkg.json",
+    "${envPath:GCANVAS_SDK_ROOT}/share/slate/glayout/pkg.json",
+    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_svg/pkg.json"
+  ],
+  "moduleFiles": ["module.json"],
+  "defaultPreset": "native",
+  "presets": {
+    "native": {
+      "config": "vulkan", "cxxStd": "c++17",
+      "options": {"optimization": "speed", "exceptions": true, "rtti": true}
+    }
+  },
+  "platforms": {
+    "windows-x64": {"os": "windows", "arch": "x64", "toolchains": [{"id": "llvm-mingw-x64"}]},
+    "linux-x64": {"os": "linux", "arch": "x64", "toolchains": [{"id": "clang"}]},
+    "macos-arm64": {"os": "macos", "arch": "arm64", "toolchains": [{"id": "clang"}]}
+  },
+  "toolchains": {
+    "llvm-mingw-x64": {
+      "driver": "llvm-mingw",
+      "hostOs": "windows",
+      "triple": "x86_64-w64-mingw32",
+      "cc": "${envPath:LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang.exe",
+      "cxx": "${envPath:LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang++.exe",
+      "ar": "${envPath:LLVM_MINGW_ROOT}/bin/llvm-ar.exe",
+      "ld": "${envPath:LLVM_MINGW_ROOT}/bin/x86_64-w64-mingw32-clang++.exe",
+      "runtimeBins": [
+        "${envPath:SALTS_BASE_ROOT}/bin/libc++.dll",
+        "${envPath:SALTS_BASE_ROOT}/bin/libunwind.dll",
+        "${envPath:LLVM_MINGW_ROOT}/x86_64-w64-mingw32/bin/libwinpthread-1.dll"
+      ]
+    },
+    "clang": {"driver": "clang", "cc": "clang", "cxx": "clang++", "ar": "ar", "ld": "clang++"}
+  }
+}

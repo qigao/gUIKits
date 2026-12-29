@@ -1,12 +1,13 @@
 #pragma once
 
+#include <gUIkits/components/registry.h>
 #include "profile.h"
 #include "sip_messaging.h"
 
 #include <gUIkits/gcanvas_window_host.h>
 #include <gUIkits/native_canvas_widget.h>
-#include <gUIkits/widgets/image_widget.h>
-#include <gUIkits/widgets/input_widget.h>
+#include <gUIkits/components/image_widget.h>
+#include <gUIkits/components/input_widget.h>
 
 #include <algorithm>
 #include <array>
@@ -1196,7 +1197,7 @@ void with_application(const std::filesystem::path &executable,
                       const std::filesystem::path &profile,
                       int width, int height, bool visible, Run run) {
   const auto assets = std::filesystem::absolute(executable).parent_path() / "relay_assets";
-  auto registry = gUIkits::WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   if (const auto error = register_icons(registry)) throw std::runtime_error(error.message);
   const auto preview_input = std::make_shared<SurfaceInput>();
   if (const auto error = register_surface(registry, "video-preview", preview_input)) {
@@ -1205,7 +1206,7 @@ void with_application(const std::filesystem::path &executable,
   gUIkits::DesktopApplicationBuilder builder;
   builder.widget_registry(std::move(registry))
       .xml_entry(read_asset(assets / "softphone.xml"))
-      .native_styles(read_asset(assets / "softphone.styles.json"))
+      .css_entry(read_asset(assets / "softphone.css"))
       .binding_input_list("recents", {})
       .binding_input_list("contacts", {})
       .binding_input_list("chat_peers", {})

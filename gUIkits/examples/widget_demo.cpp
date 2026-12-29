@@ -2,39 +2,40 @@
 #define WINDOWS_LEAN_AND_MEAN
 #endif
 
-#include <gUIkits.h>
 #include "glfw_app.h"
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
-#include <gUIkits/widgets/button_widget.h>
-#include <gUIkits/widgets/label_widget.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/checkbox_widget.h>
-#include <gUIkits/widgets/slider_widget.h>
-#include <gUIkits/widgets/progressbar_widget.h>
-#include <gUIkits/widgets/switch_widget.h>
-#include <gUIkits/widgets/badge_widget.h>
-#include <gUIkits/widgets/spinner_widget.h>
-#include <gUIkits/widgets/divider_widget.h>
-#include <gUIkits/widgets/toast_widget.h>
-#include <gUIkits/widgets/dropdown_widget.h>
-#include <gUIkits/widgets/tabs_widget.h>
-#include <gUIkits/widgets/accordion_widget.h>
-#include <gUIkits/widgets/modal_widget.h>
-#include <gUIkits/widgets/calendar_widget.h>
-#include <gUIkits/widgets/table_widget.h>
-#include <gUIkits/widgets/tree_widget.h>
-#include <gUIkits/widgets/colorpicker_widget.h>
-#include <gUIkits/widgets/tooltip_widget.h>
-#include <gUIkits/widgets/image_widget.h>
-#include <gUIkits/widgets/select_widget.h>
-#include <gUIkits/widgets/toggle_group_widget.h>
-#include <gUIkits/widgets/avatar_widget.h>
-#include <gUIkits/widgets/card_widget.h>
-#include <gUIkits/widgets/breadcrumb_widget.h>
-#include <gUIkits/widgets/pagination_widget.h>
-#include <gUIkits/widgets/stepper_widget.h>
-#include <gUIkits/widgets/textarea_widget.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
+#include <gUIkits/event.h>
+#include <gUIkits/keyed_repeater.h>
+#include <gUIkits/components/button_widget.h>
+#include <gUIkits/components/label_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/checkbox_widget.h>
+#include <gUIkits/components/slider_widget.h>
+#include <gUIkits/components/progressbar_widget.h>
+#include <gUIkits/components/switch_widget.h>
+#include <gUIkits/components/badge_widget.h>
+#include <gUIkits/components/spinner_widget.h>
+#include <gUIkits/components/divider_widget.h>
+#include <gUIkits/components/toast_widget.h>
+#include <gUIkits/components/dropdown_widget.h>
+#include <gUIkits/components/tabs_widget.h>
+#include <gUIkits/components/accordion_widget.h>
+#include <gUIkits/components/modal_widget.h>
+#include <gUIkits/components/calendar_widget.h>
+#include <gUIkits/components/table_widget.h>
+#include <gUIkits/components/tree_widget.h>
+#include <gUIkits/components/colorpicker_widget.h>
+#include <gUIkits/components/tooltip_widget.h>
+#include <gUIkits/components/image_widget.h>
+#include <gUIkits/components/select_widget.h>
+#include <gUIkits/components/toggle_group_widget.h>
+#include <gUIkits/components/avatar_widget.h>
+#include <gUIkits/components/card_widget.h>
+#include <gUIkits/components/breadcrumb_widget.h>
+#include <gUIkits/components/pagination_widget.h>
+#include <gUIkits/components/stepper_widget.h>
+#include <gUIkits/components/textarea_widget.h>
 #include <algorithm>
 #include <cctype>
 #include <exception>
@@ -81,8 +82,8 @@ protected:
 
         box_ = std::make_unique<gUIkits::Box>(renderer());
         box_->set_viewport((float)width(), (float)height());
-        box_->load_native_styles(examples::DEMO_STYLES);
-        box_->load_native_styles(examples::DEMO_STATE_STYLES);
+        box_->load_style_layer(examples::DEMO_STYLES_layer());
+        box_->load_style_layer(examples::DEMO_STATE_STYLES_layer());
 
         auto* root = box_->create("div", "root");
         add_utilities(root, {"bg-background"});
@@ -567,7 +568,7 @@ private:
     const std::vector<TaskItem> initial_tasks_ = {
         {"layout", "Rectangle tree owns layout", true},
         {"style", "Style widgets with native Tailwind", false},
-        {"state", "C++ and MIR own dynamic state", false},
+        {"state", "C++ and AST bindings own dynamic state", false},
     };
     std::vector<TaskItem> tasks_;
     std::unique_ptr<UiKeyedRepeater> task_repeater_;

@@ -207,7 +207,7 @@ spec("xychart_parser") {
              xychart_free_diagram(diagram);
         }
 
-        it("should evaluate numeric expressions with MIR") {
+        it("should evaluate numeric expressions with the shared AST") {
              const char* input =
                 "xychart-beta\n"
                 "x-axis 5*2 --> 40+10\n"

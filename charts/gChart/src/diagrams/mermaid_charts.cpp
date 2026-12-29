@@ -12,9 +12,9 @@
 #include <unordered_map>
 
 extern "C" {
-QuadrantDiagram *quadrant_parse(const char*);
-SankeyDiagram *sankey_parse(const char*);
-XYDiagram *xychart_parse(const char*);
+QuadrantDiagram *quadrant_parse(const char *);
+SankeyDiagram *sankey_parse(const char *);
+XYDiagram *xychart_parse(const char *);
 }
 
 namespace gChart::diagrams {
@@ -31,37 +31,40 @@ std::string number(double value) {
   return text.str();
 }
 
-Element *quadrant(Box &box, const Source &sample) {
+DiagramScene quadrant(const Box *box, const Source &sample,
+                      const charts::ui::ChartThemeTokens &theme) {
   const auto chart = parse_mermaid<quadrant_parse, quadrant_free_diagram>(sample);
-  Diagram view(box);
+  Diagram view(box, theme);
   constexpr float left = 105, top = 55, width = 540, height = 300;
   const char *quadrants[]{value(chart->quadrant2Text), value(chart->quadrant1Text),
                           value(chart->quadrant3Text), value(chart->quadrant4Text)};
-  const auto muted_fill = Color::from_hex("#f2f5fc");
-  view.center(value(chart->title), view.width / 2, 26, 18, Diagram::ink, true);
+  Color muted_fill = view.card();
+  view.center(value(chart->title), view.width / 2, 26, 18, view.ink(), true);
   for (int i = 0; i < 4; ++i) {
     const float x = left + (i % 2) * width / 2;
     const float y = top + (i / 2) * height / 2;
-    view.rect(x, y, width / 2, height / 2, i == 1 ? Diagram::surface : muted_fill, Diagram::rule, 0);
-    view.text(quadrants[i], x + 10, y + 10, 13, Diagram::muted, true);
+    view.rect(x, y, width / 2, height / 2, i == 1 ? view.surface() : muted_fill, view.rule(), 0);
+    view.text(quadrants[i], x + 10, y + 10, 13, view.muted(), true);
   }
-  view.center(value(chart->xAxisLeft), left + width * 0.25f, top + height + 18, 13, Diagram::muted);
-  view.center(value(chart->xAxisRight), left + width * 0.75f, top + height + 18, 13, Diagram::muted);
-  view.center(value(chart->yAxisTop), left / 2, top + height * 0.25f, 12, Diagram::muted);
-  view.center(value(chart->yAxisBottom), left / 2, top + height * 0.75f, 12, Diagram::muted);
+  view.center(value(chart->xAxisLeft), left + width * 0.25f, top + height + 18, 13, view.muted());
+  view.center(value(chart->xAxisRight), left + width * 0.75f, top + height + 18, 13, view.muted());
+  view.center(value(chart->yAxisTop), left / 2, top + height * 0.25f, 12, view.muted());
+  view.center(value(chart->yAxisBottom), left / 2, top + height * 0.75f, 12, view.muted());
   for (auto *point = chart->points; point; point = point->next) {
     const float x = left + width * static_cast<float>(std::clamp(point->x, 0.0, 1.0));
     const float y = top + height * static_cast<float>(1 - std::clamp(point->y, 0.0, 1.0));
-    view.commands.draw_circle(x, y, 5, Paint::solid(Diagram::accent), Paint::solid(Color::White), 1);
-    const auto label = value(point->text);
+    view.commands.draw_circle(x, y, 5, Paint::solid(view.accent()), Paint::solid(view.card()), 1);
+    const std::string label = value(point->text);
     const auto measure = view.measure(label, 13);
     const float text_x = x + measure.width + 8 > left + width ? x - 8 - measure.width : x + 8;
-    view.text(label, text_x, std::clamp(y - 8, top + 4, top + height - 16), 13);
+    view.text(label, text_x, std::clamp(y - 8, top + 4, top + height - 16), 13, view.ink());
+    view.hit_box(label, "point", label, x - 9, y - 9, 18, 18, point->y);
   }
-  return view.mount();
+  return view.finish();
 }
 
-Element *xychart(Box &box, const Source &sample) {
+DiagramScene xychart(const Box *box, const Source &sample,
+                     const charts::ui::ChartThemeTokens &theme) {
   const auto chart = parse_mermaid<xychart_parse, xychart_free_diagram>(sample);
   int count = 0, bar_series = 0;
   double minimum = 0.0, maximum = 0.0;
@@ -79,7 +82,7 @@ Element *xychart(Box &box, const Source &sample) {
     maximum = chart->yAxis.range_max;
   }
   if (!(maximum > minimum)) maximum = minimum + 1.0;
-  Diagram view(box);
+  Diagram view(box, theme);
   const bool horizontal = chart->orientation == XY_ORIENTATION_HORIZONTAL;
   constexpr float left = 84, right = 705, top = 65, bottom = 341;
   const float band = horizontal ? (bottom - top) / count : (right - left) / count;
@@ -88,19 +91,20 @@ Element *xychart(Box &box, const Source &sample) {
     return horizontal ? left + (right - left) * t : bottom - (bottom - top) * t;
   };
   const float baseline = coordinate(0.0);
-  view.center(value(chart->title), view.width / 2, 25, 18, Diagram::ink, true);
-  view.text(value(chart->yAxis.title), left, 42, 12, Diagram::muted);
+  view.center(value(chart->title), view.width / 2, 25, 18, view.ink(), true);
+  view.text(value(chart->yAxis.title), left, 42, 12, view.muted());
   for (int i = 0; i <= 5; ++i) {
-    const double value = minimum + (maximum - minimum) * i / 5.0;
-    const float pos = coordinate(value);
+    const double val = minimum + (maximum - minimum) * i / 5.0;
+    const float pos = coordinate(val);
     if (horizontal) {
       view.line(pos, top, pos, bottom);
-      view.center(number(value), pos, bottom + 16, 12, Diagram::muted);
+      view.center(number(val), pos, bottom + 16, 12, view.muted());
     } else {
       view.line(left, pos, right, pos);
-      view.center(number(value), left - 35, pos, 12, Diagram::muted);
+      view.center(number(val), left - 35, pos, 12, view.muted());
     }
   }
+  std::vector<std::string> categories;
   for (int i = 0; i < count; ++i) {
     const float center = (horizontal ? top : left) + (i + 0.5f) * band;
     std::string label = std::to_string(i + 1);
@@ -108,10 +112,11 @@ Element *xychart(Box &box, const Source &sample) {
     else if (chart->xAxis.has_range)
       label = number(chart->xAxis.range_min + (chart->xAxis.range_max - chart->xAxis.range_min) * i /
                      (std::max)(1, count - 1));
+    categories.push_back(label);
     view.center(label, horizontal ? left - 38 : center, horizontal ? center : bottom + 16,
-                12, Diagram::muted);
+                12, view.muted());
   }
-  view.center(value(chart->xAxis.title), (left + right) / 2, bottom + 39, 12, Diagram::muted);
+  view.center(value(chart->xAxis.title), (left + right) / 2, bottom + 39, 12, view.muted());
 
   int bar_index = 0;
   std::size_t index = 0;
@@ -123,15 +128,21 @@ Element *xychart(Box &box, const Source &sample) {
       const float pos = coordinate(series->data.items[i]);
       const float start = (std::min)(pos, baseline);
       const float size = std::abs(pos - baseline);
-      if (horizontal) view.rect(start, category, size, bar_width, Diagram::series(index), Color::Transparent, 2);
-      else view.rect(category, start, bar_width, size, Diagram::series(index), Color::Transparent, 2);
+      const std::string cat = i < static_cast<int>(categories.size()) ? categories[i] : std::to_string(i);
+      if (horizontal) {
+        view.rect(start, category, size, bar_width, view.series(index), Color::Transparent, 2);
+        view.hit_box(cat, "bar-" + std::to_string(index), cat, start, category, size, bar_width, series->data.items[i]);
+      } else {
+        view.rect(category, start, bar_width, size, view.series(index), Color::Transparent, 2);
+        view.hit_box(cat, "bar-" + std::to_string(index), cat, category, start, bar_width, size, series->data.items[i]);
+      }
     }
     ++bar_index;
   }
   index = 0;
   for (auto *series = chart->series; series; series = series->next, ++index) {
     if (series->type != XY_SERIES_LINE) continue;
-    const auto color = Diagram::series(index);
+    const auto color = view.series(index);
     float prior_x = 0, prior_y = 0;
     for (int i = 0; i < series->data.count; ++i) {
       const float category = (horizontal ? top : left) + (i + 0.5f) * band;
@@ -139,15 +150,18 @@ Element *xychart(Box &box, const Source &sample) {
       const float x = horizontal ? position : category;
       const float y = horizontal ? category : position;
       if (i > 0) view.line(prior_x, prior_y, x, y, color, 2.5f);
-      view.commands.draw_circle(x, y, 3, Paint::solid(color), Paint::solid(Color::White), 1);
+      view.commands.draw_circle(x, y, 3, Paint::solid(color), Paint::solid(view.card()), 1);
+      const std::string cat = i < static_cast<int>(categories.size()) ? categories[i] : std::to_string(i);
+      view.hit_box(cat, "line-" + std::to_string(index), cat, x - 8, y - 8, 16, 16, series->data.items[i]);
       prior_x = x;
       prior_y = y;
     }
   }
-  return view.mount();
+  return view.finish();
 }
 
-Element *sankey(Box &box, const Source &sample) {
+DiagramScene sankey(const Box *box, const Source &sample,
+                    const charts::ui::ChartThemeTokens &theme) {
   const auto chart = parse_mermaid<sankey_parse, sankey_free_diagram>(sample);
   struct Node {
     std::string label;
@@ -197,7 +211,7 @@ Element *sankey(Box &box, const Source &sample) {
     layers[nodes[i].edges.empty() ? last_layer : nodes[i].layer].push_back(i);
   std::size_t largest = 1;
   for (const auto &layer : layers) largest = (std::max)(largest, layer.size());
-  Diagram view(box, (std::max)(diagram_width, 2 * margin + 120.0f * last_layer),
+  Diagram view(box, theme, (std::max)(diagram_width, 2 * margin + 120.0f * last_layer),
                (std::max)(diagram_height, 2 * top + 60.0f * largest));
   double scale = std::numeric_limits<double>::infinity();
   for (const auto &layer : layers) {
@@ -230,28 +244,30 @@ Element *sankey(Box &box, const Source &sample) {
         "M %.3f %.3f C %.3f %.3f %.3f %.3f %.3f %.3f V %.3f C %.3f %.3f %.3f %.3f %.3f %.3f Z",
         x1, y1, mid, y1, mid, y2, x2, y2, y2 + thickness,
         mid, y2 + thickness, mid, y1 + thickness, x1, y1 + thickness);
-    auto color = Diagram::series(edge.from);
-    color.a = 0.32f;
+    auto color = view.series(edge.from);
+    color.a = 0.34f;
     view.commands.fill_path(path, Paint::solid(color));
   }
   for (std::size_t i = 0; i < nodes.size(); ++i) {
     const auto &node = nodes[i];
     const float h = static_cast<float>(volume(node) * scale);
-    view.rect(node.x, node.y, node_width, h, Diagram::series(i), Color::Transparent, 2);
+    view.rect(node.x, node.y, node_width, h, view.series(i), Color::Transparent, 2);
     const auto measured = view.measure(node.label, 13, true);
     const float x = node.x < view.width / 2 ? node.x - measured.width - 9 : node.x + node_width + 9;
-    view.text(node.label, x, node.y + (h - measured.height) / 2, 13, Diagram::ink, true);
+    view.text(node.label, x, node.y + (h - measured.height) / 2, 13, view.ink(), true);
+    view.hit_box(node.label, "sankey", node.label, node.x - 4, node.y, node_width + 8, h, volume(node));
   }
-  return view.mount();
+  return view.finish();
 }
 
 } // namespace
 
-Element *mermaid_chart(Box &box, const Source &sample) {
+DiagramScene build_mermaid_chart_scene(const Box *box, const Source &sample,
+                                       const charts::ui::ChartThemeTokens &theme) {
   switch (sample.kind) {
-  case Kind::Quadrant: return quadrant(box, sample);
-  case Kind::Sankey: return sankey(box, sample);
-  case Kind::XYChart: return xychart(box, sample);
+  case Kind::Quadrant: return quadrant(box, sample, theme);
+  case Kind::Sankey: return sankey(box, sample, theme);
+  case Kind::XYChart: return xychart(box, sample, theme);
   default: throw std::logic_error("Unknown Mermaid chart");
   }
 }

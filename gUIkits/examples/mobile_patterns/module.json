@@ -1,0 +1,60 @@
+{
+  "targets": {
+    "guikits_patterns_screen": {
+      "kind": "static",
+      "sources": { "files": ["gallery.cpp", "art.cpp", "details.cpp", "extras.cpp",
+        "native/widgets.cpp", "native/board_controls.cpp", "native/board_motion.cpp", "native/itinerary.cpp",
+        "$builddir/generated/mobile_patterns/app_assets.cpp"] },
+      "preTasks": [{
+        "name": "embed_patterns",
+        "tool": "embed-guikits-assets",
+        "inputs": ["app_assets.cpp.in", "ui/app.xml", "scripts/app.toad", "scripts/board.toad", "scripts/trip.toad",
+                   "styles/motion.css", "styles/board.css", "styles/trip.css",
+                   "$root/tools/slate/embed_guikits_assets.py"],
+        "outputs": ["$builddir/generated/mobile_patterns/app_assets.cpp"],
+        "args": ["$moduledir/app_assets.cpp.in", "$builddir/generated/mobile_patterns/app_assets.cpp",
+                 "XML", "$moduledir/ui/app.xml",
+                 "MOTION", "$moduledir/styles/motion.css",
+                 "BOARD", "$moduledir/styles/board.css",
+                 "TRIP", "$moduledir/styles/trip.css",
+                 "APP_SCRIPT", "$moduledir/scripts/app.toad",
+                 "BOARD_SCRIPT", "$moduledir/scripts/board.toad",
+                 "TRIP_SCRIPT", "$moduledir/scripts/trip.toad"]
+      }],
+      "public": { "deps": ["gUIkits_presets", "gUIkits_app_toad"] }
+    },
+    "guikits_mobile_patterns": {
+      "kind": "executable",
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["main.cpp"] },
+      "runtimeBins": [
+        "src/main/assets/stay0.jpg", "src/main/assets/stay1.jpg", "src/main/assets/stay2.jpg",
+        "src/main/assets/peaks.jpg", "src/main/assets/dunes.jpg", "src/main/assets/island.jpg", "src/main/assets/clouds.jpg",
+        "src/main/assets/tokyo.png", "../fonts/studio-ui-sc.otf", "../fonts/OFL-Noto.txt"
+      ],
+      "private": { "deps": ["release_link", "guikits_patterns_screen", "gUIkits_platform"] },
+      "variants": [
+        { "when": { "os": "windows" }, "private": { "libs": ["comdlg32"] } }
+      ]
+    },
+    "guikits_android_patterns": {
+      "kind": "shared",
+      "when": { "os": "android", "arch": "arm64" },
+      "sources": { "files": ["android_host.cpp"] },
+      "private": {
+        "deps": ["guikits_patterns_screen", "gUIkits_platform"],
+        "libDirs": ["$vcpkgConfig/lib"],
+        "libs": ["android", "log", "dl"],
+        "linkFlags": ["-Wl,-z,max-page-size=16384"]
+      }
+    }
+  },
+  "tests": {
+    "test_mobile_patterns": {
+      "when": { "os": ["windows", "linux", "macos"] },
+      "sources": { "files": ["test_gallery.cpp"] },
+      "private": { "deps": ["guikits_patterns_screen"] },
+      "labels": ["example", "guikits", "mobile"]
+    }
+  }
+}

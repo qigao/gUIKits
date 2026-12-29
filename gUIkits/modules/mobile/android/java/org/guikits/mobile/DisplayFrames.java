@@ -58,6 +58,8 @@ public final class DisplayFrames implements Choreographer.FrameCallback {
         hint(0);
         posted = false;
         lastFrame = 0;
+        previousHz = 0;
+        adjacent = false;
         interactionStart = false;
     }
 
@@ -108,7 +110,8 @@ public final class DisplayFrames implements Choreographer.FrameCallback {
             schedule((int)Math.max(0, (spacing - (time - lastFrame)) / 1_000_000L - 2));
             return;
         }
-        boolean burst = interactionStart || (lastFrame != 0 && time - lastFrame < 50_000_000L);
+        // Periodic media polls can be closer than 50 ms without being an animation.
+        boolean burst = interactionStart || (adjacent && lastFrame != 0 && time - lastFrame < 50_000_000L);
         interactionStart = false;
         long elapsed = time - lastFrame;
         lastFrame = time;

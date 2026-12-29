@@ -1,0 +1,25 @@
+{
+  "targets": {
+    "gUIkits_presets": {
+      "kind": "static",
+      "public": { "includeDirs": ["include", "../../include"] },
+      "sources": { "files": ["src/daisyui.cpp", "src/shadcn.cpp", "src/mobile_ui.cpp"] },
+      "install": {
+        "headers": [
+          { "from": "include", "to": "include" },
+          { "from": "../../include", "to": "include" }
+        ],
+        "assets": [
+          { "from": "../../assets/daisyui/LICENSE", "to": "share/licenses/gUIkits/daisyui" }
+        ]
+      }
+    }
+  },
+  "tests": {
+    "test_presets": {
+      "sources": { "files": ["tests/test_presets.cpp"] },
+      "private": { "deps": ["gUIkits_presets", "tinytest"] },
+      "labels": ["guikits", "presets", "xml-runtime"]
+    }
+  }
+}

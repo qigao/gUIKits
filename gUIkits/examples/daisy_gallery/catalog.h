@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gUIkits/application.h>
+#include <gUIkits/application/application.h>
 
 #include <cstddef>
 #include <string>

@@ -1,6 +1,8 @@
 #pragma once
 
-#include "gUIkits/application.h"
+#include <gUIkits/export.h>
+
+#include <gUIkits/application/application.h>
 #include "gUIkits/gcanvas_input.h"
 
 #include <cstdint>
@@ -38,7 +40,7 @@ struct GCanvasApplicationInputResult {
 /// rejected before native input normalization, so it cannot change cached
 /// pointer state. Text input may report `processed == false` if no editable
 /// widget owns focus or the native composition's owner has been retired.
-class GCanvasApplicationInputRouter final {
+class GUIKITS_HOST_API GCanvasApplicationInputRouter final {
 public:
   /// @param application Borrowed application and owner-thread authority.
   explicit GCanvasApplicationInputRouter(DesktopApplication &application) noexcept;

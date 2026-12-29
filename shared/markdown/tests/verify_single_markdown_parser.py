@@ -14,15 +14,16 @@ def read(p: str) -> str:
     return (ROOT / p).read_text(encoding="utf-8-sig")
 
 def main() -> None:
-    lib = json.loads(read("shared/markdown/module.json"))["targets"]["ui_core"]
+    module = json.loads(read("shared/markdown/module.json"))
+    lib = module["targets"]["ui_core"]
     deps = lib["public"]["deps"]
     sources = lib["sources"]["files"]
     packages = json.loads(read("slate.json"))["libraries"]
     adapter = read("shared/markdown/src/markdown_adapter.c")
     ui = read("shared/markdown/src/ui_core.c")
     header = read("shared/markdown/include/gUIkits/ui_core.h")
-    widget = read("gUIkits/src/widgets/markdown_widget.cpp")
-    tests = json.loads(read("shared/markdown/tests/module.json"))["tests"]
+    widget = read("gUIkits/src/components/content/markdown_widget.cpp")
+    tests = module["tests"]
     for name in ("markdown_c11.c", "markdown_entities.c",
                  "markdown_entities.h", "markdown_entities_table.inc",
                  "markdown_html.c"):
@@ -30,14 +31,18 @@ def main() -> None:
                 "duplicate Markdown source: " + name)
     require(not (ROOT / "tools/md/test/spec.txt").exists(),
             "original CommonMark spec corpus must belong to SaltsBase")
-    allowed = {
-        "module.json", "ui_core_test.c", "markdown_renderer_test.cpp", "markdown_adapter_test.c",
-        "markdown_tango_candidate_test.c", "verify_single_markdown_parser.py",
+    expected = {
+        "tests": {"ui_core_test.c", "markdown_adapter_test.c",
+                  "markdown_tango_candidate_test.c", "verify_single_markdown_parser.py"},
+        "renderer/tests": {"markdown_renderer_test.cpp"},
     }
-    actual = {p.name for p in (ROOT / "shared/markdown/tests").iterdir()
-              if p.is_file()}
-    require(actual == allowed, "parser-only tests still in gUIkits: "
-            + repr(sorted(actual - allowed)))
+    for directory, allowed in expected.items():
+        actual = {p.name for p in (ROOT / "shared/markdown" / directory).iterdir()
+                  if p.is_file()}
+        require(actual == allowed, f"unexpected or missing Markdown files in {directory}: "
+                + repr(sorted(actual ^ allowed)))
+    renderer = json.loads(read("shared/markdown/renderer/module.json"))
+    require("markdown_renderer_test" in renderer["tests"], "native preview test missing")
     for target in ("markdown_parser", "markdown_html"):
         require(target in deps and
                 f"${{envPath:SALTS_BASE_ROOT}}/share/slate/{target}/pkg.json" in packages,
@@ -63,7 +68,7 @@ def main() -> None:
     require(re.search(r'^\s*"test_markdown_widget"\s*:',
                       read("gUIkits/tests/module.json"), re.MULTILINE) is not None,
             "real MarkdownWidget test missing")
-    for folder in (ROOT / "shared/markdown", ROOT / "gUIkits"):
+    for folder in (ROOT / "shared/markdown", ROOT / "gUIkits", ROOT / "openui"):
         for f in folder.rglob("*"):
             if not f.is_file() or f.suffix not in (".h",".hpp",".c",".cc",".cpp"):
                 continue

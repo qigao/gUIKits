@@ -1,4 +1,8 @@
 #include "application.hpp"
+#include <gUIkits/components/dropdown_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/slider_widget.h>
+#include <gUIkits/event.h>
 
 namespace inspector {
 namespace {

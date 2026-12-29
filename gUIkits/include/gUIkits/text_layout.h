@@ -1,6 +1,8 @@
 #ifndef GUIKITS_TEXT_LAYOUT_H
 #define GUIKITS_TEXT_LAYOUT_H
 
+#include <gUIkits/export.h>
+
 #include "computed_style.h"
 #include "render_command.h"
 #include <string>
@@ -62,7 +64,7 @@ using TextMeasureFn = bool (*)(void* user, const std::string& text,
                                const std::string& family, float font_size,
                                bool bold, float& out_width);
 
-class ScopedTextMeasurer {
+class GUIKITS_API ScopedTextMeasurer {
 public:
   ScopedTextMeasurer(TextMeasureFn fn, void* user) noexcept;
   ~ScopedTextMeasurer() noexcept;
@@ -75,34 +77,34 @@ private:
   void* prev_user_ = nullptr;
 };
 
-std::string transform_text_for_layout(const ComputedStyle* style,
+GUIKITS_API std::string transform_text_for_layout(const ComputedStyle* style,
                                       const std::string& text);
-float approximate_text_width(const ComputedStyle* style, const std::string& text);
-float approximate_segmented_text_width(const ComputedStyle* style,
+GUIKITS_API float approximate_text_width(const ComputedStyle* style, const std::string& text);
+GUIKITS_API float approximate_segmented_text_width(const ComputedStyle* style,
                                        const std::string& text);
-float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle* style,
+GUIKITS_API float emit_segmented_text_line(RenderCommandList& commands, const ComputedStyle* style,
                                const std::string& text, float x, float baseline_y,
                                const Color& color, bool bold = false);
-float resolve_line_height(const ComputedStyle* style);
-float resolve_line_height_with_default_multiplier(const ComputedStyle* style,
+GUIKITS_API float resolve_line_height(const ComputedStyle* style);
+GUIKITS_API float resolve_line_height_with_default_multiplier(const ComputedStyle* style,
                                                   float default_multiplier);
-float resolve_line_text_top(float line_top, const EditableTextMetrics& metrics);
-TextVerticalAlign resolve_text_vertical_align(const ComputedStyle* style,
+GUIKITS_API float resolve_line_text_top(float line_top, const EditableTextMetrics& metrics);
+GUIKITS_API TextVerticalAlign resolve_text_vertical_align(const ComputedStyle* style,
                                               TextVerticalAlign fallback =
                                                   TextVerticalAlign::Middle);
-Direction resolve_text_direction_for_content(const ComputedStyle* style,
+GUIKITS_API Direction resolve_text_direction_for_content(const ComputedStyle* style,
                                              const std::string& text);
-EditableTextMetrics resolve_editable_text_metrics(
+GUIKITS_API EditableTextMetrics resolve_editable_text_metrics(
     const ComputedStyle* style, float font_size_fallback,
-    Symbol text_color_var, const Color& default_text_color,
-    Symbol placeholder_color_var, const Color& default_placeholder_color,
+    const Color& text_color,
+    const Color& placeholder_color,
     float default_line_height_multiplier = 1.5f);
-TextLayoutBlock layout_text_block(const ComputedStyle* style, const std::string& text,
+GUIKITS_API TextLayoutBlock layout_text_block(const ComputedStyle* style, const std::string& text,
                                   float x, float y, float width, float height,
                                   const Color& color,
                                   TextVerticalAlign vertical_align =
                                       TextVerticalAlign::Middle);
-void emit_text_block(RenderCommandList& commands, const TextLayoutBlock& block);
+GUIKITS_API void emit_text_block(RenderCommandList& commands, const TextLayoutBlock& block);
 
 } // namespace gUIkits
 

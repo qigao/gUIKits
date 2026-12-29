@@ -3,13 +3,15 @@
 For Android and iOS, follow the [mobile porting guide](../docs/MOBILE_PORTING.md)
 and [feature recipes](../docs/MOBILE_FEATURES.md). Try [Pocket Notes](android_notes/README.md)
 for native text editing or [Telemoji](telemoji/README.md) for a chat UI.
+[Pocket UI](mobile_patterns/README.md) demonstrates ten interactive patterns on
+Android and in a responsive desktop travel board.
 
 Run these commands from the repository root after setting up the desktop dependencies.
 
 ```sh
-slate run --preset desktop-sdk --target widget_demo
-slate run --preset desktop-sdk --target guikits_tango_demo
-slate test --preset desktop-sdk --label example
+slate run --preset native --target widget_demo
+slate run --preset native --target guikits_tango_demo
+slate test --preset native --label example
 ```
 
 The desktop SDK disables the legacy stylesheet reader. The applications use Tailwind classes directly on elements or apply them to structured targets. The following recipe styles a toolbar and hides its labels at narrow widths.
@@ -28,6 +30,7 @@ Use `apply` for unconditional utilities from the built-in catalog and bracketed 
 | Widgets, Vulkan and Windows Direct2D | `widget_demo`, `vulkan_demo`, `direct2d_demo` |
 | Charts and diagrams | `guikits_live_chart_demo`, `guikits_chart_gallery` |
 | Component themes | `guikits_daisy_gallery`, `shadcn_gallery`, `guikits_shadcn_dashboard` |
+| [Mobile patterns](mobile_patterns/README.md) | `guikits_mobile_patterns` |
 | Editor and tools | `guikits_desktop_editor`, `guikits_inspector`, `guikits_streamflow` |
 | Communications | `guikits_telemoji`, `guikits_softphone`, `guikits_nexusrtc` |
 | Vector animation | `guikits_vector_gallery` |
@@ -38,9 +41,9 @@ Use `apply` for unconditional utilities from the built-in catalog and bracketed 
 Build Lucid with its Markdown grammar plugins. Set `LUCID_SOURCE_ROOT` to its checkout and `LUCID_BUILD_DIR` to the matching build directory containing `lib` and `bin/ts`. These two examples use the optional Lucid preset.
 
 ```sh
-slate run --preset release-lucid-embed --target markdown_demo
-slate run --preset release-lucid-embed --target tango_markdown_demo
-slate test --preset release-lucid-embed --filter test_guikits_markdown_demo
+slate exec with-options -- run --preset native --features lucid-embed --target markdown_demo
+slate exec with-options -- run --preset native --features lucid-embed --target tango_markdown_demo
+slate exec with-options -- test --preset native --features lucid-embed --filter test_guikits_markdown_demo
 ```
 
 ## Android and iOS

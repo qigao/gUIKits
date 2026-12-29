@@ -1,3 +1,4 @@
+#include <gUIkits/components/registry.h>
 #include <charts/ui/plot_scene.h>
 #include <gUIkits/tree/shape.h>
 #include <charts/ui/chart_frame.h>
@@ -18,12 +19,12 @@
 #include <memory>
 #include <thread>
 
-#include <gUIkits/box.h>
+#include <gUIkits/core/box.h>
 #include <gUIkits/computed_style.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/render_command.h>
 #include <gUIkits/render_manager.h>
-#include <gUIkits/widget.h>
+#include <gUIkits/core/widget.h>
 #include <tinytest.hpp>
 
 #include <cmath>
@@ -79,9 +80,18 @@ ThemeSnapshot render_theme_snapshot(gUIkits::ThemeMode mode,
   gUIkits::BoxOptions box_options;
   box_options.theme = mode;
   gUIkits::Box box(nullptr, box_options);
-  box.load_css(
-      "[data-slot=chart] { width: 100%; height: 240px; } "
-      "[data-slot=chart-surface] { height: 120px; }");
+  box.load_style_layer(
+      ([] {
+    using namespace gUIkits;
+    using namespace gUIkits::style;
+    StyleLayerSpec layer;
+    layer.rule({attr("data-slot", "chart")}).set({
+        {"width", "100%"},
+        {"height", "240px"},
+    });
+    layer.rule({attr("data-slot", "chart-surface")}).set("height", "120px");
+    return layer;
+  }()));
 
   ChartFrameOptions frame_options;
   frame_options.title = "Quarterly revenue with a deliberately long title";
@@ -110,9 +120,9 @@ ThemeSnapshot render_theme_snapshot(gUIkits::ThemeMode mode,
   auto commands = render_manager.build_frame_commands(
       render_frame, gUIkits::graphics::RendererCapabilities{});
   return {
-      frame.root->computed_style->background_color,
-      frame.root->computed_style->text_color,
-      frame.tooltip->computed_style->background_color,
+      frame.root->computed_style().background_color,
+      frame.root->computed_style().text_color,
+      frame.tooltip->computed_style().background_color,
       commands.signature(),
       commands.commands().size(),
       frame.root->width(),
@@ -173,12 +183,12 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     box.update();
 
     check(first.root != second.root);
-    check(first.root->id().empty());
-    check(second.root->id().empty());
+    check(first.root->element_id_text().empty());
+    check(second.root->element_id_text().empty());
     check(*first.root->attribute("data-slot") == "chart");
     check(*first.surface->attribute("aria-label") == "Quarterly revenue");
-    check(first.root->computed_style->display == gUIkits::Display::Flex);
-    check_true(first.root->computed_style->border_width[0] > 0.0f);
+    check(first.root->computed_style().display == gUIkits::Display::Flex);
+    check_true(first.root->computed_style().border_width[0] > 0.0f);
   }
 
   it("keeps tooltip state aria and utility styling synchronized") {
@@ -189,7 +199,7 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
 
     check(*frame.tooltip->attribute("data-state") == "inactive");
     check(*frame.tooltip->attribute("aria-hidden") == "true");
-    check(frame.tooltip->computed_style->display == gUIkits::Display::None);
+    check(frame.tooltip->computed_style().display == gUIkits::Display::None);
 
     ChartTooltipState active;
     active.active = true;
@@ -201,8 +211,8 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
 
     check(*frame.tooltip->attribute("data-state") == "active");
     check(*frame.tooltip->attribute("aria-hidden") == "false");
-    check(frame.tooltip->computed_style->display == gUIkits::Display::Block);
-    check(frame.tooltip->computed_style->get_variable(gUIkits::graphics::Symbol("--tooltip-x")) ==
+    check(frame.tooltip->computed_style().display == gUIkits::Display::Block);
+    check(frame.tooltip->computed_style().get_variable(gUIkits::graphics::Symbol("--tooltip-x")) ==
           "24px");
     const auto x = frame.tooltip->absolute_x();
     const auto y = frame.tooltip->absolute_y();
@@ -293,7 +303,7 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     check_equal(page->child_count(), 0U);
   }
 
-  it("projects XML-defined CSS custom properties before element publication") {
+  it("styles chart title overflow-wrap from chart frame slot rules") {
     gUIkits::Box box(nullptr);
     ChartFrameOptions opts;
     opts.title = "A long descriptive revenue title";
@@ -302,8 +312,8 @@ spec("ChartFrame provides a Box-owned utility styled semantic shell") {
     check_null(box.root());
     box.set_root(frame.root);
     box.update();
-    check(frame.title->computed_style->get_variable(
-              gUIkits::graphics::Symbol("--overflow-wrap")) == "anywhere");
+    check(frame.title->computed_style().overflow_wrap ==
+          gUIkits::OverflowWrap::Anywhere);
     check_equal(*frame.title->attribute("data-slot"), "chart-title");
   }
 
@@ -363,12 +373,12 @@ spec("ChartFrame and native Plot share one XML publication transaction") {
 
     page->append(assembled.frame.root);
     box.update();
-    check(assembled.frame.root->computed_style->display == gUIkits::Display::Flex);
-    check(first->child_at(0)->computed_style->get_variable(
+    check(assembled.frame.root->computed_style().display == gUIkits::Display::Flex);
+    check(first->child_at(0)->computed_style().get_variable(
           gUIkits::graphics::Symbol("--series-color")) == "#3b82f6");
-    check_true(color_near(first->child_at(0)->computed_style->background_color,
+    check_true(color_near(first->child_at(0)->computed_style().background_color,
                           gUIkits::Color(59 / 255.0f, 130 / 255.0f, 246 / 255.0f, 1)));
-    const auto second_color = assembled.frame.legend->child_at(1)->child_at(0)->computed_style->background_color;
+    const auto second_color = assembled.frame.legend->child_at(1)->child_at(0)->computed_style().background_color;
     check_true(color_near(second_color, gUIkits::Color(16 / 255.0f, 185 / 255.0f, 129 / 255.0f, 1)));
     charts::ui::set_chart_legend_highlighted(*first, true);
     box.update();
@@ -468,8 +478,8 @@ spec("Infographic native Plot uses the same atomic XML component pipeline") {
 
     page->append(result.root);
     box.update();
-    check(result.root->computed_style->display == gUIkits::Display::Flex);
-    check_true(result.root->computed_style->border_width[0] > 0.0f);
+    check(result.root->computed_style().display == gUIkits::Display::Flex);
+    check_true(result.root->computed_style().border_width[0] > 0.0f);
   }
 
   it("supports multiple id-less infographic instances and optional captions") {
@@ -909,7 +919,7 @@ spec("GraphCanvas layout and topology commands") {
   it("fits the view and deletes a picked link or a node selection through Box") {
     auto document = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(document->initialize(example())));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(charts::ui::register_graph_canvas_widget(registry, document)));
     const auto compiled = gUIkits::compile_ui_xml(
         "<ui name=\"GraphCommands\"><main id=\"root\">"
@@ -924,7 +934,19 @@ spec("GraphCanvas layout and topology commands") {
     check_not_null(graph);
     if (!root || !graph) return;
     box.set_viewport(832, 160);
-    box.load_css("#root, #graph { width: 832px; height: 160px; }");
+    box.load_style_layer(([] {
+      using namespace gUIkits;
+      using namespace gUIkits::style;
+      StyleLayerSpec layer;
+      layer.rule({
+          {id("root")},
+          {id("graph")}
+      }).set({
+          {"width", "832px"},
+          {"height", "160px"},
+      });
+      return layer;
+    }()));
     box.update();
     box.set_focus(graph);
     const auto baseline = document->snapshot().revision;
@@ -1536,7 +1558,7 @@ spec("GraphCanvas M2c nested hierarchy, local origins and outermost proxy") {
   it("uses real Box pointer capture for nested child header without moving ancestors") {
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(nested_group_fixture())));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -1683,7 +1705,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
   it("selects both original nodes on real Box drag then creates one measured Group") {
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(example())));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = gUIkits::compile_ui_xml(
@@ -1797,7 +1819,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
   it("adds Shift+drag candidates and distinguishes a blank click from Escape") {
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(example(false))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -1910,7 +1932,7 @@ spec("GraphCanvas M2k owner-captured marquee selection") {
     fixture.groups.push_back(std::move(collapsed));
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(std::move(fixture))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -2114,7 +2136,7 @@ spec("GraphCanvas M2j explicit measured group boundary port editing") {
     data.groups.push_back(group);
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(std::move(data))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = gUIkits::compile_ui_xml(
@@ -2357,7 +2379,7 @@ spec("GraphCanvas M2i measured multi-selection group authoring") {
   it("uses true Shift-click on two mounted original nodes and Ctrl+G / Ungroup") {
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(example())));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -2660,7 +2682,7 @@ spec("GraphCanvas M2h nested Ungroup preserves world transforms and history") {
   it("physically retires only the removed group semantic leaves in the one Box") {
     auto document = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(document->initialize(nested_group_fixture())));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, document)));
     const auto compiled = gUIkits::compile_ui_xml(
@@ -2733,7 +2755,7 @@ spec("GraphCanvas M2g keyboard node deletion through one Box owner") {
   it("handles real Delete/Backspace and Ctrl-Z/Y with stable surviving parts") {
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(example())));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = gUIkits::compile_ui_xml(
@@ -2830,7 +2852,7 @@ spec("GraphCanvas M2g keyboard node deletion through one Box owner") {
       if (node.id == "alpha") node.locked = true;
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(std::move(source))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     const auto compiled = gUIkits::compile_ui_xml(
@@ -3022,7 +3044,7 @@ spec("GraphCanvas M2f in-place topology edits and history") {
   it("materializes live Node/Port semantic leaves without import history reset") {
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(example(false))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -3063,7 +3085,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
   it("adds and physically retires graph nodes and ports with stable siblings") {
     auto document = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(document->initialize(example(false))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, document)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -3136,7 +3158,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
   it("refuses borrowed part retirement, then reclaims only after focus exits") {
     auto document = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(document->initialize(example(false))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, document)));
     const auto compiled = gUIkits::compile_ui_xml(
@@ -3191,7 +3213,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
   it("defers deleting a semantic node while its GraphCanvas host has pointer capture") {
     auto document = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(document->initialize(example(false))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, document)));
     const auto compiled = gUIkits::compile_ui_xml(
@@ -3262,7 +3284,7 @@ spec("GraphCanvas M2e dynamic Box-owned semantic leaf reconciliation") {
   it("keeps two linked canvas instances independent during group insertion") {
     auto document = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(document->initialize(example(false))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, document)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -3642,7 +3664,7 @@ spec("GraphCanvas M2b compound group move and real Box gestures") {
     data.groups.push_back(group);
     auto doc = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(doc->initialize(std::move(data))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, doc)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -4204,7 +4226,7 @@ spec("GraphCanvas M1c optional mounted async owner-frame causality") {
   it("keeps MouseUp uncommitted, then applies the exact result on the Box frame") {
     auto model = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(model->initialize(example())));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(
             registry, model, charts::ui::GraphCanvasRoutingMode::AsyncCommit)));
@@ -4295,7 +4317,7 @@ spec("GraphCanvas M1c optional mounted async owner-frame causality") {
     check_true(static_cast<bool>(model->initialize(example())));
     const auto baseline = model->snapshot();
     {
-      auto registry = gUIkits::WidgetRegistry::builtins();
+      auto registry = gUIkits::components::standard_registry();
       check_false(static_cast<bool>(
           charts::ui::register_graph_canvas_widget(
               registry, model, charts::ui::GraphCanvasRoutingMode::AsyncCommit)));
@@ -4333,7 +4355,7 @@ spec("GraphCanvas M0 uses real gUIkits Box-owned XML and EventDispatcher") {
   it("captures off-node moves, cancels Escape/focus loss, connects and paints") {
     auto model = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(model->initialize(example(false))));
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, model)));
     auto compiled = gUIkits::compile_ui_xml(
@@ -4489,8 +4511,8 @@ spec("GraphCanvas M0 uses real gUIkits Box-owned XML and EventDispatcher") {
     auto second = std::make_shared<GraphEditDocument>();
     check_true(static_cast<bool>(first->initialize(example(false))));
     check_true(static_cast<bool>(second->initialize(example(false))));
-    auto registry_a = gUIkits::WidgetRegistry::builtins();
-    auto registry_b = gUIkits::WidgetRegistry::builtins();
+    auto registry_a = gUIkits::components::standard_registry();
+    auto registry_b = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(charts::ui::register_graph_canvas_widget(
         registry_a, first)));
     check_false(static_cast<bool>(charts::ui::register_graph_canvas_widget(
@@ -4555,7 +4577,7 @@ spec("GraphCanvas M0 uses real gUIkits Box-owned XML and EventDispatcher") {
     check_true(static_cast<bool>(document->initialize(example(false))));
     const auto committed = document->snapshot();
     {
-      auto registry = gUIkits::WidgetRegistry::builtins();
+      auto registry = gUIkits::components::standard_registry();
       check_false(static_cast<bool>(
           charts::ui::register_graph_canvas_widget(registry, document)));
       auto compiled = gUIkits::compile_ui_xml(
@@ -4598,7 +4620,7 @@ spec("GraphCanvas M0 uses real gUIkits Box-owned XML and EventDispatcher") {
     check_true(static_cast<bool>(document->initialize(std::move(source))));
     check_true(document->snapshot().nodes.size() +
                document->snapshot().ports.size() > 1024U);
-    auto registry = gUIkits::WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     check_false(static_cast<bool>(
         charts::ui::register_graph_canvas_widget(registry, document)));
     auto compiled = gUIkits::compile_ui_xml(

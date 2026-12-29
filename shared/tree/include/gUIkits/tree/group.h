@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <gUIkits/export.h>
 #include <gUIkits/tree/node.h>
 #include <gUIkits/tree/allocator.h>  // For ArenaAllocator
 #include <vector>
@@ -19,7 +20,7 @@ namespace gUIkits::tree {
 // Group - Container node with children
 // ============================================================================
 
-class Group : public Node {
+class GUIKITS_API Group : public Node {
 public:
     using RawPtr = Group*;
     using SharedPtr = std::shared_ptr<Group>;

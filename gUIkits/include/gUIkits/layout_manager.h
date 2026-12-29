@@ -7,13 +7,15 @@
 #ifndef GUIKITS_LAYOUT_MANAGER_H
 #define GUIKITS_LAYOUT_MANAGER_H
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/tree/group.h>
 #include <optional>
 #include "types.h"
 
 namespace gUIkits {
 
-class Element;
+class GUIKITS_API Element;
 
 /**
  * LayoutManager - 布局管理器
@@ -23,7 +25,7 @@ class Element;
  * 2. 计算 auto 尺寸
  * 3. 执行递归布局
  */
-class LayoutManager {
+class GUIKITS_API LayoutManager {
 public:
   // 同步 CSS 属性到 flex 布局（递归）
   static void sync_to_flex(Element* elem, float container_w, float container_h);
@@ -32,6 +34,7 @@ public:
   static void perform_layout(Element* elem);
 
 private:
+  static void perform_layout_impl(Element* elem, bool assigned_height);
   static void sync_to_flex_impl(
       Element* elem, float container_w, float container_h,
       std::optional<float> used_width = std::nullopt,

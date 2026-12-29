@@ -1,5 +1,6 @@
 #pragma once
 
+#include <gUIkits/export.h>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -158,7 +159,7 @@ struct GlobalHotkeyRegisterResult {
 /// Triggered events invoke the optional wake callback (defaults to
 /// GCanvasWindowHost::wake) and are dispatched deterministically on the owner
 /// thread when poll() is called (for example from GCanvasWindowHostFrameHooks).
-class GlobalHotkeyRegistry final {
+class GUIKITS_HOST_API GlobalHotkeyRegistry final {
 public:
   using Callback = std::function<void(const GlobalHotkeyEvent &)>;
 

@@ -1,6 +1,7 @@
 # gUIkits CSS Support Matrix
 
-本文件定义 `gUIkits` 当前 CSS 能力边界，以及与 WPT 对齐的测试引入顺序。
+本文件记录原生样式支持的 CSS 属性和值语义，以及与 WPT 对齐的测试引入顺序。
+样式输入采用 [原生程序](APP_MIGRATION.md#原生样式迁移)。字符串选择器仅用于查询和匹配。
 
 ## 测试源
 
@@ -17,6 +18,20 @@
 ## 当前支持
 
 ### Selectors
+
+原生规则的 `targets` 是路径列表。路径内各步骤由左到右匹配，用 `via` 指定关系。
+`parent` 表示直接父子，`previous` 表示前一个兄弟，`sibling` 表示前面的任一兄弟，
+缺省值 `ancestor` 表示祖先关系。`nthChild` 和 `nthOfType` 接收正整数、`"even"` 或 `"odd"`。
+`has` 指定后代路径，`direct: true` 限定直接子节点。`not` 排除符合指定路径的节点。
+两种谓词均不支持再嵌套谓词。
+
+```json
+[{"targets":[[{"id":"list"},{"via":"parent","class":["item"],"not":[{"state":["first-child"]}]}]],
+  "container":{"name":"sidebar","minWidth":240},
+  "set":[["margin-top","8px"]]}]
+```
+
+以下选择器语法用于节点查询。
 
 状态: 部分支持
 
@@ -103,9 +118,9 @@
 
 状态: UI 常用子集可用
 
-- `@media` 支持 viewport、orientation、aspect ratio、pointer/hover、颜色方案、对比度与 reduced motion 的已测试子集
-- `@container` 支持 inline-size 与 named container 的 min/max 查询
-- `@supports` 支持声明查询、boolean operator 与 `selector(...)`
+- 视口条件包括 `minWidth`、`maxWidth`、`minHeight`、`maxHeight`、`orientation`、`minAspectRatio`、`maxAspectRatio`。开区间用 `widthAbove`、`widthBelow`、`heightAbove`、`heightBelow`、`aspectRatioAbove`、`aspectRatioBelow`。长度用像素数，比例用数值。
+- 设备条件包括 `pointer`、`anyPointer`、`hover`、`anyHover`、`prefersContrast`、`forcedColors`、`dark` 和 `reduceMotion`。后两项为布尔值，省略表示不限。
+- `container` 指定 `minWidth` 或 `maxWidth`，`name` 可选。按最近匹配的 inline-size 容器求值。
 
 ### Visual Effects
 
@@ -132,7 +147,8 @@
 - `opacity`
 - `filter` 子集：`blur(...)` / `drop-shadow(...)` / `opacity(...)` / `none`
 - `backdrop-filter` / `-webkit-backdrop-filter` 子集：`blur(...)` / `none`
-  - blur/backdrop blur 依赖 renderer `caps.blur`；后端未声明能力时不会发出 blur command
+  - Android GLES3 宿主可通过 [AndroidStyleBackdrop](MOBILE_FEATURES.md#sample-the-scene-behind-floating-controls) 采样同一帧中已经绘制的内容。支持最多两个连续且不重叠的圆角区域，模糊半径上限为 16 个逻辑像素。
+  - 未接入合成器或超出范围时，兼容路径只对元素背景使用 `caps.blur`。该属性不继承给子元素。
 - `visibility: visible` / `hidden` / `collapse` 会进入布局与绘制可见性判断
 - `overflow` / `overflow-x` / `overflow-y` 支持 `visible` / `hidden` / `clip` / `scroll` / `auto` 的绘制裁剪映射
 - `clip-path: inset(...)` 的矩形裁剪子集
@@ -201,7 +217,7 @@
 
 已具备：
 
-- `@keyframes` / `@-webkit-keyframes` 解析
+- `keyframes` 命名动画和 `tracks` 轨道，按递增的归一化时间采样
 - `animation-name`
 - `animation-duration`
 - `animation-delay`
@@ -218,35 +234,13 @@
 
 ### Designer Workflow
 
-状态: 稳定基础接口可用
+编辑器用 `Box::load_native_styles(program)` 加载样式，保留返回的句柄。
+预览下一版时调用 `box.load_native_styles(edited_program, id)`。编译出错时显示异常消息，
+继续使用已经发布的样式。结束预览调用 `box.remove_styles(id)`。
+[迁移指南](APP_MIGRATION.md#原生样式迁移)包含完整示例。
 
-- `Box::load_stylesheet()` 返回 `StylesheetId` 与结构化 `CssDiagnostic`
-- `Box::replace_stylesheet()` / `remove_stylesheet()` 支持主题和实时预览的原子更新
-- `CssLoadOptions::strict` 在存在 warning/error 时拒绝整次 load/replace
-- 未支持属性和无效 size 值会报告来源、selector、property、value 与原因
-- `Box::register_font()` / `unregister_font()` 通过 backend-neutral renderer facade 管理字体
-- `width` / `height` 的 computed state 区分 `auto`、length、percentage 与 expression
-
-当前限制：
-
-- 嵌套 at-rule 被拆成 parser fragment 时，诊断仍保留 source 名，但部分 Lexbor 日志不能提供原文件精确行列
-- 尚未实现 CSS cascade layer、origin 与 `@font-face`
-- 文件 watch 属于宿主/Designer 职责；StyleEngine 只提供稳定 stylesheet lifecycle
-
-最小使用方式：
-
-```cpp
-gUIkits::CssLoadOptions options;
-options.source = "theme.css";
-options.strict = true;
-auto loaded = box.load_stylesheet(css, options);
-if (!loaded.applied) {
-  // Present loaded.diagnostics in the designer diagnostics panel.
-}
-
-box.replace_stylesheet(loaded.stylesheet_id, edited_css, options);
-box.register_font("Inter", "assets/Inter.ttf");
-```
+文件监听由宿主管理。字体通过 `Box::register_font()` 和 `unregister_font()` 管理。
+当前不支持文本样式表、`@supports`、`@font-face` 和浏览器的 cascade layer 语法。
 
 ## 下一阶段优先级
 

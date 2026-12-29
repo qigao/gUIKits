@@ -15,13 +15,13 @@
 #include <unordered_map>
 
 extern "C" {
-GanttDiagram *gantt_parse(const char*);
-void gantt_diagram_free(GanttDiagram*);
-JourneyDiagram *journey_parse(const char*);
-KanbanDiagram *kanban_parse(const char*);
-SequenceDiagram *sequence_parse(const char*);
-void sequence_diagram_free(SequenceDiagram*);
-TimelineDiagram *timeline_parse(const char*);
+GanttDiagram *gantt_parse(const char *);
+void gantt_diagram_free(GanttDiagram *);
+JourneyDiagram *journey_parse(const char *);
+KanbanDiagram *kanban_parse(const char *);
+SequenceDiagram *sequence_parse(const char *);
+void sequence_diagram_free(SequenceDiagram *);
+TimelineDiagram *timeline_parse(const char *);
 }
 
 namespace gChart::diagrams {
@@ -29,9 +29,9 @@ namespace {
 
 using namespace gUIkits;
 const char *value(const char *text) { return text ? text : ""; }
-const Color white{1.0f, 1.0f, 1.0f, 1.0f};
 
-Element *kanban(Box &box, const Source &sample) {
+DiagramScene kanban(const Box *box, const Source &sample,
+                    const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<kanban_parse, kanban_free_diagram>(sample);
   if (!diagram->root || !diagram->root->children) throw std::runtime_error("Kanban has no columns");
   constexpr float gutter = 16;
@@ -45,27 +45,33 @@ Element *kanban(Box &box, const Source &sample) {
     max_cards = (std::max)(max_cards, cards);
   }
   const float w = (std::max)(190.0f, (diagram_width - 44 - gutter * (count - 1)) / count);
-  Diagram view(box, 44 + count * w + (count - 1) * gutter,
+  Diagram view(box, theme, 44 + count * w + (count - 1) * gutter,
                (std::max)(280.0f, 116.0f + max_cards * 57));
   std::size_t index = 0;
   for (auto *column = diagram->root->children; column; column = column->next, ++index, x += w + gutter) {
-    view.rect(x, 22, w, view.height - 44, Diagram::surface);
-    view.rect(x, 22, w, 40, Diagram::series(index));
-    view.text(value(column->label), x + 12, 34, 14, white, true);
+    const std::string col_label = value(column->label);
+    view.rect(x, 22, w, view.height - 44, view.surface());
+    view.rect(x, 22, w, 40, view.series(index));
+    view.text(col_label, x + 12, 34, 14, view.on_accent(), true);
     float y = 76;
-    for (auto *card = column->children; card; card = card->next, y += 57) {
-      view.rect(x + 9, y, w - 18, 44, white, Diagram::rule);
-      view.center(value(card->label), x + w / 2, y + 22, 14);
+    std::size_t cidx = 0;
+    for (auto *card = column->children; card; card = card->next, y += 57, ++cidx) {
+      const std::string label = value(card->label);
+      const std::string cid = (card->id && *card->id) ? std::string(card->id) : label;
+      view.rect(x + 9, y, w - 18, 44, view.card(), view.rule());
+      view.center(label, x + w / 2, y + 22, 14, view.ink());
+      view.hit_box(cid, col_label, label, x + 9, y, w - 18, 44, static_cast<double>(cidx));
     }
   }
-  return view.mount();
+  return view.finish();
 }
 
-Element *timeline(Box &box, const Source &sample) {
+DiagramScene timeline(const Box *box, const Source &sample,
+                      const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<timeline_parse, timeline_free_diagram>(sample);
   struct Period { const TimelinePeriod *period; std::size_t section; };
   std::vector<Period> periods;
-  std::vector<const char*> sections;
+  std::vector<const char *> sections;
   std::size_t max_events = 0;
   for (auto *section = diagram->sections; section; section = section->next) {
     const std::size_t index = sections.size();
@@ -79,32 +85,38 @@ Element *timeline(Box &box, const Source &sample) {
   }
   if (periods.empty()) throw std::runtime_error("Timeline has no dates");
   const float band = (std::max)(170.0f, (diagram_width - 40) / periods.size());
-  Diagram view(box, 40 + periods.size() * band, (std::max)(270.0f, 144.0f + max_events * 42));
-  view.center(value(diagram->title), view.width / 2, 30, 18, Diagram::ink, true);
-  view.line(26, 100, view.width - 26, 100, Diagram::rule, 2);
+  Diagram view(box, theme, 40 + periods.size() * band, (std::max)(270.0f, 144.0f + max_events * 42));
+  view.center(value(diagram->title), view.width / 2, 30, 18, view.ink(), true);
+  view.line(26, 100, view.width - 26, 100, view.rule(), 2);
   std::size_t previous = sections.size();
   for (std::size_t i = 0; i < periods.size(); ++i) {
     const auto &entry = periods[i];
     const float x = 20 + band * (i + 0.5f);
-    const auto color = Diagram::series(entry.section);
+    const auto color = view.series(entry.section);
     if (entry.section != previous)
       view.text(sections[entry.section], x - band / 2 + 12, 52, 13, color, true);
     previous = entry.section;
-    view.center(value(entry.period->title), x, 80, 14, Diagram::ink, true);
+    const std::string ptitle = value(entry.period->title);
+    view.center(ptitle, x, 80, 14, view.ink(), true);
     view.commands.draw_circle(x, 100, 5, Paint::solid(color), Paint::none(), 0);
     float y = 120;
-    for (auto *event = entry.period->events; event; event = event->next, y += 42) {
-      view.rect(x - band / 2 + 9, y, band - 18, 36, Diagram::surface);
-      view.center(value(event->text), x, y + 18, 13);
+    std::size_t eidx = 0;
+    for (auto *event = entry.period->events; event; event = event->next, y += 42, ++eidx) {
+      const std::string etext = value(event->text);
+      view.rect(x - band / 2 + 9, y, band - 18, 36, view.surface(), view.rule());
+      view.center(etext, x, y + 18, 13, view.ink());
+      view.hit_box(ptitle + ":" + std::to_string(eidx), ptitle, etext,
+                   x - band / 2 + 9, y, band - 18, 36, static_cast<double>(i));
     }
   }
-  return view.mount();
+  return view.finish();
 }
 
-Element *journey(Box &box, const Source &sample) {
+DiagramScene journey(const Box *box, const Source &sample,
+                     const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<journey_parse, journey_free_diagram>(sample);
-  std::vector<std::pair<const JourneyTask*, std::size_t>> tasks;
-  std::vector<const char*> sections;
+  std::vector<std::pair<const JourneyTask *, std::size_t>> tasks;
+  std::vector<const char *> sections;
   for (auto *section = diagram->sections; section; section = section->next) {
     const auto index = sections.size();
     sections.push_back(value(section->title));
@@ -112,39 +124,42 @@ Element *journey(Box &box, const Source &sample) {
   }
   if (tasks.empty()) throw std::runtime_error("Journey has no tasks");
   const float band = (std::max)(116.0f, (diagram_width - 72) / tasks.size());
-  Diagram view(box, 72 + tasks.size() * band, 340);
-  view.center(value(diagram->title), view.width / 2, 28, 18, Diagram::ink, true);
+  Diagram view(box, theme, 72 + tasks.size() * band, 340);
+  view.center(value(diagram->title), view.width / 2, 28, 18, view.ink(), true);
   for (int score = 1; score <= 5; ++score) {
     const float y = 248 - score * 28;
-    view.center(std::to_string(score), 22, y, 12, Diagram::muted);
+    view.center(std::to_string(score), 22, y, 12, view.muted());
     view.line(36, y, view.width - 36, y);
   }
   std::size_t previous = sections.size();
   float prior_x = 0, prior_y = 0;
   for (std::size_t i = 0; i < tasks.size(); ++i) {
     const auto [task, section] = tasks[i];
-    const auto color = Diagram::series(section);
+    const auto color = view.series(section);
     const float x = 36 + (i + 0.5f) * band;
     const float y = 248 - std::clamp(task->score, 1, 5) * 28;
     if (section != previous) view.text(sections[section], x - band / 2 + 8, 56, 14, color, true);
     previous = section;
-    if (i > 0) view.line(prior_x, prior_y, x, y, Diagram::muted, 1.5f);
+    if (i > 0) view.line(prior_x, prior_y, x, y, view.muted(), 1.5f);
     prior_x = x;
     prior_y = y;
-    view.commands.draw_circle(x, y, 6, Paint::solid(color), Paint::solid(white), 1);
-    view.rect(x - band / 2 + 5, 252, band - 10, 64, Diagram::surface);
-    view.center(value(task->title), x, 270, 13, Diagram::ink, true);
+    view.commands.draw_circle(x, y, 6, Paint::solid(color), Paint::solid(view.card()), 1);
+    view.rect(x - band / 2 + 5, 252, band - 10, 64, view.surface(), view.rule());
+    const std::string title = value(task->title);
+    view.center(title, x, 270, 13, view.ink(), true);
     std::string actors;
     for (int a = 0; a < task->actor_count; ++a) {
       if (a) actors += ", ";
       actors += value(task->actors[a]);
     }
-    view.center(actors, x, 293, 12, Diagram::muted);
+    view.center(actors, x, 293, 12, view.muted());
+    view.hit_box(title, sections[section], title, x - band / 2 + 5, 252, band - 10, 64,
+                 static_cast<double>(task->score));
   }
-  return view.mount();
+  return view.finish();
 }
 
-void ordered_messages(const SequenceStatement *first, std::vector<const SequenceStatement*> &rows) {
+void ordered_messages(const SequenceStatement *first, std::vector<const SequenceStatement *> &rows) {
   for (auto *stmt = first; stmt; stmt = stmt->next) {
     if (stmt->type == SequenceStatement::SEQ_STMT_SIGNAL || stmt->type == SequenceStatement::SEQ_STMT_NOTE ||
         stmt->type == SequenceStatement::SEQ_STMT_BLOCK)
@@ -156,39 +171,46 @@ void ordered_messages(const SequenceStatement *first, std::vector<const Sequence
   }
 }
 
-Element *sequence(Box &box, const Source &sample) {
+DiagramScene sequence(const Box *box, const Source &sample,
+                      const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<sequence_parse, sequence_diagram_free>(sample);
-  std::vector<const SequenceParticipant*> participants;
+  std::vector<const SequenceParticipant *> participants;
   for (auto *p = diagram->participants; p; p = p->next) participants.push_back(p);
   if (participants.empty()) throw std::runtime_error("Sequence has no participants");
   std::reverse(participants.begin(), participants.end());
-  std::vector<const SequenceStatement*> rows;
+  std::vector<const SequenceStatement *> rows;
   ordered_messages(diagram->statements, rows);
   constexpr float row_height = 51;
   const float band = (std::max)(160.0f, (diagram_width - 50) / participants.size());
-  Diagram view(box, 50 + participants.size() * band, (std::max)(260.0f, 104.0f + rows.size() * row_height));
+  Diagram view(box, theme, 50 + participants.size() * band, (std::max)(260.0f, 104.0f + rows.size() * row_height));
   std::unordered_map<std::string, float> positions;
   for (std::size_t i = 0; i < participants.size(); ++i) {
     const auto *participant = participants[i];
     const float x = 25 + (i + 0.5f) * band;
-    positions.emplace(value(participant->id), x);
+    const std::string pid = value(participant->id);
+    const std::string plabel = participant->label ? participant->label : pid;
+    positions.emplace(pid, x);
     view.line(x, 64, x, view.height - 25);
-    view.rect(x - 60, 22, 120, 42, Diagram::surface, Diagram::rule);
-    view.center(participant->label ? participant->label : value(participant->id),
-                x, 43, 14, Diagram::ink, true);
+    view.rect(x - 60, 22, 120, 42, view.surface(), view.rule());
+    view.center(plabel, x, 43, 14, view.ink(), true);
+    view.hit_box(pid, "participant", plabel, x - 60, 22, 120, 42, static_cast<double>(i));
   }
   float y = 92;
+  std::size_t step_idx = 0;
   for (const auto *stmt : rows) {
     if (stmt->type == SequenceStatement::SEQ_STMT_BLOCK) {
       const auto &block = stmt->data.block;
-      view.rect(16, y - 12, view.width - 32, 25, Diagram::surface);
-      view.center(value(block.text), view.width / 2, y, 12, Diagram::muted);
+      view.rect(16, y - 12, view.width - 32, 25, view.surface());
+      view.center(value(block.text), view.width / 2, y, 12, view.muted());
     } else if (stmt->type == SequenceStatement::SEQ_STMT_NOTE) {
       const auto &note = stmt->data.note;
       const auto center = positions.at(value(note.actor));
       const auto width = view.measure(value(note.text)).width + 18;
-      view.rect(center - width / 2, y - 10, width, 28, Color::from_hex("#fff0d6"), Diagram::rule);
-      view.center(value(note.text), center, y + 4, 13);
+      const Color note_fill = view.is_dark() ? Color::from_hex("#3b2f1a") : Color::from_hex("#fff0d6");
+      view.rect(center - width / 2, y - 10, width, 28, note_fill, view.rule());
+      view.center(value(note.text), center, y + 4, 13, view.ink());
+      view.hit_box("note-" + std::to_string(step_idx), "note", value(note.text),
+                   center - width / 2, y - 10, width, 28, static_cast<double>(step_idx));
     } else {
       const auto &signal = stmt->data.signal;
       const float from = positions.at(value(signal.from)), to = positions.at(value(signal.to));
@@ -196,19 +218,26 @@ Element *sequence(Box &box, const Source &sample) {
       const bool dashed = type == SEQ_SIGNAL_DOTTED || type == SEQ_SIGNAL_DOTTED_OPEN ||
           type == SEQ_SIGNAL_DOTTED_CROSS || type == SEQ_SIGNAL_DOTTED_POINT || type == SEQ_SIGNAL_BIDIR_DOTTED;
       if (from == to) {
-        view.line(from, y, from + 27, y, Diagram::accent, 1.5f);
-        view.line(from + 27, y, from + 27, y + 16, Diagram::accent, 1.5f);
+        view.line(from, y, from + 27, y, view.accent(), 1.5f);
+        view.line(from + 27, y, from + 27, y + 16, view.accent(), 1.5f);
         view.arrow(from + 27, y + 16, from, y + 16);
       } else {
-        view.arrow(from, y + 4, to, y + 4, Diagram::accent, dashed);
+        view.arrow(from, y + 4, to, y + 4, view.accent(), dashed);
         if (type == SEQ_SIGNAL_BIDIR_SOLID || type == SEQ_SIGNAL_BIDIR_DOTTED)
-          view.arrow(to, y + 10, from, y + 10, Diagram::accent, dashed);
+          view.arrow(to, y + 10, from, y + 10, view.accent(), dashed);
       }
-      view.center(value(signal.message), (from + to) / 2, y - 11, 13);
+      const std::string msg = value(signal.message);
+      view.center(msg, (from + to) / 2, y - 11, 13, view.ink());
+      const float bx = (std::min)(from, to);
+      const float bw = (std::max)(40.0f, std::abs(to - from));
+      view.hit_box("msg-" + std::to_string(step_idx),
+                   std::string(value(signal.from)) + "->" + value(signal.to),
+                   msg, bx, y - 22, bw, 32, static_cast<double>(step_idx));
     }
+    ++step_idx;
     y += row_height;
   }
-  return view.mount();
+  return view.finish();
 }
 
 double civil_day(std::string_view date) {
@@ -248,7 +277,8 @@ double task_end(std::string_view end, double start) {
   return civil_day(end);
 }
 
-Element *gantt(Box &box, const Source &sample) {
+DiagramScene gantt(const Box *box, const Source &sample,
+                   const charts::ui::ChartThemeTokens &theme) {
   const auto diagram = parse_mermaid<gantt_parse, gantt_diagram_free>(sample);
   struct Task { const GanttTask *value; const char *section; double start, end; };
   std::vector<Task> tasks;
@@ -288,9 +318,9 @@ Element *gantt(Box &box, const Source &sample) {
   }
   if (tasks.empty()) throw std::runtime_error("Gantt has no tasks");
   constexpr float chart_x = 164, row_height = 36, heading_height = 26;
-  Diagram view(box, diagram_width, (std::max)(275.0f,
+  Diagram view(box, theme, diagram_width, (std::max)(275.0f,
       106.0f + tasks.size() * row_height + headings * heading_height));
-  view.center(value(diagram->title), view.width / 2, 30, 18, Diagram::ink, true);
+  view.center(value(diagram->title), view.width / 2, 30, 18, view.ink(), true);
   const float span = view.width - chart_x - 32;
   const double duration = (std::max)(1.0, last - first);
   const auto x = [&](double day) { return chart_x + span * static_cast<float>((day - first) / duration); };
@@ -299,41 +329,50 @@ Element *gantt(Box &box, const Source &sample) {
     const float px = x(day);
     view.line(px, 75, px, view.height - 26);
     view.center(day == first && !initial_date.empty() ? initial_date : "+" + std::to_string(int(day - first)) + "d",
-                px, 65, 12, Diagram::muted);
+                px, 65, 12, view.muted());
   }
   float y = 94;
+  std::string current_section;
   for (const auto &task : tasks) {
     if (*task.section) {
-      view.rect(12, y - 4, view.width - 24, 20, Diagram::surface);
-      view.text(task.section, 22, y - 3, 13, Diagram::muted, true);
+      current_section = task.section;
+      view.rect(12, y - 4, view.width - 24, 20, view.surface());
+      view.text(task.section, 22, y - 3, 13, view.muted(), true);
       y += heading_height;
     }
-    view.text(value(task.value->name), 28, y, 14);
-    const auto color = task.value->status & GANTT_STATUS_CRIT ? Diagram::series(2)
-                      : task.value->status & GANTT_STATUS_DONE ? Diagram::series(1)
-                      : task.value->status & GANTT_STATUS_ACTIVE ? Diagram::accent : Diagram::muted;
+    const std::string tname = value(task.value->name);
+    const std::string tid = (task.value->id && *task.value->id) ? std::string(task.value->id) : tname;
+    view.text(tname, 28, y, 14, view.ink());
+    const auto color = task.value->status & GANTT_STATUS_CRIT ? view.series(2)
+                      : task.value->status & GANTT_STATUS_DONE ? view.series(1)
+                      : task.value->status & GANTT_STATUS_ACTIVE ? view.accent() : view.muted();
     if (task.value->status & GANTT_STATUS_MILESTONE) {
       const float px = x(task.end), py = y + 8;
       char path[96];
       gUIkits::graphics::format_svg_path(path, sizeof(path), "M %.3f %.3f l 7 7 l -7 7 l -7 -7 Z", px, py - 7);
       view.commands.fill_path(path, Paint::solid(color));
+      view.hit_box(tid, current_section, tname, px - 10, py - 10, 20, 20, task.end - task.start);
     } else {
-      view.rect(x(task.start), y - 2, (std::max)(3.0f, x(task.end) - x(task.start)), 22, color);
+      const float bx = x(task.start);
+      const float bw = (std::max)(3.0f, x(task.end) - bx);
+      view.rect(bx, y - 2, bw, 22, color);
+      view.hit_box(tid, current_section, tname, bx, y - 2, bw, 22, task.end - task.start);
     }
     y += row_height;
   }
-  return view.mount();
+  return view.finish();
 }
 
 } // namespace
 
-Element *mermaid_story(Box &box, const Source &sample) {
+DiagramScene build_mermaid_story_scene(const Box *box, const Source &sample,
+                                       const charts::ui::ChartThemeTokens &theme) {
   switch (sample.kind) {
-  case Kind::Gantt: return gantt(box, sample);
-  case Kind::Journey: return journey(box, sample);
-  case Kind::Kanban: return kanban(box, sample);
-  case Kind::Sequence: return sequence(box, sample);
-  case Kind::Timeline: return timeline(box, sample);
+  case Kind::Gantt: return gantt(box, sample, theme);
+  case Kind::Journey: return journey(box, sample, theme);
+  case Kind::Kanban: return kanban(box, sample, theme);
+  case Kind::Sequence: return sequence(box, sample, theme);
+  case Kind::Timeline: return timeline(box, sample, theme);
   default: throw std::logic_error("Unknown Mermaid sequence or schedule");
   }
 }

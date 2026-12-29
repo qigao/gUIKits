@@ -1,7 +1,9 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/event.h>
-#include <gUIkits/widget.h>
+#include <gUIkits/core/widget.h>
 
 #include <functional>
 #include <stdexcept>
@@ -17,7 +19,7 @@ namespace gUIkits {
 /// input goes through the one Box EventDispatcher on the UI owner thread.
 /// Plugin code must not retain Element or RenderCommandList references beyond
 /// the callback; widget ownership remains with Box.
-class NativeCanvasWidget : public Widget {
+class GUIKITS_API NativeCanvasWidget : public Widget {
 public:
   struct Callbacks {
     using Paint = std::function<void(const Element &, RenderCommandList &)>;

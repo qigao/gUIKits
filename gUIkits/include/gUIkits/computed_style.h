@@ -7,8 +7,11 @@
 #ifndef GUIKITS_COMPUTED_STYLE_H
 #define GUIKITS_COMPUTED_STYLE_H
 
+#include <gUIkits/export.h>
+
 #include "types.h"
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <cmath>
@@ -27,6 +30,145 @@ enum class TextTransform {
   Uppercase,
   Lowercase,
   Capitalize,
+};
+
+enum class ObjectFit : uint8_t {
+  Contain,
+  Cover,
+  Fill,
+  None,
+  ScaleDown,
+};
+
+enum class ObjectPositionEdge : uint8_t {
+  Start,
+  Center,
+  End,
+};
+
+struct ObjectPositionAxis {
+  ObjectPositionEdge edge = ObjectPositionEdge::Center;
+  float offset = 0.0f;
+  bool has_offset = false;
+  bool offset_is_percent = false;
+
+  bool operator==(const ObjectPositionAxis& other) const {
+    return edge == other.edge && offset == other.offset &&
+           has_offset == other.has_offset &&
+           offset_is_percent == other.offset_is_percent;
+  }
+};
+
+struct ObjectPosition {
+  ObjectPositionAxis x;
+  ObjectPositionAxis y;
+
+  bool operator==(const ObjectPosition& other) const {
+    return x == other.x && y == other.y;
+  }
+};
+
+enum class LineHeightKind : uint8_t {
+  Normal,
+  Number,
+  Length,
+  Percentage,
+  Em,
+};
+
+struct LineHeight {
+  LineHeightKind kind = LineHeightKind::Normal;
+  float value = 0.0f;
+
+  bool operator==(const LineHeight& other) const {
+    return kind == other.kind && value == other.value;
+  }
+};
+
+enum class TextAlignLast : uint8_t {
+  Auto,
+  Left,
+  Center,
+  Right,
+  Justify,
+  Start,
+  End,
+};
+
+enum TextDecorationLine : uint8_t {
+  TextDecorationNone = 0,
+  TextDecorationUnderline = 1 << 0,
+  TextDecorationOverline = 1 << 1,
+  TextDecorationLineThrough = 1 << 2,
+};
+
+enum class TextLengthKind : uint8_t {
+  Auto,
+  Length,
+  Percentage,
+};
+
+struct TextLength {
+  TextLengthKind kind = TextLengthKind::Auto;
+  float value = 0.0f;
+
+  bool operator==(const TextLength& other) const {
+    return kind == other.kind && value == other.value;
+  }
+};
+
+struct TextDecorationStyle {
+  uint8_t lines = TextDecorationNone;
+  std::optional<Color> color;
+  BorderStyle style = BorderStyle::Solid;
+  TextLength thickness;
+  TextLength underline_offset;
+
+  bool operator==(const TextDecorationStyle& other) const {
+    return lines == other.lines && color == other.color &&
+           style == other.style && thickness == other.thickness &&
+           underline_offset == other.underline_offset;
+  }
+};
+
+enum class VerticalAlign : uint8_t {
+  Auto,
+  Top,
+  Middle,
+  Bottom,
+};
+
+enum class WhiteSpace : uint8_t {
+  Normal,
+  NoWrap,
+  Pre,
+  PreWrap,
+  PreLine,
+  BreakSpaces,
+};
+
+enum class TextWrapMode : uint8_t {
+  Wrap,
+  NoWrap,
+};
+
+enum class OverflowWrap : uint8_t {
+  Normal,
+  BreakWord,
+  Anywhere,
+};
+
+enum class WordBreak : uint8_t {
+  Normal,
+  BreakAll,
+  KeepAll,
+  BreakWord,
+};
+
+enum class TextOverflow : uint8_t {
+  None,
+  Clip,
+  Ellipsis,
 };
 
 struct AnimationStyleEntry {
@@ -77,6 +219,7 @@ struct BackgroundMetadata {
   std::string size;
   std::string repeat;
   std::string origin;
+  std::string clip;
 
   void clear_gradient() {
     gradient_type = "linear";
@@ -92,6 +235,7 @@ struct BackgroundMetadata {
     size.clear();
     repeat.clear();
     origin.clear();
+    clip.clear();
   }
 };
 
@@ -111,7 +255,32 @@ struct FilterDropShadow {
   }
 };
 
-struct TransitionLonghands {
+struct PseudoElementStyle {
+  bool has_content = false;
+  std::string content;
+  std::string display;
+  std::optional<Color> background_color;
+  std::optional<Color> color;
+  std::optional<Color> border_color;
+  std::string border_width;
+  std::string opacity;
+  std::string width;
+  std::string height;
+  std::string left;
+  std::string right;
+  std::string top;
+  std::string bottom;
+  std::string inset;
+  std::string font_size;
+  std::string border_radius;
+
+  bool has_visible_content() const {
+    return has_content || background_color.has_value() ||
+           !border_width.empty();
+  }
+};
+
+struct GUIKITS_API TransitionLonghands {
   std::string property;
   std::string duration;
   std::string delay;
@@ -163,6 +332,23 @@ struct CssSize {
   std::string expression;
 };
 
+enum class ContainerType : uint8_t {
+  None,
+  InlineSize,
+};
+
+enum class PointerEvents : uint8_t {
+  Auto,
+  None,
+};
+
+enum class GridAutoFlow : uint8_t {
+  Row,
+  Column,
+  RowDense,
+  ColumnDense,
+};
+
 struct LayoutStyle {
   FlexWrap flex_wrap = FlexWrap::NoWrap;
   bool has_flex_wrap = false;
@@ -175,6 +361,10 @@ struct LayoutStyle {
   float flex_basis = 0.0f;
   bool has_align_self = false;
   AlignSelf align_self = AlignSelf::Auto;
+  bool has_justify_self = false;
+  AlignSelf justify_self = AlignSelf::Auto;
+  JustifyContent align_content = JustifyContent::Start;
+  AlignItems justify_items = AlignItems::Stretch;
   bool has_aspect_ratio = false;
   float aspect_ratio = 0.0f;
   CssSize min_width;
@@ -183,6 +373,15 @@ struct LayoutStyle {
   CssSize max_height;
   CssSize row_gap;
   CssSize column_gap;
+  std::string grid_template_columns;
+  std::string grid_template_rows;
+  std::string grid_template_areas;
+  GridAutoFlow grid_auto_flow = GridAutoFlow::Row;
+  std::string grid_auto_columns;
+  std::string grid_auto_rows;
+  std::string grid_column;
+  std::string grid_row;
+  std::string grid_area;
 };
 
 /**
@@ -193,7 +392,16 @@ struct LayoutStyle {
  * 2. 所有元素共享的通用属性
  * 3. Widget 特定属性通过 CSS variables
  */
-struct ComputedStyle {
+struct GUIKITS_API ComputedStyle {
+  // Presence on this element, independent of the value and of inheritance.
+  // A transparent fill, a black foreground or a zero width can be intentional.
+  enum Declaration : uint8_t {
+    Background = 1, Foreground = 2, BorderColor = 4, BorderWidth = 8,
+    BorderRadius = 16, FontSize = 32, Padding = 64
+  };
+  uint8_t declarations = 0;
+  bool declares(Declaration property) const { return (declarations & property) != 0; }
+
   // ========== 盒模型 ==========
   BoxSizing box_sizing = BoxSizing::ContentBox;
   CssSize width_size;
@@ -212,6 +420,11 @@ struct ComputedStyle {
 
   // ========== 颜色 ==========
   Color background_color{1.0f, 1.0f, 1.0f, 0.0f};  // transparent white
+  std::optional<Color> accent_color;
+  std::optional<Color> caret_color;
+  std::optional<Color> placeholder_color;
+  std::optional<Color> selection_background_color;
+  std::optional<Color> selection_color;
   Color text_color{0.0f, 0.0f, 0.0f, 1.0f};        // black
   Color border_color{0.0f, 0.0f, 0.0f, 1.0f};      // black
   Color border_colors[4] = {
@@ -251,11 +464,22 @@ struct ComputedStyle {
   UnicodeBidi unicode_bidi = UnicodeBidi::Normal;
   TextAlign text_align = TextAlign::Left;
   bool has_text_align = false;
+  TextAlignLast text_align_last = TextAlignLast::Auto;
+  LineHeight line_height;
+  TextDecorationStyle text_decoration;
   TextTransform text_transform = TextTransform::None;
   float letter_spacing = 0.0f;
   float word_spacing = 0.0f;
   float text_indent = 0.0f;
   float tab_size = 8.0f;
+  bool tabular_nums = false;
+  VerticalAlign vertical_align = VerticalAlign::Auto;
+  WhiteSpace white_space = WhiteSpace::Normal;
+  TextWrapMode text_wrap_mode = TextWrapMode::Wrap;
+  OverflowWrap overflow_wrap = OverflowWrap::Normal;
+  WordBreak word_break = WordBreak::Normal;
+  TextOverflow text_overflow = TextOverflow::None;
+  int line_clamp = 0;
   bool has_text_shadow = false;
   TextShadow text_shadow;
   std::vector<TextShadow> text_shadows;
@@ -264,12 +488,14 @@ struct ComputedStyle {
   Display display = Display::Block;
   Position position = Position::Static;
 
-  // Flexbox
+  // Flexbox & Grid
   FlexDirection flex_direction = FlexDirection::Row;
   JustifyContent justify_content = JustifyContent::Start;
   AlignItems align_items = AlignItems::Stretch;
   float gap = 0;
   LayoutStyle layout;
+  ContainerType container_type = ContainerType::None;
+  std::vector<std::string> container_names;
 
   // Position offsets (NAN = auto)
   float top = NAN;
@@ -287,16 +513,23 @@ struct ComputedStyle {
   float group_gaussian5 = 0.0f;
   // Non-inherited logical radius; zero is identity. Surface admission is separate.
   float group_blur = 0.0f;
-  // CSS filter: opacity(...) and drop-shadow(...) typed values.
+  // Optional normalized paint input for an application-defined drawing.
+  float motion_progress = 0.0f;
+  // CSS filter: opacity(...), blur(...) and drop-shadow(...) typed values.
   bool has_filter_opacity = false;
   float filter_opacity = 1.0f;
+  std::string filter_blur;
+  std::string backdrop_blur;
   FilterDropShadow filter_drop_shadow;
+  std::string clip_path;
   Visibility visibility = Visibility::Visible;
 
   // Native image-tint parameters; no CSS literal or backend effect admission yet.
   // Unitless strength and normalized RGBA multipliers, both non-inherited.
   float image_tint_strength = 0.0f;
   Color image_tint_color{1.0f, 1.0f, 1.0f, 1.0f};
+  ObjectFit object_fit = ObjectFit::Contain;
+  ObjectPosition object_position;
 
   // Transform
   float transform_x = 0;
@@ -312,12 +545,29 @@ struct ComputedStyle {
   bool transform_origin_x_percent = true;
   bool transform_origin_y_percent = true;
 
-  // Overflow
+  // Overflow & Scroll
   Overflow overflow_x = Overflow::Visible;
   Overflow overflow_y = Overflow::Visible;
+  std::string scroll_padding[4];  // top, right, bottom, left
+  std::string scroll_margin[4];   // top, right, bottom, left
+  std::optional<float> scrollbar_width;
+  std::optional<Color> scrollbar_thumb_color;
+  std::optional<Color> scrollbar_track_color;
+
+  // Host interaction policies
+  PointerEvents pointer_events = PointerEvents::Auto;
+  std::string cursor;
+  std::string appearance;
+  std::string user_select;
+  std::string touch_action;
+  std::string color_scheme;
 
   // Z-index
   int z_index = 0;
+
+  // Generated pseudo-elements (::before / ::after, non-inherited)
+  std::optional<PseudoElementStyle> before_pseudo;
+  std::optional<PseudoElementStyle> after_pseudo;
 
   // ========== Transitions ==========
   std::string transition;  // CSS transition shorthand
@@ -366,6 +616,11 @@ struct ComputedStyle {
    * Hash raw CSS variable entries for render-cache keys.
    */
   uint64_t variables_signature() const;
+
+  /**
+   * Hash typed text typography and text-editing style fields for render-cache keys.
+   */
+  uint64_t text_style_signature() const;
 };
 
 } // namespace gUIkits

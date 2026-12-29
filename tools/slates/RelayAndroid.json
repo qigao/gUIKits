@@ -12,13 +12,13 @@
       "kind": "shared",
       "when": { "os": "android", "arch": "arm64", "features": ["relay-android"] },
       "sources": { "files": [
-        "${envPath:RELAY_SOURCE_ROOT}/sip/softphone/android/android_host.cpp",
-        "${envPath:RELAY_SOURCE_ROOT}/sip/softphone/profile.cpp",
-        "${envPath:RELAY_SOURCE_ROOT}/sip/softphone/icons.cpp"
+        "${envPath:RELAY_SOURCE_ROOT}/android/android_host.cpp",
+        "${envPath:RELAY_SOURCE_ROOT}/profile.cpp",
+        "${envPath:RELAY_SOURCE_ROOT}/icons.cpp"
       ] },
       "private": {
-        "includeDirs": ["${envPath:RELAY_SOURCE_ROOT}/sip/softphone"],
-        "deps": ["gUIkits_widgets", "gcanvas_renderer", "gcanvas_android_egl", "relay_android_media_sdk", "unicode"],
+        "includeDirs": ["${envPath:RELAY_SOURCE_ROOT}"],
+        "deps": ["gUIkits_mobile_toad", "gUIkits_interaction", "gUIkits_platform", "relay_android_media_sdk", "unicode"],
         "libDirs": ["$vcpkgConfig/lib"],
         "libs": ["android", "log", "dl"],
         "linkFlags": ["-Wl,-z,defs", "-Wl,-z,max-page-size=16384"]

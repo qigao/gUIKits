@@ -1,6 +1,6 @@
-<ui name="ChartFrame" xmlns:attr="urn:guikits:attribute" xmlns:var="urn:guikits:css-variable">
+<ui name="ChartFrame" xmlns:attr="urn:guikits:attribute">
   <figure slot="chart" attr:role="figure" class="flex flex-col relative w-full box-border rounded-lg border bg-card text-card-foreground p-4 gap-4">
-    <figcaption slot="chart-title" class="text-sm font-medium" var:overflow-wrap="anywhere" />
+    <figcaption slot="chart-title" class="text-sm font-medium" />
     <div slot="chart-surface" attr:role="img" class="relative w-full">
       <chart-plot slot="chart-plot" attr:data-renderer="native"
                   class="relative w-full overflow-hidden" />

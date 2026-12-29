@@ -15,6 +15,22 @@ namespace gUIkits::graphics {
 using CanvasHandle = void*;
 using PaintHandle = void*;
 
+// Complete frames are still recorded. This describes the subset that must be
+// rasterized when the preceding frame is available. All units are device pixels.
+struct FrameDamage {
+    int x = 0, y = 0, width = 0, height = 0, scroll_y = 0;
+    int fixed_right = 0; // Non-scrolling pixels at the right edge, e.g. a scrollbar.
+};
+
+enum class DamageResult { Direct, Baseline, Partial };
+
+// Optional interface. Backends without a persistent surface keep end_frame().
+class IncrementalRenderer {
+public:
+    virtual ~IncrementalRenderer() = default;
+    virtual DamageResult end_frame_with_damage(const FrameDamage& damage) = 0;
+};
+
 struct RendererCapabilities {
     bool retained_mode = false;
     bool surface_recreation = false;
@@ -30,6 +46,7 @@ struct RendererCapabilities {
     bool gaussian_layers = false; // fixed physical-pixel Gaussian5 on a subtree
     bool variable_gaussian_layers = false; // bounded logical-radius Gaussian17
     bool local_gaussian_layers = false; // explicitly selected physical tile
+    bool rounded_clip = false; // transformed, intersecting rounded content mask
 };
 
 // Conservative post-transform logical support, not a layout rectangle.
@@ -97,6 +114,9 @@ public:
 
     // Clipping
     virtual void clip_rect(float x, float y, float w, float h) = 0;
+    virtual void clip_rounded_rect(float, float, float, float, float, bool = false) {
+        throw std::logic_error("rounded clipping is unavailable on this renderer");
+    }
     virtual void reset_clip() = 0;
 
     // Global opacity

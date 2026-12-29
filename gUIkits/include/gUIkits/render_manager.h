@@ -7,13 +7,16 @@
 #ifndef GUIKITS_RENDER_MANAGER_H
 #define GUIKITS_RENDER_MANAGER_H
 
+#include <gUIkits/export.h>
+
+#include "backdrop.h"
 #include "render_command.h"
 #include "render_frame.h"
 #include <graphics/types.h>
 
 namespace gUIkits {
 
-class Element;
+class GUIKITS_API Element;
 class Renderer;
 
 /**
@@ -23,9 +26,14 @@ class Renderer;
  * 1. 渲染元素树
  * 2. 渲染 overlay（dropdown、tooltip 等）
  */
-class RenderManager {
+class GUIKITS_API RenderManager {
 public:
   explicit RenderManager(Renderer* renderer) : renderer_(renderer) {}
+
+  void set_backdrop_compositor(BackdropCompositor* compositor) {
+    if (compositor_ && compositor_ != compositor) compositor_->release_scene();
+    compositor_ = compositor;
+  }
 
   // 渲染一帧
   void render_frame(const RenderFrame& frame);
@@ -62,6 +70,7 @@ private:
                        RenderCommandList& commands);
 
   Renderer* renderer_;
+  BackdropCompositor* compositor_ = nullptr;
   RenderCommandCache retained_cache_;
 };
 

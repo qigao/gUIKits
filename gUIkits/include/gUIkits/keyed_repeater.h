@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <cstddef>
 #include <functional>
 #include <memory>
@@ -9,8 +11,8 @@
 
 namespace gUIkits {
 
-class Box;
-class Element;
+class GUIKITS_API Box;
+class GUIKITS_API Element;
 
 struct UiRepeaterResult {
   std::size_t created = 0;
@@ -36,7 +38,7 @@ struct UiRepeaterResult {
  * rolled back when a later callback throws. Callbacks must not mutate the
  * managed container's direct children.
  */
-class UiKeyedRepeater {
+class GUIKITS_API UiKeyedRepeater {
  public:
   static constexpr std::size_t kDefaultKeyCapacity = 1024;
 

@@ -1,0 +1,23 @@
+{
+  "targets": {
+    "guikits_agent_stream": {
+      "kind": "executable",
+      "when": {"os": ["windows", "linux", "macos"]},
+      "sources": {"files": ["main.cpp", "demo.cpp", "gallery.cpp"]},
+      "runtimeBins": ["../../docs/agent_streaming_ui/openui_gallery.md",
+                      "../../docs/agent_streaming_ui/streaming.md",
+                      "../../../gUIkits/examples/fonts/studio-emoji.ttf", "../../../gUIkits/examples/fonts/studio-emoji.tsv", "../../../gUIkits/examples/fonts/OFL-Emoji.txt",
+                      "../../../gUIkits/examples/fonts/studio-ui-sc.otf", "../../../gUIkits/examples/fonts/OFL-Noto.txt"],
+      "private": {"deps": ["release_link", "openui", "json_parser", "gUIkits_platform"]}
+    }
+  },
+  "tests": {
+    "test_guikits_agent_stream": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "sources": {"files": ["test_demo.cpp", "demo.cpp", "gallery.cpp"]},
+      "args": ["$root/openui/docs/agent_streaming_ui/openui_gallery.md"],
+      "private": {"deps": ["openui", "json_parser", "gUIkits"]},
+      "labels": ["example", "openui", "guikits", "integration"]
+    }
+  }
+}

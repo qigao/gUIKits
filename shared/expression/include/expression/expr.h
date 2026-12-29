@@ -1,7 +1,7 @@
 /*
  * Flex Engine - Expression Evaluator
  *
- * Shared MIR-backed math expression evaluator for the DSL.
+ * Shared AST-backed math expression evaluator for the DSL.
  * All math evaluation across the engine should go through this class.
  *
  * Supports:

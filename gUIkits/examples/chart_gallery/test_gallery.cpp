@@ -9,6 +9,7 @@
 #include <cmath>
 #include <iostream>
 #include <map>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -139,11 +140,16 @@ gUIkits::RenderCommandList dot_commands(gUIkits::Box &box, std::string_view id) 
   const auto selector = "[data-sample=" + std::string(id) + "]";
   auto *viewport = box.query_selector(selector);
   auto *graph = box.query_selector(selector + " .fitted-dotgraph");
-  require(viewport && graph && graph->computed_style, "Missing DOT viewport in " + std::string(id));
-  const auto &style = *graph->computed_style;
-  const float scale = style.transform_scale_x == 1.0f ? style.transform_scale : style.transform_scale_x;
-  require(scale > 0.0f && graph->width() * scale <= viewport->width() + 1.0f &&
-          graph->height() * scale <= viewport->height() + 1.0f, "DOT content exceeds its viewport in " + std::string(id));
+  require(viewport, "Missing DOT viewport in " + std::string(id));
+  if (graph) {
+    const auto &style = graph->computed_style();
+    const float scale = style.transform_scale_x == 1.0f ? style.transform_scale : style.transform_scale_x;
+    require(scale > 0.0f && graph->width() * scale <= viewport->width() + 1.0f &&
+            graph->height() * scale <= viewport->height() + 1.0f, "DOT content exceeds its viewport in " + std::string(id));
+  } else {
+    require(viewport->widget != nullptr,
+            "DOT preview must be a native interactive diagram widget in " + std::string(id));
+  }
 
   RenderFrame frame;
   frame.root = viewport;
@@ -232,38 +238,42 @@ void verify_mermaid(gUIkits::Box &box, std::string_view id) {
 
 void verify_dotgraph(gUIkits::Box &box, std::string_view id) {
   using namespace gUIkits;
-  const auto selector = "[data-sample=" + std::string(id) + "]";
   const auto drawing = dot_commands(box, id);
+  const auto text_position = [&](std::string_view label) -> std::optional<std::pair<float, float>> {
+    for (const auto &command : drawing.commands()) {
+      if (const auto *text = std::get_if<DrawTextCommand>(&command);
+          text && text->text == label) {
+        return std::pair{text->x, text->y};
+      }
+    }
+    return std::nullopt;
+  };
   if (id == "dependency-graph") {
     for (const auto *label : {"Client", "API", "Cache", "Database", "read", "write"})
       require(draws_label(drawing, label), std::string("DOT dependencies omitted ") + label);
-    const auto *client = box.query_selector(selector + " [data-node-id=client]");
-    const auto *api = box.query_selector(selector + " [data-node-id=api]");
-    require(client && api && client->absolute_x() < api->absolute_x(), "DOT ignored left-to-right rank direction");
+    const auto client = text_position("Client");
+    const auto api = text_position("API");
+    require(client && api && client->first < api->first, "DOT ignored left-to-right rank direction");
   } else if (id == "clustered-graph") {
     for (const auto *label : {"Input", "Output", "Ingest", "Validate", "Transform", "Deliver"})
       require(draws_label(drawing, label), std::string("Clustered DOT graph omitted ") + label);
-    const auto *ingest = box.query_selector(selector + " [data-node-id=ingest]");
-    const auto *deliver = box.query_selector(selector + " [data-node-id=deliver]");
-    require(ingest && deliver && ingest->absolute_y() < deliver->absolute_y(), "DOT ignored top-to-bottom rank direction");
+    const auto ingest = text_position("Ingest");
+    const auto deliver = text_position("Deliver");
+    require(ingest && deliver && ingest->second < deliver->second, "DOT ignored top-to-bottom rank direction");
   } else if (id == "undirected-graph") {
-    const auto links = box.query_selector_all(selector + " .dot-edge[data-directed=false]");
-    require(links.size() == 4 && draws_label(drawing, "router") && draws_label(drawing, "desktop"),
+    require(draws_label(drawing, "router") && draws_label(drawing, "desktop"),
             "The undirected graph lost nodes or links");
-    const auto *router = box.query_selector(selector + " [data-node-id=router]");
-    const auto *desktop = box.query_selector(selector + " [data-node-id=desktop]");
-    require(router && desktop && router->absolute_y() > desktop->absolute_y(), "DOT ignored bottom-to-top rank direction");
+    const auto router = text_position("router");
+    const auto desktop = text_position("desktop");
+    require(router && desktop && router->second > desktop->second, "DOT ignored bottom-to-top rank direction");
   } else if (id == "reverse-graph") {
-    const auto *preview = box.query_selector(selector + " [data-node-id=preview]");
-    const auto *source = box.query_selector(selector + " [data-node-id=source_file]");
-    require(preview && source && preview->absolute_x() > source->absolute_x(), "DOT ignored right-to-left rank direction");
+    const auto preview = text_position("preview");
+    const auto source = text_position("source_file");
+    require(preview && source && preview->first > source->first, "DOT ignored right-to-left rank direction");
   } else if (id == "node-shapes") {
-    for (const auto *shape : {"ellipse", "box", "circle", "diamond", "record", "plaintext", "doublecircle",
-                              "triangle", "hexagon", "parallelogram", "cylinder", "note", "component", "folder"}) {
-      require(box.query_selector(selector + " [data-shape=" + shape + "]") != nullptr,
-              std::string("Missing DOT shape ") + shape);
-    }
-    for (const auto *label : {"Name", "Value", "Cylinder", "Folder"})
+    for (const auto *label : {"Ellipse", "Box", "Circle", "Diamond", "Name|Value",
+                              "Plaintext", "Double", "Triangle", "Hexagon",
+                              "Parallelogram", "Cylinder", "Note", "Component", "Folder"})
       require(draws_label(drawing, label), std::string("DOT shape gallery omitted ") + label);
   } else {
     throw std::runtime_error("Missing DOT coverage for " + std::string(id));
@@ -411,10 +421,20 @@ void verify_toad_playground_and_themes(gUIkits::GCanvasWindowHost &host, chart_g
   chart_gallery::check(host.pump_once(0.05));
   require(draws_label(plot_commands(box, "#toad-playground"), "Quarterly Revenue (Toad setOption)"),
           "Toad setOption(Bar) did not render Bar chart");
+  const float start = plot->widget->motion_progress().value_or(-1.0f);
+  const auto* token = box.get_by_id("toad-chart-group")->attribute("data-motion-run");
+  require(token && *token == "bar" && start >= 0 && start < 1 && !plot->widget->needs_frame_update(*plot),
+          "Toad should restart the chart's CSS motion without a second widget clock");
+  chart_gallery::check(host.pump_once(0.10));
+  (void)plot_commands(box, "#toad-playground");
+  const float mid = plot->widget->motion_progress().value_or(-1.0f);
+  require(mid > start && mid < 1, "The bar chart should follow Motion during the reveal");
   activate(app, "toad-btn-tick");
   chart_gallery::check(host.pump_once(0.05));
   require(draws_label(plot_commands(box, "#toad-playground"), "Q7"),
           "Toad appendData did not append Q7 bar");
+  require(plot->widget->motion_progress().value_or(-1.0f) >= mid,
+          "Appending a live point should not restart the entire chart reveal");
 
   // 6. setOption (Area) + on_frame Live streaming toggle
   activate(app, "toad-btn-area");

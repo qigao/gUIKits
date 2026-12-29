@@ -40,7 +40,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "icons.cpp", "profile.cpp"] },
       "private": {
-        "deps": ["release_link", "gUIkits", "softphone_sip_messaging"],
+        "deps": ["release_link", "gUIkits_platform", "softphone_sip_messaging"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -51,10 +51,10 @@
           "outputs": ["$builddir/bin/relay_assets/softphone.xml"]
         },
         {
-          "name": "stage_relay_styles",
+          "name": "stage_relay_css",
           "builtin": "copy_if_different",
-          "inputs": ["softphone.styles.json"],
-          "outputs": ["$builddir/bin/relay_assets/softphone.styles.json"]
+          "inputs": ["softphone.css"],
+          "outputs": ["$builddir/bin/relay_assets/softphone.css"]
         },
         {
           "name": "stage_relay_remote_video",
@@ -77,7 +77,7 @@
       "sources": { "files": ["test_interactions.cpp", "icons.cpp", "profile.cpp"] },
       "private": {
         "deps": [
-          "gUIkits",
+          "gUIkits_platform",
           "softphone_sip_messaging"
         ],
         "includeDirs": [

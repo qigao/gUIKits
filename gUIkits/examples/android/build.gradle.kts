@@ -29,7 +29,7 @@ plugins {
 abstract class StageSlateJni : DefaultTask() {
     @get:Inject abstract val exec: ExecOperations
     @get:Inject abstract val files: FileSystemOperations
-    @get:Input abstract val preset: Property<String>
+    @get:Input abstract val features: Property<String>
     @get:Input abstract val slateTarget: Property<String>
     @get:Input abstract val abi: Property<String>
     @get:Internal abstract val repo: DirectoryProperty
@@ -81,9 +81,15 @@ abstract class StageSlateJni : DefaultTask() {
             exec.exec {
                 workingDir(repo.get().asFile)
                 environment(environment)
-                commandLine("slate", "install", "--preset", preset.get(), "--target", slateTarget.get(),
+                val command = mutableListOf("slate")
+                if (features.get().isNotEmpty()) {
+                    command.addAll(listOf("exec", "with-options", "--", "install", "--features", features.get()))
+                } else {
+                    command.add("install")
+                }
+                commandLine(command + listOf("--preset", "android-ndk-arm64", "--target", slateTarget.get(),
                     "--build-dir", nativeBuild.get().asFile.path, "--prefix", runtime.path,
-                    "--components", "runtime")
+                    "--components", "runtime"))
             }
             stageLibraries(runtime)
         } finally {
@@ -144,7 +150,9 @@ abstract class PublishReleaseBundle : DefaultTask() {
                 .map { it.name.removePrefix(prefix) }.toSet()
             val required = mutableSetOf("lib${slateTarget.get()}.so", "libc++_shared.so")
             if (slateTarget.get() == "guikits_android_camera_preview") required.add("libsalts.so")
-            else required.add("libgUIkits.so")
+            check(libs.none { it == "libgUIkits.so" || it == "libgUIkits_toad.so" }) {
+                "Package the static gUIkits core and adapter in the JNI library"
+            }
             check(libs.containsAll(required)) { "Missing release libraries: ${required - libs}" }
             val symbols = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/$abi"
             for (lib in libs) {
@@ -177,12 +185,13 @@ abstract class PublishAndroidApk : DefaultTask() {
     }
 }
 
-data class SlateAndroidApp(val preset: String, val target: String, val output: String, val apk: String)
+data class SlateAndroidApp(val target: String, val output: String, val apk: String, val features: String = "")
 
 val apps = mapOf(
-    "camera-preview" to SlateAndroidApp("media-android-camera", "guikits_android_camera_preview", "camera-preview", "camera-preview-debug.apk"),
-    "telemoji" to SlateAndroidApp("telemoji-android", "guikits_android_telemoji", "android-telemoji", "telemoji-debug.apk"),
-    "pocket-notes" to SlateAndroidApp("android-notes", "guikits_android_notes", "android-notes", "pocket-notes-debug.apk"),
+    "mobile-patterns" to SlateAndroidApp("guikits_android_patterns", "android-patterns", "mobile-patterns-debug.apk"),
+    "camera-preview" to SlateAndroidApp("guikits_android_camera_preview", "camera-preview", "camera-preview-debug.apk", "turbo-camera"),
+    "telemoji" to SlateAndroidApp("guikits_android_telemoji", "android-telemoji", "telemoji-debug.apk"),
+    "pocket-notes" to SlateAndroidApp("guikits_android_notes", "android-notes", "pocket-notes-debug.apk"),
 )
 val repository = layout.projectDirectory.dir("../../..")
 
@@ -192,7 +201,7 @@ subprojects {
         .orElse(providers.gradleProperty("guikits.$key"))
     fun repoPath(key: String) = appProperty(key).map { repository.asFile.resolve(it).absolutePath }
     val voiceSdk = providers.environmentVariable("GUIKITS_TURBOMEDIA_ROOT").orNull
-        ?.takeIf { app.preset == "telemoji-android" && it.isNotBlank() }
+        ?.takeIf { name == "telemoji" && it.isNotBlank() }
         ?.let { file(it) }
         ?.takeIf { sdk ->
             val marker = sdk.resolve("components.txt")
@@ -211,7 +220,7 @@ subprojects {
 
     plugins.withId("com.android.application") {
         extensions.configure<ApplicationExtension> {
-            if (app.preset != "media-android-camera") {
+            if (app != apps.getValue("camera-preview")) {
                 sourceSets.getByName("main").java.srcDir(repository.dir("gUIkits/modules/mobile/android/java"))
             }
             val mediaSdk = voiceSdk ?: providers.environmentVariable("GUIKITS_TURBOMEDIA_ROOT")
@@ -250,7 +259,7 @@ subprojects {
             onVariants { variant ->
                 val label = variant.name.replaceFirstChar { it.uppercaseChar() }
                 val stage = tasks.register<StageSlateJni>("stage${label}SlateJni") {
-                    preset.set(if (voiceSdk != null) "telemoji-android-voice" else app.preset)
+                    features.set(if (voiceSdk != null) "turbo-audio" else app.features)
                     slateTarget.set(app.target)
                     externalStl.set(embedCamera)
                     abi.set("arm64-v8a")
@@ -266,7 +275,7 @@ subprojects {
                 if (embedCamera) {
                     val camera = apps.getValue("camera-preview")
                     val cameraStage = tasks.register<StageSlateJni>("stage${label}CameraJni") {
-                        preset.set(camera.preset)
+                        features.set(camera.features)
                         slateTarget.set(camera.target)
                         abi.set("arm64-v8a")
                         repo.set(repository)

@@ -1,13 +1,14 @@
 #pragma once
 
+#include <gUIkits/components/registry.h>
 #include "native_timeline_widget.h"
 #include <charts/ui/graph_canvas_widget.h>
 #include <charts/ui/graph_edit_document.h>
 
 #include <gUIkits/application_toad.h>
-#include <gUIkits/daisyui.h>
+#include <gUIkits/presets/daisyui.h>
 #include <gUIkits/gcanvas_plugin_window_host.h>
-#include <gUIkits/widgets/dropdown_widget.h>
+#include <gUIkits/components/dropdown_widget.h>
 
 #include <file/fs.h>
 
@@ -45,7 +46,7 @@ constexpr auto kShutdownTimeout = std::chrono::seconds(1);
 
 struct SourceBundle {
   std::string xml;
-  std::string styles;
+  std::string css;
   std::string script;
   std::vector<gUIkits::UiXmlModuleSource> modules;
 };
@@ -95,7 +96,7 @@ bool read_bounded_file(const std::filesystem::path &path, std::string &output, s
 bool load_sources(const std::filesystem::path &root, bool native_paint,
                   SourceBundle &sources, std::string &error) {
   if (!read_bounded_file(root / (native_paint ? "editor_native_paint.xml" : "editor.xml"), sources.xml, error) ||
-      !read_bounded_file(root / "editor.styles.json", sources.styles, error) ||
+      !read_bounded_file(root / "editor.css", sources.css, error) ||
       !read_bounded_file(root / "editor.toad", sources.script, error))
     return false;
   // Ask the ONE XML adapter for the declared import keys. Never scan the
@@ -179,7 +180,7 @@ gUIkits::DesktopApplicationBuilder application_builder(
     SourceBundle sources, std::shared_ptr<guikits_demo::TimelineState> timeline_model,
     std::shared_ptr<charts::ui::GraphEditDocument> graph_model,
     bool async_routing) {
-  auto registry = gUIkits::WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   if (auto error = guikits_demo::register_timeline_widget(registry, std::move(timeline_model))) {
     throw std::runtime_error(error.message);
   }
@@ -195,7 +196,8 @@ gUIkits::DesktopApplicationBuilder application_builder(
   gUIkits::DesktopApplicationBuilder builder;
   builder.xml_entry(std::move(sources.xml))
       .widget_registry(std::move(registry))
-      .native_styles(gUIkits::daisyui_styles()).native_styles(sources.styles)
+      .style_layer(gUIkits::daisyui_style_layer())
+      .css_entry(std::move(sources.css))
       .script(std::move(sources.script),
               gUIkits::make_toad_desktop_module_factory(script_options), "desktop-editor");
   for (auto &module : sources.modules)

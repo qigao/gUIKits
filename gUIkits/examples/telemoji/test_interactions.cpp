@@ -1,3 +1,6 @@
+#include <gUIkits/motion/drag_velocity.h>
+#include <gUIkits/motion/fling.h>
+#include <gUIkits/motion/layout.h>
 #include "application.hpp"
 
 namespace telemoji {
@@ -15,7 +18,7 @@ void verify_demo(Chat &chat, HostView &ui, GCanvasWindowHost &host) {
     if (const auto frame = host.pump_once(0); !frame)
       throw std::runtime_error(frame.error.message);
   };
-  const gUIkits::SharedElement<Rect> photo{{48, 12, 40, 40}, {18, 180, 48, 48}};
+  const gUIkits::motion::SharedElement<Rect> photo{{48, 12, 40, 40}, {18, 180, 48, 48}};
   const auto middle = photo.sample(.5f);
   check(middle.x == 33 && middle.y == 96 && middle.w == 44 && middle.h == 44 &&
             photo.sample(-1).x == 48 && photo.sample(2).x == 18,
@@ -291,7 +294,7 @@ void verify_demo(Chat &chat, HostView &ui, GCanvasWindowHost &host) {
   check(!ui.view.scrolling() && chat.popup == Popup::None, "Back retained popup momentum");
   chat.scroll_from_bottom = chat.emoji_scroll = 0;
   {
-    gUIkits::motion::BottomSheet sheet;
+    gUIkits::interaction::BottomSheet sheet;
     sheet.present();
     check(sheet.advance(16, false) && sheet.progress() > 0 && sheet.progress() < 1,
           "Sheet entry skipped its intermediate frame");

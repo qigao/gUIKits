@@ -1,0 +1,16 @@
+{
+  "tests": {
+    "openui_stream_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["openui"]},
+      "sources": {"files": ["stream.cpp"]},
+      "labels": ["openui", "shared", "guikits"]
+    },
+    "openui_stream_view_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["openui", "gUIkits"]},
+      "sources": {"files": ["view.cpp"]},
+      "labels": ["openui", "shared", "guikits"]
+    }
+  }
+}

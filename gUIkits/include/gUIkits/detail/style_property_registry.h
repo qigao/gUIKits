@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/computed_style.h>
 #include <gUIkits/style_property_id.h>
 
@@ -10,7 +12,7 @@
 #include <string_view>
 
 namespace gUIkits {
-class Element;
+class GUIKITS_API Element;
 }
 
 namespace gUIkits::detail {
@@ -56,38 +58,38 @@ struct StylePropertyDesc {
     StylePropertyDomain domain = StylePropertyDomain::Unrestricted;
 };
 
-std::size_t style_property_count() noexcept;
-const StylePropertyDesc* style_property_at(std::size_t index) noexcept;
-const StylePropertyDesc* style_property_descriptor(StylePropertyId id) noexcept;
-const StylePropertyDesc* style_property_find(std::string_view name) noexcept;
+GUIKITS_API std::size_t style_property_count() noexcept;
+GUIKITS_API const StylePropertyDesc* style_property_at(std::size_t index) noexcept;
+GUIKITS_API const StylePropertyDesc* style_property_descriptor(StylePropertyId id) noexcept;
+GUIKITS_API const StylePropertyDesc* style_property_find(std::string_view name) noexcept;
 
 // Native style values require matching storage as well as semantic identity.
-bool style_value_type_matches(const cmeta_type_desc* expected,
+GUIKITS_API bool style_value_type_matches(const cmeta_type_desc* expected,
                               const cmeta_type_desc* supplied) noexcept;
 
-bool style_property_accepts_type(const StylePropertyDesc& property,
+GUIKITS_API bool style_property_accepts_type(const StylePropertyDesc& property,
                                  const cmeta_type_desc* type) noexcept;
 
 // Validate the same typed domain for native writes and animation admission.
-bool style_property_accepts_value(const StylePropertyDesc& property,
+GUIKITS_API bool style_property_accepts_value(const StylePropertyDesc& property,
                                   const cmeta_type_desc* type,
                                   const void* value) noexcept;
 
 // Convert source numbers before narrowing to native storage. Bounded
 // domains are checked in source precision so rounding cannot admit an
 // out-of-range script or binding value. Output is unchanged on failure.
-bool style_property_number_from_double(const StylePropertyDesc& property,
+GUIKITS_API bool style_property_number_from_double(const StylePropertyDesc& property,
                                        double source, float& out) noexcept;
-bool style_property_color_from_doubles(const StylePropertyDesc& property,
+GUIKITS_API bool style_property_color_from_doubles(const StylePropertyDesc& property,
                                        double r, double g, double b, double a,
                                        Color& out) noexcept;
 
-bool style_property_read(const StylePropertyDesc& property,
+GUIKITS_API bool style_property_read(const StylePropertyDesc& property,
                          const ComputedStyle& style,
                          const cmeta_type_desc* expected_type,
                          void* out_value) noexcept;
 
-bool style_property_write(const StylePropertyDesc& property,
+GUIKITS_API bool style_property_write(const StylePropertyDesc& property,
                           ComputedStyle& style,
                           const cmeta_type_desc* supplied_type,
                           const void* value) noexcept;
@@ -97,7 +99,7 @@ bool style_property_write(const StylePropertyDesc& property,
  * flags. CMeta remains the semantic type source; dirty behavior stays in
  * gUIkits.
  */
-void mark_style_impact(Element& element, std::uint32_t impact) noexcept;
+GUIKITS_API void mark_style_impact(Element& element, std::uint32_t impact) noexcept;
 
 inline void mark_style_property_dirty(
     Element& element, const StylePropertyDesc& property) noexcept {

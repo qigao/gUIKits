@@ -6,7 +6,10 @@ remote media peer through this integration. Photo capture, file import,
 microphone recording, camera streaming and screen sharing are separate
 operations.
 
-For feature flags, dependencies and runtime queries see the
+[gUIkits Media](../modules/media/README.md) provides an optional devices
+target for Windows, Android and iOS. The external Relay and Meeting clients
+use its header-only video sink. Their protocol engines retain device ownership.
+For mobile feature flags, dependencies and runtime queries see the
 [component build guide](../modules/mobile/media/README.md).
 
 For the proposed shared app interface, see the [SDK design](MOBILE_SDK_DESIGN.md)
@@ -24,21 +27,23 @@ not a grant of permission or a device test.
 | Operation | Android | iOS | Windows, Linux, macOS |
 | --- | --- | --- | --- |
 | Telemoji voice note, local replay | Integrated with voice build | Integrated with voice build | Absent |
-| PCM streaming and 20 ms Opus packets | C++ adapter | C++ adapter | Mobile target excluded |
+| PCM streaming | C++ adapter | C++ adapter | Windows devices target |
+| 20 ms Opus packets | Mobile voice target | Mobile voice target | Mobile target excluded |
 | Full-duplex call devices | Adapter via AudioRecord and AudioTrack | Adapter via VoiceProcessingIO | Absent |
 | Echo cancellation | Optional recording-session effect, check enablement | Voice processing requested on duplex unit | Absent |
 | Call device selection | Communication device ID on API 31+, otherwise system routing | Preferred input UID, paired output follows OS routing | Absent |
 | Background music | Opt-in media playback service and MediaSession | Opt-in AVPlayer and audio background mode | Absent |
 | Background microphone or capture of other apps’ audio | Absent | Absent | Absent |
 | Still photo, file import and sharing | Integrated through system UI | Integrated through system UI | Mobile adapters excluded |
-| SDR camera preview | Camera Preview and optional Telemoji screen, TurboMedia I420 | Optional AVFoundation preview and separate TurboMedia NV12 adapter, untested | Mobile target excluded |
+| SDR camera preview | Camera Preview and optional Telemoji screen, TurboMedia I420 | Optional AVFoundation preview and separate TurboMedia NV12 adapter, untested | Windows Media Foundation adapter |
 | Native JPEG | Camera2 single shot and reviewed attachment | [AVFoundation JPEG attachment](../examples/telemoji/README.md#embedded-ios-camera), untested | Mobile target excluded |
 | RAW still | [Camera2 RAW_SENSOR](../modules/mobile/video/README.md#raw-stills) with matching metadata, original DNG, GPU HLG/SDR editing and full-size SDR RGB16 PNG | AVFoundation DNG and 14-bit Bayer to Metal EDR/SDR adapters with host calibration, untested | Mobile target excluded |
 | 10-bit P010 | Camera2 HLG10 or HDR10 when advertised | AVFoundation delegate adapter for tagged BT.2020 HLG or PQ, untested | Mobile target excluded |
 | [HDR display and tone mapping](../modules/mobile/video/README.md#hdr-display-and-tone-mapping) | GLES 10-bit HLG and PQ, sRGB fallback | Metal EDR and sRGB adapter, untested | Mobile target excluded |
-| Screen stream or video recording | Absent | Absent | Absent |
+| Screen frames | I420 adapter with host MediaProjection | ReplayKit NV12 adapter, untested | Windows DXGI BGRA adapter |
+| Video recording | Absent | Absent | Absent |
 | Raw I420 video encode/decode | Opt-in SDK, VP8 tested | Opt-in SDK, untested | Mobile target excluded |
-| SDR video surface | gCanvas GLES, tested | gCanvas adapter, untested | Mobile target excluded |
+| SDR video surface | gCanvas GLES, tested | gCanvas adapter, untested | Windows gCanvas adapter |
 | Synchronized playback | Absent | Absent | Absent |
 | WHIP audio publisher | Opt-in SDK, offline setup tested | Absent | Mobile target excluded |
 | Peer audio/video call or screen sharing | Preview only for voice calls | Preview only for voice calls | Preview only |
@@ -119,7 +124,7 @@ Never create a message from an elapsed timer.
 | [Camera Preview](../modules/mobile/video/README.md) on Pixel 8 Pro | Rear JPEG and HLG still display at 1920×1080, 4080×3072 RAW to DNG with SDR thumbnail, live SDR and HLG, and SDR mapping without reopening HLG capture. Synthetic GLES rotation, mirror, texture updates, HLG/PQ display, SDR conversion and full-size RGB16 PNG round trip | Real photo export to a document provider, sustained HDR streaming, PQ camera input, MJPEG devices |
 | [Android native checks](../modules/mobile/voice/check_android.py) on Pixel 8 Pro | Synthetic duplex PCM, Opus round trip and packet loss, partial writes, real silent output | Physical microphone, audible quality and acoustic echo cancellation |
 | [Android soak checks](../examples/telemoji/README.md) on Pixel 8 Pro | Missing microphone permission, background completion of a silent WAV in a test service, fixture imports | Interactive permission grant, headset changes, real camera, interruptions and lock screen |
-| [Windows Vulkan smoke test](../examples/telemoji/test_interactions.cpp) | UI behavior, unavailable microphone and call preview | Desktop device support remains outside this integration |
+| [Windows Vulkan smoke test](../examples/telemoji/test_interactions.cpp) | UI behavior, unavailable microphone and call preview | The Telemoji desktop example omits the optional devices target |
 | iOS, macOS and Linux | Source review only for this change | Build and run on each target before claiming parity |
 
 For a new capability, update the operation row, identify its owning target

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -65,7 +67,7 @@ struct ApplicationCommandResult {
 };
 
 /// Owning command batch produced by one successful script callback.
-class ApplicationCommandBatch final {
+class GUIKITS_API ApplicationCommandBatch final {
 public:
   explicit ApplicationCommandBatch(ApplicationCommandLimits limits = {});
 
@@ -120,7 +122,7 @@ public:
 };
 
 /// Validates untrusted callback output before asking the queue for slots.
-class ApplicationCommandEngine final {
+class GUIKITS_API ApplicationCommandEngine final {
 public:
   explicit ApplicationCommandEngine(
       IApplicationCommandQueue& queue,

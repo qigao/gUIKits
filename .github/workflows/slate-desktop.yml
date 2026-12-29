@@ -27,6 +27,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check mobile static library manifests
+        run: python -B tools/slate/mobile_libraries.py --check
+      - name: Check platform presets and optional build settings
+        run: python -B tools/slate/test_with_options.py
       - uses: ./.github/actions/setup-slate
         with:
           profile: windows-x64
@@ -117,11 +121,24 @@ jobs:
           }
           $installed = (Resolve-Path -LiteralPath $env:NANOGUI_VCPKG_INSTALLED_DIR).Path
           $env:PATH = "$pkgDir;$installed/qigao-x64-windows-llvm-mingw/bin;$env:PATH"
-          slate build --preset release-mingw
+          slate build --preset windows-llvm-mingw
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($suite in @('charts', 'tango')) {
-            slate test --preset release-mingw --label $suite
+          foreach ($suite in @('charts', 'tango', 'presets', 'openui')) {
+            slate test --preset windows-llvm-mingw --label $suite
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          slate test --preset release-mingw --filter test_gcanvas_renderer
+          slate test --preset windows-llvm-mingw --filter test_gcanvas_renderer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          slate install --preset windows-llvm-mingw --target openui --components runtime,dev --prefix out/openui-sdk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/slate/check_shared_sdk.py --openui-only out/openui-sdk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # This is a separate Slate project. Resolve the relative SDK roots
+          # before changing the project root to the consumer directory.
+          $env:OPENUI_SDK_ROOT = (Resolve-Path 'out/openui-sdk').Path
+          foreach ($name in 'SALTS_BASE_ROOT','SALTS_UTILS_ROOT','CMETA_ROOT','GCANVAS_SDK_ROOT','LLVM_MINGW_ROOT') {
+            $root = [Environment]::GetEnvironmentVariable($name)
+            [Environment]::SetEnvironmentVariable($name, (Resolve-Path -LiteralPath $root).Path)
+          }
+          slate test --root openui/tests/consumer --build-dir "$PWD/out/openui-consumer"
           exit $LASTEXITCODE

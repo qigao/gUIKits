@@ -5,7 +5,7 @@
       "public": {
         "deps": [
           "gUIkits_plugin_sdk",
-          "gUIkits_widgets"
+          "gUIkits"
         ],
         "includeDirs": [
           "$root/gUIkits/include"

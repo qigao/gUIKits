@@ -1,0 +1,42 @@
+demo_code = "728416";
+
+function text_change(key, v) { return map {type: "set_binding_string", name: key, value: v}; };
+function flag(key, v) {
+  if (v) { return map {type: "set_binding_bool", name: key, value: true}; };
+  return map {type: "set_binding_bool", name: key, value: false};
+};
+function number_change(key, v) { return text_change(key, to_str(v)); };
+
+function skip_launch(event) {
+  return map {mutations: list(text_change("launch_run", ""), flag("launch_hidden", true))};
+};
+
+function finish_launch(event) {
+  if (event.value == "enter") { return skip_launch(event); };
+  return map {};
+};
+
+function open_appearance(event) {
+  return map {mutations: list(
+    text_change("feedback", ""), text_change("order_feedback", ""),
+    text_change("appearance_run", "open"), flag("choosing_appearance", true)
+  )};
+};
+function set_appearance(event) {
+  return map {mutations: list(text_change("appearance", event.value))};
+};
+function close_appearance(event) {
+  return map {mutations: list(text_change("appearance_run", "close"))};
+};
+function appearance_settled(event) {
+  if (event.value == "close") {
+    return map {mutations: list(text_change("appearance_run", ""), flag("choosing_appearance", false))};
+  };
+  return null;
+};
+export("skip_launch");
+export("finish_launch");
+export("open_appearance");
+export("set_appearance");
+export("close_appearance");
+export("appearance_settled");

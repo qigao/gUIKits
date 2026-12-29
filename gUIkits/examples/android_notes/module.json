@@ -3,7 +3,7 @@
     "guikits_notes_screen": {
       "kind": "static",
       "sources": { "files": ["notes_screen.cpp"] },
-      "public": { "deps": ["gUIkits_widgets", "guikits_runtime"] }
+      "public": { "deps": ["gUIkits_presets", "gUIkits_app_toad", "guikits_runtime"] }
     },
     "guikits_notes_test": {
       "kind": "executable",
@@ -18,7 +18,7 @@
       "sources": { "files": ["ios/ios_host.cpp"] },
       "options": { "cxxFlags": ["-x", "objective-c++", "-fobjc-arc"] },
       "private": {
-        "deps": ["guikits_notes_screen", "gcanvas_renderer", "guikits_ios_presentation"],
+        "deps": ["guikits_notes_screen", "gUIkits_platform"],
         "linkFlags": ["-Wl,-rpath,@executable_path/Frameworks", "-framework", "UIKit",
                       "-framework", "CoreText", "-framework", "UserNotifications"]
       }
@@ -28,7 +28,7 @@
       "when": { "os": "android", "arch": "arm64" },
       "sources": { "files": ["notes_host.cpp"] },
       "private": {
-        "deps": ["guikits_notes_screen", "guikits_android_presentation"],
+        "deps": ["guikits_notes_screen", "gUIkits_platform"],
         "libDirs": ["$vcpkgConfig/lib"],
         "libs": ["android", "log", "dl"],
         "linkFlags": ["-Wl,-z,max-page-size=16384"]

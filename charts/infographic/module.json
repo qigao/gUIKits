@@ -97,25 +97,25 @@
           "$builddir/generated/charts/infographic/infographic_grammar.gen.cpp",
           "$builddir/generated/charts/infographic/infographic_lexer.gen.cpp",
           "src/flexinfographic.cpp",
-          "src/guikits_infographic.cpp",
-          "src/infographic_component.cpp",
-          "src/render_helpers.cpp",
+          "src/ui/guikits_infographic.cpp",
+          "src/ui/infographic_component.cpp",
+          "src/renderer/render_helpers.cpp",
           "src/layout/layout_engine.cpp",
-          "src/layout_renderer_factory.cpp",
+          "src/renderer/layouts/layout_renderer_factory.cpp",
           "src/layout/text_measurer.cpp",
           "src/layout/track_layout_solver.cpp",
           "src/layout/proportional_layout_solver.cpp",
           "src/layout/glayout_adapter.cpp",
-          "src/layouts/bar_layout_renderer.cpp",
-          "src/layouts/circular_layout_renderer.cpp",
-          "src/layouts/funnel_layout_renderer.cpp",
-          "src/layouts/grid_layout_renderer.cpp",
-          "src/layouts/pie_layout_renderer.cpp",
-          "src/layouts/roadmap_layout_renderer.cpp",
-          "src/layouts/swot_layout_renderer.cpp",
-          "src/layouts/timeline_layout_renderer.cpp",
-          "src/layouts/tree_layout_renderer.cpp",
-          "src/layouts/zigzag_layout_renderer.cpp",
+          "src/renderer/layouts/bar_layout_renderer.cpp",
+          "src/renderer/layouts/circular_layout_renderer.cpp",
+          "src/renderer/layouts/funnel_layout_renderer.cpp",
+          "src/renderer/layouts/grid_layout_renderer.cpp",
+          "src/renderer/layouts/pie_layout_renderer.cpp",
+          "src/renderer/layouts/roadmap_layout_renderer.cpp",
+          "src/renderer/layouts/swot_layout_renderer.cpp",
+          "src/renderer/layouts/timeline_layout_renderer.cpp",
+          "src/renderer/layouts/tree_layout_renderer.cpp",
+          "src/renderer/layouts/zigzag_layout_renderer.cpp",
           "src/renderer/template_renderer.cpp",
           "src/renderer/list_renderer.cpp",
           "src/renderer/sequence_renderer.cpp",
@@ -123,9 +123,9 @@
           "src/renderer/chart_renderer.cpp",
           "src/renderer/hierarchy_renderer.cpp",
           "src/renderer/rough_stylizer.cpp",
-          "src/renderer/svg_emitter.cpp",
-          "src/renderer/gcanvas_emitter.cpp",
-          "src/renderer/plot_scene_emitter.cpp"
+          "src/renderer/emitters/svg_emitter.cpp",
+          "src/renderer/emitters/gcanvas_emitter.cpp",
+          "src/renderer/emitters/plot_scene_emitter.cpp"
         ]
       },
       "variants": [
@@ -265,7 +265,8 @@
     "infographic_unified_parser_test": {
       "private": {
         "deps": [
-          "scene", "gUIkits_widgets",
+          "scene",
+          "gUIkits",
           "infographic",
           "tinytest"
         ]

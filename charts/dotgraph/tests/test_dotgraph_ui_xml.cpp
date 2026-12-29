@@ -1,10 +1,10 @@
 #include <dotgraph/guikits_dotgraph.h>
 
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/render_command.h>
 #include <gUIkits/render_manager.h>
-#include <gUIkits/widget.h>
+#include <gUIkits/core/widget.h>
 #include <tinytest.hpp>
 
 #include <cmath>
@@ -78,7 +78,7 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
         auto* root = dotgraph::create_guikits_dotgraph(box, snapshot, options);
         check_not_null(root);
         check_null(box.root());
-        check_equal(root->tag(), "dotgraph");
+        check(root->tag_name() == gUIkits::Symbol("dotgraph"));
         check(root->has_class("dotgraph"));
         check_equal(*root->attribute("role"), "graphics-document");
         check_equal(*root->attribute("data-render-mode"), "tree");
@@ -87,10 +87,14 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
 
         box.set_root(root);
         box.set_viewport(options.width, options.height);
-        box.load_css(R"css(
-            .dot-node[data-node-id="A"] { background-color: #224466; }
-            .dot-edge[data-from="A"][data-to="B"] { border-color: #778899; }
-        )css");
+        box.load_style_layer(([] {
+          using namespace gUIkits;
+          using namespace gUIkits::style;
+          StyleLayerSpec layer;
+          layer.rule({cls("dot-node").attr("data-node-id", "A")}).set("background-color", "#224466");
+          layer.rule({cls("dot-edge").attr("data-from", "A").attr("data-to", "B")}).set("border-color", "#778899");
+          return layer;
+        }()));
         box.update();
 
         auto* node_a = box.query_selector(".dot-node[data-node-id=\"A\"]");
@@ -113,13 +117,13 @@ spec("DOT Graph composes semantic node edge cluster Elements via XML") {
         check_equal(*cluster->attribute("data-slot"), "dotgraph-cluster");
         check_equal(*node_a->attribute("data-shape"), "diamond");
         check(node_a->utility_names().count("absolute") == 1);
-        check(root->computed_style->position == gUIkits::Position::Relative);
+        check(root->computed_style().position == gUIkits::Position::Relative);
         check(box.missing_utility_tokens().empty());
-        check_true(std::fabs(node_a->style_.background_color.r -
+        check_true(std::fabs(node_a->computed_style().background_color.r -
                              0x22 / 255.0f) <= 0.001f);
-        check_true(std::fabs(node_a->style_.background_color.g -
+        check_true(std::fabs(node_a->computed_style().background_color.g -
                              0x44 / 255.0f) <= 0.001f);
-        check_true(std::fabs(node_a->style_.background_color.b -
+        check_true(std::fabs(node_a->computed_style().background_color.b -
                              0x66 / 255.0f) <= 0.001f);
         check_equal(box.query_selector_all(".dot-node").size(), 2U);
         check_equal(box.query_selector_all(".dot-edge").size(), 1U);

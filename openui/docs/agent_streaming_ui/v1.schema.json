@@ -1,0 +1,224 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gUIkits agent streaming UI v1 — one complete guikits fence",
+  "description": "Target types, key uniqueness, row widths, depth and cumulative budgets require session validation.",
+  "oneOf": [
+    {"$ref": "#/$defs/create"},
+    {"$ref": "#/$defs/updateValue"},
+    {"$ref": "#/$defs/updateText"},
+    {"$ref": "#/$defs/appendRows"},
+    {"$ref": "#/$defs/appendItems"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"},
+    "text": {"type": "string", "maxLength": 1024},
+    "percent": {"type": "number", "minimum": 0, "maximum": 100},
+    "color": {"enum": ["neutral", "blue", "green", "yellow", "red"]},
+    "row": {"type": "array", "items": {"$ref": "#/$defs/text"}, "minItems": 1, "maxItems": 16},
+    "item": {
+      "type": "object",
+      "properties": {"key": {"$ref": "#/$defs/id"}, "text": {"$ref": "#/$defs/text"}},
+      "required": ["key", "text"],
+      "additionalProperties": false
+    },
+    "treeItem": {
+      "type": "object",
+      "properties": {
+        "key": {"$ref": "#/$defs/id"},
+        "text": {"$ref": "#/$defs/text"},
+        "children": {"type": "array", "items": {"$ref": "#/$defs/treeItem"}, "minItems": 0, "maxItems": 256}
+      },
+      "required": ["key", "text"],
+      "additionalProperties": false
+    },
+    "label": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "label"},
+        "text": {"$ref": "#/$defs/text"}
+      },
+      "required": ["type", "text"],
+      "additionalProperties": false
+    },
+    "badge": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "badge"},
+        "text": {"$ref": "#/$defs/text"},
+        "color": {"$ref": "#/$defs/color"}
+      },
+      "required": ["type", "text"],
+      "additionalProperties": false
+    },
+    "progress": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "progress"},
+        "label": {"$ref": "#/$defs/text"},
+        "value": {"$ref": "#/$defs/percent"}
+      },
+      "required": ["type", "value"],
+      "additionalProperties": false
+    },
+    "table": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "table"},
+        "columns": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 128},
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}, "minItems": 0, "maxItems": 512}
+      },
+      "required": ["type", "columns", "rows"],
+      "additionalProperties": false
+    },
+    "list": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "list"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/item"}, "minItems": 0, "maxItems": 512}
+      },
+      "required": ["type", "items"],
+      "additionalProperties": false
+    },
+    "tree": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "tree"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/treeItem"}, "minItems": 0, "maxItems": 256}
+      },
+      "required": ["type", "items"],
+      "additionalProperties": false
+    },
+    "nested": {
+      "$ref": "#/$defs/create",
+      "properties": {"v": false},
+      "type": "object"
+    },
+    "child": {
+      "$ref": "#/$defs/nested",
+      "properties": {"type": {"not": {"const": "card"}}}
+    },
+    "layout": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"enum": ["row", "column", "grid"]},
+        "columns": {"type": "integer", "minimum": 1, "maximum": 4},
+        "children": {"type": "array", "items": {"$ref": "#/$defs/nested"}, "maxItems": 16}
+      },
+      "required": ["type", "children"],
+      "if": {"properties": {"type": {"const": "grid"}}},
+      "then": {"required": ["columns"]},
+      "else": {"properties": {"columns": false}},
+      "additionalProperties": false
+    },
+    "panel": {
+      "type": "object",
+      "properties": {
+        "key": {"$ref": "#/$defs/id"},
+        "title": {"type": "string", "minLength": 1, "maxLength": 64},
+        "content": {"$ref": "#/$defs/nested"}
+      },
+      "required": ["key", "title", "content"],
+      "additionalProperties": false
+    },
+    "panels": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"enum": ["tabs", "accordion"]},
+        "children": {"type": "array", "items": {"$ref": "#/$defs/panel"}, "minItems": 1, "maxItems": 8}
+      },
+      "required": ["type", "children"],
+      "additionalProperties": false
+    },
+    "card": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "type": {"const": "card"},
+        "title": {"$ref": "#/$defs/text"},
+        "children": {"type": "array", "items": {"$ref": "#/$defs/child"}, "minItems": 0, "maxItems": 16}
+      },
+      "required": ["type", "children"],
+      "additionalProperties": false
+    },
+    "create": {
+      "oneOf": [
+        {"$ref": "#/$defs/layout"},
+        {"$ref": "#/$defs/panels"},
+        {"$ref": "#/$defs/card"},
+        {"$ref": "#/$defs/label"},
+        {"$ref": "#/$defs/badge"},
+        {"$ref": "#/$defs/progress"},
+        {"$ref": "#/$defs/table"},
+        {"$ref": "#/$defs/list"},
+        {"$ref": "#/$defs/tree"}
+      ]
+    },
+    "updateValue": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "op": {"const": "update"},
+        "value": {"$ref": "#/$defs/percent"}
+      },
+      "required": ["id", "op", "value"],
+      "additionalProperties": false
+    },
+    "updateText": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "op": {"const": "update"},
+        "text": {"$ref": "#/$defs/text"},
+        "color": {"$ref": "#/$defs/color"}
+      },
+      "required": ["id", "op", "text"],
+      "additionalProperties": false
+    },
+    "appendRows": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "op": {"const": "append"},
+        "rows": {"type": "array", "items": {"$ref": "#/$defs/row"}, "minItems": 1, "maxItems": 512}
+      },
+      "required": ["id", "op", "rows"],
+      "additionalProperties": false
+    },
+    "appendItems": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 1},
+        "id": {"$ref": "#/$defs/id"},
+        "op": {"const": "append"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/treeItem"}, "minItems": 1, "maxItems": 512}
+      },
+      "required": ["id", "op", "items"],
+      "additionalProperties": false
+    }
+  }
+}

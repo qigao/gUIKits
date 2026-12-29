@@ -1,13 +1,14 @@
+#include <gUIkits/components/registry.h>
 #include "catalog.h"
 
 #include <gUIkits/render_command.h>
 #include <gUIkits/text_layout.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/modal_widget.h>
-#include <gUIkits/widgets/radio_widget.h>
-#include <gUIkits/widgets/slider_widget.h>
-#include <gUIkits/widgets/table_widget.h>
-#include <gUIkits/widgets/tabs_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/modal_widget.h>
+#include <gUIkits/components/radio_widget.h>
+#include <gUIkits/components/slider_widget.h>
+#include <gUIkits/components/table_widget.h>
+#include <gUIkits/components/tabs_widget.h>
 
 #include <nfd.h>
 #include <pugixml.hpp>
@@ -37,10 +38,7 @@ public:
   bool needs_frame_update(const gUIkits::Element &) const override { return false; }
 
   void emit_render_commands(const gUIkits::Element &element, gUIkits::RenderCommandList &commands) override {
-    const auto *style = element.computed_style;
-    if (!style) {
-      return;
-    }
+    const auto* style = &element.computed_style();
     constexpr float stroke = 5.0f;
     constexpr float pi = 3.14159265f;
     const float x = element.width() * 0.5f;
@@ -127,7 +125,7 @@ std::string compose_xml(const std::string &shell, const std::string &components,
 }
 
 gUIkits::WidgetRegistry widget_registry() {
-  auto registry = gUIkits::WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   gUIkits::UiNodeDescriptor schema{gUIkits::UiNodeKind::Widget, gUIkits::UiContentModel::Empty};
   schema.properties = {{"value", gUIkits::UiPropertyKind::Number, false}};
   if (const auto error = registry.register_widget("radial-progress", [](const gUIkits::UiNodeDefinition &node) {
@@ -141,23 +139,29 @@ gUIkits::WidgetRegistry widget_registry() {
 
 void Catalog::connect(gUIkits::Box &box) {
   auto &inputs = box.bindings().inputs();
+  auto &targets = box.bindings().targets();
   box.bindings().targets().bind_attribute(required_element(box, "gallery"), "data-theme", "theme");
-  box.bindings().targets().bind_attribute(required_element(box, "component-catalog"), "data-category", "category");
-  box.bindings().targets().bind_attribute(required_element(box, "accordion-overview"), "aria-expanded",
-                                         "accordion_overview", "true", "false");
-  box.bindings().targets().bind_attribute(required_element(box, "accordion-advanced"), "aria-expanded",
-                                         "accordion_advanced", "true", "false");
+  targets.bind_attribute(required_element(box, "component-catalog"), "data-category", "category");
+  static constexpr std::array<const char *, 7> categories = {
+      "actions", "display", "navigation", "feedback", "input", "layout", "mockup"};
+  for (const auto *category : categories) {
+    const auto input = std::string("category_") + category + "_open";
+    auto &trigger = required_element(box, (std::string("category-nav-") + category).c_str());
+    targets.bind_attribute(trigger, "aria-expanded", input, "true", "false");
+    targets.bind_attribute(trigger, "aria-current", input, "page", "false");
+  }
+  targets.bind_attribute(required_element(box, "accordion-overview"), "aria-expanded",
+                         "accordion_overview", "true", "false");
+  targets.bind_attribute(required_element(box, "accordion-advanced"), "aria-expanded",
+                         "accordion_advanced", "true", "false");
   auto &modal_host = required_element(box, "sample-modal");
   auto &trigger = required_element(box, "open-modal");
   auto &modal = dynamic_cast<gUIkits::ModalWidget &>(*modal_host.widget);
-  modal_host.set_visible(false);
   trigger.on_click([&] {
-    modal_host.set_visible(true);
     modal.open();
     box.set_focus(&modal_host);
   });
   modal.set_close_callback([&] {
-    modal_host.set_visible(false);
     box.set_focus(&trigger);
   });
 

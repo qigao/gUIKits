@@ -1,7 +1,7 @@
 #include "progress_history.h"
 
 #include <gUIkits/computed_style.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/render_command.h>
 #include <graphics/tango.h>
 
@@ -32,8 +32,8 @@ void ProgressHistoryWidget::clear() {
 
 void ProgressHistoryWidget::emit_render_commands(const gUIkits::Element& element,
                                                   gUIkits::RenderCommandList& commands) {
-    if (!element.computed_style || element.width() < gUIkits::graphics::tango::cell_width) return;
-    const auto& style = *element.computed_style;
+    if (element.width() < gUIkits::graphics::tango::cell_width) return;
+    const auto& style = element.computed_style();
     if (samples_.empty()) {
         commands.draw_text("No progress samples yet", 0, 0, "", style.font_size, false, style.text_color);
         return;

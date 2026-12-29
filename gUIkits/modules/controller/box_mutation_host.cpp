@@ -1,7 +1,7 @@
 #include <gUIkits/box_mutation_host.h>
 
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/style_property.h>
 
 #include <graphics/cmeta_types.h>

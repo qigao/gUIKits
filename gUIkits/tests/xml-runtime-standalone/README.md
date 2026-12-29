@@ -12,10 +12,10 @@ the same settings as CI. [Dependency setup](../../../.github/workflows/runtime-c
 ```sh
 ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
 UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
-  slate test --preset linux-asan --label xml-runtime
+  slate exec with-options -- test --preset linux-clang --sanitize address,undefined --label xml-runtime
 ```
 
-On Windows, use `slate test --preset release-mingw --label xml-runtime`
+On Windows, use `slate test --preset windows-llvm-mingw --label xml-runtime`
 after restoring the Windows SDKs. Use `--filter test_toad_` to select the
 controller and application tests. [Windows build setup](../../../README.md#build-with-slate)
 

@@ -7,7 +7,7 @@
           "name": "embed_chart_xml",
           "tool": "embed-template",
           "inputs": [
-            "src/chart_frame_xml.inc.in",
+            "src/frames/chart_frame_xml.inc.in",
             "assets/chart_frame.ui.xml",
             "assets/chart_legend_item.ui.xml",
             "$root/tools/slate/embed_template.py"
@@ -16,7 +16,7 @@
             "$builddir/generated/charts/ui/chart_frame_xml.inc"
           ],
           "args": [
-            "$moduledir/src/chart_frame_xml.inc.in",
+            "$moduledir/src/frames/chart_frame_xml.inc.in",
             "$builddir/generated/charts/ui/chart_frame_xml.inc",
             "CHART_FRAME_XML_SOURCE",
             "$moduledir/assets/chart_frame.ui.xml",
@@ -28,7 +28,7 @@
           "name": "embed_infographic_xml",
           "tool": "embed-template",
           "inputs": [
-            "src/infographic_frame_xml.inc.in",
+            "src/frames/infographic_frame_xml.inc.in",
             "assets/infographic_frame.ui.xml",
             "$root/tools/slate/embed_template.py"
           ],
@@ -36,7 +36,7 @@
             "$builddir/generated/charts/ui/infographic_frame_xml.inc"
           ],
           "args": [
-            "$moduledir/src/infographic_frame_xml.inc.in",
+            "$moduledir/src/frames/infographic_frame_xml.inc.in",
             "$builddir/generated/charts/ui/infographic_frame_xml.inc",
             "INFOGRAPHIC_FRAME_XML_SOURCE",
             "$moduledir/assets/infographic_frame.ui.xml"
@@ -46,7 +46,7 @@
           "name": "embed_dotgraph_xml",
           "tool": "embed-template",
           "inputs": [
-            "src/dotgraph_frame_xml.inc.in",
+            "src/frames/dotgraph_frame_xml.inc.in",
             "assets/dotgraph_frame.ui.xml",
             "$root/tools/slate/embed_template.py"
           ],
@@ -54,7 +54,7 @@
             "$builddir/generated/charts/ui/dotgraph_frame_xml.inc"
           ],
           "args": [
-            "$moduledir/src/dotgraph_frame_xml.inc.in",
+            "$moduledir/src/frames/dotgraph_frame_xml.inc.in",
             "$builddir/generated/charts/ui/dotgraph_frame_xml.inc",
             "DOTGRAPH_FRAME_XML_SOURCE",
             "$moduledir/assets/dotgraph_frame.ui.xml"
@@ -66,6 +66,7 @@
           "scene",
           "expression",
           "glayout",
+          "gUIkits_motion",
           "gUIkits"
         ],
         "includeDirs": [
@@ -80,14 +81,14 @@
       },
       "sources": {
         "files": [
-          "src/chart_frame.cpp",
-          "src/infographic_frame.cpp",
-          "src/dotgraph_frame.cpp",
-          "src/plot_widget.cpp",
-          "src/plot_scene.cpp",
-          "src/graph_canvas_widget.cpp",
-          "src/graph_edit_document.cpp",
-          "src/graph_edit_persistence.cpp"
+          "src/frames/chart_frame.cpp",
+          "src/frames/infographic_frame.cpp",
+          "src/frames/dotgraph_frame.cpp",
+          "src/plot/plot_widget.cpp",
+          "src/plot/plot_scene.cpp",
+          "src/graph/graph_canvas_widget.cpp",
+          "src/graph/graph_edit_document.cpp",
+          "src/graph/graph_edit_persistence.cpp"
         ]
       },
       "variants": [
@@ -110,7 +111,7 @@
       "private": {
         "deps": [
           "chart_ui",
-          "gUIkits_widgets",
+          "gUIkits",
           "tinytest"
         ]
       },

@@ -1,6 +1,8 @@
+#include <gUIkits/core/presentation.h>
+#include <gUIkits/motion/frame_clock.h>
+#include <gUIkits/motion/spring.h>
 #include "application.hpp"
 #include <utility>
-#include <gUIkits/motion.h>
 
 namespace telemoji {
 

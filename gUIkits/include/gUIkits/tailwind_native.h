@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/style_property_id.h>
 #include <graphics/types.h>
 
@@ -97,7 +99,7 @@ struct NativeState {
   bool hover_capable = false;
 };
 
-struct NativeCondition {
+struct GUIKITS_API NativeCondition {
   std::uint16_t required = 0;
   bool matches(const NativeState& state) const noexcept;
 };
@@ -118,7 +120,7 @@ struct NativeCompileResult {
   explicit operator bool() const noexcept { return bool(program); }
 };
 
-NativeCompileResult compile_native_class_list(
+GUIKITS_API NativeCompileResult compile_native_class_list(
     std::string_view classes, const NativeTheme& theme = {},
     const NativeCompileLimits& limits = {});
 
@@ -139,7 +141,7 @@ class NativeProgram final {
       : rules_(std::move(rules)), retained_bytes_(retained_bytes) {}
   std::vector<NativeRule> rules_;
   std::size_t retained_bytes_;
-  friend NativeCompileResult compile_native_class_list(
+  friend GUIKITS_API NativeCompileResult compile_native_class_list(
       std::string_view, const NativeTheme&, const NativeCompileLimits&);
 };
 

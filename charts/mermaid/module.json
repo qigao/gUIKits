@@ -1,0 +1,19 @@
+{
+  "modules": [
+    "block",
+    "c4",
+    "classdiagram",
+    "er",
+    "flowchart",
+    "gantt",
+    "journey",
+    "kanban",
+    "mindmap",
+    "quadrant",
+    "sankey",
+    "sequence",
+    "statediagram",
+    "timeline",
+    "xychart"
+  ]
+}

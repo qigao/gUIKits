@@ -46,7 +46,7 @@ frequently breaks visual continuity.
 | `port_bindings.h` — `glayout::bind_named_ports` | measured named ports → exact boundary side and fractional offset | rejects synthetic/interior/unmeasured sockets |
 | `nudging.h` / `polyline_nudging.h` | bounded multi-edge local crossing/overlap improvement | not globally crossing-optimal or generally incremental |
 | `topology.h`, `topology_edits.h` | conservative signed crossing audit, optional explicit bend edits | not a universal drag gate: self-loops, ambiguous/shared paths and compound obstacles are not universally supported |
-| `charts/dotgraph/src/dotgraph_layout.cpp`, `guikits_dotgraph_snapshot.cpp` | parsed DOT → gLayout → immutable Box-owned visual snapshot | not a mutable editor; do **not** mutate/render the parser AST as editor state |
+| `charts/dotgraph/src/layout/dotgraph_layout.cpp`, `charts/dotgraph/src/ui/guikits_dotgraph_snapshot.cpp` | parsed DOT → gLayout → immutable Box-owned visual snapshot | not a mutable editor; do **not** mutate/render the parser AST as editor state |
 
 NanoGUI consumes gLayout from the published Slate SDK. [gView v0.0.18](https://github.com/qigao/gView/releases/tag/v0.0.18)
 Algorithm work remains tracked by #161.

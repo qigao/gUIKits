@@ -1,33 +1,26 @@
 #pragma once
 
+#include <gUIkits/motion/easing.h>
+
 #include <algorithm>
 #include <cmath>
 #include <string_view>
 
 namespace gChart::zr {
 
-// ECharts / ZRender easing functions (mirrors zrender/src/animation/easing.ts)
+// ECharts / ZRender easing functions backed by gUIkits::easing for shared curves.
 inline float evaluateEasing(std::string_view name, float k) {
     k = std::clamp(k, 0.0f, 1.0f);
-    if (name == "linear") return k;
-    if (name == "quadraticIn") return k * k;
-    if (name == "quadraticOut") return k * (2.0f - k);
-    if (name == "quadraticInOut") {
-        float t = k * 2.0f;
-        if (t < 1.0f) return 0.5f * t * t;
-        t -= 1.0f;
-        return -0.5f * (t * (t - 2.0f) - 1.0f);
+    if (name == "linear") return gUIkits::easing::linear(k);
+    if (name == "quadraticIn" || name == "ease-in") return gUIkits::easing::ease_in(k);
+    if (name == "quadraticOut") return gUIkits::easing::ease_out(k);
+    if (name == "quadraticInOut" || name == "ease") return gUIkits::easing::ease_in_out(k);
+    if (name == "cubicIn" || name == "ease-in-cubic") return gUIkits::easing::ease_in_cubic(k);
+    if (name == "cubicOut" || name == "ease-out" || name == "ease-out-cubic") {
+        return gUIkits::easing::ease_out_cubic(k);
     }
-    if (name == "cubicIn") return k * k * k;
-    if (name == "cubicOut" || name == "ease-out") {
-        const float t = k - 1.0f;
-        return t * t * t + 1.0f;
-    }
-    if (name == "cubicInOut" || name == "ease-in-out") {
-        float t = k * 2.0f;
-        if (t < 1.0f) return 0.5f * t * t * t;
-        t -= 2.0f;
-        return 0.5f * (t * t * t + 2.0f);
+    if (name == "cubicInOut" || name == "ease-in-out" || name == "ease-in-out-cubic") {
+        return gUIkits::easing::ease_in_out_cubic(k);
     }
     if (name == "quarticOut") {
         const float t = k - 1.0f;
@@ -49,16 +42,10 @@ inline float evaluateEasing(std::string_view name, float k) {
         if (k >= 1.0f) return 1.0f;
         return std::pow(2.0f, -10.0f * k) * std::sin((k - 0.1f) * 6.2831853f / 0.4f) + 1.0f;
     }
-    if (name == "bounceOut") {
-        if (k < (1.0f / 2.75f)) return 7.5625f * k * k;
-        if (k < (2.0f / 2.75f)) { const float t = k - (1.5f / 2.75f); return 7.5625f * t * t + 0.75f; }
-        if (k < (2.5f / 2.75f)) { const float t = k - (2.25f / 2.75f); return 7.5625f * t * t + 0.9375f; }
-        const float t = k - (2.625f / 2.75f);
-        return 7.5625f * t * t + 0.984375f;
+    if (name == "bounceOut" || name == "ease-out-bounce") {
+        return gUIkits::easing::ease_out_bounce(k);
     }
-    // Default: ECharts default cubicOut
-    const float t = k - 1.0f;
-    return t * t * t + 1.0f;
+    return gUIkits::easing::ease_out_cubic(k);
 }
 
 } // namespace gChart::zr

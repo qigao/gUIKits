@@ -4,7 +4,7 @@
       "private": {
         "deps": [
           "gCharts",
-          "gUIkits_widgets",
+          "gUIkits",
           "gcanvas_core",
           "tinytest"
         ],
