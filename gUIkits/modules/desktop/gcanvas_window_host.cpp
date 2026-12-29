@@ -1,4 +1,5 @@
 #include "gUIkits/gcanvas_window_host.h"
+#include "gUIkits/detail/adaptive_frame_schedule.h"
 
 #include "gUIkits/host_bridge.h"
 #include "graphics/gcanvas.h"
@@ -23,14 +24,6 @@ namespace {
 
 constexpr double kMillisecondsPerSecond = 1000.0;
 constexpr std::size_t kNativeListenerCount = 9;
-
-// A relocated SDK from before Window::refresh_rate_hz still supports explicit intervals.
-template<class Window>
-auto display_rate(Window &window, int) -> decltype(window.refresh_rate_hz()) {
-  return window.refresh_rate_hz();
-}
-template<class Window>
-int display_rate(Window &, long) { return 0; }
 
 void wake_gcanvas_event_loop(void *) noexcept {
   gcanvas::Window::trigger_events();
@@ -76,6 +69,13 @@ GCanvasWindowHostError validate_config(const GCanvasWindowHostConfig &config) {
     return fail(GCanvasWindowHostErrorCode::InvalidConfiguration,
                 GCanvasWindowHostStage::Configuration,
                 "continuous frame interval must be finite, nonnegative, and fit in float");
+  }
+  if (!std::isfinite(config.adaptive_idle_interval_seconds) ||
+      config.adaptive_idle_interval_seconds < 0.0 ||
+      config.adaptive_idle_interval_seconds > config.max_frame_delta_seconds) {
+    return fail(GCanvasWindowHostErrorCode::InvalidConfiguration,
+                GCanvasWindowHostStage::Configuration,
+                "adaptive idle interval must be finite, nonnegative and within the frame delta limit");
   }
   constexpr double kMaximumFloatDeltaSeconds =
       static_cast<double>((std::numeric_limits<float>::max)()) /
@@ -139,12 +139,15 @@ struct GCanvasWindowHost::Impl {
 
   GCanvasWindowHostConfig config;
   FrameTiming timing;
+  detail::AdaptiveFrameSchedule schedule;
+  std::uint64_t serviced_publications = 0;
   double period = 1.0 / 60.0;
-  FrameTiming::Clock::time_point refresh_at{};
+  FrameTiming::Clock::time_point refresh_at{}, last_paint{};
+  FrameTiming::Clock::time_point wake_at = FrameTiming::Clock::time_point::max();
 
   void refresh_period(FrameTiming::Clock::time_point now) {
     if (now < refresh_at) return;
-    period = FrameTiming::interval(display_rate(*window, 0), config.continuous_interval_seconds);
+    period = FrameTiming::interval(window->refresh_rate_hz(), config.continuous_interval_seconds);
     refresh_at = now + std::chrono::seconds(1);
   }
   std::thread::id owner_thread;
@@ -413,7 +416,8 @@ struct GCanvasWindowHost::Impl {
     return {};
   }
 
-  GCanvasWindowHostResult drive_frame(double delta_seconds) {
+  GCanvasWindowHostResult drive_frame(double delta_seconds, double wall_seconds = -1,
+                                     bool waking_from_idle = false) {
     if (pending_error.has_value()) {
       return finish_pending_error();
     }
@@ -445,14 +449,14 @@ struct GCanvasWindowHost::Impl {
       return drive_frame(0.0);
     }
 
+    const bool adaptive = config.frame_mode == GCanvasWindowHostFrameMode::Adaptive;
+    if (adaptive) serviced_publications = application->service_statistics().published;
     auto dispatched = dispatch_service_requests();
     if (!dispatched) {
       record_failure(std::move(dispatched.error));
       return finish_pending_error();
     }
-    if (application->state() != DesktopApplicationState::Ready) {
-      return drive_frame(0.0);
-    }
+    if (application->state() != DesktopApplicationState::Ready) return drive_frame(0.0);
 
     auto frame = application->frame(delta_seconds);
     if (!frame) {
@@ -468,12 +472,25 @@ struct GCanvasWindowHost::Impl {
     }
 
     try {
-      application->box().update_time(
-          static_cast<float>(delta_seconds * kMillisecondsPerSecond));
-      application->box().update();
+      auto& box = application->box();
+      const bool suspended = adaptive && window->is_minimized();
+      const auto slot = schedule.advance(wall_seconds < 0 ? delta_seconds : wall_seconds,
+                                         period, suspended);
+      if (slot.restored) box.invalidate();
+      // Input callbacks run inside wait_events. An interaction started there
+      // must not inherit the time spent waiting on a stationary screen.
+      if (!suspended) {
+        const double ui_delta = slot.restored || waking_from_idle ? 0.0 : delta_seconds;
+        box.update_time(static_cast<float>(ui_delta * kMillisecondsPerSecond));
+      }
+      const auto view = box.update_view(!adaptive || slot.allow_paint);
       window->synchronize_text_input(input->composition_target());
-      timing.present(started, period, [&] { context->present_frame(); });
-      timing.collect_gpu(*context);
+      if (view.rendered || config.frame_mode == GCanvasWindowHostFrameMode::Continuous) {
+        timing.present(started, period, [&] { context->present_frame(); });
+        timing.collect_gpu(*context);
+        last_paint = started;
+        schedule.painted();
+      }
     } catch (const std::exception &exception) {
       record_failure(fail(GCanvasWindowHostErrorCode::FrameFailed,
                           GCanvasWindowHostStage::Frame,
@@ -656,11 +673,25 @@ std::shared_ptr<gcanvas::vulkan::DeviceLease> GCanvasWindowHost::retain_vulkan_d
   if (!is_owner_thread() || backend() != gcanvas::Backend::Vulkan) {
     throw std::logic_error("A Vulkan host on its owner thread is required");
   }
-#ifdef GCANVAS_VULKAN_DEVICE_LEASE
   return gcanvas::vulkan::retain_device();
-#else
-  throw std::logic_error("The linked gCanvas SDK lacks Vulkan device leases");
-#endif
+}
+
+void GCanvasWindowHost::request_wake_at(std::chrono::steady_clock::time_point deadline) {
+  if (!is_owner_thread()) throw std::logic_error("request_wake_at requires the window owner");
+  impl_->wake_at = (std::min)(impl_->wake_at, deadline);
+}
+
+std::chrono::steady_clock::time_point GCanvasWindowHost::next_visual_wake() const {
+  using Clock = FrameTiming::Clock;
+  if (!is_owner_thread()) throw std::logic_error("next_visual_wake requires the window owner");
+  if (impl_->schedule.minimized()) return Clock::time_point::max();
+  auto& box = impl_->application->box();
+  if (box.is_dirty() || box.needs_animation_frame() || box.needs_widget_frame())
+    return impl_->last_paint + std::chrono::ceil<Clock::duration>(std::chrono::duration<double>(impl_->period));
+  auto* focus = box.focused_element();
+  if (focus && focus->widget && focus->widget->wants_text_input())
+    return Clock::now() + std::chrono::milliseconds(250);
+  return Clock::time_point::max();
 }
 
 FrameStats GCanvasWindowHost::frame_stats() const {
@@ -674,6 +705,13 @@ gcanvas::Backend GCanvasWindowHost::backend() const noexcept {
 
 bool GCanvasWindowHost::has_native_pointer_capture() const noexcept {
   return impl_->window->has_pointer_capture();
+}
+
+std::array<graphics::Color, 9> GCanvasWindowHost::image_palette(const std::string& source) {
+  if (!is_owner_thread() || impl_->application->state() != DesktopApplicationState::Ready) {
+    throw std::logic_error("Image sampling requires a ready gCanvas window on its owner thread");
+  }
+  return graphics::gcanvas::image_palette(*impl_->renderer, source);
 }
 
 void GCanvasWindowHost::update_rgba_image(const std::string& source, int width, int height,
@@ -797,6 +835,10 @@ GCanvasWindowHostResult GCanvasWindowHost::run(
     return hook_result;
   }
 
+  const bool adaptive = impl_->config.frame_mode == GCanvasWindowHostFrameMode::Adaptive;
+  bool pending_wake = false;
+  bool waking_from_idle = false;
+  bool scheduled_visual = false;
   while (impl_->application->state() == DesktopApplicationState::Ready &&
          impl_->window->is_running()) {
     try {
@@ -807,8 +849,37 @@ GCanvasWindowHostResult GCanvasWindowHost::run(
         const auto now = FrameTiming::Clock::now();
         impl_->refresh_period(now);
         const double elapsed = std::chrono::duration<double>(now - previous).count();
-        const float remaining = static_cast<float>(FrameTiming::remaining(impl_->period, elapsed));
-        if (remaining > 0) impl_->window->wait_events(remaining);
+        double remaining = FrameTiming::remaining(impl_->period, elapsed);
+        if (adaptive) {
+          auto& box = impl_->application->box();
+          const bool suspended = impl_->schedule.minimized();
+          const bool visual = !suspended &&
+              (box.is_dirty() || box.needs_animation_frame() || box.needs_widget_frame());
+          auto* focus = box.focused_element();
+          double timer = impl_->config.adaptive_idle_interval_seconds;
+          // A controller or post-frame hook may have published work after
+          // dispatch. Wake once to submit it, then rely on completion events.
+          if (impl_->application->service_statistics().published != impl_->serviced_publications)
+            timer = timer > 0 ? (std::min)(timer, impl_->period) : impl_->period;
+          const bool caret_active = !suspended && focus && focus->widget && focus->widget->wants_text_input();
+          if (caret_active) {
+            // Advance the caret without running the entire app at display rate.
+            const double caret = (std::min)(0.25, impl_->config.max_frame_delta_seconds);
+            timer = timer > 0 ? (std::min)(timer, caret) : caret;
+          }
+          if (!pending_wake) {
+            scheduled_visual = visual;
+            waking_from_idle = !visual && !caret_active;
+          }
+          remaining = detail::AdaptiveFrameSchedule::wait_seconds(
+              impl_->period, elapsed, visual || pending_wake, suspended, timer);
+          if (impl_->wake_at != FrameTiming::Clock::time_point::max() && !pending_wake) {
+            const auto delay = std::chrono::duration<double>(impl_->wake_at - now).count();
+            if (remaining < 0 || delay < remaining) remaining = (std::max)(0.0, delay);
+          }
+        }
+        if (remaining < 0) impl_->window->wait_events();
+        else if (remaining > 0) impl_->window->wait_events(static_cast<float>(remaining));
         else impl_->window->poll_events();
       }
     } catch (const std::exception &exception) {
@@ -825,18 +896,29 @@ GCanvasWindowHostResult GCanvasWindowHost::run(
 
     const auto now = std::chrono::steady_clock::now();
     const double raw_elapsed = std::chrono::duration<double>(now - previous).count();
+    // wait_events dispatches every input in order, including clamped wheel
+    // reversals. Retain just one pending pump when input outruns the display.
+    if (adaptive && !impl_->pending_error && impl_->window->is_running() &&
+        impl_->application->state() == DesktopApplicationState::Ready &&
+        !impl_->schedule.minimized() && raw_elapsed + 1e-9 < impl_->period) {
+      pending_wake = true;
+      continue;
+    }
+    pending_wake = false;
     const double elapsed =
         std::isfinite(raw_elapsed) && raw_elapsed > 0.0
             ? (std::min)(raw_elapsed, impl_->config.max_frame_delta_seconds)
             : 0.0;
-    if (impl_->config.frame_mode == GCanvasWindowHostFrameMode::Continuous &&
+    if ((impl_->config.frame_mode == GCanvasWindowHostFrameMode::Continuous ||
+         (adaptive && scheduled_visual)) &&
         impl_->window->is_running())
       impl_->timing.record_cadence(raw_elapsed, impl_->period);
     previous = now;
+    if (now >= impl_->wake_at) impl_->wake_at = FrameTiming::Clock::time_point::max();
     if (auto hook_result = run_before_hook(now, elapsed); !hook_result) {
       return hook_result;
     }
-    auto framed = impl_->drive_frame(elapsed);
+    auto framed = impl_->drive_frame(elapsed, raw_elapsed, waking_from_idle);
     if (!framed) {
       return framed;
     }

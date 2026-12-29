@@ -27,7 +27,7 @@
         "focus",
         "focus-visible"
       ],
-      "css": "#field { outline-width: 0px; outline-offset: 0px; ring-width: 0px; ring-offset: 0px; } #field:focus-visible { outline-width: 2px; outline-color: rgba(51, 102, 255, 0.5); outline-offset: 4px; ring-width: 6px; ring-color: rgba(8, 16, 24, 0.5); ring-offset: 2px; ring-offset-color: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["outline-width","0px"],["outline-offset","0px"],["ring-width","0px"],["ring-offset","0px"]]},{"targets":[[{"id":"field","state":["focus-visible"]}]],"set":[["outline-width","2px"],["outline-color","rgba(51, 102, 255, 0.5)"],["outline-offset","4px"],["ring-width","6px"],["ring-color","rgba(8, 16, 24, 0.5)"],["ring-offset","2px"],["ring-offset-color","#f8fafc"]]}],
       "expect": {
         "computed": {
           "outline_width": 2.0,
@@ -75,7 +75,7 @@
       "states": [
         "focus-visible"
       ],
-      "css": ".focus-visible\\:ring-2:focus-visible { ring-width: 2px; }",
+      "nativeStyles": [{"targets":[[{"class":["focus-visible:ring-2"],"state":["focus-visible"]}]],"set":[["ring-width","2px"]]}],
       "expect": {
         "computed": {
           "ring_width": 2.0
@@ -104,7 +104,7 @@
         "placeholder": "Email",
         "text": ""
       },
-      "css": "#field { border-color: #cbd5e1; caret-color: #0ea5e9; } #field:placeholder-shown { border-color: #f59e0b; } #field::placeholder { color: #64748b; } #field::selection { background-color: #1d4ed8; color: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["border-color","#cbd5e1"],["caret-color","#0ea5e9"]]},{"targets":[[{"id":"field","state":["placeholder-shown"]}]],"set":[["border-color","#f59e0b"]]},{"targets":[[{"id":"field","part":"placeholder"}]],"set":[["color","#64748b"]]},{"targets":[[{"id":"field","part":"selection"}]],"set":[["background-color","#1d4ed8"],["color","#f8fafc"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -112,28 +112,26 @@
             0.619608,
             0.043137,
             1.0
-          ]
-        },
-        "variables": {
-          "--caret-color": [
+          ],
+          "caret_color": [
             0.054902,
             0.647059,
             0.913725,
             1.0
           ],
-          "--input-placeholder": [
+          "placeholder_color": [
             0.392157,
             0.454902,
             0.545098,
             1.0
           ],
-          "--selection-bg": [
+          "selection_background_color": [
             0.113725,
             0.305882,
             0.847059,
             1.0
           ],
-          "--selection-color": [
+          "selection_color": [
             0.972549,
             0.980392,
             0.988235,
@@ -163,7 +161,7 @@
         "placeholder": "Describe your issue",
         "text": ""
       },
-      "css": "#field { border-color: #cbd5e1; caret-color: #0ea5e9; } #field:placeholder-shown { border-color: #f59e0b; } #field::selection { background-color: #1d4ed8; color: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["border-color","#cbd5e1"],["caret-color","#0ea5e9"]]},{"targets":[[{"id":"field","state":["placeholder-shown"]}]],"set":[["border-color","#f59e0b"]]},{"targets":[[{"id":"field","part":"selection"}]],"set":[["background-color","#1d4ed8"],["color","#f8fafc"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -171,22 +169,20 @@
             0.619608,
             0.043137,
             1.0
-          ]
-        },
-        "variables": {
-          "--caret-color": [
+          ],
+          "caret_color": [
             0.054902,
             0.647059,
             0.913725,
             1.0
           ],
-          "--selection-bg": [
+          "selection_background_color": [
             0.113725,
             0.305882,
             0.847059,
             1.0
           ],
-          "--selection-color": [
+          "selection_color": [
             0.972549,
             0.980392,
             0.988235,

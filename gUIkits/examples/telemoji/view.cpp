@@ -1,3 +1,5 @@
+#include <gUIkits/interaction/swipe_reveal.h>
+#include <gUIkits/motion/layout.h>
 #include "view.h"
 
 #include <gUIkits/text_util.h>
@@ -580,7 +582,7 @@ void View::paint(float width, float height, gUIkits::RenderCommandList &commands
       if (back_offset_ > 0) {
         commands.restore();
         if (list_avatar_.w > 0) {
-          const gUIkits::SharedElement<Rect> shared{header_avatar_, list_avatar_};
+          const gUIkits::motion::SharedElement<Rect> shared{header_avatar_, list_avatar_};
           avatar(chat_.current(), shared.sample(avatar_progress()), true, surface_);
         }
       }
@@ -786,7 +788,7 @@ int View::row_at(float x, float y) const {
 void View::dismiss_row() {
   active_row_ = -1;
   row_menu_ = swiping_ = swipe_feedback_ = false;
-  reveal_ = gUIkits::motion::SwipeReveal(action_width * 2);
+  reveal_ = gUIkits::interaction::SwipeReveal(action_width * 2);
 }
 
 bool View::long_press() {

@@ -229,6 +229,30 @@ zr::Vec2 GeoCoord::dataToPoint(double lonDeg, double latDeg) const {
     return {offset.x + (p.x - projMin.x) * scale, offset.y + (p.y - projMin.y) * scale};
 }
 
+std::optional<zr::Vec2> GeoCoord::regionToPoint(const std::string& name) const {
+    if (name.empty()) return std::nullopt;
+    // An exact match wins if the map also contains the short form.
+    for (const auto& region : regions)
+        if (region.name == name) return region.centroid;
+    for (const auto& region : regions)
+        if (util::matchGeoRegionName(region.name, name)) return region.centroid;
+    return std::nullopt;
+}
+
+std::optional<zr::Vec2> GeoCoord::pointToData(zr::Vec2 point) const {
+    if (regions.empty() || !(scale > 0) || !std::isfinite(scale)) return std::nullopt;
+    // offset and scale already include the configured center, zoom and live pan.
+    const double x = projMin.x + (static_cast<double>(point.x) - offset.x) / scale;
+    const double y = projMin.y + (static_cast<double>(point.y) - offset.y) / scale;
+    if (!std::isfinite(x) || !std::isfinite(y)) return std::nullopt;
+    if (useMercator) {
+        constexpr double degrees = 180.0 / 3.14159265358979323846;
+        return zr::Vec2{static_cast<float>(x * degrees), static_cast<float>(-std::atan(std::sinh(y)) * degrees)};
+    }
+    if (!(aspectScale > 0)) return std::nullopt;
+    return zr::Vec2{static_cast<float>(x / aspectScale), static_cast<float>(-y)};
+}
+
 void GeoCoord::buildFromMapData(const util::GeoMapData& mapData, const zr::BoundingRect& targetRect) {
     rect = targetRect;
     regions.clear();
@@ -557,11 +581,11 @@ void CoordinateSystemManager::createCartesian(GlobalModel& ecModel, float w, flo
                         }
                     }
                 } else {
-                    const bool stacked = !s->stack().empty() && dim == "y";
                     const bool isHorizBar = (st == "bar" || st == "pictorialBar") && dim == "x" &&
                         ecModel.getComponent("yAxis", s->yAxisIndex()) &&
                         (ecModel.getComponent("yAxis", s->yAxisIndex())->getString("type", "", true) == "category" ||
                          ecModel.getComponent("yAxis", s->yAxisIndex())->has("data", true));
+                    const bool stacked = !s->stack().empty() && (dim == "y" || isHorizBar);
                     const auto ext = s->data().getDataExtent(isHorizBar ? 1 : dimIdx, stacked);
                     if (ext.valid()) scale->unionExtent(ext.min, ext.max);
                 }
@@ -711,16 +735,21 @@ void CoordinateSystemManager::createPolar(GlobalModel& ecModel, float w, float h
                 for (const auto& s : ecModel.series()) {
                     if (!s->visible || s->coordinateSystem() != "polar" || s->polarIndex() != static_cast<int>(i)) continue;
                     const bool stacked = !s->stack().empty();
-                    const auto de = s->data().getDataExtent(dim == "radius" ? 1 : 0, stacked);
+                    // Bar values are always stored in dimension 1. A category
+                    // radius puts their numeric extent on the angle axis.
+                    const bool angularBars = dim == "angle" && s->subType() == "bar" && pc.radiusAxis &&
+                                             pc.radiusAxis->type() == AxisType::Category;
+                    const auto de = s->data().getDataExtent(dim == "radius" || angularBars ? 1 : 0, stacked);
                     if (de.valid()) sc->unionExtent(de.min, de.max);
-                    if (stacked && dim == "angle") {
-                        const auto deVal = s->data().getDataExtent(1, true);
-                        if (deVal.valid()) sc->unionExtent(deVal.min, deVal.max);
-                    }
                 }
                 sc->unionExtent(0.0, 0.0);
             }
-            sc->calcNiceExtent(4);
+            std::optional<double> fixedMin, fixedMax;
+            if (m && t == AxisType::Value) {
+                if (const auto* v = m->getRaw("min", true)) fixedMin = util::tryToNumber(*v);
+                if (const auto* v = m->getRaw("max", true)) fixedMax = util::tryToNumber(*v);
+            }
+            sc->calcNiceExtent(4, fixedMin, fixedMax);
             auto ax = std::make_shared<Axis>(dim, sc, ext);
             ax->onBand = (t == AxisType::Category);
             ax->model = m;
@@ -797,11 +826,15 @@ void CoordinateSystemManager::createGeo(GlobalModel& ecModel, float w, float h) 
         float py = roam.panY;
         const float cx = gc.rect.cx();
         const float cy = gc.rect.cy();
-        if (const auto* ctr = m.getRaw("center", true); ctr && ctr->is_array() && ctr->size() >= 2 &&
-            (*ctr)[0].is_number() && (*ctr)[1].is_number()) {
-            const zr::Vec2 cur = gc.dataToPoint((*ctr)[0].get<double>(), (*ctr)[1].get<double>());
-            px += (cx - cur.x) * z;
-            py += (cy - cur.y) * z;
+        std::optional<zr::Vec2> center;
+        if (const auto* ctr = m.getRaw("center", true)) {
+            if (ctr->is_string()) center = gc.regionToPoint(ctr->get_ref<const std::string&>());
+            else if (ctr->is_array() && ctr->size() >= 2 && (*ctr)[0].is_number() && (*ctr)[1].is_number())
+                center = gc.dataToPoint((*ctr)[0].get<double>(), (*ctr)[1].get<double>());
+        }
+        if (center) {
+            px += (cx - center->x) * z;
+            py += (cy - center->y) * z;
         }
         if (std::abs(z - 1.0f) < 1e-4f && std::abs(px) < 1e-3f && std::abs(py) < 1e-3f) return;
         gc.scale *= z;

@@ -10,16 +10,22 @@ The gallery covers the 68 components documented for DaisyUI 5.8.3. Use **Categor
 
 ## Use in a gUIkits application
 
-The generated DaisyUI header comes with `gUIkits`. Load its styles in the application builder.
+Link `gUIkits_presets` for the DaisyUI theme layer. Load it first, then add
+the application's concrete Tailwind CSS.
 
 ```cpp
-#include <gUIkits/daisyui.h>
+#include <gUIkits/presets/daisyui.h>
 
 builder.xml_entry(xml_source)
-    .native_styles(gUIkits::daisyui_styles()).native_styles(app_styles);
+    .style_layer(gUIkits::daisyui_style_layer())
+    .css_entry(css_source);
 ```
 
-Load `daisyui_styles()` first and append any application overrides with a second `native_styles()` call. Set `class="daisy-ui"` and `data-theme` on the XML container. Its descendants can use DaisyUI classes, Tailwind utilities, and the upstream `--color-*`, `--size-*`, and `--radius-*` tokens.
+Load `daisyui_style_layer()` first and append application overrides from a
+concrete `.css` file such as [gallery.css](gallery.css). Set `class="daisy-ui"`
+and `data-theme` on the XML container. Its descendants can use DaisyUI classes,
+Tailwind utilities, and the upstream `--color-*`, `--size-*`, and `--radius-*`
+tokens.
 
 ```xml
 <ui name="Preferences">
@@ -32,11 +38,11 @@ Load `daisyui_styles()` first and append any application overrides with a second
 
 [components.xml](components.xml) shows the gUIkits markup for each component. Interactive examples use gUIkits widgets, [Toad](gallery.toad), and native adapters for the modal, file picker, and timers. The radial progress example registers its widget in [catalog.cpp](catalog.cpp). Browser effects such as pointer-following 3D tilt and image masks use simpler native equivalents in this catalog.
 
-The [Desktop Editor](../desktop_editor/editor.xml) uses the `business` theme for toolbar controls and document surfaces. The [XML/Toad chart integration test](../../tests/test_guikits_chart_toad.cpp) uses `nord` and shares the theme's primary color between its Save button and chart.
+The [Desktop Editor](../desktop_editor/editor.xml) uses the `business` theme for toolbar controls and document surfaces. The [XML/Toad chart integration test](../../tests/charts/test_guikits_chart_toad.cpp) uses `nord` and shares the theme's primary color between its Save button and chart.
 
 ## Refresh and verify the upstream presets
 
-The checked-in [theme data](../../assets/daisyui/themes.styles.json) and [component inventory](../../assets/daisyui/catalog.json) come from the pinned npm archive. The refresh script verifies its SHA-512 digest and preserves the [MIT license](../../assets/daisyui/LICENSE). Slate embeds the themes and [component recipes](../../assets/daisy_components.styles.json) at build time and stages the vcpkg file-dialog library for the gallery.
+The checked-in [theme definitions](../../modules/presets/src/daisyui_themes.h) and [component inventory](../../assets/daisyui/catalog.json) come from the pinned npm archive. The refresh script verifies its SHA-512 digest and preserves the [MIT license](../../assets/daisyui/LICENSE). The [component rules](../../modules/presets/src/daisyui.cpp) are maintained separately. Slate compiles both into the DaisyUI object in `gUIkits_presets`.
 
 ```powershell
 python tools/daisyui/import.py

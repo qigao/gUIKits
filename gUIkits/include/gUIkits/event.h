@@ -7,6 +7,8 @@
 #ifndef GUIKITS_EVENT_H
 #define GUIKITS_EVENT_H
 
+#include <gUIkits/export.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -17,7 +19,7 @@
 namespace gUIkits {
 
 // 前向声明
-class Element;
+class GUIKITS_API Element;
 
 // A native widget can identify the item hit by an activation on its host.
 struct UiActivatedItem {
@@ -77,6 +79,8 @@ enum class EventType {
   Change,
   /// Semantic form/input submission (e.g., pressing Enter in an InputWidget).
   Submit,
+  /// A host has resolved metadata for one picked or dropped document.
+  FileDrop,
 };
 
 enum class MouseButton {
@@ -271,6 +275,16 @@ struct Event {
   bool propagate = true; // 是否继续传播到父元素
 
   // ========== 便捷构造函数 ==========
+
+  std::int64_t file_bytes = -1;
+  static Event file_drop(Element& target, std::string name, std::int64_t bytes) {
+    Event e;
+    e.type = EventType::FileDrop;
+    e.target = &target;
+    e.text = std::move(name);
+    e.file_bytes = bytes;
+    return e;
+  }
 
   static Event mouse_move(float x, float y) {
     Event e;

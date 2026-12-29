@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include "gUIkits/application_command.h"
 #include "gUIkits/application_service.h"
 #include "gUIkits/event.h"
@@ -196,7 +198,7 @@ struct ControllerEffects {
 };
 
 /// UI-thread-owned lifecycle coordinator for one compiled script module.
-class ScriptController final {
+class GUIKITS_API ScriptController final {
 public:
   /// Creates an empty controller owned by the calling thread.
   ///

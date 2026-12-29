@@ -1,6 +1,6 @@
 #include <editor_widget.h>
-#include <gUIkits/box.h>
-#include <gUIkits/widgets/markdown_widget.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/components/markdown_widget.h>
 #include <graphics/tango.h>
 #include <tui.h>
 #include <tui_stream.h>
@@ -35,7 +35,7 @@ Lucid highlights the source in **real time**.
 
 ## Unicode
 
-The same text reaches both panes: 你好, café.
+The same text reaches both panes: 你好, café, 🇸🇬 👍🏽 👩🏽‍💻 ❤️.
 
 > Even a quote arrives in chunks.
 
@@ -63,28 +63,60 @@ Press End to follow the newest content again.
 Both panes received the same Markdown.
 )md";
 
-constexpr char styles[] = R"tw([
-  {"targets":[[{"id":"console"}]],"apply":"w-full h-full flex flex-col bg-[#101923] text-[#dce8f5]"},
-  {"targets":[[{"id":"console"}],[{"id":"console"},{"tag":"*"}]],"apply":"text-[16px] leading-[16px]"},
-  {"targets":[[{"id":"status"}],[{"id":"keys"}],[{"class":["pane-title"]}]],"apply":"h-[16px] shrink-0 whitespace-nowrap overflow-hidden","set":[["padding","0 8px"]]},
-  {"targets":[[{"id":"status"}]],"apply":"text-[#8de8cf] bg-[#1c3440]","set":[["font-weight","bold"]]},
-  {"targets":[[{"id":"keys"}]],"apply":"text-[#aabed0] bg-[#1c3440]"},
-  {"targets":[[{"id":"panes"}]],"apply":"flex flex-row min-h-[0]","set":[["flex","1"]]},
-  {"targets":[[{"class":["pane"]}]],"apply":"flex flex-col min-w-[0] min-h-[0]","set":[["flex","1"]]},
-  {"targets":[[{"class":["pane-title"]}]],"apply":"text-[#b7cbdc] bg-[#273748]"},
-  {"targets":[[{"class":["pane"],"attrs":[["data-active"]]},{"class":["pane-title"]}]],"apply":"text-[#101923] bg-[#8de8cf]","set":[["font-weight","bold"]]},
-  {"targets":[[{"id":"panes","attrs":[["data-view","source"]]},{"id":"preview-pane"}],[{"id":"panes","attrs":[["data-view","preview"]]},{"id":"source-pane"}]],"apply":"hidden"},
-  {"targets":[[{"id":"source"}]],"apply":"min-h-[0] bg-[#121e2a]","set":[["flex","1"],["--editor-gutter-bg","#1b2b39"],["--editor-keyword","#82bfff"],["--editor-type","#d4adf2"],["--editor-constant","#f0b78b"],["--editor-string","#a3d58e"],["--editor-punctuation","#9bb4d1"]]},
-  {"targets":[[{"id":"preview-scroll"}]],"apply":"min-h-[0]","set":[["flex","1"],["overflow-y","scroll"],["padding","0 8px"]]},
-  {"targets":[[{"id":"markdown"}]],"apply":"w-full flex flex-col"},
-  {"targets":[[{"id":"markdown"},{"class":["md-p"]}],[{"id":"markdown"},{"class":["md-header"]}]],"apply":"flex flex-row flex-wrap","set":[["white-space","pre-wrap"]]},
-  {"targets":[[{"id":"markdown"},{"class":["md-header"]}]],"apply":"text-[#8de8cf]","set":[["font-weight","bold"]]},
-  {"targets":[[{"id":"markdown"},{"class":["md-strong"]}]],"apply":"text-[#f0b78b]","set":[["font-weight","bold"]]},
-  {"targets":[[{"id":"markdown"},{"class":["md-quote"]}]],"apply":"text-[#adc9e0] pl-[16px]"},
-  {"targets":[[{"id":"markdown"},{"class":["md-code-block"]}]],"apply":"text-[#a3d58e] pl-[8px]"},
-  {"targets":[[{"id":"markdown"},{"class":["md-code-line"]}],[{"id":"markdown"},{"class":["md-code-line"]},{"tag":"span"}]],"set":[["white-space","pre"]]},
-  {"targets":[[{"id":"markdown"},{"class":["md-task-item"]}]],"apply":"flex flex-row gap-[8px]"}
-])tw";
+gUIkits::StyleLayerSpec styles_layer() {
+  using namespace gUIkits;
+  using namespace gUIkits::style;
+  StyleLayerSpec layer;
+  layer.rule({id("console")}).apply("w-full h-full flex flex-col bg-[#101923] text-[#dce8f5]");
+  layer.rule({
+      {id("console")},
+      {id("console"), tag("*")}
+  }).apply("text-[16px] leading-[16px]");
+  layer.rule({
+      {id("status")},
+      {id("keys")},
+      {cls("pane-title")}
+  }).apply("h-[16px] shrink-0 whitespace-nowrap overflow-hidden").set("padding", "0 8px");
+  layer.rule({id("status")}).apply("text-[#8de8cf] bg-[#1c3440]").set("font-weight", "bold");
+  layer.rule({id("keys")}).apply("text-[#aabed0] bg-[#1c3440]");
+  layer.rule({id("panes")}).apply("flex flex-row min-h-[0]").set("flex", "1");
+  layer.rule({cls("pane")}).apply("flex flex-col min-w-[0] min-h-[0]").set("flex", "1");
+  layer.rule({cls("pane-title")}).apply("text-[#b7cbdc] bg-[#273748]");
+  layer.rule({cls("pane").has_attr("data-active"), cls("pane-title")}).apply("text-[#101923] bg-[#8de8cf]").set("font-weight", "bold");
+  layer.rule({
+      {id("panes").attr("data-view", "source"), id("preview-pane")},
+      {id("panes").attr("data-view", "preview"), id("source-pane")}
+  }).apply("hidden");
+  layer.rule({id("source")}).apply("min-h-[0] bg-[#121e2a]").set({
+      {"flex", "1"},
+      {"--editor-gutter-bg", "#1b2b39"},
+      {"--editor-keyword", "#82bfff"},
+      {"--editor-type", "#d4adf2"},
+      {"--editor-constant", "#f0b78b"},
+      {"--editor-string", "#a3d58e"},
+      {"--editor-punctuation", "#9bb4d1"},
+  });
+  layer.rule({id("preview-scroll")}).apply("min-h-[0]").set({
+      {"flex", "1"},
+      {"overflow-y", "scroll"},
+      {"padding", "0 8px"},
+  });
+  layer.rule({id("markdown")}).apply("w-full flex flex-col");
+  layer.rule({
+      {id("markdown"), cls("md-p")},
+      {id("markdown"), cls("md-header")}
+  }).apply("flex flex-row flex-wrap").set("white-space", "pre-wrap");
+  layer.rule({id("markdown"), cls("md-header")}).apply("text-[#8de8cf]").set("font-weight", "bold");
+  layer.rule({id("markdown"), cls("md-strong")}).apply("text-[#f0b78b]").set("font-weight", "bold");
+  layer.rule({id("markdown"), cls("md-quote")}).apply("text-[#adc9e0] pl-[16px]");
+  layer.rule({id("markdown"), cls("md-code-block")}).apply("text-[#a3d58e] pl-[8px]");
+  layer.rule({
+      {id("markdown"), cls("md-code-line")},
+      {id("markdown"), cls("md-code-line"), tag("span")}
+  }).set("white-space", "pre");
+  layer.rule({id("markdown"), cls("md-task-item")}).apply("flex flex-row gap-[8px]");
+  return layer;
+}
 
 class Console {
 public:
@@ -115,7 +147,7 @@ public:
         markdown_ = static_cast<gUIkits::MarkdownWidget*>(preview->widget);
 
         box_.set_root(root);
-        box_.load_native_styles(styles);
+        box_.load_style_layer(styles_layer());
     }
 
     void receive(const tui_async_event_t& event, const void* payload) {

@@ -1,7 +1,9 @@
+#include <gUIkits/detail/motion_access.h>
+#include <gUIkits/motion/spring.h>
 #include "notes_screen.h"
 #include <gUIkits/detail/css_render_transform.h>
 #include <cmath>
-#include <gUIkits/widgets/markdown_widget.h>
+#include <gUIkits/components/markdown_widget.h>
 
 #include <atomic>
 #include <filesystem>
@@ -33,16 +35,16 @@ int main(int argc, char **argv) try {
   };
   const std::string source = u8"# Field notes\n\n- **中文**\n- [x] done\n\n> quote\n\n```cpp\nint a;\n```";
   std::atomic<int> wakes{0};
-  Screen screen(nullptr, read("notes.xml"), read("notes.styles.json"), read("notes.toad"), source,
+  Screen screen(nullptr, read("notes.xml"), read("notes.css"), read("notes.toad"), source,
                 [&] { ++wakes; });
   auto &pool = gUIkits::runtime::compute_executor();
   auto &box = screen.box();
   box.set_viewport(360, 380);
   check(pool.wait_idle(), "Worker did not drain");
   screen.draw();
-  check(box.get_by_id("scroll")->computed_style->background_color.a == 1, "Preview needs an opaque background");
+  check(box.get_by_id("scroll")->computed_style().background_color.a == 1, "Preview needs an opaque background");
   auto *preview = box.get_by_id("preview");
-  check(preview->computed_style->font_family == "sans-serif, note-font, cjk",
+  check(preview->computed_style().font_family == "sans-serif, note-font, cjk",
         "Preview lost bundled or system fallback");
   check(preview->widget_as<gUIkits::MarkdownWidget>()->markdown() == source, "Raw source lost");
   for (auto name : {"h1", "md-ul", "md-strong", "md-quote", "md-code-block"})
@@ -109,7 +111,7 @@ int main(int argc, char **argv) try {
         "Status layout failed to settle");
   check(tap("theme") == Screen::Action::Theme, "Theme toggle after animation");
   screen.draw(400.9);
-  check(box.transitions().has_any_active(), "Native style did not start theme transition");
+  check(gUIkits::detail::MotionAccess::transitions(box).has_any_active(), "Native style did not start theme transition");
   screen.draw(401, true);
   check(!box.needs_animation_frame(), "Reduced motion continued playback");
   screen.status("Saved again");
@@ -137,7 +139,7 @@ int main(int argc, char **argv) try {
   scroll->clear_dirty();
   for (int frame = 1; frame <= 30; ++frame) {
     screen.scroll(8);
-    check(scroll->dirty_paint() && !scroll->dirty_layout(), "Scroll requested a new layout");
+    check(scroll->is_dirty(gUIkits::layout::DirtyFlags::Visual) && !scroll->is_dirty(gUIkits::layout::DirtyFlags::Layout), "Scroll requested a new layout");
     screen.draw();
     check(preview->height() == height && preview->absolute_y() == top - frame * 8,
           "Scroll changed document geometry or lost the offset");

@@ -7,14 +7,14 @@
     "vector_geometry": {
       "kind": "static",
       "public": { "deps": ["graphics"] },
-      "sources": { "files": ["svg_path_format.cpp"] }
+      "sources": { "files": ["src/geometry/svg_path_format.cpp"] }
     },
     "tango_renderer": {
       "kind": "static",
       "when": { "os": ["windows", "linux", "macos"] },
       "public": { "deps": ["graphics", "tango"] },
       "private": { "deps": ["unicode"] },
-      "sources": { "files": ["tango_renderer.cpp"] }
+      "sources": { "files": ["src/backends/tango_renderer.cpp"] }
     },
     "d2d_renderer": {
       "kind": "static",
@@ -24,16 +24,52 @@
         "libs": ["d2d1", "dwrite", "windowscodecs", "ole32"]
       },
       "private": { "defines": { "NOMINMAX": null, "WIN32_LEAN_AND_MEAN": null } },
-      "sources": { "files": ["direct2d_renderer.cpp"] }
+      "sources": { "files": ["src/backends/direct2d_renderer.cpp"] }
     },
     "gcanvas_renderer": {
       "kind": "static",
+      "install": { "packageDeps": true, "headers": [{ "from": "include", "to": "include" }] },
+      "private": { "deps": ["unicode"] },
       "public": { "deps": ["graphics", "gcanvas_core", "gcanvas_svg"] },
-      "sources": { "files": ["gcanvas_renderer.cpp"] },
+      "sources": { "files": ["src/backends/gcanvas_renderer.cpp"] },
       "variants": [{
         "when": { "os": ["windows", "linux", "macos"] },
         "public": { "deps": ["gcanvas_vulkan"] }
       }]
+    }
+  },
+  "tests": {
+    "test_gcanvas_renderer": {
+      "private": { "deps": ["gcanvas_renderer", "tinytest"] },
+      "sources": { "files": ["tests/test_gcanvas_renderer.cpp"] },
+      "name": "test_gcanvas_renderer",
+      "labels": ["shared", "measurement"],
+      "timeout": 30
+    },
+    "test_gcanvas_gpu": {
+      "private": {
+        "deps": [
+          "scene",
+          "chart_ui",
+          "gUIkits_platform",
+          "gcanvas_renderer",
+          "gcanvas_window",
+          "tinytest"
+        ],
+        "includeDirs": ["$root/vendor/tinyfsm", "$vcpkg/include"],
+        "defines": { "GUIKITS_MIXED_GPU_TESTS": "1" }
+      },
+      "sources": { "files": ["tests/test_gcanvas_gpu.cpp"] },
+      "variants": [
+        {
+          "when": { "os": "windows" },
+          "private": {
+            "defines": { "NOMINMAX": null, "WIN32_LEAN_AND_MEAN": null }
+          }
+        }
+      ],
+      "name": "test_gcanvas_gpu",
+      "labels": ["shared", "gpu", "vulkan"]
     }
   }
 }

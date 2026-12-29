@@ -37,6 +37,9 @@ struct RenderedEdge {
     std::string curve; // Empty preserves the native polyline; explicit names are validated.
     std::string stroke; // Empty uses RenderOptions::line_color.
     double stroke_width = -1.0; // Negative uses RenderOptions::line_width.
+
+    // Halfway along the routed polyline, even with unevenly spaced bends.
+    Point midpoint() const;
 };
 
 struct RenderOptions {
@@ -78,6 +81,8 @@ public:
      * @return 包含坐标和路径的快照
      */
     LayoutSnapshot layout(const FlowchartDiagram* diagram);
+    // Native layered layout spacing, in the same units as the measured nodes.
+    LayoutSnapshot layout(const FlowchartDiagram* diagram, double node_gap, double layer_gap);
 
     /**
      * 将布局快照转换为 SVG 字符串

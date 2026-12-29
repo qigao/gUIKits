@@ -8,6 +8,8 @@
 #ifndef GUIKITS_TEXTEDIT_H
 #define GUIKITS_TEXTEDIT_H
 
+#include <gUIkits/export.h>
+
 #include <string>
 
 namespace gUIkits {
@@ -25,7 +27,7 @@ struct TextEditState;
  * - Undo/Redo (64 undo states)
  * - Multi-line support (optional)
  */
-class TextEdit {
+class GUIKITS_API TextEdit {
 public:
   TextEdit();
   ~TextEdit();
@@ -141,7 +143,7 @@ private:
  * @param ctrl Control modifier
  * @return stb_textedit key code, or 0 if not handled
  */
-int map_key_to_stb(int key, bool shift, bool ctrl);
+GUIKITS_API int map_key_to_stb(int key, bool shift, bool ctrl);
 
 } // namespace gUIkits
 

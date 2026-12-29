@@ -1,0 +1,5 @@
+namespace patterns {
+extern const char app_xml[] = @XML@;
+extern const char app_css[] = @MOTION@ @BOARD@ @TRIP@;
+extern const char app_script[] = @APP_SCRIPT@ @BOARD_SCRIPT@ @TRIP_SCRIPT@;
+} // namespace patterns

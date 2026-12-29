@@ -1,5 +1,8 @@
 # Select mobile media components
 
+For the shared PCM, camera, screen and external video interfaces see
+[gUIkits Media](../../media/README.md). The targets below select individual mobile features.
+
 [Platform coverage](../../../docs/MEDIA_CAPABILITIES.md) describes the app
 integrations and remaining device checks. Select a component when staging
 the SDK, enable the matching Slate features and link the target in the
@@ -31,7 +34,7 @@ The following PowerShell example runs from the NanoGUI root after the
 ```powershell
 python -B gUIkits/modules/mobile/voice/stage.py --platform android --source $TurboMedia --lib $ArchiveDir --vcpkg $Triplet --component playback --out build/media-playback
 $env:GUIKITS_TURBOMEDIA_ROOT = (Resolve-Path build/media-playback).Path
-slate build --preset media-android-playback --target guikits_mobile_playback
+slate exec with-options -- build --preset android-ndk-arm64 --features turbo-playback --target guikits_mobile_playback
 ```
 
 Repeat `--component` to combine selections. For Android RTC add
@@ -42,12 +45,12 @@ libraries via Slate runtimeBins. Package the target runtime and the vendor
 notices for every distributed library. The SDK staging step only copies
 the supplied TurboMedia and selected static dependency notices.
 
-Android presets include `media-android-playback`, `media-android-audio`,
-`media-android-surface`, `media-android-camera`, `media-android-video`,
-`media-android-rtc` and `media-android-all`. The combined case now stages
-camera and surface too. Use a fresh output directory for an older selection.
-For iOS use `--platform ios` with iPhoneOS arm64 archives and
-`media-ios-playback`, `media-ios-surface`, `media-ios-camera`, `media-ios-video` or a Telemoji voice preset.
+Choose `android-ndk-arm64` or `ios-clang-arm64` and pass `--features` with
+`turbo-playback`, `turbo-audio`, `video-surface`, `turbo-camera` or `turbo-video`.
+For the combined Android case use `--features turbo-audio,turbo-video,turbo-rtc,turbo-camera`.
+The [options helper](../../../../tools/slate/README.md) adds playback for
+audio and the frame and surface dependencies for camera. For iOS, stage
+iPhoneOS arm64 archives with `--platform ios`.
 Header-only targets expose the upstream API and link dependencies to
 the executable or shared library that consumes them.
 

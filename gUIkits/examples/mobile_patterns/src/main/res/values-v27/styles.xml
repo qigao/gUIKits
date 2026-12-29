@@ -1,0 +1,5 @@
+<resources>
+    <style name="PocketBars" parent="@style/PocketLight">
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

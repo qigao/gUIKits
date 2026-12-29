@@ -1,7 +1,8 @@
-#include "gUIkits/application.h"
+#include <gUIkits/application/application.h>
 
 #include "application_service_requests.hpp"
 #include "gUIkits/box_mutation_host.h"
+#include "gUIkits/css_stylesheet.h"
 #include "gUIkits/json_value.h"
 #include "gUIkits/ui_xml.h"
 
@@ -66,6 +67,7 @@ std::optional<UiEventKind> to_ui_event_kind(EventType type) noexcept {
     return UiEventKind::Change;
   case EventType::Submit:
     return UiEventKind::Submit;
+  case EventType::FileDrop: // The widget emits Change only after validating metadata.
   case EventType::MouseEnter:
   case EventType::MouseLeave:
   case EventType::TouchStart:
@@ -162,7 +164,8 @@ private:
     snapshot.timestamp_ms = event.timestamp_ms;
     snapshot.handled = event.handled;
     snapshot.propagate = event.propagate;
-    if (*kind == UiEventKind::Click && event.target && event.target->widget) {
+    if ((*kind == UiEventKind::Click || *kind == UiEventKind::Change) && event.target &&
+        event.target->widget) {
       snapshot.item = event.target->widget->activated_item(*event.target, event);
     }
     if (*kind == UiEventKind::Click && !snapshot.item.has_value() && event.target != nullptr) {
@@ -444,21 +447,35 @@ CandidateResult build_candidate(const ApplicationConfig &config, DesktopApplicat
       }
     }
 
-    if (!state->sources.native_styles.empty())
-      state->box->load_native_styles(state->sources.native_styles);
-#ifdef GUIKITS_LEGACY_STYLES
-    const CssLoadResult css = state->sources.stylesheet.empty()
-        ? CssLoadResult{0, true, {}} : state->box->load_stylesheet(
-        state->sources.stylesheet, CssLoadOptions{"<desktop-stylesheet>", true});
-    if (!css.applied) {
-      auto error =
-          fail(DesktopApplicationErrorCode::CssLoadFailed, DesktopApplicationStage::CssLoad,
-               "desktop stylesheet was rejected in strict mode");
-      error.css_diagnostics = css.diagnostics;
-      return {{}, std::move(error)};
+    for (const auto& layer : state->sources.style_layers) {
+      if (layer.empty()) continue;
+      try {
+        state->box->load_style_layer(layer);
+      } catch (const std::exception& error) {
+        return {{}, fail(DesktopApplicationErrorCode::InvalidNativeStyles,
+                         DesktopApplicationStage::StyleLoad, error.what())};
+      }
     }
 
-#endif
+    // Framework/theme presets establish the base layer; concrete application
+    // CSS is intentionally loaded afterward so normal cascade order makes it
+    // the author override layer.
+    for (const auto& source : state->sources.css) {
+      auto compiled = compile_css_style_layer(source, config.limits.css);
+      if (!compiled) {
+        return {{}, fail(DesktopApplicationErrorCode::InvalidNativeStyles,
+                         DesktopApplicationStage::StyleLoad,
+                         "CSS byte " + std::to_string(compiled.error.offset) +
+                             ": " + compiled.error.message)};
+      }
+      try {
+        state->box->load_style_layer(compiled.layer);
+      } catch (const std::exception& error) {
+        return {{}, fail(DesktopApplicationErrorCode::InvalidNativeStyles,
+                         DesktopApplicationStage::StyleLoad, error.what())};
+      }
+    }
+
     const auto instantiated =
         UiDocumentInstantiator::instantiate(*state->box, *state->program, config.registry);
     if (!instantiated) {
@@ -582,7 +599,7 @@ struct DesktopApplication::Impl {
 struct DesktopApplicationBuilder::Impl {
   explicit Impl(gUIkits::graphics::Renderer *renderer) {
     config.renderer = renderer;
-    config.registry = WidgetRegistry::builtins();
+    config.registry = WidgetRegistry::elements();
   }
 
   ApplicationConfig config;
@@ -707,8 +724,8 @@ DesktopApplication::inspect_scoped_component_topology(
       }
       const auto *element = owned_child->second;
       if (element->parent() != parent ||
-          element->is_widget_owned() || element->id() != node.qualified_id ||
-          element->tag() != node.tag ||
+          element->is_widget_owned() || element->element_id_text() != node.qualified_id ||
+          element->tag_name() != Symbol(node.tag) ||
           (element->widget != nullptr) != node.widget ||
           (!node.qualified_id.empty() &&
            live_box.get_by_id(node.qualified_id) != element)) {
@@ -1018,7 +1035,28 @@ DesktopApplicationResult DesktopApplication::frame(double delta_seconds) {
     return {};
   }
 
-  auto framed = impl_->active->controller->frame(delta_seconds);
+  // Animation results are targeted, not bubbling pointer events. Drain a
+  // snapshot so mutations from one handler cannot re-enter this frame.
+  auto& box = *impl_->active->box;
+  auto& controller = *impl_->active->controller;
+  for (auto& result : box.take_animation_events()) {
+    const auto kind = result.cancelled ? UiEventKind::AnimationCancel : UiEventKind::AnimationEnd;
+    if (!box.resolve_handle(result.target) ||
+        !controller.has_active_event_binding(result.target.id, kind)) continue;
+    ScriptEventSnapshot event;
+    event.event = kind;
+    event.target = event.current_target = result.target;
+    event.timestamp_ms = box.time();
+    event.text = std::move(result.token);
+    auto delivery = controller.dispatch(event);
+    if (!delivery) {
+      auto error = fail(DesktopApplicationErrorCode::ControllerDispatchFailed,
+                        DesktopApplicationStage::ControllerEvent, delivery.error.message);
+      error.controller_error = std::move(delivery.error);
+      return {std::move(error)};
+    }
+  }
+  auto framed = controller.frame(delta_seconds);
   if (framed) {
     return {};
   }
@@ -1447,27 +1485,19 @@ DesktopApplicationBuilder::binding_input_list(std::string name, UiListModel valu
   return *this;
 }
 
-DesktopApplicationBuilder &DesktopApplicationBuilder::native_styles(std::string program) {
-  auto& current = impl_->sources.native_styles;
-  if (current.empty()) {
-    current = std::move(program);
-  } else if (!program.empty()) {
-    auto combined = JsonValue::parse(current);
-    auto additions = JsonValue::parse(program);
-    if (!combined.is_array() || !additions.is_array())
-      throw std::invalid_argument("native styles must be arrays");
-    for (auto& recipe : additions) combined.push_back(std::move(recipe));
-    current = combined.dump();
+DesktopApplicationBuilder &DesktopApplicationBuilder::css_entry(std::string source) {
+  if (!source.empty()) {
+    impl_->sources.css.push_back(std::move(source));
   }
   return *this;
 }
 
-#ifdef GUIKITS_LEGACY_STYLES
-DesktopApplicationBuilder &DesktopApplicationBuilder::stylesheet(std::string source) {
-  impl_->sources.stylesheet = std::move(source);
+DesktopApplicationBuilder &DesktopApplicationBuilder::style_layer(StyleLayerSpec layer) {
+  if (!layer.empty()) {
+    impl_->sources.style_layers.push_back(std::move(layer));
+  }
   return *this;
 }
-#endif
 
 DesktopApplicationBuilder &DesktopApplicationBuilder::script(std::string source,
                                                              ScriptModuleFactory factory,

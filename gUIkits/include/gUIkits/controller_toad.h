@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include "gUIkits/controller.h"
 
 #include <cstddef>
@@ -76,7 +78,7 @@ struct ToadModuleCreateResult {
 ///
 /// Native Toad plugins are denied at this boundary. Source and module
 /// name are copied before this call returns.
-ToadModuleCreateResult
+GUIKITS_TOAD_API ToadModuleCreateResult
 create_toad_controller_module(std::string_view source,
                                      std::string_view module_name = "guikits-controller",
                                      ToadControllerOptions options = {});

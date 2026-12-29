@@ -16,7 +16,6 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 
-import org.guikits.mobile.BackGesture;
 
 import java.io.FileOutputStream;
 import java.util.concurrent.CountDownLatch;
@@ -215,7 +214,7 @@ public final class NavigationTest extends Instrumentation {
         if (!before.sameAs(after)) throw new AssertionError("Denied recording changed chat");
         before.recycle();
         after.recycle();
-        back(BackGesture.INVOKE, 1);
+        runOnMainSync(activity::onBackInvoked);
         SystemClock.sleep(550);
         result.putString("voiceDenied", "PASS");
     }
@@ -255,7 +254,7 @@ public final class NavigationTest extends Instrumentation {
         SystemClock.sleep(550);
         viewportHeight = fullHeight;
         Bitmap draft = capture("sheet-draft");
-        back(BackGesture.INVOKE, 1);
+        runOnMainSync(activity::onBackInvoked);
         SystemClock.sleep(550);
         Bitmap closed = capture("sheet-back");
         if (closed.sameAs(draft)) throw new AssertionError("Back did not dismiss the poll");
@@ -271,7 +270,7 @@ public final class NavigationTest extends Instrumentation {
         if (!closed.sameAs(dropped)) throw new AssertionError("Sheet dismissal changed the thread");
         dropped.recycle();
         closed.recycle();
-        back(BackGesture.INVOKE, 1);
+        runOnMainSync(activity::onBackInvoked);
         SystemClock.sleep(550);
         result.putString("sheets", "PASS");
     }
@@ -309,7 +308,7 @@ public final class NavigationTest extends Instrumentation {
                 SystemClock.sleep(3400); // Let the local demo reply settle.
             }
             before.recycle();
-            back(BackGesture.INVOKE, 1);
+            runOnMainSync(activity::onBackInvoked);
             SystemClock.sleep(550);
             result.putString("attachments", "PASS");
         } finally {
@@ -339,7 +338,7 @@ public final class NavigationTest extends Instrumentation {
         Bitmap lifted = capture("row-lift");
         if (!held.sameAs(lifted)) throw new AssertionError("Lift selected a context action");
         lifted.recycle();
-        back(BackGesture.INVOKE, 1);
+        runOnMainSync(activity::onBackInvoked);
         SystemClock.sleep(200);
         Bitmap dismissed = awaitRowChange("row-dismiss", held);
         if (!baseline.sameAs(dismissed)) throw new AssertionError("Dismiss changed the chat list");
@@ -352,7 +351,7 @@ public final class NavigationTest extends Instrumentation {
         swipeRow(MotionEvent.ACTION_UP);
         Bitmap open = capture("row-open");
         if (open.sameAs(cancelled)) throw new AssertionError("Swipe did not reveal actions");
-        back(BackGesture.INVOKE, 1);
+        runOnMainSync(activity::onBackInvoked);
         SystemClock.sleep(200);
         Bitmap closed = capture("row-closed");
         if (!closed.sameAs(cancelled)) throw new AssertionError("Back did not restore the list");
@@ -405,10 +404,6 @@ public final class NavigationTest extends Instrumentation {
         result.putString("scroll", "PASS");
     }
 
-    private void back(int phase, float progress) {
-        runOnMainSync(() -> activity.onBack(phase, progress));
-    }
-
     // Record primitive values only during the drag. The test thread serializes
     // them after cancellation, outside the measured interval.
     private class Drag implements Choreographer.FrameCallback {
@@ -428,7 +423,7 @@ public final class NavigationTest extends Instrumentation {
             vsync[index] = time;
             float progress = 1 - Math.abs(index % 120 - 60) / 60f;
             input[index] = System.nanoTime();
-            activity.onBack(BackGesture.UPDATE, .10f + .75f * progress);
+            activity.onBackProgressed(.10f + .75f * progress);
             if (++index < dragFrames) post();
             else done.countDown();
         }
@@ -454,12 +449,12 @@ public final class NavigationTest extends Instrumentation {
         if (dragFrames < 120 || dragFrames > 3600) throw new IllegalArgumentException("dragFrames");
         Drag drag = android.os.Build.VERSION.SDK_INT >= 33 ? new TimelineDrag() : new Drag();
         runOnMainSync(() -> {
-            activity.onBack(BackGesture.BEGIN, 0);
+            activity.onBackStarted(0, false);
             drag.post();
         });
         if (!drag.done.await(10 + dragFrames / 10, TimeUnit.SECONDS))
             throw new AssertionError("Drag timed out");
-        back(BackGesture.CANCEL, 0);
+        runOnMainSync(activity::onBackCancelled);
         SystemClock.sleep(500);
         result.putLong("dragStartNs", drag.vsync[0]);
         result.putLong("dragInputNs", drag.input[0]);
@@ -514,20 +509,20 @@ public final class NavigationTest extends Instrumentation {
             Bitmap thread = frame("thread");
             if (thread.sameAs(list)) throw new AssertionError("Conversation never opened");
             result.putLong("firstBackNs", System.nanoTime());
-            back(BackGesture.BEGIN, 0);
+            runOnMainSync(() -> activity.onBackStarted(0, false));
             // Measure at integral physical offsets on odd-width displays too.
             int width = viewportWidth;
             float half = (width / 2) / (float) width;
-            back(BackGesture.UPDATE, (width / 4) / (float) width);
+            runOnMainSync(() -> activity.onBackProgressed((width / 4) / (float) width));
             SystemClock.sleep(160);
             frame("source");
-            back(BackGesture.UPDATE, half);
+            runOnMainSync(() -> activity.onBackProgressed(half));
             SystemClock.sleep(180);
             Bitmap preview = frame("preview");
             if (android.animation.ValueAnimator.areAnimatorsEnabled() &&
                     (preview.sameAs(list) || preview.sameAs(thread)))
                 throw new AssertionError("No intermediate frame");
-            back(BackGesture.CANCEL, 0);
+            runOnMainSync(activity::onBackCancelled);
             SystemClock.sleep(500);
             if (!frame("cancel").sameAs(thread)) throw new AssertionError("Cancel changed the toolbar");
             if (warmTrials < 0 || warmTrials > 50) throw new IllegalArgumentException("warmTrials");
@@ -535,35 +530,35 @@ public final class NavigationTest extends Instrumentation {
                 String key = "warm" + i + "Ns";
                 runOnMainSync(() -> {
                     result.putLong(key, System.nanoTime());
-                    activity.onBack(BackGesture.BEGIN, 0);
-                    activity.onBack(BackGesture.UPDATE, half);
+                    activity.onBackStarted(0, false);
+                    activity.onBackProgressed(half);
                 });
                 SystemClock.sleep(160);
                 if (i + 1 == warmTrials) frame("warm");
-                back(BackGesture.CANCEL, 0);
+                runOnMainSync(activity::onBackCancelled);
                 SystemClock.sleep(500);
             }
             drag(result);
-            back(BackGesture.BEGIN, 0);
+            runOnMainSync(() -> activity.onBackStarted(0, false));
             // Exercise eviction and compare against an independent fresh draw.
             runOnMainSync(() -> activity.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW));
-            back(BackGesture.UPDATE, half);
+            runOnMainSync(() -> activity.onBackProgressed(half));
             SystemClock.sleep(180);
             frame("reference");
             if (dragFrames > 0) {
-                back(BackGesture.CANCEL, 0);
+                runOnMainSync(activity::onBackCancelled);
                 // Allow settling and the two-second idle deadline to elapse.
                 SystemClock.sleep(2700);
                 runOnMainSync(() -> {
                     result.putLong("expiredInputNs", System.nanoTime());
-                    activity.onBack(BackGesture.BEGIN, 0);
-                    activity.onBack(BackGesture.UPDATE, half);
+                    activity.onBackStarted(0, false);
+                    activity.onBackProgressed(half);
                 });
                 SystemClock.sleep(250);
                 frame("expired");
             }
-            back(BackGesture.UPDATE, .6f);
-            back(BackGesture.INVOKE, 1);
+            runOnMainSync(() -> activity.onBackProgressed(.6f));
+            runOnMainSync(activity::onBackInvoked);
             SystemClock.sleep(500);
             if (!frame("commit").sameAs(list)) throw new AssertionError("Did not return to chats");
             if (testVoiceDenied) checkVoiceDenied(result);

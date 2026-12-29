@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <set>
 #include <stdexcept>
-#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 
@@ -44,26 +43,56 @@ std::vector<std::string> set_difference(const TokenSet& lhs,
 }  // namespace
 
 struct UtilityCatalog::Impl {
-  explicit Impl(gUIkits::JsonValue value) : utility_whitelist(std::move(value)) {
+  explicit Impl(gUIkits::JsonValue value, bool native_compiler)
+      : utility_whitelist(std::move(value)),
+        enable_native_compiler(native_compiler) {
     if (!utility_whitelist.contains("tokens") ||
         !utility_whitelist.at("tokens").is_object()) {
       throw std::invalid_argument(
           "utility whitelist must contain an object named 'tokens'");
     }
+    const auto& tokens = utility_whitelist.at("tokens");
+    for (auto it = tokens.begin(); it != tokens.end(); ++it) {
+      if (it.value().contains("selector") || it.value().contains("media"))
+        throw std::invalid_argument("expected structured target and variants for " + it.key());
+    }
   }
 
   gUIkits::JsonValue utility_whitelist;
+  bool enable_native_compiler = false;
 };
 
-UtilityCatalog::UtilityCatalog(gUIkits::JsonValue utility_whitelist)
-    : impl_(std::make_unique<Impl>(std::move(utility_whitelist))) {}
+UtilityCatalog::UtilityCatalog(gUIkits::JsonValue utility_whitelist,
+                               bool enable_native_compiler)
+    : impl_(std::make_unique<Impl>(std::move(utility_whitelist),
+                                   enable_native_compiler)) {}
+
+UtilityCatalog UtilityCatalog::native_only() {
+  return UtilityCatalog(
+      gUIkits::JsonValue{{"version", 1}, {"tokens", gUIkits::JsonValue::object()}},
+      true);
+}
 
 UtilityCatalog::~UtilityCatalog() = default;
 UtilityCatalog::UtilityCatalog(UtilityCatalog&&) noexcept = default;
 UtilityCatalog& UtilityCatalog::operator=(UtilityCatalog&&) noexcept = default;
 
 bool UtilityCatalog::contains(std::string_view token) const {
-  return impl_->utility_whitelist.at("tokens").contains(std::string(token));
+  if (impl_->utility_whitelist.at("tokens").contains(std::string(token))) {
+    return true;
+  }
+  return impl_->enable_native_compiler &&
+         compile_utility_token(token).has_value();
+}
+
+bool UtilityCatalog::native_compiler_enabled() const noexcept {
+  return impl_->enable_native_compiler;
+}
+
+std::optional<CompiledUtilityRule> UtilityCatalog::compile(
+    std::string_view token) const {
+  if (!impl_->enable_native_compiler) return std::nullopt;
+  return compile_utility_token(token);
 }
 
 const gUIkits::JsonValue& UtilityCatalog::definitions() const {
@@ -84,51 +113,45 @@ struct UtilityJit::Impl {
     }
   }
 
-#ifdef GUIKITS_LEGACY_STYLES
-  std::string compile_token(const std::string& token) {
-    const auto cached = rule_cache.find(token);
-    if (cached != rule_cache.end()) {
-      return cached->second;
-    }
-
-    std::string css = emit_css(utility_catalog->definitions(), {token});
-    if (css.empty()) {
-      throw std::runtime_error("utility token emitted no CSS: " + token);
-    }
-    rule_cache.emplace(token, css);
-    return css;
-  }
-
-#endif
   std::vector<std::string> ordered_tokens(const TokenSet& tokens) const {
-    std::vector<std::string> result(tokens.begin(), tokens.end());
     const auto& definitions = utility_catalog->definitions().at("tokens");
-    std::sort(result.begin(), result.end(), [&definitions](const auto& lhs,
-                                                           const auto& rhs) {
-      const auto lhs_it = definitions.find(lhs);
-      const auto rhs_it = definitions.find(rhs);
-      const std::int64_t lhs_order =
-          lhs_it != definitions.end() ? lhs_it->value("order", 0) : 0;
-      const std::int64_t rhs_order =
-          rhs_it != definitions.end() ? rhs_it->value("order", 0) : 0;
-      return lhs_order != rhs_order ? lhs_order < rhs_order : lhs < rhs;
-    });
+    std::vector<std::pair<std::int64_t, std::string>> keyed;
+    keyed.reserve(tokens.size());
+    for (const auto& token : tokens) {
+      std::int64_t order = 0;
+      const auto it = definitions.find(token);
+      if (it != definitions.end() && it->contains("order")) {
+        order = it->value("order", 0);
+      } else if (const auto compiled = utility_catalog->compile(token)) {
+        order = compiled->order;
+      } else if (it != definitions.end()) {
+        order = it->value("order", 0);
+      }
+      keyed.emplace_back(order, token);
+    }
+    std::sort(keyed.begin(), keyed.end(),
+              [](const auto& lhs, const auto& rhs) {
+                return lhs.first != rhs.first ? lhs.first < rhs.first
+                                              : lhs.second < rhs.second;
+              });
+    std::vector<std::string> result;
+    result.reserve(keyed.size());
+    for (auto& entry : keyed) {
+      result.push_back(std::move(entry.second));
+    }
     return result;
   }
 
   UtilityCompileResult update(const std::vector<std::string>& class_tokens,
-                              bool replace_active, bool export_css = true) {
+                              bool replace_active) {
     const TokenSet requested = unique_tokens(class_tokens, options);
-    const auto missing = find_missing_tokens(
-        utility_catalog->definitions(),
-        std::vector<std::string>(requested.begin(), requested.end()));
-    const std::unordered_set<std::string> missing_set(missing.begin(),
-                                                       missing.end());
-
+    std::vector<std::string> missing;
     TokenSet valid_requested;
     for (const auto& token : requested) {
-      if (missing_set.count(token) == 0) {
+      if (utility_catalog->contains(token)) {
         valid_requested.insert(token);
+      } else {
+        missing.push_back(token);
       }
     }
 
@@ -146,24 +169,11 @@ struct UtilityJit::Impl {
     result.missing_tokens = missing;
     result.changed = next != active_tokens;
 
-#ifdef GUIKITS_LEGACY_STYLES
-    if (export_css && (result.changed || compiled_stylesheet.empty())) {
-      std::string next_stylesheet;
-      for (const auto& token : ordered_tokens(next)) {
-        next_stylesheet += compile_token(token);
-      }
-      compiled_stylesheet = std::move(next_stylesheet);
-    }
-#endif
     if (result.changed) {
-      if (!export_css) compiled_stylesheet.clear();
       active_tokens = std::move(next);
       ++program_revision;
     }
 
-#ifdef GUIKITS_LEGACY_STYLES
-    if (export_css) result.stylesheet = compiled_stylesheet;
-#endif
     result.active_tokens = ordered_tokens(active_tokens);
     result.revision = program_revision;
     return result;
@@ -172,8 +182,6 @@ struct UtilityJit::Impl {
   std::shared_ptr<const UtilityCatalog> utility_catalog;
   UtilityJitOptions options;
   TokenSet active_tokens;
-  std::unordered_map<std::string, std::string> rule_cache;
-  std::string compiled_stylesheet;
   std::uint64_t program_revision = 0;
 };
 
@@ -202,41 +210,22 @@ UtilityCompileResult UtilityJit::replace_tokens(
   return impl_->update(class_tokens, true);
 }
 
-UtilityCompileResult UtilityJit::replace_native_tokens(const std::vector<std::string>& tokens) {
-  return impl_->update(tokens, true, false);
-}
-
 const UtilityCatalog& UtilityJit::catalog() const { return *impl_->utility_catalog; }
 
 void UtilityJit::reset() {
   const bool program_changed = !impl_->active_tokens.empty();
   impl_->active_tokens.clear();
-  impl_->rule_cache.clear();
-  impl_->compiled_stylesheet.clear();
   if (program_changed) {
     ++impl_->program_revision;
   }
 }
 
-#ifdef GUIKITS_LEGACY_STYLES
-const std::string& UtilityJit::stylesheet() const {
-  if (impl_->compiled_stylesheet.empty() && !impl_->active_tokens.empty())
-    impl_->compiled_stylesheet = emit_css(impl_->utility_catalog->definitions(),
-                                         impl_->ordered_tokens(impl_->active_tokens));
-  return impl_->compiled_stylesheet;
-}
-
-#endif
 std::uint64_t UtilityJit::revision() const {
   return impl_->program_revision;
 }
 
 std::size_t UtilityJit::active_token_count() const {
   return impl_->active_tokens.size();
-}
-
-std::size_t UtilityJit::cached_token_count() const {
-  return impl_->rule_cache.size();
 }
 
 bool UtilityJit::contains(std::string_view token) const {

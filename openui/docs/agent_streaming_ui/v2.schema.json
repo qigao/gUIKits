@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gUIkits interactive extension — one explicit v2 fence",
+  "description": "InteractiveV2 sessions also accept separate v1 fences. The session checks unique IDs, option membership, byte limits and control budgets. Permissions belong to the host.",
+  "type": "object",
+  "required": ["v"],
+  "oneOf": [
+    {"$ref": "#/$defs/button"},
+    {"$ref": "#/$defs/form"},
+    {"$ref": "#/$defs/field"}
+  ],
+  "$defs": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,63}$"},
+    "caption": {"type": "string", "minLength": 1, "maxLength": 128},
+    "text": {"type": "string", "maxLength": 1024},
+    "button": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 2},
+        "type": {"const": "button"},
+        "id": {"$ref": "#/$defs/id"},
+        "text": {"$ref": "#/$defs/caption"}
+      },
+      "required": ["type", "id", "text"],
+      "additionalProperties": false
+    },
+    "form": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 2},
+        "type": {"const": "form"},
+        "id": {"$ref": "#/$defs/id"},
+        "title": {"$ref": "#/$defs/text"},
+        "submit": {"$ref": "#/$defs/caption"},
+        "children": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": {"$ref": "#/$defs/field", "properties": {"v": false}}
+        }
+      },
+      "required": ["type", "id", "submit", "children"],
+      "additionalProperties": false
+    },
+    "option": {
+      "type": "object",
+      "properties": {
+        "key": {"$ref": "#/$defs/id"},
+        "text": {"$ref": "#/$defs/text", "minLength": 1}
+      },
+      "required": ["key", "text"],
+      "additionalProperties": false
+    },
+    "field": {
+      "type": "object",
+      "properties": {
+        "v": {"const": 2},
+        "type": {"enum": ["input", "select", "checkbox"]},
+        "id": {"$ref": "#/$defs/id"},
+        "label": {"$ref": "#/$defs/caption"}
+      },
+      "required": ["type", "id", "label"],
+      "oneOf": [
+        {
+          "properties": {
+            "type": {"const": "input"},
+            "placeholder": {"$ref": "#/$defs/text"},
+            "value": {"$ref": "#/$defs/text"}
+          }
+        },
+        {
+          "properties": {
+            "type": {"const": "select"},
+            "options": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/option"}},
+            "value": {"$ref": "#/$defs/id"}
+          },
+          "required": ["options"]
+        },
+        {
+          "properties": {
+            "type": {"const": "checkbox"},
+            "checked": {"type": "boolean"}
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}

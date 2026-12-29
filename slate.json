@@ -47,22 +47,19 @@
     "${envPath:CMETA_ROOT}/share/slate/cmeta_plugin_abi/pkg.json",
     "${envPath:SALTS_UTILS_ROOT}/share/slate/data_bind/pkg.json",
     "${envPath:SALTS_UTILS_ROOT}/share/slate/jinja/pkg.json",
-    "${envPath:SALTS_UTILS_ROOT}/share/slate/mustache/pkg.json",
-    "${envPath:TOAD_ROOT}/share/slate/toad_script/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_core/pkg.json",
-    "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_svg/pkg.json"
+    "${envPath:SALTS_UTILS_ROOT}/share/slate/mustache/pkg.json"
   ],
   "modules": [
     "tools/slates",
     "charts",
     "gUIkits",
+    "openui",
     "shared",
     "vendor"
   ],
-  "defaultPreset": "release",
+  "defaultPreset": "native",
   "presets": {
-    "meeting-android": { "inherits": "android-arm64", "features": ["meeting-android"] },
-    "desktop-sdk": {
+    "native": {
       "config": "vulkan",
       "cStd": "c11",
       "cxxStd": "c++17",
@@ -76,35 +73,21 @@
         "runtimeLib": "dynamic"
       }
     },
-    "release": {
-      "inherits": "desktop-sdk",
-      "features": ["legacy-styles"]
-    },
-    "release-mingw": {
-      "inherits": "release",
-      "targetPlatform": "windows-x64",
-      "toolchain": "llvm-mingw-x64"
-    },
-    "release-lucid-embed": { "inherits": "desktop-sdk", "features": ["lucid-embed"] },
-    "linux-asan": {
-      "features": ["legacy-styles"],
-      "config": "vulkan",
-      "targetPlatform": "linux-x64",
-      "toolchain": "clang",
-      "cStd": "gnu11",
-      "cxxStd": "c++17",
-      "options": {
-        "optimization": "none",
-        "debugInfo": "full",
-        "exceptions": true,
-        "rtti": true,
-        "sanitizers": "address,undefined",
-        "cFlags": ["-fno-omit-frame-pointer"],
-        "cxxFlags": ["-fno-omit-frame-pointer"]
-      }
-    }
+    "windows-llvm-mingw": { "inherits": "native", "targetPlatform": "windows-x64", "toolchain": "llvm-mingw-x64" },
+    "linux-clang": { "inherits": "native", "targetPlatform": "linux-x64", "toolchain": "clang" },
+    "macos-clang": { "inherits": "native", "targetPlatform": "macos-arm64", "toolchain": "clang" },
+    "android-ndk-arm64": { "inherits": "native", "targetPlatform": "android-arm64", "toolchain": "android-ndk-arm64" },
+    "ios-clang-arm64": { "inherits": "native", "targetPlatform": "ios-arm64", "toolchain": "iphoneos-clang-arm64" }
   },
   "tools": {
+    "with-options": {
+      "program": "python",
+      "args": ["$root/tools/slate/with_options.py"],
+      "variants": [
+        { "when": { "os": ["linux", "macos"] }, "program": "python3" }
+      ],
+      "description": "Run Slate with optional features or Linux sanitizers"
+    },
     "test-x11-input": {
       "program": "python3",
       "args": ["$root/.github/scripts/gcanvas_x11_capture_e2e.py"],

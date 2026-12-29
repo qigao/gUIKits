@@ -23,23 +23,6 @@
       "ld": "clang++"
     }
   },
-  "presets": {
-    "media-ios-surface": { "inherits": "ios-arm64", "features": ["video-frames", "video-surface"] },
-    "media-ios-camera": { "inherits": "ios-arm64", "features": ["video-frames", "video-surface", "turbo-camera"] },
-    "media-ios-playback": { "inherits": "ios-arm64", "features": ["turbo-playback"] },
-    "media-ios-video": { "inherits": "ios-arm64", "features": ["turbo-video"] },
-    "telemoji-ios-voice": {"inherits": "telemoji-ios", "features": ["turbo-playback", "turbo-audio"]},
-    "telemoji-ios-metal-voice": {"inherits": "telemoji-ios-metal", "features": ["turbo-playback", "turbo-audio"]},
-    "telemoji-ios": {"inherits": "ios-arm64", "features": ["moltenvk"]},
-    "telemoji-ios-metal": {"inherits": "ios-arm64", "features": ["metal"]},
-    "notes-ios": {"inherits": "ios-arm64", "features": ["moltenvk"]},
-    "notes-ios-metal": {"inherits": "ios-arm64", "features": ["metal"]},
-    "ios-arm64": {
-      "inherits": "release",
-      "targetPlatform": "ios-arm64",
-      "toolchain": "iphoneos-clang-arm64"
-    }
-  },
   "tools": {
     "notes-ios": {
       "program": "python3",

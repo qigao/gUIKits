@@ -26,7 +26,7 @@ editing commands and layout contracts.
 
 ## Core Concepts
 
-### Tailwind classes and C++/MIR bindings
+### Tailwind classes and C++/AST bindings
 
 默认 `Box` 已启用内嵌 Tailwind-like Utility JIT。新 UI 应使用显式 utility API，
 使拼写错误在进入样式树时立即失败；业务身份使用 `data-slot`、`part`、`role` 或
@@ -51,12 +51,12 @@ if (!box.is_known_utility("product-card")) {
 }
 ```
 
-诊断面保持只读：`utility_jit_revision()`、`active_utility_count()` 和
-`utility_stylesheet_size()` 可用于测试/性能观测；`missing_utility_tokens()` 只表示
+`utility_jit_revision()` 和 `active_utility_count()` 可用于性能观测。
+`missing_utility_tokens()` 只表示
 显式 utility 契约异常。不要用这些值驱动另一套业务状态或运行时 fallback。
 
 Dynamic UI state uses the typed C++ binding runtime. Numeric and boolean
-expressions are compiled once by the flex MIR backend; string inputs remain
+expressions are parsed once into an immutable AST; string inputs remain
 typed direct bindings. Bindings write class, attribute, text, or inline CSS
 custom-property declarations on the same Element tree:
 
@@ -105,10 +105,10 @@ they can be restored; focus, capture, interaction pseudo-states, transitions,
 and animations are cleared while retired. The key capacity bounds retained
 history and fails fast when exceeded.
 
-Inputs must be declared before binding and cannot change type. Invalid MIR
+Inputs must be declared before binding and cannot change type. Invalid AST
 expressions, missing inputs, duplicate target ownership, and invalid custom
 property names fail when the binding is created. CSS remains the only runtime
-style language; MIR evaluates data expressions and does not generate a second
+style language; the AST evaluator handles data expressions and does not generate a second
 render or style system.
 
 A binding exclusively owns its target until `unbind()` or `clear()`, which
@@ -241,8 +241,8 @@ private:
     void rebuild_shapes(const Element& elem) {
         root_.clear();  // Clear previous shapes
 
-        auto* style = elem.computed_style;
-        float radius = style->border_radius[0];
+        const auto& style = elem.computed_style();
+        float radius = style.border_radius[0];
 
         // Add shapes (coordinates are LOCAL)
         background_ = root_.add<RectShape>(0, 0, elem.width(), elem.height(), radius);
@@ -274,9 +274,6 @@ content that is intentionally not represented by semantic parts.
 
 ```cpp
 void MyWidget::emit_render_commands(const Element& elem, RenderCommandList& commands) {
-    auto* style = elem.computed_style;
-    if (!style) return;
-
     // 1. Rebuild shapes if dimensions changed
     rebuild_shapes(elem);
 
@@ -287,7 +284,7 @@ void MyWidget::emit_render_commands(const Element& elem, RenderCommandList& comm
     Transform local_transform{};
 
     // 4. Emit backend-neutral commands
-    float opacity = style->opacity;
+    float opacity = elem.computed_style().opacity;
     root_.draw(commands, local_transform, opacity);
 
     dirty_ = false;
@@ -319,59 +316,79 @@ The same rule applies to scroll windows: if a helper translates content by a
 scroll offset, it must push the same offset into the command-list prefix until
 the scrolled content has finished emitting.
 
-### 6. CSS Properties and Compatibility Variables
+### Sizing a widget with children
 
-Use ordinary CSS properties on semantic parts for color, size, borders,
-typography, opacity, transforms, and animation. Custom properties are design
-tokens or compatibility fallbacks, not a replacement for part structure.
+A leaf can supply its content size through `measure_intrinsic_size`. When a
+container needs a definite height before its children are measured, override
+`preferred_auto_height` and return the current border-box height in logical
+pixels. Returning `std::nullopt` keeps normal content sizing. Explicit CSS
+heights take priority, and min/max constraints still apply.
 
-**Reading CSS variables:**
+Keep this query free of mutations. Update the model in the input or frame
+callback and call `mark_layout_dirty()` when the height changes. The
+[bottom sheet](APP_MIGRATION.md#移动控件弹窗与加载动画) follows a spring
+without writing a CSS variable on each frame. Its children can use percentage
+heights even on the first layout.
+
+### 6. Style properties and parts
+
+Use ordinary host properties for the control surface. Expose separately styled
+content as named parts and select them with `attrs`. See the
+[button and editor migration](APP_MIGRATION.md#按钮与文本编辑控件) for examples.
+Keep theme colors and shared animation parameters in custom properties.
+
+For a virtual list, create one widget-owned style source per visual state.
+Give these elements the `hidden` attribute when constructing them. Layout
+recomputes visibility, so a one-time call to `set_visible(false)` can leave a
+second painted layer over the host. Read each style once per draw and keep
+resolved colors and geometry in the render cache key. Share row metrics
+between drawing, scrolling and hit testing. See the
+[table and picker migration](APP_MIGRATION.md#表格与移动选择器).
+
+A declared value can equal the initial value. When a component supplies a
+fallback radius, check the declaration before applying that fallback.
+
 ```cpp
-auto* style = elem.computed_style;
-
-// Float values
-float size = style->get_variable_float("--button-size", 32.0f);
-
-// Color values
-Color bg = style->get_variable_color("--bg-color", color_from_u8(255, 255, 255, 255));
-
-// String values
-std::string mode = style->get_variable("--mode", "default");
+const auto& style = elem.computed_style();
+const float radius = style.declares(ComputedStyle::BorderRadius)
+                         ? style.border_radius[0] : 8.0f;
+const auto background = style.background_color;
+const auto text = style.text_color;
 ```
 
-**Common style properties:**
-- `style->background_color` - Background color
-- `style->text_color` - Text color
-- `style->font_family` - Font name
-- `style->font_size` - Font size
-- `style->border_radius[0]` - Border radius
-- `style->opacity` - Opacity (0.0-1.0)
+### 7. Style-driven motion
 
-### 7. Animation Pattern
+Publish the interaction state on the host and target the affected part with a
+native style rule. Box owns elapsed time, interruption and reduced motion.
+The [combobox example](APP_MIGRATION.md#下拉选择与步进器) shows a reveal on
+`data-state=open`. Its virtual rows share one popup style and one clip.
+Use the same visible bounds for painting and pointer input.
+
+For a surface that stays mounted while fading out, override `Widget::is_inert()`
+to return true as soon as it closes. Hit testing and Tab traversal skip that
+widget and its descendants. Release existing focus and capture during close.
+The application can independently set `inert` on the host or its ancestors,
+for example to isolate a modal dialog. Leave that attribute under application
+control. See [Toast and Tooltip](APP_MIGRATION.md#切换组徽标文件选择与消息反馈)
+for the style and timing rules.
+
+For a custom drawing surface with a `motion-progress` track, sample the
+presentation value during paint. A widget that only consumes style animation
+can return `false` from `needs_frame_update`. For example, Spinner samples
+the same CSS track for its ring, dots and bars. Scope the animation to the
+running state so that stopping the control also removes the infinite track.
+
+For parts whose position or size changes with state, declare `motion-progress`
+on the part and sample `motion::progress(*part)` in
+`sync_host_semantics_for_layout`. Commit the state with `box.update()`
+before advancing time. The [control motion example](APP_MIGRATION.md#控件交互动画)
+uses the same clock for checked marks, a switch thumb and a progress fill.
 
 ```cpp
-void MyWidget::update(float delta_ms, Element& elem) {
-    auto* style = elem.computed_style;
-    if (!style) return;
+#include <gUIkits/core/presentation.h>
 
-    float duration = style->get_variable_float("--transition-duration", 200.0f);
-    if (duration <= 0) {
-        current_value_ = target_value_;
-        return;
-    }
-
-    // Animate towards target
-    float speed = 1.0f / duration * 1000.0f;
-    float delta = speed * (delta_ms / 1000.0f);
-
-    if (std::abs(current_value_ - target_value_) > 0.01f) {
-        if (current_value_ < target_value_) {
-            current_value_ = std::min(current_value_ + delta, target_value_);
-        } else {
-            current_value_ = std::max(current_value_ - delta, target_value_);
-        }
-        elem.mark_paint_dirty();  // Request repaint
-    }
+float reveal_width(const gUIkits::Element& surface) {
+    return surface.width() * gUIkits::motion::progress(surface);
 }
 ```
 
@@ -454,8 +471,8 @@ private:
 
 ```cpp
 // my_widget.cpp
-#include <gUIkits/widgets/my_widget.h>
-#include <gUIkits/element.h>
+#include <gUIkits/components/my_widget.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/event.h>
 #include <gUIkits/render_command.h>
 #include <algorithm>
@@ -524,9 +541,9 @@ bool MyWidget::handle_event(const Event& event, Element& elem) {
 
 ```cpp
 int MyWidget::hit_test(float local_x, float local_y, const Element& elem) {
-    auto* style = elem.computed_style;
-    float item_size = style->get_variable_float("--item-size", 32.0f);
-    float gap = style->get_variable_float("--gap", 4.0f);
+    const auto& style = elem.computed_style();
+    float item_size = style.get_variable_float("--item-size", 32.0f);
+    float gap = style.get_variable_float("--gap", 4.0f);
 
     for (int i = 0; i < item_count_; ++i) {
         float item_x = i * (item_size + gap);
@@ -584,12 +601,12 @@ void MyWidget::emit_render_commands(const Element& elem, RenderCommandList& comm
 
 ```cpp
 void MyWidget::emit_render_commands(const Element& elem, RenderCommandList& commands) {
-    auto* style = elem.computed_style;
+    const auto& style = elem.computed_style();
 
     const auto text_block = layout_text_block(
-        style, "Label", 12.0f, 0.0f,
+        &style, "Label", 12.0f, 0.0f,
         std::max(0.0f, elem.width() - 24.0f), elem.height(),
-        style->text_color, TextVerticalAlign::Middle);
+        style.text_color, TextVerticalAlign::Middle);
     emit_text_block(commands, text_block);
 
 }

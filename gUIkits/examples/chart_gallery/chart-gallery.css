@@ -1,0 +1,276 @@
+@import "tailwindcss";
+
+#gallery {
+  @apply w-full h-full flex flex-col text-[#152541];
+  background: #eef2f7;
+  font-family: sans-serif;
+}
+
+#gallery-header {
+  @apply flex items-center justify-between shrink-0 gap-[12px] min-h-[58px] box-border text-[#f8fbff];
+  padding: 10px 20px;
+  background: #132847;
+}
+
+#preview-header {
+  @apply flex flex-row items-center justify-between shrink-0 gap-[12px];
+}
+
+h1 {
+  @apply text-[22px];
+  font-weight: 700;
+}
+
+h2 {
+  @apply text-[18px];
+  font-weight: 700;
+}
+
+#sample-subtitle {
+  @apply text-[13px] text-[#536587] ml-auto shrink-0;
+}
+
+#families {
+  @apply flex shrink-0 gap-[6px];
+}
+
+.control,
+.category-btn,
+.card-btn {
+  @apply min-h-[36px] rounded-[7px] font-semibold cursor-pointer;
+  background-color: #f7f9fd;
+  color: #20365b;
+  padding: 7px 12px;
+}
+
+.control:hover,
+.category-btn:hover,
+.card-btn:hover {
+  background-color: #e4edfa;
+}
+
+.control:focus-visible,
+.category-btn:focus-visible,
+.card-btn:focus-visible,
+#chart-stage:focus-visible {
+  outline: 2px solid #427be6;
+  outline-offset: -2px;
+}
+
+#families .control {
+  background-color: #213959;
+  color: #e5efff;
+}
+
+#families .control:hover {
+  background-color: #35527b;
+}
+
+#families .control[aria-pressed="true"] {
+  background-color: #dceaff;
+  color: #173653;
+}
+
+.category-btn[aria-pressed="true"],
+.card-btn[aria-pressed="true"] {
+  background-color: #d6e6ff;
+  color: #174a9a;
+}
+
+#gallery-body {
+  @apply flex min-h-[0] gap-[16px] box-border;
+  flex: 1;
+  padding: 16px 20px;
+}
+
+#sample-list {
+  @apply w-[216px] min-h-[0] flex flex-col shrink-0 gap-[6px] overflow-y-auto pr-[4px];
+}
+
+.category-btn {
+  @apply w-full shrink-0 text-left text-[13px];
+  padding: 9px 12px;
+}
+
+#workspace {
+  @apply flex flex-col min-w-[0] min-h-[0] gap-[12px] text-[#152541];
+  flex: 1 1 0px;
+  padding: 14px 16px;
+  border: 1px solid #d5e0ee;
+  border-radius: 12px;
+  background: #f8fafd;
+  --card: #ffffff;
+  --card-foreground: #152541;
+  --chart-axis-color: #536587;
+  --chart-accent: #3b60da;
+}
+
+#chart-stage {
+  @apply w-full min-h-[0] overflow-y-auto overflow-x-hidden pr-[4px] box-border;
+  flex: 1;
+}
+
+#chart-stage.layout-grid {
+  @apply grid gap-[14px];
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-content: start;
+  align-items: start;
+}
+
+#chart-stage.layout-single {
+  @apply flex flex-col gap-0;
+}
+
+.chart-card {
+  @apply flex flex-col shrink-0 gap-[8px] min-w-[0] w-full box-border;
+  padding: 10px 12px 12px;
+  border: 1px solid #d5e0ee;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.chart-card.is-active {
+  border-color: #3b60da;
+  background: #fbfdff;
+}
+
+.chart-card-header {
+  @apply flex items-center justify-between shrink-0 gap-[8px] min-w-[0];
+}
+
+.chart-card-title {
+  @apply text-[14px] text-[#152541];
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.chart-card-actions {
+  @apply flex items-center gap-[6px] shrink-0;
+}
+
+.card-btn {
+  @apply min-h-[26px] rounded-[6px] text-[12px];
+  padding: 3px 9px;
+}
+
+.chart-card-body {
+  @apply w-full min-w-[0] shrink-0;
+}
+
+.chart-preview {
+  @apply w-full min-w-[0];
+}
+
+.diagram-preview {
+  @apply h-[310px] min-h-[240px] overflow-hidden;
+}
+
+#chart-stage.layout-single .diagram-preview {
+  @apply h-[410px];
+}
+
+.fitted-dotgraph {
+  transform-origin: 0 0;
+  transform: translate(var(--diagram-x, 0px), var(--diagram-y, 0px)) scale(var(--diagram-scale, 1));
+}
+
+#toad-playground-panel {
+  @apply w-full min-h-[0] overflow-y-auto flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.toad-chart-plot {
+  @apply block w-full h-[410px];
+  motion-progress: 1;
+  animation: chart-reveal 320ms ease-out both;
+}
+
+@keyframes chart-reveal {
+  from { motion-progress: 0; }
+  to { motion-progress: 1; }
+}
+
+@keyframes chart-caption {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}
+
+#toad-cmd-preview {
+  animation: chart-caption 220ms ease-out both;
+  @apply text-[#536587];
+  font-family: monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+#chart-error {
+  @apply text-[#99282b];
+}
+
+#chart-selection {
+  @apply shrink-0 text-[14px] text-[#536587];
+}
+
+[data-renderer="gChart"] {
+  @apply cursor-pointer;
+}
+
+#sample-source {
+  @apply min-h-[0];
+  flex: 1;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+#gallery #chart-stage.is-hidden,
+#gallery #toad-playground-panel.is-hidden,
+#gallery .is-hidden {
+  @apply hidden;
+}
+
+@media (min-width: 1520px) {
+  #chart-stage.layout-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 820px) {
+  #chart-stage.layout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 690px) {
+  #gallery-header {
+    @apply flex-col items-stretch;
+    padding: 10px 12px;
+  }
+
+  #preview-header {
+    @apply flex-col items-stretch gap-[8px];
+  }
+
+  #families,
+  .chart-card-actions {
+    @apply flex-wrap;
+  }
+
+  #gallery-body {
+    @apply flex-col gap-[9px];
+    padding: 10px 12px;
+  }
+
+  #sample-list {
+    @apply w-full flex-row flex-wrap h-auto max-h-[108px] pr-[0];
+  }
+
+  .category-btn {
+    width: auto;
+    padding: 6px 10px;
+  }
+
+  #workspace {
+    @apply p-[10px];
+  }
+}

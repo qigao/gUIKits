@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/types.h>
 
 #include <cstdint>
@@ -27,22 +29,22 @@ struct CssLiteralResult {
     }
 };
 
-CssLiteralResult<float> parse_css_number_literal(
+GUIKITS_API CssLiteralResult<float> parse_css_number_literal(
     std::string_view raw_value) noexcept;
 
-CssLiteralResult<Color> parse_css_color_literal(
+GUIKITS_API CssLiteralResult<Color> parse_css_color_literal(
     std::string_view raw_value) noexcept;
 
-CssLiteralResult<Visibility> parse_css_visibility_literal(
+GUIKITS_API CssLiteralResult<Visibility> parse_css_visibility_literal(
     std::string_view raw_value) noexcept;
 
-CssLiteralResult<float> parse_css_angle_literal(
+GUIKITS_API CssLiteralResult<float> parse_css_angle_literal(
     std::string_view raw_value) noexcept;
 
-CssLiteralResult<float> parse_css_context_independent_length_literal(
+GUIKITS_API CssLiteralResult<float> parse_css_context_independent_length_literal(
     std::string_view raw_value) noexcept;
 
-CssLiteralResult<float> parse_css_border_width_literal(
+GUIKITS_API CssLiteralResult<float> parse_css_border_width_literal(
     std::string_view raw_value) noexcept;
 
 } // namespace gUIkits::detail

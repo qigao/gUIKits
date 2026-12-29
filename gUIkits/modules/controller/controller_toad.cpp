@@ -97,6 +97,10 @@ const char *event_kind_name(UiEventKind event) noexcept {
     return "change";
   case UiEventKind::Submit:
     return "submit";
+  case UiEventKind::AnimationEnd:
+    return "animation_end";
+  case UiEventKind::AnimationCancel:
+    return "animation_cancel";
   }
   return nullptr;
 }

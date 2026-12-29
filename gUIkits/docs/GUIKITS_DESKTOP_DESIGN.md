@@ -13,7 +13,7 @@
 
 > **2026-08-31 决策更新：** 本文关于“`.flex` 是核心 UI 文档、XML 仅为可选 adapter”的结论已由
 > [XML_CSS_TOAD_ARCHITECTURE.md](XML_CSS_TOAD_ARCHITECTURE.md) 取代。当前目标是 XML 负责结构、
-> CSS/Tailwind-like 负责样式与声明式动画、Toad 负责交互；原生 Timeline/Physics/MIR
+> CSS/Tailwind-like 负责样式与声明式动画、Toad 负责交互；原生 Timeline/Physics/AST
 > runtime 保留。本文的 controller ABI、状态所有权、事务和线程模型章节仍然有效。
 
 ## 1. 决策摘要
@@ -34,7 +34,7 @@ XML UI Document + CSS/Tailwind Utility + Toad Controller
 
 1. XML 是唯一目标 UI 文档格式；迁移期旧 `.flex` 与 XML 产生同一个
    `UiDocumentDefinition`，消费者迁移和等价测试完成后删除旧 DSL。
-2. 新增编译后的 `CompiledUiProgram`，集中保存 UI definition、事件绑定、MIR binding、
+2. 新增编译后的 `CompiledUiProgram`，集中保存 UI definition、事件绑定、AST binding、
    source map 和资源引用；不把脚本值或运行时指针放进 definition。
 3. Toad 是首选且可修改的控制器运行时，不再同时设计 QuickJS/JavaScript 路径。
 4. 每个 `Box` 至多一个窗口级 controller；脚本通过事件快照读取输入，通过有界命令批次
@@ -52,19 +52,19 @@ XML UI Document + CSS/Tailwind Utility + Toad Controller
 
 - `UiDocumentDefinition` 已是 parser-independent 值语义树，并带 source、node、depth、property
   和 string 资源上限；`UiDocumentInstantiator` 承诺失败时目标 Box 不变。证据：
-  `gUIkits/include/gUIkits/ui_document.h`、`gUIkits/src/ui_document.cpp`。
+  `gUIkits/include/gUIkits/ui_document.h`、`gUIkits/src/document/ui_document.cpp`。
 - XML 与 legacy `.flex` frontend 都会把事件降级为同一个不可变类型化事件表，并提供按
   element/event 查询的只读索引。`ScriptController::load()` 在候选发布前解析 required export，
   `dispatch()` 已能提交类型化 mutation；`EventDispatcher` 自动接入 controller 尚未实现。证据：
   `gUIkits/include/gUIkits/ui_xml.h`、`gUIkits/modules/controller/controller.cpp`、
   `gUIkits/modules/controller/application.cpp`。
-- `UiDataContext` 是单线程类型化输入事实源；数值和布尔表达式创建 binding 时编译为 MIR，
+- `UiDataContext` 是单线程类型化输入事实源；数值和布尔表达式创建 binding 时解析为 immutable AST，
   输入版本不变时跳过求值。证据：`gUIkits/include/gUIkits/binding_runtime.h`、
-  `gUIkits/src/binding_runtime.cpp`。
+  `gUIkits/src/document/binding_runtime.cpp`。
 - `EventDispatcher` 已集中处理 hit-test、widget consumption、焦点、捕获和冒泡；它应继续作为
   原生事件到脚本事件的唯一转换边界。证据：`gUIkits/include/gUIkits/event_dispatcher.h`、
-  `gUIkits/src/event_dispatcher.cpp`。
-- `gUIkits::TailwindCSS` 已是独立静态模块，Core 负责 Element 扫描与 stylesheet 应用。证据：
+  `gUIkits/src/core/event_dispatcher.cpp`。
+- `gUIkits` 中的 Tailwind 模块负责工具类目录和排序。Core 扫描 Element 并应用原生样式层。证据：
   `gUIkits/modules/tailwindcss/module.json`、`gUIkits/docs/ARCHITECTURE.md`。
 - gCanvas 已把核心 renderer 与可选 GLFW window helper 分离；OpenGL/Vulkan Context 支持
   host-managed native window，Context 与 GPU 资源限定在创建线程。证据：
@@ -88,7 +88,7 @@ XML UI Document + CSS/Tailwind Utility + Toad Controller
 ### 3.1 目标
 
 - 首先交付可制作复杂桌面 GUI 的 Windows application runtime。
-- 使用 XML 声明 UI、CSS/Tailwind 描述视觉、MIR binding 投影状态、Toad 编排行为。
+- 使用 XML 声明 UI、CSS/Tailwind 描述视觉、AST binding 投影状态、Toad 编排行为。
 - 支持 C/C++ DLL 注册类型化业务服务，并由 Toad 通过 capability namespace 调用。
 - 保持 Element、binding input、controller、plugin private state 和 GPU resource 各有唯一 owner。
 - 无脚本页面不进入脚本 callback；无动画窗口按需重绘。
@@ -102,14 +102,14 @@ XML UI Document + CSS/Tailwind Utility + Toad Controller
 - 不允许 DLL 插件直接调用另一个插件或获得内部 C++ 对象地址。
 - 首版不承诺 DLL 热重载、崩溃隔离或运行不可信第三方插件。
 - 首版不以移动端、WebAssembly、嵌入式或低于当前 gCanvas backend 要求的 GPU 为目标。
-- 不用 Toad 替代 CSS cascade、layout、Timeline、easing 或 MIR binding。
+- 不用 Toad 替代 CSS cascade、layout、Timeline、easing 或 AST binding。
 
 ## 4. 候选方案
 
 | 方案 | 优点 | 代价与风险 | 结论 |
 |---|---|---|---|
 | XML + JavaScript runtime | 接近传统 Qt `.ui`，外部工具容易生成 XML | JS runtime、GC 和 Web 预期扩大范围 | 不采用 JavaScript |
-| XML + Toad + native runtime | 结构可由工具生成；复用现有 IR、MIR、Box 和事件系统 | 需要 XML schema、typed widget factory 和迁移旧消费者 | 采用 |
+| XML + Toad + native runtime | 结构可由工具生成；复用现有 AST、Box 和事件系统 | 需要 XML schema、typed widget factory 和迁移旧消费者 | 采用 |
 | `.flex` + Toad + native runtime | 复用现有 parser | UI、动画、状态机和表达式职责重叠 | 仅作迁移兼容 |
 | 纯 C++ UI + callback | 最小运行时、静态类型强 | 声明式生产力和快速迭代不足，无法满足 QtScript 类需求 | 保留兼容，不作为主路径 |
 | 脚本直接操作 Element/DOM | API 表面灵活 | 生命周期、线程、性能和状态一致性不可控 | 禁止 |
@@ -130,7 +130,7 @@ flowchart TB
     subgraph Compile[Load and compile]
         DocCompiler[UiDocumentCompiler]
         StyleCompiler[TailwindCSS / StyleEngine]
-        BindingCompiler[MIR BindingCompiler]
+        BindingCompiler[AST Binding Compiler]
         ScriptCompiler[Toad module compiler]
         PluginLoader[PluginManager]
     end
@@ -242,7 +242,7 @@ my_app/
 id = "com.example.editor"
 entry_document = "ui/MainWindow.xml"
 entry_controller = "controllers/MainWindow.toad"
-stylesheets = ["styles/app.css"]
+native_styles = ["styles/app.styles.json"]
 
 [window]
 title = "Editor"
@@ -289,9 +289,9 @@ binding runtime 已有的单 utility、attribute 与 custom property 尚未定�
 这一首批子集理解为普通 `Element` 的能力上限。`bind.value` 需要 `TextValueWidget` 和双向 observer，而当前 document builder
 只创建普通 `Element`，因此编译阶段明确拒绝；后续只有在 widget factory 进入同一装载事务后才可开放。
 string target 使用单一 `$input`，class toggle 使用 `${boolean_expression}` 并在安装时校验其
-number/bool 输入已经声明。编译产物中的 immutable MIR JIT artifact 由 program 与已安装 binding
-共享，不在每次实例化时重新编译；不具备 JIT artifact 时安装直接失败，禁止跨 Box 共享 MIR
-interpreter 的可变 context。任一绑定安装失败都会回滚本批绑定、句柄序列和 candidate tree。
+number/bool 输入已经声明。解析产物中的 immutable AST 由 program 与已安装 binding
+共享，不在每次实例化时重新解析；AST 不含跨 Box 共享的可变执行 context。任一绑定安装失败
+都会回滚本批绑定、句柄序列和 candidate tree。
 
 解析器继续保持普通 node property 的既有 last-write-wins 行为，但会额外记录重复属性的后一处
 source span；gUIkits validation 对重复 `on.*` 和 `bind.*` 单独 fail fast，不让 handler 或 binding
@@ -342,7 +342,7 @@ struct BindingDefinition {
 };
 ```
 
-当前实现使用 `std::string` 保存 element/input 名称，并把 MIR program 留在
+当前实现使用 `std::string` 保存 element/input 名称，并把 AST program 留在
 `CompiledUiProgram::Impl`；symbol interning 仍是后续 load-path 优化，不是 P1 正确性前提。
 现有顶层 `assets {}` 会在同一次 parse 中 lower 为 parser-independent、只读的
 `UiResourceDefinition[]`；`UiDocumentLimits::max_resources` 在发布 compiled program 前限制条目数，
@@ -373,7 +373,7 @@ Toad 是确定的 controller runtime。gUIkits 仍保留内部 `IScriptModule`�
 
 - 隔离 Toad C ABI 和生命周期。
 - 允许 fake module 做确定性单元测试。
-- 防止 exprtk/MIR 内部类型泄漏到 gUIkits 公共 API。
+- 防止 expression AST 内部类型泄漏到 gUIkits 公共 API。
 - 让 Toad 自身可以独立演进和发布 DLL/static package。
 
 ### 8.2 Toad 必须补齐的能力
@@ -466,7 +466,7 @@ flowchart LR
 
 冻结 ABI 的事实源是 `include/gUIkits/plugin_abi.h`。跨 DLL 边界只使用纯 C、定宽整数、显式长度
 buffer、函数表和 opaque handle；固定入口为 `guikits_plugin_get_api_v2`，当前且唯一 ABI 为 `2.0`。不加载 v1，不提供版本回退。
-可编译的完整实现与 host 测试分别见 `tests/plugin_test_echo.cpp` 和 `tests/test_plugin_host.cpp`。
+可编译的完整实现与 host 测试分别见 `tests/plugins/plugin_test_echo.cpp` 和 `tests/plugins/test_plugin_host.cpp`。
 
 ABI 契约：
 
@@ -716,7 +716,7 @@ sequenceDiagram
     participant Caller
     participant Builder as DesktopApplicationBuilder
     participant Plugins as Candidate PluginManager
-    participant Compilers as Document/CSS/MIR/Toad
+    participant Compilers as Document/CSS/AST/Toad
     participant Candidate as Candidate Box/Controller
     participant Active as Active DesktopApplication
 
@@ -1102,22 +1102,56 @@ flowchart LR
     Frame --> Time[Box update_time]
     Time --> Update[bindings/layout/dirty paint]
     Update --> Submit[gCanvas submit + present]
+    Update -->|Adaptive clean or deferred| Capture
     Submit --> Capture[sync pointer capture]
     Capture --> Wait
     Native -->|close/error| Close[CloseRequested]
     Close --> Shutdown[controller unmount / Shutdown]
 ```
 
-`EventDriven` 在无事件时使用 `wait_events()`，适合静态窗口；`Continuous` 使用有界 timed wait 驱动
-动画/主动刷新，避免 busy polling。`run()` 根据 steady clock 计算 delta 并上限裁剪；显式
-`pump_once(delta)` 对非有限、负数或超过配置上限的 delta fail fast。每轮都执行 binding/update，
-但 RenderManager 只在 dirty 时提交绘制；无 `on_frame` 时 controller 不产生 frame 脚本调用。completion
-wakeup 可从任意 worker thread 触发，实际 mailbox consume、controller call 和 UI mutation 仍只发生在
-owner thread。达到 drain 上限时 host 再投递一个空事件，避免剩余 record 因重新进入 wait 而滞留。
+### 桌面帧调度
+
+| 模式 | 唤醒条件 | 适用场景 |
+| --- | --- | --- |
+| `EventDriven` | 原生事件或服务唤醒 | 静态窗口 |
+| `Adaptive`（默认） | 输入、待绘制更新、Motion、活动控件、服务完成或定时任务 | 编辑器、图表和交互式工具 |
+| `Continuous` | 每个刷新周期或原生事件 | 需要持续运行每帧回调的应用 |
+
+```cpp
+gUIkits::GCanvasWindowHostConfig config;
+config.continuous_interval_seconds = 0;       // 跟随窗口所在显示器
+config.adaptive_idle_interval_seconds = 0;    // 没有工作时等待事件
+```
+
+`Adaptive` 和 `Continuous` 每秒最多重新查询一次显示器刷新率，无法读取时采用 60 Hz。
+60、120、144 Hz 的目标间隔分别约为 16.67、8.33、6.94 ms。需要固定间隔时可将
+`continuous_interval_seconds` 设为正数，例如 `1.0 / 60.0`。
+这是宿主的目标节奏，实际显示还受绘制耗时、VSync 和系统合成影响。
+
+* `Adaptive` 会按顺序处理每个原生事件。一次刷新周期内即使滚轮多次反向，也只绘制最新状态。
+  每个动画按实际时间采样。若一帧已超时，下一帧处理最新状态，无需补画中间帧。
+* `Box::update_view(allow_paint)` 始终处理绑定、样式和布局。暂缓绘制时返回
+  `paint_deferred` 并保留重绘区域。宿主只在 `rendered` 为真时调用 `present_frame()`。
+  最小化时暂停绘制，恢复时请求一次完整重绘。启用区域重绘仍需单独调用
+  `box.set_incremental_rendering(true)` 并使用支持该功能的后端。
+* 自绘控件在运动期间调用 `box.request_animation_frame()`，或通过
+  `needs_frame_update()` 报告活动状态。该方法在 `Widget` 基类中默认返回真。
+  静态自绘控件应覆盖它并在空闲时返回假，以免定时唤醒 CPU。
+* 服务完成通过事件唤醒。需要在静止时轮询的 Toad `on_frame` 或宿主钩子可设置
+  `adaptive_idle_interval_seconds`，例如实时图表示例使用 0.1 秒。
+  该间隔不得超过 `max_frame_delta_seconds`。输入框有焦点时宿主也会为光标闪烁唤醒。
+  单纯的定时回调不会触发额外的画面提交。
+* `run()` 使用单调时钟计算时间差，并按上限裁剪回调收到的值。外部循环使用
+  `pump_once(delta)` 时应传入实际经过的秒数。连续传入零不会使下一次绘制到期。
+  非有限、负数或超过配置上限的时间差会返回配置错误。
+
+工作线程可以投递完成事件。消息消费、控制器调用和 UI 更新都发生在窗口所属线程。
+达到消费上限时宿主会再投递一个空事件，避免剩余消息滞留。
 随后 host 通过 `ApplicationServiceDispatcher` 提交最多 `max_service_requests_per_pump` 条 request（默认
 64，合法范围 1..4096），再调用 `on_frame`。达到 request 上限或 terminal completion 因 mailbox 满而
 Blocked 时同样投递空事件。同步 endpoint 本轮产生的 completion 在下一轮 completion stage 消费，确保
 每轮固定遵循 completion → request → frame，且两个方向的 burst 都不能无限占用 UI thread。
+在 `Adaptive` 模式下，若本轮 `on_frame` 或结束钩子发布了新请求，宿主会为下一轮分发安排唤醒。
 
 GLFW C callback 是严格的异常边界：坐标换算、metrics 同步或 listener 派发产生的首个异常由对应
 `Window` 保存，同一轮后续 native callback 不再推进状态，并在 `poll_events()`、`wait_events()` 或
@@ -1197,7 +1231,7 @@ program 和 source snapshot 仍可读取。`shutdown()` 只在 `CloseRequested` 
 
 ## 17. 性能与资源边界
 
-- parse、CSS compile、MIR compile、Toad compile 和 handler resolution 都在 load/reload 完成。
+- document parse、CSS compile、AST parse、Toad compile 和 handler resolution 都在 load/reload 完成。
 - event callback 使用 interned symbol、连续 snapshot 和有界 batch，不逐帧扫描 Element tree。
 - 无 `on_frame` export 时每帧脚本调用数为零。
 - DLL service 以 command/batch 粒度调用，不在每个 Element 或 draw command 上跨 ABI。
@@ -1207,7 +1241,7 @@ program 和 source snapshot 仍可读取。`shutdown()` 只在 `CloseRequested` 
 
 性能验收必须记录：
 
-- cold load：manifest、plugin、document、CSS、MIR、Toad、首帧分项耗时。
+- cold load：manifest、plugin、document、CSS、AST、Toad、首帧分项耗时。
 - steady event：controller call、mutation prepare/commit、binding、layout、paint 分项延迟。
 - idle frame：无动画无事件时 CPU 占用和 callback 数。
 - memory：基础应用、每 1000 nodes、每 plugin、script context 和 GPU resource 峰值。

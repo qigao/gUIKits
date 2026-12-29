@@ -1,8 +1,8 @@
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/native_canvas_widget.h>
 #include <gUIkits/render_command.h>
 #include <gUIkits/ui_document.h>
-#include <gUIkits/widget_registry.h>
+#include <gUIkits/core/widget_registry.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -79,7 +79,7 @@ void paint_icon(const gUIkits::Element &element, gUIkits::RenderCommandList &com
   }
   for (const auto &glyph : glyphs) {
     if (element.text() != glyph.name) continue;
-    draw(svg(glyph.geometry, element.computed_style->text_color));
+    draw(svg(glyph.geometry, element.computed_style().text_color));
     return;
   }
 }

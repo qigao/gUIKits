@@ -190,7 +190,7 @@ public:
   }
 
   bool back(int phase, float progress) {
-    // Phases 1..4 match org.guikits.mobile.BackGesture.
+    // Private commands from TelemojiActivity.
     switch (phase) {
     case 0: return chat_.can_back();
     case 1:

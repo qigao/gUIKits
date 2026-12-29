@@ -5,11 +5,11 @@
 #include <gChart/scale/scale.h>
 #include <gChart/util/format.h>
 #include <gChart/zrender/shapes.h>
-#include "chart/charts_3d_zbuffer.h"
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
+#include "chart/3d/charts_3d_zbuffer.h"
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/render_command.h>
-#include <gUIkits/widget.h>
+#include <gUIkits/core/widget.h>
 #include <gcanvas/context.hpp>
 #include <gcanvas/shader.hpp>
 
@@ -199,6 +199,32 @@ spec("echarts_core") {
             check(logScale.getTicks().size() == 4);
         }
 
+        it("scales horizontal stacks and radial categories by their values") {
+            gChart::ECharts ec(480, 360);
+            std::string error;
+            check(ec.setOptionJson(R"({
+                "xAxis":{"type":"value"}, "yAxis":{"type":"category","data":["A"]},
+                "series":[{"type":"bar","stack":"s","data":[12]},
+                          {"type":"bar","stack":"s","data":[18]},
+                          {"type":"bar","stack":"s","data":[9]}]
+            })", error));
+            (void)ec.toSvg();
+            const auto cart = ec.coordManager().getCartesian(0, 0);
+            check(cart && cart->xAxis->scale()->max() >= 39);
+            check(ec.setOptionJson(R"({
+                "polar":{}, "radiusAxis":{"type":"category","data":["A","B","C"]},
+                "angleAxis":{"type":"value"},
+                "series":[{"type":"bar","coordinateSystem":"polar","data":[12,18,9]}]
+            })", error, true));
+            (void)ec.toSvg();
+            const auto* polar = ec.coordManager().getPolar(0);
+            check(polar && polar->angleAxis->scale()->max() >= 18);
+            check(ec.setOptionJson(R"({"angleAxis":{"min":0,"max":100}})", error));
+            (void)ec.toSvg();
+            polar = ec.coordManager().getPolar(0);
+            check(polar && polar->angleAxis->scale()->max() == 100);
+        }
+
         it("should exclude the inner hole when hit-testing a donut Sector") {
             gChart::zr::Sector sec;
             sec.cx = 100.0f;
@@ -215,6 +241,297 @@ spec("echarts_core") {
     }
 
     describe("chart types, components, and backends") {
+        it("locates scalar geo markers on registered regions through zoom, pan and resize") {
+            using gChart::Option;
+            const auto* world = gChart::util::getRegisteredMap("world");
+            check(world != nullptr);
+            const auto region = std::find_if(world->regions.begin(), world->regions.end(),
+                [](const auto& r) { return r.name == "Singapore"; });
+            check(region != world->regions.end());
+            const auto center = region->centroid;
+            const Option geo = {{"geoIndex", 0}};
+            const Option bySeries = {{"seriesIndex", 0}};
+            for (const auto* projection : {"equirectangular", "mercator"}) {
+                gChart::ECharts ec(640, 340);
+                auto opt = Option::parse(R"({
+                    "animation":false,
+                    "geo":{"map":"world","center":"Singapore","zoom":1.6,"roam":true},
+                    "series":[{"type":"effectScatter","coordinateSystem":"geo","symbolSize":12,
+                        "data":[{"id":"sg","name":"Singapore","value":46},
+                                {"name":"unknown-region","value":77},{"value":4},89,
+                                {"id":"explicit","name":"Japan","value":[111,12,9]}]}]
+                })");
+                opt["geo"]["projection"] = projection;
+                ec.setOption(opt, true);
+                auto verify = [&](float x, float y) {
+                    const auto pt = ec.convertToPixel(bySeries, "Singapore");
+                    const auto numeric = ec.convertToPixel(geo, Option::array({center.x, center.y}));
+                    check(pt && numeric);
+                    check(std::abs(pt->x - x) < 0.01f && std::abs(pt->y - y) < 0.01f);
+                    check(std::abs(pt->x - numeric->x) < 0.01f && std::abs(pt->y - numeric->y) < 0.01f);
+                    const auto pos = ec.convertFromPixel(bySeries, *pt);
+                    check(pos && std::abs((*pos)[0].get<double>() - center.x) < 0.0001 &&
+                          std::abs((*pos)[1].get<double>() - center.y) < 0.0001);
+                    const auto hit = ec.hitTest(x, y);
+                    check(hit && hit->id == "sg" && hit->name == "Singapore" && hit->value == 46);
+                    const auto coords = ec.convertToPixel(bySeries, Option::array({111,12}));
+                    check(coords.has_value());
+                    const auto other = ec.hitTest(coords->x, coords->y);
+                    check(other && other->id == "explicit" && other->value == 9);
+                };
+                verify(320,170);
+                int points = 0;
+                for (auto* el : ec.preparedStorage().getDisplayList()) if (el->ecData.hasDatum) ++points;
+                check(points == 2);
+                check(!ec.convertToPixel(geo, "unknown-region"));
+                check(!ec.convertFromPixel({{"geoIndex", 1}}, {0,0}));
+                check(!ec.handleWheel(320,170,0));
+                check(ec.handleWheel(320,170,-120));
+                verify(320,170);
+                check(ec.handlePointerMove(320,170) && ec.hovered());
+                check(ec.handlePointerDown(320,170) && ec.handlePointerMove(340,180));
+                check(ec.isRoamDragging() && !ec.hovered() && ec.handlePointerUp(340,180));
+                verify(340,180);
+                ec.resize(340,240);
+                verify(190,130);
+                const auto anchor = ec.convertToPixel(geo,"Japan");
+                check(anchor && ec.handleWheel(anchor->x,anchor->y,-120));
+                const auto zoomed = ec.convertToPixel(geo,"Japan");
+                check(zoomed && std::abs(zoomed->x - anchor->x) < 0.001f &&
+                      std::abs(zoomed->y - anchor->y) < 0.001f);
+                opt["series"][0]["data"][0]["value"] = 51;
+                ec.setOption(opt,true);
+                const auto refreshed = ec.convertToPixel(bySeries,"Japan");
+                check(refreshed && std::abs(refreshed->x - anchor->x) < 0.001f &&
+                      std::abs(refreshed->y - anchor->y) < 0.001f);
+                opt["series"][0]["data"][0]["value"] = 46;
+                opt["geo"]["center"] = "Japan";
+                ec.setOption(opt,true);
+                const auto selected = ec.convertToPixel(bySeries,"Japan");
+                check(selected && std::abs(selected->x - 170) < 0.01f && std::abs(selected->y - 120) < 0.01f);
+                opt["geo"]["center"] = "Singapore";
+                ec.setOption(opt,true);
+                check(ec.handleWheel(72,60,-120));
+                ec.dispatchAction({{"type","restore"}});
+                verify(170,120);
+            }
+        }
+
+        it("distinguishes region columns from explicit geo coordinates in gCharts datasets") {
+            using gChart::Option;
+            gChart::ECharts ec(640, 340);
+            const Option bySeries = {{"seriesIndex",0}};
+            auto chart = Option::parse(R"({
+                "animation":false,"geo":{"map":"world"},
+                "xAxis":{"type":"category","data":["unknown-region","Singapore"]},"dataset":{},
+                "series":[{"type":"scatter","coordinateSystem":"geo","symbolSize":10}]
+            })");
+            auto inspect = [&](const Option& location, const std::string& name, double value, int count = 1) {
+                const auto point = ec.convertToPixel(bySeries,location);
+                check(point.has_value());
+                const auto hit = ec.hitTest(point->x,point->y);
+                check(hit && hit->name == name && hit->value == value);
+                int markers = 0;
+                for (auto* el : ec.preparedStorage().getDisplayList()) if (el->ecData.hasDatum) ++markers;
+                check(markers == count);
+            };
+            auto& series = chart["series"][0];
+            auto& rows = chart["dataset"]["source"];
+            rows = Option::parse(R"([["region","p95"],["Singapore",46],["unknown-region",72],["Japan",null]])");
+            ec.setOption(chart,true);
+            inspect("Singapore","Singapore",46);
+            rows = Option::parse(R"([[111,12,9],["Singapore",46],[null,72]])");
+            ec.setOption(chart,true);
+            inspect(Option::array({111,12}),"111",9,2);
+            inspect("Singapore","Singapore",46,2);
+            series["seriesLayoutBy"] = "row";
+            rows = Option::parse(R"([["region","Singapore","unknown-region"],["p95",46,72]])");
+            ec.setOption(chart,true);
+            inspect("Singapore","Singapore",46);
+            series.erase("seriesLayoutBy");
+            rows = Option::parse(R"([{"region":"Singapore","p95":46},{"region":"unknown-region","p95":72}])");
+            ec.setOption(chart,true);
+            inspect("Singapore","Singapore",46);
+            series["encode"] = {{"itemName","region"},{"value","p95"}};
+            ec.setOption(chart,true);
+            inspect("Singapore","Singapore",46);
+            rows = Option::parse(R"([["p95","region","size"],[46,"Singapore",11],[72,"unknown-region",8]])");
+            series["encode"]["size"] = "size";
+            ec.setOption(chart,true);
+            inspect("Singapore","Singapore",46);
+            rows = Option::parse(R"([{"name":"Japan","lon":111,"lat":12,"value":9},
+                                     {"name":"Singapore","lat":12,"value":8}])");
+            series["encode"] = {{"x","lon"},{"y","lat"},{"z","value"}};
+            ec.setOption(chart,true);
+            inspect(Option::array({111,12}),"Japan",9);
+            series.erase("encode");
+            series["data"] = Option::parse(R"([["Singapore",46],["unknown-region",72],{"name":"Japan","value":[111,12]}])");
+            ec.setOption(chart,true);
+            inspect("Singapore","Singapore",46,2);
+            inspect(Option::array({111,12}),"Japan",12,2);
+            ec.setTypedSeriesData(0,{{{33}},{}});
+            ec.appendTypedData(0,{{{46,72}},{"Singapore","unknown-region"}});
+            inspect("Singapore","Singapore",46);
+            ec.appendTypedData(0,{{{132}},{"Japan"}});
+            inspect("Japan","Japan",132,2);
+        }
+
+        it("keeps multilingual region labels clear of other labels, markers and plot edges") {
+            gChart::zr::Text label;
+            label.style.fontSize = 12;
+            for (const auto* text : {"日","🇯🇵","👍🏽","👩🏽‍💻"}) {
+                label.text = text;
+                check(std::abs(label.estimatedWidth() - 12.0f) < 0.001f);
+            }
+            label.text = "e\xcc\x81";
+            check(std::abs(label.estimatedWidth() - 12.0f * 0.56f) < 0.001f);
+
+            gChart::ECharts ec(272,280);
+            ec.setOption(gChart::Option::parse(R"({
+                "geo":{"map":"world","center":"Singapore","zoom":1.65,"aspectScale":1,"roam":true},
+                "series":[{"type":"effectScatter","coordinateSystem":"geo","symbolSize":11,
+                           "label":{"show":true,"fontSize":12},"labelLayout":{"hideOverlap":true},
+                           "data":[{"name":"Singapore","labelText":"新加坡 46","value":46},
+                                   {"name":"Japan","labelText":"日本 132","value":132},
+                                   {"name":"Australia","labelText":"澳大利亚 57","value":57},
+                                   {"name":"India","labelText":"印度 108","value":108}]}]
+            })"), true);
+            auto inspect = [&](float width) {
+                ec.resize(width,280);
+                std::vector<gChart::zr::BoundingRect> labels, markers;
+                for (const auto* el : ec.preparedStorage().getDisplayList()) {
+                    if (el->type() != gChart::zr::ElementType::Text || !el->ecData.isSeriesLabel) continue;
+                    const auto& text = static_cast<const gChart::zr::Text&>(*el);
+                    check(text.labelAnchor.has_value());
+                    markers.push_back(*text.labelAnchor);
+                    if (!el->invisible) labels.push_back(el->getBoundingRect());
+                }
+                check(labels.size() == 4 && markers.size() == 4);
+                for (const auto& bounds : labels) {
+                    check(bounds.x >= 0 && bounds.right() <= width && bounds.y >= 0 && bounds.bottom() <= 280);
+                    for (const auto& marker : markers) check(!bounds.intersect(marker));
+                    for (const auto& other : labels) check(&other == &bounds || !bounds.intersect(other));
+                }
+            };
+            inspect(272);
+            inspect(736);
+        }
+
+        it("keeps short category names visible on a narrow chart without overlapping long ones") {
+            gChart::ECharts ec(272,152);
+            auto opt = gChart::Option::parse(R"({
+                "grid":{"left":64,"right":32},
+                "xAxis":{"type":"category","data":["四川","北京","广东","上海"]},
+                "yAxis":{"type":"value"},
+                "series":[{"type":"bar","data":[64,100,80,100]}]
+            })");
+            auto measure = [&] {
+                ec.setOption(opt,true);
+                std::vector<gChart::zr::BoundingRect> labels;
+                for (const auto* el : ec.preparedStorage().getDisplayList()) {
+                    if (el->type() != gChart::zr::ElementType::Text || el->invisible) continue;
+                    const auto& text = static_cast<const gChart::zr::Text&>(*el);
+                    for (const auto& item : opt["xAxis"]["data"]) {
+                        if (item != text.text) continue;
+                        const auto box = text.getBoundingRect();
+                        for (const auto& prior : labels) check(!box.intersect(prior));
+                        labels.push_back(box);
+                    }
+                }
+                return labels.size();
+            };
+            check(measure() == 4);
+            opt["xAxis"]["inverse"] = true;
+            opt["xAxis"]["data"] = gChart::Option::array({"🇸🇬","👍🏽","👩🏽‍💻","🇯🇵"});
+            check(measure() == 4);
+            opt["xAxis"]["data"] = gChart::Option::array({"四川发布进度","北京发布进度","广东发布进度","上海发布进度"});
+            check(measure() == 2);
+        }
+
+        it("uses the selected geo table and Chinese region aliases for name lookup") {
+            gChart::ECharts ec(620, 360);
+            ec.setOption(gChart::Option::parse(R"({
+                "geo":[{"map":"world"},{"map":"china","center":"北京"}],
+                "series":[{"type":"scatter","coordinateSystem":"geo","geoIndex":1,
+                           "data":[{"name":"北京","value":0},{"name":"Singapore","value":58}]}]
+            })"), true);
+            const auto pt = ec.convertToPixel({{"seriesIndex",0}}, "北京市");
+            check(pt && std::abs(pt->x - 310) < 0.01f && std::abs(pt->y - 180) < 0.01f);
+            check(!ec.convertToPixel({{"geoIndex",0}}, "北京"));
+            check(!ec.convertToPixel({{"geoIndex",1}}, "Singapore"));
+            const auto hit = ec.hitTest(310,180);
+            check(hit && hit->name == "北京" && hit->value == 0);
+        }
+
+        it("uses one Motion sample for matched geometry and leaves other series independent") {
+            gChart::ECharts ec(480.0f, 320.0f);
+            auto options = [](int value) {
+                return gChart::Option{
+                    {"xAxis", {{"type", "category"}, {"data", {"A"}}}},
+                    {"yAxis", {{"type", "value"}, {"min", 0}, {"max", 100}}},
+                    {"series", gChart::Option::array({
+                        {{"type", "bar"}, {"universalTransition", true},
+                         {"data", gChart::Option::array({{{"id", "a"}, {"value", value}}})}},
+                        {{"type", "bar"},
+                         {"data", gChart::Option::array({{{"id", "b"}, {"value", 90}}})}}
+                    })}
+                };
+            };
+            auto height = [&](int series) {
+                for (auto* el : ec.preparedStorage().getDisplayList()) {
+                    if (el->ecData.hasDatum && el->ecData.seriesIndex == series &&
+                        el->type() == gChart::zr::ElementType::Rect)
+                        return static_cast<const gChart::zr::Rect&>(*el).height;
+                }
+                throw std::runtime_error("Expected a chart bar");
+            };
+            ec.setOption(options(20), true);
+            const float previous = height(0);
+            ec.setRenderOptions(ec.renderOptions());
+            ec.setOption(options(80), true);
+            ec.setMotionProgress(0.0f);
+            check(std::abs(height(0) - previous) < 0.01f);
+            ec.setMotionProgress(0.5f);
+            const float middle = height(0);
+            const float entrance = height(1);
+            ec.update(500.0f);
+            check(!ec.needsFrameUpdate());
+            check(ec.animationProgress() == 0.5f);
+            check(std::abs(height(0) - middle) < 0.01f);
+            ec.finishAnimation();
+            const float finalHeight = height(0);
+            check(finalHeight > previous);
+            check(std::abs(middle - (previous + finalHeight) * 0.5f) < 0.01f);
+            check(std::abs(entrance - height(1) * 0.5f) < 0.01f);
+            ec.setMotionProgress(0.5f);
+            check(std::abs(height(0) - middle) < 0.01f);
+        }
+
+        it("expands bullish and bearish candlesticks from their opening price") {
+            gChart::ECharts ec(480.0f, 320.0f);
+            ec.setOption(gChart::Option::parse(R"({
+                "xAxis":{"type":"category","data":["A","B"]},
+                "yAxis":{"type":"value","min":0,"max":100},
+                "series":[{"type":"candlestick","data":[[20,60,10,70],[80,40,30,90]]}]
+            })"), true);
+            auto bodies = [&](float progress) {
+                ec.setMotionProgress(progress);
+                std::vector<float> heights;
+                for (auto* el : ec.preparedStorage().getDisplayList()) {
+                    if (el->ecData.hasDatum && el->type() == gChart::zr::ElementType::Rect)
+                        heights.push_back(static_cast<const gChart::zr::Rect&>(*el).height);
+                }
+                return heights;
+            };
+            const auto half = bodies(0.5f);
+            const auto full = bodies(1.0f);
+            check(half.size() == 2 && full.size() == 2);
+            for (std::size_t i = 0; i < half.size(); ++i) {
+                check(full.at(i) > 0.0f);
+                check(std::abs(half[i] - full.at(i) * 0.5f) < 0.01f);
+            }
+        }
+
         it("should render every major ECharts series type cleanly to native gCanvas, gUIkits, and SVG") {
             const std::vector<gChart::Option> specs = {
                 gChart::Option::parse(R"({"title":{"text":"Stacked Bar"},"legend":{"show":true},"xAxis":{"type":"category","data":["A","B","C"]},"yAxis":{"type":"value"},"series":[{"name":"S1","type":"bar","stack":"t","data":[10,20,30]},{"name":"S2","type":"bar","stack":"t","data":[15,25,10]}]})"),
@@ -2762,6 +3079,27 @@ spec("echarts_core") {
             check(box.root() == nullptr);
         }
 
+        it("appends only a verified series suffix and keeps one Markdown plot") {
+            using gChart::api::PlotUpdate;
+            std::unique_ptr<gUIkits::Widget> plot;
+            const auto submit = [&](std::string_view text) {
+                return gChart::api::update_markdown_chart(plot, text, 480, 300, {});
+            };
+            check(submit(R"({"series":[{"type":"line","data":[1,2]}]})") == PlotUpdate::Created);
+            auto* identity = plot.get();
+            const auto more = R"({"series":[{"type":"line","data":[1,2,3,4]}]})";
+            check(submit(more) == PlotUpdate::Appended);
+            check(submit(more) == PlotUpdate::Unchanged);
+            check(submit(R"({"series":[{"type":"line","data":[1,5,3,4,6]}]})") == PlotUpdate::Replaced);
+            check(submit(R"({"series":[{"type":"bar","data":[1,5,3,4,6,8]}]})") == PlotUpdate::Replaced);
+            check(submit(R"({"animation":false,"series":{"type":"line","data":[1]}})") == PlotUpdate::Replaced);
+            check(submit(R"({"animation":false,"series":{"type":"line","data":[1,2]}})") == PlotUpdate::Appended);
+            check(plot.get() == identity);
+            check(plot->motion_progress().value_or(-1) == 1.0f);
+            check_throws_as(submit(R"({"series":[{"type":"line","data":[)"), std::invalid_argument);
+            check(plot.get() == identity);
+        }
+
         it("builds a markdown chart widget from ECharts JSON and rejects image symbols") {
             auto widget = gChart::api::create_markdown_chart(
                 R"({"xAxis":{"type":"category","data":["A","B"]},"yAxis":{"type":"value"},"series":[{"type":"bar","data":[10,25]}]})",
@@ -2904,15 +3242,25 @@ spec("echarts_core") {
             })json"));
             RecordingGCanvasContext gctx;
             ec3d.paint(gctx);
-            bool foundRaster = false;
+            const gChart::zr::RasterSurface* raster = nullptr;
             for (const auto* el : ec3d.zrenderStorage().getDisplayList()) {
                 if (el && el->type() == gChart::zr::ElementType::RasterSurface) {
-                    foundRaster = true;
+                    raster = static_cast<const gChart::zr::RasterSurface*>(el);
                     break;
                 }
             }
-            check(foundRaster);
+            check(raster != nullptr);
+            check(raster->pixelWidth > 0);
+            check(raster->pixelHeight > 0);
+            check_equal(raster->rgba.size(),
+                        static_cast<std::size_t>(raster->pixelWidth) *
+                            static_cast<std::size_t>(raster->pixelHeight) * 4U);
+            check(!raster->invisible);
+            check(!raster->ignore);
+            check(!raster->zbufBacked);
+            check(raster->getWorldOpacity() * raster->resolvedStyle().opacity > 0.001f);
             check(gctx.draws > 0);
+            check_equal(gctx.imagesUpdated, 0);
             check_equal(gctx.imagesCreated, 1);
             // Second frame reuses the same GPU texture via update_data instead of allocating a new one
             ec3d.paint(gctx);

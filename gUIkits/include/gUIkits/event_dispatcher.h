@@ -7,6 +7,8 @@
 #ifndef GUIKITS_EVENT_DISPATCHER_H
 #define GUIKITS_EVENT_DISPATCHER_H
 
+#include <gUIkits/export.h>
+
 #include "event.h"
 #include <cstdint>
 #include <functional>
@@ -15,8 +17,8 @@
 
 namespace gUIkits {
 
-class Element;
-class Box;
+class GUIKITS_API Element;
+class GUIKITS_API Box;
 
 /**
  * EventDispatcher - 事件分发器
@@ -27,7 +29,7 @@ class Box;
  * 3. hover/active/focus 状态管理
  * 4. 鼠标捕获
  */
-class EventDispatcher {
+class GUIKITS_API EventDispatcher {
 public:
   using EventCallback = std::function<void(Element &, const Event &)>;
 

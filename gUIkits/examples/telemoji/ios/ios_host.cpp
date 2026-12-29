@@ -100,7 +100,6 @@ using gUIkits::mobile::register_system_font;
   CGSize _logicalSize;
   CGSize _drawableSize;
   CGFloat _drawableScale;
-  CFTimeInterval _lastFrame;
   int _field;
 }
 
@@ -205,7 +204,6 @@ using gUIkits::mobile::register_system_font;
 #ifdef GUIKITS_TURBO_AUDIO
   [_audio setActive:active];
 #endif
-  _lastFrame = 0;
   if (active) {
     [self requestFrame];
   } else {
@@ -214,7 +212,7 @@ using gUIkits::mobile::register_system_font;
     _wake = nil;
     [_displayLink invalidate];
     _displayLink = nil;
-    _cadence = {};
+    _cadence.suspend();
     gUIkits::mobile::report_frames(_timing);
   }
 }
@@ -270,15 +268,12 @@ using gUIkits::mobile::register_system_font;
   if (!_surface.window || !_active || !_visible) {
     [link invalidate];
     _displayLink = nil;
-    _lastFrame = 0;
-    _cadence = {};
+    _cadence.suspend();
     return;
   }
   _period = _cadence.tick(link, _timing);
-  const bool resumed = _lastFrame == 0;
-  _lastFrame = link.timestamp;
   try {
-    [self renderFrame:link.timestamp resumed:resumed];
+    [self renderFrame:link.timestamp resumed:_cadence.resumed];
 #ifdef GUIKITS_TURBO_AUDIO
     if (_chat) [_audio update:_chat->audio_token()];
 #endif
@@ -289,6 +284,7 @@ using gUIkits::mobile::register_system_font;
       gUIkits::mobile::configure_display_link(link, _surface);
       return;
     }
+    _cadence.scene.idle();
     [link invalidate];
     _displayLink = nil;
     if (delay > 0) {

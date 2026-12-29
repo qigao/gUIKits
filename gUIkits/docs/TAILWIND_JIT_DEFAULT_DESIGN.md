@@ -54,7 +54,7 @@ JIT 管理。
   它是受控的 Tailwind-like 子集，不是完整 Tailwind 编译器。
 - `Box::enable_utility_jit()` 已具备原子替换 stylesheet、资源上限和失败保持旧
   JIT 状态的测试基础。
-- JIT stylesheet 的 cascade 位置在启用时确定，之后替换内容不会改变位置。
+- JIT 样式层 的 cascade 位置在启用时确定，之后替换内容不会改变位置。
 - DotGraph 已有 Box-owned Element adapter；gChart 和 Infographic 的公开构建
   路径仍返回裸 `flex::Group*`。
 
@@ -79,15 +79,11 @@ JIT 管理。
 
 ## 决策
 
-### 0. TailwindCSS 是独立编译模块
+### 0. Tailwind 工具类目录和 JIT
 
-Tailwind-like catalog 编译位于 `gUIkits/modules/tailwindcss/`，CMake 目标为
-`gUIkits_tailwindcss`，新代码通过 `gUIkits::TailwindCSS` 和
-`<gUIkits/tailwindcss.h>` 使用。模块不依赖 Element、Box、StyleEngine 或 shadcn widget
-实例化；它只产生完整 CSS snapshot。Core 扫描 Element 并原子替换 stylesheet，状态
-所有权因而保持不变。
-
-使用 `gUIkits/tailwindcss.h` 提供的 `gUIkits::tailwind::emit_css` 和 `find_missing_tokens`。
+Slate 目标 `gUIkits` 提供 `<gUIkits/tailwindcss.h>`。`UtilityJit` 只维护有序活跃 token、
+增量和版本号。`Box` 扫描元素，`StyleEngine` 直接消费目录和 token 列表来替换原生样式层。
+离线检查使用 `find_missing_tokens`，应用改造参见[原生样式迁移](APP_MIGRATION.md#原生样式迁移)。
 
 ### 1. `Box` 是默认样式运行时外观
 
@@ -143,7 +139,6 @@ gUIkits::Box box(
 box.is_known_utility("rounded-md");
 box.utility_jit_revision();
 box.active_utility_count();
-box.utility_stylesheet_size();
 box.missing_utility_tokens();
 ```
 
@@ -171,7 +166,7 @@ shared immutable UtilityCatalog
 ```
 
 共享对象只包含不可变 catalog，不包含 Element、active tokens、stylesheet revision
-或其他 UI 状态。每个 `Box` 继续独立拥有 active-token cache 和 JIT stylesheet。
+或其他 UI 状态。每个 `Box` 继续独立拥有 active-token cache 和 JIT 样式层。
 这不违反 `Box` 对跨帧 UI 状态的所有权约束。
 
 建议内部接口为：
@@ -210,8 +205,8 @@ gUIkits/assets/default_theme.css
 
 1. Widget/host 内建基础规则；
 2. 默认 theme variables；
-3. 构造 `Box` 时保留的 JIT stylesheet slot；
-4. 调用方之后通过 `load_css()` / `load_stylesheet()` 加载的应用规则。
+3. 构造 `Box` 时保留的 JIT 样式层 slot；
+4. 调用方之后通过 `load_native_styles()` 加载的应用规则。
 
 JIT 更新只替换第 3 层的内容，不改变其位置。应用 CSS 因为后加载，可以覆盖
 默认 utility；内建默认值不会获得不可覆盖的特殊优先级。
@@ -368,9 +363,9 @@ Mermaid parser/AST 不受本决策影响；后续若增加交互式 Mermaid view
 | Chart 领域数据 | 各模块 AST/IR | plot geometry、legend model |
 | Hover/selection/tooltip | ChartFrame/PlotWidget 状态 | `data-state`、ARIA、custom properties |
 | Geometry snapshot | 模块 renderer/PlotWidget | RenderCommandList |
-| Active utility tokens | 每个 Box | 该 Box 的 JIT stylesheet |
+| Active utility tokens | 每个 Box | 该 Box 的 JIT 样式层 |
 
-读取路径不推进业务状态。JIT stylesheet、computed style 和 geometry snapshot 都是
+读取路径不推进业务状态。JIT 样式层、computed style 和 geometry snapshot 都是
 可由其事实源重建的派生数据，不允许反向修改 AST 或 Widget 状态。
 
 ## 错误语义
@@ -523,6 +518,6 @@ SVG 输出不随 adapter 迁移，因此无需数据回滚。
 - [Shadcn conformance](SHADCN_CONFORMANCE.md)
 - [CSS 支持矩阵](CSS_SUPPORT_MATRIX.md)
 - [Utility whitelist](../assets/utility_whitelist.json)
-- [DotGraph gUIkits adapter](../../charts/dotgraph/src/guikits_dotgraph.cpp)
-- [gChart component](../../charts/gChart/src/chart_component.cpp)
-- [Infographic component](../../charts/infographic/src/infographic_component.cpp)
+- [DotGraph gUIkits adapter](../../charts/dotgraph/src/ui/guikits_dotgraph.cpp)
+- [gChart component](../../charts/gChart/src/integration/guikits_chart.cpp)
+- [Infographic component](../../charts/infographic/src/ui/infographic_component.cpp)

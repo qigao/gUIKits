@@ -25,7 +25,7 @@
 
 - 每阶段先运行最小测试，再运行相邻回归。
 - 不通过 silent fallback、异常吞噬或自动切换解释器让测试通过。
-- 不把 `exprtk_value_t`、MIR handle 或 `Element*` 暴露到跨模块接口。
+- 不把 expression AST handle 或 `Element*` 暴露到跨模块接口。
 - 用户工作树已有 Tailwind/charts 改动；脚本接入不修改这些文件，发生 overlap 时停止并
   重新审计。
 - P1 retained-mode 的公开接口变化仍需单独审查；P2 Toad 宿主 ABI 可按
@@ -51,7 +51,7 @@ P1 与 P2 可独立实施；P3 依赖 P2；P4 依赖 P3。P5 要求 retained、�
   internal API 和对应测试。
 - [x] 记录 retained capability 与 enabled state 混用问题。
 - [x] 修正 ThorVG capability 旧测试，使其与当前安全 full-frame 行为一致。
-- [x] 明确 `.flex`/CSS/Timeline/动画 MIR 与 Toad controller 的职责边界。
+- [x] 明确 `.flex`/CSS/Timeline/动画 AST evaluator 与 Toad controller 的职责边界。
 - [x] 记录线程、状态所有权、错误语义、迁移、回滚、构建和 benchmark 门槛。
 - [x] 明确不实现 FFmpeg。
 
@@ -89,7 +89,7 @@ P1 与 P2 可独立实施；P3 依赖 P2；P4 依赖 P3。P5 要求 retained、�
 - [x] 新增 export 查询与按名称调用入口。
 - [x] 定义公开 tagged value、参数数组、返回值和所有权规则。
 - [x] 定义结构化 status/error，禁止由 stdout 充当错误通道。
-- [x] 跨 ABI 保持 opaque handle，不暴露 exprtk/MIR 内部结构。
+- [x] 跨 ABI 保持 opaque handle，不暴露 expression AST 内部结构。
 
 ### 资源限制
 
@@ -103,7 +103,7 @@ P1 与 P2 可独立实施；P3 依赖 P2；P4 依赖 P3。P5 要求 retained、�
 - [x] 覆盖 load/call/repeat/error/type/ownership/stale module/interrupt。
 - [x] 修正文档中 runtime 默认 limits 与实现不一致的问题。
 - [x] 修正文档把 direct-mapped cache 描述为 LRU 的问题，或实现并验证真正 LRU。
-- [x] 运行 Toad 最小 API 测试、MIR interpreter/JIT 对照测试和 benchmark。
+- [x] 运行 Toad 最小 API 测试、interpreter/JIT 对照测试和 benchmark。
 - [x] 安装并验证 `ToadConfig.cmake`、Debug/Release imported target。
 
 完成条件：独立 C/C++ host 不包含 internal header 即可安全加载模块、重复调用 export、限制
@@ -144,7 +144,7 @@ P1 与 P2 可独立实施；P3 依赖 P2；P4 依赖 P3。P5 要求 retained、�
 
 - `gUIkits::ControllerToad` 是独立可选 target；feature 关闭时不会执行
   `find_package(Toad)`。
-- `create_toad_controller_module()` 复制 source/module name，固定选择 MIR interpreter
+- `create_toad_controller_module()` 复制 source/module name，固定选择 Toad interpreter
   或 JIT，并在创建线程上拥有 context、result、immutable module 与 stateful instance。
 - `on_mount`/`on_unmount` 接收零参数，`on_frame` 接收秒单位 `number`，事件 handler 接收
   一个只读 record。事件 record 包含 `kind`、原始 `target{id,generation}`、绑定节点

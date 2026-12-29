@@ -11,9 +11,8 @@ Bundled third-party components retain their upstream license terms.
 | Noto Sans CJK SC subsets | `gUIkits/examples/fonts/` | SIL OFL 1.1 | See `gUIkits/examples/fonts/OFL-Noto.txt`. |
 | Lucide / Feather derived icons | `gUIkits/examples/telemoji/` | ISC / MIT | See `gUIkits/examples/telemoji/LUCIDE-LICENSE`. |
 | unDraw SVG illustrations | `assets/undraw/` | unDraw License | See `assets/undraw/LICENSE`. |
-| d3-shape curve adaptation | `charts/mermaid/flowchart/src/flowchart_curve.cpp` | ISC | Adapted from `d3-shape 3.2.0`; copyright notice embedded in source header. |
+| d3-shape curve adaptation | `charts/mermaid/flowchart/src/renderer/flowchart_curve.cpp` | ISC | Adapted from `d3-shape 3.2.0`; copyright notice embedded in source header. |
 | Chart agent skills | `charts/skills/` | MIT | Adapted from `markdown-viewer/skills`; see `charts/skills/README.md`. |
-| MIR | `tools/slates/SharedPorts.json` | MIT | Restored from the qigao/vcpkg-cache port. See `share/mir-jit/copyright` in the installed package. |
 | SQLite Lemon parser generator | `tools/slates/Lemon.lock.json` | Public-domain dedication | The vcpkg-cache tool package includes the license and the matching SQLite parser template. |
 
 Dependencies downloaded by vcpkg or another package manager are not relicensed

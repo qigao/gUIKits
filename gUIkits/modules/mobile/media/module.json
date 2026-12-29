@@ -19,7 +19,7 @@
     },
     "guikits_mobile_media": {
       "kind": "header_only",
-      "public": { "includeDirs": ["../include"] }
+      "public": { "includeDirs": ["../include"], "deps": ["guikits_media"] }
     },
     "guikits_mobile_video": {
       "kind": "header_only",

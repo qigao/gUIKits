@@ -1013,8 +1013,15 @@ void applyLabelLayoutPass(RenderContext& ctx) {
     }
     if (!hideOverlap && moveOverlap.empty()) return;
 
-    auto list = ctx.storage.getDisplayList();
+    const auto& list = ctx.storage.getDisplayList();
     std::vector<zr::BoundingRect> placed;
+    // Reserve the entire marker layer before placing its labels. A label
+    // near the start of a streamed series must avoid later markers too.
+    for (const auto* el : list) {
+        if (!el || el->ignore || el->invisible || el->type() != zr::ElementType::Text) continue;
+        const auto& anchor = static_cast<const zr::Text*>(el)->labelAnchor;
+        if (anchor) placed.push_back(*anchor);
+    }
 
     for (zr::Displayable* el : list) {
         if (!el || el->ignore || el->invisible || el->type() != zr::ElementType::Text) continue;
@@ -1022,6 +1029,29 @@ void applyLabelLayoutPass(RenderContext& ctx) {
 
         auto* txt = static_cast<zr::Text*>(el);
         zr::BoundingRect br = txt->getBoundingRect();
+        if (txt->labelAnchor) {
+            const auto& a = *txt->labelAnchor;
+            const float w = br.width, h = br.height, gap = 3.0f;
+            const zr::BoundingRect choices[] = {
+                {a.cx() - w/2, a.y - gap - h, w, h},
+                {a.right() + gap, a.cy() - h/2, w, h},
+                {a.x - gap - w, a.cy() - h/2, w, h},
+                {a.cx() - w/2, a.bottom() + gap, w, h}
+            };
+            txt->invisible = true;
+            if (a.cx() < 0 || a.cx() > ctx.width || a.cy() < 0 || a.cy() > ctx.height) continue;
+            for (const auto& box : choices) {
+                if (box.x < 0 || box.y < 0 || box.right() > ctx.width || box.bottom() > ctx.height) continue;
+                if (std::any_of(placed.begin(), placed.end(), [&](const auto& r) { return box.intersect(r); }))
+                    continue;
+                txt->tx += box.x - br.x;
+                txt->ty += box.y - br.y;
+                txt->invisible = false;
+                placed.push_back(box);
+                break;
+            }
+            continue;
+        }
         bool overlaps = false;
         for (const auto& prev : placed) {
             if (br.intersect(prev)) {

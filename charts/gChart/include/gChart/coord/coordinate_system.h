@@ -144,6 +144,9 @@ struct GeoCoord {
     std::shared_ptr<ComponentModel> model;
 
     zr::Vec2 dataToPoint(double lonDeg, double latDeg) const;
+    // Named points use the same projected centroid as the map label.
+    std::optional<zr::Vec2> regionToPoint(const std::string& name) const;
+    std::optional<zr::Vec2> pointToData(zr::Vec2 point) const;
     void buildFromMapData(const util::GeoMapData& mapData, const zr::BoundingRect& targetRect);
 };
 

@@ -261,6 +261,7 @@ function on_service_completion(value) {
   return map {
     mutations: list(
       bind_str("dashboard_bundle", value.payload),
+      bind_str("chart_run", to_str(fetch_count)),
       bind_str("live_status", "Synced snapshot #" + to_str(fetch_count) + " (" + active_range + ")")
     )
   };

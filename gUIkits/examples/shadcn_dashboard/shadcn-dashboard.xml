@@ -98,7 +98,7 @@
             </article>
           </div>
 
-          <div class="charts-row">
+          <div id="overview-charts" class="charts-row" bind:attr_data-motion-run="$chart_run">
             <article data-slot="card" class="chart-card chart-wide">
               <div class="card-head">
                 <div class="card-head-copy">
@@ -107,7 +107,7 @@
                 </div>
                 <span id="chart-selection" data-slot="card-description" role="status" bind:text="$chart_selection">Click a bar to inspect</span>
               </div>
-              <chart id="chart-revenue" class="dash-chart" spec="revenue" animate="true" duration="340"
+              <chart id="chart-revenue" class="dash-chart" spec="revenue" motion="progress"
                      bind:value="$revenue_rows" on:click="select_chart_item"
                      aria-label="Monthly recurring revenue chart"/>
             </article>
@@ -119,7 +119,7 @@
                   <p data-slot="card-description">Share of closed ARR</p>
                 </div>
               </div>
-              <chart id="chart-channels" class="dash-chart" spec="channels" animate="true" duration="340"
+              <chart id="chart-channels" class="dash-chart" spec="channels" motion="progress"
                      bind:value="$channel_rows" on:click="select_chart_item"
                      aria-label="Revenue share by acquisition channel"/>
             </article>
@@ -206,14 +206,14 @@
         </section>
 
         <!-- Analytics Section -->
-        <section id="view-analytics" class="view-section">
+        <section id="view-analytics" class="view-section" bind:attr_data-motion-run="$chart_run">
           <div class="analytics-grid">
             <article data-slot="card" class="chart-card">
               <div class="card-head-copy">
                 <h2 data-slot="card-title">Daily Throughput</h2>
                 <p data-slot="card-description">Requests processed across API gateways (k/min)</p>
               </div>
-              <chart id="chart-traffic" class="dash-chart" spec="traffic" animate="true" duration="340"
+              <chart id="chart-traffic" class="dash-chart" spec="traffic" motion="progress"
                      bind:value="$traffic_rows" on:click="select_chart_item"
                      aria-label="Daily throughput area chart"/>
             </article>
@@ -222,7 +222,7 @@
                 <h2 data-slot="card-title">Cluster Load Heatmap</h2>
                 <p data-slot="card-description">Utilization by day and window (switch to 3D Mode for 3D pillars)</p>
               </div>
-              <chart id="chart-heatmap" class="dash-chart" spec="heatmap" animate="true" duration="340"
+              <chart id="chart-heatmap" class="dash-chart chart-fade" spec="heatmap"
                      bind:value="$heatmap_rows" on:click="select_chart_item"
                      aria-label="Cluster utilization heatmap"/>
             </article>
@@ -230,7 +230,7 @@
         </section>
 
         <!-- Global Regions Map Section -->
-        <section id="view-regions" class="view-section">
+        <section id="view-regions" class="view-section" bind:attr_data-motion-run="$chart_run">
           <article data-slot="card" class="chart-card map-card">
             <div class="card-head">
               <div class="card-head-copy">
@@ -239,7 +239,7 @@
               </div>
               <span id="geo-selection" data-slot="card-description" bind:text="$chart_selection">Click a region to inspect</span>
             </div>
-            <chart id="chart-geo" class="dash-chart map-chart" spec="geo" animate="true" duration="340"
+            <chart id="chart-geo" class="dash-chart map-chart chart-fade" spec="geo"
                    bind:value="$geo_rows" on:click="select_chart_item"
                    aria-label="Global regional demand map"/>
           </article>

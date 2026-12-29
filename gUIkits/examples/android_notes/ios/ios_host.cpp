@@ -5,6 +5,7 @@
 
 #include "../notes_screen.h"
 #include <ios_fonts.h>
+#include <gUIkits/text_util.h>
 #include <display_frames.h>
 #include <metal_surface.h>
 #include <cmath>
@@ -115,7 +116,7 @@ NSURL *note_url() {
   _active = active && UIApplication.sharedApplication.protectedDataAvailable;
   if (_screen) _screen->set_active(_active);
   if (!_active) {
-    _cadence = {};
+    _cadence.suspend();
     gUIkits::mobile::report_frames(_timing);
     _error.hidden = NO;
     _error.text = nil;
@@ -149,13 +150,14 @@ NSURL *note_url() {
 }
 
 - (void)draw:(CADisplayLink *)clock {
-  const auto period = _cadence.tick(clock, _timing);
   CGSize size = _surface.bounds.size;
   if (!_active || size.width < 1 || size.height < 1) {
+    _cadence.suspend();
     [clock invalidate];
     _clock = nil;
     return;
   }
+  const auto period = _cadence.tick(clock, _timing);
   try {
     auto *layer = (CAMetalLayer *)_surface.layer;
     CGFloat scale = _surface.contentScaleFactor;
@@ -172,6 +174,7 @@ NSURL *note_url() {
       _canvas = gUIkits::mobile::create_ios_context((__bridge void *)layer, metrics);
       _renderer = gUIkits::graphics::gcanvas::create_renderer(*_canvas);
       using gUIkits::mobile::register_system_font;
+      register_system_font(*_renderer, gUIkits::get_emoji_font_name(), CFSTR("AppleColorEmoji"));
       register_system_font(*_renderer, "sans-serif", CFSTR("ArialMT"));
       register_system_font(*_renderer, "sans-serif-bold", CFSTR("Arial-BoldMT"));
       gUIkits::mobile::register_asset_font(*_renderer, "note-font", @"studio-ui-sc.otf");
@@ -180,8 +183,8 @@ NSURL *note_url() {
       register_system_font(*_renderer, "monospace", CFSTR("Menlo-Regular"));
       __weak NotesController *owner = self;
       dispatch_block_t wake = ^{ [owner requestFrame]; };
-      _screen = std::make_unique<Screen>(_renderer.get(), asset(@"notes.xml"), asset(@"notes.styles.json"),
-                                         asset(@"notes.toad"), utf8(_editor.text),
+      _screen = std::make_unique<Screen>(_renderer.get(), asset(@"notes.xml"),
+                                         asset(@"notes.css"), asset(@"notes.toad"), utf8(_editor.text),
                                          [wake] { dispatch_async(dispatch_get_main_queue(), wake); });
       resized = true;
     } else if (resized) {
@@ -210,6 +213,7 @@ NSURL *note_url() {
     _error.hidden = NO;
     _error.text = [NSString stringWithUTF8String:error.what()];
   }
+  _cadence.scene.idle();
   [clock invalidate];
   _clock = nil;
 }

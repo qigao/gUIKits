@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <cmath>
 #include <iosfwd>
 #include <iterator>
@@ -19,7 +21,7 @@ namespace gUIkits {
 
 /// Lightweight C++17 JSON DOM backed by Salts::JsonParser (`json_parser.h`).
 /// Fails fast on invalid JSON syntax or mismatched value conversions.
-class JsonValue {
+class GUIKITS_API JsonValue {
 public:
     enum class Kind {
         Null,
@@ -74,8 +76,8 @@ public:
     /// Serializes JSON via Salts::JsonParser (`json_serialize`).
     std::string dump(int indent = -1) const;
     static JsonValue parse(std::istream& input);
-    friend std::istream& operator>>(std::istream& input, JsonValue& value);
-    friend std::ostream& operator<<(std::ostream& output, const JsonValue& value);
+    friend GUIKITS_API std::istream& operator>>(std::istream& input, JsonValue& value);
+    friend GUIKITS_API std::ostream& operator<<(std::ostream& output, const JsonValue& value);
 
     Kind kind() const noexcept;
     bool is_null() const noexcept { return std::holds_alternative<std::nullptr_t>(data_); }

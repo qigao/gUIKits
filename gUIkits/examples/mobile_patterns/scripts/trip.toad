@@ -1,0 +1,309 @@
+guests = 2;
+selected = "0";
+flight = "";
+fare = 0;
+proof_added = false;
+nights = 0;
+dates = "";
+ordered = "";
+previous_order = "";
+order_revision = 0;
+show_price = false;
+valid_code = false;
+reserved = false;
+
+function quote(message) {
+  place = "雪山漫游";
+  duration = "6 天 5 晚   ·   住宿与接送";
+  unit = "¥3,960 / 人";
+  included = 5;
+  price = 3960;
+  first = "住进山脚的木屋";
+  second = "沿冰川湖徒步";
+  third = "乘缆车看日落";
+  if (selected == "1") {
+    place = "沙漠观星";
+    duration = "4 天 3 晚   ·   住宿与接送";
+    unit = "¥3,460 / 人";
+    included = 3;
+    price = 3460;
+    first = "在绿洲小镇集合";
+    second = "穿越沙丘，夜宿营地";
+    third = "跟着向导辨认星座";
+  };
+  if (selected == "2") {
+    place = "海岛假日";
+    duration = "5 天 4 晚   ·   住宿与接送";
+    unit = "¥2,980 / 人";
+    included = 4;
+    price = 2980;
+    first = "搭船前往海湾";
+    second = "在珊瑚礁浮潜";
+    third = "骑车去灯塔看日落";
+  };
+  plan = first + "\n" + second + "\n" + third;
+  if (ordered != "") { plan = ordered; };
+  status = "行程总价";
+  note = "含 " + to_str(included) + " 晚住宿与往返接送";
+  if (nights > included) {
+    note = "每人加住 " + to_str(nights - included) + " 晚，增加 ¥" + to_str((nights - included) * 280);
+  };
+  if (nights > 0 && nights < included) {
+    note = "每人少住 " + to_str(included - nights) + " 晚，减去 ¥" + to_str((included - nights) * 280);
+  };
+  if (nights > 0) {
+    price = price + (nights - included) * 280;
+    unit = "¥" + to_str(price) + " / 人";
+    duration = dates;
+    status = to_str(nights) + " 晚 · 行程总价";
+  };
+  extras_label = "航班与凭证";
+  flight_summary = "未选航班，机票不计入总价";
+  if (flight != "") {
+    price = price + fare;
+    unit = "¥" + to_str(price) + " / 人";
+    extras_label = flight + "  ·  航班与凭证";
+    flight_summary = flight + "  ·  " + to_str(guests) + " 人机票共 ¥" + to_str(fare * guests);
+    note = note + "\n含机票 ¥" + to_str(fare) + " / 人";
+  };
+  if (proof_added) {
+    extras_label = "已添加凭证";
+    if (flight != "") { extras_label = flight + "  ·  已添加凭证"; };
+  };
+  calculation = to_str(guests) + " 人 × ¥" + to_str(price) + " = ¥" + to_str(guests * price);
+  action = "模拟预订";
+  if (reserved) {
+    status = "已模拟预订";
+    action = "取消预订";
+  };
+  show_price = false;
+  return map {mutations: list(
+    text_change("flight", flight), text_change("flight_summary", flight_summary),
+    text_change("extras_label", extras_label + "   ›"),
+    text_change("price_open", "false"), text_change("breakdown", calculation + "\n" + note),
+    text_change("feedback", message), text_change("order_feedback", ""),
+    flag("trip_hidden", false), flag("reserved", reserved), text_change("page", selected),
+    flag("finding", false), flag("dating", false), text_change("trip_query", ""),
+    text_change("guide_first", first), text_change("guide_second", second), text_change("guide_third", third),
+    text_change("place", place), text_change("duration", duration),
+    text_change("plan", plan), flag("verifying", false), text_change("code", ""),
+    text_change("unit", unit), number_change("guests", guests), number_change("total", guests * price),
+    text_change("status", status), text_change("action", action)
+  )};
+};
+
+function hide_price(event) {
+  show_price = false;
+  return map {mutations: list(text_change("price_open", "false"))};
+};
+function toggle_price(event) {
+  if (show_price) {
+    show_price = false;
+    return map {mutations: list(text_change("price_open", "false"))};
+  };
+  show_price = true;
+  return map {mutations: list(
+    text_change("price_open", "true"), text_change("feedback", ""), text_change("order_feedback", "")
+  )};
+};
+function outside_price(event) {
+  if (show_price && event.target.id != "trip-cost") {
+    show_price = false;
+    return map {mutations: list(text_change("price_open", "false"))};
+  };
+  return map {mutations: list()};
+};
+
+function open_trip(event) { return quote(""); };
+function close_trip(event) { return map {mutations: list(flag("trip_hidden", true))}; };
+function view_photos(event) {
+  show_price = false;
+  return map {mutations: list(
+    text_change("price_open", "false"), text_change("feedback", ""), text_change("order_feedback", ""),
+    flag("viewing_photos", true)
+  )};
+};
+function leave_photos(event) {
+  return map {mutations: list(flag("viewing_photos", false))};
+};
+function open_guide(event) {
+  line1 = "放下行李，沿松林走到溪边。";
+  line2 = "木桥尽头能看到整片雪峰。";
+  line3 = "清晨从湖东的栈道出发，";
+  line4 = "趁风还没起，拍下雪山的倒影。";
+  line5 = "坐到终点站，走上西侧观景台。";
+  line6 = "最后一束光会落在山脊上。";
+  kit = "防风外套、墨镜、保温杯";
+  timing = "日落前一小时";
+  tip = "坐到缆车左侧，山谷一路在脚下。";
+  if (selected == "1") {
+    line1 = "从集市拐进一条窄巷，";
+    line2 = "先喝一杯薄荷茶，再去挑条头巾。";
+    line3 = "傍晚沿沙脊走到营地。";
+    line4 = "回头看，脚印把沙丘连成一线。";
+    line5 = "吃过晚餐，跟着向导离开灯火。";
+    line6 = "铺开毯子，等第一颗星星亮起。";
+    kit = "头巾、薄抓绒、随身水壶";
+    timing = "新月前后";
+    tip = "把屏幕调暗，给眼睛一点适应时间。";
+  };
+  if (selected == "2") {
+    line1 = "早班船绕过白色的岬角，";
+    line2 = "下船后在码头边吃一份椰子饭。";
+    line3 = "跟着教练认一认礁石间的小鱼。";
+    line4 = "上岸后，沿沙滩去树荫下休息。";
+    line5 = "从渔村沿海岸线一路往西，";
+    line6 = "在灯塔旁看晚归的船驶进港湾。";
+    kit = "防晒衣、凉鞋、防水袋";
+    timing = "早班船靠岸时";
+    tip = "坐在船尾，拍下海面上散开的白浪。";
+  };
+  return map {mutations: list(
+    text_change("guide_line1", line1), text_change("guide_line2", line2),
+    text_change("guide_line3", line3), text_change("guide_line4", line4),
+    text_change("guide_line5", line5), text_change("guide_line6", line6),
+    text_change("guide_kit", kit), text_change("guide_tip", tip), text_change("guide_timing", timing),
+    flag("reading", true), text_change("guide_run", "open")
+  )};
+};
+function close_guide(event) {
+  return map {mutations: list(text_change("guide_run", "close"))};
+};
+function guide_settled(event) {
+  if (event.value == "close" || event.value == "swiped") {
+    return map {mutations: list(text_change("guide_run", ""), flag("reading", false))};
+  };
+  return null;
+};
+function open_extras(event) {
+  return map {mutations: list(
+    text_change("feedback", ""), text_change("order_feedback", ""), flag("preparing", true)
+  )};
+};
+function close_extras(event) { return map {mutations: list(flag("preparing", false))}; };
+function pick_flight(event) {
+  flight = event.value;
+  fare = event.item_value;
+  reserved = false;
+  return quote("");
+};
+function proof_changed(event) {
+  proof_added = event.value != "";
+  return quote("");
+};
+function find_destination(event) {
+  return map {mutations: list(
+    text_change("feedback", ""), text_change("order_feedback", ""),
+    flag("finding", true), text_change("trip_query", "")
+  )};
+};
+function choose_dates(event) {
+  return map {mutations: list(text_change("feedback", ""), text_change("order_feedback", ""), flag("dating", true))};
+};
+function cancel_picker(event) {
+  return map {mutations: list(flag("finding", false), flag("dating", false), text_change("trip_query", ""))};
+};
+function select_trip(event) {
+  if (selected != event.value) {
+    selected = event.value;
+    flight = "";
+    fare = 0;
+    ordered = "";
+    reserved = false;
+  };
+  return quote("");
+};
+function set_dates(event) {
+  range_label = event.item_id + "   至   " + event.series_id;
+  if (dates != range_label) { reserved = false; };
+  dates = range_label;
+  nights = event.item_value;
+  return quote("");
+};
+function sheet_changed(event) {
+  if (event.target.id != event.current_target.id) { return map {mutations: list()}; };
+  return map {mutations: list(flag("expanded", event.value == "2"), text_change("sheet_stop", event.value))};
+};
+function more(event) {
+  if (guests < 6) { guests = guests + 1; reserved = false; };
+  return quote("");
+};
+function less(event) {
+  if (guests > 1) { guests = guests - 1; reserved = false; };
+  return quote("");
+};
+function reorder_trip(event) {
+  order_revision = order_revision + 1;
+  previous_order = ordered;
+  ordered = event.value;
+  return map {mutations: list(
+    text_change("plan", ordered), text_change("feedback", ""), number_change("order_revision", order_revision),
+    text_change("order_feedback", "已调整行程顺序")
+  )};
+};
+function undo_order(event) {
+  ordered = previous_order;
+  return quote("");
+};
+
+function reserve(event) {
+  if (reserved) { reserved = false; return quote("已取消模拟预订"); };
+  valid_code = false;
+  return map {mutations: list(
+    text_change("feedback", ""), text_change("order_feedback", ""),
+    flag("verifying", true), flag("invalid_code", false), text_change("code", ""),
+    text_change("code_hint", "仅供演示，不会发送短信或扣款")
+  )};
+};
+
+function edit_code(event) {
+  valid_code = event.value == demo_code;
+  hint = "仅供演示，不会发送短信或扣款";
+  if (valid_code) { hint = "验证码已填好，请确认预订"; };
+  return map {mutations: list(flag("invalid_code", false), text_change("code_hint", hint))};
+};
+
+function cancel_verify(event) {
+  valid_code = false;
+  return map {mutations: list(flag("verifying", false), text_change("code", ""))};
+};
+
+function confirm_trip(event) {
+  if (valid_code) {
+    valid_code = false;
+    reserved = true;
+    return quote("模拟预订成功，未扣款");
+  };
+  return map {mutations: list(
+    flag("invalid_code", true), text_change("code_hint", "验证码不正确，请输入上方六位数字")
+  )};
+};
+
+export("open_trip");
+export("close_trip");
+export("select_trip");
+export("sheet_changed");
+export("more");
+export("less");
+export("reserve");
+export("reorder_trip");
+export("edit_code");
+export("cancel_verify");
+export("confirm_trip");
+export("find_destination");
+export("choose_dates");
+export("cancel_picker");
+export("set_dates");
+export("toggle_price");
+export("hide_price");
+export("outside_price");
+export("undo_order");
+export("view_photos");
+export("open_guide");
+export("close_guide");
+export("guide_settled");
+export("leave_photos");
+export("open_extras");
+export("close_extras");
+export("pick_flight");
+export("proof_changed");

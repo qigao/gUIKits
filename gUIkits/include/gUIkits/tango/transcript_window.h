@@ -12,9 +12,9 @@
 #define GUIKITS_TANGO_TRANSCRIPT_WINDOW_H
 
 #include <gUIkits/tango/transcript_height_index.h>
-#include <gUIkits/box.h>
+#include <gUIkits/core/box.h>
 #include <gUIkits/stream_scroll_follow.h>
-#include <gUIkits/widgets/markdown_widget.h>
+#include <gUIkits/components/markdown_widget.h>
 #include <tui_transcript.h>
 
 #include <algorithm>
@@ -612,7 +612,7 @@ private:
             transcript, scratch_[i].message_id, &bytes);
         if (!source) return Status::QueryRejected;
         const auto& cached = visible_[i]->markdown->markdown();
-        if (cached.size() != bytes ||
+        if (!visible_[i]->markdown->published() || cached.size() != bytes ||
             (bytes && std::memcmp(cached.data(), source, bytes) != 0)) {
           same_source = false;
           break;
@@ -656,7 +656,7 @@ private:
         if (!text) return Status::QueryRejected;
         new (static_cast<void*>(desired.items + i))
             Desired{id, std::string(text, bytes),
-                    std::string("transcript-msg-") + std::to_string(id)};
+                    std::string("transcript-msg-") + std::to_string(id), {}};
         ++desired.constructed;
       }
     } catch (const std::bad_alloc&) {
@@ -711,6 +711,7 @@ private:
       // the newly requested retained message.
       if (next[i] != visible_[i] ||
           next[i]->message_id != desired.items[i].id ||
+          !next[i]->markdown->published() ||
           next[i]->markdown->markdown() != desired.items[i].text)
         different = true;
     // Anchor semantics are independent of the old viewport's scroll tail.
@@ -736,6 +737,20 @@ private:
 
     if (!different)
       return refresh_unchanged_projection(transcript, count, policy, anchor);
+
+    // Validate every changed message before mutating live identities or
+    // height samples. A rejected message must never inherit another's text.
+    try {
+      for (std::size_t i = 0; i < count; ++i) {
+        auto& item = desired.items[i];
+        const auto& widget = *next[i]->markdown;
+        if (widget.published() && widget.markdown() == item.text) continue;
+        item.document = gUIkits::MarkdownWidget::prepare(std::move(item.text));
+        if (!item.document) return Status::QueryRejected;
+      }
+    } catch (const std::bad_alloc&) {
+      return Status::ResourceExhausted;
+    }
 
     // Reject invalid or over-capacity geometry snapshots before modifying
     // a live widget ID or publishing a new Box topology. Unlike a full DOM,
@@ -768,6 +783,11 @@ private:
           box_.set_focus(nullptr);
         if (has_ancestor(box_.capturing_element(), slot.host))
           box_.release_mouse_capture(box_.capturing_element());
+      }
+      if (next_id && desired.items[index].document &&
+          !slot.markdown->apply_prepared(*slot.host, desired.items[index].document))
+        return Status::ResourceExhausted;
+      if (slot.message_id != next_id) {
         slot.host->set_element_id(
             next_id ? desired.items[index].name : std::string{});
         slot.message_id = next_id;
@@ -778,11 +798,6 @@ private:
       }
     }
 
-    for (std::size_t i = 0u; i < count; ++i) {
-      auto* slot = next[i];
-      slot->markdown->set_markdown(desired.items[i].text);
-      slot->markdown->update(0.0f, *slot->host);
-    }
     viewport_.replace_children(children);
     // Capacity was reserved in the constructor: this only copies bounded
     // Slot* values and cannot allocate on the live mutation path.
@@ -856,6 +871,7 @@ private:
     std::uint64_t id;
     std::string text;
     std::string name;
+    gUIkits::MarkdownWidget::Document document;
   };
 
   static bool has_ancestor(const gUIkits::Element* node,

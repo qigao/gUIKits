@@ -1,5 +1,8 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
+#include "style_program.h"
 #include "types.h"
 
 #include <cstddef>
@@ -13,9 +16,9 @@
 
 namespace gUIkits {
 
-class Box;
-class Element;
-class WidgetRegistry;
+class GUIKITS_API Box;
+class GUIKITS_API Element;
+class GUIKITS_API WidgetRegistry;
 namespace tailwind { class NativeProgram; }
 
 using UiDocumentValue = std::variant<float, std::string, bool>;
@@ -54,7 +57,7 @@ struct UiNodePresentation {
 };
 
 /// Parser-independent description of one UI element and its ordered children.
-struct UiNodeDefinition {
+struct GUIKITS_API UiNodeDefinition {
   std::string tag;
   std::string id;
   std::unordered_map<std::string, UiDocumentValue> properties;
@@ -158,7 +161,7 @@ struct UiDocumentParseResult {
   explicit operator bool() const { return definition != nullptr && !static_cast<bool>(error); }
 };
 
-struct UiDocumentCompileResult;
+struct GUIKITS_API UiDocumentCompileResult;
 
 enum class UiEventKind {
   Click,
@@ -177,6 +180,8 @@ enum class UiEventKind {
   CompositionEnd,
   Change,
   Submit,
+  AnimationEnd,
+  AnimationCancel,
 };
 
 struct EventBinding {
@@ -214,7 +219,6 @@ struct BindingDefinition {
   std::string target_name;
   std::string expression;
   std::vector<std::string> dependencies;
-  bool uses_jit = false;
   SourceSpan source_span;
   std::string repeat_key_field;
   std::string repeat_item_alias;
@@ -230,7 +234,7 @@ struct BindingDefinition {
 /// A const program may be shared across threads. Instantiation still belongs to
 /// the target Box's owner thread, and the Box remains the sole owner of created
 /// Element objects.
-class CompiledUiProgram final {
+class GUIKITS_API CompiledUiProgram final {
 public:
   ~CompiledUiProgram();
 
@@ -248,6 +252,7 @@ public:
       std::string_view element_id, UiEventKind event) const noexcept;
   const std::vector<BindingDefinition> &bindings() const noexcept;
   const std::vector<UiResourceDefinition> &resources() const noexcept;
+  const StyleLayerSpec &style_layer() const noexcept;
 
 private:
   struct Impl;
@@ -256,9 +261,14 @@ private:
   std::unique_ptr<Impl> impl_;
 
   friend class UiDocumentInstantiator;
-  friend UiDocumentCompileResult compile_ui_definition(
+  friend GUIKITS_API UiDocumentCompileResult compile_ui_definition(
       UiDocumentDefinition definition,
       std::vector<UiResourceDefinition> resources,
+      const UiDocumentLimits &limits);
+  friend GUIKITS_API UiDocumentCompileResult compile_ui_definition(
+      UiDocumentDefinition definition,
+      std::vector<UiResourceDefinition> resources,
+      StyleLayerSpec style_layer,
       const UiDocumentLimits &limits);
 };
 
@@ -288,7 +298,7 @@ struct UiScopedComponentOwnership {
   std::vector<UiScopedOwnedNode> nodes;
 };
 
-struct UiDocumentCompileResult {
+struct GUIKITS_API UiDocumentCompileResult {
   std::shared_ptr<const CompiledUiProgram> program;
   UiDocumentError error;
   /// Populated ONLY by compile_scoped_ui_components after the merged program
@@ -332,9 +342,15 @@ struct UiDocumentInstantiateResult {
 ///
 /// The definition and resources are accepted by value so the resulting program
 /// cannot be changed through aliases retained by the caller.
-UiDocumentCompileResult compile_ui_definition(
+GUIKITS_API UiDocumentCompileResult compile_ui_definition(
     UiDocumentDefinition definition,
     std::vector<UiResourceDefinition> resources = {},
+    const UiDocumentLimits &limits = {});
+
+GUIKITS_API UiDocumentCompileResult compile_ui_definition(
+    UiDocumentDefinition definition,
+    std::vector<UiResourceDefinition> resources,
+    StyleLayerSpec style_layer,
     const UiDocumentLimits &limits = {});
 
 /// One statically registered XML component compiled into an application
@@ -379,7 +395,7 @@ struct UiScopedComponent {
 /// declared component instances. All IDs/event handlers and binding targets
 /// are qualified before the normal compile, registry preflight or Box mount.
 /// Failed composition cannot mutate an application or its Box.
-UiDocumentCompileResult compile_scoped_ui_components(
+GUIKITS_API UiDocumentCompileResult compile_scoped_ui_components(
     const CompiledUiProgram &application,
     const std::vector<UiScopedComponent> &components,
     const WidgetRegistry &registry, const UiDocumentLimits &limits = {});
@@ -388,7 +404,7 @@ UiDocumentCompileResult compile_scoped_ui_components(
 ///
 /// `box` must not already have a root. On success, `box` owns every returned Element pointer.
 /// On failure, `error` describes the rejected definition or target and `box` remains unchanged.
-class UiDocumentInstantiator {
+class GUIKITS_API UiDocumentInstantiator {
 public:
   /// Structural-only overload creates generic Elements. Registry schema
   /// acceptance requires the overload taking a WidgetRegistry (#16/#33).

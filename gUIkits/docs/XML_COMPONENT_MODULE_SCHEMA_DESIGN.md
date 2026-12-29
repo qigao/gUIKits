@@ -8,10 +8,10 @@
 
 | 文件 | 已存在 | 尚未形成的声明式契约 |
 | --- | --- | --- |
-| [`ui_xml.cpp`](../src/ui_xml.cpp) | pugixml/UTF-8 admission；`<ui name>` 恰好一个根，最多一个 `<resources>`；`on:`/`bind:` 前缀及字符串、bool、float 属性；不可变编译结果 | 模块 import、组件公开接口、组件实例、children/slot、混合文本；有意义文本+元素混合仍报错 |
+| [`ui_xml.cpp`](../src/document/ui_xml.cpp) | pugixml/UTF-8 admission；`<ui name>` 恰好一个根，最多一个 `<resources>`；`on:`/`bind:` 前缀及字符串、bool、float 属性；不可变编译结果 | 模块 import、组件公开接口、组件实例、children/slot、混合文本；有意义文本+元素混合仍报错 |
 | [`ui_node_schema.h`](../include/gUIkits/ui_node_schema.h) | `UiNodeKind {Container,Widget}`；Empty/Text/SingleChild/Children/TextAndChildren 简单内容检查 | 完整属性、允许子节点类型、Widget 参数/event/binding/slot contract |
-| [`widget_registry.cpp`](../src/widget_registry.cpp) | 23 个普通结构 Element 和 33 个原生 Widget；严格 tag 查找、注册工厂 | 父子语义装配：现有 Tabs/Tree/Table/Accordion 的 `add_tab/add_node/add_row/add_section` C++ API 不等于 XML 自动创建这些模型 |
-| [`ui_document.h`](../include/gUIkits/ui_document.h) 与 [`ui_document.cpp`](../src/ui_document.cpp) | `UiScopedComponent` + immutable merged `CompiledUiProgram`，局部 ID/ARIA 引用修订，单一 Box owner，输入别名 | 仍须 C++ Builder 指定 scope、base host、component program；无法从 XML 直接导入组件、传 typed props/slots；组件只能插入基础文档结构 host；组件资源受限 |
+| [`widget_registry.cpp`](../src/core/widget_registry.cpp) | 23 个普通结构 Element 和 33 个原生 Widget；严格 tag 查找、注册工厂 | 父子语义装配：现有 Tabs/Tree/Table/Accordion 的 `add_tab/add_node/add_row/add_section` C++ API 不等于 XML 自动创建这些模型 |
+| [`ui_document.h`](../include/gUIkits/ui_document.h) 与 [`ui_document.cpp`](../src/document/ui_document.cpp) | `UiScopedComponent` + immutable merged `CompiledUiProgram`，局部 ID/ARIA 引用修订，单一 Box owner，输入别名 | 仍须 C++ Builder 指定 scope、base host、component program；无法从 XML 直接导入组件、传 typed props/slots；组件只能插入基础文档结构 host；组件资源受限 |
 | [`keyed_repeater.h`](../include/gUIkits/keyed_repeater.h) | C++ 稳定 Key reconcile、明确预算 | 尚无 XML `repeat`/Items/ItemTemplate；物理销毁受 #298 生命周期门禁 |
 | [历史 Designer 导出器](https://github.com/qigao/gUIKits/blob/375d3373fe73b34fc17421404ae820272553c7af/flexui_designer/src/template_generator.cpp) | XML 导出 | `<ui><widget type=...><position/><size/>` 与 production `<ui name=...><registered-tag .../></ui>` 不同文法 |
 

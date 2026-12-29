@@ -18,7 +18,9 @@ gUIkits 通过 `compile_ui_xml` 将 HTML 风格的 XML 元素、属性、事件�
 ## 加载与所有权
 
 ```cpp
-#include <gUIkits.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/ui_document.h>
+#include <gUIkits/ui_xml.h>
 
 int main() {
   const auto compiled = gUIkits::compile_ui_xml(

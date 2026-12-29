@@ -2,8 +2,8 @@
 
 #include <gUIkits/render_command.h>
 #include <gUIkits/render_manager.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/table_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/table_widget.h>
 
 #include <algorithm>
 #include <chrono>
@@ -26,9 +26,9 @@ void click(gUIkits::DesktopApplication &app, gUIkits::Element &el) {
   auto down = gUIkits::Event::mouse_down(x, y);
   auto up = gUIkits::Event::mouse_up(x, y);
   const auto r1 = app.dispatch_event(down);
-  require(static_cast<bool>(r1), "mouse_down failed on " + el.id() + ": " + r1.error.message);
+  require(static_cast<bool>(r1), "mouse_down failed on " + el.element_id_text() + ": " + r1.error.message);
   const auto r2 = app.dispatch_event(up);
-  require(static_cast<bool>(r2), "mouse_up failed on " + el.id() + ": " + r2.error.message);
+  require(static_cast<bool>(r2), "mouse_up failed on " + el.element_id_text() + ": " + r2.error.message);
 }
 
 void pump_until(gUIkits::GCanvasWindowHost &host, const std::function<bool()> &pred, int max_steps = 80) {
@@ -98,14 +98,25 @@ int main(int, char **argv) {
     require(!root->has_class("dark"), "Theme toggle did not return to light theme");
 
     // 4. Time range switch + Toad chart.data/1 async refresh & morph
+    for (int f = 0; f < 8; ++f) shadcn_dashboard::check(host->pump_once(0.05));
     const auto before_rev = render_chart(*revenue).signature();
+    const std::string before_run(box.bindings().inputs().string("chart_run"));
     click(app, *box.get_by_id("range-90d"));
     pump_until(*host, [&] {
       const auto *opt = revenue->attribute("data-chart-option");
-      return opt && !opt->empty();
+      return opt && !opt->empty() && box.bindings().inputs().string("chart_run") != before_run;
     });
+    shadcn_dashboard::check(host->pump_once(0.10));
+    (void)render_chart(*revenue);
+    (void)render_chart(*channels);
+    const auto progress = revenue->widget->motion_progress().value_or(-1.0f);
+    require(progress > 0 && progress < 1 && channels->widget->motion_progress() == progress,
+            "Revenue and channel charts should share the refreshed Motion timeline");
+    require(!revenue->widget->needs_frame_update(*revenue) && !channels->widget->needs_frame_update(*channels),
+            "The dashboard should use only the style animation clock for reveals");
     for (int f = 0; f < 10; ++f) shadcn_dashboard::check(host->pump_once(0.05));
     require(render_chart(*revenue).signature() != before_rev, "Revenue chart did not update on 90D refresh");
+    require(revenue->widget->motion_progress() == 1.0f, "Revenue animation did not finish");
     require(box.bindings().inputs().string("kpi_revenue") == "$418,900", "KPI revenue did not switch to 90D");
 
     // 5. Switch to Global Map and switch to native ECharts-GL 3D (map3D + geo3D)

@@ -1,0 +1,16 @@
+{
+  "targets": {
+    "gUIkits_interaction": {
+      "kind": "header_only",
+      "public": { "deps": ["gUIkits_motion"], "includeDirs": ["include"] },
+      "install": { "headers": [{ "from": "include", "to": "include" }] }
+    }
+  },
+  "tests": {
+    "test_interaction": {
+      "sources": { "files": ["test_interaction.cpp"] },
+      "private": { "deps": ["gUIkits_interaction", "tinytest"] },
+      "labels": ["guikits", "interaction"]
+    }
+  }
+}

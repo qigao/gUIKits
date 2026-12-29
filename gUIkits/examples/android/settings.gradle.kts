@@ -17,6 +17,8 @@ dependencyResolutionManagement {
 rootProject.name = "gUIkits Android examples"
 include(":camera-preview", ":telemoji", ":pocket-notes", ":guikits-attachments")
 include(":guikits-camera-screen")
+include(":mobile-patterns")
+project(":mobile-patterns").projectDir = file("../mobile_patterns")
 project(":guikits-camera-screen").projectDir = file("../../modules/mobile/video/android-screen")
 project(":guikits-attachments").projectDir = file("../../modules/mobile/android/attachments")
 project(":camera-preview").projectDir = file("../camera_preview")

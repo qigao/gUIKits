@@ -110,7 +110,7 @@ spec("sankey_parser") {
              sankey_free_diagram(diagram);
         }
 
-        it("should evaluate link value expressions with MIR") {
+        it("should evaluate link value expressions with the shared AST") {
              const char* input =
                 "sankey-beta\n"
                 "source,target,2*3\n"

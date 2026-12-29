@@ -6,9 +6,9 @@
       "sources": {
         "files": ["gallery.cpp", "catalog.cpp"]
       },
-      "public": { "deps": ["gUIkits_widgets", "gCharts"] },
+      "public": { "deps": ["gUIkits_platform", "gUIkits_toad", "gCharts"] },
       "runtimeBins": [
-        "chart-gallery.html", "chart-gallery.styles.json",
+        "chart-gallery.html", "chart-gallery.css", "chart-gallery.toad",
         "../softphone/local-preview.jpg", "../softphone/remote-preview.jpg"
       ]
     },
@@ -16,14 +16,14 @@
       "kind": "executable",
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp"] },
-      "private": { "deps": ["release_link", "chart_gallery_support", "gUIkits_widgets"] }
+      "private": { "deps": ["release_link", "chart_gallery_support", "gUIkits_platform", "gUIkits_toad"] }
     }
   },
   "tests": {
     "test_guikits_chart_gallery": {
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_gallery.cpp"] },
-      "private": { "deps": ["chart_gallery_support", "gUIkits_widgets", "gCharts"] },
+      "private": { "deps": ["chart_gallery_support", "gUIkits_platform", "gUIkits_toad", "gCharts"] },
       "labels": ["example", "guikits", "charts", "integration", "gpu"]
     }
   }

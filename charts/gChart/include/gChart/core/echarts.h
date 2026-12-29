@@ -63,6 +63,7 @@ public:
     void setOption(const Option& option, bool notMerge = false);
     bool setOptionJson(std::string_view jsonText, std::string& error, bool notMerge = false);
     void appendData(int seriesIndex, const Option& data);
+    void appendData(int seriesIndex, const Option& data, float transitionMs);
     void appendData(const Option& params);
 
     // Zero-JSON typed columnar data fast paths (for large / high-frequency numeric series)
@@ -106,9 +107,13 @@ public:
     bool handlePointerUp(float x, float y);
     bool handlePointerLeave();
     bool handleWheel(float x, float y, float deltaY);
+    bool isRoamDragging() const { return draggingRoam_ && roamMoved_; }
 
     // Animation & timeline advancement
     bool needsFrameUpdate() const { return animActive_ || timelinePlaying_ || ecModel_.hasAnimated3DEffect(); }
+    float animationProgress() const noexcept { return animProgress_; }
+    // Supply an already eased presentation sample. The host schedules these frames.
+    void setMotionProgress(float progress);
     void update(float deltaMs);
     void finishAnimation();
     int timelineIndex() const { return optionManager_.timelineIndex(); }
@@ -162,7 +167,9 @@ private:
     float animElapsedMs_ = 0.0f;
     float animDurationMs_ = 600.0f;
     float animProgress_ = 1.0f;
-    std::unordered_map<std::string, ElementSnapshot> prevTransitionGeom_;
+    bool captureTransition_ = false;
+    using SeriesGeometry = std::unordered_map<std::string, ElementSnapshot>;
+    std::unordered_map<int, SeriesGeometry> prevTransitionGeom_;
 
     // Interactive state
     std::optional<HoverInfo> hovered_;
@@ -194,6 +201,7 @@ private:
 
     // Interactive Roam (geo/graph) & 3D Orbit drag state
     bool draggingRoam_ = false;
+    bool roamMoved_ = false;
     float roamDragStartX_ = 0.0f;
     float roamDragStartY_ = 0.0f;
     float roamInitPanX_ = 0.0f;

@@ -13,14 +13,21 @@
  *  - Real-time DAG context compiler (Context JSON, FFmpeg CLI, GOWVP DAG v2.6)
  */
 
+#include <gUIkits/components/registry.h>
 #include "canvas_renderer.h"
 #include "icons.h"
 #include "pipeline.h"
 
-#include <gUIkits.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/textarea_widget.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
+#include <gUIkits/event.h>
 #include <gUIkits/gcanvas_window_host.h>
-#include <gUIkits/widgets/textarea_widget.h>
 #include <gUIkits/json_value.h>
+#include <gUIkits/native_canvas_widget.h>
+#include <gUIkits/render_command.h>
+#include <gUIkits/view.h>
 
 #include <algorithm>
 #include <cctype>
@@ -1647,9 +1654,9 @@ void with_application(const std::filesystem::path &executable, int width, int he
   const auto assets = std::filesystem::absolute(executable).parent_path() / "streamflow_assets";
 
   gUIkits::DesktopApplicationBuilder builder;
-  builder.widget_registry(gUIkits::WidgetRegistry::builtins())
+  builder.widget_registry(gUIkits::components::standard_registry())
       .xml_entry(R"(<ui name="StreamFlow"><div id="mount"/></ui>)")
-      .native_styles(read_text_file(assets / "streamflow.styles.json"));
+      .css_entry(read_text_file(assets / "streamflow.css"));
 
   gUIkits::GCanvasWindowHostConfig config;
   config.window.title = "StreamFlow — GOWVP & ZLMediaKit Media Pipeline Canvas";

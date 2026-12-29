@@ -1,23 +1,25 @@
+#include <gUIkits/components/registry.h>
+#include <gUIkits/core/presentation.h>
 #include "notes_screen.h"
 
 #include <gUIkits/application_toad.h>
-#include <gUIkits/daisyui.h>
-#include <gUIkits/widgets/markdown_widget.h>
+#include <gUIkits/presets/daisyui.h>
+#include <gUIkits/components/markdown_widget.h>
 #include <stdexcept>
 
 namespace pocket_notes {
 
 Screen::Screen(gUIkits::graphics::Renderer *renderer, const std::string &xml,
-               const std::string &styles, const std::string &script, std::string source,
+               const std::string &css, const std::string &script, std::string source,
                std::function<void()> wake)
     : preview_(gUIkits::runtime::compute_executor(), std::move(wake)) {
   gUIkits::ToadControllerOptions options;
   options.execution_mode = gUIkits::ToadExecutionMode::Interpreter;
   auto result = gUIkits::DesktopApplicationBuilder(renderer)
-                    .widget_registry(gUIkits::WidgetRegistry::builtins())
+                    .widget_registry(gUIkits::components::standard_registry())
                     .xml_entry(xml)
-                    .native_styles(gUIkits::daisyui_styles())
-                    .native_styles(styles)
+                    .style_layer(gUIkits::daisyui_style_layer())
+                    .css_entry(css)
                     .script(script, gUIkits::make_toad_desktop_module_factory(options), "pocket-notes")
                     .binding_input_string("status", "")
                     .binding_input_string("theme", "light")
@@ -119,7 +121,7 @@ bool Screen::draw(double timestamp, bool reduced_motion) {
       status("Preview unavailable");
     box().invalidate();
   }
-  fling_.advance(*box().get_by_id("scroll"), delta_ms);
+  gUIkits::motion::advance_scroll(fling_, *box().get_by_id("scroll"), delta_ms);
   box().update_time(delta_ms);
   const bool dirty = box().is_dirty();
   if (dirty) box().update();

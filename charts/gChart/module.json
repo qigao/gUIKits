@@ -1,4 +1,5 @@
 {
+  "modules": ["tests"],
   "targets": {
     "gCharts": {
       "kind": "shared",
@@ -40,17 +41,18 @@
           "src/chart/polar_and_radial_charts.cpp",
           "src/chart/hierarchy_and_geo_charts.cpp",
           "src/chart/extended_charts.cpp",
-          "src/chart/charts_3d_zbuffer.cpp",
-          "src/chart/charts_3d.cpp",
-          "src/chart/charts_3d_cartesian.cpp",
-          "src/chart/charts_3d_geo_globe.cpp",
+          "src/chart/3d/charts_3d_zbuffer.cpp",
+          "src/chart/3d/charts_3d.cpp",
+          "src/chart/3d/charts_3d_cartesian.cpp",
+          "src/chart/3d/charts_3d_geo_globe.cpp",
           "src/core/echarts.cpp",
-          "src/guikits_chart.cpp"
+          "src/integration/guikits_chart.cpp"
         ]
       },
       "public": {
         "deps": [
           "graphics",
+          "gcanvas_core",
           "gUIkits",
           "salts",
           "native_threads"
@@ -61,7 +63,9 @@
         "includeDirs": ["src"],
         "deps": [
           "release_link",
+          "gUIkits_motion",
           "chart_ui",
+          "unicode",
           "glayout",
           "vector_geometry"
         ]
@@ -88,14 +92,14 @@
           },
           "sources": {
             "files": [
-              "src/chart_data_service.cpp",
-              "src/markdown_chart.cpp",
+              "src/integration/chart_data_service.cpp",
+              "src/integration/markdown_chart.cpp",
               "src/diagrams/diagrams.cpp",
               "src/diagrams/diagram_preview.cpp",
               "src/diagrams/mermaid_graphs.cpp",
               "src/diagrams/mermaid_stories.cpp",
               "src/diagrams/mermaid_charts.cpp",
-              "../infographic/src/layout/gchart_adapter.cpp"
+              "src/integration/infographic_adapter.cpp"
             ]
           },
           "private": {

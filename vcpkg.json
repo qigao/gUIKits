@@ -27,7 +27,6 @@
     "stb",
     "cxxopts",
     { "name": "libgit2", "default-features": false, "features": ["pcre2"], "platform": "windows | linux | osx" },
-    { "name": "mir-jit", "platform": "linux | osx | android | (windows & x64)" },
     "nanosvg",
     { "name": "nativefiledialog-extended", "platform": "!android & !ios & !uwp" },
     "openxlsx",

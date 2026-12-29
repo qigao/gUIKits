@@ -99,6 +99,30 @@ spec("infographic scene emitters") {
         check(root->layout_width() == 840);
     }
 
+    it("keeps the scene's text origin for each alignment") {
+        InfographicSceneIR ir;
+        ir.background.a = 0;
+        for (auto align : {SceneTextAlign::Left, SceneTextAlign::Center, SceneTextAlign::Right}) {
+            SceneText label;
+            label.x = 120;
+            label.y = 30;
+            label.block.lines.emplace_back("接口测试");
+            label.align = align;
+            ir.nodes.emplace_back(label);
+        }
+        auto instance = flex::PlotScene::create(ir.width, ir.height);
+        auto* root = emit_scene_to_plot_scene(ir, *instance);
+        check_not_null(root);
+        check(root->children().size() == 3);
+        const flex::TextAlign alignments[]{flex::TextAlign::Left, flex::TextAlign::Center, flex::TextAlign::Right};
+        for (std::size_t i = 0; i < 3; ++i) {
+            const auto* label = dynamic_cast<const flex::Text*>(root->children().at(i));
+            check_not_null(label);
+            check(label->anchor() == flex::Anchor::TopLeft);
+            check(label->text_align() == alignments[i]);
+        }
+    }
+
     it("lowers InfographicSceneIR into a positioned flex::PlotScene tree") {
         UnifiedInfographic model;
         model.template_type = TemplateType::ListGridBadgeCard;

@@ -1,6 +1,7 @@
 #pragma once
 
-#include <gUIkits/box.h>
+#include <gUIkits/detail/motion_access.h>
+#include <gUIkits/core/box.h>
 
 #include <algorithm>
 #include <vector>
@@ -27,16 +28,20 @@ struct PresentationTransform {
   Element::LayoutTransform layout;
 
   explicit PresentationTransform(const Element& elem) {
-    const auto& style = *elem.computed_style;
+    const auto& style = elem.computed_style();
     auto* box = elem.owner_box_;
     const auto id = reinterpret_cast<std::uintptr_t>(&elem);
-    const bool transition = box && box->transitions().retains_element(id);
-    const bool animation = box && box->animations().retains_element(id);
+    const bool transition = box && gUIkits::detail::MotionAccess::transitions(*box).retains_element(id);
+    const bool animation = box && gUIkits::detail::MotionAccess::animations(*box).retains_element(id);
     auto sample = [&](StylePropertyId key, float value) {
       if (!transition && !animation) return value;
       const auto& property = *style_property_descriptor(key);
-      if (transition) value = box->transitions().get_float(id, property, value, box->time());
-      if (animation) value = box->animations().get_float(id, property, value, box->time());
+      if (transition) value = gUIkits::detail::MotionAccess::transitions(*box).get_float(id, property, value, box->time());
+      if (animation) {
+        const float reference = key == StylePropertyId::TransformX ? elem.width() :
+                                key == StylePropertyId::TransformY ? elem.height() : 1.f;
+        value = gUIkits::detail::MotionAccess::animations(*box).get_float(id, property, value, box->time(), reference);
+      }
       return value;
     };
     layout = elem.layout_transform();
@@ -66,15 +71,21 @@ struct PresentationTransform {
       around_origin(graphics::make_scale(scale_x, scale_y));
     if (rotating && rotation != 0)
       around_origin(graphics::create_transform(0, 0, rotation, 1, 1));
-    if (elem.computed_style->has_transform_matrix)
-      around_origin(elem.computed_style->transform_matrix);
+    if (elem.computed_style().has_transform_matrix)
+      around_origin(elem.computed_style().transform_matrix);
     return transform;
   }
 };
 
+// A collapsed CSS transform has no paintable or hittable area. In
+// particular, a scroll-driven scale can legitimately reach exactly zero.
+inline bool collapsed_css_transform(const graphics::Transform& transform) {
+  const auto& m = transform.data;
+  return m[0] * m[4] == m[1] * m[3];
+}
+
 inline graphics::Transform local_css_render_transform(const Element* elem) {
   if (!elem) return {};
-  if (!elem->computed_style) return graphics::make_translation(elem->x(), elem->y());
   return PresentationTransform(*elem).local(*elem);
 }
 

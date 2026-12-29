@@ -37,7 +37,7 @@ From the gUIkits root, run the following in a fresh PowerShell session.
 
 ```powershell
 $env:GUIKITS_SOAK_CYCLES = "1000"
-slate test --preset release --filter test_gcanvas_window_host
+slate test --preset native --filter test_gcanvas_window_host
 ```
 
 The test performs 30 warm-up cycles to populate driver pools. It creates a

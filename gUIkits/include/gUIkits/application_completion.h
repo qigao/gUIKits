@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -149,7 +151,7 @@ struct ApplicationCompletionMailboxCreateResult;
 /// try_receive(), close(), and advance_generation() belong to the thread that
 /// created the mailbox. The owner must stop and join all producers before
 /// destroying the mailbox object.
-class ApplicationCompletionMailbox final
+class GUIKITS_API ApplicationCompletionMailbox final
     : public IApplicationServiceCompletionSink {
 public:
   static ApplicationCompletionMailboxCreateResult create(std::uint64_t initial_generation,

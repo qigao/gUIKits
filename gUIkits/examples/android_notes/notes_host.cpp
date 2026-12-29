@@ -3,6 +3,7 @@
 #include <android/asset_manager_jni.h>
 #include <android/native_window_jni.h>
 #include <android_fonts.h>
+#include <gUIkits/text_util.h>
 #include <android_presentation.h>
 #include <android_runnable.h>
 #include <jni.h>
@@ -26,8 +27,9 @@ struct WindowRelease {
 
 class NotesHost {
 public:
-  NotesHost(std::string xml, std::string styles, std::string toad, std::string note, std::function<void()> wake)
-      : xml_(std::move(xml)), styles_(std::move(styles)), toad_(std::move(toad)),
+  NotesHost(std::string xml, std::string css, std::string toad, std::string note,
+            std::function<void()> wake)
+      : xml_(std::move(xml)), css_(std::move(css)), toad_(std::move(toad)),
         note_(std::move(note)), wake_(std::move(wake)) {}
 
   void attach(ANativeWindow *window, float density, AAssetManager *assets, bool profile) {
@@ -35,6 +37,8 @@ public:
     if (!screen_) {
       using gUIkits::mobile::register_asset_font;
       using gUIkits::mobile::register_system_font;
+      register_system_font(renderer, gUIkits::get_emoji_font_name(),
+                           {"/system/fonts/NotoColorEmoji.ttf"});
       register_system_font(renderer, "sans-serif", {"/system/fonts/Roboto-Regular.ttf", "/system/fonts/DroidSans.ttf"});
       register_system_font(renderer, "sans-serif-bold", {"/system/fonts/Roboto-Bold.ttf", "/system/fonts/DroidSans-Bold.ttf"});
       register_system_font(renderer, "monospace", {"/system/fonts/DroidSansMono.ttf", "/system/fonts/RobotoMono-Regular.ttf"});
@@ -43,7 +47,7 @@ public:
       register_system_font(renderer, "cjk", {"/system/fonts/NotoSansCJK-Regular.ttc",
                                               "/product/fonts/NotoSansCJK-Regular.ttc",
                                               "/system/fonts/DroidSansFallback.ttf"});
-      screen_ = std::make_unique<pocket_notes::Screen>(&renderer, xml_, styles_, toad_, note_, wake_);
+      screen_ = std::make_unique<pocket_notes::Screen>(&renderer, xml_, css_, toad_, note_, wake_);
     }
     screen_->set_active(active_);
     presentation_.resize(screen_->box(), density);
@@ -85,7 +89,7 @@ public:
   }
 
 private:
-  std::string xml_, styles_, toad_, note_;
+  std::string xml_, css_, toad_, note_;
   std::function<void()> wake_;
   bool active_ = false;
   gUIkits::mobile::AndroidPresentation presentation_;
@@ -108,9 +112,9 @@ auto jni_call(JNIEnv *env, Fn fn) -> decltype(fn()) {
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_org_guikits_pocketnotes_NotesActivity_nativeCreate(JNIEnv *env, jclass, jbyteArray xml,
-    jbyteArray styles, jbyteArray script, jbyteArray note, jobject wake) {
+    jbyteArray css, jbyteArray script, jbyteArray note, jobject wake) {
   return jni_call(env, [&] {
-    return reinterpret_cast<jlong>(new NotesHost(utf8(env, xml), utf8(env, styles), utf8(env, script),
+    return reinterpret_cast<jlong>(new NotesHost(utf8(env, xml), utf8(env, css), utf8(env, script),
                                                   utf8(env, note), gUIkits::mobile::android_runnable(env, wake)));
   });
 }

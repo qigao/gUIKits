@@ -80,10 +80,12 @@ def main():
                 parser.error("Expected an iOS media SDK")
             if "audio" not in components:
                 voice = None
+    features = ["metal" if args.backend == "metal" else "moltenvk"]
     if voice:
-        suffix += "-voice"
+        features.append("turbo-audio")
     native = output / "native"
-    subprocess.run(["slate", "install", "--preset", f"{args.app}-ios{suffix}", "--target", target,
+    subprocess.run([sys.executable, ROOT / "tools/slate/with_options.py", "install",
+                    "--preset", "ios-clang-arm64", "--features", ",".join(features), "--target", target,
                     "--build-dir", str(output / "slate"), "--prefix", str(native),
                     "--components", "runtime"], cwd=ROOT, env=env, check=True)
 

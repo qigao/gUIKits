@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <graphics/types.h>
 
 #include <cstddef>
@@ -13,18 +15,18 @@
 #include <vector>
 
 namespace gUIkits::expression {
-class MirExpressionProgram;
+class AstExpressionProgram;
 }
 
 namespace gUIkits {
 
-class Box;
-class Element;
-class BoxPreparedMutation;
-class UiBindingRuntime;
-class UiDocumentInstantiator;
-class WidgetRegistry;
-struct UiNodeDefinition;
+class GUIKITS_API Box;
+class GUIKITS_API Element;
+class GUIKITS_API BoxPreparedMutation;
+class GUIKITS_API UiBindingRuntime;
+class GUIKITS_API UiDocumentInstantiator;
+class GUIKITS_API WidgetRegistry;
+struct GUIKITS_API UiNodeDefinition;
 
 using UiBindingId = std::uint64_t;
 using UiScalarValue = std::variant<std::string, double, bool>;
@@ -50,7 +52,6 @@ using UiListModel = std::vector<UiListItem>;
 
 struct UiBindingHandle {
   UiBindingId id = 0;
-  bool uses_jit = false;
 
   explicit operator bool() const { return id != 0; }
 };
@@ -75,7 +76,7 @@ struct UiRepeatOptions {
  * The context is single-threaded. Mutating an input invalidates only bindings
  * that depend on that input; unchanged values do not advance their version.
  */
-class UiDataContext {
+class GUIKITS_API UiDataContext {
  public:
   static constexpr std::size_t kMaxListItems = 100000;
 
@@ -115,11 +116,11 @@ class UiDataContext {
 /**
  * Projects typed C++ data into the gUIkits rectangle tree.
  *
- * Numeric and boolean expressions are compiled once through flex MIR. String
+ * Numeric and boolean expressions are parsed once into an immutable AST. String
  * bindings are direct typed references. A target is exclusively owned by one
  * binding until unbind() or clear() restores its previous value.
  */
-class UiBindingTargets {
+class GUIKITS_API UiBindingTargets {
  public:
   UiBindingHandle bind_class(Element& target, std::string class_name,
                              std::string bool_expression);
@@ -162,7 +163,7 @@ class UiBindingTargets {
   UiBindingRuntime* runtime_ = nullptr;
 };
 
-class UiBindingRuntime {
+class GUIKITS_API UiBindingRuntime {
  public:
   explicit UiBindingRuntime(std::function<void()> invalidated = {});
   ~UiBindingRuntime();
@@ -208,15 +209,15 @@ class UiBindingRuntime {
   UiBindingHandle bind_compiled_class(
       Element& target, std::string class_name,
       const std::vector<std::string>& dependencies,
-      std::shared_ptr<const gUIkits::expression::MirExpressionProgram> program);
+      std::shared_ptr<const gUIkits::expression::AstExpressionProgram> program);
   UiBindingHandle bind_compiled_visible(
       Element& target,
       const std::vector<std::string>& dependencies,
-      std::shared_ptr<const gUIkits::expression::MirExpressionProgram> program);
+      std::shared_ptr<const gUIkits::expression::AstExpressionProgram> program);
   UiBindingHandle bind_compiled_disabled(
       Element& target,
       const std::vector<std::string>& dependencies,
-      std::shared_ptr<const gUIkits::expression::MirExpressionProgram> program);
+      std::shared_ptr<const gUIkits::expression::AstExpressionProgram> program);
   UiBindingHandle bind_repeat(
       Box& box, Element& host, std::string list_input, std::string key_field,
       std::string item_alias, const UiNodeDefinition& template_root,

@@ -1,0 +1,55 @@
+function board_code_changed(event) {
+  ok = event.value == demo_code;
+  invalid = len(event.value) == 6 && !ok;
+  message = "短信验证码已发送";
+  if (ok) { message = "✓ 已登录"; };
+  if (invalid) { message = "验证码有误，请重新输入"; };
+  return map {mutations: list(
+    flag("otp_ok", ok), flag("otp_error", invalid), text_change("otp_status", message)
+  )};
+};
+
+export("board_code_changed");
+
+board_people = 2;
+party_run = "";
+board_nights = 7;
+
+function grouped_fare(amount) {
+  suffix = "";
+  while (amount >= 1000) {
+    suffix = "," + substr(to_str(1000 + amount % 1000), 1, 3) + suffix;
+    amount = floor(amount / 1000);
+  };
+  return to_str(amount) + suffix;
+};
+
+function board_quote() {
+  total = grouped_fare(board_people * (1180 + 186 * board_nights));
+  return map {mutations: list(
+    number_change("board_count", board_people),
+    text_change("party_run", party_run),
+    text_change("board_duration", to_str(board_nights) + " 晚"),
+    flag("board_long_price", len(total) > 6),
+    text_change("board_total", total)
+  )};
+};
+
+function board_dates_changed(event) {
+  board_nights = event.item_value;
+  return board_quote();
+};
+
+function board_more(event) {
+  if (board_people < 9) { board_people = board_people + 1; party_run = to_str(board_people); };
+  return board_quote();
+};
+
+function board_less(event) {
+  if (board_people > 1) { board_people = board_people - 1; party_run = to_str(board_people); };
+  return board_quote();
+};
+
+export("board_dates_changed");
+export("board_more");
+export("board_less");

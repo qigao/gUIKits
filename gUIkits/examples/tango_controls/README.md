@@ -3,7 +3,7 @@
 Run the example in an interactive terminal.
 
 ```sh
-slate run --preset release-mingw --target guikits_tango_demo
+slate run --preset windows-llvm-mingw --target guikits_tango_demo
 ```
 
 The dashboard simulates a build with prepare, compile, verify, and package

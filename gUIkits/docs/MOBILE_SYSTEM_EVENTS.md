@@ -25,7 +25,7 @@ requires a running render loop.
 The OS adapter owns permission prompts, registration tokens, notification
 channels or categories, OS callbacks and deadlines. Shared C++ owns app policy,
 deduplication and domain state. gCanvas only receives presentation decisions.
-A [NotificationWidget](../include/gUIkits/widgets/notification_widget.h)
+A [NotificationWidget](../include/gUIkits/components/notification_widget.h)
 draws an in-app banner. It has no delivery role while the process is absent.
 
 ### State contract

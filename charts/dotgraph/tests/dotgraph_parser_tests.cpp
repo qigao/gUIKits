@@ -9,8 +9,8 @@
 #include <gUIkits/tree/component.h>
 #include <gUIkits/tree/svg.h>
 
-#include "gUIkits/box.h"
-#include "gUIkits/element.h"
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 
 #include <cstring>
 #include <memory>
@@ -75,6 +75,45 @@ spec("dotgraph") {
             check_not_null(undirected.get());
             check_true((undirected->is_directed) == (0));
             check_true((count_edges(undirected.get())) == (1));
+        }
+
+        it("applies chain attributes and ports to consecutive directed edges") {
+            auto diagram = parse("digraph { A -> B:in:w -> C -> D [label=hop,color=blue]; }");
+            check_not_null(diagram.get());
+            if (!diagram) return;
+            check_true(count_nodes(diagram.get()) == 4 && count_edges(diagram.get()) == 3);
+            for (auto* edge = diagram->edges; edge; edge = edge->next) {
+                check_true(edge->label && std::strcmp(edge->label, "hop") == 0);
+                check_true(edge->color && std::strcmp(edge->color, "blue") == 0);
+                check_true(edge->attrs && (!edge->next || edge->attrs != edge->next->attrs));
+                check_true(edge->from[0] + 1 == edge->to[0]);
+                if (edge->to[0] == 'B')
+                    check_true(edge->to_port && std::strcmp(edge->to_port, "in") == 0 &&
+                               edge->to_compass == DG_COMPASS_W);
+                if (edge->from[0] == 'B')
+                    check_true(edge->from_port && std::strcmp(edge->from_port, "in") == 0 &&
+                               edge->from_compass == DG_COMPASS_W);
+            }
+        }
+
+        it("coalesces repeated undirected links and rejects incomplete or mixed chains") {
+            auto graph = parse("strict graph { A -- B -- A -- C [color=red]; A -- B [label=next] }");
+            check_true(graph && count_edges(graph.get()) == 2);
+            check_null(parse("digraph { A -> B -- C }").get());
+            check_null(parse("graph { A -- B -> C }").get());
+            check_null(parse("digraph { A -> B -> C -> }").get());
+            check_null(parse("digraph { A -> B -> C [color=red").get());
+        }
+
+        it("parses long edge chains without growing the parser stack per endpoint") {
+            std::string source = "digraph { n0";
+            for (int i = 1; i <= 256; ++i) source += " -> n" + std::to_string(i);
+            auto graph = parse((source + " }").c_str());
+            check_true(graph && count_edges(graph.get()) == 256 && count_nodes(graph.get()) == 257);
+            source += " [label=\"" + std::string(4200, 'x') + "\"] }";
+            auto too_large = parse(source.c_str());
+            check_null(too_large.get());
+            check_true(std::strstr(dotgraph_get_last_error(), "expansion limit") != nullptr);
         }
 
         it("recognizes case-insensitive DOT keywords") {
@@ -160,7 +199,7 @@ spec("dotgraph") {
         }
     }
 
-    group("layout and MIR") {
+    group("layout and expression AST") {
         it("initializes snapshot dimensions deterministically") {
             auto snapshot = layout("digraph { A -> B; }");
             check_true(std::fabs((snapshot.width) - (0.0)) <= (1e-9));
@@ -336,17 +375,21 @@ spec("dotgraph") {
             check_true((result.error) == (""));
             check(static_cast<bool>(result));
             check_not_null(result.root);
-            check_true((result.root->tag()) == ("dotgraph"));
+            check_true(result.root->tag_name() == gUIkits::Symbol("dotgraph"));
             check(result.root->has_class("dotgraph"));
             check_true((result.root->attribute("data-slot")->c_str()) != nullptr && ("dotgraph") != nullptr && std::strcmp((result.root->attribute("data-slot")->c_str()), ("dotgraph")) == 0);
             check_true((result.root->attribute("data-render-mode")->c_str()) != nullptr && ("tree") != nullptr && std::strcmp((result.root->attribute("data-render-mode")->c_str()), ("tree")) == 0);
 
             box.set_root(result.root);
             box.set_viewport(options.width, options.height);
-            box.load_css(R"(
-                .dot-node[data-node-id="A"] { background-color: #224466; }
-                .dot-edge { border-color: #778899; }
-            )");
+            box.load_style_layer(([] {
+              using namespace gUIkits;
+              using namespace gUIkits::style;
+              StyleLayerSpec layer;
+              layer.rule({cls("dot-node").attr("data-node-id", "A")}).set("background-color", "#224466");
+              layer.rule({cls("dot-edge")}).set("border-color", "#778899");
+              return layer;
+            }()));
             box.update();
 
             auto* node_a = box.query_selector(".dot-node[data-node-id=\"A\"]");
@@ -362,11 +405,11 @@ spec("dotgraph") {
             check_not_null(edge->widget);
             check_true((node_a->attribute("data-shape")->c_str()) != nullptr && ("diamond") != nullptr && std::strcmp((node_a->attribute("data-shape")->c_str()), ("diamond")) == 0);
             check(node_a->utility_names().count("absolute") == 1);
-            check(result.root->computed_style->position == gUIkits::Position::Relative);
+            check(result.root->computed_style().position == gUIkits::Position::Relative);
             check_true(box.missing_utility_tokens().empty());
-            check_true(std::fabs((node_a->style_.background_color.r) - (0x22 / 255.0f)) <= (1e-5f));
-            check_true(std::fabs((node_a->style_.background_color.g) - (0x44 / 255.0f)) <= (1e-5f));
-            check_true(std::fabs((node_a->style_.background_color.b) - (0x66 / 255.0f)) <= (1e-5f));
+            check_true(std::fabs((node_a->computed_style().background_color.r) - (0x22 / 255.0f)) <= (1e-5f));
+            check_true(std::fabs((node_a->computed_style().background_color.g) - (0x44 / 255.0f)) <= (1e-5f));
+            check_true(std::fabs((node_a->computed_style().background_color.b) - (0x66 / 255.0f)) <= (1e-5f));
             check_true((box.query_selector_all(".dot-node").size()) == (2));
             check_true((box.query_selector_all(".dot-edge").size()) == (1));
             check_not_null(box.query_selector(".dot-edge-label"));
@@ -401,10 +444,15 @@ spec("dotgraph") {
 
             page->append(good.root);
             box.set_viewport(options.width, options.height);
-            box.load_css(
-                ".dot-node[data-node-id=\"A\"] { background-color: #224466; } "
-                ".dot-edge[data-from=\"A\"][data-to=\"B\"] "
-                "{ border-color: #778899; }");
+            box.load_style_layer(
+                ([] {
+              using namespace gUIkits;
+              using namespace gUIkits::style;
+              StyleLayerSpec layer;
+              layer.rule({cls("dot-node").attr("data-node-id", "A")}).set("background-color", "#224466");
+              layer.rule({cls("dot-edge").attr("data-from", "A").attr("data-to", "B")}).set("border-color", "#778899");
+              return layer;
+            }()));
             box.update();
             auto* a = box.query_selector("#node-A");
             auto* b = box.query_selector("#node-B");
@@ -417,8 +465,8 @@ spec("dotgraph") {
             check_not_null(edge->widget);
             check_true(a == box.query_selector(
                 ".dot-node[data-node-id=\"A\"]"));
-            check_true(a->style_.background_color.r > 0.12f);
-            check_true(a->style_.background_color.r < 0.15f);
+            check_true(a->computed_style().background_color.r > 0.12f);
+            check_true(a->computed_style().background_color.r < 0.15f);
             check_true(box.missing_utility_tokens().empty());
 
             const auto before = box.owned_element_count();

@@ -1,21 +1,22 @@
+#include <gUIkits/components/registry.h>
 #include "gallery.h"
 
 #include <gChart/gChart.h>
 #include <gChart/guikits_chart.h>
 #include <gUIkits/application_toad.h>
-#include <gUIkits/shadcn.h>
+#include <gUIkits/presets/shadcn.h>
 #include <gUIkits/text_input_common.h>
-#include <gUIkits/widgets/button_widget.h>
-#include <gUIkits/widgets/calendar_widget.h>
-#include <gUIkits/widgets/checkbox_widget.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/select_widget.h>
-#include <gUIkits/widgets/splitter_widget.h>
-#include <gUIkits/widgets/spinner_widget.h>
-#include <gUIkits/widgets/table_widget.h>
-#include <gUIkits/widgets/tabs_widget.h>
-#include <gUIkits/widgets/textarea_widget.h>
-#include <gUIkits/widgets/toast_widget.h>
+#include <gUIkits/components/button_widget.h>
+#include <gUIkits/components/calendar_widget.h>
+#include <gUIkits/components/checkbox_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/select_widget.h>
+#include <gUIkits/components/splitter_widget.h>
+#include <gUIkits/components/spinner_widget.h>
+#include <gUIkits/components/table_widget.h>
+#include <gUIkits/components/tabs_widget.h>
+#include <gUIkits/components/textarea_widget.h>
+#include <gUIkits/components/toast_widget.h>
 
 #include <algorithm>
 #include <array>
@@ -207,14 +208,14 @@ public:
 
   void sync_host_semantics_for_layout(Element &host) override {
     const auto *panels = host.parent_elem();
-    if (!panels || !panels->computed_style || wants_mouse_capture()) return;
-    vertical_panels_ = panels->computed_style->flex_direction == FlexDirection::Column;
+    if (!panels || wants_mouse_capture()) return;
+    vertical_panels_ = panels->computed_style().flex_direction == FlexDirection::Column;
     set_orientation(vertical_panels_ ? Orientation::Vertical : Orientation::Horizontal);
     host.set_attribute("aria-orientation", vertical_panels_ ? "horizontal" : "vertical");
   }
 
   void emit_render_commands(const Element &host, RenderCommandList &commands) override {
-    const auto color = host.computed_style->get_variable_color("--muted-foreground", Color::Black);
+    const auto color = host.computed_style().get_variable_color("--muted-foreground", Color::Black);
     for (const float offset : {-4.0f, 0.0f, 4.0f}) {
       commands.draw_circle(host.width() / 2 + (vertical_panels_ ? offset : 0),
                            host.height() / 2 + (vertical_panels_ ? 0 : offset),
@@ -1383,7 +1384,7 @@ Box::EventCallback connect_release_checklist(Box &box) {
     state->active = option;
     if (option) {
       option->set_attribute("aria-selected", "true");
-      field.set_attribute("aria-activedescendant", option->id());
+      field.set_attribute("aria-activedescendant", option->element_id_text());
     } else {
       field.remove_attribute("aria-activedescendant");
     }
@@ -1559,10 +1560,10 @@ void connect(Box &box) {
   connect_release_discussion(box);
 
   auto &commands = element(box, "gallery-code-text");
-  commands.set_text(R"powershell(slate run --preset release-mingw `
+  commands.set_text(R"powershell(slate run --preset windows-llvm-mingw `
   --target shadcn_gallery
 
-slate test --preset release-mingw `
+slate test --preset windows-llvm-mingw `
   --target test_shadcn_gallery)powershell");
   auto &code_status = element(box, "gallery-code-status");
   element(box, "copy-gallery-code").on_click([&] { copy_text(box, code_status, commands.text()); });
@@ -1637,16 +1638,13 @@ void register_release_charts(WidgetRegistry &registry) {
 void check(const GCanvasWindowHostResult &result) {
   if (result) return;
   std::string message = result.error.message + " " + result.error.application_error.message;
-  for (const auto &diagnostic : result.error.application_error.css_diagnostics) {
-    message += "\n" + diagnostic.selector + " " + diagnostic.property + " " + diagnostic.message;
-  }
   throw std::runtime_error(message);
 }
 
 std::unique_ptr<GCanvasWindowHost> open(const std::filesystem::path &assets, int width, bool visible) {
   ToadControllerOptions toad;
   toad.execution_mode = ToadExecutionMode::Interpreter;
-  auto registry = WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   if (const auto error = registry.register_widget("command-input", [](const UiNodeDefinition &) {
         return std::make_unique<CommandInput>();
       }, UiContentModel::Empty)) {
@@ -1691,7 +1689,8 @@ std::unique_ptr<GCanvasWindowHost> open(const std::filesystem::path &assets, int
   DesktopApplicationBuilder builder;
   builder.xml_entry(read_asset(assets / "shadcn-gallery.xml"))
       .widget_registry(std::move(registry))
-      .native_styles(shadcn_styles()).native_styles(read_asset(assets / "shadcn-gallery.styles.json"))
+      .style_layer(shadcn_style_layer())
+      .css_entry(read_asset(assets / "shadcn-gallery.css"))
       .script(read_asset(assets / "shadcn-gallery.toad"), make_toad_desktop_module_factory(toad), "shadcn-gallery")
       .binding_input_string("section", "foundations")
       .binding_input_string("foundations_current", "page")
@@ -1710,12 +1709,10 @@ std::unique_ptr<GCanvasWindowHost> open(const std::filesystem::path &assets, int
   config.window.height = 780;
   config.window.visible = visible;
   config.window.backend = gcanvas::Backend::Vulkan;
-  config.frame_mode = GCanvasWindowHostFrameMode::Continuous;
+  config.frame_mode = GCanvasWindowHostFrameMode::Adaptive;
   auto built = GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {
     std::string message = built.error.message + " " + built.error.application_error.message;
-    for (const auto &diagnostic : built.error.application_error.css_diagnostics)
-      message += "\n" + diagnostic.selector + " " + diagnostic.property + " " + diagnostic.message;
     throw std::runtime_error(message);
   }
   auto &box = built.host->application().box();

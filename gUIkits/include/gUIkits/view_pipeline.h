@@ -8,6 +8,8 @@
 #ifndef GUIKITS_VIEW_PIPELINE_H
 #define GUIKITS_VIEW_PIPELINE_H
 
+#include <gUIkits/export.h>
+
 namespace gUIkits {
 
 enum class ViewLifecycleState {
@@ -25,6 +27,7 @@ struct ViewPipelineResult {
   bool styled = false;
   bool laid_out = false;
   bool rendered = false;
+  bool paint_deferred = false;
 };
 
 class ViewPipelineHost {
@@ -43,9 +46,10 @@ public:
   virtual void run_render_stage() = 0;
 };
 
-class ViewPipeline {
+class GUIKITS_API ViewPipeline {
 public:
   ViewPipelineResult update(ViewPipelineHost& host);
+  ViewPipelineResult update(ViewPipelineHost& host, bool allow_paint);
 
   ViewLifecycleState state() const { return state_; }
   const ViewPipelineResult& last_result() const { return last_result_; }

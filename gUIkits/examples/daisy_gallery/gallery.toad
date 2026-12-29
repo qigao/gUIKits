@@ -12,6 +12,41 @@ function use_cupcake(event) { return text_effect("theme", "cupcake"); };
 function use_dracula(event) { return text_effect("theme", "dracula"); };
 function show_feedback(event) { return text_effect("feedback", "Action received."); };
 
+function category_effect(category, actions_open, display_open, navigation_open,
+                         feedback_open, input_open, layout_open, mockup_open) {
+  return map {mutations: list(
+    map {type: "set_binding_string", name: "category", value: category},
+    map {type: "set_binding_bool", name: "category_actions_open", value: actions_open},
+    map {type: "set_binding_bool", name: "category_display_open", value: display_open},
+    map {type: "set_binding_bool", name: "category_navigation_open", value: navigation_open},
+    map {type: "set_binding_bool", name: "category_feedback_open", value: feedback_open},
+    map {type: "set_binding_bool", name: "category_input_open", value: input_open},
+    map {type: "set_binding_bool", name: "category_layout_open", value: layout_open},
+    map {type: "set_binding_bool", name: "category_mockup_open", value: mockup_open}
+  )};
+};
+function show_category_actions(event) {
+  return category_effect("actions", true, false, false, false, false, false, false);
+};
+function show_category_display(event) {
+  return category_effect("display", false, true, false, false, false, false, false);
+};
+function show_category_navigation(event) {
+  return category_effect("navigation", false, false, true, false, false, false, false);
+};
+function show_category_feedback(event) {
+  return category_effect("feedback", false, false, false, true, false, false, false);
+};
+function show_category_input(event) {
+  return category_effect("input", false, false, false, false, true, false, false);
+};
+function show_category_layout(event) {
+  return category_effect("layout", false, false, false, false, false, true, false);
+};
+function show_category_mockup(event) {
+  return category_effect("mockup", false, false, false, false, false, false, true);
+};
+
 function accordion_effect(overview, advanced) {
   return map {mutations: list(
     map {type: "set_binding_bool", name: "accordion_overview", value: overview},
@@ -95,6 +130,13 @@ export("show_workspace");
 export("use_cupcake");
 export("use_dracula");
 export("show_feedback");
+export("show_category_actions");
+export("show_category_display");
+export("show_category_navigation");
+export("show_category_feedback");
+export("show_category_input");
+export("show_category_layout");
+export("show_category_mockup");
 export("show_overview");
 export("show_advanced");
 export("toggle_fab");

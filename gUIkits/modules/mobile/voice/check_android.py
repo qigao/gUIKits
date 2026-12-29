@@ -6,6 +6,7 @@ import tempfile
 import uuid
 
 HERE = Path(__file__).resolve().parent
+MEDIA = HERE.parents[1] / "media"
 
 
 def main():
@@ -20,7 +21,9 @@ def main():
     adb = [args.adb, "-s", args.serial]
     runtime = [args.runtime / name for name in ("libsalts.so", "libc++_shared.so")]
     compile_args = [args.clang, "--target=aarch64-linux-android26", "-std=c++17", "-O2",
-                    "-I", HERE.parent / "include", "-I", args.sdk / "include", HERE / "playback.cpp", HERE / "audio.cpp", HERE / "voice.cpp",
+                    "-I", HERE.parent / "include", "-I", HERE.parents[2] / "include",
+                    "-I", args.sdk / "include", MEDIA / "playback.cpp", MEDIA / "audio.cpp",
+                    HERE / "audio.cpp", HERE / "voice.cpp",
                     "-L", args.sdk / "lib", "-L", args.runtime]
     codecs = ["-lturbo_media_audio_codec", "-lopus"]
     remote = "/data/local/tmp/guikits-voice-" + uuid.uuid4().hex

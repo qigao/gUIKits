@@ -2,7 +2,7 @@
 
 #include "build_queue.h"
 
-#include <gUIkits/application.h>
+#include <gUIkits/application/application.h>
 
 #include <array>
 #include <cstdint>

@@ -1,0 +1,13 @@
+<resources>
+    <!-- Match the mobile canvas before the native surface is attached. -->
+    <color name="board_light">#edf1f5</color>
+    <color name="board_dark">#101319</color>
+    <style name="PocketLight" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/board_light</item>
+        <item name="android:statusBarColor">@color/board_light</item>
+        <item name="android:navigationBarColor">@color/board_light</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="PocketBars" parent="@style/PocketLight"/>
+    <style name="PocketTheme" parent="@style/PocketBars"/>
+</resources>

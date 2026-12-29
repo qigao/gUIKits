@@ -1,0 +1,337 @@
+@import "tailwindcss";
+
+#shadcn-dashboard {
+  @apply flex flex-row w-full h-full;
+  font-family: sans-serif;
+  font-size: 14px;
+  --chart-accent: var(--primary);
+  --chart-axis-color: var(--muted-foreground);
+}
+
+#shadcn-dashboard .is-hidden {
+  @apply hidden;
+}
+
+#sidebar {
+  @apply w-[236px] shrink-0 flex flex-col gap-[14px] box-border bg-card;
+  padding: 16px 14px;
+  border-right: 1px solid var(--border);
+}
+
+.brand-row {
+  @apply flex items-center gap-[10px];
+  padding: 4px 4px;
+}
+
+.brand-mark {
+  @apply w-[30px] h-[30px] rounded-[7px] flex items-center justify-center shrink-0 bg-primary text-primary-foreground text-[15px];
+  font-weight: 700;
+}
+
+.brand-copy {
+  @apply flex flex-col min-w-[0];
+  flex: 1;
+}
+
+.brand-title {
+  @apply text-[14px] text-foreground;
+  font-weight: 700;
+}
+
+.brand-sub {
+  @apply text-[12px] text-muted-foreground;
+}
+
+.side-nav {
+  @apply flex flex-col gap-[4px];
+}
+
+.nav-label {
+  @apply text-[11px] font-semibold tracking-[0.04em] text-muted-foreground;
+  padding: 4px 10px 6px;
+  text-transform: uppercase;
+}
+
+.side-nav [data-slot="button"] {
+  @apply w-full text-left h-[36px];
+  justify-content: flex-start;
+  padding: 0 12px;
+}
+
+.side-nav [data-slot="button"][aria-current="page"] {
+  background-color: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.sidebar-spacer {
+  flex: 1;
+}
+
+.sidebar-user {
+  @apply flex items-center gap-[10px];
+  padding: 4px 4px;
+}
+
+.user-meta {
+  @apply flex flex-col min-w-[0];
+}
+
+.user-name {
+  @apply text-[13px] font-semibold text-foreground;
+}
+
+#content-shell {
+  @apply flex flex-col min-w-[0] min-h-[0] bg-background;
+  flex: 1;
+}
+
+#topbar {
+  @apply flex items-center justify-between flex-wrap shrink-0 gap-[12px] bg-card;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-title-group {
+  @apply flex gap-[12px] min-w-[0];
+  align-items: baseline;
+}
+
+#page-title {
+  @apply m-[0] text-[20px] tracking-[-0.015em] text-foreground;
+  font-weight: 700;
+}
+
+.topbar-actions {
+  @apply flex items-center flex-wrap gap-[8px];
+}
+
+.range-group {
+  @apply flex items-center gap-[2px] p-[2px] rounded-[var(--radius)] bg-muted;
+  border: 1px solid var(--border);
+}
+
+.range-group [data-slot="button"] {
+  @apply h-[28px] text-[12px] rounded-[6px];
+  padding: 0 10px;
+}
+
+.range-group [data-slot="button"][aria-pressed="true"] {
+  background-color: var(--background);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.topbar-actions > [data-slot="button"][aria-pressed="true"] {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: var(--primary);
+}
+
+#dashboard-scroll {
+  @apply min-h-[0] box-border;
+  flex: 1;
+  padding: 20px 24px 28px;
+}
+
+.view-section {
+  @apply hidden flex-col gap-[16px] w-full box-border;
+}
+
+#shadcn-dashboard[data-section="overview"] #view-overview,
+#shadcn-dashboard[data-section="analytics"] #view-analytics,
+#shadcn-dashboard[data-section="regions"] #view-regions,
+#shadcn-dashboard[data-section="orders"] #view-orders {
+  @apply flex;
+}
+
+.kpi-grid {
+  @apply flex flex-wrap gap-[14px] w-full;
+}
+
+.kpi-card {
+  @apply gap-[8px];
+  flex: 1 1 200px;
+  padding: 16px 18px;
+}
+
+.kpi-head {
+  @apply flex items-center justify-between gap-[8px];
+}
+
+.kpi-value {
+  @apply text-[26px] tracking-[-0.02em] text-foreground;
+  font-weight: 700;
+}
+
+.charts-row {
+  @apply flex flex-wrap gap-[16px] w-full;
+}
+
+.chart-card {
+  @apply gap-[12px] box-border;
+  padding: 18px 20px;
+}
+
+.chart-wide {
+  flex: 2 1 480px;
+}
+
+.chart-narrow {
+  flex: 1 1 290px;
+}
+
+.card-head {
+  @apply flex items-start justify-between flex-wrap gap-[10px];
+}
+
+.card-head-copy {
+  @apply flex flex-col gap-[3px];
+}
+
+.dash-chart {
+  @apply block w-full h-[290px] box-border;
+  motion-progress: 1;
+  animation: dashboard-update 340ms ease-out both;
+  --chart-accent: var(--primary);
+  --chart-axis-color: var(--muted-foreground);
+}
+
+@keyframes dashboard-update {
+  from { motion-progress: 0; }
+  to { motion-progress: 1; }
+}
+
+/* Map and heatmap geometry stays fixed while the incoming layer fades in. */
+.chart-fade {
+  animation: dashboard-fade 240ms ease-out both;
+}
+
+@keyframes dashboard-fade {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+
+.map-chart {
+  @apply h-[440px];
+}
+
+.bottom-row {
+  @apply flex flex-wrap gap-[16px] w-full;
+}
+
+.table-card {
+  @apply gap-[14px] box-border;
+  flex: 3 1 500px;
+  padding: 18px 20px;
+}
+
+.goals-card {
+  @apply gap-[14px] box-border;
+  flex: 2 1 310px;
+  padding: 18px 20px;
+}
+
+.table-controls {
+  @apply flex items-center gap-[8px];
+}
+
+.search-input {
+  @apply w-[200px] h-[34px];
+}
+
+.status-select {
+  @apply w-[124px] h-[34px];
+}
+
+.orders-table {
+  @apply w-full h-[248px] text-[13px];
+}
+
+.full-orders-table {
+  @apply w-full h-[440px] text-[13px];
+}
+
+.goal-list {
+  @apply flex flex-col gap-[12px];
+}
+
+.goal-item {
+  @apply flex flex-col gap-[6px];
+}
+
+.goal-head {
+  @apply flex items-center justify-between gap-[8px];
+}
+
+.activity-list {
+  @apply flex flex-col gap-[10px];
+}
+
+.activity-row {
+  @apply flex items-center gap-[10px];
+}
+
+.activity-copy {
+  @apply flex flex-col gap-[2px] min-w-[0];
+}
+
+.activity-title {
+  @apply text-[13px] font-semibold text-foreground;
+}
+
+.analytics-grid {
+  @apply flex flex-wrap gap-[16px] w-full;
+}
+
+.analytics-grid > .chart-card {
+  flex: 1 1 420px;
+}
+
+@media (max-width: 840px) {
+  #shadcn-dashboard {
+    @apply flex-col;
+  }
+}
+
+@media (max-width: 840px) {
+  #sidebar {
+    @apply w-full;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 12px 14px;
+  }
+}
+
+@media (max-width: 840px) {
+  .side-nav {
+    @apply flex-row flex-wrap;
+  }
+}
+
+@media (max-width: 840px) {
+  .side-nav [data-slot="button"] {
+    width: auto;
+  }
+}
+
+@media (max-width: 840px) {
+  .nav-label,
+  .sidebar-spacer,
+  .sidebar-user {
+    @apply hidden;
+  }
+}
+
+@media (max-width: 840px) {
+  #topbar {
+    padding: 12px 14px;
+  }
+}
+
+@media (max-width: 840px) {
+  #dashboard-scroll {
+    @apply p-[14px];
+  }
+}
+

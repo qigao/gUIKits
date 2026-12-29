@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+#page {
+  @apply flex flex-col w-full h-full text-[var(--color-base-content)] bg-[var(--color-base-100)];
+  font-family: sans-serif;
+  transition: background-color 180ms ease-out;
+}
+
+#bar {
+  @apply flex flex-row items-center justify-between gap-[8px] p-[12px] shrink-0;
+}
+
+button {
+  @apply h-[44px] text-[14px];
+  padding: 0 8px;
+  border-radius: 10px;
+}
+
+#summary {
+  @apply flex flex-row items-center justify-between shrink-0;
+  padding: 0 16px 10px;
+}
+
+#title {
+  @apply text-[15px];
+  font-weight: 700;
+}
+
+#status {
+  @apply text-[13px];
+}
+
+#scroll {
+  @apply w-full min-h-[0px] box-border flex flex-col overflow-y-auto bg-[var(--color-base-200)];
+  flex: 1 1 0px;
+  transition: background-color 180ms ease-out;
+}
+
+#preview {
+  @apply w-full flex flex-col box-border p-[16px] shrink-0 text-[16px];
+  font-family: sans-serif, note-font, cjk;
+}
+
+.md-p,
+.md-header {
+  @apply flex flex-row flex-wrap items-center mb-[8px] shrink-0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.md-header,
+.md-strong {
+  font-weight: 700;
+}
+
+.h1 {
+  @apply text-[26px];
+}
+
+.h2 {
+  @apply text-[22px];
+}
+
+.h3 {
+  @apply text-[19px];
+}
+
+.md-strong,
+.md-a {
+  @apply text-[var(--color-primary)];
+}
+
+[data-theme="dark"] .md-strong,
+[data-theme="dark"] .md-a {
+  @apply text-[#b7baff];
+}
+
+.md-em {
+  font-style: italic;
+}
+
+.md-quote {
+  @apply flex flex-col pl-[12px] mb-[8px];
+  border-left: 3px solid var(--color-primary);
+}
+
+.md-ul,
+.md-ol {
+  @apply flex flex-col pl-[14px] mb-[8px] shrink-0;
+}
+
+.md-li {
+  @apply flex flex-row flex-wrap items-start gap-[4px] shrink-0;
+}
+
+.md-ul .md-li:not(.md-task-item)::before {
+  content: "•";
+  left: -14px;
+}
+
+.md-ul .md-task-item::before {
+  content: none;
+}
+
+.md-code-block {
+  @apply flex flex-col rounded-[8px] p-[10px] mb-[8px] shrink-0;
+}
+
+.md-code-line {
+  @apply flex flex-row flex-wrap shrink-0;
+  white-space: pre-wrap;
+}
+
+.md-code-block,
+.md-code {
+  @apply bg-[var(--color-base-300)] text-[14px];
+  font-family: monospace, note-code, cjk;
+}
+
+.md-hr {
+  @apply h-[2px] bg-[var(--color-base-300)] mb-[8px] shrink-0;
+}
+

@@ -131,7 +131,7 @@ if (request.id) [adapter start:request];
 
 ## Verify a port
 
-Run `slate test --preset release --filter test_guikits_mobile_attachments`.
+Run `slate test --preset native --filter test_guikits_mobile_attachments`.
 The [standalone test](tests/attachments_test.cpp) simulates both sides of
 the interface. It covers invalid requests, stale results, cancellation,
 errors, repeated sharing and submitting new work from a completion.

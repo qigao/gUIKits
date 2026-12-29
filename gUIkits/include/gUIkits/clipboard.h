@@ -1,6 +1,7 @@
 #ifndef GUIKITS_CLIPBOARD_H
 #define GUIKITS_CLIPBOARD_H
 
+#include <gUIkits/export.h>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -13,7 +14,7 @@ inline constexpr std::size_t kMaximumTextBytes = 1024U * 1024U;
 /// Empty read is success. Errors throw and propagate; write returns only
 /// after native success. The provider enforces UTF-8/NUL and byte limits,
 /// bounds allocation before publication, and never retains input or reenters.
-struct Port {
+struct GUIKITS_API Port {
   void* context = nullptr;
   std::string (*read)(void*, std::size_t) = nullptr;
   void (*write)(void*, std::string_view, std::size_t) = nullptr;

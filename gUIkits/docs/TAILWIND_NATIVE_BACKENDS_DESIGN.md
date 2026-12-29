@@ -9,7 +9,7 @@
 
 ## 0. 开发模型：像现代 HTML 一样编写原生 gUIkits（2026-10-30）
 
-**目标作者模型：gUIkits = XML + Native Tailwind + Toad。** 类似现代 HTML 应用的开发体验，不是 HTML/CSS/JavaScript 浏览器兼容性承诺。XML 遵循严格 XML 语法，`class` 是唯一的 Tailwind 样式作者入口，事件由 `on:*`、数据投影由 `bind:*` 接入现有编译器/Controller；业务应用逻辑、状态变更和服务调用使用受控 Toad。不得新增 CSS 中间编译、stylesheet、inline `style`、JavaScript/DOM 引擎、第二套布局树或脚本直写 GPU/TTY 的路径。
+**目标作者模型：gUIkits = XML + CSS/Native Tailwind + Toad。** 类似现代 HTML 应用的开发体验，不是 HTML/CSS/JavaScript 浏览器兼容性承诺。XML 遵循严格 XML 语法；具体 `.css` 文件通过 `DesktopApplicationBuilder::css_entry()` 进入有界 `compile_css_style_layer()` 前端，支持语义 selector、声明、响应式及 reduced-motion media rule、typed keyframes、`@import "tailwindcss"` 与 `@apply`。XML `class` 仍可直接使用 Native Tailwind utility。两条入口都降低为同一个不可变 `StyleLayerSpec`，CSS 文本不会进入布局、绘制或后端。事件由 `on:*`、数据投影由 `bind:*` 接入现有编译器/Controller；业务应用逻辑、状态变更和服务调用使用受控 Toad。不得新增 JavaScript/DOM 引擎、第二套布局树或脚本直写 GPU/TTY 的路径。
 
 ### 0.1 DOM-like Element 与 Widget 的职责边界
 
@@ -190,14 +190,14 @@ flowchart TD
 
 ### 4.1 Tailwind 与主题
 
-- `class` 是唯一 utility 作者入口；退役 `utility` / `utilities` 平行入口和手写 CSS class 规则。
+- utility 作者入口只有 XML `class` 与具体 CSS 中的 `@apply`；退役 `utility` / `utilities` 平行属性。
 - `group` / `peer` 等合法 marker 由 Tailwind grammar 识别；业务身份使用 ID、part、role 或 data 属性。未知 class 不静默保留给不存在的应用 CSS。
 - 固定上游版本及 NativePixel 兼容 profile，记录覆盖顺序、important、theme、base defaults、单位、variant 组合和 arbitrary syntax 的语义。不可用 markup class 顺序替代 utility 优先级。
-- 类型化 Theme 保存颜色、长度、字体、断点、阴影和动画定义；Preset 只组合 utility 和控件 part 的默认 class。需要文件时使用这些数据的版本化序列化，不接受 CSS `@theme` / `@apply` / `@utility` 输入。
-- 支持范围内的 arbitrary value、变量、`calc()`、关系条件直接编译成类型化表达式/条件节点，不调用 CSS parser。未实现语法或语义返回明确诊断。
+- 类型化 Theme 保存颜色、长度、字体、断点、阴影和动画定义；Preset 只组合 utility 和控件 part 的默认 class。具体 CSS 接受 `@apply`，但不接受运行时 `@theme` / `@utility` 扩展。
+- 支持范围内的 arbitrary value、变量、`calc()`、关系条件由有界 CSS/Tailwind 前端直接编译成类型化表达式/条件节点。未实现语法或语义返回明确诊断。
 - 自定义视觉效果引用注册的、版本化 EffectId 和参数 schema。其 utility 扩展必须在 profile 显式声明；XML/Toad 不提供任意 HLSL、GLSL 或设备指针。本文不新增尚未定义的 `d2d:` / `tango:` 伪标准 variants。
 
-570 个精确 token 的当前 catalog 只能作为迁移覆盖数据，不能冒充完整 native compiler。测试工具可以使用固定上游工具链产生离线参考数据；安装运行时和产品输入均不依赖 CSS、Node/npm 或浏览器。
+570 个精确 token 的当前 catalog 只能作为迁移覆盖数据，不能冒充完整 native compiler。测试工具可以使用固定上游工具链产生离线参考数据；安装运行时和产品输入不依赖 Node/npm 或浏览器，具体 CSS 由内建有界前端处理。
 
 ### 4.2 Pixel 与 Terminal 是不同目标契约
 
@@ -368,13 +368,13 @@ device loss 后保留逻辑 UI 和 CPU program，但旧设备计划进入不可�
 
 | 当前入口/资源 | 目标处理 |
 | --- | --- |
-| `emit_css()`、`UtilityCompileResult.stylesheet`、CSS token cache | 原生 Tailwind 程序和规则缓存 |
-| `load_css` / `load_stylesheet` / `replace_stylesheet` | 有界编译结果的准备与发布接口 |
-| Lexbor CSS 前端、stylesheet records、CSS selector 字符串入口 | 删除；支持的 Tailwind 关系语法直接编译为条件；复用内部匹配算法不等于保留 CSS 输入 |
+| `emit_css()`、`UtilityCompileResult.stylesheet`、CSS token cache | 已删除。通过 `UtilityJit::replace_tokens` 更新有序工具类列表 |
+| `load_css` / `load_stylesheet` / `replace_stylesheet` | 旧的可变字符串 stylesheet API 保持删除。用 `compile_css_style_layer()` 编译具体 CSS，再通过 `load_style_layer(spec, id)` 原子发布 typed layer |
+| Lexbor CSS 前端、无界 stylesheet records | 不恢复。新的有界 CSS 前端直接生成 `StyleTarget`、typed declaration、media condition 与 `@apply` token，不在运行时保存 CSS parser tree |
 | Widget 内建 CSS、`default_theme.css` | 类型化 Theme 和每个 part 的 Tailwind Preset |
 | CSS custom-property Binding / 字符串 style mutation | 对应类型化 token/property 输入与受控 mutation；迁移现有行为 |
 | CSS selector 查询 API | 使用 ID、part 和明确类型化查询契约，迁移消费者后退役字符串 CSS 查询 |
-| 示例/应用/ChartFrame 的 `.css` 和 style 注入 | XML class、目标 Theme/Preset 与 typed effects |
+| 示例/应用/ChartFrame 的 C++ 样式头文件 | 迁移为 XML + 具体 `.css`；CSS 使用 `@import "tailwindcss"` / `@apply`，编译后仍走同一 typed effect/style pipeline |
 | 粗粒度 capabilities、Tango no-op | 可查询的效果域、明确拒绝和真实目标验证 |
 
 各阶段完成条件：

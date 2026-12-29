@@ -1,9 +1,10 @@
+#include <gUIkits/components/registry.h>
 #include <gChart/gChart.h>
 #include <gChart/chart_data_service.h>
 #include <gChart/guikits_chart.h>
-#include <gUIkits/application.h>
+#include <gUIkits/application/application.h>
 #include <gUIkits/application_toad.h>
-#include <gUIkits/daisyui.h>
+#include <gUIkits/presets/daisyui.h>
 #include <gUIkits/gcanvas_window_host.h>
 #include <gUIkits/service_registry.h>
 
@@ -30,17 +31,30 @@ constexpr auto kUiXml = R"(
         <button id="btn-live" class="btn btn-secondary btn-sm" on:click="toggle_live">Pause live</button>
       </div>
     </header>
-    <chart id="metrics" class="card w-full" spec="metrics" animate="true" duration="380"
+    <chart id="metrics" class="card w-full" spec="metrics" motion="progress"
+           bind:attr_data-motion-run="$metrics_run"
            bind:value="$metrics_rows" on:click="select_bar" attr:aria-label="Live quarterly revenue" />
     <p id="selection" class="text-sm" bind:text="$selection_text"></p>
   </main>
 </ui>
 )";
 
-constexpr auto kStyles = R"tw([
-  {"targets":[[{"id":"root"}]],"apply":"w-full h-full box-border bg-[var(--color-base-200)]"},
-  {"targets":[[{"id":"metrics"}]],"apply":"block box-border h-[420px]","set":[["--chart-accent","var(--color-primary)"],["--chart-axis-color","var(--daisy-muted)"]]}
-])tw";
+gUIkits::StyleLayerSpec kStyles_layer() {
+  using namespace gUIkits;
+  using namespace gUIkits::style;
+  StyleLayerSpec layer;
+  layer.keyframe("metrics-update", {
+      {"motion-progress", {{0.0f, 0}, {1.0f, 1}}}
+  });
+  layer.rule({id("root")}).apply("w-full h-full box-border bg-[var(--color-base-200)]");
+  layer.rule({id("metrics")}).apply("block box-border h-[420px]").set({
+      {"motion-progress", "1"},
+      {"animation", "metrics-update 380ms ease-out both"},
+      {"--chart-accent", "var(--color-primary)"},
+      {"--chart-axis-color", "var(--daisy-muted)"},
+  });
+  return layer;
+}
 
 constexpr auto kToadController = R"toad(
 live_enabled = true;
@@ -143,6 +157,7 @@ function on_service_completion(value) {
   return map {
     mutations: list(
       map {type: "set_binding_string", name: "metrics_rows", value: value.payload},
+      map {type: "set_binding_string", name: "metrics_run", value: to_str(fetch_count)},
       map {type: "set_binding_string", name: "status_text",
            value: "Updated snapshot #" + to_str(fetch_count) + " (hover or click bars)"}
     )
@@ -181,15 +196,15 @@ std::string make_wave_rows(int tick) {
   opt["notMerge"] = false;
   gChart::Option inner = gChart::Option::object();
   inner["series"] = gChart::Option::array({
-      gChart::Option{{"name", "Cloud"}, {"type", "bar"}, {"data", gChart::Option::array({
+      gChart::Option{{"name", "Cloud"}, {"type", "bar"}, {"universalTransition", true}, {"data", gChart::Option::array({
           gChart::Option{{"id", "q1"}, {"name", "Jan"}, {"value", gChart::Option::array({0, valFor(0)})}},
           gChart::Option{{"id", "q2"}, {"name", "Feb"}, {"value", gChart::Option::array({1, valFor(1)})}}
       })}},
-      gChart::Option{{"name", "Enterprise"}, {"type", "bar"}, {"data", gChart::Option::array({
+      gChart::Option{{"name", "Enterprise"}, {"type", "bar"}, {"universalTransition", true}, {"data", gChart::Option::array({
           gChart::Option{{"id", "q3"}, {"name", "Mar"}, {"value", gChart::Option::array({2, valFor(2)})}},
           gChart::Option{{"id", "q4"}, {"name", "Apr"}, {"value", gChart::Option::array({3, valFor(3)})}}
       })}},
-      gChart::Option{{"name", "Mobile"}, {"type", "bar"}, {"data", gChart::Option::array({
+      gChart::Option{{"name", "Mobile"}, {"type", "bar"}, {"universalTransition", true}, {"data", gChart::Option::array({
           gChart::Option{{"id", "q5"}, {"name", "May"}, {"value", gChart::Option::array({4, valFor(4)})}},
           gChart::Option{{"id", "q6"}, {"name", "Jun"}, {"value", gChart::Option::array({5, valFor(5)})}}
       })}}
@@ -229,7 +244,7 @@ int main(int argc, char** argv) {
   }
   const auto spec = std::make_shared<gChart::Option>(std::move(parsed_spec));
 
-  auto widgets = gUIkits::WidgetRegistry::builtins();
+  auto widgets = gUIkits::components::standard_registry();
   if (const auto err = gChart::api::register_chart_widget(
           widgets, [spec](std::string_view name) { return name == "metrics" ? spec : nullptr; })) {
     std::cerr << "Failed to register chart widget: " << err.message << '\n';
@@ -261,9 +276,10 @@ int main(int argc, char** argv) {
   gUIkits::DesktopApplicationBuilder builder;
   builder.xml_entry(kUiXml)
       .widget_registry(std::move(widgets))
-      .native_styles(gUIkits::daisyui_styles()).native_styles(kStyles)
+      .style_layer(gUIkits::daisyui_style_layer()).style_layer(kStyles_layer())
       .binding_input_string("status_text", "Starting...")
       .binding_input_string("metrics_rows", "")
+      .binding_input_string("metrics_run", "initial")
       .binding_input_string("selection_text", "Hover or click a bar to inspect it")
       .services(std::move(built_services.registry),
                 {{std::string(gChart::api::kChartDataCapability)},
@@ -277,7 +293,8 @@ int main(int argc, char** argv) {
   config.window.height = 600;
   config.window.visible = !smoke_only;
   config.window.backend = gcanvas::Backend::Vulkan;
-  config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
+  config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Adaptive;
+  config.adaptive_idle_interval_seconds = .1; // Toad live data timer.
 
   auto host = gUIkits::GCanvasWindowHost::create(config, std::move(builder));
   if (!host) {

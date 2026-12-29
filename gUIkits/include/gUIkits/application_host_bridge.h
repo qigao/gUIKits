@@ -1,6 +1,8 @@
 #pragma once
 
-#include "gUIkits/application.h"
+#include <gUIkits/export.h>
+
+#include <gUIkits/application/application.h>
 
 #include <string_view>
 
@@ -22,22 +24,22 @@ struct HostApplicationDispatchResult {
 /// @param application Application whose owner thread must call this function.
 /// @param utf8 UTF-8 text copied into the event; empty input is ignored.
 /// @return Whether routing succeeded and whether an event was dispatched.
-HostApplicationDispatchResult dispatch_text_input_if_focused(DesktopApplication &application,
+GUIKITS_API HostApplicationDispatchResult dispatch_text_input_if_focused(DesktopApplication &application,
                                                              std::string_view utf8);
 
 /// Starts IME composition when an editable, visible text widget owns focus.
 /// @return WrongThread or an application dispatch error on failure.
-HostApplicationDispatchResult
+GUIKITS_API HostApplicationDispatchResult
 dispatch_composition_start_if_focused(DesktopApplication &application);
 
 /// Updates IME composition when an editable, visible text widget owns focus.
 /// @param text UTF-8 composition text copied into the event.
 /// @return WrongThread or an application dispatch error on failure.
-HostApplicationDispatchResult
+GUIKITS_API HostApplicationDispatchResult
 dispatch_composition_update_if_focused(DesktopApplication &application, std::string_view text);
 
 /// Ends IME composition when an editable, visible text widget owns focus.
 /// @return WrongThread or an application dispatch error on failure.
-HostApplicationDispatchResult dispatch_composition_end_if_focused(DesktopApplication &application);
+GUIKITS_API HostApplicationDispatchResult dispatch_composition_end_if_focused(DesktopApplication &application);
 
 } // namespace gUIkits::host

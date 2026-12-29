@@ -1,0 +1,30 @@
+{
+  "tests": {
+    "test_highlighter_factory": {
+      "sources": {
+        "files": ["test_highlighter_factory.cpp", "../../../src/text/syntax_highlighter.cpp"]
+      },
+      "private": { "includeDirs": ["../../../include"] },
+      "variants": [
+        { "when": { "os": "linux" }, "private": { "libs": ["pthread"] } }
+      ],
+      "timeout": 120
+    },
+    "test_highlighter_factory_tsan": {
+      "when": { "os": "linux" },
+      "sources": {
+        "files": ["test_highlighter_factory.cpp", "../../../src/text/syntax_highlighter.cpp"]
+      },
+      "options": {
+        "sanitizers": "thread",
+        "cxxFlags": ["-fno-omit-frame-pointer"]
+      },
+      "private": {
+        "includeDirs": ["../../../include"],
+        "libs": ["pthread"],
+        "linkFlags": ["-no-pie"]
+      },
+      "timeout": 120
+    }
+  }
+}

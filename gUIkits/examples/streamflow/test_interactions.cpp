@@ -1,4 +1,7 @@
 #include "application.hpp"
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/textarea_widget.h>
+#include <gUIkits/event.h>
 
 namespace streamflow {
 namespace {

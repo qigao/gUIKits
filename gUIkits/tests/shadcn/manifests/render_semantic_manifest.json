@@ -16,7 +16,7 @@
         "focus",
         "focus-visible"
       ],
-      "css": "#field { width: 120px; height: 40px; background-color: #ffffff; color: #0f172a; outline-width: 0px; ring-width: 0px; } #field:focus-visible { outline-width: 2px; outline-color: rgba(51, 102, 255, 0.5); outline-offset: 4px; ring-width: 6px; ring-color: rgba(8, 16, 24, 0.5); ring-offset: 2px; ring-offset-color: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","40px"],["background-color","#ffffff"],["color","#0f172a"],["outline-width","0px"],["ring-width","0px"]]},{"targets":[[{"id":"field","state":["focus-visible"]}]],"set":[["outline-width","2px"],["outline-color","rgba(51, 102, 255, 0.5)"],["outline-offset","4px"],["ring-width","6px"],["ring-color","rgba(8, 16, 24, 0.5)"],["ring-offset","2px"],["ring-offset-color","#f8fafc"]]}],
       "required_features": [
         "ring",
         "outline",
@@ -81,7 +81,7 @@
         "selected_value": "pro",
         "open": true
       },
-      "css": "#field { width: 160px; height: 36px; background-color: #ffffff; color: #0f172a; --dropdown-bg: #ffffff; --dropdown-border: #cbd5e1; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","160px"],["height","36px"],["background-color","#ffffff"],["color","#0f172a"],["border-color","#cbd5e1"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","popup"]]}]],"set":[["background-color","#ffffff"],["border-color","#cbd5e1"]]}],
       "required_features": [
         "overlay",
         "dropdown",
@@ -118,7 +118,7 @@
         "height": 72.0,
         "show": true
       },
-      "css": "#field { width: 120px; height: 32px; font-size: 13px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","32px"],["font-size","13px"]]}],
       "required_features": [
         "popover",
         "overlay",
@@ -191,7 +191,7 @@
           }
         ]
       },
-      "css": "#field { width: 200px; height: 36px; font-size: 13px; --menu-bg: #ffffff; --menu-border: #e2e8f0; --menu-item-height: 32; --menu-padding: 4; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","36px"],["font-size","13px"],["--menu-bg","#ffffff"],["--menu-border","#e2e8f0"],["--menu-item-height","32"],["--menu-padding","4"]]}],
       "required_features": [
         "menu",
         "overlay",
@@ -253,7 +253,7 @@
       "update_time_ms": [
         96
       ],
-      "css": "#field { width: 180px; height: 32px; --select-bg: #ffffff; --select-border: #cbd5e1; --select-text: #0f172a; --dropdown-bg: #ffffff; --dropdown-item-hover: #f8fafc; --dropdown-item-selected: #dbeafe; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","32px"],["background-color","#ffffff"],["border-color","#cbd5e1"],["color","#0f172a"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","popup"]]}]],"set":[["border-color","#cbd5e1"],["background-color","#ffffff"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","highlight"]]}]],"set":[["background-color","#f8fafc"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","selection"]]}]],"set":[["background-color","#dbeafe"]]}],
       "required_features": [
         "select",
         "overlay",
@@ -309,7 +309,7 @@
         "label": "Email me",
         "checked": true
       },
-      "css": "#field { width: 140px; height: 24px; color: #0f172a; --checkbox-size: 20; --checkbox-border: #1d4ed8; --accent-color: #2563eb; --checkbox-checkmark: #ffffff; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","140px"],["height","24px"],["color","#0f172a"],["accent-color","#2563eb"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","box"]]}]],"set":[["border-color","#1d4ed8"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","indicator"]]}]],"set":[["color","#ffffff"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","box"]]}]],"set":[["width","20px"],["height","20px"]]}],
       "required_features": [
         "checkbox",
         "accent-color",
@@ -366,7 +366,7 @@
         "label": "Airplane mode",
         "checked": true
       },
-      "css": "#field { width: 180px; height: 28px; color: #0f172a; --switch-width: 44; --switch-height: 24; --accent-color: #22c55e; --switch-thumb: #ffffff; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","28px"],["color","#0f172a"],["accent-color","#22c55e"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","thumb"]]}]],"set":[["background-color","#ffffff"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}]],"set":[["width","44px"],["height","24px"]]}],
       "required_features": [
         "switch",
         "accent-color",
@@ -413,7 +413,7 @@
         "group": "density",
         "checked": true
       },
-      "css": "#field { width: 140px; height: 24px; color: #0f172a; --radio-size: 20; --radio-border: #1d4ed8; --radio-dot: #ffffff; --accent-color: #2563eb; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","140px"],["height","24px"],["color","#0f172a"],["accent-color","#2563eb"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","circle"]]}]],"set":[["width","20px"],["height","20px"],["border-color","#1d4ed8"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","dot"]]}]],"set":[["background-color","#ffffff"]]}],
       "required_features": [
         "radio",
         "accent-color",
@@ -487,7 +487,7 @@
         ],
         "selected_index": 1
       },
-      "css": "#field { width: 240px; height: 32px; --toggle-gap: 4; --toggle-radius: 6; --toggle-bg: #ffffff; --toggle-bg-active: #0f172a; --toggle-text: #64748b; --toggle-text-active: #f8fafc; --toggle-border: #cbd5e1; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","32px"],["gap","4px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","item"]]}]],"set":[["border-radius","6px"],["background-color","#ffffff"],["color","#64748b"],["border-color","#cbd5e1"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","selection"]]}]],"set":[["background-color","#0f172a"],["color","#f8fafc"]]}],
       "required_features": [
         "toggle-group",
         "render"
@@ -586,7 +586,7 @@
           }
         ]
       },
-      "css": "#field { width: 240px; height: 24px; font-size: 14px; --breadcrumb-color: #64748b; --breadcrumb-color-active: #0f172a; --breadcrumb-separator-color: #94a3b8; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","24px"],["font-size","14px"],["color","#64748b"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","current"]]}]],"set":[["color","#0f172a"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","separator"]]}]],"set":[["color","#94a3b8"]]}],
       "required_features": [
         "breadcrumb",
         "render"
@@ -648,7 +648,7 @@
       "update_time_ms": [
         600
       ],
-      "css": "#field { width: 160px; height: 36px; --tooltip-bg: rgba(15, 23, 42, 0.9); --tooltip-text: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","160px"],["height","36px"],["background-color","rgba(15, 23, 42, 0.9)"],["color","#f8fafc"]]}],
       "required_features": [
         "overlay",
         "tooltip",
@@ -687,7 +687,7 @@
         "visible_pages": 5,
         "show_prev_next": true
       },
-      "css": "#field { width: 260px; height: 32px; font-size: 14px; --pagination-bg: #ffffff; --pagination-bg-active: #0f172a; --pagination-text: #374151; --pagination-text-active: #ffffff; --pagination-border: #d1d5db; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","32px"],["font-size","14px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","page"]]}]],"set":[["background-color","#ffffff"],["color","#374151"],["border-color","#d1d5db"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","current"]]}]],"set":[["background-color","#0f172a"],["color","#ffffff"]]}],
       "required_features": [
         "pagination",
         "render"
@@ -787,7 +787,7 @@
       "update_time_ms": [
         100
       ],
-      "css": "#field { width: 220px; height: 160px; --accordion-bg: #ffffff; --accordion-border: #e2e8f0; --accordion-text: #0f172a; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","160px"],["color","#0f172a"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","header"]]}]],"set":[["background-color","#ffffff"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","divider"]]}]],"set":[["color","#e2e8f0"]]}],
       "required_features": [
         "accordion",
         "render"
@@ -840,13 +840,13 @@
       "id": "field",
       "widget_props": {
         "title": "Preferences",
-        "open": true,
         "show_close_button": true
       },
+      "events": [{"type":"widget_call","action":"open"}],
       "update_time_ms": [
         100
       ],
-      "css": "#field { width: 320px; height: 200px; --modal-bg: #f8fafc; --modal-text: #0f172a; --modal-width: 220px; --modal-height: 120px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","panel"]]}]],"set":[["transition","motion-progress 125ms linear"],["background-color","#f8fafc"],["color","#0f172a"],["width","220px"],["height","120px"]]}],
       "required_features": [
         "overlay",
         "dialog",
@@ -906,7 +906,7 @@
         "height": 160.0,
         "open": true
       },
-      "css": "#field { width: 320px; height: 200px; font-size: 13px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"],["font-size","13px"]]}],
       "required_features": [
         "dialog",
         "overlay",
@@ -1023,7 +1023,7 @@
         "height": 160.0,
         "open": true
       },
-      "css": "#field { width: 320px; height: 200px; font-size: 13px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"],["font-size","13px"]]}],
       "required_features": [
         "dialog",
         "overlay",
@@ -1122,7 +1122,7 @@
         "height": 160.0,
         "open": true
       },
-      "css": "#field { width: 320px; height: 200px; font-size: 13px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"],["font-size","13px"]]}],
       "required_features": [
         "alert-dialog",
         "overlay",
@@ -1237,7 +1237,7 @@
         ],
         "open": true
       },
-      "css": "#field { width: 360px; height: 220px; font-size: 13px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","360px"],["height","220px"],["font-size","13px"]]}],
       "required_features": [
         "dialog",
         "overlay",
@@ -1366,14 +1366,14 @@
       "id": "field",
       "widget_props": {
         "title": "Settings",
-        "open": true,
         "side": "right",
         "show_close_button": true
       },
+      "events": [{"type":"widget_call","action":"open"}],
       "update_time_ms": [
         100
       ],
-      "css": "#field { width: 320px; height: 200px; --modal-bg: #f8fafc; --modal-text: #0f172a; --modal-width: 180px; --modal-height: 200px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","panel"]]}]],"set":[["transition","motion-progress 125ms linear"],["background-color","#f8fafc"],["color","#0f172a"],["width","180px"],["height","200px"]]}],
       "required_features": [
         "sheet",
         "overlay",
@@ -1436,7 +1436,7 @@
       "update_time_ms": [
         200
       ],
-      "css": "#field { width: 220px; height: 48px; --toast-bg: #7f1d1d; --toast-text: #fef2f2; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","48px"],["background-color","#7f1d1d"],["color","#fef2f2"]]}],
       "required_features": [
         "toast",
         "render"
@@ -1493,7 +1493,7 @@
       "update_time_ms": [
         80
       ],
-      "css": "#field { width: 240px; height: 40px; --tabs-bg: #f8fafc; --tabs-text: #64748b; --tabs-active-text: #0f172a; --tabs-indicator: #3b82f6; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","40px"],["background-color","#f8fafc"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","item"]]}]],"set":[["color","#64748b"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","selection"]]}]],"set":[["color","#0f172a"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","indicator"]]}]],"set":[["background-color","#3b82f6"]]}],
       "required_features": [
         "tabs",
         "render"
@@ -1575,7 +1575,7 @@
         ],
         "selected_row": 1
       },
-      "css": "#field { width: 220px; height: 100px; --table-bg: #0f172a; --table-border: #475569; --table-header-bg: #1e293b; --table-header-text: #94a3b8; --table-text: #f8fafc; --table-selected: rgba(59, 130, 246, 0.3); }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","100px"],["background-color","#0f172a"],["border-color","#475569"],["color","#f8fafc"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","header"]]}]],"set":[["background-color","#1e293b"],["color","#94a3b8"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","selection"]]}]],"set":[["background-color","rgba(59, 130, 246, 0.3)"]]}],
       "required_features": [
         "table",
         "render"
@@ -1656,7 +1656,7 @@
           ]
         ]
       },
-      "css": "#field { width: 220px; height: 72px; --table-bg: #0f172a; --table-border: #475569; --table-header-bg: #1e293b; --table-header-text: #94a3b8; --table-text: #f8fafc; --table-divider: rgba(71, 85, 105, 0.4); }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","72px"],["background-color","#0f172a"],["border-color","#475569"],["color","#f8fafc"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","header"]]}]],"set":[["background-color","#1e293b"],["color","#94a3b8"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","divider"]]}]],"set":[["color","rgba(71, 85, 105, 0.4)"]]}],
       "required_features": [
         "table",
         "render"
@@ -1717,7 +1717,7 @@
         ],
         "selected_id": "security"
       },
-      "css": "#field { width: 220px; height: 96px; --tree-bg: #ffffff; --tree-text: #0f172a; --tree-selected: #f1f5f9; --tree-hover: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","96px"],["background-color","#ffffff"],["color","#0f172a"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","selection"]]}]],"set":[["background-color","#f1f5f9"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","highlight"]]}]],"set":[["background-color","#f8fafc"]]}],
       "required_features": [
         "tree",
         "render"
@@ -1790,7 +1790,7 @@
         ],
         "selected_id": "dashboard"
       },
-      "css": "#field { width: 240px; height: 180px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","180px"]]}],
       "required_features": [
         "sidebar",
         "render"
@@ -1884,7 +1884,7 @@
           }
         ]
       },
-      "css": "#field { width: 200px; height: 36px; font-size: 13px; --menu-bg: #ffffff; --menu-border: #e2e8f0; --menu-item-height: 32; --menu-padding: 4; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","36px"],["font-size","13px"],["--menu-bg","#ffffff"],["--menu-border","#e2e8f0"],["--menu-item-height","32"],["--menu-padding","4"]]}],
       "required_features": [
         "context-menu",
         "overlay",
@@ -1936,7 +1936,7 @@
       "widget_props": {
         "placeholder": "Search"
       },
-      "css": "#field { width: 180px; height: 36px; --input-bg: #ffffff; --input-border: #cbd5e1; --input-placeholder: #94a3b8; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","36px"],["background-color","#ffffff"],["border-color","#cbd5e1"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","placeholder"]]}]],"set":[["color","#94a3b8"]]}],
       "required_features": [
         "input",
         "placeholder",
@@ -1994,7 +1994,7 @@
       "states": [
         "focus"
       ],
-      "css": "#field { width: 180px; height: 36px; --input-bg: #ffffff; --input-border: #cbd5e1; --input-border-focus: #cbd5e1; --input-placeholder: #94a3b8; --caret-color: #2563eb; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","36px"],["background-color","#ffffff"],["border-color","#cbd5e1"],["caret-color","#2563eb"]]},{"targets":[[{"id":"field","state":["focus"]}]],"set":[["border-color","#cbd5e1"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","placeholder"]]}]],"set":[["color","#94a3b8"]]}],
       "required_features": [
         "input",
         "placeholder",
@@ -2052,7 +2052,7 @@
       "states": [
         "focus"
       ],
-      "css": "#field { width: 220px; height: 80px; --textarea-bg: #ffffff; --textarea-border: #cbd5e1; --caret-color: #2563eb; color: #0f172a; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","80px"],["background-color","#ffffff"],["border-color","#cbd5e1"],["caret-color","#2563eb"],["color","#0f172a"]]}],
       "required_features": [
         "textarea",
         "caret",
@@ -2115,7 +2115,7 @@
       "widget_props": {
         "value": 62.0
       },
-      "css": "#field { width: 200px; height: 20px; --progress-height: 8; --progress-bg: #e2e8f0; --progress-fill: #2563eb; --progress-border-radius: 999; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","20px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}]],"set":[["background-color","#e2e8f0"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["background-color","#2563eb"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}],[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["border-radius","999px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}],[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["height","8px"]]}],
       "required_features": [
         "progress",
         "render"
@@ -2161,7 +2161,7 @@
       "update_time_ms": [
         250
       ],
-      "css": "#field { width: 200px; height: 20px; --progress-height: 8; --progress-bg: #e2e8f0; --progress-fill: #2563eb; --progress-border-radius: 999; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","20px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}]],"set":[["background-color","#e2e8f0"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["background-color","#2563eb"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}],[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["border-radius","999px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}],[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["height","8px"]]}],
       "required_features": [
         "progress",
         "render"
@@ -2207,7 +2207,7 @@
       "update_time_ms": [
         250
       ],
-      "css": "#field { width: 24px; height: 24px; --spinner-color: #2563eb; --spinner-track: #e2e8f0; --spinner-stroke: 3; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","24px"],["height","24px"],["color","#2563eb"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}]],"set":[["color","#e2e8f0"],["border-width","3px"]]}],
       "required_features": [
         "spinner",
         "render"
@@ -2255,7 +2255,7 @@
       "update_time_ms": [
         250
       ],
-      "css": "#field { width: 24px; height: 24px; --spinner-color: #2563eb; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","24px"],["height","24px"],["color","#2563eb"]]}],
       "required_features": [
         "spinner",
         "render"
@@ -2301,7 +2301,7 @@
       "update_time_ms": [
         250
       ],
-      "css": "#field { width: 24px; height: 24px; --spinner-color: #2563eb; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","24px"],["height","24px"],["color","#2563eb"]]}],
       "required_features": [
         "spinner",
         "render"
@@ -2343,7 +2343,7 @@
         "variant": "ring",
         "spinning": false
       },
-      "css": "#field { width: 24px; height: 24px; --spinner-color: #2563eb; --spinner-track: #e2e8f0; --spinner-stroke: 3; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","24px"],["height","24px"],["color","#2563eb"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}]],"set":[["color","#e2e8f0"],["border-width","3px"]]}],
       "required_features": [
         "spinner",
         "render"
@@ -2366,7 +2366,7 @@
       "widget_props": {
         "text": "Save"
       },
-      "css": "#field { width: 80px; height: 36px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","80px"],["height","36px"]]}],
       "required_features": [
         "group-button",
         "render"
@@ -2416,7 +2416,7 @@
           "y": 18.0
         }
       ],
-      "css": "#field { width: 80px; height: 36px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","80px"],["height","36px"]]}],
       "required_features": [
         "group-button",
         "render"
@@ -2471,7 +2471,7 @@
           "y": 18.0
         }
       ],
-      "css": "#field { width: 80px; height: 36px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","80px"],["height","36px"]]}],
       "required_features": [
         "group-button",
         "render"
@@ -2531,7 +2531,7 @@
           "y": 18.0
         }
       ],
-      "css": "#field { width: 80px; height: 36px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","80px"],["height","36px"]]}],
       "required_features": [
         "group-button",
         "render"
@@ -2574,7 +2574,7 @@
       "widget_props": {
         "text": "NEW"
       },
-      "css": "#field { width: 52px; height: 24px; font-size: 11px; --badge-bg: #0f172a; --badge-text: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","52px"],["height","24px"],["font-size","11px"],["background-color","#0f172a"],["color","#f8fafc"]]}],
       "required_features": [
         "badge",
         "render"
@@ -2617,7 +2617,7 @@
       "widget_props": {
         "dot": true
       },
-      "css": "#field { width: 12px; height: 12px; --badge-bg: #ef4444; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","12px"],["height","12px"],["background-color","#ef4444"]]}],
       "required_features": [
         "badge",
         "render"
@@ -2652,7 +2652,7 @@
         "has_header": true,
         "header_height": 56.0
       },
-      "css": "#field { width: 220px; height: 120px; font-size: 14px; color: #0f172a; --card-bg: #ffffff; --card-border: #e2e8f0; --card-border-width: 1; --card-radius: 12; --header-bg: #f8fafc; --subtitle-color: #64748b; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["box-sizing","border-box"],["width","220px"],["height","120px"],["font-size","14px"],["color","#0f172a"],["background-color","#ffffff"],["border-color","#e2e8f0"],["border-width","1px"],["border-radius","12px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","header"]]}]],"set":[["background-color","#f8fafc"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","subtitle"]]}]],"set":[["color","#64748b"]]}],
       "required_features": [
         "card",
         "render"
@@ -2723,7 +2723,7 @@
         "has_footer": true,
         "footer_height": 28.0
       },
-      "css": "#field { width: 220px; height: 120px; font-size: 14px; color: #0f172a; --card-bg: #ffffff; --card-border: #e2e8f0; --card-border-width: 1; --card-radius: 12; --footer-bg: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["box-sizing","border-box"],["width","220px"],["height","120px"],["font-size","14px"],["color","#0f172a"],["background-color","#ffffff"],["border-color","#e2e8f0"],["border-width","1px"],["border-radius","12px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","footer"]]}]],"set":[["background-color","#f8fafc"]]}],
       "required_features": [
         "card",
         "render"
@@ -2786,7 +2786,7 @@
         "orientation": "horizontal",
         "label": "OR"
       },
-      "css": "#field { width: 220px; height: 32px; font-size: 12px; --divider-color: #cbd5e1; --divider-thickness: 1; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","32px"],["font-size","12px"],["color","#cbd5e1"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","line"]]}]],"set":[["border-width","1px"]]}],
       "required_features": [
         "separator",
         "render"
@@ -2840,7 +2840,7 @@
       "widget_props": {
         "orientation": "vertical"
       },
-      "css": "#field { width: 12px; height: 80px; --divider-color: #cbd5e1; --divider-thickness: 1; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","12px"],["height","80px"],["color","#cbd5e1"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","line"]]}]],"set":[["border-width","1px"]]}],
       "required_features": [
         "separator",
         "render"
@@ -2875,7 +2875,7 @@
         "value": 42.0,
         "step": 1.0
       },
-      "css": "#field { width: 200px; height: 24px; --track-height: 4; --track-bg: #e2e8f0; --track-fill: #2563eb; --thumb-size: 20; --thumb-bg: #ffffff; --thumb-border: #94a3b8; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","24px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}]],"set":[["background-color","#e2e8f0"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["background-color","#2563eb"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","thumb"]]}]],"set":[["background-color","#ffffff"],["border-color","#94a3b8"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","track"]]}],[{"id":"field"},{"via":"parent","attrs":[["part","fill"]]}]],"set":[["height","4px"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","thumb"]]}]],"set":[["width","20px"],["height","20px"]]}],
       "required_features": [
         "slider",
         "render"
@@ -2948,7 +2948,7 @@
       "widget_props": {
         "name": "Alice Smith"
       },
-      "css": "#field { width: 48px; height: 48px; font-size: 12px; --avatar-bg: #e2e8f0; --avatar-text: #0f172a; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","48px"],["height","48px"],["font-size","12px"],["background-color","#e2e8f0"],["color","#0f172a"]]}],
       "required_features": [
         "avatar",
         "render"
@@ -2992,7 +2992,7 @@
         "name": "Alice Smith",
         "status": "online"
       },
-      "css": "#field { width: 48px; height: 48px; font-size: 12px; --avatar-bg: #e2e8f0; --avatar-text: #0f172a; --status-online: #22c55e; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","48px"],["height","48px"],["font-size","12px"],["background-color","#e2e8f0"],["color","#0f172a"]]},{"targets":[[{"id":"field","attrs":[["data-status","online"]]},{"via":"parent","attrs":[["part","status"]]}]],"set":[["background-color","#22c55e"]]}],
       "required_features": [
         "avatar",
         "render"
@@ -3055,7 +3055,7 @@
           "day": 1
         }
       },
-      "css": "#field { width: 280px; height: 280px; --calendar-bg: #ffffff; --calendar-selected: #3b82f6; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","280px"],["background-color","#ffffff"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","selection"]]}]],"set":[["background-color","#3b82f6"]]}],
       "required_features": [
         "calendar",
         "render"
@@ -3095,7 +3095,7 @@
         },
         "open": true
       },
-      "css": "#field { width: 180px; height: 36px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","36px"]]}],
       "required_features": [
         "datepicker",
         "overlay",
@@ -3144,7 +3144,7 @@
       "widget_props": {
         "v_policy": "auto"
       },
-      "css": "#field { width: 120px; height: 80px; --scrollbar-width: 6; --scrollbar-bg: #111111; --scrollbar-thumb: #336699; } #field-content { position: relative; width: 120px; height: 160px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","80px"],["scrollbar-width","6px"],["scrollbar-color","#336699 #111111"]]},{"targets":[[{"id":"field-content"}]],"set":[["position","relative"],["width","120px"],["height","160px"]]}],
       "required_features": [
         "scroll-area",
         "render"
@@ -3198,7 +3198,7 @@
           "y": 34.0
         }
       ],
-      "css": "#field { width: 120px; height: 80px; --scrollbar-width: 6; --scrollbar-bg: #111111; --scrollbar-thumb: #336699; --scrollbar-thumb-hover: #6699cc; } #field-content { position: relative; width: 120px; height: 160px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","80px"],["scrollbar-width","6px"],["scrollbar-color","#336699 #111111"],["--scrollbar-thumb-hover","#6699cc"]]},{"targets":[[{"id":"field-content"}]],"set":[["position","relative"],["width","120px"],["height","160px"]]}],
       "required_features": [
         "scroll-area",
         "render"
@@ -3247,7 +3247,7 @@
         "h_policy": "auto",
         "v_policy": "never"
       },
-      "css": "#field { width: 120px; height: 80px; --scrollbar-width: 6; --scrollbar-bg: #111111; --scrollbar-thumb: #336699; } #field-content { position: relative; width: 240px; height: 80px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","80px"],["scrollbar-width","6px"],["scrollbar-color","#336699 #111111"]]},{"targets":[[{"id":"field-content"}]],"set":[["position","relative"],["width","240px"],["height","80px"]]}],
       "required_features": [
         "scroll-area",
         "render"
@@ -3308,7 +3308,7 @@
           "y": 77.0
         }
       ],
-      "css": "#field { width: 120px; height: 80px; --scrollbar-width: 6; --scrollbar-bg: #111111; --scrollbar-thumb: #336699; --scrollbar-thumb-hover: #6699cc; } #field-content { position: relative; width: 240px; height: 80px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","80px"],["scrollbar-width","6px"],["scrollbar-color","#336699 #111111"],["--scrollbar-thumb-hover","#6699cc"]]},{"targets":[[{"id":"field-content"}]],"set":[["position","relative"],["width","240px"],["height","80px"]]}],
       "required_features": [
         "scroll-area",
         "render"
@@ -3367,7 +3367,7 @@
       "update_time_ms": [
         250.0
       ],
-      "css": "#field { width: 8px; height: 8px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","8px"],["height","8px"]]}],
       "required_features": [
         "notification",
         "overlay",
@@ -3404,7 +3404,7 @@
       "update_time_ms": [
         250.0
       ],
-      "css": "#field { width: 8px; height: 8px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","8px"],["height","8px"]]}],
       "required_features": [
         "notification",
         "overlay",
@@ -3463,7 +3463,7 @@
       "update_time_ms": [
         250.0
       ],
-      "css": "#field { width: 8px; height: 8px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","8px"],["height","8px"]]}],
       "required_features": [
         "notification",
         "overlay",
@@ -3536,7 +3536,7 @@
       "update_time_ms": [
         250.0
       ],
-      "css": "#field { width: 8px; height: 8px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","8px"],["height","8px"]]}],
       "required_features": [
         "notification",
         "overlay",
@@ -3640,7 +3640,7 @@
       "update_time_ms": [
         250.0
       ],
-      "css": "#field { width: 8px; height: 8px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","8px"],["height","8px"]]}],
       "required_features": [
         "notification",
         "overlay",
@@ -3740,7 +3740,7 @@
           }
         ]
       },
-      "css": "#field { width: 260px; height: 36px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"]]}],
       "required_features": [
         "command",
         "overlay",
@@ -3768,7 +3768,7 @@
         "placeholder": "Search docs...",
         "text": "api"
       },
-      "css": "#field { width: 260px; height: 36px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"]]}],
       "required_features": [
         "command",
         "render"
@@ -3820,7 +3820,7 @@
           "y": 10.0
         }
       ],
-      "css": "#field { width: 180px; height: 40px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","40px"]]}],
       "required_features": [
         "toolbar",
         "overlay",
@@ -3862,7 +3862,7 @@
           }
         ]
       },
-      "css": "#field { width: 180px; height: 40px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","40px"]]}],
       "required_features": [
         "toolbar",
         "render"
@@ -3981,7 +3981,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 120px; height: 40px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","40px"]]}],
       "required_features": [
         "toolbar",
         "render"
@@ -4056,7 +4056,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 120px; height: 40px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","40px"]]}],
       "required_features": [
         "toolbar",
         "render"
@@ -4130,7 +4130,7 @@
           }
         ]
       },
-      "css": "#field { width: 220px; height: 90px; --listview-bg: #ffffff; --listview-item-hover: #f8fafc; --listview-item-selected: #dbeafe; --scrollbar-bg: #e2e8f0; --scrollbar-thumb: #94a3b8; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","90px"],["--listview-bg","#ffffff"],["--listview-item-hover","#f8fafc"],["--listview-item-selected","#dbeafe"],["scrollbar-color","#94a3b8 #e2e8f0"]]}],
       "required_features": [
         "list",
         "render"
@@ -4190,7 +4190,7 @@
           "y": 52.0
         }
       ],
-      "css": "#field { width: 220px; height: 90px; --listview-bg: #ffffff; --listview-item-hover: #f8fafc; --listview-item-selected: #dbeafe; --scrollbar-bg: #e2e8f0; --scrollbar-thumb: #94a3b8; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","90px"],["--listview-bg","#ffffff"],["--listview-item-hover","#f8fafc"],["--listview-item-selected","#dbeafe"],["scrollbar-color","#94a3b8 #e2e8f0"]]}],
       "required_features": [
         "list",
         "render"
@@ -4242,7 +4242,7 @@
           }
         ]
       },
-      "css": "#field { width: 220px; height: 90px; --listview-bg: #ffffff; --listview-item-hover: #f8fafc; --listview-item-selected: #dbeafe; --scrollbar-bg: #e2e8f0; --scrollbar-thumb: #94a3b8; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","90px"],["--listview-bg","#ffffff"],["--listview-item-hover","#f8fafc"],["--listview-item-selected","#dbeafe"],["scrollbar-color","#94a3b8 #e2e8f0"]]}],
       "required_features": [
         "list",
         "render"

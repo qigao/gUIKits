@@ -1,0 +1,362 @@
+<ui name="Pocket UI" xmlns:on="urn:guikits:event" xmlns:bind="urn:guikits:bind">
+  <main id="stage" class="mobile-ui" data-theme="light">
+    <div id="scroll">
+      <div id="board">
+        <data-table id="flights" class="tile" tabindex="0" aria-label="航班 · 点击列标题排序"
+                    descending-first="true" allow-deselect="false">
+          <column field="flight" title="航班" width="84"/>
+          <column field="time" title="起飞" width="51"/>
+          <column field="duration" title="时长" width="51"/>
+          <column field="fare" title="价格" width="56" sort="number" prefix="¥"/>
+          <row value="LK 207"><cell>LK 207</cell><cell>08:40</cell><cell>2h55</cell><cell>1680</cell></row>
+          <row value="NV 318"><cell>NV 318</cell><cell>10:15</cell><cell>3h10</cell><cell>1240</cell></row>
+          <row value="QT 902"><cell>QT 902</cell><cell>13:30</cell><cell>3h25</cell><cell>2060</cell></row>
+          <row value="LK 211"><cell>LK 211</cell><cell>19:05</cell><cell>2h22</cell><cell>1420</cell></row>
+        </data-table>
+        <div id="upload" class="tile board-card" aria-label="上传护照照片">
+          <dropzone id="dropzone" tabindex="0" label="把护照照片拖进来" locale="zh-CN"
+                    accept=".jpg,.jpeg,.png" max-bytes="10000000"/>
+          <div id="upload-actions">
+            <button id="upload-sample" tabindex="0" aria-label="使用样例照片或清除已选文件">护照首页.jpg</button>
+            <span id="upload-percent" role="status">0%</span>
+          </div>
+          <progress id="upload-progress" value="0" aria-label="模拟上传进度"/>
+        </div>
+        <travel-panel id="help" class="tile" tabindex="0" aria-label="常见问题"/>
+        <travel-panel id="pass" class="tile" tabindex="0" aria-label="登机牌"/>
+        <travel-panel id="party" class="tile" tabindex="0" aria-label="同行旅客和登机倒计时"/>
+        <div id="code" class="tile" aria-label="短信验证码">
+          <input-otp id="otp" value="728" length="6" tabindex="0" aria-label="六位短信验证码"
+                     on:change="board_code_changed" bind:class_success="$otp_ok" bind:class_invalid="$otp_error"/>
+          <span id="otp-status" role="status" bind:text="$otp_status"
+                bind:class_success="$otp_ok" bind:class_invalid="$otp_error"/>
+        </div>
+        <travel-panel id="options" class="tile" tabindex="0" aria-label="航程、直飞和预算"/>
+        <travel-panel id="weather" class="tile" tabindex="0" aria-label="东京天气"/>
+        <travel-panel id="currency" class="tile" tabindex="0" aria-label="汇率换算"/>
+        <travel-panel id="actions" class="tile" tabindex="0" aria-label="行程操作、票价和住宿"/>
+        <travel-panel id="ticket" class="tile" tabindex="0" aria-label="预订号"/>
+        <travel-panel id="bag" class="tile" tabindex="0" aria-label="行李、收藏和旅途音乐"/>
+        <travel-panel id="explore" class="tile" tabindex="0" aria-label="搜索目的地或滑动切换风景"/>
+        <travel-panel id="itinerary" class="tile" tabindex="0" aria-label="拖动行程排序"/>
+        <travel-panel id="route" class="tile" tabindex="0" aria-label="机场快线"/>
+        <travel-panel id="tags" class="tile" tabindex="0" aria-label="出行偏好"/>
+        <div id="booking" class="tile" aria-label="日期、人数和往返总价">
+          <date-range id="board-dates" tabindex="0" aria-label="选择出发和返程日期" locale="zh-CN"
+                      min-date="2026-01-01" max-date="2029-12-31" start-date="2026-12-19"
+                      end-date="2026-12-26" on:change="board_dates_changed"/>
+          <div id="board-summary">
+            <div id="board-quote" class="board-card">
+              <span id="board-caption">往返总价</span>
+              <div id="board-amount">
+                <span id="board-yen">¥</span>
+                <number-flow id="board-total" bind:text="$board_total" bind:class_long="$board_long_price"
+                             duration="420" tabindex="-1"/>
+              </div>
+              <div id="board-history">
+                <span id="board-trend">↘ 比上周低</span>
+                <span id="board-nights" bind:text="$board_duration"/>
+              </div>
+            </div>
+            <div id="board-party" class="board-card">
+              <button id="board-minus" tabindex="0" on:click="board_less" aria-label="减少一人">−</button>
+              <span id="board-count" bind:text="$board_count"/>
+              <pulse id="party-ring" rings="1" aria-hidden="true" data-active="true"
+                     bind:attr_data-motion-run="$party_run"/>
+              <button id="board-plus" tabindex="0" on:click="board_more" aria-label="增加一人">+</button>
+            </div>
+            <button id="board-lock" tabindex="0" aria-label="锁定或取消锁定价格">锁定价格</button>
+          </div>
+        </div>
+        <travel-panel id="seats" class="tile" tabindex="0" aria-label="选择座位"/>
+        <travel-panel id="hotel" class="tile" tabindex="0" aria-label="住宿推荐"/>
+        <travel-panel id="review" class="tile" tabindex="0" aria-label="旅客点评"/>
+        <travel-panel id="phone" class="tile" tabindex="0" aria-label="登机动态与消息通知"/>
+        <travel-panel id="coupon" class="tile" tabindex="0" aria-label="领取优惠券"/>
+        <travel-panel id="rating" class="tile" tabindex="0" aria-label="航班评分"/>
+        <travel-panel id="network" class="tile" tabindex="0" aria-label="机上网络"/>
+        <travel-panel id="alert" class="tile" tabindex="0" aria-label="降价提醒"/>
+        <travel-search tabindex="0" id="search" class="tile editor" aria-label="想去哪儿"/>
+        <button id="board-appearance" class="tile trip-glass" tabindex="0" aria-label="外观" on:click="open_appearance"
+                icon-path="M12 3 A9 9 0 1 0 21 13 C15 16 8 9 12 3 Z M18 2 V8 M15 5 H21"/>
+        <button id="trip-open" class="tile trip-glass" on:click="open_trip">自由行</button>
+      </div>
+    </div>
+    <tabs id="board-nav" class="mobile-nav" variant="floating" tabindex="0" aria-label="旅行看板分区">
+      <tab id="nav-discover" title="探索" icon-path="M12 2 C25.33 2 25.33 22 12 22 C-1.33 22 -1.33 2 12 2 Z M16.8 7.2 L14 14 L7.2 16.8 L10 10 Z"/>
+      <tab id="nav-flight" title="航班" icon-path="M2 10 L10 11 L18 3 Q22 1 21 5 L14 13 L15 21 L13 22 L10 16 L6 19 L4 18 L7 14 L1.5 12 Z"/>
+      <tab id="nav-stay" title="当地" icon-path="M12 22 Q4 14 4 10 C4 -0.5 20 -0.5 20 10 Q20 14 12 22 Z M12 7 C16 7 16 13 12 13 C8 13 8 7 12 7 Z"/>
+      <tab id="nav-tools" title="工具" icon-path="M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z"/>
+    </tabs>
+    <travel-detail id="detail" class="tile offstage" tabindex="0" aria-label="行程详情"/>
+    <travel-detail id="map-left" class="tile map-glass offstage" aria-hidden="true"/>
+    <travel-detail id="map-right" class="tile map-glass offstage" aria-hidden="true"/>
+    <travel-detail id="wallet-glass" class="tile offstage" aria-hidden="true"/>
+    <travel-detail id="photo-header" class="tile photo-glass offstage" aria-hidden="true"/>
+    <travel-detail id="photo-strip" class="tile photo-glass offstage" aria-hidden="true"/>
+    <button id="dismiss" class="tile tool offstage" tabindex="0" aria-label="关闭" icon-path="M6 6 L18 18 M18 6 L6 18"/>
+    <button id="smaller" class="tile tool offstage" tabindex="0" aria-label="缩小" icon-path="M4 12 H20"/>
+    <button id="larger" class="tile tool offstage" tabindex="0" aria-label="放大" icon-path="M4 12 H20 M12 4 V20"/>
+    <button id="previous" class="tile tool inverse offstage" tabindex="0" aria-label="上一张" icon-path="M15 5 L8 12 L15 19"/>
+    <button id="photo-0" class="tile tool thumbnail offstage" tabindex="0" aria-label="第 1 张照片"/>
+    <button id="photo-1" class="tile tool thumbnail offstage" tabindex="0" aria-label="第 2 张照片"/>
+    <button id="photo-2" class="tile tool thumbnail offstage" tabindex="0" aria-label="第 3 张照片"/>
+    <button id="next" class="tile tool inverse offstage" tabindex="0" aria-label="下一张" icon-path="M9 5 L16 12 L9 19"/>
+    <button id="reload-stays" class="tile tool disc offstage" tabindex="0" aria-label="刷新住宿列表" icon-path="M20 9 C16 -1 4 3 4 12 C4 22 17 23 20 15 M14 9 H20 V3"/>
+    <button id="stay-map" class="tile stay-action offstage" aria-label="在地图上查看住宿" tabindex="0">看地图</button>
+    <button id="stay-book" class="tile stay-action offstage" tabindex="0">模拟预订</button>
+    <button id="hotel-list" class="tile tool offstage" tabindex="0" aria-label="返回住宿列表" icon-path="M2 5 H5 M8 5 H22 M2 12 H5 M8 12 H22 M2 19 H5 M8 19 H22">看列表</button>
+    <button id="hotel-book" class="tile stay-action offstage" tabindex="0">模拟预订</button>
+    <button id="actions-menu" class="tile tool disc offstage" tabindex="0" aria-label="登机牌操作" icon-path="M5 11 A1 1 0 1 1 5 13 A1 1 0 1 1 5 11 M12 11 A1 1 0 1 1 12 13 A1 1 0 1 1 12 11 M19 11 A1 1 0 1 1 19 13 A1 1 0 1 1 19 11"/>
+    <button id="wallet-all" class="tile tool wallet-action offstage" tabindex="0" icon-path="M2 5 H5 M8 5 H22 M2 12 H5 M8 12 H22 M2 19 H5 M8 19 H22">查看全部登机牌</button>
+    <button id="wallet-next" class="tile tool wallet-action offstage" tabindex="0" icon-path="M3 12 H21 M14 5 L21 12 L14 19">下一位旅客</button>
+
+    <div id="splash" aria-hidden="true" bind:class_offstage="$launch_hidden"
+         bind:attr_data-motion-run="$launch_run" on:mouse_down="skip_launch"
+         on:animation_end="finish_launch">
+      <div id="launch-lift" class="launch-layer">
+        <div class="launch-layer"><div id="wave-one" class="wave"/></div>
+        <div class="launch-layer"><div id="wave-two" class="wave"/></div>
+        <travel-splash id="takeoff" class="launch-layer"/>
+        <span id="launch-title">Pocket UI</span>
+      </div>
+    </div>
+    <div id="trip-page"
+         bind:class_offstage="$trip_hidden" role="dialog" aria-label="自由行报价">
+      <div id="trip-phone" on:click="outside_price">
+        <div id="trip-scene" data-motion-source="trip-sheet" bind:class_offstage="$viewing_photos">
+          <carousel id="trip-photos" data-motion-layout="bounds" data-motion-key="destination"
+                    bind:value="$page" aspect="1.63636"
+                    tabindex="0" aria-label="切换目的地" on:change="select_trip">
+            <image src="{assets}peaks.jpg"/>
+            <image src="{assets}dunes.jpg"/>
+            <image src="{assets}island.jpg"/>
+          </carousel>
+          <div id="trip-shade" aria-hidden="true"/>
+        </div>
+        <div id="trip-toolbar" bind:class_offstage="$viewing_photos">
+          <button id="trip-back" class="trip-glass"
+                  on:click="close_trip" aria-label="返回看板">返回</button>
+          <button id="trip-appearance" class="trip-glass" on:click="open_appearance" aria-label="外观"
+                  icon-path="M12 3 A9 9 0 1 0 21 13 C15 16 8 9 12 3 Z M18 2 V8 M15 5 H21"/>
+          <button id="trip-enlarge" class="trip-glass" on:click="view_photos" aria-label="全屏查看风景"
+                  icon-path="M9 4 H4 V9 M15 4 H20 V9 M4 15 V20 H9 M20 15 V20 H15"/>
+          <button id="trip-where" class="trip-glass" on:click="find_destination"
+                  aria-label="搜索目的地">目的地</button>
+          <button id="trip-when" class="trip-glass" on:click="choose_dates"
+                  aria-label="选择出发和返程日期">选日期</button>
+        </div>
+        <div id="trip-viewer" role="dialog" aria-modal="true" aria-label="目的地风景"
+             bind:class_offstage="${!viewing_photos}">
+          <carousel id="trip-panorama" data-motion-layout="bounds" data-motion-key="destination"
+                    bind:value="$page" aspect="1.63636" tabindex="0"
+                    aria-label="滑动切换目的地" on:change="select_trip">
+            <image src="{assets}peaks.jpg"/>
+            <image src="{assets}dunes.jpg"/>
+            <image src="{assets}island.jpg"/>
+          </carousel>
+          <button id="trip-shrink" class="trip-glass" on:click="leave_photos" aria-label="退出全屏"
+                  icon-path="M6 6 L18 18 M18 6 L6 18"/>
+          <button id="guide-open" class="trip-glass" on:click="open_guide">旅行手册</button>
+          <div id="photo-caption" bind:class_entering="$viewing_photos">
+            <span id="photo-place" bind:text="$place"/>
+            <span id="photo-duration" bind:text="$duration"/>
+            <button id="photo-quote" on:click="leave_photos">查看行程</button>
+          </div>
+        </div>
+        <div id="trip-index-rail" aria-hidden="true" bind:class_viewing="$viewing_photos">
+          <div id="trip-index" data-motion-layout="position" bind:attr_data-page="$page">
+            <div id="trip-dot-0" class="trip-dot" data-motion-layout="bounds"/>
+            <div id="trip-dot-1" class="trip-dot" data-motion-layout="bounds"/>
+            <div id="trip-dot-2" class="trip-dot" data-motion-layout="bounds"/>
+          </div>
+        </div>
+        <div id="trip-gap" aria-hidden="true" bind:class_viewing="$viewing_photos"
+             bind:attr_data-stop="$sheet_stop"/>
+        <div id="trip-chrome" data-motion-layout="position">
+          <bottom-sheet id="trip-sheet" data-motion-source="trip-sheet"
+                        snap-points="34%,52%,83%" tabindex="0" aria-label="拖动调整行程面板" on:change="sheet_changed">
+            <span class="trip-kicker">POCKET   /   自由行</span>
+            <span id="trip-title" bind:text="$place"/>
+            <button id="trip-cost" aria-describedby="trip-breakdown" on:click="toggle_price"
+                    on:focus_in="hide_price" on:focus_out="hide_price">费用明细</button>
+            <span id="trip-duration" class="trip-secondary" bind:text="$duration"/>
+            <div id="trip-party-wrap">
+              <div class="trip-row">
+                <span id="trip-party">出行人数</span>
+                <span id="trip-unit" class="trip-secondary" bind:text="$unit"/>
+                <button id="trip-minus" class="trip-step" on:click="less" aria-label="减少一人">−</button>
+                <span id="trip-count" bind:text="$guests"/>
+                <button id="trip-plus" class="trip-step" on:click="more" aria-label="增加一人">+</button>
+              </div>
+            </div>
+            <div id="extras-wrap">
+              <button id="trip-extras" on:click="open_extras" bind:text="$extras_label"
+                      aria-label="选择航班与添加出行凭证"/>
+            </div>
+            <div id="trip-plan">
+              <span id="trip-plan-title">行程亮点</span>
+              <span id="trip-drag-label" class="trip-secondary">拖动排序</span>
+              <sortable-list id="trip-steps" tabindex="0" aria-label="调整行程顺序"
+                             bind:text="$plan" on:change="reorder_trip"/>
+            </div>
+          </bottom-sheet>
+          <div id="trip-footer">
+            <span id="trip-status" class="trip-secondary" role="status" bind:text="$status"/>
+            <span id="trip-currency">¥</span>
+            <number-flow id="trip-total" tabindex="-1" bind:text="$total" duration="285"/>
+            <button id="trip-reserve"
+                    bind:class_saved="$reserved" on:click="reserve" bind:text="$action"/>
+          </div>
+        </div>
+        <div id="guide-gesture" data-motion-source="guide-gesture" bind:class_offstage="${!reading}">
+          <div id="guide-scrim" aria-hidden="true"/>
+          <div id="guide-slide">
+            <div id="guide-page" role="dialog" aria-modal="true" aria-label="旅行手册"
+                 bind:attr_data-motion-run="$guide_run"
+                 on:animation_end="guide_settled">
+              <carousel id="guide-cover" bind:value="$page" aspect="1.63636" aria-hidden="true" inert="true"
+                        data-motion-source="guide-scroll" data-motion-axis="y">
+                <image src="{assets}peaks.jpg"/>
+                <image src="{assets}dunes.jpg"/>
+                <image src="{assets}island.jpg"/>
+              </carousel>
+              <div id="guide-scroll" tabindex="0" role="region" aria-label="目的地指南">
+                <div id="guide-spacer" aria-hidden="true"/>
+                <div id="guide-story">
+                  <span class="guide-label">POCKET   /   旅行手册</span>
+                  <span id="guide-title" bind:text="$place"/>
+                  <span id="guide-duration" bind:text="$duration"/>
+                  <div class="guide-rule"/>
+                  <span class="guide-heading">沿途三站</span>
+                  <div id="guide-stop-first" class="guide-stop">
+                    <div class="guide-link" aria-hidden="true"/>
+                    <span class="guide-number">01</span>
+                    <span id="guide-first" class="guide-name" bind:text="$guide_first"/>
+                    <span id="guide-line1" class="guide-copy" bind:text="$guide_line1"/>
+                    <span id="guide-line2" class="guide-copy" bind:text="$guide_line2"/>
+                  </div>
+                  <div id="guide-stop-second" class="guide-stop">
+                    <div class="guide-link" aria-hidden="true"/>
+                    <span class="guide-number">02</span>
+                    <span id="guide-second" class="guide-name" bind:text="$guide_second"/>
+                    <span id="guide-line3" class="guide-copy" bind:text="$guide_line3"/>
+                    <span id="guide-line4" class="guide-copy" bind:text="$guide_line4"/>
+                  </div>
+                  <div id="guide-stop-third" class="guide-stop">
+                    <span class="guide-number">03</span>
+                    <span id="guide-third" class="guide-name" bind:text="$guide_third"/>
+                    <span id="guide-line5" class="guide-copy" bind:text="$guide_line5"/>
+                    <span id="guide-line6" class="guide-copy" bind:text="$guide_line6"/>
+                  </div>
+                  <div id="guide-postcard">
+                    <span class="guide-label">留一张照片</span>
+                    <span id="guide-time" bind:text="$guide_timing"/>
+                    <span id="guide-tip" bind:text="$guide_tip"/>
+                  </div>
+                  <span class="guide-heading">随身带上</span>
+                  <span id="guide-kit" bind:text="$guide_kit"/>
+                </div>
+              </div>
+              <div id="guide-heading" aria-hidden="true" data-motion-source="guide-scroll" data-motion-axis="y">
+                <div id="guide-glass"/>
+                <span id="guide-compact" bind:text="$place"/>
+              </div>
+              <div id="guide-meter" aria-hidden="true" data-motion-source="guide-scroll" data-motion-axis="y"/>
+              <button id="guide-back" class="trip-glass" on:click="close_guide" aria-label="返回相册"
+                      icon-path="M15 5 L8 12 L15 19"/>
+            </div>
+          </div>
+        </div>
+        <tooltip id="trip-breakdown" anchor="trip-cost" side="top" focusable="false"
+                 bind:attr_data-open="$price_open" bind:text="$breakdown"/>
+        <div id="trip-notices">
+          <toast id="trip-result" class="trip-toast" type="success" duration="2900"
+                 tabindex="-1" bind:value="$feedback"/>
+          <toast id="trip-undo" class="trip-toast" type="success" duration="5400"
+                 action="撤销" tabindex="0" bind:value="$order_feedback"
+                 bind:attr_data-key="$order_revision" on:submit="undo_order"/>
+        </div>
+      </div>
+      <div id="extras-veil" class="picker-veil" role="dialog" aria-modal="true" aria-label="航班与凭证"
+           bind:class_offstage="${!preparing}">
+        <div id="extras-card" class="picker-card">
+          <span class="picker-title">航班与凭证</span>
+          <button id="extras-done" class="picker-cancel" on:click="close_extras">完成</button>
+          <span id="extras-note" class="trip-secondary">点表头排序，再点已选航班可取消</span>
+          <data-table id="trip-flights" tabindex="0" aria-label="可选航班，票价按人计算"
+                      value-column="fare" bind:value="$flight" on:change="pick_flight">
+            <column field="flight" title="航班" width="40"/>
+            <column field="time" title="出发" width="29"/>
+            <column field="fare" title="单价" width="31" sort="number" prefix="¥"/>
+            <row value="LK 207"><cell>LK 207</cell><cell>08:40</cell><cell>1680</cell></row>
+            <row value="NV 318"><cell>NV 318</cell><cell>10:15</cell><cell>1240</cell></row>
+            <row value="QT 902"><cell>QT 902</cell><cell>13:30</cell><cell>2060</cell></row>
+            <row value="LK 211"><cell>LK 211</cell><cell>19:05</cell><cell>1420</cell></row>
+          </data-table>
+          <span id="flight-summary" role="status" bind:text="$flight_summary"/>
+          <dropzone id="trip-proof" tabindex="0" label="添加出行凭证" locale="zh-CN"
+                    accept=".jpg,.jpeg,.png" max-bytes="10000000" on:change="proof_changed"/>
+          <span id="proof-note" class="trip-secondary">仅核对文件名和大小，不读取或上传图片</span>
+        </div>
+      </div>
+      <div id="places-veil" class="picker-veil" role="dialog" aria-modal="true" aria-label="切换目的地"
+           bind:class_offstage="${!finding}">
+        <div id="places-card" class="picker-card">
+          <span class="picker-title">目的地</span>
+          <button id="places-cancel" class="picker-cancel" on:click="cancel_picker">取消</button>
+          <command-palette id="trip-commands" tabindex="0" aria-label="搜索目的地"
+                           placeholder="搜索目的地或体验" empty="没有匹配的行程"
+                           bind:value="$trip_query" on:submit="select_trip">
+            <command value="0" label="雪山漫游" keywords="xueshan snow mountains 徒步 冰川" hint="6 天 5 晚   ·   冰川徒步"
+                     src="{assets}peaks.jpg" aspect="1.63636"/>
+            <command value="1" label="沙漠观星" keywords="shamo desert stars 沙丘 露营" hint="4 天 3 晚   ·   星空露营"
+                     src="{assets}dunes.jpg" aspect="1.63636"/>
+            <command value="2" label="海岛假日" keywords="haidao island sea 潜水 浮潜" hint="5 天 4 晚   ·   海湾浮潜"
+                     src="{assets}island.jpg" aspect="1.63636"/>
+          </command-palette>
+        </div>
+      </div>
+      <div id="dates-veil" class="picker-veil" role="dialog" aria-modal="true" aria-label="行程日期"
+           bind:class_offstage="${!dating}">
+        <div id="dates-card" class="picker-card">
+          <span class="picker-title">行程日期</span>
+          <button id="dates-cancel" class="picker-cancel" on:click="cancel_picker">取消</button>
+          <span id="dates-note" class="trip-secondary">最多 14 晚，每增减一晚每人增减 ¥280</span>
+          <date-range id="trip-dates" tabindex="0" aria-label="选择出发和返程日期"
+                      min-date="2027-01-01" max-date="2028-12-31" max-nights="14" locale="zh-CN"
+                      on:change="set_dates"/>
+        </div>
+      </div>
+      <div id="trip-veil" role="dialog" aria-modal="true" aria-label="确认模拟预订"
+           bind:class_offstage="${!verifying}">
+        <div id="trip-verify">
+          <span id="verify-title">确认预订</span>
+          <button id="verify-cancel" on:click="cancel_verify">取消</button>
+          <span id="verify-info" class="trip-secondary">演示验证码  728 416</span>
+          <input-otp id="verify-code" length="6" tabindex="0" aria-label="六位演示验证码"
+                     bind:value="$code" bind:class_invalid="$invalid_code"
+                     on:change="edit_code" on:submit="confirm_trip"/>
+          <span id="verify-feedback" role="status" bind:text="$code_hint" bind:class_invalid="$invalid_code"/>
+          <button id="verify-submit" on:click="confirm_trip">验证并预订</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="appearance-veil" class="picker-veil" role="dialog" aria-modal="true" aria-label="外观"
+         bind:class_offstage="${!choosing_appearance}" bind:attr_data-motion-run="$appearance_run"
+         on:animation_end="appearance_settled">
+      <div id="appearance-card" class="picker-card">
+        <span class="picker-title">外观</span>
+        <button id="appearance-done" class="picker-cancel" on:click="close_appearance">完成</button>
+        <tabs id="appearance-mode" class="mobile-segments" variant="segmented" tabindex="0"
+              aria-label="选择外观" bind:selected="$appearance" on:change="set_appearance">
+          <tab id="system" title="跟随系统"/>
+          <tab id="light" title="浅色"/>
+          <tab id="dark" title="深色"/>
+        </tabs>
+        <span id="appearance-note" class="trip-secondary">应用到整个界面，本次使用期间有效</span>
+      </div>
+    </div>
+  </main>
+</ui>

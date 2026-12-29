@@ -25,7 +25,7 @@ ToadStudio now lives in the Lucid repository under `ToadStudio/`.
 - **Styles** use native presets and Tailwind utilities. Presets contain ordered
   assignments and conditions for tags, IDs, classes, attributes, states and ancestry.
   Both feed the same Element tree and property registry. The desktop SDK accepts native style presets through
-  `DesktopApplicationBuilder::native_styles` or `Box::load_native_styles`.
+  `DesktopApplicationBuilder::style_layer` or `Box::load_style_layer`.
 - **Toad** controllers receive typed event snapshots and request bounded
   UI mutations and service commands. The architecture keeps Element pointers,
   renderer access, and GPU resources in the native host.
@@ -52,6 +52,10 @@ The current implementation and remaining work follow these ownership rules.
 | Programmable effects | Released gCanvas shader assets, Shader/Material image tint, and isolated Gaussian layers | Broader backend effect coverage and resource contracts ([#414](https://github.com/qigao/gUIKits/issues/414)) |
 
 See the [architecture](gUIkits/docs/ARCHITECTURE.md),
+[next SDK migration guide](gUIkits/docs/APP_MIGRATION.md),
+[standalone C++ Motion library](gUIkits/modules/motion/README.md),
+[gestures and navigation](gUIkits/modules/interaction/README.md),
+[motion design](gUIkits/docs/MOTION_DESIGN.md),
 [XML/CSS/Toad decision](gUIkits/docs/XML_CSS_TOAD_ARCHITECTURE.md),
 [desktop design](gUIkits/docs/GUIKITS_DESKTOP_DESIGN.md),
 [controller design](gUIkits/docs/TOAD_CONTROLLER_DESIGN.md), and
@@ -62,12 +66,17 @@ The application umbrella is [#1](https://github.com/qigao/gUIKits/issues/1).
 
 ## Major modules
 
-- `gUIkits/`: declarative UI, widgets, native styles, text, events, and application/controller runtime.
-- `shared/`: graphics adapters, scene primitives, layout, and expression evaluation.
+- [`gUIkits/`](gUIkits/README.md): declarative UI, widgets, native styles, text, events, and application/controller runtime. See the [source and test map](gUIkits/README.md#source-and-test-map) to locate a feature.
+- [`shared/`](shared/README.md) contains graphics backends, the scene tree, layout,
+  expressions, the task runtime and Markdown support.
 - gView provides gCanvas for native rendering and windows, gLayout for graph layout, and Tango for terminal UI. [gView repository](https://github.com/qigao/gView)
-- `shared/markdown/`: the gUIkits forwarding adapter for SaltsBase's canonical C11
-  Markdown parser, plus the UI/CMeta semantic projection.
-- `charts/`: domain chart languages/renderers and reusable XML ChartFrame shells via `UiDocument` Fragment/Slot composition; plot/widgets remain native. See the [Mermaid documentation](charts/mermaid/README.md) and [chart composition design](gUIkits/docs/CHART_UI_DOCUMENT_COMPOSITION_DESIGN.md).
+- [`shared/markdown/`](shared/markdown/README.md) provides the SaltsBase
+  Markdown adapter, UI/CMeta projection and desktop renderer.
+- [`openui/`](openui/README.md) maps streaming Markdown and OpenUI Lang to native
+  gUIkits controls and gCharts plots.
+- [`charts/`](charts/README.md) contains the gChart engine, Mermaid, DOT,
+  Infographic and reusable chart frames. See the [Mermaid guide](charts/mermaid/README.md)
+  and [chart composition design](gUIkits/docs/CHART_UI_DOCUMENT_COMPOSITION_DESIGN.md).
 
 
 ## Shared C++ namespaces
@@ -109,51 +118,80 @@ slate exec restore-gcanvas
 slate exec restore-sdks -- --sdk build/sdk/windows-llvm-mingw-x64 --profile windows-llvm-mingw-x64 --packages salts-base cmeta salts-utils toad
 slate exec restore-dependencies -- --triplet=qigao-x64-windows-llvm-mingw --host-triplet=qigao-x64-windows-llvm-mingw --overlay-triplets=C:/tools/vcpkg-cache/triplets
 
-slate doctor --preset release-mingw
-slate build --preset release-mingw
-slate test --preset release-mingw
+slate doctor --preset windows-llvm-mingw
+slate build --preset windows-llvm-mingw
+slate test --preset windows-llvm-mingw
 ```
 
-Use `slate test --preset release-mingw --list` to see the registered tests,
+Use `slate test --preset windows-llvm-mingw --list` to see the registered tests,
 or add `--label charts`, `--label tango`, or `--label xml-runtime` to run
 a suite. GPU tests use a display and a compatible Vulkan driver.
+
+Slate presets select the OS and compiler. Omit `--preset` for automatic host
+selection (`native`), or choose `windows-llvm-mingw`, `linux-clang`,
+`macos-clang`, `android-ndk-arm64` or `ios-clang-arm64`. Choose applications
+with `--target`. See [build options and migration](tools/slate/README.md)
+for media, iOS renderers, Lucid and Linux sanitizers.
 
 ### Desktop SDK
 
 Restore the [gView v0.0.18 SDK](https://github.com/qigao/gView/releases/tag/v0.0.18)
 with `slate exec restore-gcanvas`. On Windows, set `GCANVAS_SDK_ROOT` to
 `build/dependencies/gcanvas-sdk-0.0.18/windows-x64`. Update any existing
-local override when upgrading.
+local override when upgrading. The desktop host requires `Window::refresh_rate_hz()`,
+`Window::is_minimized()` and Vulkan device leases in the gCanvas SDK.
 
 The prebuilt SDK uses Vulkan for rendering and GLFW for windowing, input
 and surface creation. The SDK checker rejects Windows builds carrying an
 OpenGL backend or GLAD.
 
-Use the `desktop-sdk` preset for distribution. It omits text stylesheet loading
-and CSS emission. The in-tree regression build also compiles the text reader
-under `gUIkits/tests/fixtures` to exercise historical rendering fixtures.
-Install into a fresh prefix when moving from a previous SDK. The three
+Use the same platform preset for development and SDK distribution.
+See the [style migration guide](gUIkits/docs/APP_MIGRATION.md#原生样式迁移)
+for the new loading, replacement and error handling APIs.
+Install into a fresh prefix when moving from a previous SDK. The
 public shared libraries have matching `share/slate/<target>/pkg.json` files.
 Link the targets used by your application and deploy their runtime dependencies.
 
 ```powershell
-slate install --preset desktop-sdk --targets gUIkits gCharts markdown --components runtime,dev --prefix out/desktop-sdk/windows-x64
+slate install --preset windows-llvm-mingw --targets gUIkits gUIkits_presets gUIkits_toad gUIkits_platform gUIkits_host gcanvas_renderer gCharts markdown openui --components runtime,dev --prefix out/desktop-sdk/windows-x64
 python tools/slate/check_shared_sdk.py out/desktop-sdk/windows-x64
 ```
 
 | Target | Provides |
 | --- | --- |
-| `gUIkits` | Widgets, styling, controllers, services, Toad bindings and desktop window host |
+| `gUIkits` | Element tree, XML, binding, layout, styling, [component groups](gUIkits/docs/APP_MIGRATION.md#选择组件), desktop controls and application lifecycle |
+| `gUIkits_motion` | Static timeline and spring functions for direct animation sampling |
+| `gcanvas_renderer` | Optional static adapter for a caller-owned gCanvas context. Install it explicitly for offscreen rendering tests. |
+| `gUIkits_presets` | Optional static library for [DaisyUI, shadcn and Mobile UI](gUIkits/modules/presets/) |
+| `gUIkits_toad` | Optional Toad script adapter |
+| `gUIkits_platform` | Default application dependency. Desktop packages link the static host and load the shared UI core. |
+| `gUIkits_host` | Shared desktop host with gCanvas input and window binding |
+| `gUIkits_host_static` | Desktop implementation selected by `gUIkits_platform` |
 | `gCharts` | Charts, Infographic, Mermaid and DOT, including the existing `gChart` C++ API |
-| `markdown` | Native Markdown preview with local images and on-demand charts |
+| `markdown` | [Desktop Markdown](shared/markdown/README.md#native-preview) with local images, diagrams and streaming charts |
+| `openui` | [Streaming agent responses](openui/README.md) with OpenUI Lang, Markdown, gUIkits controls and gCharts |
+
+Link `openui` and include `<openui/openui.h>`. `openui::Stream`
+accepts UTF-8 chunks and publishes immutable snapshots. Pass a Box and an
+empty element to mount it in an existing desktop application. To try a
+[complete document](openui/docs/agent_streaming_ui/streaming.md), run
+[`guikits_agent_stream --markdown`](openui/examples/agent_stream/README.md#stream-a-markdown-document).
+
+Link one host per desktop app. Use `gUIkits_platform` for the default host or
+`gUIkits` and `gUIkits_host` for a shared host. Keep UI plugins on `gUIkits` so the app owns
+the window. The SDK command above includes both choices for distribution.
+
+Within this workspace, Android and iOS arm64 select their native presentation
+adapters and a static UI core through the same `gUIkits_platform` target.
+See [mobile linking](gUIkits/docs/MOBILE_PORTING.md#define-the-shared-screen).
 
 Link the `gCharts` target and include the specific headers you use, such as
 `<gChart/gChart.h>` for the chart API or `<gChart/markdown_chart.h>` for
 the Markdown factories in `gChart::api`.
 
-Internal static libraries stay in the build directory. Windows development
-files include MinGW import libraries (`*.dll.a`). DaisyUI and shadcn ship as native
-preset data under `share/gUIkits`. Lucid embeds these assets in ToadStudio.
+The SDK includes the standalone `gUIkits_motion` archive and `gUIkits_interaction` headers. Windows development
+files include MinGW import libraries (`*.dll.a`). Applications using the optional
+style layers must link `gUIkits_presets` and rebuild when migrating from an earlier SDK.
 
 For Windows deployment, let Slate resolve the runtime dependencies from
 the matching gCanvas, Salts and Toad SDKs. Copying only this SDK's `bin`
@@ -179,9 +217,8 @@ Consumers import the installed `share/slate/<target>/pkg.json` files.
 - Tango's source and native tests live in gView. From that checkout, run
   `slate test --preset tango-mingw --label tango` on Windows or use the `tango`
   preset on Linux and macOS. gUIkits uses the installed Tango SDK for its integration tests.
-- Run the highlighter loader with `slate test --root gUIkits/tests/highlighter_loader_contract`.
-- Linux CI uses `slate test --preset linux-asan --label xml-runtime` after
-  restoring the Linux SDKs and vcpkg packages. The same preset supports the
+- Linux CI uses `slate exec with-options -- test --preset linux-clang --sanitize address,undefined --label xml-runtime` after
+  restoring the Linux SDKs and vcpkg packages. The same command supports the
   `flowchart`, `parser`, `animation`, `unicode`, and `measurement` labels.
   [Linux CI setup](.github/workflows/runtime-conformance.yml)
 
@@ -193,8 +230,8 @@ printed by the restore command. Use the matching SaltsBase and CMeta SDKs
 pinned in [`tools/slates/SDKReleases.json`](tools/slates/SDKReleases.json).
 
 The root `vcpkg.json` pins the remaining native packages.
-`slate exec restore-dependencies` stages the MIR
-and Tree-sitter CLI overlays from the vcpkg-cache revision in
+`slate exec restore-dependencies` stages the Tree-sitter CLI overlay from the
+vcpkg-cache revision in
 [`tools/slates/SharedPorts.json`](tools/slates/SharedPorts.json) and then runs vcpkg.
 
 | SDK | Environment root |

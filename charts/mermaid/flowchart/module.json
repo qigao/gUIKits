@@ -13,22 +13,23 @@
       "private": {
         "deps": [
           "vector_geometry",
-          "gUIkits_widgets",
+          "gUIkits",
           "mermaid_flowchart_layout",
           "chart_ui"
         ],
         "includeDirs": [
-          "src"
+          "src/layout",
+          "src/renderer"
         ]
       },
       "sources": {
         "files": [
           "$builddir/generated/charts/mermaid/flowchart/flowchart_lexer_gen.c",
           "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.c",
-          "src/flowchart_parser_wrapper.c",
-          "src/flowchart_renderer.cpp",
-          "src/guikits_flowchart.cpp",
-          "src/flowchart_curve.cpp"
+          "src/parser/flowchart_parser_wrapper.c",
+          "src/renderer/flowchart_renderer.cpp",
+          "src/ui/guikits_flowchart.cpp",
+          "src/renderer/flowchart_curve.cpp"
         ]
       },
       "variants": [
@@ -54,12 +55,13 @@
       },
       "private": {
         "includeDirs": [
-          "include"
+          "include",
+          "../../common"
         ]
       },
       "sources": {
         "files": [
-          "src/flowchart_layout.cpp"
+          "src/layout/flowchart_layout.cpp"
         ]
       }
     },
@@ -76,7 +78,7 @@
           "name": "flowchart_parser_gen_grammar",
           "builtin": "copy_if_different",
           "inputs": [
-            "src/flowchart_parser.y"
+            "src/parser/flowchart_parser.y"
           ],
           "outputs": [
             "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.y"
@@ -105,10 +107,10 @@
           "args": [
             "-o",
             "$builddir/generated/charts/mermaid/flowchart/flowchart_lexer_gen.c",
-            "$moduledir/src/flowchart_lexer.re"
+            "$moduledir/src/parser/flowchart_lexer.re"
           ],
           "inputs": [
-            "src/flowchart_lexer.re",
+            "src/parser/flowchart_lexer.re",
             "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.h"
           ],
           "outputs": [
@@ -122,7 +124,7 @@
     "flowchart_guikits_test": {
       "private": {
         "deps": [
-          "gUIkits_widgets",
+          "gUIkits",
           "mermaid_flowchart",
           "chart_ui",
           "scene",
@@ -264,7 +266,7 @@
           "mermaid_flowchart_generated"
         ],
         "includeDirs": [
-          "src"
+          "src/parser"
         ],
         "defines": {
           "FLOWCHART_PARSER_ONLY": "1"
@@ -275,7 +277,7 @@
           "tests/ci_smoke.c",
           "$builddir/generated/charts/mermaid/flowchart/flowchart_lexer_gen.c",
           "$builddir/generated/charts/mermaid/flowchart/flowchart_parser_gen.c",
-          "src/flowchart_parser_wrapper.c"
+          "src/parser/flowchart_parser_wrapper.c"
         ]
       },
       "variants": [

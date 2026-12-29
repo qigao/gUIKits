@@ -1,21 +1,19 @@
-name: Markdown highlighter loader portability
+name: Markdown highlighter portability
 
 on:
   pull_request:
     paths:
-      - "gUIkits/src/highlighters/**"
-      - "gUIkits/src/syntax_highlighter.cpp"
+      - "gUIkits/src/text/syntax_highlighter.cpp"
       - "gUIkits/include/gUIkits/syntax_highlighter.h"
-      - "gUIkits/tests/highlighter_loader_contract/**"
+      - "gUIkits/tests/text/highlighter/**"
       - ".github/workflows/markdown-highlighter-loader.yml"
       - ".github/actions/setup-slate/**"
   push:
     branches: [master]
     paths:
-      - "gUIkits/src/highlighters/**"
-      - "gUIkits/src/syntax_highlighter.cpp"
+      - "gUIkits/src/text/syntax_highlighter.cpp"
       - "gUIkits/include/gUIkits/syntax_highlighter.h"
-      - "gUIkits/tests/highlighter_loader_contract/**"
+      - "gUIkits/tests/text/highlighter/**"
       - ".github/workflows/markdown-highlighter-loader.yml"
       - ".github/actions/setup-slate/**"
   workflow_dispatch:
@@ -29,7 +27,7 @@ concurrency:
 
 jobs:
   highlighter-loader:
-    name: DSO loader / ${{ matrix.os }}
+    name: Highlighter factory / ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -60,13 +58,13 @@ jobs:
       - uses: ./.github/actions/setup-slate
         with:
           profile: ${{ matrix.profile }}
-      - name: Test the C11 provider and C++17 loader
+      - name: Test highlighter replacement and ownership
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
-          slate test --root gUIkits/tests/highlighter_loader_contract 2>&1 | tee build/highlighter-loader.log
-      - name: Preserve exact-head DSO evidence
+          slate test --root gUIkits/tests/text/highlighter --target test_highlighter_factory 2>&1 | tee build/highlighter-loader.log
+      - name: Save highlighter test log
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -88,16 +86,16 @@ jobs:
       - uses: ./.github/actions/setup-slate
         with:
           profile: linux-x64
-      - name: Test the loader and provider with ThreadSanitizer
+      - name: Test highlighter replacement with ThreadSanitizer
         shell: bash
         env:
           TSAN_OPTIONS: halt_on_error=1:exitcode=66:report_signal_unsafe=1:second_deadlock_stack=1
         run: |
           set -euo pipefail
           mkdir -p build
-          slate test --root gUIkits/tests/highlighter_loader_contract --preset tsan \
+          slate test --root gUIkits/tests/text/highlighter --target test_highlighter_factory_tsan \
             2>&1 | tee build/highlighter-loader-tsan.log
-      - name: Preserve exact-head TSan evidence
+      - name: Save ThreadSanitizer log
         if: always()
         uses: actions/upload-artifact@v4
         with:

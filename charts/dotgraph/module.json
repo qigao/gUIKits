@@ -17,12 +17,12 @@
           "dotgraph_layout"
         ],
         "includeDirs": [
-          "src"
+          "src/layout"
         ]
       },
       "sources": {
         "files": [
-          "src/dotgraph_renderer.cpp"
+          "src/renderer/dotgraph_renderer.cpp"
         ]
       },
       "variants": [
@@ -49,14 +49,14 @@
       },
       "private": {
         "includeDirs": [
-          "src"
+          "src/parser"
         ]
       },
       "sources": {
         "files": [
           "$builddir/generated/charts/dotgraph/dotgraph_lexer_gen.c",
           "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.c",
-          "src/dotgraph_parser_wrapper.c"
+          "src/parser/dotgraph_parser_wrapper.c"
         ]
       },
       "preTasks": [
@@ -64,7 +64,7 @@
           "name": "dotgraph_parser_gen_grammar",
           "builtin": "copy_if_different",
           "inputs": [
-            "src/dotgraph_parser.y"
+            "src/parser/dotgraph_parser.y"
           ],
           "outputs": [
             "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.y"
@@ -93,10 +93,10 @@
           "args": [
             "-o",
             "$builddir/generated/charts/dotgraph/dotgraph_lexer_gen.c",
-            "$moduledir/src/dotgraph_lexer.re"
+            "$moduledir/src/parser/dotgraph_lexer.re"
           ],
           "inputs": [
-            "src/dotgraph_lexer.re",
+            "src/parser/dotgraph_lexer.re",
             "$builddir/generated/charts/dotgraph/dotgraph_parser_gen.h"
           ],
           "outputs": [
@@ -138,8 +138,8 @@
       },
       "sources": {
         "files": [
-          "src/guikits_dotgraph.cpp",
-          "src/guikits_dotgraph_snapshot.cpp"
+          "src/ui/guikits_dotgraph.cpp",
+          "src/ui/guikits_dotgraph_snapshot.cpp"
         ]
       },
       "variants": [
@@ -165,12 +165,13 @@
       },
       "private": {
         "includeDirs": [
-          "include"
+          "include",
+          "../common"
         ]
       },
       "sources": {
         "files": [
-          "src/dotgraph_layout.cpp"
+          "src/layout/dotgraph_layout.cpp"
         ]
       }
     }
@@ -179,7 +180,8 @@
     "dotgraph_parser_test": {
       "private": {
         "deps": [
-          "dotgraph_parser", "gUIkits_widgets",
+          "dotgraph_parser",
+          "gUIkits",
           "dotgraph",
           "guikits_dotgraph",
           "tinytest"
@@ -213,7 +215,7 @@
     "test_dotgraph_ui_xml": {
       "private": {
         "deps": [
-          "gUIkits_widgets",
+          "gUIkits",
           "guikits_dotgraph",
           "chart_ui",
           "scene",

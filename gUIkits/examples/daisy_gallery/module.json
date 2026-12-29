@@ -9,7 +9,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "catalog.cpp"] },
       "private": {
-        "deps": ["release_link", "gUIkits_widgets", "pugixml", "daisy_nativefiledialog"],
+        "deps": ["release_link", "gUIkits_presets", "gUIkits_platform", "gUIkits_toad", "pugixml", "daisy_nativefiledialog"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -32,10 +32,10 @@
           "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.xml"]
         },
         {
-          "name": "stage_daisy_gallery_styles",
+          "name": "stage_daisy_gallery_css",
           "builtin": "copy_if_different",
-          "inputs": ["gallery.styles.json"],
-          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.styles.json"]
+          "inputs": ["gallery.css"],
+          "outputs": ["$builddir/bin/daisy_gallery_assets/gallery.css"]
         },
         {
           "name": "stage_daisy_gallery_toad",
@@ -61,7 +61,7 @@
           { "from": "$root/gUIkits/assets/daisyui/catalog.json", "to": "bin/daisy_gallery_assets" },
           { "from": "components.xml", "to": "bin/daisy_gallery_assets" },
           { "from": "gallery.xml", "to": "bin/daisy_gallery_assets" },
-          { "from": "gallery.styles.json", "to": "bin/daisy_gallery_assets" },
+          { "from": "gallery.css", "to": "bin/daisy_gallery_assets" },
           { "from": "gallery.toad", "to": "bin/daisy_gallery_assets" },
           { "from": "$root/gUIkits/examples/fonts/studio-code-sc.otf", "to": "bin/daisy_gallery_assets" },
           { "from": "$root/gUIkits/examples/fonts/OFL-Noto.txt", "to": "bin/daisy_gallery_assets" }
@@ -75,7 +75,9 @@
       "sources": { "files": ["test_interactions.cpp", "catalog.cpp"] },
       "private": {
         "deps": [
-          "gUIkits_widgets",
+          "gUIkits_presets",
+          "gUIkits_platform",
+          "gUIkits_toad",
           "pugixml",
           "daisy_nativefiledialog"
         ],

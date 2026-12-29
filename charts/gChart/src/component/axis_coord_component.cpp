@@ -183,9 +183,26 @@ void renderGridAndAxes(RenderContext& ctx) {
         const std::string lblFmt = lblModel.getString("formatter", "", true);
         const zr::Color lblCol = lblModel.getColor("color", true).value_or(axisLabelColor);
 
-        const std::size_t stride = ticks.size() > 1
+        std::size_t stride = ticks.size() > 1
             ? static_cast<std::size_t>((std::max)(1.0, std::ceil(static_cast<double>(ticks.size()) / (std::max)(2.0, static_cast<double>(rect.width) / 48.0))))
             : 1;
+        if (showLabel && xAxis->type() == AxisType::Category && ticks.size() > 1 &&
+            std::abs(lblRotateDeg) <= 0.1f && lblFmt.empty() && !(ctx.formatters && ctx.formatters->axisLabel)) {
+            // Category centers are evenly spaced. Fit the actual text at
+            // that spacing, including short CJK names and emoji labels.
+            const float spacing = std::abs(ticks[1].coord - ticks[0].coord);
+            if (spacing > 0 && std::isfinite(spacing)) {
+                zr::Text measure;
+                measure.style.fontSize = lblSize;
+                float widest = 0;
+                for (const auto& tick : ticks) {
+                    measure.text = tick.label;
+                    widest = (std::max)(widest, measure.estimatedWidth());
+                }
+                const double needed = std::ceil((widest + 8.0) / spacing);
+                stride = static_cast<std::size_t>(std::clamp(needed, 1.0, static_cast<double>(ticks.size())));
+            }
+        }
 
         for (std::size_t i = 0; i < ticks.size(); ++i) {
             const auto& tk = ticks[i];
@@ -444,7 +461,7 @@ void renderPolarAxes(RenderContext& ctx) {
     const zr::Color labelCol = ctx.ecModel.axisLabelColor();
 
     for (const auto& pc : polars) {
-        if (pc.radiusAxis) {
+        if (pc.radiusAxis && (!pc.radiusAxis->model || pc.radiusAxis->model->getBool("show", true, true))) {
             for (const auto& tk : pc.radiusAxis->getTicksCoords()) {
                 if (tk.coord <= 0.5f) continue;
                 auto* ring = group->addNew<zr::Circle>();
@@ -454,7 +471,7 @@ void renderPolarAxes(RenderContext& ctx) {
                 ring->style.lineWidth = 1.0f;
             }
         }
-        if (pc.angleAxis) {
+        if (pc.angleAxis && (!pc.angleAxis->model || pc.angleAxis->model->getBool("show", true, true))) {
             for (const auto& tk : pc.angleAxis->getTicksCoords()) {
                 const float x1 = pc.cx + pc.r * std::cos(tk.coord);
                 const float y1 = pc.cy + pc.r * std::sin(tk.coord);

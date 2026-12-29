@@ -8,7 +8,7 @@
 #ifndef GUIKITS_STREAM_SCROLL_FOLLOW_H
 #define GUIKITS_STREAM_SCROLL_FOLLOW_H
 
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #include <algorithm>
 #include <cmath>
 

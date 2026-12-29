@@ -1,3 +1,4 @@
+#include <gUIkits/components/registry.h>
 #include "dashboard.h"
 
 #include <gChart/chart_data_service.h>
@@ -6,11 +7,11 @@
 #include <gUIkits/application_toad.h>
 #include <gUIkits/binding_runtime.h>
 #include <gUIkits/service_registry.h>
-#include <gUIkits/shadcn.h>
+#include <gUIkits/presets/shadcn.h>
 #include <gUIkits/text_value_widget.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/select_widget.h>
-#include <gUIkits/widgets/table_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/select_widget.h>
+#include <gUIkits/components/table_widget.h>
 
 #include <algorithm>
 #include <array>
@@ -208,16 +209,16 @@ std::string build_dashboard_bundle(std::string_view range, uint64_t tick) {
       {"xAxis", Option{{"type", "category"}, {"data", Option::array({"Jan", "Feb", "Mar", "Apr", "May", "Jun"})}}},
       {"yAxis", Option{{"type", "value"}}},
       {"series", Option::array({
-          Option{{"name", "Enterprise"}, {"type", "bar"}, {"data", Option::array({
+          Option{{"name", "Enterprise"}, {"type", "bar"}, {"universalTransition", true}, {"data", Option::array({
               Option{{"id", "jan"}, {"name", "Jan"}, {"value", Option::array({0, wave_value(tick, 0, rev_base[0], scale, 16.0)})}},
               Option{{"id", "feb"}, {"name", "Feb"}, {"value", Option::array({1, wave_value(tick, 1, rev_base[1], scale, 16.0)})}},
               Option{{"id", "apr"}, {"name", "Apr"}, {"value", Option::array({3, wave_value(tick, 3, rev_base[3], scale, 16.0)})}}
           })}},
-          Option{{"name", "Pro"}, {"type", "bar"}, {"data", Option::array({
+          Option{{"name", "Pro"}, {"type", "bar"}, {"universalTransition", true}, {"data", Option::array({
               Option{{"id", "mar"}, {"name", "Mar"}, {"value", Option::array({2, wave_value(tick, 2, rev_base[2], scale, 16.0)})}},
               Option{{"id", "may"}, {"name", "May"}, {"value", Option::array({4, wave_value(tick, 4, rev_base[4], scale, 16.0)})}}
           })}},
-          Option{{"name", "Scale"}, {"type", "bar"}, {"data", Option::array({
+          Option{{"name", "Scale"}, {"type", "bar"}, {"universalTransition", true}, {"data", Option::array({
               Option{{"id", "jun"}, {"name", "Jun"}, {"value", Option::array({5, wave_value(tick, 5, rev_base[5], scale, 16.0)})}}
           })}}
       })}
@@ -322,6 +323,7 @@ public:
   }
 
   const char *type_name() const override { return "BundleSyncWidget"; }
+  bool needs_frame_update(const Element &) const override { return false; }
   void emit_render_commands(const Element &, RenderCommandList &) override {}
   const std::string &text_value() const override { return value_; }
 
@@ -457,14 +459,11 @@ void wire_bindings(Box &box) {
 void check(const GCanvasWindowHostResult &result) {
   if (result) return;
   std::string message = result.error.message + " " + result.error.application_error.message;
-  for (const auto &diag : result.error.application_error.css_diagnostics) {
-    message += "\n" + diag.selector + " " + diag.property + " " + diag.message;
-  }
   throw std::runtime_error(message);
 }
 
 std::unique_ptr<GCanvasWindowHost> open(const fs::path &assets, int width, int height, bool visible) {
-  auto registry = WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   if (const auto err = registry.register_widget(
           "bundle-sync",
           [](const UiNodeDefinition &) { return std::make_unique<BundleSyncWidget>(); },
@@ -500,7 +499,8 @@ std::unique_ptr<GCanvasWindowHost> open(const fs::path &assets, int width, int h
   DesktopApplicationBuilder builder;
   builder.xml_entry(read_asset(assets / "shadcn-dashboard.xml"))
       .widget_registry(std::move(registry))
-      .native_styles(shadcn_styles()).native_styles(read_asset(assets / "shadcn-dashboard.styles.json"))
+      .style_layer(shadcn_style_layer())
+      .css_entry(read_asset(assets / "shadcn-dashboard.css"))
       .services(std::move(built_services.registry),
                 {{std::string(gChart::api::kChartDataCapability)},
                  {std::string(gChart::api::kChartDataCapability)}})
@@ -525,6 +525,7 @@ std::unique_ptr<GCanvasWindowHost> open(const fs::path &assets, int width, int h
       .binding_input_string("chart_mode", "2d")
       .binding_input_string("chart_selection", "Click a bar to inspect")
       .binding_input_string("dashboard_bundle", "")
+      .binding_input_string("chart_run", "initial")
       .binding_input_string("revenue_rows", "")
       .binding_input_string("channel_rows", "")
       .binding_input_string("traffic_rows", "")
@@ -545,14 +546,12 @@ std::unique_ptr<GCanvasWindowHost> open(const fs::path &assets, int width, int h
   config.window.height = height;
   config.window.visible = visible;
   config.window.backend = gcanvas::Backend::Vulkan;
-  config.frame_mode = GCanvasWindowHostFrameMode::Continuous;
+  config.frame_mode = GCanvasWindowHostFrameMode::Adaptive;
+  config.adaptive_idle_interval_seconds = .1; // Toad live data timer.
 
   auto built = GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {
     std::string message = built.error.message + " " + built.error.application_error.message;
-    for (const auto &diag : built.error.application_error.css_diagnostics) {
-      message += "\n" + diag.selector + " " + diag.property + " " + diag.message;
-    }
     throw std::runtime_error(message);
   }
 

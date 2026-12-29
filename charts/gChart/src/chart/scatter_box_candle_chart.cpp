@@ -20,6 +20,7 @@ void renderScatter(const SeriesModel& seriesModel, RenderContext& ctx, bool isEf
     const std::string cs = seriesModel.coordinateSystem();
     const auto cartOpt = (cs == "cartesian2d") ? ctx.coordMgr.getCartesian(seriesModel.xAxisIndex(), seriesModel.yAxisIndex()) : std::nullopt;
     const auto* geo = cs == "geo" ? ctx.coordMgr.getGeo(seriesModel.geoIndex()) : nullptr;
+    if (geo && geo->regions.empty()) return;
     const auto* polar = cs == "polar" ? ctx.coordMgr.getPolar(seriesModel.polarIndex()) : nullptr;
     const auto* single = cs == "singleAxis" ? ctx.coordMgr.getSingleAxis(seriesModel.singleAxisIndex()) : nullptr;
     const auto* cal = cs == "calendar" ? ctx.coordMgr.getCalendar(seriesModel.calendarIndex()) : nullptr;
@@ -31,6 +32,7 @@ void renderScatter(const SeriesModel& seriesModel, RenderContext& ctx, bool isEf
     const float defaultSize = seriesModel.data().seriesSymbolSize;
     const auto labelModel = seriesModel.getModel("label");
     const bool showLabel = labelModel.getBool("show", false, true);
+    const bool avoidMarkers = geo && showLabel && seriesModel.getModel("labelLayout").getBool("hideOverlap",false,true);
     const std::string sName = seriesModel.has("name", true) ? seriesModel.name() : std::string{};
 
     auto group = std::make_shared<zr::Group>();
@@ -69,6 +71,12 @@ void renderScatter(const SeriesModel& seriesModel, RenderContext& ctx, bool isEf
             auto pOpt = mat->dataToPoint(xKey, yKey);
             if (!pOpt) continue;
             pt = *pOpt;
+        } else if (geo && item.scalarDimension >= 0) {
+            datumVal = item.dimValue(static_cast<std::size_t>(item.scalarDimension));
+            if (!std::isfinite(datumVal)) continue;
+            const auto center = geo->regionToPoint(item.name);
+            if (!center) continue;
+            pt = *center;
         } else if (single) {
             const double xVal = item.values.empty() ? static_cast<double>(i) : item.values[0];
             if (!std::isfinite(xVal)) continue;
@@ -141,8 +149,16 @@ void renderScatter(const SeriesModel& seriesModel, RenderContext& ctx, bool isEf
                 ls.textVerticalAlign = zr::TextVerticalAlign::Bottom;
                 ls.textFill = labelModel.getColor("color", true).value_or(ctx.ecModel.textColor());
                 ls.hasTextFill = true;
+                const auto before = group->childCount();
                 util::emitRichOrPlainText(*group, txt, pt.x, pt.y - szH * 0.5f - 6.0f,
                                           ls, seriesModel.z() + 2, labelModel.getRaw("rich", true), true);
+                if (avoidMarkers && group->childCount() == before + 1 &&
+                    group->children().back()->type() == zr::ElementType::Text) {
+                    auto& label = static_cast<zr::Text&>(*group->children().back());
+                    const float w = isEffect ? 1.8f * szW : szW;
+                    const float h = isEffect ? (std::max)(w, szH) : szH;
+                    label.labelAnchor = zr::BoundingRect{pt.x - w/2, pt.y - h/2, w, h};
+                }
             }
         }
     }
@@ -370,9 +386,14 @@ void renderCandlestick(const SeriesModel& seriesModel, RenderContext& ctx) {
 
         const float cPos = coordAx.dataToCoord(coordVal);
         const float vOpen = valAx.dataToCoord(open);
-        const float vClose = valAx.dataToCoord(close);
-        const float vLow = valAx.dataToCoord(low);
-        const float vHigh = valAx.dataToCoord(high);
+        // Grow the body, wicks and OHLC hit area together from the opening price.
+        const auto fromOpen = [&](double price) {
+            const float target = valAx.dataToCoord(price);
+            return ctx.animProgress == 1.0f ? target : vOpen + (target - vOpen) * ctx.animProgress;
+        };
+        const float vClose = fromOpen(close);
+        const float vLow = fromOpen(low);
+        const float vHigh = fromOpen(high);
 
         // Skip bars entirely outside visible zoomed grid
         if (!horizontal && (cPos + bodyW < cart.rect.x || cPos - bodyW > cart.rect.right())) continue;

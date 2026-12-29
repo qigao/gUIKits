@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include "gUIkits/application_command.h"
 #include "gUIkits/application_service.h"
 #include "gUIkits/service_registry.h"
@@ -54,7 +56,7 @@ struct ApplicationServiceRequestQueueCreateResult;
 class PreparedApplicationServiceRequests;
 
 /// Owner-thread command queue and pending-token fact source.
-class ApplicationServiceRequestQueue final : public IApplicationCommandQueue {
+class GUIKITS_API ApplicationServiceRequestQueue final : public IApplicationCommandQueue {
 public:
   static ApplicationServiceRequestQueueCreateResult
   create(std::uint64_t initial_generation,

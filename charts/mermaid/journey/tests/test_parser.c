@@ -107,7 +107,7 @@ spec("journey_parser") {
             journey_free_diagram(diagram);
         }
 
-        it("should evaluate task score expressions with MIR") {
+        it("should evaluate task score expressions with the shared AST") {
             const char* input =
                 "journey\n"
                 "  section Calculated\n"

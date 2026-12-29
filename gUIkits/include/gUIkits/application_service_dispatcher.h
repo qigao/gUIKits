@@ -1,6 +1,8 @@
 #pragma once
 
-#include "gUIkits/application.h"
+#include <gUIkits/export.h>
+
+#include <gUIkits/application/application.h>
 
 #include <cstddef>
 #include <memory>
@@ -60,7 +62,7 @@ struct ApplicationServiceDispatchResult {
   }
 };
 
-class ApplicationServiceDispatcher;
+class GUIKITS_API ApplicationServiceDispatcher;
 
 struct ApplicationServiceDispatcherCreateResult {
   std::unique_ptr<ApplicationServiceDispatcher> dispatcher;
@@ -77,7 +79,7 @@ struct ApplicationServiceDispatcherCreateResult {
 /// exception is converted to exactly one failed completion. If the completion
 /// mailbox is full, the dispatcher retains at most that one terminal record
 /// and retries it before consuming another request.
-class ApplicationServiceDispatcher final {
+class GUIKITS_API ApplicationServiceDispatcher final {
 public:
   static ApplicationServiceDispatcherCreateResult
   create(DesktopApplication &application,

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <gUIkits/widget.h>
+#include <gUIkits/core/widget.h>
 
 #include <deque>
 

@@ -1,0 +1,277 @@
+#stage {
+  @apply relative w-full h-full overflow-hidden;
+  background-color: var(--mobile-canvas);
+  --board-subtitle: #657289;
+  --board-positive: #087b5b;
+  --board-positive-tint: #e5f8ef;
+  --board-map-glass: #f9fbff9c;
+  --board-menu-glass: #f9fbffc9;
+  --board-glass-rim: #ffffffc7;
+  --board-disc: #fffffff2;
+  font-family: sans-serif, cjk;
+}
+
+#stage[data-theme="dark"] {
+  --board-subtitle: #98a8c1;
+  --board-positive: #6ae2b8;
+  --board-positive-tint: #183c35;
+  --board-map-glass: #151c29d9;
+  --board-menu-glass: #202735dd;
+  --board-glass-rim: #ffffff33;
+  --board-disc: #303846f5;
+}
+
+#board-nav {
+  @apply absolute left-[var(--nav-left)] w-[var(--nav-width)] bottom-[14px] h-[64px] text-[12px] font-semibold text-center;
+  font-family: sans-serif, cjk;
+}
+
+#board-nav.offstage { @apply hidden; }
+
+#scroll {
+  @apply w-full h-[var(--board-height)] flex flex-col overflow-y-auto overflow-x-hidden;
+  font-family: sans-serif, cjk;
+  background-color: var(--mobile-canvas);
+}
+
+/* A collapsed transform skips the paint subtree while layout still tracks
+   scroll offsets and the shared element's return target. */
+#scroll.covered { transform: scale(0); }
+
+#board { @apply relative w-full shrink-0 h-[var(--length)]; }
+
+.tile { @apply absolute left-[var(--x)] top-[var(--y)] w-[var(--w)] h-[var(--h)]; }
+
+.map-glass {
+  @apply pointer-events-none box-border rounded-[22px] backdrop-blur-[11px];
+  box-shadow: 0 4px 13px rgba(21,35,57,0.16);
+  border: 1px solid var(--board-glass-rim);
+  background-color: var(--board-map-glass);
+}
+
+#wallet-glass {
+  @apply pointer-events-none box-border rounded-[21px] backdrop-blur-lg;
+  box-shadow: 0 4px 13px rgba(21,35,57,0.16);
+  border: 1px solid var(--board-glass-rim);
+  background-color: var(--board-menu-glass);
+}
+
+.photo-glass {
+  @apply pointer-events-none box-border rounded-[27px] bg-[#202127];
+  border: 1px solid rgba(255,255,255,0.19);
+}
+
+.photo-glass.frosted { @apply backdrop-blur-md bg-[#181a20ba]; }
+
+.tool {
+  @apply box-border rounded-[22px] font-semibold text-[14px];
+  font-family: sans-serif, cjk;
+  background-color: #00000000;
+  color: var(--mobile-ink);
+  border-width: 0px;
+}
+
+.tool:active {
+  transform: scale(0.91);
+  background-color: #72859c33;
+}
+
+.tool:focus { border-color: #00000000; }
+
+.tool.disc { background-color: var(--board-disc); }
+
+.tool.disc:active { background-color: var(--mobile-selected); }
+
+.tool.inverse { color: #ffffff; }
+
+.tool.inverse:active { background-color: #ffffff24; }
+
+.tool.disc.inverse { background-color: #303135; }
+
+.thumbnail { @apply rounded-[11px]; }
+
+.wallet-action { @apply rounded-[16px] pl-[12px] text-left; }
+
+.wallet-action:active { transform: scale(0.98); }
+
+.wallet-action > ::icon {
+  width: 20px;
+  height: 20px;
+}
+
+#hotel-list { @apply pl-[7px] text-left; }
+
+#hotel-list > ::icon {
+  width: 18px;
+  height: 18px;
+}
+
+#reload-stays { color: var(--mobile-accent); }
+
+.stay-action {
+  @apply font-semibold rounded-[22px] text-[15px];
+  font-family: sans-serif, cjk;
+  color: var(--mobile-on-primary);
+  background-color: var(--mobile-primary);
+  border-width: 0px;
+}
+
+.stay-action:active { transform: scale(0.96); }
+
+.stay-action:focus { border-color: #00000000; }
+
+#stay-map {
+  background-color: var(--mobile-ink);
+  color: var(--mobile-surface);
+}
+
+.stay-action.saved { background-color: var(--mobile-success); }
+
+#otp-status {
+  @apply absolute left-0 bottom-0 w-full h-[34%] pointer-events-none;
+  font-size: var(--caption-size);
+  color: var(--board-subtitle);
+}
+
+#otp {
+  @apply absolute left-0 top-0 w-full h-[62.5%];
+  font-size: var(--digit-size);
+  gap: 4px;
+  color: var(--mobile-ink);
+}
+
+#otp > ::cell {
+  background-color: var(--mobile-surface);
+  border-color: var(--mobile-line);
+}
+
+#otp > ::focus { border-color: var(--mobile-accent); }
+
+#otp > ::selection { background-color: var(--mobile-selected); }
+
+#otp-status.success, #otp.success { color: var(--board-positive); }
+
+#otp.success > ::focus { border-color: var(--board-positive); }
+
+#otp.success > ::cell { border-color: var(--board-positive); }
+
+#otp-status.invalid, #otp.invalid { color: var(--mobile-danger); }
+
+#otp.invalid > ::focus { border-color: var(--mobile-danger); }
+
+#otp.invalid > ::cell { border-color: var(--mobile-danger); }
+
+.editor { @apply opacity-0 z-[4] p-0; }
+
+.offstage { @apply hidden; }
+
+.tile:focus-visible {
+  outline: 2px solid #1677ff;
+  outline-offset: 3px;
+}
+
+/* The host supplies scaled card dimensions. Widgets own their contents. */
+.board-card, #flights, #board-dates {
+  @apply rounded-[14px] overflow-hidden;
+  background-color: var(--mobile-surface);
+  color: var(--mobile-ink);
+  font-size: var(--panel-font);
+}
+
+#flights { white-space: nowrap; }
+#flights > ::header {
+  height: var(--flight-row);
+  background-color: var(--mobile-well);
+  color: var(--mobile-muted);
+}
+
+#flights > ::row { height: var(--flight-row); }
+#flights > ::divider { color: var(--mobile-line); }
+#flights > ::stripe { background-color: var(--mobile-surface); }
+#flights > ::selection { background-color: var(--mobile-selected); }
+#flights > ::indicator { color: var(--mobile-accent); }
+#flights > ::sort { color: var(--mobile-faint); }
+
+#upload { @apply flex flex-col items-center justify-center; }
+#upload-actions { @apply flex flex-row items-center w-[92%] h-[25%]; }
+#dropzone {
+  @apply w-[92%] h-[60%] rounded-[10px];
+  background-color: var(--mobile-well);
+  color: var(--mobile-ink);
+  font-size: var(--panel-font);
+}
+#dropzone > ::hint { color: var(--mobile-muted); }
+#dropzone > ::icon { color: var(--mobile-accent); }
+#dropzone > ::error { color: var(--mobile-danger); }
+#dropzone[data-state="dragging"] { background-color: var(--mobile-tint); }
+#dropzone[data-state="error"] { background-color: var(--mobile-danger-tint); }
+
+#upload-sample {
+  @apply w-[75%] h-full text-left bg-transparent border-0;
+  color: var(--mobile-accent);
+  font-size: var(--panel-font);
+}
+#upload-percent {
+  @apply w-[25%] h-full text-right;
+  color: var(--mobile-muted);
+}
+#upload-progress { @apply w-[92%] h-[3%] rounded-full; }
+#upload-progress > ::track { background-color: var(--mobile-well); }
+#upload-progress > ::fill { background-color: var(--mobile-accent); }
+#upload-progress.complete > ::fill { background-color: var(--mobile-success); }
+
+#board-dates { @apply absolute top-0 left-0 w-[61.36%] h-full; }
+#board-dates > ::endpoint { background-color: var(--mobile-primary); color: white; }
+#board-dates > ::range { background-color: var(--mobile-tint); }
+#board-dates > ::weekday { color: var(--mobile-muted); }
+#board-dates > ::disabled-day { color: var(--mobile-faint); }
+#board-summary { @apply absolute top-0 right-0 w-[35.51%] h-full flex flex-col justify-between; }
+#board-quote { @apply w-full h-[59.17%] flex flex-col items-center justify-evenly; }
+#board-caption { @apply w-[84%] h-[18%]; color: var(--mobile-muted); }
+#board-amount, #board-history { @apply flex flex-row items-center justify-between w-[90%]; }
+#board-amount { @apply h-[32%]; }
+#board-history { @apply h-[17%]; }
+#board-yen, #board-total {
+  @apply h-full font-semibold;
+  font-size: var(--price-size);
+  color: var(--mobile-ink);
+}
+#board-yen { @apply w-[16%]; }
+#board-total { @apply w-[84%]; }
+#board-total.long { font-size: var(--long-price-size); }
+#board-trend, #board-nights {
+  @apply h-full text-center;
+  font-size: var(--caption-size);
+}
+#board-trend {
+  @apply w-[54%] rounded-full;
+  color: var(--board-positive);
+  background-color: var(--board-positive-tint);
+}
+#board-nights { @apply w-[44%]; color: var(--mobile-muted); }
+#board-party { @apply relative flex flex-row justify-between w-full h-[16.67%]; }
+#party-ring {
+  @apply absolute top-0 h-full w-[33%];
+  left: 33.5%;
+  color: var(--mobile-accent);
+  pointer-events: none;
+  animation: guikits-pulse 320ms ease-out both;
+}
+#board-minus, #board-plus, #board-count {
+  @apply h-full w-[33%] text-center font-semibold border-0;
+  font-size: var(--step-size);
+}
+#board-minus, #board-plus { color: var(--mobile-accent); background-color: var(--mobile-well); }
+#board-lock {
+  @apply w-full h-[15.83%] rounded-[11px] text-center font-semibold border-0 text-white;
+  font-size: var(--panel-font);
+  background-color: var(--mobile-primary);
+}
+#board-lock.saved { background-color: var(--mobile-success); }
+#board-lock:active, #board-minus:active, #board-plus:active { transform: scale(0.96); }
+
+/* Native gestures and shared Motion springs use the same panel geometry. */
+#route { --spring-frequency: 34; --spring-damping: 1; }
+#explore { --spring-frequency: 28; --spring-damping: 1; }
+#itinerary { --spring-frequency: 40; --spring-damping: 1; }
+#phone { --spring-frequency: 25; --spring-damping: 1; }

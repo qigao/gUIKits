@@ -21,7 +21,7 @@
         <div id="chart-stage" class="layout-grid" role="region" aria-label="Chart previews" tabindex="0"
              on:click="select_chart_point"></div>
         <section id="toad-playground-panel" class="is-hidden" aria-label="Toad Scripted ECharts Playground">
-          <article class="chart-card is-active">
+          <article id="toad-chart-group" class="chart-card is-active" bind:attr_data-motion-run="$chart_run">
             <div class="chart-card-header">
               <span class="chart-card-title">Toad Scripted ECharts (JS-like setOption / appendData / dispatchAction / theme)</span>
               <div class="chart-card-actions">
@@ -36,7 +36,7 @@
               </div>
             </div>
             <div class="chart-card-body">
-              <chart id="toad-playground" class="toad-chart-plot" bind:value="$toad_chart_cmd"
+              <chart id="toad-playground" class="toad-chart-plot" motion="progress" bind:value="$toad_chart_cmd"
                      on:click="select_chart_point" />
             </div>
             <p id="toad-cmd-preview" bind:text="$toad_cmd_label"></p>

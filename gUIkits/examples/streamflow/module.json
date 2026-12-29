@@ -5,24 +5,29 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "pipeline.cpp", "canvas_renderer.cpp"] },
       "private": {
-        "deps": ["release_link", "gUIkits_widgets"],
+        "deps": ["release_link", "gUIkits_platform"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
         {
-          "name": "stage_streamflow_styles",
+          "name": "stage_streamflow_css",
           "builtin": "copy_if_different",
-          "inputs": ["streamflow.styles.json"],
-          "outputs": ["$builddir/bin/streamflow_assets/streamflow.styles.json"]
+          "inputs": ["streamflow.css"],
+          "outputs": ["$builddir/bin/streamflow_assets/streamflow.css"]
         }
-      ]
+      ],
+      "install": {
+        "assets": [
+          { "from": "streamflow.css", "to": "bin/streamflow_assets" }
+        ]
+      }
     },
     "guikits_streamflow_test_driver": {
       "kind": "executable",
       "testOnly": true,
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["test_interactions.cpp", "pipeline.cpp", "canvas_renderer.cpp"] },
-      "private": { "deps": ["gUIkits_widgets"], "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"] }
+      "private": { "deps": ["gUIkits_platform"], "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"] }
     }
   },
   "tests": {

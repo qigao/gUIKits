@@ -9,6 +9,7 @@
 #define GUIKITS_TYPES_H
 
 #include <cstdint>
+#include <gUIkits/motion/types.h>
 #include <graphics/types.h>
 #include <layout/types.h>
 
@@ -143,38 +144,6 @@ using JustifyContent = gUIkits::layout::JustifyContent;
 using AlignItems = gUIkits::layout::AlignItems;
 using AlignSelf = gUIkits::layout::AlignSelf;
 using FlexWrap = gUIkits::layout::FlexWrap;
-
-// ============================================================================
-// 过渡/动画
-// ============================================================================
-
-enum class EasingType {
-  Linear,
-  Ease,
-  EaseIn,
-  EaseOut,
-  EaseInOut,
-  CubicBezier,
-};
-
-enum class AnimationFillMode {
-  None,
-  Forwards,
-  Backwards,
-  Both,
-};
-
-enum class AnimationDirection {
-  Normal,
-  Reverse,
-  Alternate,
-  AlternateReverse,
-};
-
-enum class AnimationPlayState {
-  Running,
-  Paused,
-};
 
 // ============================================================================
 // 渐变

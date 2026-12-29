@@ -1,7 +1,7 @@
 #ifndef GUIKITS_EXAMPLES_HOST_MEDIA_BRIDGE_H
 #define GUIKITS_EXAMPLES_HOST_MEDIA_BRIDGE_H
 
-#include <gUIkits/box.h>
+#include <gUIkits/core/box.h>
 #include <gUIkits/host_bridge.h>
 
 #include <string>

@@ -1,6 +1,7 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#include <gUIkits/components/registry.h>
 #include <windows.h>
 #undef interface
 #endif
@@ -8,11 +9,11 @@
 #include "conference.h"
 #include "view.h"
 
-#include <gUIkits/element.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/gcanvas_window_host.h>
 #include <gUIkits/native_canvas_widget.h>
 #include <gUIkits/text_util.h>
-#include <gUIkits/widgets/input_widget.h>
+#include <gUIkits/components/input_widget.h>
 
 #include <array>
 #include <cstdlib>
@@ -44,17 +45,35 @@ constexpr auto xml = R"(
 </ui>
 )";
 
-constexpr auto styles = R"tw([
-  {"targets":[[{"id":"app"}]],"apply":"w-full h-full relative overflow-hidden","set":[["font-family","sans-serif"],["--input-bg","0,0,0,0"],["--input-bg-hover","0,0,0,0"],["--input-border","0,0,0,0"],["--input-border-focus","0.2,0.83,0.6,1"],["--input-border-width","0"],["--input-padding-x","2"],["--input-placeholder",".58,.64,.72,1"],["--input-text",".95,.97,1,1"]]},
-  {"targets":[[{"id":"conference"}]],"apply":"absolute left-0 top-0 w-full h-full"},
-  {"targets":[[{"class":["field"]}]],"apply":"absolute hidden z-[1] p-0 m-[0] text-[12px]","set":[["border","none"],["font-family","sans-serif"]]},
-  {"targets":[[{"class":["field","shown"]}]],"apply":"flex left-[var(--field-x)] top-[var(--field-y)] w-[var(--field-w)] h-[var(--field-h)]"},
-  {"targets":[[{"class":["field"]},{"via":"parent","tag":"placeholder"}]],"apply":"text-[#94a3b8]"},
-  {"targets":[[{"class":["field"]},{"via":"parent","tag":"text"}]],"apply":"text-[#f1f5f9]"},
-  {"targets":[[{"class":["field"]},{"via":"parent","tag":"caret"}]],"apply":"bg-[#6ee7b7]"},
-  {"targets":[[{"id":"destination"}]],"set":[["font-family","nexus-mono"]]},
-  {"targets":[[{"id":"destination"},{"via":"parent","tag":"text"}]],"apply":"text-[#6ee7b7]"}
-])tw";
+gUIkits::StyleLayerSpec styles_layer() {
+  using namespace gUIkits;
+  using namespace gUIkits::style;
+  StyleLayerSpec layer;
+  layer.rule({id("app")}).apply("w-full h-full relative overflow-hidden").set("font-family", "sans-serif");
+  layer.rule({id("app"), tag("input")}).set({
+      {"background-color", "#00000000"},
+      {"border-color", "#00000000"},
+      {"border-width", "0px"},
+      {"padding-left", "2px"},
+      {"padding-right", "2px"},
+      {"color", "#f2f7ffff"},
+  });
+  layer.rule({id("app"), tag("input").state("hover")}).set("background-color", "#00000000");
+  layer.rule({id("app"), tag("input").state("focus")}).set("border-color", "#33d499ff");
+  layer.rule({id("app"), tag("input"), child_part("placeholder")}).set("color", "#94a3b8ff");
+  layer.rule({id("conference")}).apply("absolute left-0 top-0 w-full h-full");
+  layer.rule({cls("field")}).apply("absolute hidden z-[1] p-0 m-[0] text-[12px]").set({
+      {"border", "none"},
+      {"font-family", "sans-serif"},
+  });
+  layer.rule({classes({"field", "shown"})}).apply("flex left-[var(--field-x)] top-[var(--field-y)] w-[var(--field-w)] h-[var(--field-h)]");
+  layer.rule({cls("field"), child_tag("placeholder")}).apply("text-[#94a3b8]");
+  layer.rule({cls("field"), child_tag("text")}).apply("text-[#f1f5f9]");
+  layer.rule({cls("field"), child_tag("caret")}).apply("bg-[#6ee7b7]");
+  layer.rule({id("destination")}).set("font-family", "nexus-mono");
+  layer.rule({id("destination"), child_tag("text")}).apply("text-[#6ee7b7]");
+  return layer;
+}
 
 void register_fonts(Box &box) {
   const auto load = [&](const char *alias, const fs::path &file) {
@@ -228,7 +247,7 @@ int main(int argc, char **argv) {
     Conference room;
     room.handset = mode == "--mobile";
     App *app = nullptr;
-    auto registry = WidgetRegistry::builtins();
+    auto registry = gUIkits::components::standard_registry();
     const auto error = registry.register_widget("conference-view", [&](const UiNodeDefinition &) {
       NativeCanvasWidget::Callbacks callbacks;
       callbacks.paint = [&](const Element &element, RenderCommandList &commands) {
@@ -250,7 +269,7 @@ int main(int argc, char **argv) {
     if (error)
       throw std::runtime_error(error.message);
     DesktopApplicationBuilder builder;
-    builder.widget_registry(std::move(registry)).xml_entry(xml).native_styles(styles);
+    builder.widget_registry(std::move(registry)).xml_entry(xml).style_layer(styles_layer());
     GCanvasWindowHostConfig config;
     config.window.title = "NexusRTC — Global All-Hands";
     config.window.width = compact ? 384 : 1280;

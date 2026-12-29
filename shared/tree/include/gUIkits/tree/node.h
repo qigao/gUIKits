@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include <gUIkits/export.h>
 #include <gUIkits/tree/types.h>
 #include <gUIkits/tree/pseudo_class_style.h>
 #include <gUIkits/tree/layout_data.h>
@@ -66,7 +67,7 @@ enum class NodeType {
 // Node - Base class for all scene graph elements
 // ============================================================================
 
-class Node {
+class GUIKITS_API Node {
 public:
     using RawPtr = NodeRawPtr;
     using SharedPtr = SharedNodePtr;

@@ -48,9 +48,9 @@ data {
 | `src/layout/track_layout_solver.cpp` | 网格、行列、时间线等布局 |
 | `src/layout/proportional_layout_solver.cpp` | 扇区、漏斗以及独立使用时的图表布局 |
 | `src/layout/glayout_adapter.cpp` | 把树和流程图交给 gLayout 求解 |
-| `src/layout/gchart_adapter.cpp` | 由桌面端 gCharts 目标编译，将图表转换为场景节点 |
+| `../gChart/src/integration/infographic_adapter.cpp` | 由桌面端 gCharts 目标编译，将图表转换为场景节点 |
 | `src/renderer/rough_stylizer.cpp` | 按主题和场景种子生成手绘效果 |
-| `src/renderer/*_emitter.cpp` | 分别输出 SVG、PlotScene 和 gCanvas 绘制命令 |
+| `src/renderer/emitters/*_emitter.cpp` | 分别输出 SVG、PlotScene 和 gCanvas 绘制命令 |
 
 链接 gCharts 的应用可以向 `FlexInfographic` 构造函数传入
 `build_gchart_delegated_scene`，或设置组件选项的 `chart_builder`。
@@ -60,8 +60,8 @@ data {
 
 ## 测试与本地联调
 
-在 NanoGUI 根目录运行 `slate test --preset release --filter Infographic`
-检查解析与输出。运行 `slate test --preset release --label charts` 还会检查
+在 NanoGUI 根目录运行 `slate test --preset native --filter Infographic`
+检查解析与输出。运行 `slate test --preset native --label charts` 还会检查
 图表适配、真实树节点和图库预览。
 
 在 Windows x64 上，先在 gCanvas 仓库按其构建说明准备 SDK 依赖，
@@ -73,5 +73,5 @@ $env:SALTS_BASE_ROOT = "$PWD/build/desktop-shader-sdk/windows-llvm-mingw-x64/sal
 slate install --preset sdk --prefix "$nano/out/gview-local-sdk"
 Set-Location $nano
 $env:GCANVAS_SDK_ROOT = "$nano/out/gview-local-sdk"
-slate test --preset release --label charts
+slate test --preset native --label charts
 ```

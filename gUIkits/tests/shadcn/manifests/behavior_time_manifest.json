@@ -26,7 +26,7 @@
           "action": "hide"
         }
       ],
-      "css": "#field { width: 40px; height: 20px; border-color: #cbd5e1; color: #64748b; } #field[data-state='hidden'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","40px"],["height","20px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","hidden"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -78,7 +78,7 @@
           "value": "busy"
         }
       ],
-      "css": "#field { width: 48px; height: 48px; border-color: #cbd5e1; color: #64748b; } #field[data-status='busy'] { border-color: #020617; } #field[data-state='fallback'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","48px"],["height","48px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-status","busy"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","fallback"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -127,7 +127,7 @@
           "value": 100.0
         }
       ],
-      "css": "#field { width: 200px; height: 20px; border-color: #cbd5e1; color: #64748b; } #field[data-state='complete'] { border-color: #020617; } #field[aria-valuenow='100'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","20px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","complete"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-valuenow","100"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -176,7 +176,7 @@
           "text": "a"
         }
       ],
-      "css": "#field { width: 220px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field:placeholder-shown { border-color: #f59e0b; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","state":["placeholder-shown"]}]],"set":[["border-color","#f59e0b"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -218,7 +218,7 @@
           "text": "H"
         }
       ],
-      "css": "#field { width: 260px; height: 80px; border-color: #cbd5e1; color: #64748b; } #field:placeholder-shown { border-color: #f59e0b; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","80px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","state":["placeholder-shown"]}]],"set":[["border-color","#f59e0b"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -261,7 +261,7 @@
           "text": "a"
         }
       ],
-      "css": "#field { width: 220px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field:placeholder-shown { border-color: #f59e0b; } #field[aria-readonly='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","state":["placeholder-shown"]}]],"set":[["border-color","#f59e0b"]]},{"targets":[[{"id":"field","attrs":[["aria-readonly","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -309,7 +309,7 @@
           "text": "H"
         }
       ],
-      "css": "#field { width: 260px; height: 80px; border-color: #cbd5e1; color: #64748b; } #field:placeholder-shown { border-color: #f59e0b; } #field[aria-disabled='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","80px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","state":["placeholder-shown"]}]],"set":[["border-color","#f59e0b"]]},{"targets":[[{"id":"field","attrs":[["aria-disabled","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -357,7 +357,7 @@
           "value": true
         }
       ],
-      "css": "#field { width: 200px; height: 20px; border-color: #cbd5e1; color: #64748b; } #field[data-state='indeterminate'] { border-color: #020617; } #field:indeterminate { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","20px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","indeterminate"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","state":["indeterminate"]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -406,7 +406,7 @@
           "value": true
         }
       ],
-      "css": "#field { width: 20px; height: 20px; border-color: #cbd5e1; color: #64748b; } #field[data-dot='true'] { border-color: #020617; } #field[data-state='visible'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","20px"],["height","20px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-dot","true"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","visible"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -460,7 +460,7 @@
           "value": "avatar.png"
         }
       ],
-      "css": "#field { width: 48px; height: 48px; border-color: #cbd5e1; color: #64748b; } #field[data-state='image'] { border-color: #020617; } #field[data-shape='rounded'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","48px"],["height","48px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","image"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-shape","rounded"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -514,7 +514,7 @@
           "value": true
         }
       ],
-      "css": "#field { width: 120px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='loading'] { border-color: #020617; } #field[aria-busy='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","loading"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-busy","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -566,7 +566,7 @@
           "value": true
         }
       ],
-      "css": "#field { width: 140px; height: 40px; border-color: #cbd5e1; color: #64748b; } #field[data-state='disabled'] { border-color: #020617; } #field[aria-disabled='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","140px"],["height","40px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","disabled"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-disabled","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -640,7 +640,7 @@
           "y": 50.0
         }
       ],
-      "css": "#field { width: 220px; height: 80px; border-color: #cbd5e1; color: #64748b; } #field[data-selected-id='gamma'] { border-color: #020617; } #field[data-scroll-y='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","80px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-selected-id","gamma"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-scroll-y","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -710,7 +710,7 @@
           "y": 60.0
         }
       ],
-      "css": "#field { width: 220px; height: 80px; border-color: #cbd5e1; color: #64748b; } #field[data-selected-count='2'] { border-color: #020617; } #field[data-selected-id='alpha'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","80px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-selected-count","2"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-selected-id","alpha"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -776,7 +776,7 @@
           "y": 150.0
         }
       ],
-      "css": "#field { width: 240px; height: 180px; border-color: #cbd5e1; } #field[data-state='collapsed'] { border-color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","180px"],["border-color","#cbd5e1"]]},{"targets":[[{"id":"field","attrs":[["data-state","collapsed"]]}]],"set":[["border-color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -839,7 +839,7 @@
           "y": 90.0
         }
       ],
-      "css": "#field { width: 240px; height: 180px; color: #64748b; } #field[data-selected-id='settings'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","180px"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-selected-id","settings"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "text_color": [
@@ -903,7 +903,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 240px; height: 180px; border-color: #cbd5e1; color: #64748b; } #field[data-state='collapsed'] { border-color: #020617; } #field[data-selected-id='dashboard'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","180px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","collapsed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-selected-id","dashboard"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -962,7 +962,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 240px; height: 40px; border-color: #cbd5e1; color: #64748b; } #field[data-active-id='tab-password'] { border-color: #020617; } #field[data-state='active'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","40px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-active-id","tab-password"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","active"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1023,7 +1023,7 @@
           "y": 60.0
         }
       ],
-      "css": "#field { width: 260px; height: 120px; border-color: #cbd5e1; color: #64748b; } #field[data-state='open'] { border-color: #020617; } #field[data-expanded-id='shipping'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","120px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","open"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-expanded-id","shipping"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1074,7 +1074,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 180px; height: 28px; border-color: #cbd5e1; color: #64748b; } #field[data-state='checked'] { border-color: #020617; } #field[aria-checked='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","28px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","checked"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-checked","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1122,7 +1122,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 180px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-state='checked'] { border-color: #020617; } #field[aria-checked='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","checked"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-checked","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1173,7 +1173,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 180px; height: 28px; border-color: #cbd5e1; color: #64748b; } #field[data-state='checked'] { border-color: #020617; } #field[data-value='pro'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","28px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","checked"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","pro"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1237,7 +1237,7 @@
           "y": 18.0
         }
       ],
-      "css": "#field { width: 240px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='selected'] { border-color: #020617; } #field[data-value='center'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","selected"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","center"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1305,7 +1305,7 @@
           "y": 18.0
         }
       ],
-      "css": "#field { width: 240px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='selected'] { border-color: #020617; } #field[data-selected-count='2'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","selected"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-selected-count","2"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1371,7 +1371,7 @@
           "y": 40.0
         }
       ],
-      "css": "#field { width: 220px; height: 120px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","120px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1432,7 +1432,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 120px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","120px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1478,7 +1478,7 @@
           "dy": -1.0
         }
       ],
-      "css": "#field { width: 120px; height: 80px; --scrollbar-width: 6; --scrollbar-bg: #111111; --scrollbar-thumb: #336699; } #field-content { position: relative; width: 120px; height: 160px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","80px"],["scrollbar-width","6px"],["scrollbar-color","#336699 #111111"]]},{"targets":[[{"id":"field-content"}]],"set":[["position","relative"],["width","120px"],["height","160px"]]}],
       "expect": {
         "attributes": {
           "role": "region",
@@ -1526,7 +1526,7 @@
           "y": 60.0
         }
       ],
-      "css": "#field { width: 120px; height: 80px; --scrollbar-width: 6; --scrollbar-bg: #111111; --scrollbar-thumb: #336699; } #field-content { position: relative; width: 120px; height: 160px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","80px"],["scrollbar-width","6px"],["scrollbar-color","#336699 #111111"]]},{"targets":[[{"id":"field-content"}]],"set":[["position","relative"],["width","120px"],["height","160px"]]}],
       "expect": {
         "attributes": {
           "role": "region",
@@ -1575,7 +1575,7 @@
           "y": 77.0
         }
       ],
-      "css": "#field { width: 120px; height: 80px; --scrollbar-width: 6; --scrollbar-bg: #111111; --scrollbar-thumb: #336699; } #field-content { position: relative; width: 240px; height: 80px; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","80px"],["scrollbar-width","6px"],["scrollbar-color","#336699 #111111"]]},{"targets":[[{"id":"field-content"}]],"set":[["position","relative"],["width","240px"],["height","80px"]]}],
       "expect": {
         "attributes": {
           "role": "region",
@@ -1631,7 +1631,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 120px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-state='open'] { border-color: #020617; } #field[aria-expanded='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","open"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-expanded","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1687,7 +1687,7 @@
           "y": 120.0
         }
       ],
-      "css": "#field { width: 120px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","120px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1747,7 +1747,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 200px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[aria-valuenow='75'] { border-color: #020617; } #field[data-state='enabled'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["aria-valuenow","75"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","enabled"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1799,7 +1799,7 @@
           "key": "right"
         }
       ],
-      "css": "#field { width: 200px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[aria-valuenow='43'] { border-color: #020617; } #field[data-state='enabled'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","200px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["aria-valuenow","43"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","enabled"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1859,7 +1859,7 @@
           "y": 97.0
         }
       ],
-      "css": "#field { width: 280px; height: 280px; border-color: #cbd5e1; color: #64748b; } #field[data-value='2024-04-02'] { border-color: #020617; } #field[role='grid'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","280px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-value","2024-04-02"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["role","grid"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1918,7 +1918,7 @@
           "y": 24.0
         }
       ],
-      "css": "#field { width: 280px; height: 280px; border-color: #cbd5e1; color: #64748b; } #field[data-view-month='5'] { border-color: #020617; } #field[data-view-year='2024'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","280px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-view-month","5"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-view-year","2024"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -1977,7 +1977,7 @@
           "y": 92.0
         }
       ],
-      "css": "#field { width: 280px; height: 280px; border-color: #cbd5e1; color: #64748b; } #field[data-hover-day='1'] { border-color: #020617; } #field[role='grid'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","280px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-hover-day","1"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["role","grid"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2041,7 +2041,7 @@
           "y": 92.0
         }
       ],
-      "css": "#field { width: 280px; height: 280px; border-color: #cbd5e1; color: #64748b; } #field[data-view-month='4'] { border-color: #020617; } #field[role='grid'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","280px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-view-month","4"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["role","grid"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2107,7 +2107,7 @@
           "y": 90.0
         }
       ],
-      "css": "#field { width: 240px; height: 128px; border-color: #cbd5e1; color: #64748b; } #field[data-state='selected'] { border-color: #020617; } #field[data-selected-row='1'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","128px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","selected"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-selected-row","1"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2169,7 +2169,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 220px; height: 96px; border-color: #cbd5e1; color: #64748b; } #field[data-expanded-count='1'] { border-color: #020617; } #field[data-state='expanded'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","96px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-expanded-count","1"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","expanded"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2237,7 +2237,7 @@
           "y": 48.0
         }
       ],
-      "css": "#field { width: 220px; height: 96px; border-color: #cbd5e1; color: #64748b; } #field[data-state='selected'] { border-color: #020617; } #field[data-selected-id='display'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","96px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","selected"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-selected-id","display"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2299,7 +2299,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 260px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-current-page='4'] { border-color: #020617; } #field[data-state='middle'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-current-page","4"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","middle"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2361,7 +2361,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 260px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-current-page='1'] { border-color: #020617; } #field[data-state='start'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-current-page","1"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","start"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2423,7 +2423,7 @@
           "y": 16.0
         }
       ],
-      "css": "#field { width: 260px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-current-page='5'] { border-color: #020617; } #field[data-state='end'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-current-page","5"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-state","end"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2491,7 +2491,7 @@
           "y": 12.0
         }
       ],
-      "css": "#field { width: 240px; height: 24px; border-color: #cbd5e1; color: #64748b; } #field[data-hovered-id='home'] { border-color: #020617; } #field[data-current-id='settings'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","24px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-hovered-id","home"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-current-id","settings"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2561,7 +2561,7 @@
           "y": 12.0
         }
       ],
-      "css": "#field { width: 240px; height: 24px; border-color: #cbd5e1; color: #64748b; } #field[data-state='ready'] { border-color: #020617; } #field[data-current-id='settings'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","240px"],["height","24px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","ready"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-current-id","settings"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2618,7 +2618,7 @@
           "y": 18.0
         }
       ],
-      "css": "#field { width: 180px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='open'] { border-color: #020617; } #field[aria-expanded='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","open"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-expanded","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2675,7 +2675,7 @@
           "y": 137.0
         }
       ],
-      "css": "#field { width: 180px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='2024-04-02'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","180px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","2024-04-02"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2730,7 +2730,7 @@
           "key": "escape"
         }
       ],
-      "css": "#field { width: 280px; height: 160px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","160px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2784,7 +2784,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 280px; height: 160px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","160px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2845,7 +2845,7 @@
           "y": 140.0
         }
       ],
-      "css": "#field { width: 280px; height: 160px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","160px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2899,7 +2899,7 @@
           "y": 44.0
         }
       ],
-      "css": "#field { width: 280px; height: 160px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","280px"],["height","160px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -2952,7 +2952,7 @@
           "y": 10.0
         }
       ],
-      "css": "#field { width: 320px; height: 200px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3007,7 +3007,7 @@
           "y": 48.0
         }
       ],
-      "css": "#field { width: 320px; height: 200px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3063,7 +3063,7 @@
           "y": 28.0
         }
       ],
-      "css": "#field { width: 320px; height: 200px; border-color: #cbd5e1; color: #64748b; --modal-width: 180px; --modal-height: 200px; } #field[data-state='closed'] { border-color: #020617; } #field[data-side='right'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","panel"]]}]],"set":[["width","180px"],["height","200px"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-side","right"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3118,7 +3118,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 320px; height: 200px; border-color: #cbd5e1; color: #64748b; --modal-width: 180px; --modal-height: 200px; } #field[data-state='closed'] { border-color: #020617; } #field[data-side='right'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","320px"],["height","200px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field"},{"via":"parent","attrs":[["part","panel"]]}]],"set":[["width","180px"],["height","200px"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-side","right"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3181,7 +3181,7 @@
           "key": "down"
         }
       ],
-      "css": "#field { width: 260px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-result-count='2'] { border-color: #020617; } #field[data-active-id='docs-api-client'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-result-count","2"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-active-id","docs-api-client"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3236,7 +3236,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-state='open'] { border-color: #020617; } #field[data-value='Banana'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","open"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","Banana"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3291,7 +3291,7 @@
           "y": 70.0
         }
       ],
-      "css": "#field { width: 220px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='Banana'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","Banana"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3348,7 +3348,7 @@
           "key": "escape"
         }
       ],
-      "css": "#field { width: 220px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='Banana'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","Banana"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3403,7 +3403,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 32px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='Banana'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","32px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","Banana"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3463,7 +3463,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='open'] { border-color: #020617; } #field[data-value='free'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","open"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","free"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3524,7 +3524,7 @@
           "y": 86.0
         }
       ],
-      "css": "#field { width: 220px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='pro'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","pro"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3585,7 +3585,7 @@
           "y": 38.0
         }
       ],
-      "css": "#field { width: 220px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='pro'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","pro"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3646,7 +3646,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='pro'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","pro"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3711,7 +3711,7 @@
           "key": "enter"
         }
       ],
-      "css": "#field { width: 260px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='API Client'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","API Client"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3780,7 +3780,7 @@
           "y": 90.0
         }
       ],
-      "css": "#field { width: 260px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='API Client'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","API Client"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3844,7 +3844,7 @@
           "y": 18.0
         }
       ],
-      "css": "#field { width: 260px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-result-count='2'] { border-color: #020617; } #field[aria-label='Search docs...'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-result-count","2"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-label","Search docs..."]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3910,7 +3910,7 @@
           "text": "api"
         }
       ],
-      "css": "#field { width: 260px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='open'] { border-color: #020617; } #field[data-active-id='docs-api'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","open"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-active-id","docs-api"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -3975,7 +3975,7 @@
           "key": "escape"
         }
       ],
-      "css": "#field { width: 260px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='api'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","api"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -4039,7 +4039,7 @@
           "y": 120.0
         }
       ],
-      "css": "#field { width: 260px; height: 36px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[data-value='api'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","260px"],["height","36px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-value","api"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -4089,7 +4089,7 @@
       "update_time_ms": [
         600
       ],
-      "css": "#field { background-color: #ffffff; color: #64748b; } #field[role='tooltip'][data-state='open'] { background-color: #0f172a; } #field[data-side='bottom'] { color: #f8fafc; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["background-color","#ffffff"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["role","tooltip"],["data-state","open"]]}]],"set":[["background-color","#0f172a"]]},{"targets":[[{"id":"field","attrs":[["data-side","bottom"]]}]],"set":[["color","#f8fafc"]]}],
       "expect": {
         "computed": {
           "background_color": [
@@ -4147,7 +4147,7 @@
       "update_time_ms": [
         150
       ],
-      "css": "#field { background-color: #ffffff; color: #64748b; } #field[data-state='closed'] { background-color: #f8fafc; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["background-color","#ffffff"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["background-color","#f8fafc"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "background_color": [
@@ -4202,7 +4202,7 @@
         16,
         250
       ],
-      "css": "#field { background-color: #ffffff; color: #64748b; } #field[data-state='closed'] { background-color: #f8fafc; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["background-color","#ffffff"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["background-color","#f8fafc"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "background_color": [
@@ -4268,7 +4268,7 @@
       "update_time_ms": [
         250
       ],
-      "css": "#field { background-color: #ffffff; color: #64748b; } #field[data-state='closed'] { background-color: #f8fafc; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["background-color","#ffffff"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["background-color","#f8fafc"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "background_color": [
@@ -4340,7 +4340,7 @@
       "update_time_ms": [
         250
       ],
-      "css": "#field { border-color: #cbd5e1; color: #64748b; } #field[data-count='1'] { border-color: #020617; } #field[data-type='success'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-count","1"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-type","success"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -4413,7 +4413,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 40px; border-color: #cbd5e1; color: #64748b; } #field[data-state='open'] { border-color: #020617; } #field[data-open-id='view'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","40px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","open"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["data-open-id","view"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -4483,7 +4483,7 @@
           "y": 52.0
         }
       ],
-      "css": "#field { width: 220px; height: 40px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-orientation='horizontal'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","40px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-orientation","horizontal"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -4559,7 +4559,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 40px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-orientation='horizontal'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","40px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-orientation","horizontal"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -4631,7 +4631,7 @@
           "y": 20.0
         }
       ],
-      "css": "#field { width: 220px; height: 40px; border-color: #cbd5e1; color: #64748b; } #field[data-state='closed'] { border-color: #020617; } #field[aria-orientation='horizontal'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","40px"],["border-color","#cbd5e1"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["border-color","#020617"]]},{"targets":[[{"id":"field","attrs":[["aria-orientation","horizontal"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "border_color": [
@@ -4683,7 +4683,7 @@
       "update_time_ms": [
         16
       ],
-      "css": "#field { background-color: #ffffff; color: #0f172a; } #field[role='alert'][data-state='open'] { background-color: #7f1d1d; } #field[data-type='error'] { color: #fef2f2; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["background-color","#ffffff"],["color","#0f172a"]]},{"targets":[[{"id":"field","attrs":[["role","alert"],["data-state","open"]]}]],"set":[["background-color","#7f1d1d"]]},{"targets":[[{"id":"field","attrs":[["data-type","error"]]}]],"set":[["color","#fef2f2"]]}],
       "expect": {
         "computed": {
           "background_color": [
@@ -4740,7 +4740,7 @@
           "y": 24.0
         }
       ],
-      "css": "#field { width: 220px; height: 48px; background-color: #ffffff; color: #64748b; } #field[data-state='closed'] { background-color: #f8fafc; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","48px"],["background-color","#ffffff"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["background-color","#f8fafc"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "background_color": [
@@ -4791,7 +4791,7 @@
         16,
         250
       ],
-      "css": "#field { width: 220px; height: 48px; background-color: #ffffff; color: #64748b; } #field[data-state='closed'] { background-color: #f8fafc; } #field[aria-hidden='true'] { color: #020617; }",
+      "nativeStyles": [{"targets":[[{"id":"field"}]],"set":[["width","220px"],["height","48px"],["background-color","#ffffff"],["color","#64748b"]]},{"targets":[[{"id":"field","attrs":[["data-state","closed"]]}]],"set":[["background-color","#f8fafc"]]},{"targets":[[{"id":"field","attrs":[["aria-hidden","true"]]}]],"set":[["color","#020617"]]}],
       "expect": {
         "computed": {
           "background_color": [

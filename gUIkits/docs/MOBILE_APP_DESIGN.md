@@ -121,7 +121,7 @@ into a second platform-specific view hierarchy.
 | [Telemoji shared app](../examples/telemoji/app.cpp) | Adapt `builder`, `attach`, `advance` and `back`. Keep the chat model and preferences outside the renderer. Retire app-specific field IDs once the common editor bridge works. |
 | [Android chat host](../examples/telemoji/android/android_host.cpp) and [iOS controller](../examples/telemoji/ios/ios_host.cpp) | Extract one frame driver and viewport conversion. Keep Android SurfaceView and UIKit CAMetalLayer ownership native. |
 | [Desktop window host](../modules/desktop/gcanvas_window_host.cpp) | Reuse the ordering of service delivery, controller frame and Box updates. Keep its desktop window loop separate. |
-| [Application API](../include/gUIkits/application.h) | Reuse `DesktopApplicationBuilder` and `DesktopApplication` underneath the mobile API. Both examples already use these types. Preserve their names and public ABI. |
+| [Application API](../include/gUIkits/application/application.h) | Reuse `DesktopApplicationBuilder` and `DesktopApplication` underneath the mobile API. Both examples already use these types. Preserve their names and public ABI. |
 
 ### One screen can be developed without a phone
 
@@ -193,7 +193,7 @@ screen should not need a continuous display callback.
 3. Run the app advance hook and `application.frame(seconds)` once. Use a
    monotonic delta clamped to 100 ms. Call `box.update_time(seconds * 1000)`.
    Stop if the application closes or changes generation during a callback.
-4. If dirty, call `box.update()`. The [renderer](../../shared/graphics/gcanvas_renderer.cpp)
+4. If dirty, call `box.update()`. The [renderer](../../shared/graphics/src/backends/gcanvas_renderer.cpp)
    already invokes `Context::draw_frame()` from `end_frame()`. Present the
    submitted frame once. Publish changed editor and accessibility state
    even when the frame did not require painting.

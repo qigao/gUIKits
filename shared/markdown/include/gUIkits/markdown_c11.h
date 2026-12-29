@@ -9,10 +9,6 @@ extern "C" {
 
 /* gUIkits API over the single SaltsBase C11 Markdown grammar.
  *
- * Since Stun PR #231, MarkdownWidget calls ui_markdown_parse() directly. There
- * is no alternate C++/MD4C parser or error fallback in that production path.
- * Other consumers (including Tango) retain separate migration boundaries.
- *
  * A successful parse owns the raw Markdown, decoded semantic text, metadata
  * and nodes. The returned view borrows that document and expires on destroy.
  * Failed parses leave *out NULL and release partial state; callers MUST NOT

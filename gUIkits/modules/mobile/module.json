@@ -12,6 +12,16 @@
       "sources": { "files": ["tests/attachments_test.cpp"] },
       "private": { "deps": ["guikits_mobile_attachments"] }
     },
+    "guikits_android_backdrop_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": "android", "arch": "arm64" },
+      "sources": { "files": ["tests/android_backdrop_test.cpp"] },
+      "private": {
+        "deps": ["guikits_android_presentation"],
+        "libs": ["EGL", "GLESv3", "android", "log"]
+      }
+    },
     "guikits_android_attachments": {
       "kind": "static",
       "when": { "os": "android", "arch": "arm64" },
@@ -23,7 +33,7 @@
       "when": { "os": "android", "arch": "arm64" },
       "public": {
         "includeDirs": ["."],
-        "deps": ["gUIkits_widgets", "gcanvas_renderer", "gcanvas_android_egl"]
+        "deps": ["gUIkits_mobile_core", "gcanvas_renderer", "gcanvas_android_egl"]
       }
     }
   },

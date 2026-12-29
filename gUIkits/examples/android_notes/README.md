@@ -7,7 +7,7 @@ trace each action through the shared screen and both platform adapters.
 Write Markdown in the lower pane and scroll the rendered note above it.
 The [shared screen](notes_screen.cpp) mounts the same XML, DaisyUI styles
 and interpreted Toad controller on both platforms. It uses the built-in
-[MarkdownWidget](../../include/gUIkits/widgets/markdown_widget.h) and the
+[MarkdownWidget](../../include/gUIkits/components/markdown_widget.h) and the
 SaltsBase parser. There is no WebView, Lucid dependency or network fetch.
 Code fences stay as code. The desktop chart and image extensions are excluded.
 
@@ -55,7 +55,7 @@ The native editor uses its platform text controls.
 
 To add a family, register its asset or file with a distinct name before
 creating the screen. List the names in priority order in the
-[preview styles](src/main/assets/notes.styles.json). The gCanvas renderer
+  [preview styles](src/main/assets/notes.css). The gCanvas renderer
 uses the same order for measurement and drawing. Android reads packaged
 assets through AssetManager. iOS resolves their paths in the main bundle.
 System fonts remain on the device.
@@ -96,8 +96,8 @@ bundle with an appropriate provisioning profile before installation.
 
 ## Verification
 
-Run `slate test --preset release --filter test_guikits_runtime` and
-`slate test --preset release --filter markdown` on the desktop.
+Run `slate test --preset native --filter test_guikits_runtime` and
+`slate test --preset native --filter markdown` on the desktop.
 The headless test loads the shipped assets and exercises Markdown projection,
 toolbar actions, theme, replacement, limits and clearing. On a device,
 type a heading, list, quote and code block. Save, change theme, rotate,

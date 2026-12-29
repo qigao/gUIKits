@@ -4,7 +4,7 @@
       "kind": "static",
       "public": {
         "deps": [
-          "gUIkits_widgets",
+          "gUIkits_platform",
           "gUIkits_plugin_host"
         ],
         "includeDirs": ["$root/gUIkits/include"]

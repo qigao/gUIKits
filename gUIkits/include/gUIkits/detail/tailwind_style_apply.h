@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/computed_style.h>
 #include <gUIkits/tailwind_native.h>
 
@@ -23,7 +25,7 @@ struct NativeStyleResult {
 // Evaluate a per-element program in its compiler-defined precedence order.
 // Always start with the supplied base/inherited style, never the last evaluated
 // candidate. Neither base nor any previously returned result is modified.
-NativeStyleResult apply_native_style(
+GUIKITS_API NativeStyleResult apply_native_style(
     const NativeProgram& program,
     const ComputedStyle& base,
     const NativeState& state = {});
@@ -44,7 +46,7 @@ struct NativeWriteResult {
 // Internal bridge for the current native paint-profile IDs. Validate the actual
 // stored type and finite value domain before using the canonical registry
 // writer. On failure candidate is unchanged, with no reported write impact.
-NativeWriteResult write_native_declaration(
+GUIKITS_API NativeWriteResult write_native_declaration(
     const tailwind::NativeDeclaration& declaration,
     ComputedStyle& candidate) noexcept;
 

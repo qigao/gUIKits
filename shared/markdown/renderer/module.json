@@ -3,17 +3,31 @@
     "markdown": {
       "kind": "shared",
       "when": {"os": ["windows", "linux", "macos"]},
-      "sources": {"files": ["renderer.cpp"]},
-      "public": {"includeDirs": ["include"]},
-      "private": {"deps": ["release_link", "gUIkits", "gCharts"]},
+      "sources": {"files": ["src/renderer.cpp"]},
+      "public": {"includeDirs": ["include"], "deps": ["gUIkits"]},
+      "private": {
+        "deps": ["release_link", "gCharts"],
+        "defines": {"GUIKITS_MARKDOWN_BUILD": null}
+      },
       "variants": [{
         "when": {"os": "windows"},
         "private": {"linkFlags": ["-Wl,--delayload=gCharts.dll"]}
+      }, {
+        "when": {"os": ["linux", "macos"]},
+        "private": {"flags": ["-fvisibility=hidden", "-fvisibility-inlines-hidden"]}
       }],
       "install": {
         "packageDeps": true,
         "headers": [{"from": "include", "to": "include"}]
       }
+    }
+  },
+  "tests": {
+    "markdown_renderer_test": {
+      "when": {"os": ["windows", "linux", "macos"]},
+      "private": {"deps": ["markdown", "gUIkits"]},
+      "sources": {"files": ["tests/markdown_renderer_test.cpp"]},
+      "labels": ["shared", "charts", "guikits"]
     }
   }
 }

@@ -1,5 +1,11 @@
 {
   "targets": {
+    "gcanvas_core": {
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_core/pkg.json" }
+    },
+    "gcanvas_svg": {
+      "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/gcanvas_svg/pkg.json" }
+    },
     "tango": {
       "when": { "os": ["windows", "linux", "macos"] },
       "provider": { "path": "${envPath:GCANVAS_SDK_ROOT}/share/slate/tango/pkg.json" }

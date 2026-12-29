@@ -3,7 +3,7 @@
 Build Lucid with the Markdown and Markdown Inline grammar plugins. Set `LUCID_SOURCE_ROOT` to its source tree and `LUCID_BUILD_DIR` to its Slate build directory containing `lib` and `bin/ts`. Run `tango_markdown_demo` from an interactive terminal.
 
 ```sh
-slate run --preset release-lucid-embed --target tango_markdown_demo
+slate exec with-options -- run --preset native --features lucid-embed --target tango_markdown_demo
 ```
 
 A worker sends the built-in document in timed chunks through the Tango mailbox.

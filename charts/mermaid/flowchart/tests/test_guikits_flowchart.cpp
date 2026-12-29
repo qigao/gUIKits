@@ -4,11 +4,11 @@
 #include <flowchart/flowchart_parser_wrapper.h>
 #include <flowchart/guikits_flowchart.h>
 #include <flowchart_renderer.h>
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/render_command.h>
 #include <gUIkits/renderer.h>
-#include <gUIkits/widget.h>
+#include <gUIkits/core/widget.h>
 
 #include <algorithm>
 #include <memory>

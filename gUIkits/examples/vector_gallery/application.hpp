@@ -1,5 +1,6 @@
 #pragma once
 
+#include <gUIkits/components/registry.h>
 #include "specimens.h"
 
 #include <gUIkits/gcanvas_window_host.h>
@@ -112,14 +113,14 @@ void check_host(const gUIkits::GCanvasWindowHostResult &result) {
 
 std::unique_ptr<gUIkits::GCanvasWindowHost> open_gallery(const std::filesystem::path &assets,
                                                        int width, bool visible) {
-  auto registry = gUIkits::WidgetRegistry::builtins();
+  auto registry = gUIkits::components::standard_registry();
   if (const auto error = vector_gallery::register_specimens(registry)) {
     throw std::runtime_error(error.message);
   }
   gUIkits::DesktopApplicationBuilder builder;
   builder.widget_registry(std::move(registry))
       .xml_entry(read_asset(assets / "gallery.html"))
-      .native_styles(read_asset(assets / "gallery.styles.json"));
+      .css_entry(read_asset(assets / "gallery.css"));
 
   gUIkits::GCanvasWindowHostConfig config;
   config.window.title = "gUIkits Vector Gallery";
@@ -130,10 +131,6 @@ std::unique_ptr<gUIkits::GCanvasWindowHost> open_gallery(const std::filesystem::
   config.frame_mode = gUIkits::GCanvasWindowHostFrameMode::Continuous;
   auto built = gUIkits::GCanvasWindowHost::create(config, std::move(builder));
   if (!built) {
-    for (const auto &diagnostic : built.error.application_error.css_diagnostics) {
-      std::cerr << diagnostic.selector << ' ' << diagnostic.property << ' '
-                << diagnostic.value << ' ' << diagnostic.message << '\n';
-    }
     throw std::runtime_error(built.error.message + " " + built.error.application_error.message);
   }
   return std::move(built.host);

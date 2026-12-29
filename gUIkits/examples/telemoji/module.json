@@ -9,7 +9,7 @@
       "when": { "os": ["android", "ios"], "arch": "arm64" },
       "sources": { "files": ["app.cpp", "chat.cpp", "view.cpp"] },
       "public": {
-        "deps": ["gUIkits_widgets", "guikits_mobile_attachments"],
+        "deps": ["gUIkits_mobile_core", "guikits_mobile_attachments"],
         "includeDirs": ["."],
         "defines": { "TELEMOJI_MOBILE": "1" }
       },
@@ -22,7 +22,7 @@
       "when": { "os": ["windows", "linux", "macos"] },
       "sources": { "files": ["main.cpp", "chat.cpp", "view.cpp"] },
       "private": {
-        "deps": ["release_link", "gUIkits_widgets", "unicode", "guikits_mobile_attachments"],
+        "deps": ["release_link", "gUIkits_motion", "gUIkits_platform", "unicode", "guikits_mobile_attachments"],
         "includeDirs": ["$vcpkg/include", "$root/vendor/tinyfsm"]
       },
       "preTasks": [
@@ -46,7 +46,8 @@
       "sources": { "files": ["test_interactions.cpp", "chat.cpp", "view.cpp"] },
       "private": {
         "deps": [
-          "gUIkits_widgets",
+          "gUIkits_motion",
+          "gUIkits_platform",
           "unicode",
           "guikits_mobile_attachments"
         ],

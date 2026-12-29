@@ -90,9 +90,10 @@ assets
 
 !gUIkits/examples/android_notes/src/main/assets/
 gUIkits/examples/android_notes/src/main/assets/*
-!gUIkits/examples/android_notes/src/main/assets/notes.styles.json
+!gUIkits/examples/android_notes/src/main/assets/notes.css
 !gUIkits/examples/android_notes/src/main/assets/notes.toad
 !gUIkits/examples/android_notes/src/main/assets/notes.xml
+!gUIkits/examples/mobile_patterns/src/main/assets/
 
 # Reviewed gUIkits stylesheets.
 !gUIkits/assets/
@@ -102,6 +103,7 @@ gUIkits/assets/*
 !gUIkits/assets/daisy_components.styles.json
 !gUIkits/assets/daisyui/
 !gUIkits/assets/shadcn/
+!gUIkits/assets/mobile_ui/
 
 # Security - Additional protection for keys anywhere in the tree
 license_encryption.key

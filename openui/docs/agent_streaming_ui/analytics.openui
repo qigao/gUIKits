@@ -1,0 +1,15 @@
+root = Stack([heading, controls, metrics, trend, results])
+heading = CardHeader("Service latency", "Singapore 🇸🇬")
+controls = Stack([filter, sort], "row", "m")
+filter = FormControl("Service", Input("search", "Search services", "text", null, $search))
+sort = FormControl("Order by", Select("order", [SelectItem("time", "Time"), SelectItem("ms", "Latency")], null, null, $order))
+metrics = Stack([total, average], "row", "s")
+total = Card([TextContent("Samples", "small"), TextContent("" + @Count(shown), "large-heavy")])
+average = Card([TextContent("Average", "small"), TextContent(@Round(@Avg(shown.ms), 1) + " ms", "large-heavy")])
+trend = BarChart(shown.time, [Series("Latency", shown.ms)], "grouped", null, "ms")
+results = @Count(shown) > 0 ? table : TextContent("No matching samples")
+table = Table([Col("Time", shown.time), Col("Service", shown.service), Col("Latency", shown.ms, "number")])
+shown = @Sort(@Filter(samples, "service", "contains", $search), $order, "desc")
+$search = ""
+$order = "time"
+samples = [{time:"10:00",service:"api",ms:48},{time:"10:01",service:"worker",ms:124},{time:"10:02",service:"api",ms:62},{time:"10:03",service:"worker",ms:78},{time:"10:04",service:"api",ms:156},{time:"10:05",service:"worker",ms:81}]

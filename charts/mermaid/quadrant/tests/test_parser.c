@@ -139,7 +139,7 @@ spec("quadrant_parser") {
              quadrant_free_diagram(diagram);
         }
 
-        it("should evaluate point expressions with MIR") {
+        it("should evaluate point expressions with the shared AST") {
              const char* input =
                 "quadrantChart\n"
                 "  Campaign Expr: [0.1+0.2, 0.9/3]\n";

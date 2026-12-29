@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/keyed_repeater.h>
 #include <gUIkits/native_canvas_widget.h>
 #include <gUIkits/style_property.h>
@@ -24,8 +26,8 @@
 
 namespace gUIkits {
 
-class Box;
-class Element;
+class GUIKITS_API Box;
+class GUIKITS_API Element;
 
 namespace view {
 
@@ -47,7 +49,7 @@ enum class ViewKind {
   Canvas,
 };
 
-struct ViewOption {
+struct GUIKITS_API ViewOption {
   std::string label;
   std::string value;
   bool disabled = false;
@@ -549,7 +551,7 @@ struct ViewReconcileStats {
 ///
 /// Keyed Elements and Widgets are reused across re-renders via UiKeyedRepeater,
 /// preserving focus, IME/caret state, scroll offsets, and transitions.
-class ViewReconciler final {
+class GUIKITS_API ViewReconciler final {
 public:
   /// Reconciles a root ViewNode directly onto `box` (calling box.set_root).
   explicit ViewReconciler(Box &box, ViewReconcileLimits limits = {});
@@ -583,7 +585,7 @@ private:
 /// reconciling synchronously while an event is still unwinding through the
 /// clicked widget. Call `flush_if_dirty()` inside `before_frame` (or after
 /// `dispatch_event` in tests) to reconcile safely in one pass per frame.
-class ViewMount final {
+class GUIKITS_API ViewMount final {
 public:
   ViewMount(Box &box, std::function<ViewNode()> render,
             ViewReconcileLimits limits = {});

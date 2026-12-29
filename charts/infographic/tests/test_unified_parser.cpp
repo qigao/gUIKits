@@ -6,10 +6,10 @@
 #include <flexinfographic.h>
 #include <guikits_infographic.h>
 #include <infographic_component.h>
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/render_command.h>
-#include <gUIkits/widget.h>
+#include <gUIkits/core/widget.h>
 
 using namespace flex::modules::infographic;
 
@@ -191,7 +191,7 @@ data
         gUIkits::RenderCommandList commands(flex::RendererCapabilities{});
         result.plot->widget->emit_render_commands(*result.plot, commands);
         check_false(commands.commands().empty());
-        check(result.root->computed_style->display == gUIkits::Display::Flex);
+        check(result.root->computed_style().display == gUIkits::Display::Flex);
         check_true(box.missing_utility_tokens().empty());
     }
 

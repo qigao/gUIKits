@@ -420,8 +420,9 @@ template <class Container> void layout_children(Container &container) {
                                          : current_line.total_base_main + gap + item_total_main;
       current_line.total_flex_grow += item.node->flex_grow();
       current_line.total_flex_shrink += item.node->flex_shrink();
-      current_line.cross_size = (std::max)(
-          current_line.cross_size, item.cross + item.margin_cross_start + item.margin_cross_end);
+      current_line.cross_size =
+          (std::max)(current_line.cross_size,
+                     item.cross + item.margin_cross_start + item.margin_cross_end);
     }
     push_line();
 

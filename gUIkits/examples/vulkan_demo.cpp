@@ -5,15 +5,15 @@
 #include "win32_ime_helper.h"
 #endif
 #include <graphics/gcanvas.h>
-#include <gUIkits/box.h>
-#include <gUIkits/element.h>
+#include <gUIkits/core/box.h>
+#include <gUIkits/core/element.h>
 #include <gUIkits/event.h>
 #include <gUIkits/host_bridge.h>
-#include <gUIkits/widgets/button_widget.h>
-#include <gUIkits/widgets/input_widget.h>
-#include <gUIkits/widgets/label_widget.h>
-#include <gUIkits/widgets/progressbar_widget.h>
-#include <gUIkits/widgets/textarea_widget.h>
+#include <gUIkits/components/button_widget.h>
+#include <gUIkits/components/input_widget.h>
+#include <gUIkits/components/label_widget.h>
+#include <gUIkits/components/progressbar_widget.h>
+#include <gUIkits/components/textarea_widget.h>
 #include "host_input_bridge.h"
 #include "host_media_bridge.h"
 #include "renderer_capability_label.h"
@@ -24,18 +24,22 @@
 
 namespace {
 
-constexpr const char* kStyles = R"tw([
-  {"targets":[[{"id":"root"}]],"apply":"w-full h-full flex flex-col gap-[14px] p-[24px] bg-[#101418]"},
-  {"targets":[[{"id":"hero"}]],"apply":"flex flex-col gap-[8px] p-[20px] bg-[#172026] rounded-[10px]"},
-  {"targets":[[{"id":"title"}]],"apply":"text-[26px] text-[#d8f3ff]"},
-  {"targets":[[{"id":"subtitle"}]],"apply":"text-[13px] text-[#8fb8c9]"},
-  {"targets":[[{"id":"backend-note"}]],"apply":"text-[12px] text-[#6f94a2]"},
-  {"targets":[[{"id":"controls"}]],"apply":"flex flex-row gap-[10px] items-center"},
-  {"targets":[[{"id":"search"}]],"apply":"w-[260px] h-[36px]"},
-  {"targets":[[{"id":"editor"}]],"apply":"w-full h-[110px]"},
-  {"targets":[[{"id":"progress"}]],"apply":"w-full h-[18px]"},
-  {"targets":[[{"class":["btn-ghost"]}]],"apply":"bg-[#1f313a] text-[#d8f3ff]"}
-])tw";
+gUIkits::StyleLayerSpec kStyles_layer() {
+  using namespace gUIkits;
+  using namespace gUIkits::style;
+  StyleLayerSpec layer;
+  layer.rule({id("root")}).apply("w-full h-full flex flex-col gap-[14px] p-[24px] bg-[#101418]");
+  layer.rule({id("hero")}).apply("flex flex-col gap-[8px] p-[20px] bg-[#172026] rounded-[10px]");
+  layer.rule({id("title")}).apply("text-[26px] text-[#d8f3ff]");
+  layer.rule({id("subtitle")}).apply("text-[13px] text-[#8fb8c9]");
+  layer.rule({id("backend-note")}).apply("text-[12px] text-[#6f94a2]");
+  layer.rule({id("controls")}).apply("flex flex-row gap-[10px] items-center");
+  layer.rule({id("search")}).apply("w-[260px] h-[36px]");
+  layer.rule({id("editor")}).apply("w-full h-[110px]");
+  layer.rule({id("progress")}).apply("w-full h-[18px]");
+  layer.rule({cls("btn-ghost")}).apply("bg-[#1f313a] text-[#d8f3ff]");
+  return layer;
+}
 
 bool load_demo_fonts(gUIkits::graphics::Renderer& renderer) {
     bool ok = false;
@@ -166,7 +170,7 @@ public:
         box_ = std::make_unique<gUIkits::Box>(renderer_.get());
         box_->set_viewport(static_cast<float>(width), static_cast<float>(height));
         guikits_examples::media::sync_environment(box_.get());
-        box_->load_native_styles(kStyles);
+        box_->load_style_layer(kStyles_layer());
         build_ui();
         return true;
     }

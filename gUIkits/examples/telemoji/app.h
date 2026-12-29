@@ -1,7 +1,7 @@
 #pragma once
 
 #include "chat.h"
-#include <gUIkits/application.h>
+#include <gUIkits/application/application.h>
 #include <gUIkits/mobile/attachments.h>
 #include <gUIkits/event.h>
 #include <gUIkits/render_command.h>

@@ -34,6 +34,9 @@ struct DataItem {
     std::optional<float> visualSize;
     std::string visualSymbol;
     bool filteredOut = false;
+    // Index of the single measurement in a named/ordinal row. A coordinate
+    // tuple has no implicit dimension, even when it carries a display name.
+    int scalarDimension = -1;
 
     double primaryValue() const {
         if (values.empty()) return std::numeric_limits<double>::quiet_NaN();

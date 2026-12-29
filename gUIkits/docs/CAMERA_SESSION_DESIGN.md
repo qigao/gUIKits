@@ -224,8 +224,8 @@ rotation once. Never represent a P010 buffer as a JPEG or playable file.
 If the app cannot import the original, ask it to select an explicit export
 format. Retain original bytes only under the app's retention policy.
 
-* For SDR reuse [VideoFrames](../modules/mobile/video/video_frames.cpp) and
-  [VideoSurface](../modules/mobile/video/video_surface.cpp). The current
+* For SDR reuse [VideoFrames](../modules/media/video_frames.cpp) and
+  [VideoSurface](../modules/media/video_surface.cpp). The current
   fixed-size three-slot queue consumes about 23.7 MiB at 1080p RGBA8
   before GPU storage. Recreate on extent change, with an explicit memory
   budget for overlap.
@@ -292,7 +292,7 @@ retry loop or implicit second permission prompt.
 | Existing code | Destination and order |
 | --- | --- |
 | [PreviewActivity](../modules/mobile/video/android-screen/src/main/java/org/guikits/preview/PreviewActivity.java) | Mode, extent selection and JPEG attachment controls are shared. Move standalone screen state and presentation policy into a portable controller |
-| [CameraOutputs](../modules/mobile/video/android/org/guikits/mobile/CameraOutputs.java) and [VideoCapture](../modules/mobile/video/video_capture.cpp) | Separate providers behind one camera session. Preserve exact native modes, permission gating, exclusive use and the current SDR and JPEG paths |
+| [CameraOutputs](../modules/mobile/video/android/org/guikits/mobile/CameraOutputs.java) and [VideoCapture](../modules/media/camera.cpp) | Separate providers behind one camera session. Preserve exact native modes, permission gating, exclusive use and the current SDR and JPEG paths |
 | [JNI bridge](../examples/camera_preview/android_host.cpp) | Move plane conversion, checked IDs and release callbacks into the Android provider. The activity supplies lifecycle, permission UI, screen metadata and native views |
 | [Android HDR](../modules/mobile/video/android_hdr_surface.cpp) and [iOS HDR](../modules/mobile/ios/hdr_surface.cpp) | Bind each presenter to a video owner. Keep the shared shader and current sample as comparison fixtures until gCanvas exports a compatible layer |
 | [iOS camera outputs](../modules/mobile/ios/camera_outputs.cpp) | The [attachment controller](../modules/mobile/ios/photo_controller.cpp) owns an AVFoundation rear JPEG session. Validate interruptions on device and extend enumeration beyond that route |

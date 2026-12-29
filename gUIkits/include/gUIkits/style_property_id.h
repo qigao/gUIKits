@@ -37,6 +37,7 @@ enum class StylePropertyId : std::uint16_t {
     GroupOpacity,
     GroupGaussian5,
     GroupBlur,
+    MotionProgress,
 };
 
 } // namespace gUIkits::detail

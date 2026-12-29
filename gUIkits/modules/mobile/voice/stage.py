@@ -15,11 +15,15 @@ def main():
     parser.add_argument("--lib", type=Path, help="Native TurboMedia static archive directory")
     parser.add_argument("--vcpkg", type=Path, help="Target vcpkg triplet directory")
     parser.add_argument("--rtc-runtime", type=Path, help="Android RTC runtime directory")
-    parser.add_argument("--component", action="append", choices=["playback", "audio", "video", "rtc", "surface", "camera"],
+    parser.add_argument("--component", action="append", choices=["playback", "audio", "video", "rtc", "surface", "camera", "devices"],
                         help="Repeat for combined builds. Defaults to audio including playback.")
-    parser.add_argument("--platform", choices=["android", "ios"], required=True)
+    parser.add_argument("--platform", choices=["android", "ios", "windows"], required=True)
     args = parser.parse_args()
     components = set(args.component or ["audio"])
+    if args.platform == "windows" and components != {"devices"}:
+        parser.error("Windows staging supports --component devices")
+    if "devices" in components:
+        components.update({"camera", "playback"})
     if "audio" in components:
         components.add("playback")
     if "camera" in components:
@@ -53,7 +57,9 @@ def main():
             files["include/libyuv/" + header.name] = header
     if "camera" in components:
         files["include/turbomedia/capture.h"] = capture / "include/turbomedia/capture.h"
-        if args.platform == "android":
+        if args.platform == "android" and "devices" in components:
+            files["include/turbomedia/capture_android.h"] = capture / "include/turbomedia/capture_android.h"
+        if args.platform in ("android", "windows"):
             ports["libjpeg-turbo"] = "jpeg"
     if "playback" in components:
         files["include/turbomedia/playback.h"] = capture / "include/turbomedia/playback.h"
@@ -86,6 +92,10 @@ def main():
         files["licenses/" + port + ".txt"] = args.vcpkg / "share" / port / "copyright"
         if lib:
             archive = "lib/lib" + lib + ".a"
+            if args.platform == "windows":
+                archive = "lib/lib" + lib + ".dll.a"
+                runtime = {"jpeg": "bin/libjpeg-62.dll", "yuv": "bin/libyuv.dll"}[lib]
+                files[runtime] = args.vcpkg / runtime
             files[archive] = args.vcpkg / archive
     for name in ["LICENSE", "NOTICE"]:
         files["licenses/TurboMedia-" + name + ".txt"] = args.source / name

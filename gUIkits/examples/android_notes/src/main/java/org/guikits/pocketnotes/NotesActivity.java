@@ -37,7 +37,7 @@ import android.os.Looper;
 public final class NotesActivity extends Activity {
     static { System.loadLibrary("guikits_android_notes"); }
 
-    private static native long nativeCreate(byte[] xml, byte[] styles, byte[] script, byte[] note, Runnable wake);
+    private static native long nativeCreate(byte[] xml, byte[] css, byte[] script, byte[] note, Runnable wake);
     private static native void nativeActive(long host, boolean active);
     private static native void nativeAttach(long host, Surface surface, float density, AssetManager assets, boolean profile);
     private static native void nativeDetach(long host);
@@ -71,7 +71,7 @@ public final class NotesActivity extends Activity {
             NotesActivity activity = owner.get();
             if (activity != null && activity.active && activity.view.host != 0) activity.view.requestFrame();
         });
-        long host = nativeCreate(asset("notes.xml"), asset("notes.styles.json"), asset("notes.toad"),
+        long host = nativeCreate(asset("notes.xml"), asset("notes.css"), asset("notes.toad"),
                                  note.getBytes(StandardCharsets.UTF_8), wake);
         view = new NotesView(host);
         LinearLayout root = new LinearLayout(this);

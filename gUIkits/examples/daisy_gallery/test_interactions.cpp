@@ -1,6 +1,7 @@
 #include "application.hpp"
 
-#include <gUIkits/widgets/radio_widget.h>
+#include <gUIkits/components/radio_widget.h>
+#include <gUIkits/components/modal_widget.h>
 
 #include <cmath>
 
@@ -100,7 +101,7 @@ void verify_mockups(gUIkits::GCanvasWindowHost &host, bool compact) {
   }
 
   const auto &terminal = *code.child_at(1);
-  const auto &font = *terminal.child_at(1)->child_at(1)->computed_style;
+  const auto &font = terminal.child_at(1)->child_at(1)->computed_style();
   gUIkits::graphics::TextMetrics narrow, wide;
   require(box.measure_text("iiii", font.font_family, font.font_size, false, narrow) &&
           box.measure_text("WWWW", font.font_family, font.font_size, false, wide) &&
@@ -156,22 +157,52 @@ void verify_gallery(gUIkits::GCanvasWindowHost &host, const gUIkits::JsonValue &
     auto &sample = element(("component-" + name).c_str());
     require(sample.child_count() >= 2, "Catalog entry has no example content");
   }
-  const auto light = gallery.computed_style->background_color;
+  const auto light = gallery.computed_style().background_color;
   tab_to("theme");
   key(gUIkits::KeyCode::Enter);
   key(gUIkits::KeyCode::Down);
   key(gUIkits::KeyCode::Enter);
   pump(host);
-  require(picker.selected_value() == "dark" && gallery.computed_style->background_color.r < light.r,
+  require(picker.selected_value() == "dark" && gallery.computed_style().background_color.r < light.r,
           "Keyboard theme selection did not apply the dark palette");
+  const auto part_color = [&](const char *selector, const char *token) {
+    const auto *part = box.query_selector(selector);
+    require(part, "Missing DaisyUI control part");
+    const auto expected = gallery.computed_style().get_variable_color(token, gUIkits::Color{});
+    const auto actual = part->computed_style().background_color;
+    return actual.a > 0.99f && std::abs(expected.r - actual.r) < 0.005f &&
+           std::abs(expected.g - actual.g) < 0.005f && std::abs(expected.b - actual.b) < 0.005f;
+  };
   for (const auto &name : names) {
     box.bindings().inputs().set_string("theme", name);
     pump(host);
     const auto *theme = gallery.attribute("data-theme");
     require(theme && *theme == name && picker.selected_value() == name &&
-            gallery.computed_style->background_color.a > 0.99f,
+            gallery.computed_style().background_color.a > 0.99f,
             "A DaisyUI theme did not resolve to a painted surface");
+    require(part_color("#show-activity > box", "--color-primary"),
+            "The checked box did not follow the current DaisyUI palette");
   }
+
+  auto &category_navigation = element("category-nav-navigation");
+  box.set_focus(&category_navigation);
+  key(gUIkits::KeyCode::Enter);
+  pump(host);
+  const auto *selected_category = element("component-catalog").attribute("data-category");
+  const auto *navigation_expanded = category_navigation.attribute("aria-expanded");
+  const auto *actions_expanded = element("category-nav-actions").attribute("aria-expanded");
+  require(selected_category && *selected_category == "navigation" &&
+          navigation_expanded && *navigation_expanded == "true" &&
+          actions_expanded && *actions_expanded == "false" &&
+          element("category-nav-navigation-panel").is_visible() &&
+          !element("category-nav-actions-panel").is_visible(),
+          "Category accordion did not select and expand a single navigation section");
+  require(element("category-navigation").is_visible() && !element("category-actions").is_visible(),
+          "Category accordion did not filter the component catalog");
+  const auto &category_sidebar = element("component-catalog").child_at(0)->child_at(0);
+  const auto &category_content = element("component-catalog").child_at(0)->child_at(1);
+  require(category_content->absolute_x() >= category_sidebar->absolute_x() + category_sidebar->width() - 1,
+          "Wide category navigation was not placed to the left of the catalog");
 
   auto &inputs = box.bindings().inputs();
   inputs.set_string("category", "all");
@@ -210,6 +241,10 @@ void verify_gallery(gUIkits::GCanvasWindowHost &host, const gUIkits::JsonValue &
   pump(host);
   require(radio_state("sample-radio-daily", false) && radio_state("sample-radio-weekly", true),
           "Clicking Weekly did not clear Daily");
+  require(part_color("#sample-radio-weekly > circle", "--color-primary") &&
+          part_color("#sample-radio-weekly > dot", "--color-primary-content") &&
+          part_color("#sample-radio-daily > circle", "--color-base-100"),
+          "Selecting Weekly did not update the radio part colors");
   box.set_focus(&element("sample-radio-daily"));
   key(gUIkits::KeyCode::Space);
   require(radio_state("sample-radio-daily", true) && radio_state("sample-radio-weekly", false),
@@ -234,11 +269,13 @@ void verify_gallery(gUIkits::GCanvasWindowHost &host, const gUIkits::JsonValue &
   box.set_focus(&modal_button);
   key(gUIkits::KeyCode::Enter, static_cast<int>(gUIkits::KeyMod::NumLock));
   pump(host);
-  require(element("sample-modal").is_visible() && box.focused_element() == &element("sample-modal"),
+  auto &dialog = element("sample-modal");
+  auto &modal = dynamic_cast<gUIkits::ModalWidget &>(*dialog.widget);
+  require(dialog.is_visible() && modal.is_open() && box.focused_element() == &dialog,
           "Modal did not open and acquire focus");
   key(gUIkits::KeyCode::Escape);
   pump(host);
-  require(!element("sample-modal").is_visible() && box.focused_element() == &modal_button,
+  require(!modal.is_open() && modal.is_inert() && box.focused_element() == &modal_button,
           "Escape did not dismiss the modal and restore focus");
 
   box.set_focus(&element("workspace"));
@@ -267,6 +304,10 @@ void verify_gallery(gUIkits::GCanvasWindowHost &host, const gUIkits::JsonValue &
   pump(host);
   require(!element("activity-badge").is_visible() && element("notifications-badge").is_visible(),
           "Checkbox and switch did not update the preview badges");
+  require(part_color("#show-activity > box", "--color-base-100") &&
+          part_color("#notifications > track", "--color-primary") &&
+          part_color("#notifications > thumb", "--color-primary-content"),
+          "The preview controls did not paint their new states");
 
   tab_to("apply");
   key(gUIkits::KeyCode::Enter);
@@ -296,6 +337,12 @@ void verify_compact(gUIkits::GCanvasWindowHost &host) {
   auto &scrollable = *host.application().box().get_by_id("gallery-scroll");
   require(scrollable.can_scroll_y() && !scrollable.can_scroll_x(),
           "Compact component catalog should scroll vertically");
+  auto &catalog = *host.application().box().get_by_id("component-catalog");
+  const auto *category_sidebar = catalog.child_at(0)->child_at(0);
+  const auto *category_content = catalog.child_at(0)->child_at(1);
+  require(category_sidebar && category_content &&
+          category_content->absolute_y() >= category_sidebar->absolute_y() + category_sidebar->height() - 1,
+          "Compact category navigation should stack above the catalog");
   host.application().box().bindings().inputs().set_bool("workspace", true);
   pump(host);
   auto &box = host.application().box();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <gUIkits/export.h>
+
 #include <gUIkits/ui_document.h>
 
 #include <cmath>
@@ -31,7 +33,7 @@ struct UiPropertySpec {
 /// Registry-owned content metadata. This checks one node's declared content,
 /// not tag lookup, arbitrary widget properties, or descendant schemas (#16).
 /// A const descriptor returned by WidgetRegistry must not be modified.
-struct UiNodeDescriptor {
+struct GUIKITS_API UiNodeDescriptor {
   UiNodeKind kind = UiNodeKind::Container;
   UiContentModel content = UiContentModel::Children;
   // Empty retains the historical open-property behavior. Explicit schemas

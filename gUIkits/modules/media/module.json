@@ -1,0 +1,68 @@
+{
+  "targets": {
+    "guikits_media": {
+      "kind": "header_only",
+      "public": { "includeDirs": ["$root/gUIkits/include"] }
+    },
+    "guikits_media_devices": {
+      "kind": "static",
+      "when": { "os": ["windows", "android", "ios"], "features": ["media-devices"] },
+      "sources": { "files": [
+        "device_manager.cpp", "audio.cpp", "playback.cpp", "camera.cpp",
+        "screen_capture.cpp", "video_frames.cpp", "video_surface.cpp"
+      ] },
+      "private": { "includeDirs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/include"] },
+      "public": {
+        "deps": ["guikits_media", "salts"],
+        "defines": {
+          "GUIKITS_TURBO_PLAYBACK": "1", "GUIKITS_TURBO_MICROPHONE": "1",
+          "GUIKITS_TURBO_CAMERA": "1", "GUIKITS_TURBO_SCREEN": "1", "GUIKITS_VIDEO_SURFACE": "1"
+        },
+        "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libturbo_media_capture_playback.a"]
+      },
+      "variants": [
+        { "when": { "os": "windows" },
+          "runtimeBins": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/bin/libyuv.dll",
+                          "${envPath:GUIKITS_TURBOMEDIA_ROOT}/bin/libjpeg-62.dll"],
+          "public": {
+            "deps": ["gcanvas_core"],
+            "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libyuv.dll.a",
+                     "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libjpeg.dll.a",
+                     "mfplat", "mf", "mfuuid", "mfreadwrite", "strmiids", "ole32", "oleaut32",
+                     "d3d11", "dxgi", "dxguid", "user32", "gdi32"]
+          }
+        },
+        { "when": { "os": "android" }, "public": {
+          "deps": ["gcanvas_opengles"],
+          "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libyuv.a",
+                   "${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libjpeg.a",
+                   "OpenSLES", "mediandk", "camera2ndk", "android", "log", "dl", "m"],
+          "linkFlags": ["-Wl,--exclude-libs,libyuv.a:libjpeg.a"]
+        }},
+        { "when": { "os": "ios" }, "public": {
+          "deps": ["gcanvas_core"],
+          "libs": ["${envPath:GUIKITS_TURBOMEDIA_ROOT}/lib/libyuv.a"],
+          "linkFlags": ["-Wl,-framework,AVFoundation", "-Wl,-framework,CoreAudio",
+            "-Wl,-framework,AudioToolbox", "-Wl,-framework,CoreMedia", "-Wl,-framework,CoreVideo",
+            "-Wl,-framework,CoreFoundation", "-Wl,-framework,ReplayKit", "-Wl,-framework,UIKit",
+            "-Wl,-framework,CoreGraphics"]
+        }}
+      ]
+    },
+    "guikits_media_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "os": ["windows", "android"], "features": ["media-devices"] },
+      "sources": { "files": ["test_media.cpp"] },
+      "private": { "deps": ["guikits_media_devices", "guikits_mobile_media", "tinytest"] }
+    }
+  },
+  "tests": {
+    "media_devices": {
+      "when": { "os": "windows", "features": ["media-devices"] },
+      "name": "test_guikits_media_devices",
+      "labels": ["guikits", "media"],
+      "program": "${artifact:guikits_media_test}"
+    }
+  }
+}

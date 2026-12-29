@@ -2,7 +2,7 @@
 
 #include "android_swap_trace.h"
 #include <graphics/gcanvas.h>
-#include <gUIkits/box.h>
+#include <gUIkits/core/box.h>
 #include <gUIkits/render_command.h>
 #include <gUIkits/renderer.h>
 #include <gUIkits/frame_timing.h>
@@ -23,6 +23,7 @@ namespace gUIkits::mobile {
 // so the renderer and context outlive all widgets, including during teardown.
 class AndroidPresentation {
 public:
+  bool has_context() const { return canvas_ != nullptr; }
   bool attached() const { return surface_ && surface_->has_surface(); }
   int framebuffer_width() const { return attached() ? surface_->framebuffer_width() : 0; }
   int framebuffer_height() const { return attached() ? surface_->framebuffer_height() : 0; }
@@ -62,6 +63,18 @@ public:
     surface_->suspend(*canvas_);
   }
 
+  // A normal detach keeps the context warm. Under memory pressure drop
+  // the entire suspended context, including its owned textures and atlases.
+  void release_suspended(Box &box) {
+    if (attached()) throw std::logic_error("Release requires a suspended surface");
+    box.set_renderer(nullptr);
+    renderer_.reset();
+    canvas_.reset();
+    surface_.reset();
+    gpu_ = {};
+    timing_ = {};
+  }
+
   void change(Box &box, ANativeWindow *window, float density, int width, int height) {
     if (!attached() || width <= 0 || height <= 0) return;
     if (width != surface_->framebuffer_width() || height != surface_->framebuffer_height()) {
@@ -85,14 +98,26 @@ public:
   // without publishing an intermediate swap to the display.
   void draw_snapshot(const std::vector<RenderCommand> &commands) {
     if (!external_ || !attached()) throw std::logic_error("Snapshot requires external presentation");
-    const auto size = canvas_->metrics();
+    draw_transparent(commands);
+    canvas_->present_frame();
+  }
+
+  // Submit a complete opaque frame to the current window without swapping.
+  void draw_scene(const RenderCommandList &scene) {
+    if (!external_ || !attached()) throw std::logic_error("Scene requires external presentation");
     Renderer target(renderer_.get());
-    RenderCommandList frame(renderer_->capabilities());
-    frame.begin_frame({float(size.width), float(size.height), 1});
-    frame.clear({0, 0, 0, 0});
-    frame.append(commands);
-    frame.end_frame();
-    frame.replay(target);
+    scene.replay(target);
+  }
+
+  // The scene has already been captured. Finish its submission and leave
+  // this second pass open for compositing before render() swaps once.
+  void draw_overlay(const std::vector<RenderCommand> &commands) {
+    finish_pass();
+    draw_transparent(commands);
+  }
+
+  void finish_pass() {
+    if (!external_ || !attached()) throw std::logic_error("Pass requires external presentation");
     canvas_->present_frame();
   }
 
@@ -129,6 +154,17 @@ public:
   FrameStats frame_stats() const { return timing_.stats(); }
 
 private:
+  void draw_transparent(const std::vector<RenderCommand> &commands) {
+    const auto size = canvas_->metrics();
+    Renderer target(renderer_.get());
+    RenderCommandList frame(renderer_->capabilities());
+    frame.begin_frame({float(size.width), float(size.height), 1});
+    frame.clear({0, 0, 0, 0});
+    frame.append(commands);
+    frame.end_frame();
+    frame.replay(target);
+  }
+
   static gcanvas::CanvasMetrics metrics(const gcanvas::android::AndroidEglHost &surface, float density) {
     const int width = std::max(1, static_cast<int>(std::lround(surface.framebuffer_width() / density)));
     const int height = std::max(1, static_cast<int>(std::lround(surface.framebuffer_height() / density)));

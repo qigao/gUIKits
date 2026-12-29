@@ -2,10 +2,13 @@
  * gUIkits - Syntax Highlighter Interface
  * 
  * Abstract interface for syntax highlighting.
- * Implementations can use simple lexers or Tree-sitter.
+ * Applications register their own implementation. Editor-specific parsing
+ * engines, grammar discovery, and plugin loading remain outside gUIkits.
  */
 
 #pragma once
+
+#include <gUIkits/export.h>
 
 #include <string>
 #include <string_view>
@@ -55,14 +58,14 @@ public:
 };
 
 // Factory to create highlighters by language name
-class HighlighterFactory {
+class GUIKITS_API HighlighterFactory {
 public:
     static HighlighterFactory& instance();
     
     // Register a highlighter for a language
     void register_highlighter(const std::string& lang, std::unique_ptr<SyntaxHighlighter> highlighter);
     
-    // Get highlighter for a language (returns nullptr if not found)
+    // Get a registered highlighter for a language (returns nullptr if absent).
     // Legacy borrowed pointer: do not race get() with replacing the same
     // language in register_highlighter(). Concurrent consumers should acquire
     // a lifetime-owning handle and retain it throughout highlight().
@@ -78,6 +81,6 @@ private:
 };
 
 // Map HighlightType to CSS class name
-const char* highlight_class(HighlightType type);
+GUIKITS_API const char* highlight_class(HighlightType type);
 
 } // namespace gUIkits
